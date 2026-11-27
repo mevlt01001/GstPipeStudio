@@ -18,6 +18,8 @@ namespace {
 
 constexpr const char* kServerKey = "gstpipestudio";
 constexpr const char* kCodexSectionHeader = "[mcp_servers.gstpipestudio]";
+constexpr const char* kCodexMarketplaceHeader = "[marketplaces.gstpipestudio-local]";
+constexpr const char* kCodexPluginHeader = "[plugins.\"gstpipestudio@gstpipestudio-local\"]";
 constexpr const char* kSkillPrefix = "gstpipestudio-";
 
 struct ClientMeta {
@@ -206,11 +208,11 @@ bool isJsonInstalled(const QString& path) {
     return !entry.value("command").toString().trimmed().isEmpty();
 }
 
-// Finds [startLine, endLine) of [mcp_servers.gstpipestudio] in a TOML line list.
-std::pair<int, int> findCodexSection(const QStringList& lines) {
+// Finds [startLine, endLine) of a given TOML table header in a line list.
+std::pair<int, int> findTomlSection(const QStringList& lines, const QString& header) {
     int start = -1;
     for (int i = 0; i < lines.size(); ++i) {
-        if (lines[i].trimmed() == kCodexSectionHeader) {
+        if (lines[i].trimmed() == header) {
             start = i;
             break;
         }
@@ -226,12 +228,39 @@ std::pair<int, int> findCodexSection(const QStringList& lines) {
     return {start, end};
 }
 
+void upsertTomlSection(QStringList& lines, const QString& header, const QStringList& bodyLines) {
+    QStringList sectionLines{header};
+    sectionLines.append(bodyLines);
+    const auto [start, end] = findTomlSection(lines, header);
+    if (start >= 0) {
+        QStringList updated;
+        for (int i = 0; i < start; ++i) updated.append(lines[i]);
+        updated.append(sectionLines);
+        if (end < lines.size() && !lines[end].trimmed().isEmpty()) updated.append(QString());
+        for (int i = end; i < lines.size(); ++i) updated.append(lines[i]);
+        lines = std::move(updated);
+    } else {
+        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty()) lines.append(QString());
+        lines.append(sectionLines);
+    }
+}
+
+void removeTomlSection(QStringList& lines, const QString& header) {
+    const auto [start, end] = findTomlSection(lines, header);
+    if (start < 0) return;
+    QStringList updated;
+    for (int i = 0; i < start; ++i) updated.append(lines[i]);
+    for (int i = end; i < lines.size(); ++i) updated.append(lines[i]);
+    while (!updated.isEmpty() && updated.last().trimmed().isEmpty()) updated.removeLast();
+    lines = std::move(updated);
+}
+
 bool isTomlInstalled(const QString& path) {
     QFile file(path);
     if (!file.exists() || !file.open(QIODevice::ReadOnly | QIODevice::Text)) return false;
     const QString text = QString::fromUtf8(file.readAll());
     const QStringList lines = text.split('\n');
-    const auto [start, end] = findCodexSection(lines);
+    const auto [start, end] = findTomlSection(lines, QString::fromLatin1(kCodexSectionHeader));
     if (start < 0) return false;
     for (int i = start + 1; i < end; ++i) {
         const QString trimmed = lines[i].trimmed();
@@ -307,7 +336,39 @@ bool uninstallAntigravityPlugin(const QString& home, QString* error) {
     return true;
 }
 
-bool installToml(const QString& path, const QString& command, QString* error) {
+bool installCodexPluginFiles(const QString& home, const QString& command, QString* marketplaceDirOut) {
+    const QString srcDir = McpClientInstaller::findAgentPluginDir();
+    if (srcDir.isEmpty()) return false;
+
+    const QString marketplaceDir = QDir(home).filePath(".codex/marketplaces/gstpipestudio");
+    const QString marketplacePluginDir = QDir(marketplaceDir).filePath("plugins/gstpipestudio");
+    const QString cachePluginDir = QDir(home).filePath(".codex/plugins/cache/gstpipestudio-local/gstpipestudio/0.5.0");
+
+    for (const QString& dest : {marketplacePluginDir, cachePluginDir}) {
+        if (!copyDirRecursive(srcDir, dest, {}, nullptr)) return false;
+        installJson(QDir(dest).filePath(".mcp.json"), command, nullptr);
+    }
+
+    const QJsonObject marketplace{
+        {"name", "gstpipestudio-local"},
+        {"interface", QJsonObject{{"displayName", "GstPipeStudio"}}},
+        {"plugins",
+         QJsonArray{QJsonObject{
+             {"name", "gstpipestudio"},
+             {"source", QJsonObject{{"source", "local"}, {"path", "./plugins/gstpipestudio"}}},
+             {"policy", QJsonObject{{"installation", "AVAILABLE"}, {"authentication", "ON_INSTALL"}}},
+             {"category", "Engineering"},
+         }}},
+    };
+    if (!writeAtomicUtf8(QDir(marketplaceDir).filePath(".agents/plugins/marketplace.json"),
+                         QJsonDocument(marketplace).toJson(QJsonDocument::Indented), nullptr)) {
+        return false;
+    }
+    if (marketplaceDirOut) *marketplaceDirOut = marketplaceDir;
+    return true;
+}
+
+bool installToml(const QString& path, const QString& command, const QString& home, QString* error) {
     QStringList lines;
     QFile file(path);
     if (file.exists()) {
@@ -321,29 +382,25 @@ bool installToml(const QString& path, const QString& command, QString* error) {
         while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
     }
 
-    const QStringList sectionLines{
-        QString::fromLatin1(kCodexSectionHeader),
-        QString("command = \"%1\"").arg(escapeTomlBasicString(command)),
-    };
+    upsertTomlSection(lines, QString::fromLatin1(kCodexSectionHeader),
+                      {QString("command = \"%1\"").arg(escapeTomlBasicString(command))});
 
-    const auto [start, end] = findCodexSection(lines);
-    if (start >= 0) {
-        QStringList updated;
-        for (int i = 0; i < start; ++i) updated.append(lines[i]);
-        updated.append(sectionLines);
-        if (end < lines.size() && !lines[end].trimmed().isEmpty()) updated.append(QString());
-        for (int i = end; i < lines.size(); ++i) updated.append(lines[i]);
-        lines = std::move(updated);
-    } else {
-        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty()) lines.append(QString());
-        lines.append(sectionLines);
+    QString marketplaceDir;
+    if (installCodexPluginFiles(home, command, &marketplaceDir)) {
+        upsertTomlSection(lines, QString::fromLatin1(kCodexMarketplaceHeader),
+                          {QStringLiteral("source_type = \"local\""),
+                           QString("source = \"%1\"").arg(escapeTomlBasicString(marketplaceDir))});
+        upsertTomlSection(lines, QString::fromLatin1(kCodexPluginHeader), {QStringLiteral("enabled = true")});
     }
 
     const QByteArray out = (lines.join('\n') + '\n').toUtf8();
     return writeAtomicUtf8(path, out, error);
 }
 
-bool uninstallToml(const QString& path, QString* error) {
+bool uninstallToml(const QString& path, const QString& home, QString* error) {
+    QDir(QDir(home).filePath(".codex/marketplaces/gstpipestudio")).removeRecursively();
+    QDir(QDir(home).filePath(".codex/plugins/cache/gstpipestudio-local")).removeRecursively();
+
     QFile file(path);
     if (!file.exists()) return true;
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
@@ -355,15 +412,11 @@ bool uninstallToml(const QString& path, QString* error) {
     QStringList lines = existing.split('\n');
     while (!lines.isEmpty() && lines.last().isEmpty()) lines.removeLast();
 
-    const auto [start, end] = findCodexSection(lines);
-    if (start < 0) return true;
+    removeTomlSection(lines, QString::fromLatin1(kCodexSectionHeader));
+    removeTomlSection(lines, QString::fromLatin1(kCodexMarketplaceHeader));
+    removeTomlSection(lines, QString::fromLatin1(kCodexPluginHeader));
 
-    QStringList updated;
-    for (int i = 0; i < start; ++i) updated.append(lines[i]);
-    for (int i = end; i < lines.size(); ++i) updated.append(lines[i]);
-    while (!updated.isEmpty() && updated.last().trimmed().isEmpty()) updated.removeLast();
-
-    const QByteArray out = updated.isEmpty() ? QByteArray() : (updated.join('\n') + '\n').toUtf8();
+    const QByteArray out = lines.isEmpty() ? QByteArray() : (lines.join('\n') + '\n').toUtf8();
     return writeAtomicUtf8(path, out, error);
 }
 
@@ -441,7 +494,7 @@ bool McpClientInstaller::install(McpClient client, const QString& command, const
         return installAntigravityPlugin(home, cmd, error);
     }
     const QString path = configPathFor(client, home);
-    const bool ok = metaFor(client).isToml ? installToml(path, cmd, error) : installJson(path, cmd, error);
+    const bool ok = metaFor(client).isToml ? installToml(path, cmd, home, error) : installJson(path, cmd, error);
     if (ok && client == McpClient::ClaudeCode) {
         installBundledSkillsTo(QDir(home).filePath(".claude/skills"));
     } else if (ok && client == McpClient::Codex) {
@@ -456,7 +509,7 @@ bool McpClientInstaller::uninstall(McpClient client, const QString& homeOverride
         return uninstallAntigravityPlugin(home, error);
     }
     const QString path = configPathFor(client, home);
-    const bool ok = metaFor(client).isToml ? uninstallToml(path, error) : uninstallJson(path, error);
+    const bool ok = metaFor(client).isToml ? uninstallToml(path, home, error) : uninstallJson(path, error);
     if (ok && client == McpClient::ClaudeCode) {
         uninstallBundledSkillsFrom(QDir(home).filePath(".claude/skills"));
     } else if (ok && client == McpClient::Codex) {

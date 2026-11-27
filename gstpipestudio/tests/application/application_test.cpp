@@ -298,6 +298,8 @@ private slots:
         QVERIFY2(McpClientInstaller::install(McpClient::Codex, "gps-mcp", home, &err), qPrintable(err));
         QVERIFY(McpClientInstaller::status(McpClient::Codex, home).installed);
         QVERIFY(QFileInfo::exists(QDir(home).filePath(".agents/skills/gstpipestudio-pipeline-architect/SKILL.md")));
+        QVERIFY(QFileInfo::exists(QDir(home).filePath(".codex/marketplaces/gstpipestudio/.agents/plugins/marketplace.json")));
+        QVERIFY(QFileInfo::exists(QDir(home).filePath(".codex/plugins/cache/gstpipestudio-local/gstpipestudio/0.5.0/.codex-plugin/plugin.json")));
         QVERIFY2(McpClientInstaller::install(McpClient::Codex, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
         {
             QFile f(codexPath);
@@ -306,11 +308,15 @@ private slots:
             QVERIFY(text.contains("# User Codex config"));
             QVERIFY(text.contains("[mcp_servers.existing]"));
             QCOMPARE(text.count("[mcp_servers.gstpipestudio]"), 1);
+            QVERIFY(text.contains("[marketplaces.gstpipestudio-local]"));
+            QVERIFY(text.contains("[plugins.\"gstpipestudio@gstpipestudio-local\"]"));
             QVERIFY(text.contains("command = \"/usr/bin/gps-mcp\""));
         }
         QVERIFY2(McpClientInstaller::uninstall(McpClient::Codex, home, &err), qPrintable(err));
         QVERIFY(!McpClientInstaller::status(McpClient::Codex, home).installed);
         QVERIFY(!QFileInfo::exists(QDir(home).filePath(".agents/skills/gstpipestudio-pipeline-architect")));
+        QVERIFY(!QFileInfo::exists(QDir(home).filePath(".codex/marketplaces/gstpipestudio")));
+        QVERIFY(!QFileInfo::exists(QDir(home).filePath(".codex/plugins/cache/gstpipestudio-local")));
         {
             QFile f(codexPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
@@ -318,6 +324,8 @@ private slots:
             QVERIFY(text.contains("# User Codex config"));
             QVERIFY(text.contains("[mcp_servers.existing]"));
             QVERIFY(!text.contains("[mcp_servers.gstpipestudio]"));
+            QVERIFY(!text.contains("[marketplaces.gstpipestudio-local]"));
+            QVERIFY(!text.contains("[plugins.\"gstpipestudio@gstpipestudio-local\"]"));
         }
     }
 

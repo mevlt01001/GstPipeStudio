@@ -1,0 +1,43 @@
+{
+  "name": "gstpipestudio",
+  "version": "0.5.0",
+  "description": "Design, validate, debug, and compile real-time GStreamer and DeepStream pipelines, build custom C++17 ElementSDK nodes, and export dual-personality .so runtimes via gps-mcp.",
+  "author": {
+    "name": "mevlt01001"
+  },
+  "homepage": "https://github.com/mevlt01001/GstPipeStudio",
+  "repository": "https://github.com/mevlt01001/GstPipeStudio",
+  "license": "MIT",
+  "keywords": [
+    "gstreamer",
+    "deepstream",
+    "pipeline",
+    "video",
+    "audio",
+    "element-sdk",
+    "runtime-sdk",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "GstPipeStudio",
+    "shortDescription": "Real-time GStreamer & DeepStream pipeline IDE and .so compiler",
+    "longDescription": "Connect Codex to GstPipeStudio via gps-mcp to inspect GStreamer/DeepStream factories, edit pipelines atomically, validate negotiated caps, profile latency/drops, build custom C++17 ElementSDK nodes, and export dual-personality .so runtimes.",
+    "developerName": "mevlt01001",
+    "category": "Engineering",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/mevlt01001/GstPipeStudio",
+    "defaultPrompt": [
+      "Inspect my active GstPipeStudio pipeline and diagnose any caps or latency bottlenecks",
+      "Build a custom ElementSDK C++17 node with an async UDP float control mailbox input",
+      "Expose runtime parameters, export my pipeline as a compiled .so, and generate a Host UI integration guide"
+    ],
+    "brandColor": "#76B900",
+    "logo": "./assets/logo.svg"
+  }
+}
