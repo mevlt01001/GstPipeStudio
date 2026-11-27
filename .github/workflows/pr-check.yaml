@@ -11,6 +11,7 @@ on:
       - gstpipestudio/**
       - element_sdk/**
       - runtime_sdk/**
+      - agent_plugin/**
       - .github/workflows/**
       - docs/**
       - README.md
@@ -94,6 +95,7 @@ jobs:
           cmake --build build -j
 
       - name: Test GstPipeStudio & Smoke Check gps-mcp
+        shell: bash
         run: |
           set -o pipefail
           ctest --test-dir build --output-on-failure | tee /tmp/ctest.log
@@ -110,15 +112,18 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage install
+        shell: bash
         run: DESTDIR=/tmp/stage cmake --install build
 
       - name: Package Check
+        shell: bash
         run: |
           gstpipestudio/scripts/make_deb.sh 22.04 x86_64
           dpkg-deb -c out/GstPipeStudio-22.04-x86_64.deb > /tmp/deb-contents.txt
           grep -q "./usr/bin/gps-mcp" /tmp/deb-contents.txt
           grep -q "./usr/lib/gstpipestudio/sdk/" /tmp/deb-contents.txt
           grep -q "./usr/lib/gstpipestudio/runtime_sdk/" /tmp/deb-contents.txt
+          grep -q "./usr/lib/gstpipestudio/agent_plugin/gstpipestudio/plugin.json" /tmp/deb-contents.txt
 
       - name: Upload review artifacts
         if: always()
