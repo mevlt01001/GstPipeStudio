@@ -32,6 +32,7 @@ class NotificationOverlay;
 class QLabel;
 class QLineEdit;
 class QTabBar;
+class QToolButton;
 class Panels;
 class SaveFlow;
 class SetupPage;
@@ -124,6 +125,7 @@ private:
     void focusSearch();
     void showWelcomeTour();
     void showAbout();
+    void updateMcpStatus();
     // Why commands are off: GStreamer is not ready, a step is running, the canvas cannot be edited now, or nothing fit is
     // selected.
     QString environmentReason() const;
@@ -148,7 +150,7 @@ private:
     NotificationOverlay* notifications_ = nullptr;
     QLabel* state_ = nullptr;
     QLabel* environment_ = nullptr;
-    QLabel* mcpLabel_ = nullptr;
+    QToolButton* mcpButton_ = nullptr;
     QLineEdit* command_ = nullptr;
     bool built_ = false;         // menus and actions exist: the state can be shown
     bool refreshDue_ = false;    // a refresh is on its way

@@ -115,13 +115,28 @@ qint64 McpAuditLogger::record(McpAuditEntry entry) {
     QFile jsonl(jsonlPath());
     qint64 nextSeq = 1;
     if (jsonl.open(QIODevice::ReadOnly)) {
-        while (!jsonl.atEnd()) {
-            const QByteArray line = jsonl.readLine().trimmed();
-            if (line.isEmpty()) continue;
-            const QJsonObject obj = QJsonDocument::fromJson(line).object();
-            const qint64 s = static_cast<qint64>(obj.value("seq").toDouble(0));
-            if (s >= nextSeq) nextSeq = s + 1;
+        const qint64 sz = jsonl.size();
+        const qint64 tailStart = qMax<qint64>(0, sz - 65536);
+        auto scanFrom = [&](qint64 offset, bool dropPartialFirstLine) {
+            qint64 maxSeq = 0;
+            if (!jsonl.seek(offset)) return maxSeq;
+            if (dropPartialFirstLine && !jsonl.atEnd()) jsonl.readLine();
+            while (!jsonl.atEnd()) {
+                const QByteArray line = jsonl.readLine().trimmed();
+                if (line.isEmpty()) continue;
+                QJsonParseError err;
+                const QJsonDocument doc = QJsonDocument::fromJson(line, &err);
+                if (err.error != QJsonParseError::NoError || !doc.isObject()) continue;
+                const qint64 s = static_cast<qint64>(doc.object().value("seq").toDouble(0));
+                if (s > maxSeq) maxSeq = s;
+            }
+            return maxSeq;
+        };
+        qint64 maxSeq = scanFrom(tailStart, tailStart > 0);
+        if (maxSeq == 0 && tailStart > 0) {
+            maxSeq = scanFrom(0, false);
         }
+        if (maxSeq >= nextSeq) nextSeq = maxSeq + 1;
         jsonl.close();
     }
     if (entry.seq <= 0) entry.seq = nextSeq;

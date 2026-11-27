@@ -39,6 +39,7 @@
 #include "capspage.h"
 #include "drawer.h"
 #include "elementitem.h"
+#include "mcpclientbar.h"
 #include "document.h"
 #include "documenttabs.h"
 #include "documentbackup.h"
@@ -2983,6 +2984,27 @@ private slots:
         QVERIFY(cfg.isObject());
         QCOMPARE(cfg.object().value("mcpServers").toObject().value("gstpipestudio").toObject().value("command").toString(),
                  QString("gps-mcp"));
+
+        // Bridge badge & 1-click client toggle bar
+        auto* badge = panel.findChild<QLabel*>("mcpBridgeBadge");
+        QVERIFY(badge);
+        panel.setBridgeListening(true);
+        QVERIFY(badge->text().contains("Bridge Live"));
+        panel.setBridgeListening(false);
+        QVERIFY(badge->text().contains("Bridge Offline"));
+
+        QTemporaryDir fakeHome;
+        QVERIFY(fakeHome.isValid());
+        QVERIFY(panel.clientBar());
+        panel.clientBar()->setHomeOverride(fakeHome.path());
+        auto* codexBtn = panel.findChild<QPushButton*>("mcpClientBtn_codex");
+        QVERIFY(codexBtn);
+        QVERIFY(!codexBtn->property("mcpConnected").toBool());
+        codexBtn->click();
+        QVERIFY(codexBtn->property("mcpConnected").toBool());
+        QVERIFY(QFileInfo::exists(QDir(fakeHome.path()).filePath(".codex/config.toml")));
+        codexBtn->click();
+        QVERIFY(!codexBtn->property("mcpConnected").toBool());
     }
 
     void onboardingTourStepsThroughPagesCopiesMcpAndMarksCompleted() {
@@ -2992,6 +3014,11 @@ private slots:
 
         MainWindow w(c.get());
         w.show();
+
+        auto* mcpStatusBtn = w.findChild<QToolButton*>("mcpStatusButton");
+        QVERIFY(mcpStatusBtn);
+        mcpStatusBtn->click();
+        QVERIFY(w.mcpPanel() && w.mcpPanel()->isVisible());
 
         auto* action = w.findChild<QAction*>("actionWelcomeTour");
         QVERIFY(action);
@@ -3028,6 +3055,7 @@ private slots:
             QCOMPARE(stack->currentIndex(), 3);
             QCOMPARE(stepLabel->text(), QString("Step 4 of 4"));
             QCOMPARE(nextBtn->text(), QString("Get Started"));
+            QVERIFY(dialog->findChild<QWidget*>("mcpClientBar") != nullptr);
 
             copyBtn->click();
             const QString copied = QGuiApplication::clipboard()->text();

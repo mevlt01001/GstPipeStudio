@@ -19,7 +19,7 @@ McpBridgeServer::McpBridgeServer(AppServices& services, McpAuditLogger& audit, C
     connect(&server_, &QLocalServer::newConnection, this, &McpBridgeServer::onNewConnection);
 }
 
-McpBridgeServer::~McpBridgeServer() { stop(); }
+McpBridgeServer::~McpBridgeServer() { stopInternal(false); }
 
 bool McpBridgeServer::start() {
     if (server_.isListening()) return true;
@@ -31,12 +31,17 @@ bool McpBridgeServer::start() {
                                        QString("Failed to listen on %1: %2").arg(path, server_.errorString()));
         return false;
     }
+    emit listeningChanged(true);
     return true;
 }
 
-void McpBridgeServer::stop() {
-    if (server_.isListening()) server_.close();
+void McpBridgeServer::stop() { stopInternal(true); }
+
+void McpBridgeServer::stopInternal(bool emitSignal) {
+    const bool wasListening = server_.isListening();
+    if (wasListening) server_.close();
     QLocalServer::removeServer(socketPath());
+    if (wasListening && emitSignal) emit listeningChanged(false);
 }
 
 void McpBridgeServer::onNewConnection() {

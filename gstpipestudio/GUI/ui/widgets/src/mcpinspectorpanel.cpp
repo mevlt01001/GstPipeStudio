@@ -8,7 +8,6 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QJsonDocument>
-#include <QJsonObject>
 #include <QJsonParseError>
 #include <QLabel>
 #include <QLineEdit>
@@ -18,6 +17,10 @@
 #include <QTableWidget>
 #include <QUrl>
 #include <QVBoxLayout>
+
+#include "mcpclientbar.h"
+#include "mcpclientinstaller.h"
+#include "theme.h"
 
 namespace {
 
@@ -42,16 +45,21 @@ McpInspectorPanel::McpInspectorPanel(McpAuditLogger& audit, QWidget* parent)
     setObjectName("mcpInspectorPanel");
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(6, 6, 6, 6);
+    root->setContentsMargins(8, 8, 8, 8);
     root->setSpacing(6);
 
-    auto* toolbar = new QHBoxLayout();
-    toolbar->setSpacing(6);
+    // Row 1: Bridge status + One-click AI client registration + Utility actions
+    auto* topRow = new QHBoxLayout();
+    topRow->setSpacing(8);
 
-    filterEdit_ = new QLineEdit(this);
-    filterEdit_->setObjectName("mcpFilterEdit");
-    filterEdit_->setPlaceholderText("Filter MCP calls (client, method, tool, status)...");
-    filterEdit_->setClearButtonEnabled(true);
+    bridgeBadge_ = new QLabel(this);
+    bridgeBadge_->setObjectName("mcpBridgeBadge");
+    updateBridgeBadge();
+
+    auto* connectLabel = new QLabel("Clients:", this);
+    Theme::setStyle(connectLabel, "color: @muted@;");
+
+    clientBar_ = new McpClientBar(this);
 
     copyButton_ = new QPushButton("Copy MCP Config", this);
     copyButton_->setObjectName("mcpCopyConfigButton");
@@ -62,11 +70,21 @@ McpInspectorPanel::McpInspectorPanel(McpAuditLogger& audit, QWidget* parent)
     clearButton_ = new QPushButton("Clear", this);
     clearButton_->setObjectName("mcpClearButton");
 
-    toolbar->addWidget(filterEdit_, 1);
-    toolbar->addWidget(copyButton_);
-    toolbar->addWidget(openLogButton_);
-    toolbar->addWidget(clearButton_);
-    root->addLayout(toolbar);
+    topRow->addWidget(bridgeBadge_);
+    topRow->addWidget(connectLabel);
+    topRow->addWidget(clientBar_);
+    topRow->addStretch(1);
+    topRow->addWidget(copyButton_);
+    topRow->addWidget(openLogButton_);
+    topRow->addWidget(clearButton_);
+    root->addLayout(topRow);
+
+    // Row 2: Filter
+    filterEdit_ = new QLineEdit(this);
+    filterEdit_->setObjectName("mcpFilterEdit");
+    filterEdit_->setPlaceholderText("Filter MCP calls (client, method, tool, status)...");
+    filterEdit_->setClearButtonEnabled(true);
+    root->addWidget(filterEdit_);
 
     auto* vSplitter = new QSplitter(Qt::Vertical, this);
 
@@ -76,6 +94,7 @@ McpInspectorPanel::McpInspectorPanel(McpAuditLogger& audit, QWidget* parent)
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table_->setAlternatingRowColors(true);
     table_->verticalHeader()->setVisible(false);
     table_->horizontalHeader()->setStretchLastSection(false);
     table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
@@ -91,22 +110,28 @@ McpInspectorPanel::McpInspectorPanel(McpAuditLogger& audit, QWidget* parent)
     auto* reqLayout = new QVBoxLayout(reqPane);
     reqLayout->setContentsMargins(0, 0, 0, 0);
     reqLayout->setSpacing(2);
-    reqLayout->addWidget(new QLabel("Request JSON", reqPane));
+    auto* reqTitle = new QLabel("Request JSON", reqPane);
+    Theme::setStyle(reqTitle, "color: @muted@; font-weight: 600;");
+    reqLayout->addWidget(reqTitle);
     requestView_ = new QPlainTextEdit(reqPane);
     requestView_->setObjectName("mcpRequestView");
     requestView_->setReadOnly(true);
     requestView_->setFont(monoFont());
+    requestView_->setPlaceholderText("Select an MCP call above to inspect its JSON-RPC request.");
     reqLayout->addWidget(requestView_, 1);
 
     auto* respPane = new QWidget(jsonSplitter);
     auto* respLayout = new QVBoxLayout(respPane);
     respLayout->setContentsMargins(0, 0, 0, 0);
     respLayout->setSpacing(2);
-    respLayout->addWidget(new QLabel("Response JSON", respPane));
+    auto* respTitle = new QLabel("Response JSON", respPane);
+    Theme::setStyle(respTitle, "color: @muted@; font-weight: 600;");
+    respLayout->addWidget(respTitle);
     responseView_ = new QPlainTextEdit(respPane);
     responseView_->setObjectName("mcpResponseView");
     responseView_->setReadOnly(true);
     responseView_->setFont(monoFont());
+    responseView_->setPlaceholderText("Select an MCP call above to inspect its JSON-RPC response.");
     respLayout->addWidget(responseView_, 1);
 
     vSplitter->addWidget(table_);
@@ -120,18 +145,48 @@ McpInspectorPanel::McpInspectorPanel(McpAuditLogger& audit, QWidget* parent)
     connect(openLogButton_, &QPushButton::clicked, this, &McpInspectorPanel::openAuditLog);
     connect(clearButton_, &QPushButton::clicked, this, [this] { audit_.clear(); });
     connect(table_, &QTableWidget::itemSelectionChanged, this, &McpInspectorPanel::showSelectedDetails);
+    connect(clientBar_, &McpClientBar::clientToggled, this, &McpInspectorPanel::clientToggled);
+    connect(clientBar_, &McpClientBar::errorOccurred, this, &McpInspectorPanel::clientError);
 
     connect(&audit_, &McpAuditLogger::recorded, this, &McpInspectorPanel::appendEntry);
     connect(&audit_, &McpAuditLogger::cleared, this, &McpInspectorPanel::clearEntries);
 
+    Theme::onChanged(this, [this] {
+        updateBridgeBadge();
+        for (int row = 0; row < table_->rowCount(); ++row) {
+            if (QTableWidgetItem* statusItem = table_->item(row, 5)) {
+                const int idx = table_->item(row, 0)->data(Qt::UserRole).toInt();
+                if (idx >= 0 && idx < entries_.size()) {
+                    statusItem->setForeground(entries_.at(idx).ok ? Theme::accent() : Theme::error());
+                }
+            }
+        }
+    });
+
     loadRecent();
 }
 
+void McpInspectorPanel::setBridgeListening(bool listening) {
+    if (bridgeListening_ == listening) return;
+    bridgeListening_ = listening;
+    updateBridgeBadge();
+}
+
+void McpInspectorPanel::updateBridgeBadge() {
+    if (!bridgeBadge_) return;
+    if (bridgeListening_) {
+        bridgeBadge_->setText(QString::fromUtf8("\xE2\x97\x8F Bridge Live"));
+        bridgeBadge_->setToolTip("Live GUI MCP bridge is listening for gps-mcp connections.");
+        Theme::setStyle(bridgeBadge_, "color: @accent@; font-weight: 600;");
+    } else {
+        bridgeBadge_->setText(QString::fromUtf8("\xE2\x97\x8B Bridge Offline"));
+        bridgeBadge_->setToolTip("Live GUI MCP bridge is not active.");
+        Theme::setStyle(bridgeBadge_, "color: @muted@;");
+    }
+}
+
 QString McpInspectorPanel::mcpConfigJson() {
-    const QJsonObject root{
-        {"mcpServers", QJsonObject{{"gstpipestudio", QJsonObject{{"command", "gps-mcp"}}}}},
-    };
-    return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    return McpClientInstaller::configSnippet(McpClient::Antigravity);
 }
 
 void McpInspectorPanel::loadRecent() {
@@ -158,15 +213,19 @@ void McpInspectorPanel::appendEntry(const McpAuditEntry& entry) {
 
     auto* timeItem = new QTableWidgetItem(entry.timestamp);
     timeItem->setData(Qt::UserRole, idx);
+    auto* statusItem = new QTableWidgetItem(status);
+    statusItem->setForeground(entry.ok ? Theme::accent() : Theme::error());
+
     table_->setItem(row, 0, timeItem);
     table_->setItem(row, 1, new QTableWidgetItem(client));
     table_->setItem(row, 2, new QTableWidgetItem(target));
     table_->setItem(row, 3, new QTableWidgetItem(entry.mode));
     table_->setItem(row, 4, new QTableWidgetItem(QString::number(entry.durationMs, 'f', 2)));
-    table_->setItem(row, 5, new QTableWidgetItem(status));
+    table_->setItem(row, 5, statusItem);
 
-    applyFilter();
-    if (table_->currentRow() < 0 && !table_->isRowHidden(row)) {
+    const bool hidden = !matchesFilter(entry, filterEdit_->text().trimmed());
+    table_->setRowHidden(row, hidden);
+    if (table_->currentRow() < 0 && !hidden) {
         table_->selectRow(row);
     }
     emit countChanged(entries_.size());
@@ -180,22 +239,21 @@ void McpInspectorPanel::clearEntries() {
     emit countChanged(0);
 }
 
+bool McpInspectorPanel::matchesFilter(const McpAuditEntry& e, const QString& needle) const {
+    if (needle.isEmpty()) return true;
+    return e.clientName.contains(needle, Qt::CaseInsensitive) ||
+           e.method.contains(needle, Qt::CaseInsensitive) ||
+           e.toolOrResource.contains(needle, Qt::CaseInsensitive) ||
+           e.mode.contains(needle, Qt::CaseInsensitive) ||
+           e.errorSummary.contains(needle, Qt::CaseInsensitive) ||
+           (e.ok ? QStringLiteral("ok") : QStringLiteral("error")).contains(needle, Qt::CaseInsensitive);
+}
+
 void McpInspectorPanel::applyFilter() {
     const QString needle = filterEdit_->text().trimmed();
     for (int row = 0; row < table_->rowCount(); ++row) {
-        if (needle.isEmpty()) {
-            table_->setRowHidden(row, false);
-            continue;
-        }
         const int idx = table_->item(row, 0)->data(Qt::UserRole).toInt();
-        const McpAuditEntry& e = entries_.at(idx);
-        const bool match = e.clientName.contains(needle, Qt::CaseInsensitive) ||
-                           e.method.contains(needle, Qt::CaseInsensitive) ||
-                           e.toolOrResource.contains(needle, Qt::CaseInsensitive) ||
-                           e.mode.contains(needle, Qt::CaseInsensitive) ||
-                           e.errorSummary.contains(needle, Qt::CaseInsensitive) ||
-                           (e.ok ? QStringLiteral("ok") : QStringLiteral("error")).contains(needle, Qt::CaseInsensitive);
-        table_->setRowHidden(row, !match);
+        table_->setRowHidden(row, !matchesFilter(entries_.at(idx), needle));
     }
 }
 

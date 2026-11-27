@@ -13,6 +13,7 @@
 #include <algorithm>
 
 #include "appservices.h"
+#include "boxplacement.h"
 #include "buildinfo.h"
 #include "contract.h"
 #include "controller.h"
@@ -226,10 +227,18 @@ bool McpServerCore::tryForwardToLiveGui(const QString& method, const QJsonObject
     socket.write(QJsonDocument(envelope).toJson(QJsonDocument::Compact) + '\n');
     socket.flush();
 
+    int timeoutMs = 35000;
+    if (method == "tools/call") {
+        const QString tool = params.value("name").toString();
+        if (tool == "build_custom_plugin" || tool == "export_pipeline_so" || tool == "probe_pipeline_metrics") {
+            timeoutMs = 90000;
+        }
+    }
+
     QByteArray line;
     QElapsedTimer timer;
     timer.start();
-    while (timer.elapsed() < 35000) {
+    while (timer.elapsed() < timeoutMs) {
         if (!socket.waitForReadyRead(1000)) {
             if (socket.state() == QLocalSocket::UnconnectedState) break;
             continue;
@@ -749,6 +758,7 @@ QJsonObject McpServerCore::toolEditPipeline(Controller* controller, const QJsonO
 
     const bool ok = controller->applyBatchEdit("MCP edit_pipeline", [&](gps::Graph& g, QString* localErr) {
         QHash<QString, QString> aliases;
+        std::vector<std::string> unpositioned;
         auto resolve = [&](const QString& name) { return aliases.value(name, name); };
 
         for (int i = 0; i < ops.size(); ++i) {
@@ -758,6 +768,7 @@ QJsonObject McpServerCore::toolEditPipeline(Controller* controller, const QJsonO
             if (op == "clear") {
                 g = gps::Graph{};
                 aliases.clear();
+                unpositioned.clear();
             } else if (op == "add_element") {
                 const QString factory = opObj.value("factory").toString();
                 if (factory.isEmpty()) {
@@ -769,11 +780,13 @@ QJsonObject McpServerCore::toolEditPipeline(Controller* controller, const QJsonO
                 for (auto it = pObj.begin(); it != pObj.end(); ++it) {
                     props[toStd(it.key())] = toStd(it.value().toVariant().toString());
                 }
+                const bool hasCoords = opObj.contains("x") || opObj.contains("y");
                 const double x = opObj.value("x").toDouble(0.0);
                 const double y = opObj.value("y").toDouble(0.0);
                 const std::string added = g.addElement(toStd(factory), props, x, y);
                 const QString addedQ = fromStd(added);
                 created.append(addedQ);
+                if (!hasCoords) unpositioned.push_back(added);
                 const QString alias = opObj.value("id").toString(opObj.value("alias").toString());
                 if (!alias.isEmpty()) aliases.insert(alias, addedQ);
             } else if (op == "remove_element") {
@@ -869,6 +882,11 @@ QJsonObject McpServerCore::toolEditPipeline(Controller* controller, const QJsonO
             } else {
                 *localErr = QString("op[%1] unknown operation '%2'").arg(i).arg(op);
                 return false;
+            }
+        }
+        if (!wantAlign) {
+            for (const std::string& name : unpositioned) {
+                BoxPlacement::placeNew(g, {name}, [](const std::string&) { return 110.0; });
             }
         }
         return true;

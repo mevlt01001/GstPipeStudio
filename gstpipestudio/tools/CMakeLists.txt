@@ -12,3 +12,8 @@ if(GPS_BUNDLE_QT)
     set_target_properties(gps-mcp PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
     target_link_options(gps-mcp PRIVATE LINKER:--disable-new-dtags)
 endif()
+
+add_custom_target(install-mcp-clients
+    COMMAND $<TARGET_FILE:gps-mcp> --install-client all
+    DEPENDS gps-mcp
+    COMMENT "Registering gps-mcp with detected AI clients")

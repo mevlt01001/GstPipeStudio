@@ -3,6 +3,8 @@
 #include "boxplacement.h"
 #include "diagnosticlog.h"
 #include "graph.h"
+#include "mcpaudit.h"
+#include "mcpclientinstaller.h"
 #include "pipelinecompiler.h"
 #include "pluginscaffolder.h"
 #include "pluginspec.h"
@@ -15,7 +17,10 @@
 #endif
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardPaths>
@@ -200,6 +205,116 @@ private slots:
             QVERIFY(inspectOut.contains("frames"));
         }
 #endif
+    }
+
+    void mcpClientInstallerJsonAndTomlRoundTrip() {
+        QTemporaryDir homeDir;
+        QVERIFY(homeDir.isValid());
+        const QString home = homeDir.path();
+
+        // 1. JSON merge preserves existing servers & top-level keys (Antigravity)
+        const QString agPath = QDir(home).filePath(".gemini/config/mcp_config.json");
+        QVERIFY(QDir().mkpath(QFileInfo(agPath).absolutePath()));
+        {
+            QFile f(agPath);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            f.write(R"({"extra":42,"mcpServers":{"other":{"command":"other-bin"}}})");
+        }
+        QString err;
+        QVERIFY2(McpClientInstaller::install(McpClient::Antigravity, "gps-mcp", home, &err), qPrintable(err));
+        const McpClientStatus agStatus = McpClientInstaller::status(McpClient::Antigravity, home);
+        QVERIFY(agStatus.detected);
+        QVERIFY(agStatus.installed);
+        {
+            QFile f(agPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+            QCOMPARE(root.value("extra").toInt(), 42);
+            const QJsonObject servers = root.value("mcpServers").toObject();
+            QCOMPARE(servers.value("other").toObject().value("command").toString(), QString("other-bin"));
+            QCOMPARE(servers.value("gstpipestudio").toObject().value("command").toString(), QString("gps-mcp"));
+        }
+        QVERIFY2(McpClientInstaller::uninstall(McpClient::Antigravity, home, &err), qPrintable(err));
+        QVERIFY(!McpClientInstaller::status(McpClient::Antigravity, home).installed);
+        {
+            QFile f(agPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+            QVERIFY(!root.value("mcpServers").toObject().contains("gstpipestudio"));
+            QCOMPARE(root.value("mcpServers").toObject().value("other").toObject().value("command").toString(),
+                     QString("other-bin"));
+        }
+
+        // 2. Malformed JSON is never clobbered
+        const QString claudePath = QDir(home).filePath(".config/Claude/claude_desktop_config.json");
+        QVERIFY(QDir().mkpath(QFileInfo(claudePath).absolutePath()));
+        {
+            QFile f(claudePath);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            f.write("{broken json");
+        }
+        QVERIFY(!McpClientInstaller::install(McpClient::ClaudeDesktop, "gps-mcp", home, &err));
+        QVERIFY(!err.isEmpty());
+        {
+            QFile f(claudePath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            QCOMPARE(QString::fromUtf8(f.readAll()), QString("{broken json"));
+        }
+
+        // 3. TOML merge preserves comments and unrelated tables (Codex)
+        const QString codexPath = QDir(home).filePath(".codex/config.toml");
+        QVERIFY(QDir().mkpath(QFileInfo(codexPath).absolutePath()));
+        {
+            QFile f(codexPath);
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
+            f.write("# User Codex config\nmodel = \"gpt-5\"\n\n[mcp_servers.existing]\ncommand = \"foo\"\n");
+        }
+        QVERIFY2(McpClientInstaller::install(McpClient::Codex, "gps-mcp", home, &err), qPrintable(err));
+        QVERIFY(McpClientInstaller::status(McpClient::Codex, home).installed);
+        QVERIFY2(McpClientInstaller::install(McpClient::Codex, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
+        {
+            QFile f(codexPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QString text = QString::fromUtf8(f.readAll());
+            QVERIFY(text.contains("# User Codex config"));
+            QVERIFY(text.contains("[mcp_servers.existing]"));
+            QCOMPARE(text.count("[mcp_servers.gstpipestudio]"), 1);
+            QVERIFY(text.contains("command = \"/usr/bin/gps-mcp\""));
+        }
+        QVERIFY2(McpClientInstaller::uninstall(McpClient::Codex, home, &err), qPrintable(err));
+        QVERIFY(!McpClientInstaller::status(McpClient::Codex, home).installed);
+        {
+            QFile f(codexPath);
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QString text = QString::fromUtf8(f.readAll());
+            QVERIFY(text.contains("# User Codex config"));
+            QVERIFY(text.contains("[mcp_servers.existing]"));
+            QVERIFY(!text.contains("[mcp_servers.gstpipestudio]"));
+        }
+    }
+
+    void mcpAuditLoggerFastTailSequenceAndClear() {
+        QTemporaryDir auditDir;
+        QVERIFY(auditDir.isValid());
+        {
+            McpAuditLogger logger(auditDir.path());
+            for (int i = 1; i <= 15; ++i) {
+                McpAuditEntry e;
+                e.clientName = "test";
+                e.method = "tools/call";
+                e.toolOrResource = QString("tool_%1").arg(i);
+                QCOMPARE(logger.record(e), qint64(i));
+            }
+        }
+        McpAuditLogger reopened(auditDir.path());
+        McpAuditEntry next;
+        next.clientName = "test";
+        next.method = "tools/call";
+        next.toolOrResource = "tool_16";
+        QCOMPARE(reopened.record(next), qint64(16));
+
+        reopened.clear();
+        QCOMPARE(reopened.record(next), qint64(1));
     }
 };
 

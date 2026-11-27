@@ -28,11 +28,13 @@ public:
     QString socketPath() const { return audit_.socketPath(); }
 
 signals:
+    void listeningChanged(bool listening);
     void requestAudited(const QString& method, const QString& target, bool ok, const QString& summary);
 
 private:
     void onNewConnection();
     void handleSocketLine(QLocalSocket* socket, const QByteArray& line);
+    void stopInternal(bool emitSignal);
 
     AppServices& services_;
     McpAuditLogger& audit_;

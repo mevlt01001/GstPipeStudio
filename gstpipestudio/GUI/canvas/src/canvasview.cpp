@@ -125,6 +125,30 @@ void CanvasView::drawBackground(QPainter* p, const QRectF& rect) {
     double top = std::floor(rect.top() / kGrid) * kGrid;
     for (double x = left; x < rect.right(); x += kGrid) p->drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()));
     for (double y = top; y < rect.bottom(); y += kGrid) p->drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y));
+
+    if (scene() && scene()->items().isEmpty() && !dimmed_) {
+        p->save();
+        p->resetTransform();
+        const QRect vp = viewport()->rect();
+        QColor hintColor = Theme::muted();
+        hintColor.setAlpha(155);
+        p->setPen(hintColor);
+        QFont titleFont = p->font();
+        titleFont.setPointSizeF(13.0);
+        titleFont.setWeight(QFont::DemiBold);
+        p->setFont(titleFont);
+        p->drawText(vp.adjusted(24, -22, -24, -22), Qt::AlignCenter, "Empty Pipeline Canvas");
+
+        hintColor.setAlpha(125);
+        p->setPen(hintColor);
+        QFont subFont = p->font();
+        subFont.setPointSizeF(9.5);
+        subFont.setWeight(QFont::Normal);
+        p->setFont(subFont);
+        p->drawText(vp.adjusted(24, 16, -24, 16), Qt::AlignCenter,
+                    "Ctrl+E to add an element  ·  Ctrl+Shift+I to import gst-launch  ·  Right-click for actions");
+        p->restore();
+    }
 }
 
 void CanvasView::ensureSpace(const QRectF& visibleArea) {

@@ -21,6 +21,7 @@ private:
     void skipTour();
 
     QStackedWidget* stack_ = nullptr;
+    QLabel* stepDotsLabel_ = nullptr;
     QLabel* stepLabel_ = nullptr;
     QCheckBox* dontShowCheck_ = nullptr;
     QPushButton* backButton_ = nullptr;

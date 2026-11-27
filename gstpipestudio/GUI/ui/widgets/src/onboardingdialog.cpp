@@ -13,6 +13,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include "mcpclientbar.h"
 #include "mcpinspectorpanel.h"
 #include "settings.h"
 #include "theme.h"
@@ -30,11 +31,16 @@ OnboardingDialog::OnboardingDialog(QWidget* parent) : QDialog(parent) {
     auto* topBar = new QHBoxLayout;
     auto* brandLabel = new QLabel("GstPipeStudio Quick Tour", this);
     Theme::setStyle(brandLabel, "font-size: 13px; font-weight: 600; color: @accent@;");
+    stepDotsLabel_ = new QLabel(this);
+    stepDotsLabel_->setObjectName("onboardingStepDotsLabel");
+    Theme::setStyle(stepDotsLabel_, "font-size: 12px; color: @accent@; letter-spacing: 3px;");
     stepLabel_ = new QLabel(this);
     stepLabel_->setObjectName("onboardingStepLabel");
     Theme::setStyle(stepLabel_, "font-size: 12px; color: @muted@;");
     topBar->addWidget(brandLabel);
     topBar->addStretch(1);
+    topBar->addWidget(stepDotsLabel_);
+    topBar->addSpacing(8);
     topBar->addWidget(stepLabel_);
     root->addLayout(topBar);
 
@@ -97,9 +103,18 @@ OnboardingDialog::OnboardingDialog(QWidget* parent) : QDialog(parent) {
     mcpRow->addWidget(copyBtn);
     mcpLayout->addLayout(mcpRow);
 
+    auto* clientRow = new QHBoxLayout;
+    clientRow->setSpacing(8);
+    auto* connectHint = new QLabel("One-click connect:", mcpExtra);
+    Theme::setStyle(connectHint, "color: @muted@; border: none;");
+    auto* clientBar = new McpClientBar(mcpExtra);
+    clientRow->addWidget(connectHint);
+    clientRow->addWidget(clientBar, 1);
+    mcpLayout->addLayout(clientRow);
+
     auto* configPreview = new QPlainTextEdit(McpInspectorPanel::mcpConfigJson().trimmed(), mcpExtra);
     configPreview->setReadOnly(true);
-    configPreview->setMaximumHeight(92);
+    configPreview->setMaximumHeight(84);
     Theme::setStyle(configPreview, "font-family: 'DejaVu Sans Mono'; font-size: 11px; background: @panel@; color: @text@; border: 1px solid @line@;");
     mcpLayout->addWidget(configPreview);
 
@@ -207,6 +222,11 @@ QWidget* OnboardingDialog::buildStepPage(const QString& badge, const QString& ti
 void OnboardingDialog::updateNavigation() {
     const int idx = stack_->currentIndex();
     const int total = stack_->count();
+    QStringList dots;
+    for (int i = 0; i < total; ++i) {
+        dots << (i == idx ? QString::fromUtf8("\xE2\x97\x8F") : QString::fromUtf8("\xE2\x97\x8B"));
+    }
+    stepDotsLabel_->setText(dots.join(' '));
     stepLabel_->setText(QString("Step %1 of %2").arg(idx + 1).arg(total));
     backButton_->setEnabled(idx > 0);
     nextButton_->setText(idx + 1 >= total ? "Get Started" : "Next");

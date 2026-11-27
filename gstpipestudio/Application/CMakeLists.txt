@@ -57,6 +57,7 @@ add_library(gps_application STATIC
     layout/include/layoutrunner.h layout/src/layoutrunner.cpp
     mcp/include/mcpaudit.h mcp/src/mcpaudit.cpp
     mcp/include/mcpbridge.h mcp/src/mcpbridge.cpp
+    mcp/include/mcpclientinstaller.h mcp/src/mcpclientinstaller.cpp
     mcp/include/mcpservercore.h mcp/src/mcpservercore.cpp)
 target_include_directories(gps_application PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include

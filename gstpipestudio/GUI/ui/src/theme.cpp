@@ -146,13 +146,15 @@ QMainWindow, QDialog { background: @bg@; }
 QToolTip { background: @panel@; color: @text@; border: 1px solid @line@; padding: 3px; }
 
 QToolBar { background: @panel@; border: none; border-bottom: 1px solid @line@; spacing: 6px; padding: 4px 8px; }
-QToolButton { background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 5px 12px; }
+QToolButton { background: transparent; border: 1px solid transparent; border-radius: 5px; padding: 5px 12px; }
 QToolButton:hover { border-color: @accent@; }
 QToolButton:focus { border: 2px solid @focus@; padding: 4px 11px; }
 QToolButton:pressed { background: @line@; }
 QToolButton:checked { background: @accent@; color: @onAccent@; border-color: @accent@; font-weight: bold; }
 QToolButton:checked:hover { background: @hover@; border-color: @hover@; }
 QToolButton:disabled { color: @disabled@; }
+QToolButton#mcpStatusButton { padding: 2px 8px; color: @muted@; border-radius: 4px; }
+QToolButton#mcpStatusButton:hover { color: @text@; border-color: @line@; }
 QToolButton#primaryAction { background: @accent@; color: @onAccent@; font-weight: bold; }
 QToolButton#primaryAction:hover { background: @hover@; }
 QToolButton#primaryAction:focus { border: 2px solid @text@; }
@@ -172,19 +174,20 @@ QStatusBar::item { border: none; }
 QStatusBar QLabel { background: transparent; padding-left: 10px; padding-right: 10px; }
 
 QDockWidget { color: @text@; }
-QDockWidget::title { background: @panel@; border-bottom: 1px solid @line@; padding: 6px 10px; font-weight: bold; }
+QDockWidget::title { background: @panel@; border-bottom: 1px solid @line@; padding: 7px 12px; font-weight: bold; }
 
 QTabWidget::pane { border: 1px solid @line@; background: @panel@; top: -1px; }
-QTabBar::tab { background: @bg@; border: 1px solid @line@; border-bottom: none; padding: 6px 16px; margin-right: 2px; color: @muted@; }
+QTabBar::tab { background: @bg@; border: 1px solid @line@; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; padding: 6px 16px; margin-right: 2px; color: @muted@; }
 QTabBar::tab:selected { background: @panel@; color: @text@; border-top: 2px solid @accent@; }
 QTabBar::tab:hover { color: @text@; }
 QToolButton#tabClose { padding: 0px; border: none; border-radius: 3px; color: @muted@; font-size: 11pt; }
 QToolButton#tabClose:hover { color: @text@; background: @line@; }
 QTabBar#documentTabs::tab { padding: 6px 8px 6px 14px; }
 
-QPushButton { background: @button@; border: 1px solid @line@; border-radius: 3px; padding: 6px 18px; min-width: 64px; }
+QPushButton { background: @button@; border: 1px solid @line@; border-radius: 5px; padding: 6px 18px; min-width: 64px; }
 QPushButton:hover { border-color: @accent@; }
 QPushButton:focus { border: 2px solid @focus@; padding: 5px 17px; }
+QPushButton[mcpConnected="true"] { border-color: @accent@; color: @accent@; font-weight: 600; }
 QPushButton[link="true"] { background: transparent; border: none; color: @accent@; padding: 2px 8px; min-width: 0; }
 QPushButton[link="true"]:hover { text-decoration: underline; }
 QPushButton[link="true"]:focus { border: 2px solid @focus@; padding: 0 6px; }
@@ -198,7 +201,7 @@ QPushButton#saveButton:focus, QPushButton[accent="true"]:focus { border: 2px sol
 QPushButton#saveButton:disabled { background: @disabledAccent@; color: @disabledOnAccent@; border-color: @disabledAccent@; }
 
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
-    background: @panel@; border: 1px solid @line@; border-radius: 3px; padding: 5px 8px; min-height: 22px;
+    background: @panel@; border: 1px solid @line@; border-radius: 5px; padding: 5px 8px; min-height: 22px;
     selection-background-color: @accent@; selection-color: @onAccent@; }
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus { border: 2px solid @focus@; padding: 4px 7px; }
 QListWidget:focus, QTableWidget:focus { border: 2px solid @focus@; }

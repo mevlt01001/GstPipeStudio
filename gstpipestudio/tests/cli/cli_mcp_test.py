@@ -97,6 +97,8 @@ def main():
         edit_payload = json.loads(r4["result"]["content"][0]["text"])
         check_eq(len(edit_payload["graph"]["elements"]), 2, "2 elements in graph")
         check_eq(len(edit_payload["graph"]["links"]), 1, "1 link in graph")
+        pos_set = {(e["x"], e["y"]) for e in edit_payload["graph"]["elements"]}
+        check_eq(len(pos_set), 2, "auto-placed elements do not overlap at (0,0)")
 
         # 6. validate_pipeline
         send({
@@ -137,6 +139,40 @@ def main():
             check(bool(e["responseJson"]), f"responseJson recorded for {e['method']}")
             check_eq(e["clientName"], "cli_mcp_test", "clientName recorded")
             check_eq(e["ok"], True, "ok recorded")
+
+        # 8. CLI client registration flags (--install-client, --client-status, --uninstall-client)
+        fake_home = t.path("fake_home")
+        os.makedirs(fake_home, exist_ok=True)
+        for client_id in ("codex", "antigravity"):
+            inst = subprocess.run(
+                [os.path.join(t.bin, "gps-mcp"), "--install-client", client_id, "--home", fake_home],
+                capture_output=True, text=True, env=env, timeout=10,
+            )
+            check_eq(inst.returncode, 0, f"--install-client {client_id} exit 0")
+            inst_json = json.loads(inst.stdout)
+            check_eq(inst_json.get("ok"), True, f"--install-client {client_id} ok")
+
+        st = subprocess.run(
+            [os.path.join(t.bin, "gps-mcp"), "--client-status", "--home", fake_home],
+            capture_output=True, text=True, env=env, timeout=10,
+        )
+        check_eq(st.returncode, 0, "--client-status exit 0")
+        clients = {c["id"]: c for c in json.loads(st.stdout)["clients"]}
+        check_eq(clients["codex"]["installed"], True, "codex installed via CLI")
+        check_eq(clients["antigravity"]["installed"], True, "antigravity installed via CLI")
+        check_eq(clients["claude-desktop"]["installed"], False, "claude-desktop not installed")
+
+        uninst = subprocess.run(
+            [os.path.join(t.bin, "gps-mcp"), "--uninstall-client", "codex", "--home", fake_home],
+            capture_output=True, text=True, env=env, timeout=10,
+        )
+        check_eq(uninst.returncode, 0, "--uninstall-client codex exit 0")
+        st2 = subprocess.run(
+            [os.path.join(t.bin, "gps-mcp"), "--client-status", "--home", fake_home],
+            capture_output=True, text=True, env=env, timeout=10,
+        )
+        clients2 = {c["id"]: c for c in json.loads(st2.stdout)["clients"]}
+        check_eq(clients2["codex"]["installed"], False, "codex uninstalled via CLI")
     finally:
         t.cleanup()
 
