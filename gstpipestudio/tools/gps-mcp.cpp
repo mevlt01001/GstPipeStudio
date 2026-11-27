@@ -11,6 +11,7 @@
 #include <thread>
 
 #include "appservices.h"
+#include "buildinfo.h"
 #include "mcpservercore.h"
 
 int main(int argc, char* argv[]) {
@@ -36,7 +37,8 @@ int main(int argc, char* argv[]) {
     }
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("gps-mcp");
+    app.setOrganizationName("GstPipeStudio");
+    app.setApplicationName(BuildInfo::settingsName());
 
     AppServices services;
     McpServerCore core(services, services.mcpAudit(), headless);
@@ -67,7 +69,7 @@ int main(int argc, char* argv[]) {
                         std::cout.flush();
                     }
                 },
-                Qt::QueuedConnection);
+                Qt::BlockingQueuedConnection);
         }
         eofReached.store(true);
         QMetaObject::invokeMethod(&app, &QCoreApplication::quit, Qt::QueuedConnection);
