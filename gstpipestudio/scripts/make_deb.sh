@@ -20,6 +20,11 @@ for file in include/gps_elem/register.h lib/libgps_element_sdk_plugin.a cmake/Gp
     fi
 done
 
+if [[ ! -f "$PRIVATE/agent_plugin/gstpipestudio/plugin.json" ]]; then
+    printf 'Missing Agent Plugin manifest in staged installation: %s\n' "$PRIVATE/agent_plugin/gstpipestudio/plugin.json" >&2
+    exit 1
+fi
+
 # dpkg-shlibdeps asks for a debian/control file in the folder it runs in; an empty one is enough
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

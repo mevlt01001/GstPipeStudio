@@ -5,6 +5,7 @@ install(FILES ${GPS_ROOT}/../LICENSE DESTINATION share/doc/gstpipestudio RENAME 
 # The vendored libraries the GUI is built with, each with its own licence text.
 install(FILES ${GPS_ROOT}/third_party/quickjs/LICENSE DESTINATION share/doc/gstpipestudio RENAME LICENSE.quickjs)
 install(FILES ${GPS_ROOT}/third_party/elkjs/LICENSE.md DESTINATION share/doc/gstpipestudio RENAME LICENSE.elkjs)
+install(DIRECTORY ${GPS_ROOT}/../agent_plugin/gstpipestudio DESTINATION ${GPS_PRIVATE_DIR}/agent_plugin)
 
 # The programs are in GPS_PRIVATE_DIR/bin (see the top CMakeLists.txt); bin/ gets a link to each, so they are on the PATH.
 # A program started through its link still looks for its Qt and its helpers where it really is.

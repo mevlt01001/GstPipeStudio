@@ -1,9 +1,12 @@
 // mcpclientinstaller.cpp – see mcpclientinstaller.h.
 #include "mcpclientinstaller.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -15,6 +18,7 @@ namespace {
 
 constexpr const char* kServerKey = "gstpipestudio";
 constexpr const char* kCodexSectionHeader = "[mcp_servers.gstpipestudio]";
+constexpr const char* kSkillPrefix = "gstpipestudio-";
 
 struct ClientMeta {
     McpClient client;
@@ -41,10 +45,18 @@ QString resolveHome(const QString& homeOverride) {
     return homeOverride.isEmpty() ? QDir::homePath() : QDir(homeOverride).absolutePath();
 }
 
+QString antigravityPluginDir(const QString& home) {
+    return QDir(home).filePath(".gemini/config/plugins/gstpipestudio");
+}
+
+QString antigravityLegacyMcpPath(const QString& home) {
+    return QDir(home).filePath(".gemini/config/mcp_config.json");
+}
+
 QString configPathFor(McpClient client, const QString& home) {
     const QDir h(home);
     switch (client) {
-    case McpClient::Antigravity: return h.filePath(".gemini/config/mcp_config.json");
+    case McpClient::Antigravity: return QDir(antigravityPluginDir(home)).filePath("mcp_config.json");
     case McpClient::ClaudeDesktop: return h.filePath(".config/Claude/claude_desktop_config.json");
     case McpClient::ClaudeCode: return h.filePath(".claude.json");
     case McpClient::Codex: return h.filePath(".codex/config.toml");
@@ -88,6 +100,70 @@ bool writeAtomicUtf8(const QString& path, const QByteArray& bytes, QString* erro
         return false;
     }
     return true;
+}
+
+bool copyFileOverwrite(const QString& src, const QString& dst, QString* error) {
+    if (!QDir().mkpath(QFileInfo(dst).absolutePath())) {
+        if (error) *error = QString("Cannot create directory for %1").arg(dst);
+        return false;
+    }
+    if (QFileInfo::exists(dst) && !QFile::remove(dst)) {
+        if (error) *error = QString("Cannot overwrite %1").arg(dst);
+        return false;
+    }
+    if (!QFile::copy(src, dst)) {
+        if (error) *error = QString("Cannot copy %1 to %2").arg(src, dst);
+        return false;
+    }
+    return true;
+}
+
+bool copyDirRecursive(const QString& srcDir, const QString& dstDir, const QStringList& skipTopEntries, QString* error) {
+    QDir src(srcDir);
+    if (!src.exists()) {
+        if (error) *error = QString("Missing source directory: %1").arg(srcDir);
+        return false;
+    }
+    if (!QDir().mkpath(dstDir)) {
+        if (error) *error = QString("Cannot create directory: %1").arg(dstDir);
+        return false;
+    }
+    const QFileInfoList entries = src.entryInfoList(QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden);
+    for (const QFileInfo& info : entries) {
+        if (skipTopEntries.contains(info.fileName())) continue;
+        const QString target = QDir(dstDir).filePath(info.fileName());
+        if (info.isDir()) {
+            if (!copyDirRecursive(info.absoluteFilePath(), target, {}, error)) return false;
+        } else {
+            if (!copyFileOverwrite(info.absoluteFilePath(), target, error)) return false;
+        }
+    }
+    return true;
+}
+
+void installBundledSkillsTo(const QString& skillsDestRoot) {
+    const QString pluginDir = McpClientInstaller::findAgentPluginDir();
+    if (pluginDir.isEmpty()) return;
+    const QDir skillsSrc(QDir(pluginDir).filePath("skills"));
+    if (!skillsSrc.exists()) return;
+
+    const QFileInfoList skillDirs = skillsSrc.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo& sd : skillDirs) {
+        if (!QFileInfo::exists(QDir(sd.absoluteFilePath()).filePath("SKILL.md"))) continue;
+        const QString dest = QDir(skillsDestRoot).filePath(QString::fromLatin1(kSkillPrefix) + sd.fileName());
+        copyDirRecursive(sd.absoluteFilePath(), dest, {}, nullptr);
+    }
+}
+
+void uninstallBundledSkillsFrom(const QString& skillsDestRoot) {
+    QDir root(skillsDestRoot);
+    if (!root.exists()) return;
+    const QFileInfoList dirs = root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QFileInfo& d : dirs) {
+        if (d.fileName().startsWith(QLatin1String(kSkillPrefix))) {
+            QDir(d.absoluteFilePath()).removeRecursively();
+        }
+    }
 }
 
 bool readJsonRoot(const QString& path, QJsonObject* rootOut, bool* existedOut, QString* error) {
@@ -197,6 +273,40 @@ bool uninstallJson(const QString& path, QString* error) {
     return writeAtomicUtf8(path, out, error);
 }
 
+bool installAntigravityPlugin(const QString& home, const QString& command, QString* error) {
+    // Migrate out any legacy global gstpipestudio entry to avoid duplicate-server collisions.
+    if (!uninstallJson(antigravityLegacyMcpPath(home), error)) return false;
+
+    const QString dstDir = antigravityPluginDir(home);
+    const QString srcDir = McpClientInstaller::findAgentPluginDir();
+    if (!srcDir.isEmpty()) {
+        if (!copyDirRecursive(srcDir, dstDir, {".claude-plugin", ".mcp.json"}, error)) return false;
+    } else {
+        const QJsonObject fallbackManifest{
+            {"name", "gstpipestudio"},
+            {"displayName", "GstPipeStudio"},
+            {"description", "Audited GStreamer/DeepStream pipeline IDE, ElementSDK, and RuntimeSDK MCP driver."},
+            {"version", "0.5.0"},
+        };
+        if (!writeAtomicUtf8(QDir(dstDir).filePath("plugin.json"),
+                             QJsonDocument(fallbackManifest).toJson(QJsonDocument::Indented), error)) {
+            return false;
+        }
+    }
+
+    return installJson(QDir(dstDir).filePath("mcp_config.json"), command, error);
+}
+
+bool uninstallAntigravityPlugin(const QString& home, QString* error) {
+    if (!uninstallJson(antigravityLegacyMcpPath(home), error)) return false;
+    QDir pluginDir(antigravityPluginDir(home));
+    if (pluginDir.exists() && !pluginDir.removeRecursively()) {
+        if (error) *error = QString("Cannot remove plugin directory %1").arg(pluginDir.absolutePath());
+        return false;
+    }
+    return true;
+}
+
 bool installToml(const QString& path, const QString& command, QString* error) {
     QStringList lines;
     QFile file(path);
@@ -259,6 +369,24 @@ bool uninstallToml(const QString& path, QString* error) {
 
 }  // namespace
 
+QString McpClientInstaller::findAgentPluginDir() {
+    auto valid = [](const QString& path) {
+        return !path.isEmpty() && QFileInfo::exists(QDir(path).filePath("plugin.json"));
+    };
+    const QString env = qEnvironmentVariable("GPS_AGENT_PLUGIN_DIR");
+    if (valid(env)) return QDir(env).absolutePath();
+    if (QCoreApplication::instance()) {
+        const QString installed =
+            QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../agent_plugin/gstpipestudio");
+        if (valid(installed)) return installed;
+    }
+#ifdef GPS_AGENT_PLUGIN_DIR
+    const QString compiled = QStringLiteral(GPS_AGENT_PLUGIN_DIR);
+    if (valid(compiled)) return QDir(compiled).absolutePath();
+#endif
+    return {};
+}
+
 QList<McpClientStatus> McpClientInstaller::detectAll(const QString& homeOverride) {
     QList<McpClientStatus> out;
     out.reserve(4);
@@ -278,7 +406,11 @@ McpClientStatus McpClientInstaller::status(McpClient client, const QString& home
     s.configPath = configPathFor(client, home);
     s.isToml = m.isToml;
     s.detected = isDetected(client, home, homeOverride.isEmpty());
-    s.installed = m.isToml ? isTomlInstalled(s.configPath) : isJsonInstalled(s.configPath);
+    if (client == McpClient::Antigravity) {
+        s.installed = isJsonInstalled(s.configPath) || isJsonInstalled(antigravityLegacyMcpPath(home));
+    } else {
+        s.installed = m.isToml ? isTomlInstalled(s.configPath) : isJsonInstalled(s.configPath);
+    }
     return s;
 }
 
@@ -304,11 +436,31 @@ QString McpClientInstaller::configSnippet(McpClient client, const QString& comma
 bool McpClientInstaller::install(McpClient client, const QString& command, const QString& homeOverride,
                                    QString* error) {
     const QString cmd = command.trimmed().isEmpty() ? QStringLiteral("gps-mcp") : command.trimmed();
-    const QString path = configPathFor(client, resolveHome(homeOverride));
-    return metaFor(client).isToml ? installToml(path, cmd, error) : installJson(path, cmd, error);
+    const QString home = resolveHome(homeOverride);
+    if (client == McpClient::Antigravity) {
+        return installAntigravityPlugin(home, cmd, error);
+    }
+    const QString path = configPathFor(client, home);
+    const bool ok = metaFor(client).isToml ? installToml(path, cmd, error) : installJson(path, cmd, error);
+    if (ok && client == McpClient::ClaudeCode) {
+        installBundledSkillsTo(QDir(home).filePath(".claude/skills"));
+    } else if (ok && client == McpClient::Codex) {
+        installBundledSkillsTo(QDir(home).filePath(".agents/skills"));
+    }
+    return ok;
 }
 
 bool McpClientInstaller::uninstall(McpClient client, const QString& homeOverride, QString* error) {
-    const QString path = configPathFor(client, resolveHome(homeOverride));
-    return metaFor(client).isToml ? uninstallToml(path, error) : uninstallJson(path, error);
+    const QString home = resolveHome(homeOverride);
+    if (client == McpClient::Antigravity) {
+        return uninstallAntigravityPlugin(home, error);
+    }
+    const QString path = configPathFor(client, home);
+    const bool ok = metaFor(client).isToml ? uninstallToml(path, error) : uninstallJson(path, error);
+    if (ok && client == McpClient::ClaudeCode) {
+        uninstallBundledSkillsFrom(QDir(home).filePath(".claude/skills"));
+    } else if (ok && client == McpClient::Codex) {
+        uninstallBundledSkillsFrom(QDir(home).filePath(".agents/skills"));
+    }
+    return ok;
 }

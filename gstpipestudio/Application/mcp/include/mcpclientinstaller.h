@@ -24,6 +24,7 @@ struct McpClientStatus {
 
 class McpClientInstaller {
 public:
+    static QString findAgentPluginDir();
     static QList<McpClientStatus> detectAll(const QString& homeOverride = {});
     static McpClientStatus status(McpClient client, const QString& homeOverride = {});
     static std::optional<McpClient> parseClientId(const QString& id);

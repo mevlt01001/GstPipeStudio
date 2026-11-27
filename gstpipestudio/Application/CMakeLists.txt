@@ -70,7 +70,8 @@ target_link_libraries(gps_application PUBLIC Qt6::Gui Qt6::Network gps_pipeline 
 
 target_compile_definitions(gps_application PRIVATE
     GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}"
-    GPS_RUNTIME_SDK_DIR="${GPS_ROOT}/../runtime_sdk")
+    GPS_RUNTIME_SDK_DIR="${GPS_ROOT}/../runtime_sdk"
+    GPS_AGENT_PLUGIN_DIR="${GPS_ROOT}/../agent_plugin/gstpipestudio")
 add_library(GstPipeStudio::Application ALIAS gps_application)
 
 set(GPS_BUILD_CHANNEL "Development" CACHE STRING "Application identity: Development or Release")

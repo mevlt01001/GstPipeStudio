@@ -161,12 +161,20 @@ def main():
         check_eq(clients["codex"]["installed"], True, "codex installed via CLI")
         check_eq(clients["antigravity"]["installed"], True, "antigravity installed via CLI")
         check_eq(clients["claude-desktop"]["installed"], False, "claude-desktop not installed")
+        check(os.path.isfile(os.path.join(fake_home, ".gemini/config/plugins/gstpipestudio/plugin.json")),
+              "antigravity plugin.json installed")
+        check(os.path.isfile(os.path.join(fake_home, ".gemini/config/plugins/gstpipestudio/skills/pipeline-architect/SKILL.md")),
+              "antigravity pipeline-architect skill installed")
+        check(os.path.isfile(os.path.join(fake_home, ".agents/skills/gstpipestudio-pipeline-architect/SKILL.md")),
+              "codex pipeline-architect skill installed")
 
         uninst = subprocess.run(
             [os.path.join(t.bin, "gps-mcp"), "--uninstall-client", "codex", "--home", fake_home],
             capture_output=True, text=True, env=env, timeout=10,
         )
         check_eq(uninst.returncode, 0, "--uninstall-client codex exit 0")
+        check(not os.path.exists(os.path.join(fake_home, ".agents/skills/gstpipestudio-pipeline-architect")),
+              "codex skill removed on uninstall")
         st2 = subprocess.run(
             [os.path.join(t.bin, "gps-mcp"), "--client-status", "--home", fake_home],
             capture_output=True, text=True, env=env, timeout=10,

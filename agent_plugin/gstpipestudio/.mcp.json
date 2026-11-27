@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "gstpipestudio": {
+      "command": "gps-mcp"
+    }
+  }
+}

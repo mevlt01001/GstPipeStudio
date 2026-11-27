@@ -211,41 +211,67 @@ private slots:
         QTemporaryDir homeDir;
         QVERIFY(homeDir.isValid());
         const QString home = homeDir.path();
+        QVERIFY(!McpClientInstaller::findAgentPluginDir().isEmpty());
 
-        // 1. JSON merge preserves existing servers & top-level keys (Antigravity)
-        const QString agPath = QDir(home).filePath(".gemini/config/mcp_config.json");
-        QVERIFY(QDir().mkpath(QFileInfo(agPath).absolutePath()));
+        // 1. Antigravity: installs full plugin bundle & migrates out legacy gstpipestudio entry without touching sibling keys
+        const QString agLegacyPath = QDir(home).filePath(".gemini/config/mcp_config.json");
+        const QString agPluginDir = QDir(home).filePath(".gemini/config/plugins/gstpipestudio");
+        QVERIFY(QDir().mkpath(QFileInfo(agLegacyPath).absolutePath()));
         {
-            QFile f(agPath);
+            QFile f(agLegacyPath);
             QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
-            f.write(R"({"extra":42,"mcpServers":{"other":{"command":"other-bin"}}})");
+            f.write(R"({"extra":42,"mcpServers":{"other":{"command":"other-bin"},"gstpipestudio":{"command":"old-bin"}}})");
         }
         QString err;
         QVERIFY2(McpClientInstaller::install(McpClient::Antigravity, "gps-mcp", home, &err), qPrintable(err));
         const McpClientStatus agStatus = McpClientInstaller::status(McpClient::Antigravity, home);
         QVERIFY(agStatus.detected);
         QVERIFY(agStatus.installed);
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("plugin.json")));
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("mcp_config.json")));
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("rules/AGENTS.md")));
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("assets/logo.svg")));
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("skills/pipeline-architect/SKILL.md")));
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("skills/custom-element-sdk/SKILL.md")));
+        QVERIFY(QFileInfo::exists(QDir(agPluginDir).filePath("skills/runtime-so-handoff/SKILL.md")));
         {
-            QFile f(agPath);
+            QFile f(agLegacyPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
             const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
             QCOMPARE(root.value("extra").toInt(), 42);
             const QJsonObject servers = root.value("mcpServers").toObject();
             QCOMPARE(servers.value("other").toObject().value("command").toString(), QString("other-bin"));
-            QCOMPARE(servers.value("gstpipestudio").toObject().value("command").toString(), QString("gps-mcp"));
+            QVERIFY(!servers.contains("gstpipestudio"));
+        }
+        {
+            QFile f(QDir(agPluginDir).filePath("mcp_config.json"));
+            QVERIFY(f.open(QIODevice::ReadOnly));
+            const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+            QCOMPARE(root.value("mcpServers").toObject().value("gstpipestudio").toObject().value("command").toString(),
+                     QString("gps-mcp"));
         }
         QVERIFY2(McpClientInstaller::uninstall(McpClient::Antigravity, home, &err), qPrintable(err));
         QVERIFY(!McpClientInstaller::status(McpClient::Antigravity, home).installed);
+        QVERIFY(!QFileInfo::exists(agPluginDir));
         {
-            QFile f(agPath);
+            QFile f(agLegacyPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
             const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
-            QVERIFY(!root.value("mcpServers").toObject().contains("gstpipestudio"));
             QCOMPARE(root.value("mcpServers").toObject().value("other").toObject().value("command").toString(),
                      QString("other-bin"));
         }
 
-        // 2. Malformed JSON is never clobbered
+        // 2. Claude Code: installs ~/.claude.json + ~/.claude/skills/gstpipestudio-*
+        QVERIFY2(McpClientInstaller::install(McpClient::ClaudeCode, "gps-mcp", home, &err), qPrintable(err));
+        QVERIFY(McpClientInstaller::status(McpClient::ClaudeCode, home).installed);
+        QVERIFY(QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-pipeline-architect/SKILL.md")));
+        QVERIFY(QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-custom-element-sdk/SKILL.md")));
+        QVERIFY(QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-runtime-so-handoff/SKILL.md")));
+        QVERIFY2(McpClientInstaller::uninstall(McpClient::ClaudeCode, home, &err), qPrintable(err));
+        QVERIFY(!McpClientInstaller::status(McpClient::ClaudeCode, home).installed);
+        QVERIFY(!QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-pipeline-architect")));
+
+        // 3. Malformed JSON is never clobbered (Claude Desktop)
         const QString claudePath = QDir(home).filePath(".config/Claude/claude_desktop_config.json");
         QVERIFY(QDir().mkpath(QFileInfo(claudePath).absolutePath()));
         {
@@ -261,7 +287,7 @@ private slots:
             QCOMPARE(QString::fromUtf8(f.readAll()), QString("{broken json"));
         }
 
-        // 3. TOML merge preserves comments and unrelated tables (Codex)
+        // 4. TOML merge preserves comments/tables & installs Codex skills (Codex)
         const QString codexPath = QDir(home).filePath(".codex/config.toml");
         QVERIFY(QDir().mkpath(QFileInfo(codexPath).absolutePath()));
         {
@@ -271,6 +297,7 @@ private slots:
         }
         QVERIFY2(McpClientInstaller::install(McpClient::Codex, "gps-mcp", home, &err), qPrintable(err));
         QVERIFY(McpClientInstaller::status(McpClient::Codex, home).installed);
+        QVERIFY(QFileInfo::exists(QDir(home).filePath(".agents/skills/gstpipestudio-pipeline-architect/SKILL.md")));
         QVERIFY2(McpClientInstaller::install(McpClient::Codex, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
         {
             QFile f(codexPath);
@@ -283,6 +310,7 @@ private slots:
         }
         QVERIFY2(McpClientInstaller::uninstall(McpClient::Codex, home, &err), qPrintable(err));
         QVERIFY(!McpClientInstaller::status(McpClient::Codex, home).installed);
+        QVERIFY(!QFileInfo::exists(QDir(home).filePath(".agents/skills/gstpipestudio-pipeline-architect")));
         {
             QFile f(codexPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
