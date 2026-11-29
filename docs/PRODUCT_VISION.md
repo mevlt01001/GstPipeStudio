@@ -42,3 +42,9 @@ Defining clear boundaries keeps the product sharp, maintainable, and commerciall
 | **5. `Application`** | `gstpipestudio/Application/` | Document `Controller`, `BoxPlacement`, `DiagnosticLog`, `PluginLibrary`/`PluginToolchain`, `PipelineCompiler`, `FactoryCatalog`, `AppServices`, `McpAudit` & `McpProtocol`. | `Pipeline`, Qt6 Core/Gui, `quickjs`. **Zero `QtWidgets`, zero direct GStreamer calls.** |
 | **6. `MCP` (`gps-mcp`)** | `gstpipestudio/tools/gps-mcp.cpp` + `Application/mcp/` | Audited `stdio` JSON-RPC 2.0 MCP server + `QLocalServer` live GUI bridge + self-describing driver manual (`gps://guide/driver-manual`). | `Application`, `Pipeline`. |
 | **7. `GUI`** | `gstpipestudio/GUI/` | Canvas (`CanvasScene`), `Explorer`, `PluginWizardDialog`, `PluginEditorWindow`, `MCP` Inspector panel, `TelemetryPanel`, `OnboardingDialog`, `NotificationOverlay`. | `Application`, Qt6 Widgets. **Zero direct GStreamer calls.** |
+
+---
+
+## 4. Future Roadmap
+
+See [Roadmap (`v0.6` – `v1.0`)](ROADMAP.md) for scheduled future milestones (in-app LLM connector, MCP v2, template diffing/sharing, `runtime_sdk` bindings, Jetson cross-compile/deployment, and open-core commercialization).
