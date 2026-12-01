@@ -6,7 +6,7 @@
 /out/
 /*.configure.log
 __pycache__/
-/gstpipestudio/report/
+/report/
 /.vscode/
 /Testing/
 

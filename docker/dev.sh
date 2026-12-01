@@ -16,7 +16,7 @@ shift || true
 docker image inspect "$IMAGE" >/dev/null 2>&1 || "$DIR/docker/build.sh" "$VARIANT"
 
 BUILD="build-docker-$VARIANT"
-DEFAULT="cmake -S gstpipestudio -B $BUILD -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build $BUILD && cd $BUILD && ctest --output-on-failure"
+DEFAULT="cmake -S . -B $BUILD -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build $BUILD && cd $BUILD && ctest --output-on-failure"
 TTY=(); [[ -t 0 ]] && TTY=(-it)
 
 docker run --rm "${TTY[@]}" "${GPU[@]}" --user "$(id -u):$(id -g)" \

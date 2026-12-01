@@ -1,0 +1,71 @@
+cmake_minimum_required(VERSION 3.16)
+set(GPS_VERSION 0.1.0 CACHE STRING "Version of the programs and of the package")
+project(gstpipestudio VERSION ${GPS_VERSION} LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_compile_options(-Wall -Wextra)
+
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
+
+option(GPS_SANITIZERS "Enable address and undefined behaviour sanitizers" OFF)
+if(GPS_SANITIZERS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
+set(GPS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+enable_testing()
+
+include(GNUInstallDirs)
+set(GPS_PRIVATE_DIR lib/gstpipestudio)
+
+# Pitchfork + Lakos physical dependency layers.
+# GPS_DIRS / GPS_TEST_DIRS allow selective developer builds.
+set(GPS_DIRS "src/pipeline;src/engine;src/app;src/gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
+set(GPS_TEST_DIRS "unit;engine;cli;plugin;application;gui;sweep;deepstream" CACHE STRING "Test groups to build")
+set(GPS_ELEMENT_SDK_BUILD_DIR "${CMAKE_BINARY_DIR}/sdk")
+
+if("apps/studio" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_TEST_DIRS AND "apps/cli" IN_LIST GPS_DIRS))
+    set(GPS_ELEM_INSTALL_DIR "${GPS_PRIVATE_DIR}/sdk")
+    add_subdirectory(sdk/element sdk)
+endif()
+if("apps/studio" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "src/gui" IN_LIST GPS_DIRS AND "apps/cli" IN_LIST GPS_DIRS) OR ("tests" IN_LIST GPS_DIRS AND "application" IN_LIST GPS_TEST_DIRS))
+    set(GPS_RUNTIME_INSTALL_DIR "${GPS_PRIVATE_DIR}/runtime_sdk")
+    set(GPS_RUNTIME_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    add_subdirectory(sdk/runtime runtime_sdk)
+endif()
+
+foreach(dir ${GPS_DIRS})
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt)
+        add_subdirectory(${dir})
+    else()
+        message(FATAL_ERROR "Unknown GPS_DIRS entry: ${dir}")
+    endif()
+endforeach()
+
+# Mechanical AIDD governance and Lakos DAG fitness checks.
+find_program(GPS_PYTHON python3)
+if(GPS_PYTHON)
+    add_test(NAME governance.agents COMMAND ${GPS_PYTHON} ${GPS_ROOT}/scripts/check_agents_governance.py)
+    set_tests_properties(governance.agents PROPERTIES LABELS governance TIMEOUT 30)
+    add_test(NAME governance.architecture COMMAND ${GPS_PYTHON} ${GPS_ROOT}/scripts/check_architecture.py)
+    set_tests_properties(governance.architecture PROPERTIES LABELS governance TIMEOUT 30)
+endif()
+
+# The .deb: cpack -G DEB (scripts/make_deb.sh runs it).
+set(CPACK_GENERATOR DEB)
+set(CPACK_PACKAGE_NAME gstpipestudio)
+set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGE_CONTACT "mevlt01001 <mevlutbasaran01@gmail.com>")
+set(CPACK_PACKAGE_HOMEPAGE_URL https://github.com/mevlt01001/GstPipeStudio)
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Build GStreamer and DeepStream pipelines by clicking")
+set(CPACK_PACKAGE_DESCRIPTION "GstPipeStudio builds a GStreamer or DeepStream pipeline by clicking and saves it as a .conf file.\n gps-run runs the file, and the gpsconf plugin runs it as an element inside gst-launch.")
+set(CPACK_DEBIAN_PACKAGE_SECTION video)
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "gstreamer1.0-plugins-good")
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav")
+include(CPack)

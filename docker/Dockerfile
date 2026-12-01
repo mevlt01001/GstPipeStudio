@@ -12,7 +12,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # A base image may ship an older CMake in /usr/local (DeepStream has 3.15); it would shadow the one apt installs.
 RUN rm -rf /usr/local/bin/cmake /usr/local/bin/ctest /usr/local/bin/cpack /usr/local/bin/ccmake /usr/local/share/cmake-*
 
-COPY gstpipestudio/scripts/check_gst.sh gstpipestudio/scripts/check_qt.sh gstpipestudio/scripts/check_build_tools.sh /scripts/
+COPY scripts/check_gst.sh scripts/check_qt.sh scripts/check_build_tools.sh /scripts/
 
 # Qt is built with at most QT_JOBS compilers at once, so the build fits in the RAM of a desktop.
 ARG QT_JOBS=8

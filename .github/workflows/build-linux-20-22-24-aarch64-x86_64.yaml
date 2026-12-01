@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: GStreamer Setup
-        run: gstpipestudio/scripts/check_gst.sh
+        run: scripts/check_gst.sh
 
       - name: Qt Cache
         uses: actions/cache@v4
@@ -69,17 +69,17 @@ jobs:
           key: qt-6.8.3-v2-ubuntu${{ matrix.ubuntu }}-${{ matrix.arch }}   # v2: Qt is configured with -no-icu, built in a plain container
 
       - name: Qt Setup
-        run: gstpipestudio/scripts/check_qt.sh
+        run: scripts/check_qt.sh
 
       - name: Build Tools Setup
-        run: gstpipestudio/scripts/check_build_tools.sh
+        run: scripts/check_build_tools.sh
 
       - name: Build
         env:
           GPS_VERSION: ${{ inputs.version }}
         run: |
           cmake \
-          -S gstpipestudio \
+          -S . \
           -B build \
           -G Ninja \
           -DCMAKE_BUILD_TYPE=Release \
@@ -127,7 +127,7 @@ jobs:
 
       - name: Package
         shell: bash
-        run: gstpipestudio/scripts/make_deb.sh ${{ matrix.ubuntu }} ${{ matrix.arch }}
+        run: scripts/make_deb.sh ${{ matrix.ubuntu }} ${{ matrix.arch }}
 
       - name: Upload Package
         uses: actions/upload-artifact@v4

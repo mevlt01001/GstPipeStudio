@@ -1,0 +1,11 @@
+# Maintainer and module ownership map
+*                       @mevlt01001
+/AGENTS.md              @mevlt01001
+/.agents/               @mevlt01001
+/src/core/              @mevlt01001
+/src/pipeline/          @mevlt01001
+/src/engine/            @mevlt01001
+/src/app/               @mevlt01001
+/src/gui/               @mevlt01001
+/sdk/                   @mevlt01001
+/apps/                  @mevlt01001
