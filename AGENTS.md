@@ -1,16 +1,34 @@
-# GstPipeStudio repository instructions
+# GstPipeStudio Repository Constitution
 
-Read [Product Vision](docs/PRODUCT_VISION.md), [Coding Style](docs/development/coding-style.md) and the [architecture](docs/architecture/README.md) before changing code. The style applies to every change in this repository.
+Read [Product Vision](docs/PRODUCT_VISION.md), [Architecture](docs/architecture/README.md), and [Coding Style](docs/development/coding-style.md) before changing code.
 
-- Respect the 7-unit dependency DAG: `Pipeline` (pure C++17, no Qt/GStreamer), `ElementSDK` (`element_sdk/`, no Qt/`gstpipestudio`), `RuntimeSDK` (`runtime_sdk/`, standalone host C/C++ `.so` loader, no Qt/`gstpipestudio`), `GstEngine` (`Pipeline` + GStreamer, no Qt), `Application` (`Pipeline` + Qt Core/Gui, no `QtWidgets` or direct GStreamer), `MCP` (`gps-mcp` + `Application/mcp/`), and `GUI` (`Application` + Qt Widgets).
-- Identify the class that owns the affected rule before editing. Search its callers across the GUI, CLI tools, MCP server and GStreamer plugin. Extend the owner and migrate callers when the rule is scattered.
-- Keep dependency wiring at the composition root (`AppServices` / `GstPipeStudio` / CLI `main`). Reuse existing extension contracts (`IAction`, `IExecutionBackend`, `SaveTarget`, `ComponentProvider`) before introducing new ones.
-- Add feature variants through an existing behavior contract or one registration at its owner. Use guards for local invariants and errors; route user-facing errors through `Notice` / `DiagnosticLog` instead of silent failure.
-- Pass caller-adjustable values through typed options or object constructors. Parse external settings at the composition boundary and keep each default with its option.
-- Verify every change in the DeepStream development image from the repository root:
+## 1. Pitchfork + Lakos 8-Level Physical Dependency DAG
 
-  ```sh
-  docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j && cd build-docker-deepstream && ctest --output-on-failure'
-  ```
+Dependencies flow strictly downward (cycles are forbidden and enforced by `scripts/check_architecture.py`):
 
-- Record build failures and skipped tests distinctly. Hardware support requires a test on the relevant hardware.
+- **Level 0 — `src/core`**: Pure C++17 contracts and `ExtensionRegistry<T>`. Zero Qt, zero GStreamer.
+- **Level 1 — `src/pipeline` | `sdk/element` | `sdk/runtime`**:
+  - `src/pipeline`: Pure C++17 `Graph`, `GraphEditor`, `.conf` codec, templates. Zero Qt, zero GStreamer.
+  - `sdk/element`: Standalone C++17 `GstElement` SDK. Zero Qt, zero `src/` headers.
+  - `sdk/runtime`: Standalone C99/C++17 `.so` host loader (`dlopen`). Zero Qt, zero `src/` headers.
+- **Level 2 — `src/engine/contracts`**: Pure C++17 `INTERFACE` Protocol Classes + `src/pipeline`. Zero Qt, zero `<gst/...>`.
+- **Level 3 — `src/engine/{gstwrapper,session,inspector,importer,telemetry}`**: Implements `src/engine/contracts` using GStreamer. Zero Qt; siblings include only `contracts/`, never sibling internals.
+- **Level 4 — `src/app/contracts`**: `INTERFACE` Protocol Classes (`src/core` + `src/pipeline` + Qt Core/Gui). Zero `QtWidgets`, zero `<gst/...>`.
+- **Level 5 — `src/app/{model,services,persistence,plugins,compiler,controller,layout,mcp}`**: Application use cases (Qt Core/Gui/Network). Zero `QtWidgets`, zero `<gst/...>`.
+- **Level 6 — `src/gui/{contracts,canvas,explorer,pages,widgets,shell}`**: Presentation (`src/app` + Qt6 Widgets). Zero `<gst/...>`.
+- **Level 7 — `apps/{studio,cli,mcp,gst_plugin}`**: Thin Composition Roots wiring implementations to contracts.
+
+## 2. Mandatory Decision Gates
+
+1. **Scope Gate:** Every feature must directly serve designing, observing, extending (`sdk/element`), or compiling/exporting (`sdk/runtime`) real-time streaming pipelines. See `.agents/rules/product-scope.md`.
+2. **Extension Gate (OCP/ISP):** Never bloat an existing locked Protocol Class in `contracts/`. Either derive a new concrete submodule from an existing contract, or add a new narrow Capability Protocol Class + submodule. See `.agents/rules/oop-architecture.md`.
+3. **Git Traceability:** Never mix pure file moves (`git mv`) with logic edits in the same commit.
+
+## 3. Verification
+
+- Scoped fast check: `cd build-docker-deepstream && ctest -L <label> --output-on-failure`
+- Full verification (required before finishing any task):
+
+```sh
+docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j && cd build-docker-deepstream && ctest --output-on-failure'
+```
