@@ -1,16 +1,17 @@
-# GstPipeStudio architecture (v0.5 modular & dev-zero)
+# GstPipeStudio architecture (Pitchfork + Lakos modular)
 
-> See [Product Vision](../PRODUCT_VISION.md) for the full 7-unit modular DAG (`Pipeline`, `ElementSDK`, `RuntimeSDK`, `GstEngine`, `Application`, `MCP`, `GUI`), product scope, and commercial boundaries.
+> See [Product Vision](../PRODUCT_VISION.md) for the full 8-level Pitchfork + Lakos dependency DAG (`src/core`, `src/pipeline`, `sdk/`, `src/engine`, `src/app`, `src/gui`, `apps/`), product scope lock, and commercial boundaries.
 
-The desktop entry point constructs `GstPipeStudio`, which owns the shared services, document sessions and main window. Each document session owns a controller and its backup. The window owns the views and releases them before closing their sessions.
+The desktop entry point (`apps/studio/`) constructs `GstPipeStudio`, which owns the shared services, document sessions and main window. Each document session owns a controller and its backup. The window owns the views and releases them before closing their sessions.
 
 | Unit | Target | Responsibility |
 |---|---|---|
-| `gstpipestudio/Pipeline` | `GstPipeStudio::Pipeline` / `gps_pipeline` | Authored graph, pad descriptors, transactions, history, discovery and execution contracts. No Qt or GStreamer. |
-| `gstpipestudio/Application` | `GstPipeStudio::Application` / `gps_application` | Document use cases, persistence, components, layout and process transport. Depends on Pipeline and Qt Gui. |
-| `gstpipestudio/GUI` | `GstPipeStudio::GUI` / `gps_gui` | Canvas, interaction, catalog/property panels and dialogs. Depends on the application layer and Qt Widgets. |
-| `gstpipestudio/GstEngine` | `GstPipeStudio::GstEngine` / `gps_gstengine` | Native factory inspection, graph construction, pad binding, preview and execution. Depends on Pipeline and GStreamer. |
-| `gstpipestudio/third_party` | `gps_quickjs`, a resource | QuickJS (MIT) and elkjs (EPL-2.0), vendored unchanged, for the layout engine. |
+| `src/core` | `GstPipeStudio::CoreContracts` / `gps_core_contracts` | Level 0 pure C++17 `IModule` Protocol Class and `ExtensionRegistry<T>`. |
+| `src/pipeline` | `GstPipeStudio::Pipeline` / `gps_pipeline` | Authored graph, pad descriptors, transactions, history, discovery and execution contracts. No Qt or GStreamer. |
+| `src/engine` | `GstPipeStudio::EngineContracts` + `GstPipeStudio::GstEngine` | `contracts/` `INTERFACE` (`IFactoryInspector`, `IPipelineImporter`) + native `gstwrapper/`, `session/`, `inspector/`, `importer/`, `telemetry/`. No Qt. |
+| `src/app` | `GstPipeStudio::AppContracts` + `GstPipeStudio::Application` | `contracts/` `INTERFACE` (`IMcpTool`, `IPipelineExporter`) + `controller/`, `services/`, `persistence/`, `plugins/`, `compiler/`, `layout/`, `mcp/tools/`. |
+| `src/gui` | `GstPipeStudio::GuiContracts` + `GstPipeStudio::GUI` | `contracts/` (`IExplorerSource`) + `canvas/`, `explorer/`, `pages/`, `widgets/`, `shell/`. Depends on `src/app` and Qt Widgets. |
+| `external/` | `gps_quickjs`, `elkjs` | QuickJS (MIT) and elkjs (EPL-2.0), vendored unchanged, for the layout engine. |
 
 The CLI tools and the `gpsconf` plugin are entrypoints into these units. They are not additional editable graph models.
 

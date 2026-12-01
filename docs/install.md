@@ -21,6 +21,19 @@ For live charts, download/clone the [repository](https://github.com/mevlt01001/G
 
 For additional plugins: `sudo apt install gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav`. NVIDIA/DeepStream requires its own compatible driver/SDK; ARM packages alone do not prove device support.
 
+## Connect AI clients
+
+The desktop package includes `gps-mcp`, a local MCP server that clients start over standard input and output. After installing GstPipeStudio, open its **MCP** panel and select your client. You can also register all detected clients from your own account:
+
+```sh
+gps-mcp --install-client all
+gps-mcp --client-status
+```
+
+For a single client, use `antigravity`, `claude-code`, `claude-desktop`, or `codex` in place of `all`. The command saves the server executable's absolute path in that client's user configuration. Restart or reload the client after registration, then check its MCP server list. With GstPipeStudio running, ask the client to find `videotestsrc` and check for the request in the **MCP Inspector**.
+
+For another local MCP client, use **Copy MCP Config**, or add a stdio server named `gstpipestudio` with `gps-mcp`'s absolute path as its command. See the [client setup details](../agent_plugin/gstpipestudio/README.md#installation).
+
 ## Custom plugins
 
 Use **Plugins → New custom plugin…** in the Explorer or **File → New Custom Plugin…**. Choose the ports and properties, then select **Create & Build**. On Ubuntu, install the build tools and GStreamer development headers before building a plugin.

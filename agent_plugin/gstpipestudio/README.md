@@ -13,12 +13,27 @@ This plugin connects AI coding assistants (**Antigravity**, **Claude Code**, and
 
 ## Installation
 
-- **From GstPipeStudio GUI:** Open the bottom **MCP** panel (or **Help -> Welcome & Quick Tour…** Step 4) and click your AI client pill (**Antigravity**, **Claude Code**, **Codex**, or **Claude Desktop**).
-- **From CLI:**
+GstPipeStudio ships the local `gps-mcp` server. Register it for the AI clients you use under your own account after installing GstPipeStudio.
+
+- **From GstPipeStudio:** Open the **MCP** panel or **Help → Welcome & Quick Tour…** and select your client.
+- **From a terminal:**
   ```sh
   gps-mcp --install-client all
-  # or individually:
+  # Or register individual clients.
   gps-mcp --install-client antigravity
   gps-mcp --install-client claude-code
+  gps-mcp --install-client claude-desktop
   gps-mcp --install-client codex
+  gps-mcp --client-status
   ```
+
+| Client | User configuration on Linux | Verify in the client |
+| --- | --- | --- |
+| Antigravity | `~/.gemini/config/mcp_config.json` | `agy mcp list` or **Customizations → MCP Servers** |
+| Claude Code | `~/.claude.json` | `claude mcp list` or `/mcp` |
+| Claude Desktop | `~/.config/Claude/claude_desktop_config.json` | Restart Claude Desktop and inspect its MCP settings |
+| Codex | `~/.codex/config.toml` | `codex mcp list` or the **MCP servers** settings |
+
+The server is named `gstpipestudio`. Reload the client after registering, then ask it to find the GStreamer element `videotestsrc`. Codex shows the direct registration under **MCP servers**. Native plugin bundles have their own installation flows and appear in each client's plugin manager.
+
+For source builds, run `cmake --build <build-dir> --target install-mcp-clients` on the machine that runs the AI clients. The registered command points to that build's executable, so keep the build directory available. With an installed desktop package, use the packaged `gps-mcp` command instead.
