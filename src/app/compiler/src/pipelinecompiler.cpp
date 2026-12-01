@@ -1357,3 +1357,14 @@ void PipelineCompiler::compileAsync(const gps::Graph& graph, const PipelineExpor
     QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start();
 }
+
+QString SharedLibPipelineExporter::exporterId() const { return QStringLiteral("shared_lib"); }
+
+QString SharedLibPipelineExporter::validateName(const QString& name) const {
+    return PipelineCompiler::validateModuleName(name);
+}
+
+PipelineExportResult SharedLibPipelineExporter::exportGraph(const gps::Graph& graph, const PipelineExportOptions& opts,
+                                                          const PluginLibrary* plugins) const {
+    return PipelineCompiler::compile(graph, opts, plugins);
+}

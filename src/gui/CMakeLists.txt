@@ -5,6 +5,10 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 set(CMAKE_AUTOMOC ON)
 
+add_library(gps_gui_contracts INTERFACE)
+target_include_directories(gps_gui_contracts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/contracts)
+add_library(GstPipeStudio::GuiContracts ALIAS gps_gui_contracts)
+
 add_library(gps_gui STATIC
     shell/include/flows.h shell/src/flows.cpp
     shell/include/panelslot.h shell/src/panelslot.cpp
@@ -65,7 +69,7 @@ target_include_directories(gps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/explorer/include
     ${CMAKE_CURRENT_SOURCE_DIR}/pages/include
     ${CMAKE_CURRENT_SOURCE_DIR}/widgets/include)
-target_link_libraries(gps_gui PUBLIC Qt6::Widgets gps_application)
+target_link_libraries(gps_gui PUBLIC Qt6::Widgets gps_application gps_gui_contracts)
 add_library(GstPipeStudio::GUI ALIAS gps_gui)
 
 qt_add_resources(gps_gui branding PREFIX "/brand" BASE "${GPS_ROOT}/apps/studio/assets/logo"

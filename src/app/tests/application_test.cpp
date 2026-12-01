@@ -1,10 +1,14 @@
 #include <QtTest>
 
+#include "appservices.h"
 #include "boxplacement.h"
 #include "diagnosticlog.h"
 #include "graph.h"
+#include "imcptool.h"
+#include "ipipelineexporter.h"
 #include "mcpaudit.h"
 #include "mcpclientinstaller.h"
+#include "mcpservercore.h"
 #include "pipelinecompiler.h"
 #include "pluginscaffolder.h"
 #include "pluginspec.h"
@@ -19,6 +23,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
@@ -345,6 +350,80 @@ private slots:
 
         reopened.clear();
         QCOMPARE(reopened.record(next), qint64(1));
+    }
+
+    void mcpServerCoreRegistersAndExecutesCustomTool() {
+        class CustomEchoTool final : public IMcpTool {
+        public:
+            QString name() const override { return QStringLiteral("custom_echo"); }
+            QString description() const override { return QStringLiteral("Echoes a message."); }
+            QJsonObject inputSchema() const override {
+                return QJsonObject{
+                    {"type", "object"},
+                    {"properties", QJsonObject{{"msg", QJsonObject{{"type", "string"}}}}},
+                    {"required", QJsonArray{"msg"}},
+                };
+            }
+            QJsonObject execute(McpToolContext& /*ctx*/, const QJsonObject& args, bool* isError) const override {
+                if (isError) *isError = false;
+                return QJsonObject{
+                    {"content", QJsonArray{QJsonObject{{"type", "text"},
+                                                       {"text", QString("echo:%1").arg(args.value("msg").toString())}}}},
+                    {"isError", false},
+                };
+            }
+        };
+
+        QTemporaryDir auditDir;
+        QVERIFY(auditDir.isValid());
+        AppServices services;
+        McpAuditLogger audit(auditDir.path());
+        McpServerCore server(services, audit, /*headless=*/true);
+
+        QVERIFY(server.registerTool(std::make_unique<CustomEchoTool>()));
+        QVERIFY(!server.registerTool(std::make_unique<CustomEchoTool>()));
+
+        const auto listResp = server.handleMessage(
+            QJsonObject{{"jsonrpc", "2.0"}, {"id", 1}, {"method", "tools/list"}, {"params", QJsonObject{}}});
+        QVERIFY(listResp.has_value());
+        const QJsonArray tools = listResp->value("result").toObject().value("tools").toArray();
+        bool found = false;
+        for (const auto& t : tools) {
+            if (t.toObject().value("name").toString() == "custom_echo") {
+                found = true;
+                break;
+            }
+        }
+        QVERIFY(found);
+
+        const auto callResp = server.handleMessage(QJsonObject{
+            {"jsonrpc", "2.0"},
+            {"id", 2},
+            {"method", "tools/call"},
+            {"params", QJsonObject{{"name", "custom_echo"}, {"arguments", QJsonObject{{"msg", "hello_modular"}}}}},
+        });
+        QVERIFY(callResp.has_value());
+        const QJsonObject result = callResp->value("result").toObject();
+        QVERIFY(!result.value("isError").toBool(true));
+        QCOMPARE(result.value("content").toArray().at(0).toObject().value("text").toString(),
+                 QString("echo:hello_modular"));
+    }
+
+    void sharedLibPipelineExporterInterface() {
+        SharedLibPipelineExporter concrete;
+        IPipelineExporter* exporter = &concrete;
+
+        QCOMPARE(exporter->exporterId(), QString("shared_lib"));
+        QVERIFY(!exporter->validateName("123bad").isEmpty());
+        QVERIFY(exporter->validateName("valid_mod").isEmpty());
+
+        gps::Graph g;
+        PipelineExportOptions opts;
+        opts.moduleName = "123bad";
+        opts.outputDir = QDir::tempPath();
+        const PipelineExportResult res = exporter->exportGraph(g, opts);
+        QVERIFY(!res.ok);
+        QVERIFY(!res.error.isEmpty());
     }
 };
 

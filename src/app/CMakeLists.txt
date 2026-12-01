@@ -4,7 +4,15 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Gui Network)
 set(CMAKE_AUTOMOC ON)
+if(NOT TARGET gps_core_contracts)
+    add_subdirectory(${GPS_ROOT}/src/core ${CMAKE_BINARY_DIR}/src/core)
+endif()
 add_subdirectory(${GPS_ROOT}/external/quickjs ${CMAKE_BINARY_DIR}/external/quickjs)
+
+add_library(gps_app_contracts INTERFACE)
+target_include_directories(gps_app_contracts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/contracts)
+target_link_libraries(gps_app_contracts INTERFACE gps_core_contracts gps_pipeline Qt6::Gui)
+add_library(GstPipeStudio::AppContracts ALIAS gps_app_contracts)
 
 add_library(gps_application STATIC
     services/include/documentsession.h services/src/documentsession.cpp
@@ -57,7 +65,13 @@ add_library(gps_application STATIC
     mcp/include/mcpaudit.h mcp/src/mcpaudit.cpp
     mcp/include/mcpbridge.h mcp/src/mcpbridge.cpp
     mcp/include/mcpclientinstaller.h mcp/src/mcpclientinstaller.cpp
-    mcp/include/mcpservercore.h mcp/src/mcpservercore.cpp)
+    mcp/include/mcpservercore.h mcp/src/mcpservercore.cpp
+    mcp/tools/mcp_tool_helpers.h
+    mcp/tools/catalog_tools.h mcp/tools/catalog_tools.cpp
+    mcp/tools/pipeline_tools.h mcp/tools/pipeline_tools.cpp
+    mcp/tools/plugin_tools.h mcp/tools/plugin_tools.cpp
+    mcp/tools/export_tools.h mcp/tools/export_tools.cpp
+    mcp/tools/builtin_tools.h mcp/tools/builtin_tools.cpp)
 target_include_directories(gps_application PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/services/include
     ${CMAKE_CURRENT_SOURCE_DIR}/persistence/include
@@ -66,8 +80,9 @@ target_include_directories(gps_application PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/model/include
     ${CMAKE_CURRENT_SOURCE_DIR}/controller/include
     ${CMAKE_CURRENT_SOURCE_DIR}/layout/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/mcp/include)
-target_link_libraries(gps_application PUBLIC Qt6::Gui Qt6::Network gps_pipeline PRIVATE gps_quickjs)
+    ${CMAKE_CURRENT_SOURCE_DIR}/mcp/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/mcp/tools)
+target_link_libraries(gps_application PUBLIC Qt6::Gui Qt6::Network gps_app_contracts PRIVATE gps_quickjs)
 
 target_compile_definitions(gps_application PRIVATE
     GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}"

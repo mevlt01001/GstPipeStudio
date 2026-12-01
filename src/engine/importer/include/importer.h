@@ -1,15 +1,13 @@
 #pragma once
 
-#include "graph.h"
+#include "iengine_capabilities.h"
 #include <string>
-#include <vector>
 
 namespace gps {
 
-struct ImportResult {
-    Graph graph;
-    std::string nativeName;
-    std::vector<std::string> warnings;
+class GstPipelineImporter final : public engine::IPipelineImporter {
+public:
+    bool importLaunch(const std::string& description, int probeMs, ImportResult* out, std::string* error) const override;
 };
 
 // Parse a gst-launch pipeline in this process, then inspect its native elements,

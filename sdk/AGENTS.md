@@ -1,0 +1,8 @@
+# `sdk` — Standalone C++17 ElementSDK & RuntimeSDK
+
+- **Lakos Level 1 (Standalone):** Zero Qt and zero `src/` headers. Must remain independently buildable via `cmake -S sdk/element` and `cmake -S sdk/runtime`.
+- **Install paths preserved:** `sdk/element` installs to `lib/gstpipestudio/sdk`; `sdk/runtime` installs to `lib/gstpipestudio/runtime_sdk`.
+- **Scoped tests:**
+  ```sh
+  docker/dev.sh deepstream 'cmake -S sdk/element -B /tmp/sdk-e -G Ninja && cmake --build /tmp/sdk-e && ctest --test-dir /tmp/sdk-e --output-on-failure'
+  ```

@@ -4,26 +4,10 @@
 #include <functional>
 
 #include "graph.h"
+#include "ipipelineexporter.h"
 
 class PluginLibrary;
 class QObject;
-
-struct PipelineExportOptions {
-    QString moduleName;
-    QString outputDir;
-    QString version = "0.1.0";
-    QString description;
-    bool copyRuntimeHeaders = true;
-};
-
-struct PipelineExportResult {
-    bool ok = false;
-    QString error;
-    QString output;
-    QString soPath;
-    QString integrationDocPath;
-    QString exampleHostPath;
-};
 
 class PipelineCompiler {
 public:
@@ -38,4 +22,12 @@ public:
 
     static void compileAsync(const gps::Graph& graph, const PipelineExportOptions& opts, QObject* context,
                              OutputFn output, DoneFn done, const PluginLibrary* plugins = nullptr);
+};
+
+class SharedLibPipelineExporter final : public IPipelineExporter {
+public:
+    QString exporterId() const override;
+    QString validateName(const QString& name) const override;
+    PipelineExportResult exportGraph(const gps::Graph& graph, const PipelineExportOptions& opts,
+                                     const PluginLibrary* plugins = nullptr) const override;
 };

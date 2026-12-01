@@ -2,6 +2,9 @@ set(GPS_TEST_DIR ${CMAKE_CURRENT_SOURCE_DIR})
 set(GPS_FIXTURES ${CMAKE_CURRENT_SOURCE_DIR}/fixtures)
 
 # Colocated module unit tests
+if("core" IN_LIST GPS_TEST_DIRS AND EXISTS ${GPS_ROOT}/src/core/tests/CMakeLists.txt)
+    add_subdirectory(${GPS_ROOT}/src/core/tests ${CMAKE_BINARY_DIR}/src/core/tests)
+endif()
 if("unit" IN_LIST GPS_TEST_DIRS AND EXISTS ${GPS_ROOT}/src/pipeline/tests/CMakeLists.txt)
     add_subdirectory(${GPS_ROOT}/src/pipeline/tests ${CMAKE_BINARY_DIR}/src/pipeline/tests)
 endif()
