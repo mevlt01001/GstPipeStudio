@@ -295,7 +295,20 @@ def current_cycles() -> list[str]:
         modules.setdefault(module[c], set()).update(module[d] for d in deps if module[d] != module[c])
     lines = [f"component: {' <-> '.join(part)}" for part in cycles(graph)]
     lines += [f"module: {' <-> '.join(part)}" for part in cycles(modules)]
-    return sorted(lines)
+    # Every node of the tree as well: the folders above the leaves, compared with the other nodes at their depth.
+    depths = {len(m.split("/")) for m in modules}
+    for depth in sorted(depths):
+        nodes: dict[str, set[str]] = {}
+        for m, deps in modules.items():
+            parts = m.split("/")
+            if len(parts) <= depth:
+                continue
+            node = "/".join(parts[:depth])
+            nodes.setdefault(node, set()).update("/".join(d.split("/")[:depth]) for d in deps if len(d.split("/")) > depth)
+        for node, deps in nodes.items():
+            deps.discard(node)
+        lines += [f"node: {' <-> '.join(part)}" for part in cycles(nodes) if len(part) > 1]
+    return sorted(set(lines))
 
 
 # A class is one component's: its members are defined in that component's own source, never in another file. Members
