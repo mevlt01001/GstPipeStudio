@@ -1,7 +1,8 @@
-# Component map (proposal, not applied yet)
+# Component map
 
-Status: **draft for review**. Nothing in the code has moved. This file is the plan the code will follow once it is
-approved; the measurements in section 2 are from the tree as it is on 2026-12-02.
+Status: **applied** to `src/` on 2026-12-02. Every level is a tree of components, one folder and CMake target per
+component and a mainlib per node; there is no dependency cycle left at any level. Section 3 is generated from the
+folders: `scripts/component_tree.py` prints it, so after a change to the tree, paste its output here.
 
 ## 1. The rules
 
@@ -12,205 +13,243 @@ approved; the measurements in section 2 are from the tree as it is on 2026-12-02
    It has no code of its own. A user links the `mainlib` of a node to get all of it, or one leaf to get just that leaf.
 3. **Dependencies only go down or sideways to an earlier sibling.** A leaf may use leaves of lower levels and earlier
    siblings in its own node; it never uses its parent's `mainlib`, a later sibling or anything above. No cycle at any
-   level: between leaves, between nodes, between levels. `scripts/check_architecture.py` enforces it for every node,
-   not only between the 8 levels as today.
+   level: between leaves, between nodes, between levels. `scripts/check_architecture.py` enforces it for every component, every
+   folder and every node.
 4. **One rule, one owner, no exceptions.** When a rule needs a special case, the rule measures the wrong thing; the
    owner is rewritten so the case falls out of it. Example (section 5): "unsaved" is "what Save would write differs
    from what the file holds", not "the undo counter moved, except for an empty untitled canvas".
 5. **Tests follow the tree.** A leaf's test is labelled with its path (`gui.canvas.items.link`). `ctest -L '^gui\.canvas'`
    tests a whole node. A change is tested by its leaf and by every leaf that depends on it (above it), found by
-   `scripts/affected_tests.py` from the diff; what it depends on (below it) needs no new test run.
+   `scripts/affected_tests.py --run` from the diff; what it depends on (below it) needs no new test run.
 
-## 2. What the tree is today (measured)
+## 2. What was found, and how it was solved
 
-- 312 source files, **172 components**; the 8 levels exist and their direction is checked.
-- `gps_gui` and `gps_application` are **one library each** (59 components each). The GUI and app tests live in one
-  folder at the top (`src/gui/tests`); four of its programs build a whole `MainWindow` (95 times in all, 64 of them in
-  `widgets_test`), so a one-line change in `linkitem.cpp` reruns about 8 minutes of GUI tests.
-- **7 cycles between components** (they cannot become separate targets until they are broken):
+Measured on 2026-12-02 before any change: 312 source files, 172 components; `gps_gui` and `gps_application` were one
+library of 59 components each, and four GUI test programs built a whole `MainWindow` (95 times).
 
-| # | Cycle | Why | Break |
-|---|---|---|---|
-| C1 | `graph` ↔ `pipeline` ↔ `templates` | `graph.cpp` includes the document and the template rules | Graph is the bottom: it knows no document; templates and the document use it |
-| C2 | `element` ↔ `port` (sdk/element) | an element owns its ports, every port calls its element's virtuals | **one component** (decided): an interface between them would break the SDK's ABI for every built plugin; `check_architecture.py` groups the two files |
-| C3 | `canvasscene` ↔ `elementitem`, `paditem`, `linkitem`, `templateframeitem` | items call their scene back | items talk to a narrow `CanvasHost` interface; the scene implements it |
-| C4 | `controller` ↔ `canvaslayout` ↔ `documentviews` ↔ `templateinstances` | the parts reach back into the controller | each part gets what it needs passed in; the controller only composes them |
-| C5 | `savetarget` ↔ `appservices` ↔ `templatelibrary` ↔ `pluginlibrary` ↔ `componentprovider` | a save target knows the template library; services own everything | the library template's target moves to the template library; nobody below the top includes `appservices` |
-| C6 | `mainwindow` ↔ `fileoperations` ↔ `saveflow` ↔ `pluginstudio` ↔ `explorer` | the flows call the window, the window owns the flows | the flows get the narrow things they use (tabs, prompt, panels), not the window |
-| C7 | `document` ↔ `documentregistry` | the registry calls documents back | the registry reports changes by signal; the document listens |
-
-- **13 cycles between sibling modules** that the level check does not see: in level 5, `services` ↔ `controller`,
-  `persistence`, `plugins`, `mcp`; `persistence` ↔ `plugins`; in level 6, `shell` ↔ `canvas`, `explorer`, `pages`,
-  `widgets`; in level 3, `gstwrapper` ↔ `inspector`. Most come from a few shared leaves living too high:
-  `theme`/`icons` and `drawer` in `gui/shell`, `apppaths` and `appservices` in `app/services`.
-- **Oversized components** (more than one job): `pipelinecompiler` 1403 lines, `element` 1419 and `port` 1413
-  (sdk), `graph` 1136, `mainwindow` 1121, `controller` 1063, `canvasscene` 688, `builder` 674, `pluginlibrary` 622,
-  `explorer` 597. Their split is part of the tree below (leaves marked *split*).
+| # | Cycle | Solved by |
+|---|---|---|
+| C1 | `graph` ↔ `pipeline` ↔ `templates` | containment (`groupOf`, `isInside`) and `subgraph` are the graph's own questions |
+| C2 | `element` ↔ `port` (sdk/element) | **one component** by decision: each needs the other, an interface between them would break the SDK's ABI |
+| C3 | canvas scene ↔ its items | items talk to narrow hosts (`canvashost.h`); a dropped pad asks the canvas what is under it |
+| C4 | controller ↔ layout ↔ views ↔ template copies | template copies take outline and names from their owners; layout asks a `LayoutDocument` |
+| C5 | save target ↔ services ↔ libraries | the library template's target lives with the library; `AppServices::targetFor` turns a session key into a target |
+| C6 | main window ↔ file flows ↔ Explorer | the flows ask `Workspace` and `Notifier`; the Explorer asks `ExplorerOperations` |
+| C7 | `document` ↔ `documentregistry` | `DiskChange` in a header of its own |
+| hidden | `.conf` members of `Graph` in `conf.cpp`, `update()`/`run()` of `builder.h` in `session.cpp` | `conf.h` and `session.h`; the check now refuses a member or a source away from its own header |
+| modules | 13 between sibling modules | the moves into the tree below: shared leaves sit low, users above them |
 
 ## 3. The tree
 
-Numbers are paths; `mainlib` is implied in every node and not repeated. Each leaf: name — job — today's source.
+```
+src/core
 
+src/pipeline
+├── 1 text
+│   ├── 1.1 json                             the smallest JSON writer and reader that do the job
+│   └── 1.2 files                            the one way the application writes a file, and the one way it turns a name into a file name
+├── 2 runtime                                what a validation or a run reports: every pad with its caps, element diagnostics, run results and telemetry samples (SPEC 7)
+├── 3 capstext                               the caps text the user's choice becomes (SPEC 4.6)
+├── 4 graph
+│   ├── 4.1 graph                            the user's decisions as data, and every rule that edits them (SPEC 3 and 4)
+│   └── 4.2 names                            every name the user reads instead of an identity: an element ("filesrc 2"), a pad ("filesrc 2.video_0"), a template copy (the name of the template it is a copy of) and a parameter ("filesrc 2.location")
+├── 5 templates                              template instances inside a Graph: placing a library template, membership, parameters, the template an instance would save to the library, and the fingerprint that tells whether its content changed since the last sync
+├── 6 catalog                                what the GStreamer registry tells about element factories (SPEC 7), as plain data
+├── 7 document
+│   ├── 7.1 pipeline                         one pipeline being edited: Pipeline owns the committed Graph and its revisions, GraphEditor drafts, commits, undoes and redoes, and an ExecutionPlan is what one validation or run executes
+│   ├── 7.2 nodes                            what is placed on a canvas as one thing (an element or a template copy; later a plugin node) and its shape: the pads it shows to the outside, which of them are free, and whether it starts, passes on or ends a stream
+│   └── 7.3 actions                          named edits (IAction) the GraphEditor executes as one undo step: move elements, disconnect, insert a fragment
+└── 8 formats
+    ├── 8.1 conf                             the .conf files of a Graph (SPEC 3): reading the text, the project form with its templates/ folder, and files
+    └── 8.2 wire                             the JSON the helper programs print and the GUI reads (SPEC 7)
+
+src/engine
+├── 1 gst
+│   ├── 1.1 gstcompat                        the two GStreamer calls that appeared in 1.20; older GStreamer (1.16 and up) gets the old equivalents
+│   └── 1.2 nativepad                        how a native GstPad is named in Graph terms (Connection in graph.h)
+├── 2 inspector                              what the GStreamer registry knows about elements, as the plain structs of catalog.h (SPEC 7, gps-inspect)
+├── 3 builder
+│   ├── 3.1 gst_element_creator              Single-Responsibility class that instantiates GStreamer elements, validates & applies properties, resolves Always/Request/Sometimes pads, and wraps a Graph as a GstBin element
+│   └── 3.2 builder                          builds a Graph natively into a GstBin, and the two things done with it: update() (SPEC 5: temporary ends, read every caps) and run() (SPEC 6: the real thing)
+├── 4 run
+│   ├── 4.1 telemetry                        live samples from a running pipeline's pads (processing time, drop rate, age, queue level), never changing a buffer or the graph
+│   └── 4.2 session                          a plan built and played once: update() validates it with temporary ends on its free pads and reports every pad (gps-update), run() plays it to the end, with or without live telemetry (gps-run, gps-monitor)
+├── 5 gst_engine                             the native execution backend: validates or runs an ExecutionPlan in this process with GStreamer (gps-update)
+└── 6 importer                               a gst-launch description read into a Graph: parsed by GStreamer, then its elements, properties and linked pads (gps-import)
+
+src/app
+├── 1 model
+│   ├── 1.1 notice                           a message for the user: its severity, title and detail, and whether the log holds more
+│   ├── 1.2 diagnosticlog                    structured application-wide diagnostic log bus segmented by channel
+│   ├── 1.3 contract                         the Pipeline contract types as the GUI names them, and the conversions between std and Qt text
+│   ├── 1.4 canvasmetrics                    the size of an element box
+│   ├── 1.5 elementview                      what the canvas shows of one element, worked out by the Controller (SPEC 8)
+│   ├── 1.6 capslabel                        how caps are written on a link: "mediatype=video/x-raw · width=640 · …". The link draws it, the layout measures it to leave room for it
+│   ├── 1.7 elementedit                      what a properties page hands to the Controller
+│   └── 1.8 buildinfo                        what this build is: its version, revision and channel, and the window title and settings name they make
+├── 2 paths
+│   ├── 2.1 apppaths                         the one owner of the per-user folders, by the platform's rules (QStandardPaths: XDG base directories on Linux, AppData on Windows, Application Support on macOS)
+│   └── 2.2 pluginpaths                      where the custom plugins and their built libraries live, and the GStreamer search path that includes them
+├── 3 layout
+│   ├── 3.1 layoutgraph                      what a layout engine is asked and what it answers
+│   ├── 3.2 elkengine                        layout::Engine on ELK Layered (Eclipse Layout Kernel, elkjs) running inside QuickJS. ELK places boxes in columns with as few crossings as it can find, keeps ports where the boxes draw their pads, lays out every frame with the same rules, and routes links around boxes as curves or right-angle lines
+│   ├── 3.3 layoutrunner                     runs a layout::Engine on its own thread, so the window never waits for a layout
+│   └── 3.4 boxplacement                     pixel collision avoidance for newly placed elements and inserted queues
+├── 4 settings
+│   ├── 4.1 settings                         the one owner of what the application remembers between starts (QSettings)
+│   └── 4.2 viewpreferences                  how every canvas of the process looks and moves: the link style, automatic alignment (both remembered) and moving connected elements together (this session only)
+├── 5 helpers
+│   ├── 5.1 helperclient                     one asynchronous call of a helper program (gps-inspect, gps-update, gps-run, gps-monitor)
+│   ├── 5.2 startupcheck                     the first-run check (UI_RULES 3.5)
+│   ├── 5.3 factorycatalog                   what this installation's GStreamer offers, asked from gps-inspect once and kept for the session: the factory list, each factory's full information on first use, and the factories that can follow some caps
+│   ├── 5.4 environmentservice               the GStreamer check of the process (StartupCheck): run when the window opens and again on Retry, never per tab
+│   ├── 5.5 documenttiming                   the timings one document's validation uses (delays and timeouts), read from the environment
+│   ├── 5.6 slowwatch                        decides when a validation is "slow": the first question comes after 2 s, every Wait adds 15 s
+│   └── 5.7 executionbackend                 validation and runs in a helper process (gps-update, gps-run): a plugin that crashes takes the helper down, not the window
+├── 6 files
+│   ├── 6.1 saveresult                       what a write answers, whoever made it: written or not, where, and why not in the user's words
+│   ├── 6.2 projectfile                      a project is a folder: its confs, and one <folder name>.gpsproj that knows all of them and the templates they use with the revision each holds (TEMPLATE_PLAN D23, D25, like a .sln)
+│   ├── 6.3 versionhistory                   earlier versions of a file, kept next to it in a hidden folder (TEMPLATE_PLAN D20, D25): before a save overwrites a file, the file as it was goes to <folder>/.gpsstudio/history/<file name>/<time>.conf
+│   ├── 6.4 backupservice                    hot exit: the unsaved content of the open tabs, kept in AppPaths::backups() so that quitting asks nothing and a crash loses about a second of work
+│   └── 6.5 savetarget                       what a document is saved to
+├── 7 components
+│   ├── 7.1 componentprovider                what can be placed on a canvas besides a single GStreamer element: the template library now, a library of custom element plugins later
+│   ├── 7.2 templatelibrary                  the user's saved multi-element presets ("templates"): one .conf per template in the template directory
+│   ├── 7.3 pluginspec                       a custom plugin's specification: its archetype, pads, caps, input, coordination and properties
+│   ├── 7.4 pluginscaffolder                 a custom plugin's sources made from its specification: the C++ file, its CMake, the AI prompt, and updates of the regions the specification owns
+│   ├── 7.5 plugintoolchain                  building a custom plugin and loading it: the compiler run, its diagnostics and the result
+│   └── 7.6 pluginlibrary                    the custom plugins as a component provider: create, build, edit, import and export them, and their build state
+├── 8 process
+│   ├── 8.1 supportreport                    "Request support" (UI_RULES 3.3): builds a prefilled GitHub issue and opens it in the browser
+│   ├── 8.2 mcpaudit                         process-safe persistent audit log for every MCP request and response, with live file watching
+│   └── 8.3 appservices                      what every document of the process shares, owned by GstPipeStudio: the GStreamer check, the factory catalog (one gps-inspect for all tabs), the component providers (the template library, the plugins), the view preferences and the hot-exit backups
+├── 9 document
+│   ├── 9.1 editsession                      the one way a document changes
+│   ├── 9.2 validationsession                the validation of one document by gps-update
+│   ├── 9.3 runsession                       the pipeline of one document running: by gps-run, or with live metrics by gps-monitor
+│   ├── 9.4 outline                          what the canvas draws as one box, worked out once for a plan and the set of expanded template copies: an element on its own, or a collapsed copy holding all its members; and the frames of the expanded copies around them
+│   ├── 9.5 templateinstances                the template copies on one document's canvas, like modules a file imports from the library: which are expanded, which are being edited (their changes go to the library as the template's next revision), which differ from their template (the window asks what that means, once) and which the library has newer revisions of (offered once per revision)
+│   ├── 9.6 canvaslayout                     nice alignment: one rule that places every box on the canvas
+│   ├── 9.7 documentviews                    what the canvas and the drawer show of one document, read from its plan, its last validation and the catalog: the boxes (an element, a collapsed template copy), the frames of expanded copies, the links, the places a free src pad can go
+│   ├── 9.8 controller                       one document: its plan (gps::Pipeline), what it is saved to (SaveTarget), and the sessions that work on it
+│   └── 9.9 documentbackup                   the hot-exit backup of one document
+├── 10 compiler
+│   └── 10.1 pipelinecompiler                a pipeline exported as a standalone shared library (.so) on the runtime SDK: its name rules, generated sources and build
+├── 11 mcp
+│   ├── 11.1 tools
+│   │   ├── 11.1.1 mcp_tool_helpers          Shared inline JSON/serialization helpers for IMcpTool implementations
+│   │   ├── 11.1.2 catalog_tools             MCP tools for element discovery and studio manual
+│   │   ├── 11.1.3 pipeline_tools            MCP tools for reading, editing, validating, and probing pipelines
+│   │   ├── 11.1.4 plugin_tools              MCP tools for listing, scaffolding, editing, and building custom element_sdk plugins
+│   │   ├── 11.1.5 export_tools              MCP tools for exporting compiled pipeline .so modules and host integration prompts
+│   │   └── 11.1.6 builtin_tools             Registers built-in IMcpTool implementations into an ExtensionRegistry
+│   ├── 11.2 mcpservercore                   JSON-RPC 2.0 + MCP (2024-11-05 / 2025-03-26) router with mandatory audit logging, supporting both Live GUI Proxy mode (via live.sock) and Headless in-process Controller mode
+│   ├── 11.3 mcpbridge                       QLocalServer bridge hosted by MainWindow so external gps-mcp processes drive the live front document
+│   └── 11.4 mcpclientinstaller              single-owner detection and safe JSON/TOML registration for external AI MCP clients
+└── 12 sessions
+    └── 12.1 documentsession                 one open document's parts kept together, its Controller and its backup; DocumentSessions opens and closes them
+
+src/gui
+├── 1 style
+│   ├── 1.1 wheelguard                       the mouse wheel never edits a value control: it scrolls the form around it
+│   ├── 1.2 theme                            The active desktop colour scheme and its shared widget and canvas roles
+│   └── 1.3 icons                            DPI-aware vector stroke icons tinted to the active Theme palette
+├── 2 controls
+│   ├── 2.1 prompt                           the one way the application asks the user something or tells of a failure
+│   ├── 2.2 spinner                          the circular wait indicator (UI_RULES 3.1): a 270 degree accent arc on a faint ring, painted with QPainter, one turn per second
+│   ├── 2.3 tabclosebutton                   a document tab's close button, as editors draw it: "●" while the document has unsaved changes, "×" otherwise and whenever the pointer is on it, so the dot shows at a glance and the button still closes
+│   ├── 2.4 pipelinefiledialog               the file chooser for a pipeline (.conf): the system's own dialog for users, a widget form for screenshots and tests
+│   ├── 2.5 factorydelegate                  one row look for every list of elements: name, long name, and small pills (NVIDIA, compatible ...)
+│   ├── 2.6 propertyeditor                   the input widget for one property, chosen from its kind (SPEC 7 and 8)
+│   └── 2.7 capsfieldeditor                  one caps field in the caps page: "Auto" until the user pins a value
+├── 3 canvas
+│   ├── 3.1 canvashost                       what a canvas item may ask the canvas it is on (docs/architecture/components.md, 6.3.1)
+│   ├── 3.2 templatepeek                     a quick look inside a template before it is inserted or expanded: a small canvas of its real pipeline, laid out by the same engine as the canvas (branches, several sinks, nested templates in a green frame), and its parameters
+│   ├── 3.3 items
+│   │   ├── 3.3.1 connectionpreview          the wire drawn from a pad while the user drags a new link; it retracts when dropped nowhere
+│   │   ├── 3.3.2 headerbutton               the small buttons in a template's title: "+" opens a collapsed box, "−" closes its frame
+│   │   ├── 3.3.3 paditem                    a pad circle on the edge of an element box (SPEC 8 colours)
+│   │   ├── 3.3.4 elementitem                an element box: name and factory on top, pads on the edges, changed properties below
+│   │   ├── 3.3.5 linkitem                   a link between two pads: one curve, or straight pieces at right angles (View > Link style), with a small badge when the link carries a caps choice
+│   │   └── 3.3.6 templateframeitem          an expanded template on the canvas: a green rounded border around its members, its name, a minimize button, and the template's pads on the border with a short connector to the pad each stands for inside
+│   ├── 3.4 canvasscene                      the scene drawn from the Controller's views
+│   └── 3.5 canvasview                       the QGraphicsView: grid background, wheel zoom, drag to pan
+├── 4 frames
+│   ├── 4.1 panels                           the window's panels as dock widgets: Log, Validation, Live metrics, Properties and Caps under the canvas, the Explorer left of it
+│   ├── 4.2 drawer                           the left drawer (UI_RULES 1 and 2)
+│   └── 4.3 panelslot                        a panel page that shows one form at a time (the Properties tab, the Caps tab): a bold title, an optional muted subtitle and the form; with no form, a muted hint
+├── 5 pages
+│   ├── 5.1 setuppage                        the full-canvas page shown when GStreamer is missing, too old or the helper cannot run (UI_RULES 3.5)
+│   ├── 5.2 capspage                         drawer page 3 (UI_RULES 2): the caps choice of one link plus the settings of its sink pad
+│   ├── 5.3 pickerpage                       drawer page 1 (UI_RULES 2): what can follow a free src pad, or the sources to start with
+│   ├── 5.4 propertypage                     drawer page 2 (UI_RULES 2): the form generated from an element's properties, the Request src pad counts and, when the element can attach to several sink pads, the choice of the sink pad
+│   ├── 5.5 templatepage                     the page that names a new template and chooses its parameters (TEMPLATE_PLAN D5, D11)
+│   └── 5.6 templateparamspage               the Properties tab of a placed template (TEMPLATE_PLAN D9): exactly its parameters, edited as if the template were one element
+├── 6 panes
+│   ├── 6.1 logpanel                         the Log tab: helper stderr and events, monospace
+│   ├── 6.2 updatepanel                      the Validation tab: status of the last update, the error, the pads table, missing and refused lists
+│   ├── 6.3 telemetrypanel                   the Live metrics panel: one element's samples as a table and trends while the pipeline runs
+│   ├── 6.4 validationindicator              bottom right of the status bar (UI_RULES 3.1 and 3.2): the spinner, "Validating…", the elapsed seconds and Cancel; after 60 s the question Wait / Cancel / Request support; after a helper crash the message with Request support / Retry
+│   ├── 6.5 notificationoverlay              non-blocking floating toast notifications anchored at the bottom-right of MainWindow
+│   ├── 6.6 mcpclientbar                     reusable one-click toggle bar for registering gps-mcp with AI clients
+│   └── 6.7 mcpinspectorpanel                live MCP audit inspector panel with one-click AI client registration and JSON inspection
+├── 7 dialogs
+│   ├── 7.1 aboutdialog                      the About dialog: what this build is and the GStreamer it runs with
+│   ├── 7.2 exportdialog                     single-step dialog for exporting a pipeline as a standalone RuntimeSDK shared library (.so)
+│   ├── 7.3 newprojectdialog                 asks a project's name; its folder is <location>/<name>/ and its conf <name>.conf in it
+│   ├── 7.4 onboardingdialog                 4-step first-launch interactive tour for GstPipeStudio
+│   ├── 7.5 commandpalette                   Ctrl+K quick command & action launcher
+│   ├── 7.6 pluginwizarddialog               the wizard that writes a custom plugin's specification: its name, archetype, pads, caps and properties
+│   └── 7.7 plugineditorwindow               the editor of a custom plugin's source: the code, its build output and diagnostics, Build and Reload
+├── 8 explorer
+│   ├── 8.1 explorerentry                    one row of the Explorer: what it is, which section it is in, the file or component it stands for and its state
+│   ├── 8.2 explorersource                   a section of the Explorer
+│   ├── 8.3 exploreroperations               what the Explorer asks to be done with a row: open it, its menu, rename (with the reason a name is refused), delete, and any other action of its menu
+│   ├── 8.4 explorerlook                     how an Explorer entry looks, chosen in this one place from its kind and state: its text, icon, font, colour and tooltip, and the words of the menu actions it offers
+│   └── 8.5 explorer                         a view of the window, as IDEs have it: a header (its name and its buttons: New pipeline, New folder, Refresh, Collapse all), a filter and one tree of sections (ExplorerSource), each row an ExplorerEntry drawn by ExplorerLook
+├── 9 chrome
+│   ├── 9.1 windowchrome                     the window's 48px command bar: the logo, the menus (File, Edit, View, Pipeline, Help) one click away, the Ctrl+K palette trigger, Undo/Redo, Export .so, Validate, Run, the theme switch and the window buttons
+│   └── 9.2 activityrail                     the 48px rail at the window's left edge: the views (Explorer, Plugins, MCP), each lit while it is open, the Add element and Add template pickers, and Preferences & Help
+├── 10 document
+│   ├── 10.1 commandset                      every command of the window once: its action (words, keys, what it does), when it is on and, while it is off, why (its tooltip says so)
+│   ├── 10.2 diskchange                      why a tab's file changed on disk: another program wrote it, or the template library wrote a newer revision of the template the tab edits (another tab saved it)
+│   ├── 10.3 workspace                       what the file flows (FileOperations, SaveFlow, PluginStudio) may ask of the window: the open tabs and their files, opening something in a tab, a parent for their dialogs, and telling the user
+│   ├── 10.4 flows                           UI flows: the right drawer is exclusively for picking elements (PickerPage), while element Properties (PropertyPage) and link Caps / Pad settings (CapsPage) live in the bottom dock tabs
+│   ├── 10.5 document                        one open document, a tab of the window: its Controller, its canvas with the drawer, its flows and the pages it shows in the panels (Log, Validation, Live metrics, Properties, Caps) and in the status bar
+│   ├── 10.6 documentregistry                the files of the open tabs, watched on disk (one QFileSystemWatcher, over the files and their folders, so a file replaced by a rename is still seen)
+│   ├── 10.7 documenttabs                    the open documents as the window's tabs, as editors have them: the tab bar, the stack of their canvases, the list in tab order and the one in front
+│   └── 10.8 contextmenus                    the right-click menus of the canvas (empty space, an element, a selection, a template frame, a link) and of a tab, each assembled from the window's commands (CommandSet): the same actions, words and rules as the menu bar
+└── 11 window
+    ├── 11.1 pluginstudio                    the window's custom plugin flows: create, edit, build, export and import, and placing one on the canvas
+    ├── 11.2 fileoperations                  the one service that acts on files and components for the user: open, rename, delete (to the trash), reveal in the file manager, copy the path, export, import, New folder, Open project folder and New project
+    ├── 11.3 saveflow                        the one place that saves for the user, says why a save failed, and asks about unsaved changes
+    └── 11.4 mainwindow                      toolbar, menus, the document tabs over the canvas, the Explorer and the panels, status bar (UI_RULES 2)
 ```
-gps
-├── 1 core                         pure C++17 contracts every level may use
-│   ├── 1.1 registry               a typed registry extensions add themselves to              ← core/contracts/extension_registry
-│   └── 1.2 module                 what a loadable module declares                            ← core/contracts/imodule
-├── 2 pipeline                     the authored pipeline, pure C++17 (no Qt, no GStreamer)
-│   ├── 2.1 text                   formats with no model in them
-│   │   ├── 2.1.1 json             the smallest JSON reader and writer                        ← pipeline/json
-│   │   ├── 2.1.2 files            the one way to write a file and to turn a name into one    ← pipeline/files
-│   │   └── 2.1.3 capstext         the caps text a user's choice becomes                      ← pipeline/capstext
-│   ├── 2.2 runtime                what a validation or a run reports (pads, caps, samples)   ← pipeline/runtime
-│   ├── 2.3 graph                  the user's decisions as data
-│   │   ├── 2.3.1 model            elements, links and finding them                           ← graph (split)
-│   │   ├── 2.3.2 pads             pad identities and request-pad numbering                   ← graph (split)
-│   │   ├── 2.3.3 rules            what a graph must satisfy: no cycle, tracked parts, levels ← graph (split)
-│   │   ├── 2.3.4 edits            every edit: add, link, set, delete, splice, queue          ← graph (split)
-│   │   └── 2.3.5 names            the names a user reads instead of identities               ← pipeline/names
-│   ├── 2.4 templates              template copies inside a graph: place, members, params     ← pipeline/templates
-│   ├── 2.5 catalog                what the registry tells about factories, as data           ← pipeline/catalog
-│   ├── 2.6 document               one pipeline being edited
-│   │   ├── 2.6.1 editor           drafts, undo/redo and the content state of a graph         ← pipeline/pipeline (split)
-│   │   ├── 2.6.2 pads             the pads an element shows: templates + the last report     ← pipeline/pipeline (split: padsOf)
-│   │   ├── 2.6.3 nodes            what a canvas places as one thing, and its shape           ← pipeline/nodes
-│   │   └── 2.6.4 actions          named edits (IAction) the editor executes                  ← pipeline/actions
-│   └── 2.7 formats                the graph written down
-│       ├── 2.7.1 conf             the .conf text of a graph                                  ← pipeline/conf
-│       └── 2.7.2 wire             the JSON the helper programs print                         ← pipeline/wire
-├── 3 sdk                          standalone, no Qt, no src/ headers
-│   ├── 3.1 element                writing a GstElement in C++
-│   │   ├── 3.1.1 register         the plugin entry, the element interface and its driver     ← register, interface, driver
-│   │   ├── 3.1.2 values           caps, properties and metadata                              ← caps, property, meta
-│   │   ├── 3.1.3 memory           buffers, allocation, byte streams                          ← buffer, allocation, byte_stream
-│   │   ├── 3.1.4 timing           clock and barrier                                          ← clock, barrier
-│   │   ├── 3.1.5 media            audio, video and DeepStream helpers                        ← audio, video, deepstream
-│   │   ├── 3.1.6 element          the element base with its ports: one component, each needs
-│   │   │                          the other (split inside by concern, not by file)           ← element + port
-│   │   └── 3.1.7 archetypes       ready element shapes (filter, source, sink)                ← archetypes
-│   └── 3.2 runtime                loading an exported pipeline (.so)
-│       ├── 3.2.1 abi              the C ABI of an exported module                            ← runtime/abi
-│       └── 3.2.2 loader           dlopen and run it                                          ← runtime/pipeline
-├── 4 engine                       GStreamer, no Qt
-│   ├── 4.1 contracts              what the engine offers the levels above                    ← engine/contracts
-│   ├── 4.2 gst                    the GStreamer toolkit every engine part shares
-│   │   ├── 4.2.1 compat           calls that changed in 1.20, for 1.16 and up                ← gstcompat
-│   │   ├── 4.2.2 nativepad        a native pad named in Graph terms                          ← nativepad
-│   │   └── 4.2.3 creator          making an element from a factory with its properties       ← gst_element_creator
-│   ├── 4.3 inspector              the registry as catalog data (gps-inspect)                 ← inspector
-│   ├── 4.4 builder                a Graph built into a GstBin
-│   │   ├── 4.4.1 build            elements, links, request and dynamic pads                  ← builder (split)
-│   │   ├── 4.4.2 ends             temporary ends on free pads and the report they give      ← builder (split)
-│   │   └── 4.4.3 engine           validation of a plan (gps-update)                          ← gst_engine
-│   ├── 4.5 run                    running a built pipeline
-│   │   ├── 4.5.1 telemetry        samples from pads while it runs                            ← telemetry
-│   │   └── 4.5.2 session          run to EOS or error, with or without telemetry             ← session
-│   └── 4.6 importer               a gst-launch description read into a Graph                 ← importer
-├── 5 app                          use cases, Qt Core/Gui/Network, no widgets
-│   ├── 5.1 contracts              IMcpTool, IPipelineExporter                                ← app/contracts
-│   ├── 5.2 model                  value types every use case shares
-│   │   ├── 5.2.1 notice           a message for the user, and the diagnostic log bus         ← notice, diagnosticlog
-│   │   ├── 5.2.2 contract         pipeline types as the app names them, std↔Qt text          ← contract
-│   │   ├── 5.2.3 views            what the canvas shows: element/link views, box metrics     ← elementview, canvasmetrics, capslabel
-│   │   ├── 5.2.4 edits            what a form hands back                                     ← elementedit
-│   │   └── 5.2.5 build            version and build facts                                    ← buildinfo
-│   ├── 5.3 paths                  the per-user folders                                       ← services/apppaths (moved down)
-│   ├── 5.4 settings               what is remembered between starts, and view preferences    ← persistence/settings, services/viewpreferences
-│   ├── 5.5 helpers                the gps-* programs, asked and answered
-│   │   ├── 5.5.1 client           one asynchronous helper call                               ← helperclient
-│   │   ├── 5.5.2 startup          the first-run GStreamer check                              ← startupcheck, environmentservice
-│   │   ├── 5.5.3 catalog          the factories of this installation, kept for the session   ← factorycatalog
-│   │   └── 5.5.4 execution        validation timing, slowness, the execution backend         ← executionbackend, slowwatch, documenttiming
-│   ├── 5.6 layout                 nice alignment
-│   │   ├── 5.6.1 graph            what a layout engine is asked and answers                  ← layoutgraph
-│   │   ├── 5.6.2 elk              ELK in QuickJS                                             ← elkengine
-│   │   ├── 5.6.3 runner           layouts on their own thread                                ← layoutrunner
-│   │   └── 5.6.4 placement        room for a new box                                         ← boxplacement
-│   ├── 5.7 files                  what a document is saved to
-│   │   ├── 5.7.1 project          a project folder and its .gpsproj                          ← projectfile
-│   │   ├── 5.7.2 versions         earlier versions of a file                                 ← versionhistory
-│   │   ├── 5.7.3 backup           hot-exit backups                                           ← backupservice
-│   │   └── 5.7.4 target           file and untitled targets, and what a save answers         ← savetarget (split), saveresult
-│   ├── 5.8 components             what can be placed besides one element
-│   │   ├── 5.8.1 provider         the provider contract                                      ← componentprovider
-│   │   ├── 5.8.2 templates        the template library and its save target                   ← templatelibrary (+ its target from savetarget)
-│   │   └── 5.8.3 plugins          custom plugins
-│   │       ├── 5.8.3.1 spec       a plugin's specification                                   ← pluginspec
-│   │       ├── 5.8.3.2 paths      where plugins and their binaries live                      ← pluginpaths
-│   │       ├── 5.8.3.3 scaffold   a new plugin's source tree                                 ← pluginscaffolder
-│   │       ├── 5.8.3.4 toolchain  building and loading one                                   ← plugintoolchain
-│   │       └── 5.8.3.5 library    the plugins as a component provider                        ← pluginlibrary (split)
-│   ├── 5.9 document               one open document's use cases
-│   │   ├── 5.9.1 edits            the one way a document changes, and its save point         ← editsession
-│   │   ├── 5.9.2 validation       asking gps-update after an edit                            ← validationsession
-│   │   ├── 5.9.3 run              gps-run / gps-monitor for one document                     ← runsession
-│   │   ├── 5.9.4 outline          what the canvas draws as one box                           ← outline
-│   │   ├── 5.9.5 templates        the template copies on its canvas                          ← templateinstances
-│   │   ├── 5.9.6 layout           nice alignment of its canvas                               ← canvaslayout
-│   │   ├── 5.9.7 views            what the canvas and the drawer show                        ← documentviews
-│   │   ├── 5.9.8 backup           its hot-exit backup                                        ← documentbackup
-│   │   └── 5.9.9 controller       the parts composed: edit, open/save, templates             ← controller (split)
-│   ├── 5.10 compiler              a pipeline exported as a .so
-│   │   ├── 5.10.1 names           module name rules                                          ← pipelinecompiler (split)
-│   │   ├── 5.10.2 sources         the generated C++, CMake and docs                          ← pipelinecompiler (split)
-│   │   └── 5.10.3 build           running the build                                          ← pipelinecompiler (split)
-│   ├── 5.11 mcp                   the AI tool server
-│   │   ├── 5.11.1 audit           every request and answer, logged                           ← mcpaudit
-│   │   ├── 5.11.2 tools           catalog, pipeline, plugin, export tools and their helpers  ← mcp/tools/*
-│   │   ├── 5.11.3 server          JSON-RPC routing over the tools                            ← mcpservercore
-│   │   ├── 5.11.4 bridge          the live window reached from gps-mcp                       ← mcpbridge
-│   │   └── 5.11.5 clients         registering gps-mcp with AI clients                        ← mcpclientinstaller
-│   └── 5.12 services              the process composed: shared services, document sessions, support report
-│                                                                                              ← appservices, documentsession, supportreport
-├── 6 gui                          Qt Widgets
-│   ├── 6.1 style                  colours, the style sheet and the icon set                  ← shell/theme, shell/icons, widgets/wheelguard (moved down)
-│   ├── 6.2 controls               small reusable widgets
-│   │   ├── 6.2.1 basics           spinner, tab close button, prompt, the file dialog         ← spinner, tabclosebutton, prompt, pipelinefiledialog
-│   │   ├── 6.2.2 editors          one property, one caps field                               ← propertyeditor, capsfieldeditor
-│   │   └── 6.2.3 lists            the element row look                                       ← factorydelegate
-│   ├── 6.3 canvas
-│   │   ├── 6.3.1 host             what an item may ask its scene (breaks C3)                 ← new
-│   │   ├── 6.3.2 items            pad, element, link, template frame, header button, wire    ← paditem, elementitem, linkitem, templateframeitem, headerbutton, connectionpreview
-│   │   ├── 6.3.3 scene            the scene built from the views; live drag; telemetry       ← canvasscene (split)
-│   │   ├── 6.3.4 view             zoom, pan, grid                                            ← canvasview
-│   │   └── 6.3.5 peek             a quick look inside a template                             ← widgets/templatepeek
-│   ├── 6.4 drawer                 the drawer and its pages
-│   │   ├── 6.4.1 frame            the drawer and a panel slot                                ← shell/drawer, shell/panelslot
-│   │   └── 6.4.2 pages            picker, properties, caps, template, params, setup          ← pages/*
-│   ├── 6.5 panels                 log, validation, live metrics, status, toasts, MCP         ← logpanel, updatepanel, telemetrypanel, validationindicator, notificationoverlay, mcpinspectorpanel, mcpclientbar
-│   ├── 6.6 dialogs                about, export, new project, tour, palette, plugin wizard/editor
-│   ├── 6.7 explorer               entry, look, sections, the view                            ← explorer/*
-│   ├── 6.8 chrome                 the command bar, the rail, the dock panels                 ← windowchrome, activityrail, shell/panels
-│   ├── 6.9 document               a tab: canvas + drawer + flows; the tabs; file watching    ← document, documentregistry, documenttabs, flows, contextmenus, commandset
-│   └── 6.10 window                the main window composed
-│       ├── 6.10.1 files           open, rename, delete, save, the plugin studio              ← fileoperations, saveflow, pluginstudio
-│       └── 6.10.2 main            commands, menus, MCP and status wiring                     ← mainwindow (split)
-└── 7 apps                         composition roots, no logic
-    ├── 7.1 studio                 gstpipestudio
-    ├── 7.2 cli                    gps-inspect, gps-update, gps-run, gps-monitor, gps-import
-    ├── 7.3 mcp                    gps-mcp
-    └── 7.4 gst_plugin             the gpsconf GStreamer plugin
-```
+
+`sdk/element` is one node of its own (3.1 in the levels): `element` with its `port` is one component (C2), next to
+`caps`, `property`, `buffer` and the media helpers. `apps/` holds the composition roots: `studio`, `cli`, `mcp`,
+`gst_plugin`.
 
 ## 4. Build and test shape
 
-- Folder per node, `include/ src/ tests/` per leaf: `src/gui/canvas/items/link/{include,src,tests}`. Headers keep their
-  names, so `#include "linkitem.h"` does not change; the target's include directory carries it.
-- Targets: `gps_gui_canvas_items_link` (leaf, static), `gps_gui_canvas_items` and `gps_gui_canvas` (`INTERFACE` mainlibs).
-  Today's `gps_gui` and `gps_application` stay as the level mainlibs, so nothing outside has to change at once.
-- Tests: `link_test` labelled `gui.canvas.items.link`. GUI tests that need a whole window stay in `6.10` and shrink
-  as their checks move down to the leaf they test.
-- `scripts/affected_tests.py`: changed files → their leaves → every leaf above that depends on them → the labels to
-  run. `scripts/check_architecture.py` gains: no cycle at any node, every leaf has a test, no include of a parent's
-  or a later sibling's headers.
+- A leaf is a folder with `include/`, `src/` (and later `tests/`); `gps_component(<target> DEPS ...)` builds it, and
+  `gps_node(<target> <children>)` makes a node's mainlib (`cmake/GpsComponents.cmake`). Targets are named by path:
+  `gps_gui_canvas_items_linkitem`, node `gps_gui_canvas_items`, level `gps_gui`. Headers keep their names.
+- `scripts/affected_tests.py` maps a change to its targets, follows every target above that uses them and runs the
+  tests that run or cover one (`gps_test_covers` for script-driven tests).
+- `scripts/check_architecture.py`: no cycle between components, folders or nodes at any depth (the list of cycles
+  still to break, `scripts/architecture_cycles.txt`, is empty and only ever shrinks); a class's members and a header's
+  declarations are defined in its own component.
 
-## 5. Order of work (each step leaves every test green)
+## 5. Order of work
 
-1. **This map**, reviewed and corrected together. Nothing moves before it is approved.
-2. **The tools first**: `affected_tests.py` and the stricter `check_architecture.py` (reporting the current cycles,
-   not failing yet).
-3. **Break the cycles** C1–C7 and the sibling-module cycles, one per change, behaviour unchanged.
-4. **Move files into the tree**, one node per change, moves only (`git mv`, no logic in the same commit).
-5. **Split the oversized leaves**, one per change, with their tests moved down to them.
-6. **Rewrite rules that carry exceptions**, starting with "unsaved" (5.9.1): compare what Save would write with what
-   the file holds; the untitled-empty case then needs no special code.
+1. ~~This map~~ done.
+2. ~~The tools~~ done: `affected_tests.py`, the cycle and component checks, `component_tree.py`.
+3. ~~Break the cycles~~ done: C1–C7, the hidden ones and the module cycles.
+4. ~~Move files into the tree~~ done for `src/pipeline`, `src/engine`, `src/app`, `src/gui`.
+5. **Move the tests down** to the leaf they test, so a change runs only its own tests and those above it; today the
+   GUI and app tests are still programs of their level.
+6. **Split the oversized leaves**, one per change: `pipelinecompiler`, `graph`, `mainwindow`, `controller`,
+   `canvasscene`, `builder`, `pluginlibrary`, `explorer`.
+7. **Rewrite rules that carry exceptions**, starting with "unsaved" (`document/editsession`): compare what Save would
+   write with what the file holds; the untitled-empty case then needs no special code.

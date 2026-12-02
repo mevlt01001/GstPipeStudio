@@ -9,8 +9,8 @@ The desktop entry point (`apps/studio/`) constructs `GstPipeStudio`, which owns 
 | `src/core` | `GstPipeStudio::CoreContracts` / `gps_core_contracts` | Level 0 pure C++17 `IModule` Protocol Class and `ExtensionRegistry<T>`. |
 | `src/pipeline` | `GstPipeStudio::Pipeline` / `gps_pipeline` | Authored graph, pad descriptors, transactions, history, discovery and execution contracts. No Qt or GStreamer. |
 | `src/engine` | `GstPipeStudio::EngineContracts` + `GstPipeStudio::GstEngine` | `contracts/` `INTERFACE` (`IFactoryInspector`, `IPipelineImporter`) + native `gst/`, `inspector/`, `builder/`, `run/`, `gst_engine/`, `importer/`. No Qt. |
-| `src/app` | `GstPipeStudio::AppContracts` + `GstPipeStudio::Application` | `contracts/` `INTERFACE` (`IMcpTool`, `IPipelineExporter`) + `controller/`, `services/`, `persistence/`, `plugins/`, `compiler/`, `layout/`, `mcp/tools/`. |
-| `src/gui` | `GstPipeStudio::GuiContracts` + `GstPipeStudio::GUI` | `contracts/` (`IExplorerSource`) + `canvas/`, `explorer/`, `pages/`, `widgets/`, `shell/`. Depends on `src/app` and Qt Widgets. |
+| `src/app` | `GstPipeStudio::AppContracts` + `GstPipeStudio::Application` | `contracts/` `INTERFACE` (`IMcpTool`, `IPipelineExporter`) + `model/`, `paths/`, `layout/`, `settings/`, `helpers/`, `files/`, `components/`, `process/`, `document/`, `compiler/`, `mcp/`, `sessions/`. |
+| `src/gui` | `GstPipeStudio::GuiContracts` + `GstPipeStudio::GUI` | `contracts/` (`IExplorerSource`) + `style/`, `controls/`, `canvas/`, `frames/`, `pages/`, `panes/`, `dialogs/`, `explorer/`, `chrome/`, `document/`, `window/`. Depends on `src/app` and Qt Widgets. |
 | `external/` | `gps_quickjs`, `elkjs` | QuickJS (MIT) and elkjs (EPL-2.0), vendored unchanged, for the layout engine. |
 
 The CLI tools and the `gpsconf` plugin are entrypoints into these units. They are not additional editable graph models.

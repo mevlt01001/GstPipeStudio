@@ -4,7 +4,7 @@ Read [Product Vision](docs/PRODUCT_VISION.md), [Architecture](docs/architecture/
 
 ## 1. Pitchfork + Lakos 8-Level Physical Dependency DAG
 
-Dependencies flow strictly downward (cycles are forbidden and enforced by `scripts/check_architecture.py`):
+Dependencies flow strictly downward (cycles are forbidden and enforced by `scripts/check_architecture.py`). Inside every level the code is a component tree, one folder and CMake target per component and a mainlib per node ([Component map](docs/architecture/components.md)):
 
 - **Level 0 — `src/core`**: Pure C++17 contracts and `ExtensionRegistry<T>`. Zero Qt, zero GStreamer.
 - **Level 1 — `src/pipeline` | `sdk/element` | `sdk/runtime`**:
@@ -14,8 +14,8 @@ Dependencies flow strictly downward (cycles are forbidden and enforced by `scrip
 - **Level 2 — `src/engine/contracts`**: Pure C++17 `INTERFACE` Protocol Classes + `src/pipeline`. Zero Qt, zero `<gst/...>`.
 - **Level 3 — `src/engine/{gst,inspector,builder,run,gst_engine,importer}`**: Implements `src/engine/contracts` using GStreamer. Zero Qt; inside the level, dependencies go down the component tree only (`docs/architecture/components.md`).
 - **Level 4 — `src/app/contracts`**: `INTERFACE` Protocol Classes (`src/core` + `src/pipeline` + Qt Core/Gui). Zero `QtWidgets`, zero `<gst/...>`.
-- **Level 5 — `src/app/{model,services,persistence,plugins,compiler,controller,layout,mcp}`**: Application use cases (Qt Core/Gui/Network). Zero `QtWidgets`, zero `<gst/...>`.
-- **Level 6 — `src/gui/{contracts,canvas,explorer,pages,widgets,shell}`**: Presentation (`src/app` + Qt6 Widgets). Zero `<gst/...>`.
+- **Level 5 — `src/app/{model,paths,layout,settings,helpers,files,components,process,document,compiler,mcp,sessions}`**: Application use cases (Qt Core/Gui/Network), each node using only the ones before it. Zero `QtWidgets`, zero `<gst/...>`.
+- **Level 6 — `src/gui/{contracts,style,controls,canvas,frames,pages,panes,dialogs,explorer,chrome,document,window}`**: Presentation (`src/app` + Qt6 Widgets), each node using only the ones before it. Zero `<gst/...>`.
 - **Level 7 — `apps/{studio,cli,mcp,gst_plugin}`**: Thin Composition Roots wiring implementations to contracts.
 
 ## 2. Mandatory Decision Gates
