@@ -12,6 +12,9 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QLayout>
+#include <QSizePolicy>
+#include <QToolBar>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -87,13 +90,32 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     setMinimumSize(960, 600);
     resize(1360, 860);
 
-    // ActivityRail (48px) on the left + central stacked canvas pages; document tabs live in the unified 48px CommandBar.
+    // The ActivityRail is a toolbar, so it stays the window's outermost left edge: the Explorer opens to its right.
+    auto* railBar = new QToolBar("Views", this);
+    railBar->setObjectName("activityRailBar");
+    railBar->setMovable(false);
+    railBar->setFloatable(false);
+    railBar->toggleViewAction()->setVisible(false);
+    railBar->setContentsMargins(0, 0, 0, 0);
+    railBar->layout()->setContentsMargins(0, 0, 0, 0);
+    railBar->layout()->setSpacing(0);
+    rail_ = new ActivityRail(railBar);
+    rail_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    railBar->addWidget(rail_);
+    addToolBar(Qt::LeftToolBarArea, railBar);
+    // The documents as an editor's tabs: a strip right above the canvas they switch.
     auto* centre = new QWidget(this);
-    auto* workspace = new QHBoxLayout(centre);
+    auto* workspace = new QVBoxLayout(centre);
     workspace->setContentsMargins(0, 0, 0, 0);
     workspace->setSpacing(0);
-    rail_ = new ActivityRail(centre);
-    workspace->addWidget(rail_);
+    auto* strip = new QWidget(centre);
+    strip->setObjectName("documentStrip");
+    strip->setAttribute(Qt::WA_StyledBackground, true);
+    auto* stripRow = new QHBoxLayout(strip);
+    stripRow->setContentsMargins(0, 0, 0, 0);
+    stripRow->addWidget(tabs_->bar());
+    stripRow->addStretch(1);
+    workspace->addWidget(strip);
     workspace->addWidget(tabs_->pages(), 1);
     setCentralWidget(centre);
     connect(tabs_, &DocumentTabs::added, this, &MainWindow::added);
@@ -120,9 +142,9 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     });
     connect(mcpPanel_, &McpInspectorPanel::clientToggled, this, [this](const QString& name, bool registered) {
         notify({NoticeSeverity::Info,
-                registered ? QString("%1 MCP registration added").arg(name) : QString("%1 MCP registration removed").arg(name),
-                registered ? QString("Reload %1 to discover gps-mcp.").arg(name)
-                           : QString("Removed gps-mcp from %1 configuration.").arg(name),
+                registered ? QString("%1 can now use GstPipeStudio").arg(name) : QString("%1 no longer uses GstPipeStudio").arg(name),
+                registered ? QString("Restart %1 to load the gps-mcp tools.").arg(name)
+                           : QString("gps-mcp was removed from %1's settings.").arg(name),
                 false});
     });
     connect(mcpPanel_, &McpInspectorPanel::clientError, this, [this](const QString& message) {
@@ -136,8 +158,11 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     if (!qEnvironmentVariableIsSet("GPS_TEST_MODE")) mcpBridge_->start();
     mcpPanel_->setBridgeListening(mcpBridge_->isListening());
     updateMcpStatus();
-    explorer_ = new Explorer(ExplorerSource::standard(services_, this), *files_, this);
+    // The views left of the canvas, one at a time from the rail: the open project's files, and the custom plugins.
+    explorer_ = new Explorer("Explorer", ExplorerSource::project(services_, this), *files_, this);
     panels_->add(explorer_, "Explorer", 0, Qt::LeftDockWidgetArea);
+    pluginView_ = new Explorer("Plugins", ExplorerSource::plugins(services_, this), *files_, this);
+    panels_->add(pluginView_, "Plugins", 0, Qt::LeftDockWidgetArea);
     resizeDocks({panels_->dock(logPanel())}, {240}, Qt::Vertical);
     resizeDocks({panels_->dock(explorer_)}, {260}, Qt::Horizontal);
     for (QWidget* p : {front()->propsTab(), front()->capsTab()}) {
@@ -146,44 +171,30 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
             right->hide();
         }
     }
-    panels_->show(updatePanel());
+    // The canvas gets the room: the Explorer and the bottom panels open when asked, Validation also on a new problem.
+    panels_->close(Qt::LeftDockWidgetArea);
+    panels_->close(Qt::BottomDockWidgetArea);
 
     buildCommands();
     buildMenus();
     using C = Command;
     auto& c = *commands_;
-    WindowChrome::CommandBarActions barActions{
-        c[C::New], c[C::Undo], c[C::Redo], c[C::ExportSharedLibrary], c[C::Validate], c[C::Run], c[C::LightTheme]};
-    auto* chrome = new WindowChrome(this, menuBar(), tabs_->bar(), barActions);
+    // New lives in the menu, on Ctrl+N and in the palette: a + beside a pristine tab looked broken (New keeps one blank tab).
+    WindowChrome::CommandBarActions barActions{c[C::Undo], c[C::Redo], c[C::ExportSharedLibrary], c[C::Validate], c[C::Run], c[C::LightTheme]};
+    auto* chrome = new WindowChrome(this, menuBar(), barActions);
     setMenuWidget(chrome);
     connect(chrome, &WindowChrome::commandPaletteRequested, this, &MainWindow::openCommandPalette);
     auto* paletteShortcut = new QShortcut(QKeySequence("Ctrl+K"), this);
     connect(paletteShortcut, &QShortcut::activated, this, &MainWindow::openCommandPalette);
 
-    // Wire ActivityRail to panels and creation commands
-    auto toggleDock = [this](QWidget* panel) {
-        if (!panels_ || !panel) return;
-        QDockWidget* d = panels_->dock(panel);
-        if (!d) return;
-        if (d->isVisible()) d->hide();
-        else panels_->show(panel);
-    };
-    connect(rail_, &ActivityRail::explorerToggled, this, [this, toggleDock] {
-        toggleDock(explorer_);
-        if (QDockWidget* d = panels_->dock(explorer_)) rail_->setExplorerChecked(d->isVisible());
-    });
+    // The rail: its views open one at a time on their side, and each is lit while it shows.
+    connect(rail_, &ActivityRail::explorerToggled, this, [this] { panels_->toggle(explorer_); });
+    connect(rail_, &ActivityRail::pluginsToggled, this, [this] { panels_->toggle(pluginView_); });
+    connect(rail_, &ActivityRail::mcpToggled, this, [this] { panels_->toggle(mcpPanel_); });
     connect(rail_, &ActivityRail::addElementRequested, this, [&c] { c[C::AddElement]->trigger(); });
     connect(rail_, &ActivityRail::addTemplateRequested, this, [&c] { c[C::AddTemplate]->trigger(); });
-    connect(rail_, &ActivityRail::addPluginRequested, this, [&c] { c[C::AddPlugin]->trigger(); });
-    connect(rail_, &ActivityRail::mcpToggled, this, [this, toggleDock] {
-        toggleDock(mcpPanel_);
-        if (QDockWidget* d = panels_->dock(mcpPanel_)) rail_->setMcpChecked(d->isVisible());
-    });
-    connect(rail_, &ActivityRail::themeToggled, this, [&c] { c[C::LightTheme]->trigger(); });
     connect(rail_, &ActivityRail::settingsRequested, this, [this, &c] {
         QMenu menu(this);
-        menu.addAction(c[C::LightTheme]);
-        menu.addSeparator();
         menu.addAction(c[C::WelcomeTour]);
         menu.addAction(c[C::GstInfo]);
         menu.addAction("Reset layout", this, [this] { panels_->reset(updatePanel()); });
@@ -192,13 +203,12 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
         menu.addAction(c[C::About]);
         menu.exec(QCursor::pos());
     });
-    if (QDockWidget* expDock = panels_->dock(explorer_)) {
-        rail_->setExplorerChecked(expDock->isVisible());
-        connect(expDock, &QDockWidget::visibilityChanged, rail_, &ActivityRail::setExplorerChecked);
-    }
-    if (QDockWidget* mcpDock = panels_->dock(mcpPanel_)) {
-        rail_->setMcpChecked(mcpDock->isVisible());
-        connect(mcpDock, &QDockWidget::visibilityChanged, rail_, &ActivityRail::setMcpChecked);
+    for (auto [view, lit] : {std::pair<QWidget*, void (ActivityRail::*)(bool)>{explorer_, &ActivityRail::setExplorerChecked},
+                             {pluginView_, &ActivityRail::setPluginsChecked}, {mcpPanel_, &ActivityRail::setMcpChecked}}) {
+        if (QDockWidget* d = panels_->dock(view)) {
+            (rail_->*lit)(d->isVisible());
+            connect(d, &QDockWidget::visibilityChanged, rail_, lit);
+        }
     }
 
     restoreGeometry(Settings::windowGeometry());
@@ -637,6 +647,7 @@ void MainWindow::showExplorer() {
         editor.unsaved += unsaved;
     }
     explorer_->present(editor);
+    pluginView_->present(editor);  // a plugin edited in a tab is bold there too
     panels_->retitle(explorer_, explorer_->title());
 }
 
@@ -657,6 +668,11 @@ void MainWindow::showStatus() {
     else text = "Not validated yet — press Validate";
     state_->setText(text);
     state_->setStyleSheet("color: " + colour + ";");
+    // Problems come to the user once: the Validation panel opens when a problem appears, not on every refresh.
+    // A free src pad is a normal step while editing; an error, a refused link or a pad that never came is a problem.
+    const bool failing = r.valid() && (!r.ok() || !r.refused.empty() || !r.missing.empty());
+    if (failing && !failing_) panels_->show(updatePanel());
+    failing_ = failing;
     const StartupResult& env = services_.environment().result();
     environment_->setText(env.state == StartupResult::Ready ? env.statusText() : QString());
     const QString command = c->launchCommand();

@@ -1,6 +1,9 @@
 // propertyeditor.cpp
 #include "propertyeditor.h"
 
+#include "icons.h"
+#include "theme.h"
+
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -120,10 +123,13 @@ PropertyEditor::PropertyEditor(const PropertyInfo& info, const std::optional<QSt
     // A small ↺ beside a value that is not the factory default: it puts the default back (Save applies it).
     reset_ = new QToolButton(this);
     reset_->setObjectName("resetPropertyButton");
-    reset_->setText("↺");
     reset_->setAutoRaise(true);
     reset_->setFixedSize(24, 24);
-    reset_->setToolTip("Restore the factory default (" + fromStd(info.defaultValue) + "); Save applies the change");
+    reset_->setIconSize(QSize(14, 14));
+    reset_->setIcon(Icons::icon(Icons::Name::Reset, Theme::muted(), 14));
+    Theme::onChanged(reset_, [b = reset_] { b->setIcon(Icons::icon(Icons::Name::Reset, Theme::muted(), 14)); });
+    const QString fallback = fromStd(info.defaultValue);
+    reset_->setToolTip("Reset to the default (" + (fallback.isEmpty() ? QString("empty") : fallback) + "); Save applies the change");
     layout->addWidget(reset_);
     connect(reset_, &QToolButton::clicked, this, &PropertyEditor::resetToDefault);
     setToolTip(fromStd(info.blurb));

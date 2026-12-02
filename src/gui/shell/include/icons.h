@@ -44,6 +44,9 @@ enum class Name {
     Terminal,
     Activity,
     AlertCircle,
+    NewPipeline,  // a page with a plus: a new .conf
+    NewFolder,    // a folder with a plus
+    CollapseAll,  // a box with a minus: every folder shut
 };
 
 QIcon icon(Name name, const QColor& color = QColor(), int px = 16);

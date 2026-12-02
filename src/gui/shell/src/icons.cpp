@@ -243,6 +243,47 @@ void drawStroke(QPainter& p, Name name, const QColor& c) {
         p.drawLine(QPointF(12, 14.5), QPointF(16.5, 14.5));
         break;
 
+    case Name::NewPipeline: {
+        QPainterPath page;
+        page.moveTo(13, 20.5);
+        page.lineTo(6, 20.5);
+        page.quadTo(5, 20.5, 5, 19.5);
+        page.lineTo(5, 4.5);
+        page.quadTo(5, 3.5, 6, 3.5);
+        page.lineTo(13, 3.5);
+        page.lineTo(18, 8.5);
+        page.lineTo(18, 12);
+        p.drawPath(page);
+        p.drawPolyline(QPolygonF({{13, 3.5}, {13, 8.5}, {18, 8.5}}));
+        p.drawLine(QPointF(18, 15), QPointF(18, 21));
+        p.drawLine(QPointF(15, 18), QPointF(21, 18));
+        break;
+    }
+
+    case Name::NewFolder: {
+        QPainterPath path;
+        path.moveTo(12, 19.5);
+        path.lineTo(4, 19.5);
+        path.quadTo(3, 19.5, 3, 18.5);
+        path.lineTo(3, 6.5);
+        path.quadTo(3, 5.5, 4, 5.5);
+        path.lineTo(9.5, 5.5);
+        path.lineTo(11.5, 7.5);
+        path.lineTo(20, 7.5);
+        path.quadTo(21, 7.5, 21, 8.5);
+        path.lineTo(21, 12);
+        p.drawPath(path);
+        p.drawLine(QPointF(18, 14), QPointF(18, 21));
+        p.drawLine(QPointF(14.5, 17.5), QPointF(21.5, 17.5));
+        break;
+    }
+
+    case Name::CollapseAll:
+        p.drawRoundedRect(QRectF(7.5, 3.5, 13, 13), 2, 2);
+        p.drawLine(QPointF(10.5, 10), QPointF(17.5, 10));
+        p.drawPolyline(QPolygonF({{3.5, 8}, {3.5, 20.5}, {16, 20.5}}));
+        break;
+
     case Name::Activity:
         p.drawPolyline(QPolygonF({{3, 12}, {7, 12}, {9.5, 5.5}, {14, 18.5}, {16.5, 12}, {21, 12}}));
         break;

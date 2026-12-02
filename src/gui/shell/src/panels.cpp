@@ -23,14 +23,16 @@ void Panels::add(QWidget* panel, const QString& title, int room, Qt::DockWidgetA
     dock->setWidget(pages);
     dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
     dock->toggleViewAction()->setObjectName("actionPanel" + QString(title).remove(' '));
-    if (side != Qt::LeftDockWidgetArea) {
-        auto* emptyTitle = new QWidget(dock);
-        emptyTitle->setFixedHeight(0);
-        dock->setTitleBarWidget(emptyTitle);
-        connect(dock, &QDockWidget::topLevelChanged, dock, [dock, emptyTitle](bool floating) {
-            dock->setTitleBarWidget(floating ? nullptr : emptyTitle);
-        });
-    }
+    // Narrower than this a panel stops being one: its tabs clip and its forms collapse.
+    if (side == Qt::BottomDockWidgetArea || side == Qt::TopDockWidgetArea) dock->setMinimumHeight(kMinimumHeight);
+    else dock->setMinimumWidth(kMinimumWidth);
+    // Docked, a panel's own tabs or header name it: Qt's title bar comes back only while it floats.
+    auto* emptyTitle = new QWidget(dock);
+    emptyTitle->setFixedHeight(0);
+    dock->setTitleBarWidget(emptyTitle);
+    connect(dock, &QDockWidget::topLevelChanged, dock, [dock, emptyTitle](bool floating) {
+        dock->setTitleBarWidget(floating ? nullptr : emptyTitle);
+    });
     window_->addDockWidget(side, dock);
     if (QDockWidget* first = firstOn(side)) window_->tabifyDockWidget(first, dock);
     docks_ << dock;
@@ -90,6 +92,22 @@ void Panels::show(QWidget* panel) {
 bool Panels::showing(QWidget* panel) const {
     QDockWidget* d = dock(panel);
     return d && d->isVisible() && panel->isVisible();
+}
+
+void Panels::toggle(QWidget* panel) {
+    QDockWidget* d = dock(panel);
+    if (!d) return;
+    if (showing(panel)) return d->hide();
+    for (QDockWidget* other : std::as_const(docks_)) {
+        if (other != d && side_.value(other) == side_.value(d)) other->hide();
+    }
+    show(panel);
+}
+
+void Panels::close(Qt::DockWidgetArea side) {
+    for (QDockWidget* d : docks_) {
+        if (side_.value(d) == side) d->hide();
+    }
 }
 
 QList<QAction*> Panels::toggles() const {

@@ -60,7 +60,8 @@ const ActionLook actions[]{
     {"explorerRefresh", "Refresh"}, {"explorerNewPlugin", "New custom plugin…"}, {"explorerAddComponent", "Add to pipeline"},
     {"explorerEditPluginCode", "Edit code"}, {"explorerEditPluginSpec", "Edit specification…"}, {"explorerBuildPlugin", "Build && Reload"},
     {"explorerCopyAiPrompt", "Copy AI prompt"}, {"explorerOpenPluginEditor", "Open in external editor"},
-    {"explorerRevealPlugin", "Reveal in file manager"},
+    {"explorerRevealPlugin", "Reveal in file manager"}, {"explorerOpenProject", "Open project folder…"},
+    {"explorerNewFolder", "New folder…"},
 };
 
 }  // namespace

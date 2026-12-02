@@ -12,12 +12,12 @@
 
 struct ExplorerEntry {
     enum class Kind {
-        Section,    // a section's header
+        Section,    // a section's header; path is the folder it shows, if it shows one
         Hint,       // a muted line: what an empty section will show
         Folder,
         File,
         Conf,       // a pipeline file: it opens in a tab
-        Project,    // a project folder of the Projects section; path is its conf
+        Project,    // a project folder offered to open; path is its conf
         Component,  // a component of a provider (a template); path is its id
     };
     // From the disk: Ok, Outdated (uses older template revisions than the library), Missing (listed, not on disk).

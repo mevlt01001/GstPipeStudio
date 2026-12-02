@@ -1,5 +1,5 @@
 // fileoperations.h – the one service that acts on files and components for the user: open, rename, delete (to the
-// trash), reveal in the file manager, copy the path, export, import and New project. The Explorer, the picker's
+// trash), reveal in the file manager, copy the path, export, import, New folder, Open project folder and New project. The Explorer, the picker's
 // component menu and the File menu all come here. What a rename or a delete means for the open tabs is decided here
 // too: a renamed conf moves its manifest entry and its version history and its tab is bound to the new file; a
 // component renamed anywhere (here or by its provider) re-binds the tab that edits it.
@@ -10,6 +10,7 @@
 #include <QPoint>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "componentprovider.h"
 #include "explorerentry.h"
@@ -46,6 +47,8 @@ public:
     void duplicateFile(const ExplorerEntry& entry);
     void runPipeline(const ExplorerEntry& entry);
     void newProject();
+    void openProject();                               // a folder chosen, opened with its pipeline
+    void newFolder(const ExplorerEntry& parentEntry);  // in a folder of the project
     void newPlugin();
     bool closePluginEditors();
 
@@ -59,6 +62,7 @@ private:
     void rebind(const QString& key, std::unique_ptr<SaveTarget> target);  // the tab of key is bound to target now
     bool renameFile(const ExplorerEntry& entry, const QString& to);
     void fail(const QString& title, const QString& text) const;
+    std::optional<QString> askName(const QString& title, const QString& label, const QString& folder, const QString& ending = {}) const;
 
     struct LibraryFiles {
         std::function<void()> import;

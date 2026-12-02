@@ -1,4 +1,4 @@
-// activityrail.cpp – 48px left vertical navigation rail.
+// activityrail.cpp – see activityrail.h.
 #include "activityrail.h"
 
 #include <QToolButton>
@@ -30,18 +30,16 @@ ActivityRail::ActivityRail(QWidget* parent) : QWidget(parent) {
     explorer_ = makeBtn("railExplorer", "Explorer", true);
     elements_ = makeBtn("railElements", "Add element (Ctrl+E)", false);
     templates_ = makeBtn("railTemplates", "Add template (Ctrl+T)", false);
-    plugins_ = makeBtn("railPlugins", "Add custom plugin", false);
+    plugins_ = makeBtn("railPlugins", "Plugins", true);
     mcp_ = makeBtn("railMcp", "MCP Inspector", true);
-    theme_ = makeBtn("railTheme", "Toggle Light / Dark theme", false);
     settings_ = makeBtn("railSettings", "Preferences & Help", false);
 
     col->addWidget(explorer_);
+    col->addWidget(plugins_);
     col->addWidget(elements_);
     col->addWidget(templates_);
-    col->addWidget(plugins_);
     col->addWidget(mcp_);
     col->addStretch(1);
-    col->addWidget(theme_);
     col->addWidget(settings_);
 
     Theme::setStyle(this,
@@ -56,14 +54,18 @@ ActivityRail::ActivityRail(QWidget* parent) : QWidget(parent) {
     connect(explorer_, &QToolButton::clicked, this, &ActivityRail::explorerToggled);
     connect(elements_, &QToolButton::clicked, this, &ActivityRail::addElementRequested);
     connect(templates_, &QToolButton::clicked, this, &ActivityRail::addTemplateRequested);
-    connect(plugins_, &QToolButton::clicked, this, &ActivityRail::addPluginRequested);
+    connect(plugins_, &QToolButton::clicked, this, &ActivityRail::pluginsToggled);
     connect(mcp_, &QToolButton::clicked, this, &ActivityRail::mcpToggled);
-    connect(theme_, &QToolButton::clicked, this, &ActivityRail::themeToggled);
     connect(settings_, &QToolButton::clicked, this, &ActivityRail::settingsRequested);
 }
 
 void ActivityRail::setExplorerChecked(bool checked) {
     explorer_->setChecked(checked);
+    refreshIcons();
+}
+
+void ActivityRail::setPluginsChecked(bool checked) {
+    plugins_->setChecked(checked);
     refreshIcons();
 }
 
@@ -76,8 +78,7 @@ void ActivityRail::refreshIcons() {
     explorer_->setIcon(Icons::icon(Icons::Name::Folder, explorer_->isChecked() ? Theme::accent() : Theme::muted(), 20));
     elements_->setIcon(Icons::icon(Icons::Name::Elements, Theme::muted(), 20));
     templates_->setIcon(Icons::icon(Icons::Name::Template, Theme::muted(), 20));
-    plugins_->setIcon(Icons::icon(Icons::Name::Plugin, Theme::muted(), 20));
+    plugins_->setIcon(Icons::icon(Icons::Name::Plugin, plugins_->isChecked() ? Theme::accent() : Theme::muted(), 20));
     mcp_->setIcon(Icons::icon(Icons::Name::Mcp, mcp_->isChecked() ? Theme::accent() : Theme::muted(), 20));
-    theme_->setIcon(Icons::icon(Theme::mode() == Theme::Mode::Dark ? Icons::Name::Sun : Icons::Name::Moon, Theme::muted(), 20));
     settings_->setIcon(Icons::icon(Icons::Name::Settings, Theme::muted(), 20));
 }

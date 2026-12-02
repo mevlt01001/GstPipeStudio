@@ -7,6 +7,9 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QPushButton>
+#include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QToolButton>
 #include <QToolTip>
@@ -90,98 +93,49 @@ private:
 
 }  // namespace
 
-Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& operations, QWidget* parent)
-    : QWidget(parent), operations_(operations) {
+Explorer::Explorer(const QString& name, const QList<ExplorerSource*>& sections, FileOperations& operations, QWidget* parent)
+    : QWidget(parent), operations_(operations), name_(name) {
     setObjectName("explorer");
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(4);
-
-    auto* bar = new QHBoxLayout;
-    bar->setContentsMargins(6, 6, 6, 0);
-    bar->setSpacing(4);
-    filter_ = new QLineEdit(this);
-    filter_->setObjectName("explorerFilter");
-    filter_->setPlaceholderText("Filter projects and components…");
-    filter_->setClearButtonEnabled(true);
-    connect(filter_, &QLineEdit::textChanged, this, &Explorer::applyFilter);
-    bar->addWidget(filter_, 1);
-
-    auto* newBtn = new QToolButton(this);
-    newBtn->setObjectName("explorerNewProjectButton");
-    newBtn->setIcon(Icons::plus(Theme::text(), 14));
-    newBtn->setToolTip("New project…");
-    newBtn->setAutoRaise(true);
-    connect(newBtn, &QToolButton::clicked, &operations_, &FileOperations::newProject);
-    bar->addWidget(newBtn);
-
-    auto* refreshBtn = new QToolButton(this);
-    refreshBtn->setObjectName("explorerRefreshButton");
-    refreshBtn->setIcon(Icons::refresh(Theme::text(), 14));
-    refreshBtn->setToolTip("Refresh Explorer");
-    refreshBtn->setAutoRaise(true);
-    connect(refreshBtn, &QToolButton::clicked, this, [this] {
-        for (Section& s : sections_) s.source->refresh();
-        refresh();
-    });
-    bar->addWidget(refreshBtn);
-    layout->addLayout(bar);
+    layout->setSpacing(0);
 
     tree_ = new QTreeWidget(this);
     tree_->setObjectName("explorerTree");
     tree_->setHeaderHidden(true);
+    tree_->setFrameShape(QFrame::NoFrame);
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
     tree_->setEditTriggers(QAbstractItemView::EditKeyPressed);
     tree_->setItemDelegate(new RenameDelegate(operations, tree_));
     tree_->installEventFilter(this);
-    Theme::onChanged(this, [this, newBtn, refreshBtn] {
-        newBtn->setIcon(Icons::plus(Theme::text(), 14));
-        refreshBtn->setIcon(Icons::refresh(Theme::text(), 14));
-        for (const auto& section : sections_) decorate(section.header);
-    });
-    layout->addWidget(tree_, 1);
     for (ExplorerSource* source : sections) {
         auto* header = new QTreeWidgetItem(tree_);
         header->setFlags(Qt::ItemIsEnabled);
         header->setExpanded(true);
         sections_.append({source, header, {}, {}, {}});
         connect(source, &ExplorerSource::changed, &settle_, qOverload<>(&QTimer::start));
-        const auto quick = source->quickActions();
-        if (quick.isEmpty()) continue;
-        auto* widget = new QWidget(tree_);
-        widget->setStyleSheet("background: transparent;");
-        auto* row = new QHBoxLayout(widget);
-        row->setContentsMargins(2, 0, 2, 0);
-        auto* label = new QLabel(source->label(editor_));
-        auto font = label->font();
-        font.setBold(true);
-        label->setFont(font);
-        label->setAttribute(Qt::WA_TransparentForMouseEvents);
-        row->addWidget(label, 1);
-        for (const auto action : quick) {
-            auto* button = new QToolButton(widget);
-            const auto entry = source->header(editor_);
-            button->setAutoRaise(true);
-            const bool refreshing = action == ExplorerAction::Refresh;
-            auto updateQuickIcon = [button, refreshing] {
-                button->setIcon(refreshing ? Icons::refresh(Theme::muted(), 13) : Icons::plus(Theme::muted(), 13));
-            };
-            updateQuickIcon();
-            Theme::onChanged(button, updateQuickIcon);
-            button->setObjectName(refreshing ? "explorerRefreshPluginsButton" : ExplorerLook::actionName(action) + "Button");
-            button->setToolTip(ExplorerLook::actionText(action, entry));
-            connect(button, &QToolButton::clicked, this, [this, source, action, entry, refreshing] {
-                if (refreshing) {
-                    source->refresh();
-                    refresh();
-                } else {
-                    operations_.run(action, entry);
-                }
-            });
-            row->addWidget(button);
-        }
-        tree_->setItemWidget(header, 0, widget);
     }
+    // One section: the tree is its rows, its header is the view's.
+    if (sections_.size() == 1) tree_->setRootIndex(tree_->model()->index(0, 0));
+
+    layout->addWidget(makeHeader());
+    filter_ = new QLineEdit(this);
+    filter_->setObjectName("explorerFilter");
+    filter_->setPlaceholderText("Filter");
+    filter_->setClearButtonEnabled(true);
+    connect(filter_, &QLineEdit::textChanged, this, &Explorer::applyFilter);
+    auto* filterRow = new QHBoxLayout;
+    filterRow->setContentsMargins(8, 2, 8, 6);
+    filterRow->addWidget(filter_);
+    layout->addLayout(filterRow);
+    pages_ = new QStackedWidget(this);
+    pages_->addWidget(tree_);
+    pages_->addWidget(makeIdlePage());
+    layout->addWidget(pages_, 1);
+    Theme::onChanged(this, [this] {
+        for (const auto& section : sections_) decorate(section.header);
+        showHeader();
+    });
 
     settle_.setSingleShot(true);
     settle_.setInterval(kSettleMs);
@@ -199,6 +153,136 @@ Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& opera
     refresh();
 }
 
+// The view's name, or its one section's, and the section's buttons; Collapse all shuts every folder.
+QWidget* Explorer::makeHeader() {
+    auto* bar = new QWidget(this);
+    bar->setObjectName("explorerHeader");
+    auto* row = new QHBoxLayout(bar);
+    row->setContentsMargins(12, 6, 6, 4);
+    row->setSpacing(2);
+    title_ = new QLabel(bar);
+    title_->setObjectName("explorerTitle");
+    QFont font = title_->font();
+    font.setPointSizeF(font.pointSizeF() * 0.85);
+    font.setBold(true);
+    font.setLetterSpacing(QFont::AbsoluteSpacing, 0.6);
+    title_->setFont(font);
+    title_->setMinimumWidth(0);
+    title_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);  // a long project name is cut, not the panel widened
+    row->addWidget(title_, 1);
+    auto button = [&](const QString& objectName) {
+        auto* b = new QToolButton(bar);
+        b->setObjectName(objectName);
+        b->setAutoRaise(true);
+        b->setFixedSize(24, 24);
+        b->setIconSize(QSize(15, 15));
+        row->addWidget(b);
+        return b;
+    };
+    if (sections_.size() == 1) {
+        ExplorerSource* source = sections_.first().source;
+        for (const ExplorerAction a : source->quickActions()) {
+            QToolButton* b = button(ExplorerLook::actionName(a) + "Button");
+            buttons_.append({a, b});
+            connect(b, &QToolButton::clicked, this, [this, a, source] { act(a, source->header(editor_), source); });
+        }
+    }
+    QToolButton* collapse = button("explorerCollapseButton");
+    collapse->setToolTip("Collapse all folders");
+    connect(collapse, &QToolButton::clicked, this, [this] {
+        for (Section& s : sections_) {
+            forEach(s.header, [](QTreeWidgetItem* item) { item->setExpanded(false); });
+            s.expanded.clear();
+        }
+    });
+    return bar;
+}
+
+// While its one section has nothing open: what it says, what it offers and what it knows (the projects to open).
+QWidget* Explorer::makeIdlePage() {
+    auto* page = new QWidget(this);
+    page->setObjectName("explorerIdle");
+    auto* col = new QVBoxLayout(page);
+    col->setContentsMargins(14, 8, 14, 12);
+    col->setSpacing(8);
+    auto* text = new QLabel("No project is open. Open a project folder to see its pipelines and templates.", page);
+    text->setObjectName("explorerIdleText");
+    text->setWordWrap(true);
+    col->addWidget(text);
+    if (sections_.size() == 1) {
+        ExplorerSource* source = sections_.first().source;
+        bool first = true;
+        for (const ExplorerAction a : source->idleActions()) {
+            auto* b = new QPushButton(ExplorerLook::actionText(a, {}), page);
+            b->setObjectName(ExplorerLook::actionName(a) + "Offer");
+            if (first) b->setProperty("accent", true);
+            first = false;
+            connect(b, &QPushButton::clicked, this, [this, a, source] { act(a, source->header(editor_), source); });
+            col->addWidget(b);
+        }
+    }
+    auto* known = new QLabel("PROJECTS", page);
+    known->setObjectName("explorerIdleHeading");
+    col->addSpacing(6);
+    col->addWidget(known);
+    suggestions_ = new QListWidget(page);
+    suggestions_->setObjectName("explorerSuggestions");
+    suggestions_->setFrameShape(QFrame::NoFrame);
+    connect(suggestions_, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
+        operations_.open(item->data(kEntry).value<ExplorerEntry>());
+    });
+    connect(suggestions_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        operations_.open(item->data(kEntry).value<ExplorerEntry>());
+    });
+    col->addWidget(suggestions_, 1);
+    return page;
+}
+
+bool Explorer::idle() const { return sections_.size() == 1 && sections_.first().source->idle(editor_); }
+
+void Explorer::showHeader() {
+    const bool nothingOpen = idle();
+    pages_->setCurrentIndex(nothingOpen ? 1 : 0);
+    filter_->setVisible(!nothingOpen);
+    const ExplorerEntry head = sections_.size() == 1 ? sections_.first().source->header(editor_) : ExplorerEntry{};
+    title_->setText((sections_.size() == 1 ? head.name : name_).toUpper());
+    title_->setToolTip(head.detail);
+    for (const auto& [action, b] : std::as_const(buttons_)) {
+        const Icons::Name icon = action == ExplorerAction::NewPipeline ? Icons::Name::NewPipeline
+                                 : action == ExplorerAction::NewFolder ? Icons::Name::NewFolder
+                                 : action == ExplorerAction::Refresh   ? Icons::Name::Refresh
+                                                                       : Icons::Name::Plus;
+        b->setIcon(Icons::icon(icon, Theme::muted(), 15));
+        b->setToolTip(ExplorerLook::actionText(action, head));
+        const bool needsFolder = action == ExplorerAction::NewPipeline || action == ExplorerAction::NewFolder;
+        b->setVisible(!nothingOpen || !needsFolder);
+    }
+    if (auto* collapse = findChild<QToolButton*>("explorerCollapseButton")) {
+        collapse->setIcon(Icons::icon(Icons::Name::CollapseAll, Theme::muted(), 15));
+        collapse->setVisible(!nothingOpen);
+    }
+    if (nothingOpen) {
+        suggestions_->clear();
+        for (const ExplorerEntry& e : sections_.first().source->suggestions(editor_)) {
+            auto* item = new QListWidgetItem(Icons::folder(Theme::muted(), 15), e.name, suggestions_);
+            item->setToolTip(e.detail);
+            item->setData(kEntry, QVariant::fromValue(e));
+        }
+        if (auto* heading = findChild<QLabel*>("explorerIdleHeading")) heading->setVisible(suggestions_->count() > 0);
+    }
+}
+
+void Explorer::act(ExplorerAction action, const ExplorerEntry& entry, ExplorerSource* source) {
+    if (action == ExplorerAction::Refresh) reread(source);
+    else if (action == ExplorerAction::Rename) startRename(entry.id());
+    else operations_.run(action, entry);
+}
+
+void Explorer::reread(ExplorerSource* source) {
+    source->refresh();
+    refresh();
+}
+
 void Explorer::present(const EditorState& editor) {
     if (editor == editor_) return;  // the window tells after every change; most change nothing here
     const bool context = editor.projectConf != editor_.projectConf || editor.openFiles() != editor_.openFiles();
@@ -206,15 +290,17 @@ void Explorer::present(const EditorState& editor) {
     editor_ = editor;
     if (context) refresh();
     for (const Section& s : std::as_const(sections_)) decorate(s.header);
+    showHeader();
     if (moved || context) reveal(editor_.front);
 }
 
 void Explorer::refresh() {
     for (Section& s : sections_) reload(s);
     rewatch();
+    showHeader();
 }
 
-QString Explorer::title() const { return editor_.unsaved ? QString("Explorer · %1 unsaved").arg(editor_.unsaved) : QString("Explorer"); }
+QString Explorer::title() const { return editor_.unsaved ? QString("%1 · %2 unsaved").arg(name_).arg(editor_.unsaved) : name_; }
 
 ExplorerEntry Explorer::sourceEntry(const QTreeWidgetItem* item) const { return item->data(0, kEntry).value<ExplorerEntry>(); }
 
@@ -372,16 +458,15 @@ void Explorer::rewatch() {
 // The row's menu, or its section's on the header. Rename happens in place and Refresh here; the rest is FileOperations'.
 void Explorer::showMenu(const QPoint& at) {
     QTreeWidgetItem* item = tree_->itemAt(at);
-    if (!item) return;
-    const QString id = sourceEntry(item).id();
-    ExplorerSource* source = sectionOf(item)->source;
-    operations_.popup(actionsOf(item), entryOf(item), tree_->viewport()->mapToGlobal(at), [this, id, source](ExplorerAction a) {
-        if (a == ExplorerAction::Rename) startRename(id);
-        if (a == ExplorerAction::Refresh) {
-            source->refresh();
-            refresh();
-        }
-        return a == ExplorerAction::Rename || a == ExplorerAction::Refresh;
+    ExplorerSource* source = item ? sectionOf(item)->source : sections_.size() == 1 ? sections_.first().source : nullptr;
+    if (!source) return;
+    // Below the last row: the section's own menu (New pipeline, New folder, Reveal…).
+    const ExplorerEntry entry = item ? entryOf(item) : source->header(editor_);
+    const QList<ExplorerAction> offered = item ? actionsOf(item) : source->actions(entry);
+    operations_.popup(offered, entry, tree_->viewport()->mapToGlobal(at), [this, entry, source](ExplorerAction a) {
+        if (a != ExplorerAction::Rename && a != ExplorerAction::Refresh) return false;
+        act(a, entry, source);
+        return true;
     });
 }
 

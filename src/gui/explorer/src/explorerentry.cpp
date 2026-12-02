@@ -17,6 +17,7 @@ QString ExplorerEntry::key() const {
 
 QString ExplorerEntry::location() const {
     if (kind == Kind::Project) return QFileInfo(path).absolutePath();
+    if (kind == Kind::Section) return path;  // the folder its section shows, "" for one that shows none
     return onDisk() ? path : QString();
 }
 

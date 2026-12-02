@@ -58,7 +58,7 @@ public:
         setFocusPolicy(Qt::NoFocus);
         setAttribute(Qt::WA_StyledBackground, true);
         Theme::setStyle(this, QString(
-            "QFrame#toastCard { background: @box@; border: 1px solid @line@; border-left: 4px solid %1; border-radius: 10px; }"
+            "QFrame#toastCard { background: @box@; border: 1px solid @line@; border-radius: 10px; }"
             "QLabel#toastTitle { color: @text@; font-weight: 600; }"
             "QLabel#toastDetail { color: @muted@; }"
             "QLabel#toastCount { color: %1; font-weight: 600; }").arg(accentFor(notice.severity)));
@@ -205,6 +205,8 @@ void NotificationOverlay::push(const Notice& notice) {
     *holder = card;
     cards_.append(card);
     layout_->addWidget(card);
+    // Shown now: a child added to a visible overlay starts hidden, and the layout would leave it out of the height.
+    card->show();
     reposition();
 }
 
@@ -251,8 +253,9 @@ void NotificationOverlay::reposition() {
     constexpr int kMaxWidth = 420;
     const int width = qMin(kMaxWidth, qMax(240, host->width() - 2 * kMargin));
     setFixedWidth(width);
+    // A wrapped title is taller at this width than its one-line size hint: ask the layout for the real height.
     layout_->activate();
-    const int height = sizeHint().height();
+    const int height = hasHeightForWidth() ? heightForWidth(width) : sizeHint().height();
     int bottomReserved = 0;
     if (auto* mw = qobject_cast<QMainWindow*>(host)) {
         if (mw->statusBar() && mw->statusBar()->isVisible()) bottomReserved = mw->statusBar()->height();

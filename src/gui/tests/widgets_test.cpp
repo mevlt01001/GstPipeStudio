@@ -322,9 +322,9 @@ private slots:
         doubleClick(diagnostics->viewport(), diagnostics->visualItemRect(diagnostics->item(0)).center());
         QTRY_COMPARE(code->textCursor().blockNumber(), 1);
         QCOMPARE(code->textCursor().positionInBlock(), 2);
-        QTRY_VERIFY(window.explorer()->itemOf("plugin|gps_ui_starter"));
-        QTRY_VERIFY(window.explorer()->itemOf("plugin|gps_ui_starter")->text(0).endsWith("!"));
-        QVERIFY(window.explorer()->itemOf("plugin|gps_ui_starter")->toolTip(0).contains("build failed"));
+        QTRY_VERIFY(window.pluginView()->itemOf("plugin|gps_ui_starter"));
+        QTRY_VERIFY(window.pluginView()->itemOf("plugin|gps_ui_starter")->text(0).endsWith("!"));
+        QVERIFY(window.pluginView()->itemOf("plugin|gps_ui_starter")->toolTip(0).contains("build failed"));
         QVERIFY(editor->close());
     }
 
@@ -1096,13 +1096,25 @@ private slots:
         QVERIFY(c->plan().empty());
     }
 
-    // The Explorer, left of the canvas: the open project's files, every project, and the template library.
-    void theExplorerShowsProjectsFilesAndTemplates() {
+    // The Explorer, left of the canvas: the open project's folder as it is on disk (its templates/ too: a template is a
+    // project's file like any other); with none open it offers the projects it knows. Plugins are a view of their own.
+    void theExplorerShowsTheOpenProjectsFolder() {
         QTemporaryDir root, library;
         useUserDir(library.path());
         Settings::setProjectsLocation(root.path());
         MainWindow w(c.get());
         w.show();
+        QVERIFY(QDir().mkpath(root.filePath("garden")));  // a project the offers know
+        QFile garden(root.filePath("garden/garden.conf"));
+        QVERIFY(garden.open(QIODevice::WriteOnly));
+        garden.close();
+        w.panels()->show(w.explorer());
+        w.explorer()->refresh();
+        QVERIFY(w.explorer()->idle());  // an untitled canvas: Open project folder, New project, the known projects
+        QVERIFY(w.findChild<QPushButton*>("explorerOpenProjectOffer"));
+        QVERIFY(w.findChild<QPushButton*>("explorerNewProjectOffer"));
+        QCOMPARE(w.explorer()->suggestions()->count(), 1);
+        QVERIFY(w.grab().save(shotDir() + "/explorer_idle.png"));
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
         QVERIFY(saveTemplate(*c, "Tail", {convert, sink}));
@@ -1116,33 +1128,41 @@ private slots:
 
         QCOMPARE(w.panels()->dock(w.explorer())->windowTitle(), QString("Explorer"));
         QCOMPARE(w.dockWidgetArea(w.panels()->dock(w.explorer())), Qt::LeftDockWidgetArea);
+        QVERIFY(!w.explorer()->idle());
+        QCOMPARE(w.explorer()->findChild<QLabel*>("explorerTitle")->text(), QString("DOOR"));
         QTreeWidget* tree = w.explorer()->tree();
-        auto childTexts = [](QTreeWidgetItem* section) {
+        auto childTexts = [](QTreeWidgetItem* parent) {
             QStringList out;
-            for (int i = 0; i < section->childCount(); ++i) out << section->child(i)->text(0);
+            for (int i = 0; i < parent->childCount(); ++i) out << parent->child(i)->text(0);
             return out;
         };
-        QVERIFY(waitFor([&] { return childTexts(tree->topLevelItem(0)) == QStringList({"door", "yard"}); }));  // the folder is watched
-        QCOMPARE(tree->topLevelItem(0)->text(0), QString("Projects"));
-        QTreeWidgetItem* doorItem = tree->topLevelItem(0)->child(0);
-        QCOMPARE(childTexts(doorItem), QStringList({"templates/", "door ✓"}));  // .gpsproj hidden, .conf stripped, valid badge shown
-        QCOMPARE(childTexts(doorItem->child(0)), QStringList({"Tail"}));
-        QCOMPARE(childTexts(tree->topLevelItem(1)), QStringList({"Tail"}));
-        QCOMPARE(tree->topLevelItem(2)->text(0), QString("Plugins"));  // no plugins yet: it says where they will appear
-        QCOMPARE(childTexts(tree->topLevelItem(2)), QStringList({"Custom elements will appear here"}));
+        QTreeWidgetItem* project = tree->topLevelItem(0);
+        QVERIFY(waitFor([&] { return childTexts(project) == QStringList({"templates/", "door ✓"}); }));  // .gpsproj hidden, .conf stripped
+        QCOMPARE(childTexts(project->child(0)), QStringList({"Tail"}));
+        QTreeWidget* plugins = w.pluginView()->tree();
+        QCOMPARE(childTexts(plugins->topLevelItem(0)), QStringList({"Custom elements will appear here"}));
+        QVERIFY(w.pluginView()->findChild<QToolButton*>("explorerNewPluginButton"));
+        w.panels()->show(w.explorer());
         QVERIFY(w.grab().save(shotDir() + "/explorer.png"));
 
-        // Filter bar narrows visible projects/templates and restores them when cleared.
-        QLineEdit* filter = w.explorer()->filter();
-        QVERIFY(filter);
-        filter->setText("yard");
-        QVERIFY(doorItem->isHidden());
-        QVERIFY(!tree->topLevelItem(0)->child(1)->isHidden());
-        filter->clear();
-        QVERIFY(!doorItem->isHidden());
+        // With nothing open, the section offers the projects it knows.
+        ProjectSection fresh(c->services().library(), nullptr);
+        QVERIFY(fresh.idle(EditorState{}));
+        QStringList known;
+        for (const ExplorerEntry& e : fresh.suggestions(EditorState{})) known << e.name;
+        known.sort();
+        QCOMPARE(known, QStringList({"door", "garden", "yard"}));
 
-        // A conf row offers Run pipeline, Duplicate, New pipeline, etc.; Duplicate creates door_copy.conf and opens it.
-        QTreeWidgetItem* doorConfItem = doorItem->child(1);
+        // The filter narrows the rows and gives them back when cleared.
+        QLineEdit* filter = w.explorer()->filter();
+        filter->setText("door");
+        QVERIFY(project->child(0)->isHidden());
+        QVERIFY(!project->child(1)->isHidden());
+        filter->clear();
+        QVERIFY(!project->child(0)->isHidden());
+
+        // A conf row offers Run pipeline, Duplicate, ...; Duplicate creates door_copy.conf and opens it.
+        QTreeWidgetItem* doorConfItem = project->child(1);
         tree->scrollToItem(doorConfItem);
         emit tree->customContextMenuRequested(tree->visualItemRect(doorConfItem).center());
         QMenu* confMenu = visibleChild<QMenu>(&w);
@@ -1155,22 +1175,18 @@ private slots:
         QVERIFY(waitFor([&] { return w.tabs()->count() == 2; }, 30000));
         QVERIFY(settle(*w.front()->controller()));
 
-        // A project opens with a double click, in a tab of its own; a template opens in its own tab too.
-        emit tree->itemActivated(tree->topLevelItem(0)->child(1), 0);
+        // Another project opened (as its offer does): the Explorer shows its folder.
+        ExplorerEntry yardProject;
+        yardProject.kind = ExplorerEntry::Kind::Project;
+        yardProject.path = root.filePath("yard/yard.conf");
+        w.fileOperations()->open(yardProject);
         QCOMPARE(w.tabs()->count(), 3);
         Controller* yard = w.front()->controller();
         QVERIFY(waitFor([&] { return yard->target().path() == root.filePath("yard/yard.conf"); }, 30000));
         QVERIFY(settle(*yard));
-        QVERIFY(waitFor([&] { return w.explorer()->itemOf("projects|" + root.filePath("yard/yard.conf")) != nullptr; }));
-        emit tree->itemActivated(tree->topLevelItem(1)->child(0), 0);
-        QCOMPARE(w.tabs()->count(), 4);
-        QCOMPARE(w.front()->controller()->target().libraryTemplate(), QString("Tail"));
-        // A template's right click is the library's menu.
-        QTreeWidgetItem* tail = tree->topLevelItem(1)->child(0);
-        tree->scrollToItem(tail);
-        emit tree->customContextMenuRequested(tree->visualItemRect(tail).center());
-        QCOMPARE(takeMenu(&w), QStringList({"Edit template", "Rename", "Export…", "Delete"}));
-        QVERIFY(settle(*w.front()->controller()));
+        QVERIFY(waitFor([&] { return w.explorer()->itemOf("project|" + root.filePath("yard/yard.conf")) != nullptr; }));
+        QCOMPARE(w.explorer()->findChild<QLabel*>("explorerTitle")->text(), QString("YARD"));
+        QVERIFY(!w.explorer()->itemOf("project|" + conf));
         Settings::setProjectsLocation({});
         useUserDir({});
     }
@@ -1188,36 +1204,36 @@ private slots:
         QVERIFY(w.saveFlow()->saveAs(w.front(), door));
         QTreeWidget* tree = w.explorer()->tree();
         auto row = [&](const QString& origin, const QString& path) { return w.explorer()->itemOf(origin + "|" + path); };
-        QVERIFY(waitFor([&] { return row("projects", door) && tree->currentItem() == row("projects", door); }));
-        QTreeWidgetItem* file = row("projects", door);
+        QVERIFY(waitFor([&] { return row("project", door) && tree->currentItem() == row("project", door); }));
+        QTreeWidgetItem* file = row("project", door);
         QCOMPARE(w.explorer()->entryOf(file).state, ExplorerEntry::State::Open);
         QVERIFY(file->font(0).bold());
         QCOMPARE(w.panels()->dock(w.explorer())->windowTitle(), QString("Explorer"));
 
         QVERIFY(!addAfter(*c, fromStd(c->plan().elements.front().name), "src", "fakesink").isEmpty());
         refreshed();
-        QCOMPARE(row("projects", door)->text(0), QString("door ●"));
+        QCOMPARE(row("project", door)->text(0), QString("door ●"));
         QCOMPARE(w.panels()->dock(w.explorer())->windowTitle(), QString("Explorer · 1 unsaved"));
         QCOMPARE(w.findChild<QAction*>("actionPanelExplorer")->text(), QString("Explorer"));  // View > Panels keeps its name
         QVERIFY(c->undo());
         refreshed();
-        QCOMPARE(row("projects", door)->text(0), QString("door"));
+        QCOMPARE(row("project", door)->text(0), QString("door"));
         QCOMPARE(w.panels()->dock(w.explorer())->windowTitle(), QString("Explorer"));
 
-        // Another tab in front: its file is selected; the first stays bold, it is still open.
+        // Another project's tab in front: the Explorer shows that project, its file selected.
         w.newDocument();
         QVERIFY(!addSource(*w.front()->controller(), "videotestsrc").isEmpty());
         const QString yard = root.filePath("yard/yard.conf");
         QVERIFY(w.saveFlow()->saveAs(w.front(), yard));
-        QVERIFY(waitFor([&] { return row("projects", yard) && tree->currentItem() == row("projects", yard); }));
-        QVERIFY(row("projects", door)->font(0).bold());
+        QVERIFY(waitFor([&] { return row("project", yard) && tree->currentItem() == row("project", yard); }));
+        QVERIFY(!row("project", door));
 
         // Deleted on disk under its tab: listed still, struck through, until it is saved again.
         QVERIFY(QFile::remove(yard));
-        QVERIFY(waitFor([&] { return row("projects", yard) && w.explorer()->entryOf(row("projects", yard)).state == ExplorerEntry::State::Deleted; }));
-        QVERIFY(row("projects", yard)->font(0).strikeOut());
+        QVERIFY(waitFor([&] { return row("project", yard) && w.explorer()->entryOf(row("project", yard)).state == ExplorerEntry::State::Deleted; }));
+        QVERIFY(row("project", yard)->font(0).strikeOut());
         QVERIFY(w.saveFlow()->save(w.front()));
-        QVERIFY(waitFor([&] { return row("projects", yard) && w.explorer()->entryOf(row("projects", yard)).state == ExplorerEntry::State::Open; }));
+        QVERIFY(waitFor([&] { return row("project", yard) && w.explorer()->entryOf(row("project", yard)).state == ExplorerEntry::State::Open; }));
         Settings::setProjectsLocation({});
         useUserDir({});
     }
@@ -1236,9 +1252,9 @@ private slots:
         QVERIFY(taken.open(QIODevice::WriteOnly));
         taken.close();
         QTreeWidget* tree = w.explorer()->tree();
-        QVERIFY(waitFor([&] { return w.explorer()->itemOf("projects|" + taken.fileName()) != nullptr; }));
+        QVERIFY(waitFor([&] { return w.explorer()->itemOf("project|" + taken.fileName()) != nullptr; }));
         tree->setFocus();
-        tree->setCurrentItem(w.explorer()->itemOf("projects|" + door));
+        tree->setCurrentItem(w.explorer()->itemOf("project|" + door));
         QTest::keyClick(tree, Qt::Key_F2);
         auto* editor = tree->findChild<QLineEdit*>("explorerRenameEditor");
         QVERIFY(editor);
@@ -1256,7 +1272,7 @@ private slots:
         QCOMPARE(w.tabs()->tabText(0), QString("front.conf"));
         QCOMPARE(ProjectFile::load(ProjectFile::pathForConf(front)).confs(), QStringList({"front.conf"}));
         QVERIFY(!c->modified());
-        QVERIFY(waitFor([&] { return w.explorer()->itemOf("projects|" + front) && tree->currentItem() == w.explorer()->itemOf("projects|" + front); }));
+        QVERIFY(waitFor([&] { return w.explorer()->itemOf("project|" + front) && tree->currentItem() == w.explorer()->itemOf("project|" + front); }));
         QVERIFY(w.saveFlow()->save(w.front()));
         QVERIFY(QFile::exists(front) && !QFile::exists(door));
         useUserDir({});
@@ -1296,7 +1312,7 @@ private slots:
     // tab from the Explorer; one no tab has offers only its path.
     void aConfNotOnDiskOpensItsTabFromTheExplorer() {
         QTemporaryDir root;
-        ProjectsSection section(c->services().library(), nullptr);
+        ProjectSection section(c->services().library(), nullptr);
         ExplorerEntry e;
         e.kind = ExplorerEntry::Kind::Conf;
         e.path = root.filePath("fresh/fresh.conf");
@@ -1322,15 +1338,15 @@ private slots:
         QVERIFY(file.open(QIODevice::WriteOnly) && file.write("x") == 1);
         file.close();
         QTreeWidget* tree = w.explorer()->tree();
-        QVERIFY(waitFor([&] { return w.explorer()->itemOf("projects|" + notes) != nullptr; }));
+        QVERIFY(waitFor([&] { return w.explorer()->itemOf("project|" + notes) != nullptr; }));
         tree->setFocus();
-        tree->setCurrentItem(w.explorer()->itemOf("projects|" + notes));
+        tree->setCurrentItem(w.explorer()->itemOf("project|" + notes));
         QString asked;
         answer(&w, "moveToTrash", &asked);
         QTest::keyClick(tree, Qt::Key_Delete);
         QVERIFY(asked.startsWith("Move notes.txt to the trash?"));
         QVERIFY(!QFile::exists(notes));
-        QVERIFY(waitFor([&] { return w.explorer()->itemOf("projects|" + notes) == nullptr; }));
+        QVERIFY(waitFor([&] { return w.explorer()->itemOf("project|" + notes) == nullptr; }));
         QCOMPARE(c->plan().elements.size(), size_t(1));  // the canvas's Delete did not see the key
         w.scene()->element(fromStd(c->plan().elements.front().name))->setSelected(true);
         support::refreshed();
@@ -1340,7 +1356,7 @@ private slots:
         QCOMPARE(c->plan().elements.size(), size_t(1));
 
         QVERIFY(!addAfter(*c, fromStd(c->plan().elements.front().name), "src", "fakesink").isEmpty());
-        tree->setCurrentItem(w.explorer()->itemOf("projects|" + door));
+        tree->setCurrentItem(w.explorer()->itemOf("project|" + door));
         answer(&w, "cancel", &asked);
         QTest::keyClick(tree, Qt::Key_Delete);
         QVERIFY(asked.contains("Open with unsaved changes: door.conf"));
@@ -2248,6 +2264,17 @@ private slots:
         QVERIFY(w.view()->width() > 900);  // the canvas has the whole window
     }
 
+    void theExplorerAndBottomPanelsAreClosedAtFirstAndAProblemOpensValidation() {
+        MainWindow w(c.get());
+        w.show();
+        for (QWidget* panel : {static_cast<QWidget*>(w.explorer()), static_cast<QWidget*>(w.updatePanel()),
+                               static_cast<QWidget*>(w.logPanel())})
+            QVERIFY(!w.panels()->dock(panel)->isVisible());
+        QString src = addSource(*c, "videotestsrc");
+        addAfter(*c, src, "src", "jpegdec");  // a refused link: the problem comes to the user
+        QVERIFY(waitFor([&] { return w.panels()->showing(w.updatePanel()); }, 3000));
+    }
+
     void toolbarAddElementOpensThePickerAndTheFlowAddsASource() {
         MainWindow w(c.get());
         w.show();
@@ -2896,6 +2923,25 @@ private slots:
         w.notify({NoticeSeverity::Error, "Fourth error", "detail 4", true});
         QCOMPARE(overlay->count(), 3);  // Info evicted, 3 errors kept
         for (QLabel* lbl : overlay->findChildren<QLabel*>("toastTitle")) QVERIFY(lbl->text() != QString("Saved"));
+        overlay->dismissAll();
+
+        // Long titles wrap and every line of every card shows: nothing is squeezed or cut at the card's edge.
+        w.notify({NoticeSeverity::Error, "Unable to read the information of element 'nvmultiurisrcbin'.", QString(), true});
+        w.notify({NoticeSeverity::Error, "Unable to read the information of element 'nvdsosd'.", QString(), true});
+        w.notify({NoticeSeverity::Error, "Unable to open file",
+                  "The plan uses an element this installation does not have: nvinferserver. Install its plugin and open the file again.", true});
+        QTest::qWait(50);
+        QVERIFY(overlay->grab().save(shotDir() + "/toasts.png"));
+        for (QLabel* lbl : overlay->findChildren<QLabel*>()) {
+            if (!lbl->isVisible() || lbl->text().isEmpty()) continue;
+            QVERIFY2(lbl->height() >= lbl->heightForWidth(lbl->width()), qPrintable(lbl->text()));
+        }
+        for (QWidget* card : overlay->findChildren<QWidget*>("toastCard")) {
+            const QRect inside = card->rect();
+            for (QWidget* part : card->findChildren<QWidget*>()) {
+                if (part->isVisible()) QVERIFY2(inside.contains(QRect(part->mapTo(card, QPoint()), part->size())), qPrintable(part->objectName()));
+            }
+        }
         overlay->dismissAll();
 
         QGuiApplication::clipboard()->setText("not a pipeline");

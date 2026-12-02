@@ -55,17 +55,6 @@ void markOutdated(ExplorerEntry& e, const QMap<QString, int>& held, const Templa
     e.detail = "Uses older revisions of: " + older.join(", ");
 }
 
-// A project's conf: <folder>/<folder name>.conf, or else the first conf its manifest lists that is there.
-QString mainConf(const QString& folder) {
-    const QDir dir(folder);
-    const QString own = ProjectFile::mainConf(folder);
-    if (QFileInfo::exists(own)) return own;
-    for (const QString& conf : ProjectFile::load(ProjectFile::pathForConf(own)).confs()) {
-        if (QFileInfo::exists(dir.filePath(conf))) return dir.filePath(conf);
-    }
-    return QString();
-}
-
 ExplorerEntry componentEntry(const ComponentInfo& c) {
     ExplorerEntry e = entry(Kind::Component, c.ref.provider, c.ref.id, c.title);
     e.detail = c.description;
@@ -84,7 +73,7 @@ QString folderOf(const QString& conf) { return conf.isEmpty() ? QString() : QFil
 // ---- ExplorerSource
 
 ExplorerEntry ExplorerSource::header(const EditorState& editor) const {
-    ExplorerEntry e = entry(Kind::Section, id(), QString(), label(editor));
+    ExplorerEntry e = entry(Kind::Section, id(), location(editor), label(editor));
     e.detail = tooltip(editor);
     return e;
 }
@@ -105,85 +94,113 @@ QList<ExplorerAction> ExplorerSource::rowActions(const ExplorerEntry& e) const {
     case Kind::Conf: return {A::Open, A::Run, A::Duplicate, A::Rename, A::Delete, A::Reveal, A::CopyPath};
     case Kind::File: return {A::Rename, A::Delete, A::Reveal, A::CopyPath};
     case Kind::Folder:
-        if (e.name != "templates") return {A::NewPipeline, A::Delete, A::Reveal, A::CopyPath};
+        if (e.name != "templates") return {A::NewPipeline, A::NewFolder, A::Delete, A::Reveal, A::CopyPath};
         return {A::Delete, A::Reveal, A::CopyPath};
     case Kind::Project: return {A::Open, A::NewPipeline, A::Delete, A::Reveal, A::CopyPath, A::NewProject};
     default: return {};
     }
 }
 
-QList<ExplorerSource*> ExplorerSource::standard(AppServices& services, QObject* parent) {
-    QList<ExplorerSource*> out{new ProjectsSection(services.library(), parent)};
-    for (ComponentProvider* provider : services.providers()) out << new ComponentSection(*provider, parent);
+QList<ExplorerSource*> ExplorerSource::project(AppServices& services, QObject* parent) {
+    return {new ProjectSection(services.library(), parent)};
+}
+
+// The providers that make their components here (the template library makes its own from a selection on the canvas,
+// and its components are listed by the Add template picker).
+QList<ExplorerSource*> ExplorerSource::plugins(AppServices& services, QObject* parent) {
+    QList<ExplorerSource*> out;
+    for (ComponentProvider* provider : services.providers()) {
+        if (provider->canCreate()) out << new ComponentSection(*provider, parent);
+    }
     return out;
 }
 
-// ---- ProjectsSection
+// ---- ProjectSection
 
-ProjectsSection::ProjectsSection(const TemplateLibrary& library, QObject* parent) : ExplorerSource(parent), library_(library) {}
+ProjectSection::ProjectSection(const TemplateLibrary& library, QObject* parent) : ExplorerSource(parent), library_(library) {}
 
-QString ProjectsSection::tooltip(const EditorState&) const { return Settings::projectsLocation(); }
-
-QList<ExplorerEntry> ProjectsSection::entries(const EditorState& editor) const {
-    QStringList folders;
-    for (const QFileInfo& dir : QDir(Settings::projectsLocation()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) folders << dir.absoluteFilePath();
-    for (const QString& manifest : ProjectRegistry::projects()) folders << QFileInfo(manifest).absolutePath();
-    if (const QString active = folderOf(editor.projectConf); !active.isEmpty()) folders << active;
-    for (const QString& openFile : editor.openFiles()) {
-        if (const QString f = folderOf(openFile); !f.isEmpty()) folders << f;
+QString ProjectSection::pipelineOf(const QString& folder) {
+    const QDir dir(folder);
+    const QString own = ProjectFile::mainConf(folder);
+    if (QFileInfo::exists(own)) return own;
+    for (const QString& conf : ProjectFile::load(ProjectFile::pathForConf(own)).confs()) {
+        if (QFileInfo::exists(dir.filePath(conf))) return dir.filePath(conf);
     }
+    const QStringList confs = dir.entryList({"*.conf"}, QDir::Files, QDir::Name);
+    return confs.isEmpty() ? QString() : dir.filePath(confs.first());
+}
+
+QString ProjectSection::location(const EditorState& editor) const {
+    if (const QString front = folderOf(editor.projectConf); !front.isEmpty()) folder_ = front;
+    // The project's folder went away with no tab of it open: nothing to show.
+    if (!folder_.isEmpty() && !QFileInfo(folder_).isDir()) {
+        bool held = false;
+        for (const QString& open : editor.openFiles()) held = held || folderOf(open) == folder_;
+        if (!held) folder_.clear();
+    }
+    return folder_;
+}
+
+QString ProjectSection::label(const EditorState& editor) const {
+    const QString folder = location(editor);
+    return folder.isEmpty() ? QString("Explorer") : QFileInfo(folder).fileName();
+}
+
+QList<ExplorerEntry> ProjectSection::entries(const EditorState& editor) const {
+    const QString folder = location(editor);
+    if (folder.isEmpty()) return {};
+    const QString conf = editor.projectConf.isEmpty() || folderOf(editor.projectConf) != folder ? pipelineOf(folder) : editor.projectConf;
+    const ProjectFile manifest = ProjectFile::load(ProjectFile::pathForConf(conf.isEmpty() ? ProjectFile::mainConf(folder) : conf));
+    QList<ExplorerEntry> out = listFolder(id(), folder, 0);
+    for (ExplorerEntry& child : out) {
+        if (child.kind == Kind::Conf) markOutdated(child, manifest.templatesOf(child.path), library_);
+    }
+    // Listed by the manifest or open in a tab, and not on disk: a new project before its first save, a deleted file.
+    QStringList expected;
+    for (const QString& listed : manifest.confs()) expected << QDir(folder).filePath(listed);
+    for (const QString& openFile : editor.openFiles()) {
+        if (folderOf(openFile) == folder && !expected.contains(openFile)) expected << openFile;
+    }
+    for (const QString& missing : std::as_const(expected)) {
+        if (!QFileInfo::exists(missing)) out << entry(Kind::Conf, id(), missing, QFileInfo(missing).fileName(), State::Missing);
+    }
+    return out;
+}
+
+QList<ExplorerEntry> ProjectSection::suggestions(const EditorState&) const {
+    QStringList folders;
+    for (const QString& manifest : ProjectRegistry::projects()) folders << QFileInfo(manifest).absolutePath();
+    for (const QFileInfo& dir : QDir(Settings::projectsLocation()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time))
+        folders << dir.absoluteFilePath();
     folders.removeDuplicates();
     QList<ExplorerEntry> out;
     for (const QString& folder : std::as_const(folders)) {
-        QString conf = mainConf(folder);
-        if (conf.isEmpty()) {
-            for (const QString& openFile : editor.openFiles()) {
-                if (folderOf(openFile) == folder) {
-                    conf = openFile;
-                    break;
-                }
-            }
-        }
+        const QString conf = pipelineOf(folder);
         if (conf.isEmpty()) continue;
         ExplorerEntry proj = entry(Kind::Project, id(), conf, QFileInfo(folder).fileName());
-        const ProjectFile manifest = ProjectFile::load(ProjectFile::pathForConf(conf));
-        if (QFileInfo(folder).isDir()) {
-            proj.children = listFolder(id(), folder, 0);
-            for (ExplorerEntry& child : proj.children) {
-                if (child.kind == Kind::Conf) markOutdated(child, manifest.templatesOf(child.path), library_);
-            }
-        }
-        QStringList expected;
-        for (const QString& listed : manifest.confs()) expected << QDir(folder).filePath(listed);
-        for (const QString& openFile : editor.openFiles()) {
-            if (folderOf(openFile) == folder && !expected.contains(openFile)) expected << openFile;
-        }
-        for (const QString& missing : std::as_const(expected)) {
-            if (!QFileInfo::exists(missing)) proj.children << entry(Kind::Conf, id(), missing, QFileInfo(missing).fileName(), State::Missing);
-        }
-        markOutdated(proj, manifest.templates(), library_);
+        proj.detail = folder;
         out << proj;
     }
-    std::sort(out.begin(), out.end(), [](const ExplorerEntry& a, const ExplorerEntry& b) {
-        const int byName = a.name.compare(b.name, Qt::CaseInsensitive);
-        return byName != 0 ? byName < 0 : a.path < b.path;
-    });
     return out;
 }
 
-QStringList ProjectsSection::watched(const EditorState& editor) const {
-    QStringList dirs{Settings::projectsLocation()};
-    if (const QString active = folderOf(editor.projectConf); !active.isEmpty()) {
-        dirs << active << ProjectFile::templatesFolder(editor.projectConf);
-    }
-    for (const QString& openFile : editor.openFiles()) {
-        if (const QString f = folderOf(openFile); !f.isEmpty()) dirs << f;
-    }
+QStringList ProjectSection::watched(const EditorState& editor) const {
+    const QString folder = location(editor);
+    if (folder.isEmpty()) return {Settings::projectsLocation()};  // its suggestions
+    QStringList dirs{folder, QDir(folder).filePath("templates")};
+    for (const QFileInfo& sub : QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) dirs << sub.absoluteFilePath();
     dirs.removeDuplicates();
     return dirs;
 }
 
-QList<ExplorerAction> ProjectsSection::sectionActions() const { return {ExplorerAction::NewProject, ExplorerAction::Refresh}; }
+QList<ExplorerAction> ProjectSection::quickActions() const {
+    return {ExplorerAction::NewPipeline, ExplorerAction::NewFolder, ExplorerAction::Refresh};
+}
+
+QList<ExplorerAction> ProjectSection::sectionActions() const {
+    return {ExplorerAction::NewPipeline, ExplorerAction::NewFolder, ExplorerAction::Reveal, ExplorerAction::CopyPath,
+            ExplorerAction::OpenProject, ExplorerAction::NewProject, ExplorerAction::Refresh};
+}
 
 // ---- ComponentSection
 
@@ -244,7 +261,7 @@ QList<ExplorerAction> ComponentSection::sectionActions() const {
 
 QList<ExplorerAction> ComponentSection::quickActions() const {
     if (provider_.canCreate()) return {ExplorerAction::NewPlugin, ExplorerAction::Refresh};
-    return {};
+    return {ExplorerAction::Refresh};
 }
 
 QList<ExplorerAction> ComponentSection::rowActions(const ExplorerEntry& e) const { return actionsOf(provider_, e.path); }

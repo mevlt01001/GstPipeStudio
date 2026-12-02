@@ -21,6 +21,7 @@
 #include "pluginstudio.h"
 #include "prompt.h"
 #include "savetarget.h"
+#include "settings.h"
 #include "versionhistory.h"
 
 using Kind = ExplorerEntry::Kind;
@@ -74,6 +75,8 @@ void FileOperations::run(ExplorerAction action, const ExplorerEntry& entry) {
     case ExplorerAction::CopyAiPrompt: plugins_->copyPrompt(entry.path); break;
     case ExplorerAction::OpenPluginEditor: plugins_->openExternal(entry.path); break;
     case ExplorerAction::RevealPlugin: plugins_->reveal(entry.path); break;
+    case ExplorerAction::OpenProject: openProject(); break;
+    case ExplorerAction::NewFolder: newFolder(entry); break;
     case ExplorerAction::Refresh: break;  // the Explorer's own: it reads its sections again
     }
 }
@@ -85,7 +88,7 @@ void FileOperations::popup(const QList<ExplorerAction>& actions, const ExplorerE
     menu->setAttribute(Qt::WA_DeleteOnClose);
     for (ExplorerAction action : actions) {
         if (action == ExplorerAction::Delete || action == ExplorerAction::NewPipeline ||
-            action == ExplorerAction::NewProject || action == ExplorerAction::Refresh)
+            action == ExplorerAction::OpenProject || action == ExplorerAction::Refresh)
             menu->addSeparator();
         menu->addAction(ExplorerLook::actionText(action, entry), this, [this, action, entry, own] {
             if (!own || !own(action)) run(action, entry);
@@ -178,7 +181,8 @@ bool FileOperations::remove(const ExplorerEntry& entry) {
 
 // A file shows its folder: the file managers do not agree on how to point at one file.
 void FileOperations::reveal(const ExplorerEntry& entry) {
-    opener_->open(QUrl::fromLocalFile(entry.isFolder() ? entry.location() : QFileInfo(entry.location()).absolutePath()));
+    const bool folder = entry.isFolder() || entry.kind == Kind::Section;
+    opener_->open(QUrl::fromLocalFile(folder ? entry.location() : QFileInfo(entry.location()).absolutePath()));
 }
 
 void FileOperations::copyPath(const ExplorerEntry& entry) {
@@ -216,24 +220,47 @@ void FileOperations::newProject() {
     if (!conf.isEmpty()) window_->documentTabs()->target()->controller()->newPlan(std::make_unique<ProjectConfTarget>(conf));
 }
 
+// A folder of the user's: a GstPipeStudio project, or any folder of pipelines; it opens with its pipeline.
+void FileOperations::openProject() {
+    const QString folder = QFileDialog::getExistingDirectory(window_, "Open project folder", Settings::projectsLocation());
+    if (folder.isEmpty()) return;
+    const QString conf = ProjectSection::pipelineOf(folder);
+    if (conf.isEmpty()) return fail("Open project folder", QFileInfo(folder).fileName() + " has no pipeline (.conf) to open.");
+    window_->openFile(conf);
+}
+
+// A name for something new in folder, with its ending (".conf"): asked, trimmed, checked; nothing when the user gave
+// none or it cannot be.
+std::optional<QString> FileOperations::askName(const QString& title, const QString& label, const QString& folder, const QString& ending) const {
+    const auto raw = Prompt::text(window_, title, label);
+    if (!raw || raw->trimmed().isEmpty()) return std::nullopt;
+    QString name = raw->trimmed();
+    if (!ending.isEmpty() && !name.endsWith(ending)) name += ending;
+    if (name.contains('/') || name == "." || name == "..") {
+        fail(title, "A name cannot contain / or be . or ..");
+        return std::nullopt;
+    }
+    if (QFileInfo::exists(QDir(folder).filePath(name))) {
+        fail(title, name + " already exists here.");
+        return std::nullopt;
+    }
+    return name;
+}
+
 void FileOperations::newPipeline(const ExplorerEntry& parentEntry) {
     const QString folder = parentEntry.location();
     if (folder.isEmpty()) return;
-    const auto raw = Prompt::text(window_, "New pipeline", "Pipeline name:");
-    if (!raw) return;
-    QString name = raw->trimmed();
-    if (name.isEmpty()) return;
-    if (!name.endsWith(".conf")) name += ".conf";
-    if (name.contains('/') || name == "." || name == "..") {
-        fail("New pipeline", "A name cannot contain / or be . or ..");
-        return;
-    }
-    const QString path = QDir(folder).filePath(name);
-    if (QFileInfo::exists(path)) {
-        fail("New pipeline", name + " already exists in this project.");
-        return;
-    }
-    window_->documentTabs()->target()->controller()->newPlan(std::make_unique<ProjectConfTarget>(path));
+    if (const auto name = askName("New pipeline", "Pipeline name:", folder, ".conf"))
+        window_->documentTabs()->target()->controller()->newPlan(std::make_unique<ProjectConfTarget>(QDir(folder).filePath(*name)));
+}
+
+void FileOperations::newFolder(const ExplorerEntry& parentEntry) {
+    const QString folder = parentEntry.location();
+    if (folder.isEmpty()) return;
+    const auto name = askName("New folder", "Folder name:", folder);
+    if (!name) return;
+    if (!QDir(folder).mkdir(*name)) return fail("New folder", "Could not make " + *name + " here.");
+    emit wrote();
 }
 
 void FileOperations::duplicateFile(const ExplorerEntry& entry) {

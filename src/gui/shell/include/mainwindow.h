@@ -83,6 +83,7 @@ public:
     ContextMenus* contextMenus() const { return menus_; }
     Panels* panels() const { return panels_; }
     Explorer* explorer() const { return explorer_; }
+    Explorer* pluginView() const { return pluginView_; }
     FileOperations* fileOperations() const { return files_; }  // every file operation the user asks for
     SaveFlow* saveFlow() const { return saveFlow_; }
     DocumentRegistry* registry() const { return registry_; }  // the open tabs' files, watched on disk
@@ -148,6 +149,7 @@ private:
     Panels* panels_ = nullptr;
     ActivityRail* rail_ = nullptr;
     Explorer* explorer_ = nullptr;
+    Explorer* pluginView_ = nullptr;
     McpInspectorPanel* mcpPanel_ = nullptr;
     McpBridgeServer* mcpBridge_ = nullptr;
     NotificationOverlay* notifications_ = nullptr;
@@ -156,5 +158,6 @@ private:
     QToolButton* mcpButton_ = nullptr;
     QLineEdit* command_ = nullptr;
     bool built_ = false;         // menus and actions exist: the state can be shown
+    bool failing_ = false;       // the front document's last validation reported a problem
     bool refreshDue_ = false;    // a refresh is on its way
 };

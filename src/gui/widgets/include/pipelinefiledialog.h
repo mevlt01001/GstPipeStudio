@@ -1,10 +1,12 @@
 #pragma once
 #include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QHeaderView>
 #include <QSplitter>
 #include <QStandardPaths>
 #include <QTreeView>
+// The widget form is kept for screenshots and tests, which need a dialog they can see inside; users get choose().
 class PipelineFileDialog final : public QFileDialog {
   public:
     PipelineFileDialog(QWidget* parent, bool save, const QString& start) : QFileDialog(parent) {
@@ -33,8 +35,12 @@ class PipelineFileDialog final : public QFileDialog {
             tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
         }
     }
+    // The system's own file chooser (GNOME, KDE, a portal) where there is one; Qt's widget dialog only as a fallback.
     static QString choose(QWidget* parent, bool save, const QString& start) {
-        PipelineFileDialog dialog(parent, save, start);
-        return dialog.exec() == Accepted && !dialog.selectedFiles().isEmpty() ? dialog.selectedFiles().first() : QString();
+        const QString filter = "GStreamer pipeline (*.conf)";
+        QString path = save ? QFileDialog::getSaveFileName(parent, "Save pipeline", start, filter)
+                            : QFileDialog::getOpenFileName(parent, "Open pipeline", start, filter);
+        if (save && !path.isEmpty() && QFileInfo(path).suffix().isEmpty()) path += ".conf";
+        return path;
     }
 };

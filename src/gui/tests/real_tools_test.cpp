@@ -218,8 +218,8 @@ private slots:
 
         MainWindow window(&opened);
         window.show();
-        QTRY_VERIFY(window.explorer()->itemOf("plugin|" + id));
-        QVERIFY(window.explorer()->itemOf("plugin|" + id)->text(0).endsWith("✓"));
+        QTRY_VERIFY(window.pluginView()->itemOf("plugin|" + id));
+        QVERIFY(window.pluginView()->itemOf("plugin|" + id)->text(0).endsWith("✓"));
         const auto selected = std::find_if(opened.plan().elements.begin(), opened.plan().elements.end(),
                                            [&](const auto& element) { return element.factory == toStd(id); });
         QVERIFY(selected != opened.plan().elements.end());

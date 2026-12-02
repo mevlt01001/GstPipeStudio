@@ -210,10 +210,11 @@ double Theme::contrast(const QColor& a, const QColor& b) {
 
 QString Theme::styleSheet() {
     QString css = R"(
-QWidget { background: @bg@; color: @text@; }
-QMainWindow, QDialog { background: @bg@; }
-QMainWindow::separator { width: 1px; height: 1px; background: @line@; }
+QWidget { background: @panel@; color: @text@; }
+QMainWindow, QDialog { background: @panel@; }
+QMainWindow::separator { width: 5px; height: 5px; background: @line@; }
 QMainWindow::separator:hover { background: @accent@; }
+QTabBar { qproperty-drawBase: 0; }
 QToolTip { background: @box@; color: @text@; border: 1px solid @line@; border-radius: 6px; padding: 4px 8px; }
 
 QToolBar { background: @panel@; border: none; border-bottom: 1px solid @line@; spacing: 4px; padding: 4px 8px; }
@@ -229,7 +230,7 @@ QToolButton#mcpStatusButton:hover { color: @text@; background: @itemHover@; }
 QToolButton#primaryAction { background: @accent@; color: @onAccent@; font-weight: 600; border-color: @accent@; padding: 5px 14px; }
 QToolButton#primaryAction:hover { background: @hover@; border-color: @hover@; }
 QToolButton#primaryAction:focus { border: 2px solid @text@; padding: 4px 13px; }
-QToolButton#primaryAction:disabled { background: @disabledAccent@; color: @disabledOnAccent@; border-color: @disabledAccent@; }
+QToolButton#primaryAction:disabled { background: transparent; color: @disabled@; border-color: @line@; font-weight: 600; }
 QToolButton#primaryAction[running="true"] { background: @danger@; color: @dangerText@; border-color: @error@; }
 QToolButton#primaryAction[running="true"]:hover { background: @error@; color: #ffffff; border-color: @error@; }
 
@@ -255,9 +256,12 @@ QTabBar::tab:selected { background: @panel@; color: @text@; border-color: @line@
 QTabBar::tab:hover { color: @text@; background: @itemHover@; }
 QToolButton#tabClose { padding: 0px; border: none; border-radius: 4px; color: @muted@; font-size: 11pt; }
 QToolButton#tabClose:hover { color: @text@; background: @itemHover@; }
-QTabBar#documentTabs::tab { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 5px 8px 5px 12px; margin: 2px 2px; color: @muted@; }
-QTabBar#documentTabs::tab:selected { background: @box@; color: @text@; border: 1px solid @line@; }
+QWidget#documentStrip { background: @panel@; border-bottom: 1px solid @line@; }
+QTabBar#documentTabs { background: transparent; }
+QTabBar#documentTabs::tab { background: transparent; border: none; border-right: 1px solid @line@; border-top: 2px solid transparent; border-radius: 0; padding: 7px 8px 7px 14px; margin: 0; color: @muted@; }
+QTabBar#documentTabs::tab:selected { background: @bg@; color: @text@; border-top: 2px solid @accent@; }
 QTabBar#documentTabs::tab:hover:!selected { background: @itemHover@; color: @text@; }
+QToolBar#activityRailBar { background: @panel@; border: none; padding: 0; spacing: 0; }
 
 QPushButton { background: @button@; border: 1px solid @line@; border-radius: 6px; padding: 6px 16px; min-width: 64px; color: @text@; }
 QPushButton:hover { background: @itemHover@; border-color: @lineStrong@; }
@@ -327,6 +331,19 @@ QWidget#windowChrome QToolButton { padding: 4px; border-radius: 6px; }
 QFileDialog QToolButton { padding: 3px; min-width: 24px; min-height: 24px; }
 QToolButton#windowClose:hover { background: @error@; color: #ffffff; border-color: @error@; }
 QLabel#windowTitle { color: @muted@; }
+QWidget#explorerHeader, QWidget#explorerIdle { background: @panel@; }
+QLabel#explorerTitle, QLabel#explorerIdleHeading { color: @muted@; }
+QLabel#explorerIdleText { color: @muted@; }
+QTreeWidget#explorerTree, QListWidget#explorerSuggestions { border: none; background: @panel@; }
+QTreeWidget#explorerTree:focus, QListWidget#explorerSuggestions:focus { border: none; }
+QTreeWidget#explorerTree::item { padding: 2px 0; }
+QWidget#explorerHeader QToolButton, QToolButton#resetPropertyButton { padding: 2px; border-radius: 4px; }
+QListWidget#explorerSuggestions::item { padding: 4px 2px; border-radius: 4px; }
+QMenuBar#applicationMenu { background: transparent; spacing: 0; }
+QMenuBar#applicationMenu::item { padding: 5px 8px; color: @muted@; border-radius: 6px; }
+QMenuBar#applicationMenu::item:selected, QMenuBar#applicationMenu::item:pressed { background: @itemHover@; color: @text@; }
+QToolButton#commandPaletteButton { background: @box@; border: 1px solid @line@; border-radius: 6px; padding: 0 12px; color: @muted@; text-align: left; }
+QToolButton#commandPaletteButton:hover { border-color: @lineStrong@; color: @text@; }
 QScrollArea { border: none; background: transparent; }
 QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
 QScrollBar::handle:vertical { background: @scrollbar@; min-height: 24px; border-radius: 4px; margin: 2px; }
