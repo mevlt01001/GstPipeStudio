@@ -17,6 +17,7 @@
 #include "explorerlook.h"
 #include "explorersource.h"
 #include "fileoperations.h"
+#include "icons.h"
 #include "savetarget.h"
 #include "theme.h"
 
@@ -108,7 +109,7 @@ Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& opera
 
     auto* newBtn = new QToolButton(this);
     newBtn->setObjectName("explorerNewProjectButton");
-    newBtn->setText("+");
+    newBtn->setIcon(Icons::plus(Theme::text(), 14));
     newBtn->setToolTip("New project…");
     newBtn->setAutoRaise(true);
     connect(newBtn, &QToolButton::clicked, &operations_, &FileOperations::newProject);
@@ -116,7 +117,7 @@ Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& opera
 
     auto* refreshBtn = new QToolButton(this);
     refreshBtn->setObjectName("explorerRefreshButton");
-    refreshBtn->setText("↻");
+    refreshBtn->setIcon(Icons::refresh(Theme::text(), 14));
     refreshBtn->setToolTip("Refresh Explorer");
     refreshBtn->setAutoRaise(true);
     connect(refreshBtn, &QToolButton::clicked, this, [this] {
@@ -133,7 +134,9 @@ Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& opera
     tree_->setEditTriggers(QAbstractItemView::EditKeyPressed);
     tree_->setItemDelegate(new RenameDelegate(operations, tree_));
     tree_->installEventFilter(this);
-    Theme::onChanged(this, [this] {
+    Theme::onChanged(this, [this, newBtn, refreshBtn] {
+        newBtn->setIcon(Icons::plus(Theme::text(), 14));
+        refreshBtn->setIcon(Icons::refresh(Theme::text(), 14));
         for (const auto& section : sections_) decorate(section.header);
     });
     layout->addWidget(tree_, 1);
@@ -146,6 +149,7 @@ Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& opera
         const auto quick = source->quickActions();
         if (quick.isEmpty()) continue;
         auto* widget = new QWidget(tree_);
+        widget->setStyleSheet("background: transparent;");
         auto* row = new QHBoxLayout(widget);
         row->setContentsMargins(2, 0, 2, 0);
         auto* label = new QLabel(source->label(editor_));
@@ -159,7 +163,11 @@ Explorer::Explorer(const QList<ExplorerSource*>& sections, FileOperations& opera
             const auto entry = source->header(editor_);
             button->setAutoRaise(true);
             const bool refreshing = action == ExplorerAction::Refresh;
-            button->setText(refreshing ? "↻" : "+");
+            auto updateQuickIcon = [button, refreshing] {
+                button->setIcon(refreshing ? Icons::refresh(Theme::muted(), 13) : Icons::plus(Theme::muted(), 13));
+            };
+            updateQuickIcon();
+            Theme::onChanged(button, updateQuickIcon);
             button->setObjectName(refreshing ? "explorerRefreshPluginsButton" : ExplorerLook::actionName(action) + "Button");
             button->setToolTip(ExplorerLook::actionText(action, entry));
             connect(button, &QToolButton::clicked, this, [this, source, action, entry, refreshing] {

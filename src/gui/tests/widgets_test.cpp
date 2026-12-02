@@ -1535,15 +1535,15 @@ private slots:
     }
 
     void themeUsesTheColoursOfTheSpec() {
-        QCOMPARE(Theme::background().name(), QString("#202224"));
-        QCOMPARE(Theme::panel().name(), QString("#242424"));
-        QCOMPARE(Theme::line().name(), QString("#3a3a3a"));
-        QCOMPARE(Theme::text().name(), QString("#e8e8e8"));
-        QCOMPARE(Theme::accent().name(), QString("#76b900"));
-        QCOMPARE(Theme::accentHover().name(), QString("#8ed000"));
-        QCOMPARE(Theme::error().name(), QString("#ff6369"));  // light enough for 4.5:1 text on every surface
-        QCOMPARE(Theme::warning().name(), QString("#f5a524"));
-        QVERIFY(Theme::styleSheet().contains("#76b900"));
+        QCOMPARE(Theme::background().name(), QString("#111413"));
+        QCOMPARE(Theme::panel().name(), QString("#171b1a"));
+        QCOMPARE(Theme::line().name(), QString("#2a302e"));
+        QCOMPARE(Theme::text().name(), QString("#e6ebe8"));
+        QCOMPARE(Theme::accent().name(), QString("#6edc9f"));
+        QCOMPARE(Theme::accentHover().name(), QString("#8ae6b3"));
+        QCOMPARE(Theme::error().name(), QString("#ff7b72"));  // light enough for 4.5:1 text on every surface
+        QCOMPARE(Theme::warning().name(), QString("#f2b54a"));
+        QVERIFY(Theme::styleSheet().contains("#6edc9f"));
         QVERIFY(!Theme::styleSheet().contains("@"));  // every token was replaced
         QCOMPARE(QApplication::font().family(), QString("DejaVu Sans"));
         QCOMPARE(QApplication::font().pointSize(), 10);
@@ -2012,7 +2012,7 @@ private slots:
         painter.end();
         QPointF top = w.scene()->element(sink)->pos() + QPointF(120, 0) - area.topLeft();
         QColor border = image.pixelColor(top.toPoint());
-        QVERIFY2(qAbs(border.red() - Theme::error().red()) < 30 && border.green() < 110, qPrintable(border.name()));
+        QVERIFY2(qAbs(border.red() - Theme::error().red()) < 30 && qAbs(border.green() - Theme::error().green()) < 30, qPrintable(border.name()));
     }
 
     void canvasClicksReachTheRightSignals() {

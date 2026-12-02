@@ -43,6 +43,7 @@ add_library(gps_gui STATIC
     explorer/include/explorer.h explorer/src/explorer.cpp
     widgets/include/tabclosebutton.h widgets/src/tabclosebutton.cpp
     shell/include/theme.h shell/src/theme.cpp
+    shell/include/icons.h shell/src/icons.cpp
     pages/include/capspage.h pages/src/capspage.cpp
     pages/include/pickerpage.h pages/src/pickerpage.cpp
     pages/include/propertypage.h pages/src/propertypage.cpp

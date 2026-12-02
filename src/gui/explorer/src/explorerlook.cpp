@@ -7,6 +7,7 @@
 #include <QStyle>
 #include <QTreeWidgetItem>
 
+#include "icons.h"
 #include "theme.h"
 
 using Kind = ExplorerEntry::Kind;
@@ -36,37 +37,6 @@ QString validationLine(const ExplorerEntry& e) {
     case Validation::None: break;
     }
     return QString();
-}
-
-QIcon pipelineIcon() {
-    return [] {
-        QPixmap pm(16, 16);
-        pm.fill(Qt::transparent);
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.setPen(QPen(Theme::accent(), 1.6));
-        p.drawLine(5, 8, 11, 8);
-        p.setPen(Qt::NoPen);
-        p.setBrush(Theme::accent());
-        p.drawRoundedRect(1, 5, 5, 6, 1.5, 1.5);
-        p.drawRoundedRect(10, 5, 5, 6, 1.5, 1.5);
-        return QIcon(pm);
-    }();
-}
-
-QIcon componentIcon() {
-    return [] {
-        QPixmap pm(16, 16);
-        pm.fill(Qt::transparent);
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(Theme::muted(), 1.4, Qt::SolidLine, Qt::RoundCap));
-        p.drawRoundedRect(4, 6, 8, 5, 1, 1);
-        p.drawLine(6, 3, 6, 6);
-        p.drawLine(10, 3, 10, 6);
-        p.drawLine(8, 11, 8, 14);
-        return QIcon(pm);
-    }();
 }
 
 struct Badge { QString text; QColor color; };
@@ -130,11 +100,10 @@ void apply(QTreeWidgetItem* item, const ExplorerEntry& e) {
     const auto status = badge(e.componentStatus);
     if (status.color.isValid()) colour = status.color;
     item->setForeground(0, colour);
-    QStyle* style = QApplication::style();
-    if (e.kind == Kind::Folder || e.kind == Kind::Project) item->setIcon(0, style->standardIcon(QStyle::SP_DirIcon));
-    else if (e.kind == Kind::Conf) item->setIcon(0, pipelineIcon());
-    else if (e.componentStatus != ComponentStatus::None) item->setIcon(0, componentIcon());
-    else if (e.kind == Kind::File) item->setIcon(0, style->standardIcon(QStyle::SP_FileIcon));
+    if (e.kind == Kind::Folder || e.kind == Kind::Project) item->setIcon(0, Icons::folder(Theme::muted(), 15));
+    else if (e.kind == Kind::Conf) item->setIcon(0, Icons::filePipeline(Theme::accent(), 15));
+    else if (e.componentStatus != ComponentStatus::None) item->setIcon(0, Icons::plugin(Theme::muted(), 15));
+    else if (e.kind == Kind::File) item->setIcon(0, Icons::templateIcon(Theme::muted(), 15));
 }
 
 QString actionText(ExplorerAction action, const ExplorerEntry& e) {
