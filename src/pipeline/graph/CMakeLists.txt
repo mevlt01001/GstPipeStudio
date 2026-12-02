@@ -1,0 +1,3 @@
+add_subdirectory(graph)
+add_subdirectory(names)
+gps_node(gps_pipeline_graph gps_pipeline_graph_graph gps_pipeline_graph_names)

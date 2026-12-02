@@ -1,0 +1,1 @@
+gps_component(gps_pipeline_capstext DEPS gps_pipeline_runtime)

@@ -1,0 +1,3 @@
+add_subdirectory(json)
+add_subdirectory(files)
+gps_node(gps_pipeline_text gps_pipeline_text_json gps_pipeline_text_files)

@@ -1,0 +1,1 @@
+gps_component(gps_pipeline_formats_wire DEPS gps_pipeline_catalog gps_pipeline_text_json gps_pipeline_runtime)

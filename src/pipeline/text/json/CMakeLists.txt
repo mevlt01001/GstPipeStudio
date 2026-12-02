@@ -1,0 +1,1 @@
+gps_component(gps_pipeline_text_json)
