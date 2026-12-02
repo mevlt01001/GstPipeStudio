@@ -1,7 +1,7 @@
 # OOP & Physical Architecture Rules
 
 ## 1. Lakos Levelized Protocol Classes (`contracts/`)
-Every contract header under `src/*/contracts/*.h` must obey John Lakos's Protocol Class rules:
+Every contract header under `<level>/contracts/*.h` must obey John Lakos's Protocol Class rules:
 - **Zero Non-Static Data Members:** Interfaces hold no state.
 - **Virtual Destructor:** Declare `virtual ~IClassName() = default;`.
 - **Narrow Surface (ISP):** At most **8 pure virtual methods (`= 0`)** per interface.
@@ -14,6 +14,6 @@ When adding a new feature:
 2. If the new capability does not fit any existing interface, **do not add methods to a locked Protocol Class** if existing implementations do not need them. Instead, define a **new narrow Capability Protocol Class** in `contracts/` and implement it in a new submodule.
 
 ## 3. Sibling Isolation & Dependency Injection
-- Sibling submodules inside `engine/*` or `app/*` communicate through `contracts/` or narrow public headers; never bypass layer boundaries.
+- Siblings never use each other; their owner wires them. Placement, shapes and the full rules: `.agents/skills/component-tree/`.
 - Wire concrete implementations to contracts only at the Composition Root (`AppServices`, `GstPipeStudio`, `McpServerCore::registerTool`, or `apps/*/main.cpp`).
-- Colocate unit tests with each module (`src/<unit>/tests/`) and tag every CTest with hierarchical `LABELS` (e.g., `core`, `pipeline`, `engine.telemetry`, `app.mcp`, `gui`).
+- Tests live in `<level>/tests/`, one small test per new leaf, tagged with hierarchical `LABELS` (e.g., `core`, `pipeline`, `engine.telemetry`, `app.mcp`, `gui`).

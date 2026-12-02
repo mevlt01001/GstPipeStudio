@@ -16,5 +16,5 @@ Every feature added to the core repository MUST directly advance one of four cor
 - **No Mandatory Cloud / External Database Dependencies:** Core studio workflows must remain 100% local, deterministic, and offline-capable.
 
 ## Mechanical Enforcement
-- `scripts/check_architecture.py` maintains an explicit allowlist of top-level domains under `src/` (`core`, `pipeline`, `engine`, `app`, `gui`) and `apps/` (`studio`, `cli`, `mcp`, `gst_plugin`).
+- `scripts/check_architecture.py` maintains an explicit allowlist of levels at the repository root (`core`, `pipeline`, `engine`, `app`, `gui`) and `apps/` (`studio`, `cli`, `mcp`, `gst_plugin`).
 - Introducing a new top-level domain outside this allowlist fails `ctest -L governance`.

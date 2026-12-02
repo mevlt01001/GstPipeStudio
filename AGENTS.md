@@ -1,5 +1,7 @@
 # GstPipeStudio Repository Constitution
 
+Before adding, changing, moving or removing code, follow the [component-tree skill](.agents/skills/component-tree/SKILL.md).
+
 Read [Product Vision](docs/PRODUCT_VISION.md), [Architecture](docs/architecture/README.md), and [Coding Style](docs/development/coding-style.md) before changing code.
 
 ## 1. Lakos 8-Level Physical Dependency DAG

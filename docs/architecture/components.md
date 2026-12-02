@@ -7,21 +7,12 @@ folders: `scripts/component_tree.py` prints it, so after a change to the tree, p
 
 ## 1. The rules
 
-1. **A leaf is one component**: one job, said in one sentence. A component is a `.h` with its `.cpp` (Lakos), its own test
-   and its own CMake target. "Smallest meaningful" means one job, not one function: a leaf that needs "and" to say
-   what it does is split; a leaf that cannot be used without its sibling is merged with it.
-2. **A node is a folder of leaves and nodes** with a `mainlib`: an `INTERFACE` CMake target that only links its children.
-   It has no code of its own. A user links the `mainlib` of a node to get all of it, or one leaf to get just that leaf.
-3. **Dependencies only go down or sideways to an earlier sibling.** A leaf may use leaves of lower levels and earlier
-   siblings in its own node; it never uses its parent's `mainlib`, a later sibling or anything above. No cycle at any
-   level: between leaves, between nodes, between levels. `scripts/check_architecture.py` enforces it for every component, every
-   folder and every node.
-4. **One rule, one owner, no exceptions.** When a rule needs a special case, the rule measures the wrong thing; the
-   owner is rewritten so the case falls out of it. Example (section 5): "unsaved" is "what Save would write differs
-   from what the file holds", not "the undo counter moved, except for an empty untitled canvas".
-5. **Tests follow the tree.** A leaf's test is labelled with its path (`gui.canvas.items.link`). `ctest -L '^gui\.canvas'`
-   tests a whole node. A change is tested by its leaf and by every leaf that depends on it (above it), found by
-   `scripts/affected_tests.py --run` from the diff; what it depends on (below it) needs no new test run.
+The rules, the node shapes and the recipes for adding, changing, moving and removing a part are kept in one place, the
+[component-tree skill](../../.agents/skills/component-tree/SKILL.md) (with its `references/`), so people and agents read
+the same text. In short: a leaf is one job; a node has code and is an owner (private parts) or a family (a base and its
+members); siblings never use each other, their owner wires them; dependencies only go down. The tree in section 3 is
+the tree today; most of its nodes are still plain folders waiting to become owners or families, and some of their
+leaves still use an earlier sibling (migration, section 5).
 
 ## 2. What was found, and how it was solved
 
@@ -254,7 +245,8 @@ a node of its own: `element` with its `port` is one component (C2), next to
 
 - A leaf is a folder with its header and source side by side (and its `tests/`); `gps_component(<target> DEPS ...)`
   builds it, and
-  `gps_node(<target> <children>)` makes a node's mainlib (`cmake/GpsComponents.cmake`). Targets are named by path:
+  `gps_component(... PARTS ...)` makes it an owner with private parts, `gps_family(... MEMBERS ...)` a family with a
+  base, and `gps_node(<target> <children>)` a level's mainlib or a plain folder (`cmake/GpsComponents.cmake`). Targets are named by path:
   `gps_gui_canvas_items_linkitem`, node `gps_gui_canvas_items`, level `gps_gui`. Headers keep their names.
 - `scripts/affected_tests.py` maps a change to its targets, follows every target above that uses them and runs the
   tests that run or cover one (`gps_test_covers` for script-driven tests).
@@ -287,3 +279,5 @@ a node of its own: `element` with its `port` is one component (C2), next to
    what Save would write differs from what it was saved as; the untitled-empty case needs no code of its own.
 8. **The test tree**: a test per leaf and per node, in the tree's order (CTest fixtures: a node's test runs after its
    children's and only when they pass), a few edge scenarios on top.
+9. **Owners and families**: turn each plain folder into an owner or a family (or dissolve it into its owners and the
+   foundation), so that no leaf uses a sibling any more; then `check_architecture.py` refuses a sibling use.

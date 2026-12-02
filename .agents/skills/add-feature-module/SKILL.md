@@ -17,14 +17,16 @@ Ask: *"Can this feature be implemented as a new concrete class behind an existin
 - **NEVER** add unrelated methods to an existing locked `contracts/*.h` interface.
 - If a new contract is required, create a pure C++ interface with zero data members, `virtual ~IName() = default;`, and `<= 8` pure virtual methods. See [protocol-template.md](./references/protocol-template.md).
 
-## Step 2: Submodule Placement & Composition Root Wiring
-1. Place the implementation in the lowest valid DAG level (`core`, `pipeline`, `engine/<submod>`, `app/<submod>`, or `gui/<submod>`).
-2. Register new source files in that layer's `CMakeLists.txt`.
-3. Wire the concrete class at the Composition Root (`AppServices`, `McpServerCore`, `GstPipeStudio`, or `apps/*/main.cpp`).
+## Step 2: Placement in the Component Tree
+Follow [component-tree](../component-tree/SKILL.md): answer its four questions (scope, job, home, uses), then use its
+add recipe. It decides whether the new class is a part of an owner, a member of a family, or foundation, and gives the
+CMake lines. Wire concrete implementations of a contract at the Composition Root (`AppServices`, `McpServerCore`,
+`GstPipeStudio`, or `apps/*/main.cpp`).
 
 ## Step 3: Scoped Tests & Fitness Verification
-1. Add a focused unit test in `src/<layer>/tests/` with CTest `LABELS`.
-2. Run governance and architecture checks, then run the full DeepStream Docker CTest suite:
+1. Add a focused test in `<level>/tests/` that links only the new target, with CTest `LABELS`.
+2. Run the checks, then the tests the change reaches, then the full DeepStream Docker CTest suite:
    ```sh
    python3 scripts/check_agents_governance.py && python3 scripts/check_architecture.py
+   docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && python3 scripts/affected_tests.py --run'
    ```
