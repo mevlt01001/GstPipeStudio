@@ -8,8 +8,8 @@
 #include <QPainterPathStroker>
 #include <QSet>
 
-#include "canvasscene.h"
-#include "controller.h"
+#include "canvashost.h"
+#include "contract.h"
 #include "elementitem.h"
 #include "paditem.h"
 #include "theme.h"
@@ -78,7 +78,7 @@ void FrameGhost::paint(QPainter* p, const QStyleOptionGraphicsItem*, QWidget*) {
     p->drawRoundedRect(r, kRadius, kRadius);
 }
 
-TemplateFrameItem::TemplateFrameItem(const FrameView& view, CanvasScene* canvas) : view_(view), canvas_(canvas) {
+TemplateFrameItem::TemplateFrameItem(const FrameView& view, FrameHost* canvas) : view_(view), canvas_(canvas) {
     setFlags(ItemIsSelectable);
     setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setZValue(0.5);  // under the boxes and links, over the grid
@@ -111,7 +111,7 @@ void TemplateFrameItem::updateGeometry() {
     prepareGeometryChange();
     rect_ = around.adjusted(-kPadding, -kTitle, kPadding, kPadding);
     // The last nice alignment put the border pads where its routes meet them; elsewhere they sit level with their pad.
-    const auto laid = canvas_->controller()->canvasLayout().frame(view_.id);
+    const auto laid = canvas_->frameLayout(view_.id);
     const bool asLaid = laid && qAbs(laid->rect.left() - rect_.left()) < 2 && qAbs(laid->rect.top() - rect_.top()) < 2 &&
                         qAbs(laid->rect.width() - rect_.width()) < 2;
     for (PadItem* pad : std::as_const(pads_)) {
@@ -224,14 +224,16 @@ void TemplateFrameItem::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
             item->setPos(item->pos() + delta);
         }
     }
-    canvas_->updateLinks();
+    if (auto* drag = hostOf<DragHost>(this)) drag->updateLinks();
 }
 
 void TemplateFrameItem::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     if (event->button() == Qt::RightButton) {
         canvas_->frameContext(view_.id, event->screenPos());
     } else if (dragging_) {
-        if (ElementItem* first = canvas_->element(view_.members.value(0))) canvas_->elementDragged(first->view().name, first->pos());
+        if (auto* drag = hostOf<DragHost>(this)) {
+            if (ElementItem* first = canvas_->element(view_.members.value(0))) drag->elementDragged(first->view().name, first->pos());
+        }
     } else if (button().contains(event->scenePos())) {
         canvas_->frameMinimized(view_.id);
     }
@@ -240,5 +242,5 @@ void TemplateFrameItem::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
 }
 
 void TemplateFrameItem::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) {
-    if (!button().contains(event->scenePos())) canvas_->frameActivated(view_.id);
+    if (!button().contains(event->scenePos())) if (auto* box = hostOf<BoxHost>(this)) box->frameActivated(view_.id);
 }

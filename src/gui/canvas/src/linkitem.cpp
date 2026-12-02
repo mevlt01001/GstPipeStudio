@@ -13,7 +13,7 @@
 #include "canvasmetrics.h"
 #include "capslabel.h"
 #include "contract.h"
-#include "canvasscene.h"
+#include "canvashost.h"
 #include "paditem.h"
 #include "theme.h"
 
@@ -204,7 +204,7 @@ void LinkItem::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 
 void LinkItem::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mouseReleaseEvent(event);
-    auto* canvas = qobject_cast<CanvasScene*>(scene());
+    auto* canvas = hostOf<LinkHost>(this);
     if (!canvas) return;
     if (event->button() == Qt::LeftButton) {
         canvas->linkClicked(fromStd(view_.src.element), fromStd(view_.src.identity));

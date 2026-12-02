@@ -5,8 +5,7 @@
 #include <QGraphicsSceneMouseEvent>
 #include <QPainter>
 
-#include "canvasscene.h"
-#include "elementitem.h"
+#include "canvashost.h"
 #include "theme.h"
 
 PadItem::PadItem(const PadView& view, QGraphicsItem* parent) : QGraphicsObject(parent), view_(view) {
@@ -59,7 +58,7 @@ void PadItem::mousePressEvent(QGraphicsSceneMouseEvent* event) {
 
 void PadItem::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
     if (event->buttons() & Qt::LeftButton) {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) {
+        if (auto* canvas = hostOf<PadHost>(this)) {
             canvas->padDragMoved(view_, event->scenePos());
         }
     }
@@ -67,28 +66,9 @@ void PadItem::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
 }
 
 void PadItem::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
-    auto* canvas = qobject_cast<CanvasScene*>(scene());
+    auto* canvas = hostOf<PadHost>(this);
     if (!canvas) return;
     canvas->padDragEnded();
-    if (contains(event->pos())) {
-        canvas->padClicked(view_, event->button(), event->screenPos());
-        return;
-    }
-    if (event->button() == Qt::LeftButton) {
-        for (QGraphicsItem* item : canvas->items(event->scenePos())) {
-            if (auto* target = dynamic_cast<PadItem*>(item)) {
-                if (target != this) {
-                    canvas->padDroppedOnPad(view_, target->view());
-                    return;
-                }
-            }
-        }
-        // Dropped onto a box: the link goes to the box's first free pad of the other side.
-        for (QGraphicsItem* item : canvas->items(event->scenePos())) {
-            if (auto* box = dynamic_cast<ElementItem*>(item)) {
-                canvas->padDroppedOnBox(view_, box->view());
-                return;
-            }
-        }
-    }
+    if (contains(event->pos())) canvas->padClicked(view_, event->button(), event->screenPos());
+    else if (event->button() == Qt::LeftButton) canvas->padDropped(view_, event->scenePos());
 }

@@ -13,6 +13,7 @@
 #include <QSet>
 #include <QStringList>
 
+#include "canvashost.h"
 #include "graph.h"
 #include "runtime.h"
 
@@ -26,54 +27,56 @@ class TemplateFrameItem;
 struct PadView;
 struct ElementView;
 
-class CanvasScene : public QGraphicsScene {
+class CanvasScene : public QGraphicsScene, public PadHost, public LinkHost, public DragHost, public BoxHost, public FrameHost {
     Q_OBJECT
 public:
     explicit CanvasScene(Controller* controller, QObject* parent = nullptr);
 
     const gps::Pipeline& pipeline() const;
     Controller* controller() const { return controller_; }
-    ElementItem* element(const QString& name) const { return elements_.value(name); }
+    ElementItem* element(const QString& name) const override { return elements_.value(name); }
     TemplateFrameItem* frame(const QString& instanceId) const { return frames_.value(instanceId); }
-    QList<TemplateFrameItem*> frames() const { return frames_.values(); }
+    QList<TemplateFrameItem*> frames() const override { return frames_.values(); }
+    std::optional<CanvasLayout::Frame> frameLayout(const QString& instanceId) const override;
     QList<FrameGhost*> ghosts() const;  // frames on their way out
     PadItem* pad(const gps::PadRef& ref) const;
     PadItem* pad(const QString& element, const QString& identity, bool isSrc) const;
     const QList<LinkItem*>& links() const { return links_; }
-    QStringList selectedElementNames() const;
+    QStringList selectedElementNames() const override;
     void setSelectedElements(const QStringList& names);
 
     // Locked during playback, opening and cancellation. Preview permits editing; pan and zoom remain available.
     void setLocked(bool locked);
-    bool locked() const { return locked_; }
+    bool locked() const override { return locked_; }
     // Dimmed after a cancelled validation: the pad information on screen is from before the last edit.
     void setStale(bool stale);
 
-    // Called by the items.
-    void padClicked(const PadView& pad, Qt::MouseButton button, const QPoint& screenPos);
-    void padDragMoved(const PadView& from, const QPointF& scenePos);
-    void padDragEnded();
+    // The hosts the items talk to (canvashost.h).
+    void padClicked(const PadView& pad, Qt::MouseButton button, const QPoint& screenPos) override;
+    void padDragMoved(const PadView& from, const QPointF& scenePos) override;
+    void padDragEnded() override;
+    void padDropped(const PadView& from, const QPointF& scenePos) override;  // on a pad, else on a box, else nothing
     void padDroppedOnPad(const PadView& from, const PadView& to);
-    void padDroppedOnBox(const PadView& from, const ElementView& box);
-    void elementContext(const QString& element, const QPoint& screenPos);
-    void elementDoubleClicked(const QString& element);
-    void elementDragged(const QString& element, const QPointF& pos);
-    void linkClicked(const QString& srcElement, const QString& srcIdentity);
-    void linkContext(const QString& srcElement, const QString& srcIdentity, const QPoint& screenPos);
-    void frameContext(const QString& instanceId, const QPoint& screenPos);
-    void frameActivated(const QString& instanceId);
-    void frameMinimized(const QString& instanceId);
-    void frameExpanded(const QString& instanceId);
-    void peekTemplate(const QString& instanceId);  // a quick look inside a collapsed template, near the pointer
-    void updateLinks();
+    void padDroppedOnBox(const PadView& from, const ElementView& box);  // the box's first free pad of the other side
+    void elementContext(const QString& element, const QPoint& screenPos) override;
+    void elementDoubleClicked(const QString& element) override;
+    void elementDragged(const QString& element, const QPointF& pos) override;
+    void linkClicked(const QString& srcElement, const QString& srcIdentity) override;
+    void linkContext(const QString& srcElement, const QString& srcIdentity, const QPoint& screenPos) override;
+    void frameContext(const QString& instanceId, const QPoint& screenPos) override;
+    void frameActivated(const QString& instanceId) override;
+    void frameMinimized(const QString& instanceId) override;
+    void frameExpanded(const QString& instanceId) override;
+    void peekTemplate(const QString& instanceId) override;  // a quick look inside a collapsed template, near the pointer
+    void updateLinks() override;
     // With View > Move connected elements together, a drag moves the element's connected component. With Auto alignment
     // on, its neighbours follow in a chain: each box keeps to the boxes it is linked to, where the last alignment put it
     // beside them, so the first neighbour moves first and the next one after it. Released, the boxes find their place
     // themselves and only then are the positions saved: nothing is predicted, nothing jumps.
-    void beginItemDrag(const QString& name);
-    void followItemDrag(ElementItem* item);
-    void finishItemDrag();
-    bool liveSpringMoving() const { return liveSpringMoving_; }
+    void beginItemDrag(const QString& name) override;
+    void followItemDrag(ElementItem* item) override;
+    void finishItemDrag() override;
+    bool liveSpringMoving() const override { return liveSpringMoving_; }
     bool liveAlignActive() const { return !liveAnchor_.isNull(); }
     bool liveAlignRunning() const { return liveAlignTimer_.isActive(); }
     void beginConnectedMove(const QString& name);

@@ -276,6 +276,17 @@ void CanvasScene::padDragEnded() {
     }
 }
 
+void CanvasScene::padDropped(const PadView& from, const QPointF& scenePos) {
+    const QList<QGraphicsItem*> under = items(scenePos);
+    for (QGraphicsItem* item : under) {
+        auto* target = dynamic_cast<PadItem*>(item);
+        if (target && !(target->view().ref == from.ref)) return padDroppedOnPad(from, target->view());
+    }
+    for (QGraphicsItem* item : under) {
+        if (auto* box = dynamic_cast<ElementItem*>(item)) return padDroppedOnBox(from, box->view());
+    }
+}
+
 void CanvasScene::padDroppedOnPad(const PadView& from, const PadView& to) {
     padDragEnded();
     if (!locked_) link(from.ref, to.ref);
@@ -369,6 +380,9 @@ void CanvasScene::linkContext(const QString& srcElement, const QString& srcIdent
 }
 void CanvasScene::frameContext(const QString& instanceId, const QPoint& screenPos) {
     if (!locked_) emit templateMenuRequested(instanceId, screenPos);
+}
+std::optional<CanvasLayout::Frame> CanvasScene::frameLayout(const QString& instanceId) const {
+    return controller_->canvasLayout().frame(instanceId);
 }
 void CanvasScene::frameActivated(const QString& instanceId) {
     if (!locked_) emit templateActivated(instanceId);

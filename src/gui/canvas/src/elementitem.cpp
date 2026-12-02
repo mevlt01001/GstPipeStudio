@@ -6,7 +6,7 @@
 #include <QGraphicsSceneMouseEvent>
 #include <QPainter>
 
-#include "canvasscene.h"
+#include "canvashost.h"
 #include "paditem.h"
 #include "templatepeek.h"
 #include "theme.h"
@@ -48,7 +48,7 @@ ElementItem::ElementItem(const ElementView& view) : view_(view) {
     peek_.setSingleShot(true);
     peek_.setInterval(TemplatePeek::kHoverMs);
     connect(&peek_, &QTimer::timeout, this, [this] {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) canvas->peekTemplate(view_.groupId);
+        if (auto* canvas = hostOf<BoxHost>(this)) canvas->peekTemplate(view_.groupId);
     });
     // A collapsed template has its peek instead.
     if (!view.isTemplate) setToolTip(view.note.isEmpty() ? view.factory : view.factory + "\n\n" + view.note);
@@ -205,7 +205,7 @@ void ElementItem::paint(QPainter* p, const QStyleOptionGraphicsItem*, QWidget*) 
 
 QVariant ElementItem::itemChange(GraphicsItemChange change, const QVariant& value) {
     if (change == ItemPositionHasChanged) {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) {
+        if (auto* canvas = hostOf<DragHost>(this)) {
             canvas->followItemDrag(this);
             if (!canvas->liveSpringMoving()) canvas->updateLinks();
         }
@@ -232,7 +232,7 @@ void ElementItem::mousePressEvent(QGraphicsSceneMouseEvent* event) {
     peek_.stop();
     TemplatePeek::hide();
     if (view_.isTemplate && event->button() == Qt::LeftButton && expandButton().contains(event->pos())) {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) canvas->frameExpanded(view_.groupId);
+        if (auto* canvas = hostOf<BoxHost>(this)) canvas->frameExpanded(view_.groupId);
         event->accept();
         return;
     }
@@ -248,25 +248,25 @@ void ElementItem::mousePressEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsItem::mousePressEvent(event);
     if (event->button() == Qt::LeftButton) {
         setCursor(Qt::ClosedHandCursor); setZValue(2);
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) canvas->beginItemDrag(view_.name);
+        if (auto* canvas = hostOf<DragHost>(this)) canvas->beginItemDrag(view_.name);
     }
     event->accept();  // a press must reach the release below
 }
 
 void ElementItem::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
     if (event->button() == Qt::RightButton) {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) canvas->elementContext(view_.name, event->screenPos());
+        if (auto* canvas = hostOf<BoxHost>(this)) canvas->elementContext(view_.name, event->screenPos());
         event->accept();
         return;
     }
     QGraphicsItem::mouseReleaseEvent(event);
     unsetCursor(); setZValue(1);
     if (pos() != pressPos_) {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) canvas->elementDragged(view_.name, pos());
+        if (auto* canvas = hostOf<DragHost>(this)) canvas->elementDragged(view_.name, pos());
     } else {
-        if (auto* canvas = qobject_cast<CanvasScene*>(scene())) canvas->finishItemDrag();
+        if (auto* canvas = hostOf<DragHost>(this)) canvas->finishItemDrag();
         if (event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier) {
-            if (auto* canvas = qobject_cast<CanvasScene*>(scene())) {
+            if (auto* canvas = hostOf<BoxHost>(this)) {
                 // A click opens the Properties tab: a template's parameters, an element's properties.
                 if (view_.isTemplate) canvas->frameActivated(view_.groupId);
                 else if (canvas->selectedElementNames().size() <= 1) canvas->elementDoubleClicked(view_.name);
@@ -276,7 +276,7 @@ void ElementItem::mouseReleaseEvent(QGraphicsSceneMouseEvent* event) {
 }
 
 void ElementItem::mouseDoubleClickEvent(QGraphicsSceneMouseEvent*) {
-    auto* canvas = qobject_cast<CanvasScene*>(scene());
+    auto* canvas = hostOf<BoxHost>(this);
     if (!canvas) return;
     if (view_.isTemplate) canvas->frameActivated(view_.groupId);
     else canvas->elementDoubleClicked(view_.name);

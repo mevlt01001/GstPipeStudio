@@ -12,7 +12,7 @@
 
 #include "elementview.h"
 
-class CanvasScene;
+class FrameHost;
 class PadItem;
 
 // A frame that just went away. Closed, its border shrinks into the box the template became and fades; gone (deleted,
@@ -38,7 +38,7 @@ public:
     static constexpr int kCollapseAfterMs = 30000;
     static constexpr double kPadding = 24, kTitle = 40;
 
-    TemplateFrameItem(const FrameView& view, CanvasScene* canvas);
+    TemplateFrameItem(const FrameView& view, FrameHost* canvas);
 
     const FrameView& view() const { return view_; }
     const QList<PadItem*>& pads() const { return pads_; }
@@ -68,7 +68,7 @@ private:
     void collapseIfIdle();
 
     FrameView view_;
-    CanvasScene* canvas_;
+    FrameHost* canvas_;
     QList<PadItem*> pads_;
     QHash<PadItem*, PadItem*> inner_;
     QRectF rect_;
