@@ -10,11 +10,9 @@
 #include <QObject>
 #include <QTimer>
 
-class Document;
+#include "diskchange.h"
 
-// Why a tab's file changed: another program wrote it, or the template library wrote a newer revision of the template
-// the tab edits (another tab saved it).
-enum class DiskChange { External, Library };
+class Document;
 
 class DocumentRegistry : public QObject {
     Q_OBJECT

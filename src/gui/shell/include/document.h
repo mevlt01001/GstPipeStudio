@@ -7,7 +7,7 @@
 #include <QStringList>
 #include <optional>
 
-#include "documentregistry.h"
+#include "diskchange.h"
 
 class CanvasScene;
 class CanvasView;

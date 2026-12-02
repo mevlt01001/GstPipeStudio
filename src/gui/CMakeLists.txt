@@ -29,6 +29,7 @@ add_library(gps_gui STATIC
     shell/include/contextmenus.h shell/src/contextmenus.cpp
     shell/include/prompt.h shell/src/prompt.cpp
     shell/include/saveflow.h shell/src/saveflow.cpp
+    shell/include/diskchange.h
     shell/include/documentregistry.h shell/src/documentregistry.cpp
     shell/include/pluginstudio.h shell/src/pluginstudio.cpp
     widgets/include/pluginwizarddialog.h widgets/src/pluginwizarddialog.cpp
