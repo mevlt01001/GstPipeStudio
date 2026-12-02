@@ -1,5 +1,4 @@
 # Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.
-component: src/app/persistence:savetarget <-> src/app/plugins:componentprovider <-> src/app/plugins:pluginlibrary <-> src/app/plugins:templatelibrary <-> src/app/services:appservices
 module: src/app/compiler <-> src/app/controller <-> src/app/mcp <-> src/app/mcp/tools <-> src/app/persistence <-> src/app/plugins <-> src/app/services
 module: src/engine/gstwrapper <-> src/engine/inspector
 module: src/gui/canvas <-> src/gui/explorer <-> src/gui/pages <-> src/gui/shell <-> src/gui/widgets

@@ -5,23 +5,12 @@
 #include <QFileInfo>
 
 #include "apppaths.h"
-#include "appservices.h"
 #include "contract.h"
 #include "projectfile.h"
 #include "settings.h"
-#include "templatelibrary.h"
 #include "versionhistory.h"
 
 QStringList SaveTarget::templateFolders() const { return {AppPaths::templates()}; }
-
-std::unique_ptr<SaveTarget> SaveTarget::fromKey(const QString& entry, AppServices& services) {
-    const QString kind = kindOf(entry), value = valueOf(entry);
-    if (kind == UntitledTarget::kKind && value.toInt() > 0) return std::make_unique<UntitledTarget>(value.toInt());
-    if (kind == ProjectConfTarget::kKind && !value.isEmpty()) return std::make_unique<ProjectConfTarget>(value);
-    if (auto* provider = services.provider(kind); provider && !value.isEmpty())
-        return provider->documentTarget(value, ComponentProvider::DocumentAccess::Restore);
-    return nullptr;
-}
 
 int UntitledTarget::lowestFree(const QList<const SaveTarget*>& open) {
     QList<int> taken;
@@ -64,14 +53,4 @@ SaveResult ProjectConfTarget::write(const gps::Graph& plan) {
         return SaveResult::partial(path_, "Saved " + path_ + ". Unable to update project metadata: " + metadataError);
     Settings::addRecent(path_);
     return SaveResult::written(path_);
-}
-
-QString LibraryTemplateTarget::sessionKey() const { return key(library_.kind(), name_); }
-
-QString LibraryTemplateTarget::path() const { return library_.file(name_); }
-
-SaveResult LibraryTemplateTarget::write(const gps::Graph& plan) {
-    gps::Graph next = plan;
-    next.revision = library_.nextRevision(name_, plan.revision);
-    return library_.save(name_, next);
 }

@@ -222,3 +222,13 @@ QString TemplateLibrary::importFrom(const QString& file, QString* error) {
     if (!r.ok && error) *error = r.error;
     return r.ok ? name : QString();
 }
+
+QString LibraryTemplateTarget::sessionKey() const { return key(library_.kind(), name_); }
+
+QString LibraryTemplateTarget::path() const { return library_.file(name_); }
+
+SaveResult LibraryTemplateTarget::write(const gps::Graph& plan) {
+    gps::Graph next = plan;
+    next.revision = library_.nextRevision(name_, plan.revision);
+    return library_.save(name_, next);
+}

@@ -11,6 +11,7 @@
 #include "componentprovider.h"
 #include "graph.h"
 #include "saveresult.h"
+#include "savetarget.h"
 
 class FactoryCatalog;
 
@@ -64,4 +65,22 @@ private:
 
     FactoryCatalog& catalog_;
     std::vector<gps::Graph> plans_;
+};
+
+// A template of the library, edited as a canvas: Save writes its next revision.
+class LibraryTemplateTarget final : public SaveTarget {
+public:
+    LibraryTemplateTarget(const QString& name, TemplateLibrary& library) : name_(name), library_(library) {}
+
+    QString title() const override { return "Template: " + name_; }
+    QString path() const override;
+    QString sessionKey() const override;
+    QString libraryTemplate() const override { return name_; }
+    QString runBlockedReason() const override { return "A template runs inside a pipeline: add it to one with Add template"; }
+    QString saveAsBlockedReason() const override { return "A template is saved to the library: use Save as template"; }
+    SaveResult write(const gps::Graph& plan) override;
+
+private:
+    QString name_;
+    TemplateLibrary& library_;
 };

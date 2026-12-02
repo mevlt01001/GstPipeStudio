@@ -34,6 +34,8 @@ public:
     // Everything that can be placed besides a single element, one section each in the picker and the Explorer.
     QList<ComponentProvider*> providers() { return {&library_, &plugins_}; }
     ComponentProvider* provider(const QString& kind) { return providerOf(providers(), kind); }
+    // The target a session key ("<kind>:<value>") names, a provider's too; null when the kind is unknown.
+    std::unique_ptr<SaveTarget> targetFor(const QString& sessionKey);
     ViewPreferences& view() { return view_; }
     BackupService& backups() { return backups_; }
     DiagnosticLog& diagnosticLog() { return diagnosticLog_; }
