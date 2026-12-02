@@ -1,0 +1,7 @@
+add_subdirectory(mcp_tool_helpers)
+add_subdirectory(catalog_tools)
+add_subdirectory(pipeline_tools)
+add_subdirectory(plugin_tools)
+add_subdirectory(export_tools)
+add_subdirectory(builtin_tools)
+gps_node(gps_app_mcp_tools gps_app_mcp_tools_mcp_tool_helpers gps_app_mcp_tools_catalog_tools gps_app_mcp_tools_pipeline_tools gps_app_mcp_tools_plugin_tools gps_app_mcp_tools_export_tools gps_app_mcp_tools_builtin_tools)

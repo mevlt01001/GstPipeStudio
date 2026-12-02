@@ -1,0 +1,1 @@
+gps_component(gps_app_document_runsession QT DEPS gps_app_helpers_helperclient gps_pipeline_formats_conf gps_pipeline_formats_wire gps_pipeline_graph_graph Qt6::Gui Qt6::Network)

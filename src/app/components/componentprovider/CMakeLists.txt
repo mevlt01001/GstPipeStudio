@@ -1,0 +1,1 @@
+gps_component(gps_app_components_componentprovider QT DEPS gps_app_files_savetarget gps_pipeline_document_nodes gps_pipeline_graph_graph Qt6::Gui Qt6::Network)

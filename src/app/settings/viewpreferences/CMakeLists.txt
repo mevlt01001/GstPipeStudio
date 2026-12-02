@@ -1,0 +1,1 @@
+gps_component(gps_app_settings_viewpreferences QT DEPS gps_app_layout_layoutgraph gps_app_settings_settings Qt6::Gui Qt6::Network)

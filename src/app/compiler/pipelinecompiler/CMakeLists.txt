@@ -1,0 +1,2 @@
+gps_component(gps_app_compiler_pipelinecompiler QT DEPS gps_app_contracts gps_app_components_pluginlibrary gps_pipeline_formats_conf gps_pipeline_graph_graph Qt6::Gui Qt6::Network)
+target_compile_definitions(gps_app_compiler_pipelinecompiler PRIVATE GPS_RUNTIME_SDK_DIR="${GPS_ROOT}/sdk/runtime")

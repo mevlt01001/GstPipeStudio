@@ -1,0 +1,1 @@
+gps_component(gps_app_mcp_tools_mcp_tool_helpers QT DEPS gps_app_model_contract gps_pipeline_formats_wire gps_pipeline_graph_graph Qt6::Gui Qt6::Network)

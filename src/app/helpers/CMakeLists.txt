@@ -1,0 +1,8 @@
+add_subdirectory(helperclient)
+add_subdirectory(startupcheck)
+add_subdirectory(factorycatalog)
+add_subdirectory(environmentservice)
+add_subdirectory(documenttiming)
+add_subdirectory(slowwatch)
+add_subdirectory(executionbackend)
+gps_node(gps_app_helpers gps_app_helpers_helperclient gps_app_helpers_startupcheck gps_app_helpers_factorycatalog gps_app_helpers_environmentservice gps_app_helpers_documenttiming gps_app_helpers_slowwatch gps_app_helpers_executionbackend)

@@ -1,0 +1,1 @@
+gps_component(gps_app_helpers_environmentservice QT DEPS gps_app_helpers_factorycatalog gps_app_helpers_startupcheck Qt6::Gui Qt6::Network)

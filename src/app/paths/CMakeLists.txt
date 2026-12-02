@@ -1,0 +1,3 @@
+add_subdirectory(apppaths)
+add_subdirectory(pluginpaths)
+gps_node(gps_app_paths gps_app_paths_apppaths gps_app_paths_pluginpaths)

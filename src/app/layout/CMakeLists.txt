@@ -1,0 +1,5 @@
+add_subdirectory(layoutgraph)
+add_subdirectory(elkengine)
+add_subdirectory(layoutrunner)
+add_subdirectory(boxplacement)
+gps_node(gps_app_layout gps_app_layout_layoutgraph gps_app_layout_elkengine gps_app_layout_layoutrunner gps_app_layout_boxplacement)

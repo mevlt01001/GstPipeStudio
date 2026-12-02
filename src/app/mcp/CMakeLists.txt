@@ -1,0 +1,5 @@
+add_subdirectory(tools)
+add_subdirectory(mcpservercore)
+add_subdirectory(mcpbridge)
+add_subdirectory(mcpclientinstaller)
+gps_node(gps_app_mcp gps_app_mcp_tools gps_app_mcp_mcpservercore gps_app_mcp_mcpbridge gps_app_mcp_mcpclientinstaller)

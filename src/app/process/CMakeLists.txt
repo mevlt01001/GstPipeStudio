@@ -1,0 +1,4 @@
+add_subdirectory(supportreport)
+add_subdirectory(mcpaudit)
+add_subdirectory(appservices)
+gps_node(gps_app_process gps_app_process_supportreport gps_app_process_mcpaudit gps_app_process_appservices)

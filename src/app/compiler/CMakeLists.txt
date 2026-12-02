@@ -1,0 +1,2 @@
+add_subdirectory(pipelinecompiler)
+gps_node(gps_app_compiler gps_app_compiler_pipelinecompiler)
