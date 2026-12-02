@@ -9,6 +9,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "modulename.h"
 #include "pipelinecompiler.h"
 #include "theme.h"
 
@@ -92,7 +93,7 @@ QString ExportDialog::outputDir() const { return dirEdit_->text().trimmed(); }
 void ExportDialog::refreshPreview() {
     const QString name = moduleName();
     const QString dir = outputDir();
-    const QString err = PipelineCompiler::validateModuleName(name);
+    const QString err = ModuleName::validate(name);
     const bool validDir = !dir.isEmpty();
     if (!err.isEmpty()) {
         error_->setText(err);

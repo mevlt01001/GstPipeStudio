@@ -9,6 +9,7 @@
 #include "mcpaudit.h"
 #include "mcpclientinstaller.h"
 #include "mcpservercore.h"
+#include "modulename.h"
 #include "pipelinecompiler.h"
 #include "pluginscaffolder.h"
 #include "pluginspec.h"
@@ -149,9 +150,9 @@ private slots:
     }
 
     void pipelineCompilerProducesDualPersonalitySharedLibrary() {
-        QVERIFY(!PipelineCompiler::validateModuleName("123bad").isEmpty());
-        QVERIFY(!PipelineCompiler::validateModuleName("BadUpper").isEmpty());
-        QVERIFY(PipelineCompiler::validateModuleName("test_export").isEmpty());
+        QVERIFY(!ModuleName::validate("123bad").isEmpty());
+        QVERIFY(!ModuleName::validate("BadUpper").isEmpty());
+        QVERIFY(ModuleName::validate("test_export").isEmpty());
 
 #ifndef GPS_HAS_RUNTIME_SDK
         QSKIP("GpsRuntimeSdk::Runtime not linked in this build");

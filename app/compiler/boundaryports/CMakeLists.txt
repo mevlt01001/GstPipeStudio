@@ -1,0 +1,1 @@
+gps_component(gps_app_compiler_boundaryports DEPS gps_pipeline_graph_graph Qt6::Core)

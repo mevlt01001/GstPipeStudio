@@ -15,8 +15,6 @@ public:
     using OutputFn = std::function<void(const QString&)>;
     using DoneFn = std::function<void(PipelineExportResult)>;
 
-    static QString validateModuleName(const QString& name);
-    static QString sanitizeModuleName(const QString& name);
 
     static PipelineExportResult compile(const gps::Graph& graph, const PipelineExportOptions& opts,
                                         const PluginLibrary* plugins = nullptr);

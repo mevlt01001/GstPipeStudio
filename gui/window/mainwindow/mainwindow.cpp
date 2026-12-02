@@ -42,6 +42,7 @@
 #include "canvasview.h"
 #include "contextmenus.h"
 #include "controller.h"
+#include "modulename.h"
 #include "pipelinecompiler.h"
 #include "document.h"
 #include "documentbackup.h"
@@ -884,7 +885,7 @@ void MainWindow::importLaunch() {
 
 void MainWindow::exportSharedLibrary() {
     if (controller()->plan().empty() || controller()->busy()) return;
-    const QString defaultName = PipelineCompiler::sanitizeModuleName(front()->title());
+    const QString defaultName = ModuleName::sanitize(front()->title());
     ExportDialog dialog(defaultName, Settings::lastDir(), this);
     if (dialog.exec() != QDialog::Accepted) return;
     const QString outDir = dialog.outputDir();
