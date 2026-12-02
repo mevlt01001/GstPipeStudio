@@ -322,6 +322,12 @@ def check_member_homes(errors: list[str]) -> None:
         if p.suffix in (".h", ".hpp"):
             for m in CLASS_RE.finditer(strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))):
                 declared.setdefault(m.group(1), set()).add(component(p))
+    # A component is a header with its source: a source with no header of its name defines what another header
+    # declares (src/engine/session.cpp once defined update() and run() of builder.h). apps/ holds entry points.
+    headers = {component(p) for p in files if p.suffix in (".h", ".hpp")}
+    for p in files:
+        if p.suffix in (".cpp", ".c") and not p.relative_to(ROOT).parts[0] == "apps" and component(p) not in headers:
+            errors.append(f"{p.relative_to(ROOT)}: a source with no header of its own name")
     for p in files:
         if p.suffix not in (".cpp", ".c"):
             continue
