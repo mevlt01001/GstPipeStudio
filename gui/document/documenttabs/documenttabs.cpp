@@ -141,7 +141,7 @@ void DocumentTabs::refresh(Document* d) {
     bar_->setTabText(index, d->title());
     bar_->setTabToolTip(index, d->path().isEmpty() ? d->title() : d->path());
     if (auto* close = qobject_cast<TabCloseButton*>(bar_->tabButton(index, QTabBar::RightSide)))
-        close->setDirty(d->controller()->hasUnsavedWork());
+        close->setDirty(d->controller()->modified());
 }
 
 void DocumentTabs::saveSession() const {

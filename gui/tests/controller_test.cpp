@@ -803,11 +803,11 @@ private slots:
         QVERIFY(partial.error.contains(manifest));
         QVERIFY(QFileInfo::exists(conf));
         QCOMPARE(c->target().path(), conf);
-        QVERIFY(c->hasUnsavedWork());
+        QVERIFY(c->modified());
 
         QVERIFY(QDir().rmdir(manifest));
         QVERIFY(saved(c->save()));
-        QVERIFY(!c->hasUnsavedWork());
+        QVERIFY(!c->modified());
     }
 
     // Deleting every element of a saved file is a change to that file like any other: the tab is marked, Save writes
@@ -819,22 +819,22 @@ private slots:
         const QString src = addSource(*c, "videotestsrc");
         QVERIFY(!addAfter(*c, src, "src", "fakesink").isEmpty());
         QVERIFY(saved(c->save()));
-        QVERIFY(!c->hasUnsavedWork());
+        QVERIFY(!c->modified());
         QStringList all;
         for (const auto& e : c->plan().elements) all << fromStd(e.name);
         QVERIFY(c->deleteSelection(all));
         QVERIFY(c->plan().empty());
-        QVERIFY(c->hasUnsavedWork());
+        QVERIFY(c->modified());
         QVERIFY(c->undo());
-        QVERIFY(!c->hasUnsavedWork());  // back at the save point
+        QVERIFY(!c->modified());  // back at the save point
         QVERIFY(settle(*c));
 
         c->newPlan(std::make_unique<UntitledTarget>(1));
         QVERIFY(c->target().needsDestination() && c->plan().empty());
         const QString lone = addSource(*c, "videotestsrc");
-        QVERIFY(c->hasUnsavedWork());
+        QVERIFY(c->modified());
         QVERIFY(c->deleteElement(lone));
-        QVERIFY(!c->hasUnsavedWork());
+        QVERIFY(!c->modified());
     }
 
     // Modified means: not what the last save or load left. Undo back to the save point is not modified any more,
@@ -849,7 +849,7 @@ private slots:
         QVERIFY(!c->modified());
         QVERIFY(!c->canRevert());
         QVERIFY(!addAfter(*c, src, "src", "fakesink").isEmpty());
-        QVERIFY(c->hasUnsavedWork());
+        QVERIFY(c->modified());
         QVERIFY(c->undo());
         QVERIFY(!c->modified());
         QVERIFY(c->redo());

@@ -3,7 +3,9 @@
 
 #include <utility>
 
-EditSession::EditSession(gps::Pipeline& pipeline, QObject* parent) : QObject(parent), pipeline_(pipeline) {}
+// A new session matches what it starts from (an empty canvas, or a plan about to be marked saved on load).
+EditSession::EditSession(gps::Pipeline& pipeline, QObject* parent)
+    : QObject(parent), pipeline_(pipeline), saved_(content(pipeline.graph())), checkedState_(pipeline.editor().state()) {}
 
 bool EditSession::transact(const std::function<bool(gps::Graph&, Edit&)>& change) {
     if (blocked()) return false;
@@ -57,19 +59,39 @@ bool EditSession::commit(const Edit& edit, bool restoring) {
     return true;
 }
 
+std::string EditSession::content(const gps::Graph& plan) {
+    gps::Graph copy = plan;
+    copy.nextId = 0;
+    return copy.toConf();
+}
+
+// The editor's state changes with every change of content (positions are not content), so the comparison is made once
+// per state.
+bool EditSession::modified() const {
+    if (detached_) return true;
+    const std::uint64_t state = pipeline_.editor().state();
+    if (state != checkedState_) {
+        differs_ = content(pipeline_.graph()) != saved_;
+        checkedState_ = state;
+    }
+    return differs_;
+}
+
 void EditSession::markSaved() {
-    savedState_ = pipeline_.editor().state();
-    asideState_ = kNeverSaved;
+    saved_ = content(pipeline_.graph());
+    checkedState_ = pipeline_.editor().state();
+    differs_ = false;
+    detached_ = restorable_ = false;
     emit synced();
 }
 
 void EditSession::markModified(bool keepAside) {
-    if (savedState_ != kNeverSaved || !keepAside) asideState_ = keepAside ? savedState_ : kNeverSaved;
-    savedState_ = kNeverSaved;
+    if (!detached_ || !keepAside) restorable_ = keepAside;
+    detached_ = true;
 }
 
 void EditSession::restoreSavePoint() {
-    if (savedState_ == kNeverSaved) savedState_ = std::exchange(asideState_, kNeverSaved);
+    if (detached_ && restorable_) detached_ = restorable_ = false;
 }
 
 void EditSession::note(const QString& action, const QString& linking) {

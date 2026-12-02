@@ -36,7 +36,7 @@ void DocumentBackup::discard() {
 
 // The first edit starts the timer, so a continuous burst still gets backed up at the configured interval.
 void DocumentBackup::follow() {
-    if (controller_.hasUnsavedWork()) {
+    if (controller_.modified()) {
         active_ = true;
         if (!due_.isActive()) due_.start();
     } else if (active_) {
@@ -45,7 +45,7 @@ void DocumentBackup::follow() {
 }
 
 void DocumentBackup::write() {
-    if (!controller_.hasUnsavedWork()) return;
+    if (!controller_.modified()) return;
     const SaveTarget& target = controller_.target();
     backups_.write({id_, target.sessionKey(), target.title(), base_}, QByteArray::fromStdString(controller_.plan().toConf()));
 }

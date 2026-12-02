@@ -1,7 +1,8 @@
 // editsession.h – the one way a document changes. An edit is one transaction on a draft of the plan, or one gps action;
 // either way it is one undo step, noted for the support report, and refused while editing is blocked (a run, a file
-// opening, a cancel: the one guard). It also keeps the save point: the editor's state at the last save or load, so a
-// document is modified exactly while its state differs from it, and undoing back to it clears the mark.
+// opening, a cancel: the one guard). It also keeps the save point: the plan's content at the last save or load. A
+// document is modified exactly while its content differs from it, however it got there: undoing back, or deleting what
+// was added, clears the mark; emptying a saved file sets it.
 #pragma once
 
 #include <QObject>
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <string>
 
 #include "pipeline.h"
 
@@ -42,8 +44,8 @@ public:
     bool replace(const gps::Graph& plan);
 
     // ---- the save point
-    bool modified() const { return pipeline_.editor().state() != savedState_; }
-    void markSaved();     // it matches its file now: saved, opened, reloaded, or new
+    bool modified() const;  // its content is not what was last saved or loaded, or its file went away
+    void markSaved();       // it matches its file now: saved, opened, reloaded, or new
     // It no longer does, whatever the undo history says (its file was deleted, a backup came back). keepAside: the save
     // point is kept for restoreSavePoint (the deleted file may come back as it was).
     void markModified(bool keepAside = false);
@@ -65,10 +67,16 @@ private:
     bool commit(const Edit& edit, bool restoring);  // noted, the draft committed, committed() follows
     bool step(bool undo);
 
-    static constexpr std::uint64_t kNeverSaved = std::numeric_limits<std::uint64_t>::max();  // no state matches it
+    // What a plan holds, as its text form without the next-name counter: adding and deleting an element moves the
+    // counter but leaves the plan as it was.
+    static std::string content(const gps::Graph& plan);
+
     gps::Pipeline& pipeline_;
     std::function<QString()> blocker_;
-    std::uint64_t savedState_ = 0;
-    std::uint64_t asideState_ = kNeverSaved;  // the save point markModified kept aside
+    std::string saved_;           // the content at the last save or load
+    bool detached_ = false;       // markModified: modified whatever the content says
+    bool restorable_ = false;     // restoreSavePoint may lift detached_
+    mutable std::uint64_t checkedState_ = std::numeric_limits<std::uint64_t>::max();  // the editor state compared last
+    mutable bool differs_ = false;                                                     // and what it gave
     QString action_, linking_;
 };

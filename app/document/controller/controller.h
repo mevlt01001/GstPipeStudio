@@ -67,13 +67,10 @@ public:
     // The target, or while a file opens in it the one that file binds it to: the tab already is that file's.
     const SaveTarget& intendedTarget() const { return opening_ && pending_ ? *pending_ : *target_; }
     void setTarget(std::unique_ptr<SaveTarget> target);  // binds the document to another target; the content stays
-    bool modified() const { return edits_.modified(); }  // changed since its last save or load
+    // Its content is not what it last saved or loaded: the tab's dot, the title's *, Save before closing, the backup.
+    bool modified() const { return edits_.modified(); }
     void markModified();  // it no longer matches its target's file (the file was deleted), whatever the undo history says
     void restoreSavePoint();  // the file is back as it was read: only the edits made since make it modified
-    // What the window asks about (the tab's dot, the title's *, Save before closing, the backup): any change since the
-    // last save or load. Only an untitled canvas that is empty again holds nothing to keep; a file's canvas emptied is
-    // a change to its file like any other.
-    bool hasUnsavedWork() const { return modified() && (!plan().empty() || !target().needsDestination()); }
     void setUpdateTimeoutMs(int ms) { validation_.setTimeoutMs(ms); }
 
     // ---- slow validation and cancel (UI_RULES 3.1 and 3.2)

@@ -293,7 +293,7 @@ void MainWindow::buildCommands() {
          }},
         {C::SaveAll, "actionSaveAll", "Save a&ll", {QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_S)}, [this] { saveFlow_->saveAll(documents()); }, [this] {
              const QList<Document*> all = documents();
-             return std::any_of(all.cbegin(), all.cend(), [](const Document* d) { return d->controller()->hasUnsavedWork(); }) ? QString() : "Nothing is unsaved";
+             return std::any_of(all.cbegin(), all.cend(), [](const Document* d) { return d->controller()->modified(); }) ? QString() : "Nothing is unsaved";
          }},
         {C::Revert, "actionRevert", "Re&vert file", {}, [this] { controller()->revert(); }, [this] { return controller()->canRevert() ? QString() : "Nothing to revert"; }},
         {C::CloseTab, "actionCloseTab", "&Close tab", {QKeySequence(Qt::CTRL | Qt::Key_W), QKeySequence(Qt::CTRL | Qt::Key_F4)}, [this] { closeDocument(front()); }},
@@ -627,7 +627,7 @@ void MainWindow::refreshState() {
     commands_->refresh();
     showExplorer();
     showStatus();
-    setWindowTitle(BuildInfo::title() + " " + BuildInfo::version() + " – " + front()->title() + (controller()->hasUnsavedWork() ? " *" : ""));
+    setWindowTitle(BuildInfo::title() + " " + BuildInfo::version() + " – " + front()->title() + (controller()->modified() ? " *" : ""));
 }
 
 // The front tab, its project and every tab's state; the Explorer's title counts the unsaved ones.
@@ -636,7 +636,7 @@ void MainWindow::showExplorer() {
     editor.front = controller()->target().sessionKey();
     editor.projectConf = controller()->target().projectConf();
     for (const Document* d : documents()) {
-        const bool unsaved = d->controller()->hasUnsavedWork();
+        const bool unsaved = d->controller()->modified();
         const QString key = d->controller()->target().sessionKey();
         editor.open[key] = d->fileDeleted() ? ExplorerEntry::State::Deleted
                                               : unsaved          ? ExplorerEntry::State::Unsaved
@@ -724,7 +724,7 @@ void MainWindow::onChangedOnDisk(Document* d, DiskChange why) {
     if (!registry_->changedSinceRead(d)) return;  // saved or reloaded meanwhile, or back as it was
     if (d->controller()->busy()) {
         whenIdle(d, [this, d, why] { onChangedOnDisk(d, why); });
-    } else if (!d->controller()->hasUnsavedWork()) {
+    } else if (!d->controller()->modified()) {
         d->controller()->reload();
         notify({NoticeSeverity::Info, "Reloaded from disk", wordsFor(d, why).reloaded, false});
     } else if (d == front()) {

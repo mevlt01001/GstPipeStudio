@@ -153,7 +153,7 @@ bool FileOperations::renameFile(const ExplorerEntry& entry, const QString& name)
 bool FileOperations::remove(const ExplorerEntry& entry) {
     QStringList unsaved;
     for (const Document* d : tabsOf(entry)) {
-        if (d->controller()->hasUnsavedWork()) unsaved << d->title();
+        if (d->controller()->modified()) unsaved << d->title();
     }
     ComponentProvider* provider = entry.kind == Kind::Component ? services_.provider(entry.origin) : nullptr;
     QStringList notes;

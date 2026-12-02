@@ -45,7 +45,7 @@ bool SaveFlow::saveAs(Document* d, const QString& path) {
 bool SaveFlow::saveAll(const QList<Document*>& documents) {
     QStringList skipped;
     for (Document* d : documents) {
-        if (!d->controller()->hasUnsavedWork()) continue;
+        if (!d->controller()->modified()) continue;
         if (const QString why = d->controller()->saveBlockedReason(); !why.isEmpty()) {
             skipped << d->title() + " (" + why.toLower() + ")";
         } else if (!save(d)) {
@@ -59,7 +59,7 @@ bool SaveFlow::saveAll(const QList<Document*>& documents) {
 bool SaveFlow::confirmClose(const QList<Document*>& documents) {
     QList<Document*> unsaved;
     for (Document* d : documents) {
-        if (d->controller()->hasUnsavedWork()) unsaved << d;
+        if (d->controller()->modified()) unsaved << d;
     }
     if (unsaved.isEmpty()) return true;
     if (unsaved.size() == 1) workspace_.documentTabs()->activate(unsaved.first());

@@ -793,7 +793,7 @@ private slots:
             QVERIFY(settle(*file) && settle(*untitled));
             QCOMPARE(file->plan().elements.size(), size_t(2));
             QCOMPARE(untitled->plan().elements.size(), size_t(1));
-            QVERIFY(file->hasUnsavedWork() && untitled->hasUnsavedWork());
+            QVERIFY(file->modified() && untitled->modified());
             QCOMPARE(file->target().path(), a);
         };
         {
