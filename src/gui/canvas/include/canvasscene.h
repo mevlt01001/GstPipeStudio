@@ -66,8 +66,10 @@ public:
     void frameExpanded(const QString& instanceId);
     void peekTemplate(const QString& instanceId);  // a quick look inside a collapsed template, near the pointer
     void updateLinks();
-    // With View > Move connected elements together, a drag moves the element's connected component;
-    // with Auto alignment on, non-dragged boxes smoothly follow in equilibrium around the dragged anchor.
+    // With View > Move connected elements together, a drag moves the element's connected component. With Auto alignment
+    // on, its neighbours follow in a chain: each box keeps to the boxes it is linked to, where the last alignment put it
+    // beside them, so the first neighbour moves first and the next one after it. Released, the boxes find their place
+    // themselves and only then are the positions saved: nothing is predicted, nothing jumps.
     void beginItemDrag(const QString& name);
     void followItemDrag(ElementItem* item);
     void finishItemDrag();
@@ -108,8 +110,17 @@ private:
     QTimer liveAlignTimer_;
     bool liveSpringMoving_ = false;
     QPointer<ElementItem> liveAnchor_;
-    QHash<ElementItem*, QPointF> liveOffsets_;
+    QHash<ElementItem*, QPointF> liveOffsets_;  // where each following box rests, from the anchor
+    QHash<ElementItem*, QList<QPair<ElementItem*, QPointF>>> liveChain_;  // a box's linked boxes, with where it rests from each
+    QSet<ElementItem*> liveHeld_;  // the boxes under the pointer: the anchor and the selection moving with it
+    bool liveReleased_ = false;    // dropped: the chain settles, then the positions are saved
     void stepLiveAlign();
+    void saveReleasedDrag();       // a dropped chain still settling: put at rest and saved now
+    // Positions sent to be saved and not in the plan yet (the save is queued): a rebuild in between draws them, not the
+    // plan's old ones, so the boxes never flash back to where they were.
+    QHash<QString, QPointF> unsavedMoves_;
+    std::uint64_t unsavedAt_ = 0;  // the plan's revision when they were sent: once it changed, the plan is the truth
+    void saveMoves(const QList<QPair<QString, QPointF>>& positions);
 
     Controller* controller_;
     QHash<QString, ElementItem*> elements_;

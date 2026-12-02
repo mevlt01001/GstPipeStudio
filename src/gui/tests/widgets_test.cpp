@@ -3036,6 +3036,11 @@ private slots:
         QVERIFY(w.scene()->liveAlignActive());
         srcItem->setPos(oldSrc + delta);
         QVERIFY(w.scene()->liveAlignRunning());
+        // A chain: the first neighbour is pulled first, the second follows it.
+        auto left = [](ElementItem* item, QPointF to) { return QLineF(item->pos(), to).length(); };
+        QTRY_VERIFY_WITH_TIMEOUT(left(convertItem, oldConvert + delta) < QLineF(oldConvert, oldConvert + delta).length() - 1, 1000);
+        QVERIFY(w.scene()->liveAlignRunning());
+        QVERIFY(left(convertItem, oldConvert + delta) < left(sinkItem, oldSink + delta));
         QTRY_VERIFY_WITH_TIMEOUT(!w.scene()->liveAlignRunning(), 3000);
         QVERIFY(QLineF(convertItem->pos(), oldConvert + delta).length() < 1.0);
         QVERIFY(QLineF(sinkItem->pos(), oldSink + delta).length() < 1.0);
@@ -3051,6 +3056,32 @@ private slots:
         // Dropping reverts cleanly in a single undo step.
         QVERIFY(c->undo());
         QVERIFY(QLineF(QPointF(c->plan().find(toStd(sink))->x, c->plan().find(toStd(sink))->y), oldSink).length() < 1.0);
+        support::refreshed();
+        QTest::qWait(350);
+
+        // Dropped while the chain still moves: the boxes come to rest first and are saved there; on the way no box
+        // jumps back towards where it was (a rebuild in between draws them where they are going).
+        srcItem = w.scene()->element(src);
+        sinkItem = w.scene()->element(sink);
+        const QPointF start = sinkItem->pos(), end = start + delta;
+        w.scene()->beginItemDrag(src);
+        srcItem->setPos(srcItem->pos() + delta);
+        w.scene()->elementDragged(src, srcItem->pos());
+        QVERIFY(w.scene()->liveAlignRunning());  // still settling: not saved yet
+        QVERIFY(QLineF(QPointF(c->plan().find(toStd(sink))->x, c->plan().find(toStd(sink))->y), start).length() < 1.0);
+        w.scene()->scheduleRebuild();  // something else redraws the canvas meanwhile
+        double nearest = QLineF(start, end).length();
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 1500) {
+            QTest::qWait(5);
+            ElementItem* now = w.scene()->element(sink);
+            const double away = QLineF(now->pos(), end).length();
+            QVERIFY2(away <= nearest + 1.0, qPrintable(QString("a box jumped back: %1 px from its place after %2").arg(away).arg(nearest)));
+            nearest = std::min(nearest, away);
+        }
+        QVERIFY(QLineF(QPointF(c->plan().find(toStd(sink))->x, c->plan().find(toStd(sink))->y), end).length() < 1.0);
+        QVERIFY(QLineF(w.scene()->element(sink)->pos(), end).length() < 1.0);
         c->services().view().setAutoAlign(false);
     }
 
