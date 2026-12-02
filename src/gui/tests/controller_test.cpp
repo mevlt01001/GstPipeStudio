@@ -809,6 +809,33 @@ private slots:
         QVERIFY(!c->hasUnsavedWork());
     }
 
+    // Deleting every element of a saved file is a change to that file like any other: the tab is marked, Save writes
+    // the empty plan and asks before closing. An untitled canvas that is empty again holds nothing to keep.
+    void emptyingASavedFileIsUnsavedWork() {
+        QTemporaryDir dir;
+        const QString conf = dir.filePath("door/door.conf");
+        c->newPlan(std::make_unique<ProjectConfTarget>(conf));
+        const QString src = addSource(*c, "videotestsrc");
+        QVERIFY(!addAfter(*c, src, "src", "fakesink").isEmpty());
+        QVERIFY(saved(c->save()));
+        QVERIFY(!c->hasUnsavedWork());
+        QStringList all;
+        for (const auto& e : c->plan().elements) all << fromStd(e.name);
+        QVERIFY(c->deleteSelection(all));
+        QVERIFY(c->plan().empty());
+        QVERIFY(c->hasUnsavedWork());
+        QVERIFY(c->undo());
+        QVERIFY(!c->hasUnsavedWork());  // back at the save point
+        QVERIFY(settle(*c));
+
+        c->newPlan(std::make_unique<UntitledTarget>(1));
+        QVERIFY(c->target().needsDestination() && c->plan().empty());
+        const QString lone = addSource(*c, "videotestsrc");
+        QVERIFY(c->hasUnsavedWork());
+        QVERIFY(c->deleteElement(lone));
+        QVERIFY(!c->hasUnsavedWork());
+    }
+
     // Modified means: not what the last save or load left. Undo back to the save point is not modified any more,
     // and Revert reads the file again.
     void undoBackToTheSavePointIsNotModified() {
