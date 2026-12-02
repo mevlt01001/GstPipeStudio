@@ -42,8 +42,8 @@ add_library(gps_gui STATIC
     explorer/include/explorerlook.h explorer/src/explorerlook.cpp
     explorer/include/explorer.h explorer/src/explorer.cpp
     widgets/include/tabclosebutton.h widgets/src/tabclosebutton.cpp
-    shell/include/theme.h shell/src/theme.cpp
-    shell/include/icons.h shell/src/icons.cpp
+    style/include/theme.h style/src/theme.cpp
+    style/include/icons.h style/src/icons.cpp
     pages/include/capspage.h pages/src/capspage.cpp
     pages/include/pickerpage.h pages/src/pickerpage.cpp
     pages/include/propertypage.h pages/src/propertypage.cpp
@@ -55,7 +55,7 @@ add_library(gps_gui STATIC
     widgets/include/logpanel.h widgets/src/logpanel.cpp
     widgets/include/mcpclientbar.h widgets/src/mcpclientbar.cpp
     widgets/include/mcpinspectorpanel.h widgets/src/mcpinspectorpanel.cpp
-    widgets/include/wheelguard.h widgets/src/wheelguard.cpp
+    style/include/wheelguard.h style/src/wheelguard.cpp
     widgets/include/propertyeditor.h widgets/src/propertyeditor.cpp
     widgets/include/spinner.h widgets/src/spinner.cpp
     widgets/include/updatepanel.h widgets/src/updatepanel.cpp
@@ -68,6 +68,7 @@ add_library(gps_gui STATIC
     widgets/include/windowchrome.h widgets/src/windowchrome.cpp widgets/src/aboutdialog.cpp)
 target_include_directories(gps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/style/include
     ${CMAKE_CURRENT_SOURCE_DIR}/canvas/include
     ${CMAKE_CURRENT_SOURCE_DIR}/shell/include
     ${CMAKE_CURRENT_SOURCE_DIR}/explorer/include
