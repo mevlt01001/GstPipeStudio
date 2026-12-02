@@ -11,12 +11,14 @@ if(TARGET gps-update AND TARGET gps-inspect AND TARGET gps-run)
                  COMMAND ${GPS_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/sweep_selftest.py
                          $<TARGET_FILE_DIR:gps-update> ${CMAKE_BINARY_DIR}/sweep-selftest)
         set_tests_properties(sweep.selftest PROPERTIES LABELS sweep TIMEOUT 600)
+        gps_test_covers(sweep.selftest gps-update gps-inspect gps-run)
         if(GPS_SWEEP_ALL)
             add_test(NAME sweep.all
                      COMMAND ${GPS_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/sweep.py
                              --bin-dir $<TARGET_FILE_DIR:gps-update> --work-dir ${CMAKE_BINARY_DIR}/sweep-work
                              --report-dir ${CMAKE_BINARY_DIR}/report --jobs ${GPS_SWEEP_JOBS})
             set_tests_properties(sweep.all PROPERTIES LABELS "sweep;slow" TIMEOUT 3000)
+            gps_test_covers(sweep.all gps-update gps-inspect gps-run)
         endif()
     endif()
 endif()

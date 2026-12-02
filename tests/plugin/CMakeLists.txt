@@ -6,5 +6,6 @@ if(TARGET gstgpsconf)
                  COMMAND ${GPS_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/plugin_test.py
                          $<TARGET_FILE_DIR:gstgpsconf> ${GPS_FIXTURES}/make_fixtures.sh)
         set_tests_properties(plugin.gst PROPERTIES LABELS plugin TIMEOUT 300)
+        gps_test_covers(plugin.gst gstgpsconf)
     endif()
 endif()

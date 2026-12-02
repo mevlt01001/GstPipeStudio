@@ -20,6 +20,8 @@ endif()
 
 set(GPS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 enable_testing()
+list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_SOURCE_DIR}/cmake)
+include(GpsTesting)
 
 include(GNUInstallDirs)
 set(GPS_PRIVATE_DIR lib/gstpipestudio)

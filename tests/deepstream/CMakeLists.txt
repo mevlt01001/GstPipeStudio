@@ -9,8 +9,11 @@ if(TARGET gps-update AND TARGET gps-run AND TARGET gps-inspect AND TARGET gstgps
                              $<TARGET_FILE_DIR:gps-update> $<TARGET_FILE_DIR:gstgpsconf>
                              ${CMAKE_CURRENT_SOURCE_DIR}/plans ${CMAKE_BINARY_DIR}/deepstream-report ${group})
             set_tests_properties(deepstream.${group} PROPERTIES LABELS deepstream SKIP_RETURN_CODE 77 TIMEOUT 600)
+            if(group STREQUAL "infer")
+                set_tests_properties(deepstream.infer PROPERTIES LABELS "deepstream;slow" TIMEOUT 900)
+            endif()
+            gps_test_covers(deepstream.${group} gps-update gps-run gps-inspect gstgpsconf)
         endforeach()
-        set_tests_properties(deepstream.infer PROPERTIES LABELS "deepstream;slow" TIMEOUT 900)
     endif()
 endif()
 

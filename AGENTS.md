@@ -26,9 +26,16 @@ Dependencies flow strictly downward (cycles are forbidden and enforced by `scrip
 
 ## 3. Verification
 
-- Scoped fast check: `cd build-docker-deepstream && ctest -L <label> --output-on-failure`
+- After a change: only the tests it reaches (the changed targets and every target above that uses them):
+
+```sh
+docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && python3 scripts/affected_tests.py --run'
+```
+
 - Full verification (required before finishing any task):
 
 ```sh
-docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j && cd build-docker-deepstream && ctest --output-on-failure'
+docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && cd build-docker-deepstream && ctest --output-on-failure'
 ```
+
+Build with `-j4`: an unbounded `-j` runs out of memory on a 16 GB machine.
