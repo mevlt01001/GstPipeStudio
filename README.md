@@ -3,7 +3,7 @@
 
 
 <p align="center">
-  <img src="gstpipestudio/assets/logo/animation.gif" alt="GstPipeStudio" width="540">
+  <img src="apps/studio/assets/logo/animation.gif" alt="GstPipeStudio" width="540">
 </p>
 <p align="center"><b>Build, inspect and understand GStreamer pipelines visually.</b></p>
 <p align="center">
