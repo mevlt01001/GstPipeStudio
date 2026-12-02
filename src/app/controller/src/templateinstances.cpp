@@ -2,7 +2,6 @@
 #include "templateinstances.h"
 
 #include "capstext.h"
-#include "documentviews.h"
 #include "editsession.h"
 #include "factorycatalog.h"
 #include "names.h"
@@ -15,14 +14,16 @@
 using Edit = EditSession::Edit;
 
 TemplateInstances::TemplateInstances(EditSession& edits, const gps::Pipeline& pipeline, TemplateLibrary& library,
-                                     const FactoryCatalog& catalog, const DocumentViews& views, QObject* parent)
-    : QObject(parent), edits_(edits), pipeline_(pipeline), library_(library), catalog_(catalog), views_(views) {
+                                     const FactoryCatalog& catalog, QObject* parent)
+    : QObject(parent), edits_(edits), pipeline_(pipeline), library_(library), catalog_(catalog) {
     offerTimer_.setSingleShot(true);
     connect(&offerTimer_, &QTimer::timeout, this, &TemplateInstances::offerNow);
     // Any tab wrote the library: the newer versions of the copies here are offered.
     connect(&library_, &TemplateLibrary::changed, this, &TemplateInstances::offer);
     connect(&library_, &TemplateLibrary::renamed, this, &TemplateInstances::followRename);
 }
+
+Outline TemplateInstances::outline() const { return Outline(pipeline_.graph(), expanded_); }
 
 const gps::Graph& TemplateInstances::plan() const { return pipeline_.editor().view(); }
 
@@ -34,7 +35,7 @@ void TemplateInstances::setExpanded(const QString& id, bool expanded) {
 // ---- making a template
 
 QString TemplateInstances::begin(const QStringList& elements) {
-    const QStringList members = views_.outline().expand(elements);
+    const QStringList members = outline().expand(elements);
     if (members.isEmpty()) return QString();
     QString id;
     const bool made = edits_.transact([&](gps::Graph& g, Edit& edit) {
@@ -67,7 +68,7 @@ bool TemplateInstances::finish(const QString& id, const QString& name, const std
 bool TemplateInstances::detach(const QString& id) {
     if (id.isEmpty() || !plan().instance(toStd(id))) return false;
     return edits_.transact([&](gps::Graph& g, Edit& edit) {
-        edit.action = "Detached from template " + fromStd(views_.names().instance(toStd(id)));
+        edit.action = "Detached from template " + fromStd(gps::Names(pipeline_.graph()).instance(toStd(id)));
         gps::templates::detach(g, toStd(id));
         expanded_.remove(id);
         edit.presentation = true;
@@ -77,7 +78,7 @@ bool TemplateInstances::detach(const QString& id) {
 
 std::vector<gps::ExposedParam> TemplateInstances::parameterChoices(const QStringList& elements) const {
     std::vector<gps::ExposedParam> out;
-    const gps::Names names = views_.names();
+    const gps::Names names = gps::Names(pipeline_.graph());
     auto offer = [&](const std::string& element, const std::string& property) {
         gps::ExposedParam p{"", element, property};
         p.name = names.param(p);
@@ -110,7 +111,7 @@ std::vector<gps::ExposedParam> TemplateInstances::parameterChoices(const QString
 
 void TemplateInstances::keepEditing(const QString& id) {
     editing_.insert(id);
-    emit logLine("Editing template " + fromStd(views_.names().instance(toStd(id))) +
+    emit logLine("Editing template " + fromStd(gps::Names(pipeline_.graph()).instance(toStd(id))) +
                  ": the library gets the change when it collapses or the file is saved");
 }
 
@@ -208,14 +209,14 @@ void TemplateInstances::offerNow() {
 
 bool TemplateInstances::setParams(const QString& id, const std::map<std::string, std::string>& values) {
     if (!plan().instance(toStd(id))) return false;
-    const QString title = fromStd(views_.names().instance(toStd(id)));
+    const QString title = fromStd(gps::Names(pipeline_.graph()).instance(toStd(id)));
     return edits_.transact([&](gps::Graph& g, Edit& edit) {
         for (const gps::ExposedParam& p : g.instance(toStd(id))->params) {
             auto value = values.find(p.name);
             if (value != values.end()) gps::templates::setParam(g, p, value->second);
         }
         edit.action = "Set the parameters of template " + title;
-        edit.touched = views_.outline().membersOf(id).value(0);
+        edit.touched = outline().membersOf(id).value(0);
         return true;
     });
 }

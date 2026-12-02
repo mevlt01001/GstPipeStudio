@@ -12,16 +12,35 @@
 #include <QStringList>
 #include <optional>
 
+#include "elementview.h"
 #include "layoutgraph.h"
 #include "layoutrunner.h"
+#include "notice.h"
+#include "outline.h"
 
-class Controller;
+namespace gps { class Graph; class Pipeline; }
 class ViewPreferences;
+
+// What nice alignment needs of the document it lays out: its plan and revisions, its boxes and how they look, which
+// templates are open, whether it takes edits now, and the two things it does to it: move boxes and say a failure.
+// The Controller implements it.
+class LayoutDocument {
+public:
+    virtual ~LayoutDocument() = default;
+    virtual const gps::Pipeline& pipeline() const = 0;
+    virtual const gps::Graph& plan() const = 0;  // the plan as edited now
+    virtual Outline outline() const = 0;
+    virtual ElementView boxView(const QString& box) const = 0;
+    virtual bool isTemplateExpanded(const QString& instanceId) const = 0;
+    virtual bool editingBlocked() const = 0;
+    virtual void setPositions(const QList<QPair<QString, QPointF>>& positions) = 0;
+    virtual void report(NoticeSeverity severity, const QString& title, const QString& detail = QString(), bool showLog = true) = 0;
+};
 
 class CanvasLayout : public QObject {
     Q_OBJECT
 public:
-    explicit CanvasLayout(Controller& controller);
+    CanvasLayout(LayoutDocument& document, const ViewPreferences& view, QObject* parent = nullptr);
 
     // Where the answer lands: the boxes of these elements keep the centre they are drawn around now. Gathered, the
     // canvas draws them at that centre while the answer is on its way and they slide out of it: a template grows out of
@@ -68,7 +87,8 @@ private:
     const ViewPreferences& preferences() const;  // the link style it routes with
     void finished(quint64 ticket, bool ok, const layout::Result& result, const QString& error);
 
-    Controller& controller_;
+    LayoutDocument& document_;
+    const ViewPreferences& preferences_;
     layout::Runner runner_;
     quint64 pending_ = 0;
     std::optional<Pin> pin_;

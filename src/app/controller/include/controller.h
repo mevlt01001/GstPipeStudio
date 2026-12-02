@@ -35,7 +35,7 @@
 #include "templateinstances.h"
 #include "validationsession.h"
 
-class Controller : public QObject {
+class Controller : public QObject, public LayoutDocument {
     Q_OBJECT
 public:
     static constexpr double kFree = std::numeric_limits<double>::quiet_NaN();  // no position given: a free spot
@@ -45,8 +45,8 @@ public:
     AppServices& services() const { return services_; }
 
     // ---- state
-    const gps::Graph& plan() const { return pipeline_.editor().view(); }
-    const gps::Pipeline& pipeline() const { return pipeline_; }
+    const gps::Graph& plan() const override { return pipeline_.editor().view(); }
+    const gps::Pipeline& pipeline() const override { return pipeline_; }
     gps::NodeShape shape() const { return views_.shape(); }
     const UpdateResult& result() const { return pipeline_.observations(); }  // the last validation, owned by Pipeline
     bool updating() const { return validation_.updating(); }
@@ -54,7 +54,7 @@ public:
     bool monitoring() const { return runs_.monitoring(); }
     bool busy() const { return !busyReason().isEmpty(); }
     QString busyReason() const;  // why a step is running (editing is blocked, or validation runs), "" when none is
-    bool editingBlocked() const { return edits_.blocked(); }
+    bool editingBlocked() const override { return edits_.blocked(); }
     bool canRun() const { return runBlockedReason().isEmpty(); }    // validated, no problem, and complete
     QString saveBlockedReason() const { return edits_.blockedReason(); }  // why Save (and editing) is off, "" when on: Save always writes, unless a file opens or it runs
     QString runBlockedReason() const;   // why Run (and Monitor) is off, "" when it is on
@@ -103,7 +103,7 @@ public:
     // A library template's parameters (the plan's exposed list) while it is the document (a LibraryTemplateTarget).
     void setTemplateParameters(const std::vector<gps::ExposedParam>& params) { templates_.setTemplateParameters(params); }
     bool detachTemplate(const QString& id) { return templates_.detach(id); }
-    bool isTemplateExpanded(const QString& id) const { return templates_.expanded(id); }
+    bool isTemplateExpanded(const QString& id) const override { return templates_.expanded(id); }
     void setTemplateExpanded(const QString& id, bool expanded);  // the box grows into its frame, or the frame into its box
     // A component (a template, later a plugin) on the canvas, at (x, y) or a free spot; or fed by a free src pad.
     // The elements it placed, none when it was refused.
@@ -111,12 +111,12 @@ public:
     QStringList placeAfter(const QString& srcElement, const QString& srcPad, const ComponentRef& component);
 
     // ---- what the canvas and the drawer show (DocumentViews)
-    Outline outline() const { return views_.outline(); }
+    Outline outline() const override { return views_.outline(); }
     gps::Names names() const { return views_.names(); }
     QString padName(const gps::PadRef& pad) const { return views_.padName(pad); }
     ElementView view(const QString& element) const { return views_.view(element); }
     ElementView templateView(const QString& id) const { return views_.templateView(id); }
-    ElementView boxView(const QString& box) const { return views_.boxView(box); }
+    ElementView boxView(const QString& box) const override { return views_.boxView(box); }
     FrameView frameView(const QString& id) const { return views_.frameView(id); }
     QList<LinkView> linkViews() const { return views_.linkViews(); }
     std::vector<StructureInfo> padStructures(const QString& element, const QString& identity) const { return views_.padStructures(element, identity); }
@@ -146,7 +146,7 @@ public:
     bool spliceElements(const QStringList& elements, const QString& linkSrcElement, const QString& linkSrcPad);
     bool insertQueue(const QString& element, const QString& pad);
     bool removeQueue(const QString& queue);
-    void setPositions(const QList<QPair<QString, QPointF>>& positions);
+    void setPositions(const QList<QPair<QString, QPointF>>& positions) override;
     bool canUndo() const { return edits_.canUndo(); }
     bool canRedo() const { return edits_.canRedo(); }
     bool undo() { return edits_.undo(); }
@@ -186,7 +186,7 @@ public:
         stopRun();
         stopMonitoring();
     }
-    void report(NoticeSeverity severity, const QString& title, const QString& detail = QString(), bool showLog = true);
+    void report(NoticeSeverity severity, const QString& title, const QString& detail = QString(), bool showLog = true) override;
 
 signals:
     void changed();                         // anything the views show has changed

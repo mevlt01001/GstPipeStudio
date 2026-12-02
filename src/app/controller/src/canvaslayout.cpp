@@ -4,7 +4,9 @@
 #include <QSet>
 #include <algorithm>
 
-#include "controller.h"
+#include "contract.h"
+#include "pipeline.h"
+#include "viewpreferences.h"
 #include "elkengine.h"
 #include "templates.h"
 
@@ -20,8 +22,8 @@ QRectF bounds(const QList<QRectF>& rects) {
 
 }  // namespace
 
-CanvasLayout::CanvasLayout(Controller& controller)
-    : QObject(&controller), controller_(controller), runner_([] { return std::make_unique<layout::ElkEngine>(); }, this) {
+CanvasLayout::CanvasLayout(LayoutDocument& document, const ViewPreferences& view, QObject* parent)
+    : QObject(parent), document_(document), preferences_(view), runner_([] { return std::make_unique<layout::ElkEngine>(); }, this) {
     connect(&runner_, &layout::Runner::finished, this, &CanvasLayout::finished);
     // Loading ELK takes a moment: do it now, so the first real layout does not wait for it.
     layout::Node warm;
@@ -33,25 +35,25 @@ CanvasLayout::CanvasLayout(Controller& controller)
     runner_.request(warm, preferences().routing());
 }
 
-const ViewPreferences& CanvasLayout::preferences() const { return controller_.services().view(); }
+const ViewPreferences& CanvasLayout::preferences() const { return preferences_; }
 
 layout::Routing CanvasLayout::routing() const { return preferences().routing(); }
 
 QRectF CanvasLayout::boxRect(const QString& box) const {
-    const gps::Element* at = controller_.plan().find(toStd(controller_.outline().anchorOf(box)));
+    const gps::Element* at = document_.plan().find(toStd(document_.outline().anchorOf(box)));
     if (!at) return QRectF();
-    return QRectF(at->x, at->y, metrics::kBoxWidth, controller_.boxView(box).height());
+    return QRectF(at->x, at->y, metrics::kBoxWidth, document_.boxView(box).height());
 }
 
 CanvasLayout::Pin CanvasLayout::pinOf(const QStringList& elements, bool gather) const {
     QList<QRectF> drawn;
-    for (const QString& box : controller_.outline().boxesOf(elements)) drawn << boxRect(box);
+    for (const QString& box : document_.outline().boxesOf(elements)) drawn << boxRect(box);
     return {elements, bounds(drawn).center(), gather};
 }
 
 layout::Node CanvasLayout::tree(const QStringList& elements) const {
-    const gps::Graph& g = controller_.plan();
-    const Outline outline = controller_.outline();
+    const gps::Graph& g = document_.plan();
+    const Outline outline = document_.outline();
     const QSet<QString> chosen(elements.begin(), elements.end());
     QHash<QString, QList<layout::Node>> leaves;   // container ("" = canvas) -> its boxes
     QHash<QString, QList<layout::Edge>> edges;    // container -> link pieces inside it
@@ -89,7 +91,7 @@ layout::Node CanvasLayout::tree(const QStringList& elements) const {
         }
         placed.insert(box);
         pathOf[box] = path;
-        const ElementView v = instance ? controller_.templateView(box) : controller_.view(name);
+        const ElementView v = document_.boxView(box);
         layout::Node leaf;
         leaf.id = box;
         leaf.width = metrics::kBoxWidth;
@@ -129,8 +131,8 @@ layout::Node CanvasLayout::tree(const QStringList& elements) const {
         n.children = leaves.value(container);
         for (const gps::TemplateInstance& t : g.instances) {
             const QString id = fromStd(t.id);
-            if (!controller_.isTemplateExpanded(id) || fromStd(t.parent) != container) continue;
-            if (!t.parent.empty() && !controller_.isTemplateExpanded(fromStd(t.parent))) continue;
+            if (!document_.isTemplateExpanded(id) || fromStd(t.parent) != container) continue;
+            if (!t.parent.empty() && !document_.isTemplateExpanded(fromStd(t.parent))) continue;
             layout::Node frame = build(id);
             if (!frame.children.isEmpty()) n.children.append(frame);
         }
@@ -142,7 +144,7 @@ layout::Node CanvasLayout::tree(const QStringList& elements) const {
 }
 
 bool CanvasLayout::align(const QStringList& elements, std::optional<Pin> pin) {
-    if (controller_.editingBlocked() || controller_.plan().empty()) return false;
+    if (document_.editingBlocked() || document_.plan().empty()) return false;
     const layout::Node root = tree(elements);
     if (root.children.isEmpty()) return false;
     pin_ = std::move(pin);
@@ -155,13 +157,13 @@ void CanvasLayout::finished(quint64 ticket, bool ok, const layout::Result& resul
     pending_ = 0;
     const std::optional<Pin> pin = std::exchange(pin_, std::nullopt);
     if (!ok) {
-        controller_.report(NoticeSeverity::Error, "Layout failed", error, true);
+        document_.report(NoticeSeverity::Error, "Layout failed", error, true);
         emit aligned(false);
         return;
     }
     // Where the laid-out boxes go: around the pin's centre, or without one from the top left corner.
-    const gps::Graph& g = controller_.plan();
-    const Outline outline = controller_.outline();
+    const gps::Graph& g = document_.plan();
+    const Outline outline = document_.outline();
     QList<QRectF> laid, pinned;
     QHash<QString, QString> anchor;  // box -> the element whose position the canvas draws it at
     const QStringList pinnedBoxes = pin ? outline.boxesOf(pin->elements) : QStringList();
@@ -193,16 +195,16 @@ void CanvasLayout::finished(quint64 ticket, bool ok, const layout::Result& resul
         moves.append({it.value(), to.topLeft()});
     }
     applying_ = true;
-    controller_.setPositions(moves);
+    document_.setPositions(moves);
     applying_ = false;
-    revision_ = controller_.pipeline().lastChange().revision;
-    executionRevision_ = controller_.pipeline().lastChange().executionRevision;
+    revision_ = document_.pipeline().lastChange().revision;
+    executionRevision_ = document_.pipeline().lastChange().executionRevision;
     valid_ = true;
     emit applied(from);
     emit aligned(true);
 }
 
-bool CanvasLayout::fresh() const { return valid_ && controller_.pipeline().lastChange().revision == revision_; }
+bool CanvasLayout::fresh() const { return valid_ && document_.pipeline().lastChange().revision == revision_; }
 
 std::optional<QPointF> CanvasLayout::targetPos(const QString& box) const {
     if (!valid_ || !result_.nodes.contains(box)) return std::nullopt;
@@ -210,11 +212,11 @@ std::optional<QPointF> CanvasLayout::targetPos(const QString& box) const {
 }
 
 bool CanvasLayout::isAligned(double tolerance) const {
-    if (!valid_ || controller_.plan().empty()) return false;
-    if (controller_.pipeline().lastChange().executionRevision != executionRevision_) return false;
-    const Outline outline = controller_.outline();
+    if (!valid_ || document_.plan().empty()) return false;
+    if (document_.pipeline().lastChange().executionRevision != executionRevision_) return false;
+    const Outline outline = document_.outline();
     QSet<QString> seen;
-    for (const gps::Element& e : controller_.plan().elements) {
+    for (const gps::Element& e : document_.plan().elements) {
         const QString box = outline.boxOf(fromStd(e.name));
         if (seen.contains(box)) continue;
         seen.insert(box);
@@ -230,12 +232,12 @@ bool CanvasLayout::isAligned(double tolerance) const {
 }
 
 bool CanvasLayout::syncUniformShift(double tolerance) {
-    if (!valid_ || controller_.plan().empty()) return false;
-    if (controller_.pipeline().lastChange().executionRevision != executionRevision_) return false;
-    const Outline outline = controller_.outline();
+    if (!valid_ || document_.plan().empty()) return false;
+    if (document_.pipeline().lastChange().executionRevision != executionRevision_) return false;
+    const Outline outline = document_.outline();
     QSet<QString> seen;
     std::optional<QPointF> delta;
-    for (const gps::Element& e : controller_.plan().elements) {
+    for (const gps::Element& e : document_.plan().elements) {
         const QString box = outline.boxOf(fromStd(e.name));
         if (seen.contains(box)) continue;
         seen.insert(box);
@@ -255,7 +257,7 @@ bool CanvasLayout::syncUniformShift(double tolerance) {
             for (auto& piece : pieces)
                 for (QPointF& p : piece) p += *delta;
     }
-    revision_ = controller_.pipeline().lastChange().revision;
+    revision_ = document_.pipeline().lastChange().revision;
     return true;
 }
 

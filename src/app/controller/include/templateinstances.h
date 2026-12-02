@@ -14,8 +14,8 @@
 #include <vector>
 
 #include "graph.h"
+#include "outline.h"
 
-class DocumentViews;
 class EditSession;
 class FactoryCatalog;
 class TemplateLibrary;
@@ -27,11 +27,12 @@ class TemplateInstances : public QObject {
     Q_OBJECT
 public:
     TemplateInstances(EditSession& edits, const gps::Pipeline& pipeline, TemplateLibrary& library, const FactoryCatalog& catalog,
-                      const DocumentViews& views, QObject* parent = nullptr);
+                      QObject* parent = nullptr);
 
     // ---- expanded copies: their members are drawn inside a frame
     bool expanded(const QString& id) const { return expanded_.contains(id); }
     QSet<QString> expandedSet() const { return expanded_; }
+    Outline outline() const;  // the boxes of the plan with the copies open now
     void setExpanded(const QString& id, bool expanded);  // only the mark: the canvas makes room (Controller)
 
     // ---- making a template: the selection becomes a copy at once; finish names it, gives it its parameters and writes
@@ -81,7 +82,6 @@ private:
     const gps::Pipeline& pipeline_;
     TemplateLibrary& library_;
     const FactoryCatalog& catalog_;
-    const DocumentViews& views_;
     QSet<QString> expanded_;
     QSet<QString> editing_;        // copies whose changes go to their template (Update template was chosen)
     QSet<QString> knownModified_;  // copies already known to differ from their template

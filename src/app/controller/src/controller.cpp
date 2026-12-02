@@ -34,8 +34,8 @@ QString shellQuote(const QString& s) {
 }  // namespace
 
 Controller::Controller(AppServices& services, QObject* parent)
-    : QObject(parent), services_(services), layout_(new CanvasLayout(*this)),
-      templates_(edits_, pipeline_, services.library(), services.catalog(), views_),
+    : QObject(parent), services_(services), layout_(new CanvasLayout(*this, services.view(), this)),
+      templates_(edits_, pipeline_, services.library(), services.catalog()),
       views_(pipeline_, services.catalog(), templates_, *layout_) {
     edits_.setBlocker([this] { return blockedReason(); });
     auto forwardError = [this](const QString& text) { report(NoticeSeverity::Error, text); };
