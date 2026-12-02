@@ -16,7 +16,9 @@ using LogFn = std::function<void(const std::string& line)>;
 
 class GstElementCreator {
 public:
-    // Validates and sets a GObject/GstPad property string against its GParamSpec.
+    // Writes one property after checking the text against the property's own spec. Returns false with a reason
+    // (English, short; it reads after "is not valid, ") and writes nothing when the property is missing, not writable,
+    // or the text is bad. Used for elements and for pads.
     static bool setProperty(GObject* object, const std::string& property, const std::string& text, std::string* reason);
 
     // Format helper: "<label>: '<text>' is not valid, <reason>"

@@ -20,11 +20,6 @@ namespace gps {
 
 using LogFn = std::function<void(const std::string& line)>;
 
-// Writes one property after checking the text against the property's own spec. Returns false with a
-// reason (English, short; it reads after "is not valid, ") and writes nothing when the property is missing, not writable, or the text is bad.
-// Used for elements and for pads.
-bool setProperty(GObject* object, const std::string& property, const std::string& text, std::string* reason);
-
 struct BuildOptions {
     bool temporaryEnds = false;                  // update(): free src pads get queue ! typefind ! fakesink
     bool ghostPads = false;                      // plugin: free src pads become ghost pads of the bin

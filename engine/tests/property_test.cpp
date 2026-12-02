@@ -1,5 +1,6 @@
 // property_test – invalid property values fail the update and name the right element and property (SPEC 5).
 #include "testutil.h"
+#include "gst_element_creator.h"
 
 using namespace gpstest;
 using gps::UpdateResult;
@@ -88,11 +89,11 @@ int main(int argc, char** argv) {
     {
         GstElement* e = gst_element_factory_make("audiotestsrc", nullptr);
         std::string reason;
-        CHECK(!gps::setProperty(G_OBJECT(e), "volume", "5", &reason));
+        CHECK(!gps::GstElementCreator::setProperty(G_OBJECT(e), "volume", "5", &reason));
         gdouble volume = 0;
         g_object_get(e, "volume", &volume, nullptr);
         CHECK(volume > 0.79 && volume < 0.81);
-        CHECK(gps::setProperty(G_OBJECT(e), "volume", "0.25", &reason));
+        CHECK(gps::GstElementCreator::setProperty(G_OBJECT(e), "volume", "0.25", &reason));
         g_object_get(e, "volume", &volume, nullptr);
         CHECK(volume > 0.24 && volume < 0.26);
         gst_object_unref(e);

@@ -31,11 +31,6 @@ GstPad* requestPad(GstElement* element, const std::string& templateName, const L
 
 }  // namespace
 
-// ---- property values (SPEC 5, PROPERTY VALUES)
-
-bool setProperty(GObject* object, const std::string& property, const std::string& text, std::string* reason) {
-    return GstElementCreator::setProperty(object, property, text, reason);
-}
 
 namespace {
 
@@ -113,7 +108,7 @@ bool Builder::build() {
             return false;
         }
         std::string reason;
-        if (!setProperty(G_OBJECT(it->second), target->property, param.second, &reason)) {
+        if (!GstElementCreator::setProperty(G_OBJECT(it->second), target->property, param.second, &reason)) {
             fail(target->element, badValue(target->element + "." + target->property, param.second, reason));
             return false;
         }
@@ -262,7 +257,7 @@ Builder::Link Builder::link(PadInfo& info, const Connection& l) {
 
     for (const auto& kv : l.sinkPadProps) {  // before linking: the pad's values can matter for negotiation
         std::string reason;
-        if (!setProperty(G_OBJECT(sinkPad), kv.first, kv.second, &reason)) {
+        if (!GstElementCreator::setProperty(G_OBJECT(sinkPad), kv.first, kv.second, &reason)) {
             fail(l.sinkElement, badValue(l.sinkElement + "." + l.sinkPad + "::" + kv.first, kv.second, reason));
             if (requested) gst_element_release_request_pad(sinkElement, sinkPad);
             gst_object_unref(sinkPad);
