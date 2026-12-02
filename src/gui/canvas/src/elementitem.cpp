@@ -84,7 +84,7 @@ QRectF ElementItem::boundingRect() const { return QRectF(-3, -3, kBoxWidth + 6, 
 
 QPainterPath ElementItem::shape() const {
     QPainterPath path;
-    path.addRoundedRect(QRectF(0, 0, kBoxWidth, view_.height()), 6, 6);
+    path.addRoundedRect(QRectF(0, 0, kBoxWidth, view_.height()), 10, 10);
     return path;
 }
 
@@ -97,23 +97,30 @@ void ElementItem::paint(QPainter* p, const QStyleOptionGraphicsItem*, QWidget*) 
     if (view_.isError && !view_.note.isEmpty()) border = Theme::error(), borderWidth = 2;
     else if (!view_.note.isEmpty()) border = Theme::warning(), borderWidth = 2;
     else if (isSelected()) border = Theme::accent(), borderWidth = 2;
-    else if (hover_) border = Theme::accentHover();
+    else if (hover_) border = Theme::lineStrong();
+
+    const QColor bodyBase = Theme::surface();
+    const QColor hovered = Theme::itemHover();
+    const QColor bodyFill(
+        qRound(bodyBase.red() + (hovered.red() - bodyBase.red()) * hoverProgress_),
+        qRound(bodyBase.green() + (hovered.green() - bodyBase.green()) * hoverProgress_),
+        qRound(bodyBase.blue() + (hovered.blue() - bodyBase.blue()) * hoverProgress_));
 
     // Body, header band (clipped to the rounded box), NVIDIA or Custom stripe; the border goes on top of all of it.
     p->setPen(Qt::NoPen);
-    p->setBrush(Theme::box().lighter(100 + qRound(hoverProgress_*9)));
-    p->drawRoundedRect(box, 6, 6);
+    p->setBrush(bodyFill);
+    p->drawRoundedRect(box, 10, 10);
     p->save();
     p->setClipPath(shape());
     p->fillRect(QRectF(0, 0, kBoxWidth, kHeader), view_.isTemplate ? Theme::templateHeader() : Theme::elementHeader());
     p->restore();
     p->setPen(Theme::line());
     p->drawLine(QPointF(1, kHeader), QPointF(kBoxWidth - 1, kHeader));
-    if (view_.isTemplate) p->fillRect(QRectF(1, 6, 4, kHeader - 12), Theme::accentHover());
+    if (view_.isTemplate) p->fillRect(QRectF(1, 8, 3, kHeader - 16), Theme::accent());
     else if (view_.nvidia) p->fillRect(QRectF(1, 8, 3, kHeader - 16), Theme::accent());
     p->setPen(QPen(border, borderWidth));
     p->setBrush(Qt::NoBrush);
-    p->drawRoundedRect(box, 6, 6);
+    p->drawRoundedRect(box, 10, 10);
 
     QFont base = p->font();
     QFont bold = base;

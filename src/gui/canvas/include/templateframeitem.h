@@ -35,7 +35,7 @@ private:
 
 class TemplateFrameItem : public QGraphicsObject {
 public:
-    static constexpr int kCollapseAfterMs = 5000;
+    static constexpr int kCollapseAfterMs = 30000;
     static constexpr double kPadding = 24, kTitle = 40;
 
     TemplateFrameItem(const FrameView& view, CanvasScene* canvas);

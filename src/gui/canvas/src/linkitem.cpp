@@ -107,48 +107,29 @@ void LinkItem::paint(QPainter* p, const QStyleOptionGraphicsItem* option, QWidge
         QString multi = capslabel::multiLine(caps);
         QFont baseFont = capslabel::font(p->font());
         QFontMetricsF fm(baseFont);
-        double wSingle = fm.horizontalAdvance(single);
         double lPipe = pipeLength();
-        LabelLayout layout = decideLayout(lPipe, wSingle, lod);
 
         if (hover_) {
             QPointF mid = midPoint();
-            QRectF textRect = fm.boundingRect(QRectF(0, 0, 320, 200), Qt::AlignLeft | Qt::TextWordWrap, multi).adjusted(-6, -4, 6, 4);
+            QRectF textRect = fm.boundingRect(QRectF(0, 0, 320, 200), Qt::AlignLeft | Qt::TextWordWrap, multi).adjusted(-8, -6, 8, 6);
             textRect.moveCenter(mid - QPointF(0, textRect.height() / 2 + 12));
             p->setFont(baseFont);
             p->setPen(QPen(Theme::accent(), 1));
-            p->setBrush(Theme::panel());
-            p->drawRoundedRect(textRect, 4, 4);
+            p->setBrush(Theme::raised());
+            p->drawRoundedRect(textRect, 6, 6);
             p->setPen(Theme::text());
-            p->drawText(textRect.adjusted(6, 4, -6, -4), Qt::AlignLeft | Qt::TextWordWrap, multi);
-        } else if (widget != nullptr) {
-            if (layout == SingleLine) {
-                QPointF mid = midPoint();
-                QRectF r(mid.x() - wSingle / 2 - 4, mid.y() - 18, wSingle + 8, 14);
+            p->drawText(textRect.adjusted(8, 6, -8, -6), Qt::AlignLeft | Qt::TextWordWrap, multi);
+        } else if (widget != nullptr && lod >= 0.7) {
+            const double pw = fm.horizontalAdvance(single);
+            if (lPipe >= pw + 28.0) {
+                const QPointF mid = midPoint();
+                QRectF r(mid.x() - pw / 2 - 6, mid.y() - 10, pw + 12, 18);
                 p->setFont(baseFont);
+                p->setPen(QPen(Theme::line(), 1));
+                p->setBrush(Theme::raised());
+                p->drawRoundedRect(r, 5, 5);
                 p->setPen(Theme::muted());
                 p->drawText(r, Qt::AlignCenter, single);
-            } else if (layout == MultiLine && lPipe >= 70.0) {
-                QPointF mid = midPoint();
-                QRectF r = fm.boundingRect(QRectF(0, 0, 200, 120), Qt::AlignCenter, multi);
-                r.moveCenter(mid - QPointF(0, r.height() / 2 + 8));
-                p->setFont(baseFont);
-                p->setPen(Theme::muted());
-                p->drawText(r, Qt::AlignCenter, multi);
-            } else if (layout == AtPads && (lPipe >= 3.0 * wSingle || lod >= 1.4)) {
-                // Scale-invariant font at pads: keeps constant screen size as the pad grows on zoom-in.
-                QFont padFont = p->font();
-                padFont.setPointSizeF(7.5 / lod);
-                p->setFont(padFont);
-                p->setPen(Theme::muted());
-                QFontMetricsF pfm(padFont);
-                QRectF r = pfm.boundingRect(QRectF(0, 0, 240 / lod, 160 / lod), Qt::AlignLeft, multi);
-                QPointF a = from_->center() + QPointF(10 / lod, -r.height() - 4 / lod);
-                QPointF b = to_->center() + QPointF(-r.width() - 10 / lod, -r.height() - 4 / lod);
-                p->drawText(QRectF(a, r.size()), Qt::AlignLeft, multi);
-                if (lPipe >= 3.0 * wSingle) {
-                    p->drawText(QRectF(b, r.size()), Qt::AlignRight, multi);
-                }
             }
         }
     }

@@ -24,7 +24,7 @@ PadItem::PadItem(const PadView& view, QGraphicsItem* parent) : QGraphicsObject(p
 
 QPainterPath PadItem::shape() const {
     QPainterPath path;
-    path.addEllipse(QPointF(0, 0), 9, 9);
+    path.addEllipse(QPointF(0, 0), 12, 12);
     return path;
 }
 
@@ -39,7 +39,7 @@ void PadItem::paint(QPainter* p, const QStyleOptionGraphicsItem*, QWidget*) {
     QColor halo = colour; halo.setAlpha(qRound(hoverProgress_*55));
     p->setPen(Qt::NoPen); p->setBrush(halo); p->drawEllipse(QPointF(0,0), r+2, r+2);
     p->setPen(QPen(colour, 2));
-    p->setBrush(filled ? QBrush(colour) : QBrush(Theme::background()));
+    p->setBrush(filled ? QBrush(colour) : QBrush(Theme::surface()));
     p->drawEllipse(QPointF(0, 0), r, r);
 }
 
