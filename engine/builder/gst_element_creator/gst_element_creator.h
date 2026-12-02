@@ -1,5 +1,5 @@
-// gst_element_creator.h – Single-Responsibility class that instantiates GStreamer elements,
-// validates & applies properties, resolves Always/Request/Sometimes pads, and wraps a Graph as a GstBin element.
+// gst_element_creator.h – one GStreamer element as the builder needs it: made from its Element, a property written from
+// text after checking it against the property's spec, a Request pad asked by template name, its factory's traits.
 #pragma once
 
 #include <functional>

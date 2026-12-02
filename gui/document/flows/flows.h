@@ -1,5 +1,5 @@
-// flows.h – UI flows: the right drawer is exclusively for picking elements (PickerPage), while element Properties
-// (PropertyPage) and link Caps / Pad settings (CapsPage) live in the bottom dock tabs.
+// flows.h – the editing flows of one document: what to pick in the right drawer (an element, a component), and the
+// Properties and Caps tabs of an element, a link or a template copy, each ending in one edit of the Controller.
 #pragma once
 
 #include <QObject>

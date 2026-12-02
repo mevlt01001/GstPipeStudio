@@ -1,4 +1,4 @@
-// The active desktop colour scheme and its shared widget and canvas roles.
+// theme.h – the active desktop colour scheme and its shared widget and canvas roles.
 #pragma once
 
 #include <QColor>
