@@ -20,6 +20,7 @@
 #include "explorerlook.h"
 #include "explorersource.h"
 #include "exploreroperations.h"
+#include "renamedelegate.h"
 #include "icons.h"
 #include "savetarget.h"
 #include "theme.h"
@@ -40,57 +41,6 @@ void forEach(QTreeWidgetItem* item, const std::function<void(QTreeWidgetItem*)>&
     }
 }
 
-// F2: the name in place. Each keystroke is checked (FileOperations::nameError) and the reason shown; Enter does not
-// take a refused name, and the rename itself runs once the editor has closed, since it rebuilds the rows.
-class RenameDelegate : public QStyledItemDelegate {
-public:
-    RenameDelegate(ExplorerOperations& operations, QObject* parent) : QStyledItemDelegate(parent), operations_(operations) {}
-
-    QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex& index) const override {
-        auto* line = new QLineEdit(parent);
-        line->setObjectName("explorerRenameEditor");
-        const ExplorerEntry entry = stored(index);
-        connect(line, &QLineEdit::textEdited, line, [this, line, entry] { show(line, operations_.nameError(entry, line->text())); });
-        return line;
-    }
-
-    // The name without its ending is selected (once the view has selected all of it): typing keeps .conf.
-    void setEditorData(QWidget* editor, const QModelIndex& index) const override {
-        auto* line = static_cast<QLineEdit*>(editor);
-        const ExplorerEntry entry = stored(index);
-        line->setText(entry.name);
-        const int dot = entry.onDisk() ? entry.name.lastIndexOf('.') : -1;
-        QTimer::singleShot(0, line, [line, length = dot > 0 ? dot : entry.name.size()] { line->setSelection(0, length); });
-    }
-
-    void setModelData(QWidget* editor, QAbstractItemModel*, const QModelIndex& index) const override {
-        const QString wanted = static_cast<QLineEdit*>(editor)->text();
-        const ExplorerEntry entry = stored(index);
-        if (wanted == entry.name || !operations_.nameError(entry, wanted).isEmpty()) return;
-        QTimer::singleShot(0, parent(), [operations = &operations_, entry, wanted] { operations->rename(entry, wanted); });
-    }
-
-protected:
-    bool eventFilter(QObject* object, QEvent* event) override {
-        auto* line = qobject_cast<QLineEdit*>(object);
-        if (line && event->type() == QEvent::KeyPress && !line->property("refused").toString().isEmpty()) {
-            const int key = static_cast<QKeyEvent*>(event)->key();
-            if (key == Qt::Key_Return || key == Qt::Key_Enter) return true;
-        }
-        return QStyledItemDelegate::eventFilter(object, event);
-    }
-
-private:
-    static void show(QLineEdit* line, const QString& error) {
-        line->setProperty("refused", error);
-        line->setToolTip(error);
-        Theme::setStyle(line, error.isEmpty() ? QString() : "border: 1px solid @error@;");
-        if (!error.isEmpty()) QToolTip::showText(line->mapToGlobal(QPoint(0, line->height())), error, line);
-    }
-
-    ExplorerOperations& operations_;
-};
-
 }  // namespace
 
 Explorer::Explorer(const QString& name, const QList<ExplorerSource*>& sections, ExplorerOperations& operations, QWidget* parent)
@@ -106,7 +56,7 @@ Explorer::Explorer(const QString& name, const QList<ExplorerSource*>& sections, 
     tree_->setFrameShape(QFrame::NoFrame);
     tree_->setContextMenuPolicy(Qt::CustomContextMenu);
     tree_->setEditTriggers(QAbstractItemView::EditKeyPressed);
-    tree_->setItemDelegate(new RenameDelegate(operations, tree_));
+    tree_->setItemDelegate(new RenameDelegate(operations, kEntry, tree_));
     tree_->installEventFilter(this);
     for (ExplorerSource* source : sections) {
         auto* header = new QTreeWidgetItem(tree_);

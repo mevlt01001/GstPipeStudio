@@ -1,0 +1,1 @@
+gps_component(gps_gui_explorer_renamedelegate QT DEPS gps_gui_explorer_exploreroperations gps_gui_style_theme Qt6::Widgets)
