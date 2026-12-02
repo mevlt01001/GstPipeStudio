@@ -8,22 +8,13 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GST REQUIRED IMPORTED_TARGET GLOBAL gstreamer-1.0>=1.16 gstreamer-base-1.0>=1.16)
 
-add_library(gps_gstengine STATIC
-    gstwrapper/src/builder.cpp
-    gstwrapper/src/gst_element_creator.cpp
-    gstwrapper/src/gst_engine.cpp
-    gstwrapper/src/nativepad.cpp
-    session/src/session.cpp
-    inspector/src/inspector.cpp
-    importer/src/importer.cpp
-    telemetry/src/telemetry.cpp)
-target_include_directories(gps_gstengine PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/gstwrapper/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/inspector/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/session/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/importer/include
-    ${CMAKE_CURRENT_SOURCE_DIR}/telemetry/include)
-target_link_libraries(gps_gstengine PUBLIC gps_engine_contracts PkgConfig::GST)
-set_target_properties(gps_gstengine PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
+# GStreamer, no Qt (docs/architecture/components.md, 4): one folder per component, a mainlib per node.
+add_subdirectory(gst)
+add_subdirectory(inspector)
+add_subdirectory(builder)
+add_subdirectory(run)
+add_subdirectory(gst_engine)
+add_subdirectory(importer)
+gps_node(gps_gstengine gps_engine_contracts gps_engine_gst gps_engine_inspector gps_engine_builder gps_engine_run
+         gps_engine_gst_engine gps_engine_importer)
 add_library(GstPipeStudio::GstEngine ALIAS gps_gstengine)

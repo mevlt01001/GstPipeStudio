@@ -1,0 +1,3 @@
+add_subdirectory(gstcompat)
+add_subdirectory(nativepad)
+gps_node(gps_engine_gst gps_engine_gst_gstcompat gps_engine_gst_nativepad)

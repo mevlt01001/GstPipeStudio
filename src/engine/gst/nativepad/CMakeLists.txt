@@ -1,0 +1,1 @@
+gps_component(gps_engine_gst_nativepad DEPS gps_pipeline_graph PkgConfig::GST)

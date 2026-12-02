@@ -1,0 +1,1 @@
+gps_component(gps_engine_run_telemetry DEPS gps_pipeline_graph gps_pipeline_runtime PkgConfig::GST)

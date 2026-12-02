@@ -12,7 +12,7 @@ Dependencies flow strictly downward (cycles are forbidden and enforced by `scrip
   - `sdk/element`: Standalone C++17 `GstElement` SDK. Zero Qt, zero `src/` headers.
   - `sdk/runtime`: Standalone C99/C++17 `.so` host loader (`dlopen`). Zero Qt, zero `src/` headers.
 - **Level 2 — `src/engine/contracts`**: Pure C++17 `INTERFACE` Protocol Classes + `src/pipeline`. Zero Qt, zero `<gst/...>`.
-- **Level 3 — `src/engine/{gstwrapper,session,inspector,importer,telemetry}`**: Implements `src/engine/contracts` using GStreamer. Zero Qt; siblings include only `contracts/`, never sibling internals.
+- **Level 3 — `src/engine/{gst,inspector,builder,run,gst_engine,importer}`**: Implements `src/engine/contracts` using GStreamer. Zero Qt; inside the level, dependencies go down the component tree only (`docs/architecture/components.md`).
 - **Level 4 — `src/app/contracts`**: `INTERFACE` Protocol Classes (`src/core` + `src/pipeline` + Qt Core/Gui). Zero `QtWidgets`, zero `<gst/...>`.
 - **Level 5 — `src/app/{model,services,persistence,plugins,compiler,controller,layout,mcp}`**: Application use cases (Qt Core/Gui/Network). Zero `QtWidgets`, zero `<gst/...>`.
 - **Level 6 — `src/gui/{contracts,canvas,explorer,pages,widgets,shell}`**: Presentation (`src/app` + Qt6 Widgets). Zero `<gst/...>`.
