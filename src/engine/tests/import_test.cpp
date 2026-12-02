@@ -1,4 +1,5 @@
 #include "importer.h"
+#include "conf.h"
 #include "builder.h"
 #include "testutil.h"
 
@@ -21,7 +22,7 @@ int main(int argc, char** argv) {
     }
     CHECK(live && unsynced);
     gps::Graph restored;
-    CHECK(gps::Graph::fromConf(imported.graph.toConf(), &restored, &error));
+    CHECK(gps::conf::read(imported.graph.toConf(), &restored, &error));
     gps::UpdateOptions options; options.timeoutMs = 3000;
     auto updated = gps::update(restored, options, {});
     CHECK_EQ(updated.status, "ok"); CHECK(updated.complete());

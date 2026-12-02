@@ -1,4 +1,5 @@
 #include "executionbackend.h"
+#include "conf.h"
 #include "contract.h"
 #include <QFile>
 #include <QTimer>
@@ -14,7 +15,7 @@ void HelperExecutionBackend::execute(const gps::ExecutionPlan& plan, Completion 
     const auto ticket = plan.ticket();
     const QString path = temporary_.filePath(QString("revision-%1-run-%2.conf").arg(ticket.revision).arg(ticket.run));
     std::string error;
-    if (!plan.graph().save(toStd(path), &error)) {
+    if (!gps::conf::save(plan.graph(), toStd(path), &error)) {
         gps::UpdateResult report; report.status = "error"; report.message = error;
         QTimer::singleShot(0, this, [done, ticket, report] { done({ticket, report}); });
         return;

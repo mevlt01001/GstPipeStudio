@@ -1,5 +1,6 @@
 // savetarget.cpp – see savetarget.h.
 #include "savetarget.h"
+#include "conf.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -45,7 +46,7 @@ SaveResult ProjectConfTarget::write(const gps::Graph& plan) {
         return kept;
     };
     std::string failure;
-    if (!saved.saveProject(toStd(path_), &failure, keepHistory)) return SaveResult::failed("Unable to save: " + fromStd(failure));
+    if (!gps::conf::saveProject(saved, toStd(path_), &failure, keepHistory)) return SaveResult::failed("Unable to save: " + fromStd(failure));
     ProjectFile project = ProjectFile::load(ProjectFile::pathForConf(path_));
     project.record(path_, saved);
     QString metadataError;

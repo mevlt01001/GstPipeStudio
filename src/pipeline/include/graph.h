@@ -221,31 +221,22 @@ public:
     // Checks authored topology and references, independently of the installed factories.
     bool validate(std::string* error = nullptr) const;
 
-    // ---- text form
+    // ---- text form: the graph written as it is. Reading, the project form and files are conf.h's.
     // Inline: every element, template members too (temporary files, the clipboard, the library's own files).
     // Reference: a project's conf. An unchanged top-level template copy is written like an element, by its template's
     // name, revision and parameter values (as props); a link across its border names the copy and "<member>.<pad>",
     // the member's name inside the template. Like an import: the content comes from the template's own file.
     enum class Form { Inline, Reference };
-    std::string toConf(Form form = Form::Inline) const;
-    // Finds a referenced template's content by its name; false (and why) when there is none.
-    using TemplateSource = std::function<bool(const std::string& templateName, Graph* tmpl, std::string* error)>;
-    static bool fromConf(const std::string& text, Graph* out, std::string* error, const TemplateSource& templates = {});
-    bool save(const std::string& path, std::string* error) const;  // inline
-    // A project's conf in the reference form, and beside it <folder>/templates/<template>.conf for every template it
-    // references: the content it uses, so the folder runs on its own (copied to another machine, for instance).
-    // A copy goes inline when its content differs from the shared file. Existing references keep their content.
-    // beforeWrite can retain the previous version before the main conf is replaced.
-    using BeforeProjectWrite = std::function<bool(const std::string& replacement, std::string* error)>;
-    bool saveProject(const std::string& path, std::string* error, const BeforeProjectWrite& beforeWrite = {}) const;
-    static constexpr const char* kTemplatesFolder = "templates";
-    static std::string templatesFolder(const std::string& confPath);  // <folder of the conf>/templates
-    // References resolve from <folder of path>/templates, then the folders given, then GPS_TEMPLATE_PATH (':' between).
-    static bool load(const std::string& path, Graph* out, std::string* error, const std::vector<std::string>& libraries = {});
+    std::string toConf() const;  // inline
+    // The copies the reference form writes by their template, as conf.h works them out: the copy around each of their
+    // members and nested instances, and each copy with its parameter values.
+    struct ReferencedCopies {
+        std::map<std::string, std::string> owner;
+        std::vector<std::pair<std::string, std::vector<std::pair<std::string, std::string>>>> copies;  // id, (param, value)
+    };
+    std::string writeConf(Form form, const ReferencedCopies& referenced = {}) const;
 
 private:
-    std::vector<std::string> referencable() const;  // the copies the reference form names: unchanged and top-level
-    std::string writeConf(Form form, const std::vector<std::string>& referenced) const;
     std::string newName(const std::string& factory);
     void dropElement(const std::string& name, Removal* removed);
     void dropEmptyInstances();

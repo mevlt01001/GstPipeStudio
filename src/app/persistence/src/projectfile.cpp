@@ -1,6 +1,7 @@
 // projectfile.cpp – see projectfile.h. The .gpsproj is an INI file: [project] name, and one section per conf whose keys
 // are the templates it uses and whose values are their revisions.
 #include "projectfile.h"
+#include "conf.h"
 
 #include <QDir>
 #include <QFile>
@@ -27,7 +28,7 @@ QString ProjectFile::mainConf(const QString& folder) {
     return dir.filePath(dir.dirName() + ".conf");
 }
 
-QString ProjectFile::templatesFolder(const QString& conf) { return fromStd(gps::Graph::templatesFolder(toStd(conf))); }
+QString ProjectFile::templatesFolder(const QString& conf) { return fromStd(gps::conf::templatesFolder(toStd(conf))); }
 
 void ProjectFile::opened(const QString& conf) {
     if (const QString manifest = pathForConf(conf); QFile::exists(manifest)) ProjectRegistry::remember(manifest);

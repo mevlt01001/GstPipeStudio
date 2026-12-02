@@ -1,5 +1,6 @@
 // runsession.cpp – see runsession.h.
 #include "runsession.h"
+#include "conf.h"
 
 #include "graph.h"
 #include "helperclient.h"
@@ -31,7 +32,7 @@ bool RunSession::start(Channel& channel, const gps::Graph& plan) {
     copy.complete = true;
     const QString file = tmp_.filePath(channel.snapshot);
     std::string error;
-    if (!copy.save(file.toStdString(), &error)) {
+    if (!gps::conf::save(copy, file.toStdString(), &error)) {
         emit notice("Unable to write the temporary plan file: " + QString::fromStdString(error));
         return false;
     }

@@ -6,6 +6,7 @@
 #include <iostream>
 
 #include "capstext.h"
+#include "conf.h"
 #include "check.h"
 #include "files.h"
 #include "pipeline.h"
@@ -302,7 +303,7 @@ static void confRoundTrip() {
     std::string text = p.toConf();
     Graph q;
     std::string error;
-    CHECK(Graph::fromConf(text, &q, &error));
+    CHECK(gps::conf::read(text, &q, &error));
     CHECK_EQ(error, std::string(""));
     CHECK_EQ(q.toConf(), text);  // the text is a fixed point
     CHECK_EQ(q.name, std::string("demo robot"));
@@ -322,17 +323,17 @@ static void confRoundTrip() {
 
     // File round trip.
     std::string path = "/tmp/gps_pipeline_test.conf";
-    CHECK(p.save(path, &error));
+    CHECK(gps::conf::save(p, path, &error));
     Graph r;
-    CHECK(Graph::load(path, &r, &error));
+    CHECK(gps::conf::load(path, &r, &error));
     CHECK_EQ(r.toConf(), text);
-    CHECK(!Graph::load("/no/such/dir/x.conf", &r, &error));
+    CHECK(!gps::conf::load("/no/such/dir/x.conf", &r, &error));
     CHECK(!error.empty());
     std::remove(path.c_str());
 
     // Unknown sections and keys are ignored.
     Graph u;
-    CHECK(Graph::fromConf(text + "\n[future:thing]\nx=1\n", &u, &error));
+    CHECK(gps::conf::read(text + "\n[future:thing]\nx=1\n", &u, &error));
     CHECK_EQ(u.elements.size(), p.elements.size());
 }
 
@@ -369,33 +370,33 @@ static void confErrors() {
     Graph out;
     std::string error;
     const std::string head = "[gstpipestudio]\nversion=1\n";
-    CHECK(!Graph::fromConf("", &out, &error));
-    CHECK(!Graph::fromConf("[element:a]\nfactory=x\n", &out, &error));                      // no header
-    CHECK(!Graph::fromConf("[gstpipestudio]\nversion=2\n", &out, &error));                  // other version
-    CHECK(!Graph::fromConf("key=value\n", &out, &error));                                   // before a section
-    CHECK(!Graph::fromConf(head + "[element:a]\n", &out, &error));                          // no factory
-    CHECK(!Graph::fromConf(head + "[element:a b]\nfactory=x\n", &out, &error));             // bad name
-    CHECK(!Graph::fromConf(head + "[element:a]\nfactory=x\n[element:a]\nfactory=y\n", &out, &error));
-    CHECK(!Graph::fromConf(head + "[element:a\nfactory=x\n", &out, &error));                // unclosed
-    CHECK(!Graph::fromConf(head + "[element:a]\nfactory\n", &out, &error));                 // no '='
+    CHECK(!gps::conf::read("", &out, &error));
+    CHECK(!gps::conf::read("[element:a]\nfactory=x\n", &out, &error));                      // no header
+    CHECK(!gps::conf::read("[gstpipestudio]\nversion=2\n", &out, &error));                  // other version
+    CHECK(!gps::conf::read("key=value\n", &out, &error));                                   // before a section
+    CHECK(!gps::conf::read(head + "[element:a]\n", &out, &error));                          // no factory
+    CHECK(!gps::conf::read(head + "[element:a b]\nfactory=x\n", &out, &error));             // bad name
+    CHECK(!gps::conf::read(head + "[element:a]\nfactory=x\n[element:a]\nfactory=y\n", &out, &error));
+    CHECK(!gps::conf::read(head + "[element:a\nfactory=x\n", &out, &error));                // unclosed
+    CHECK(!gps::conf::read(head + "[element:a]\nfactory\n", &out, &error));                 // no '='
     const std::string two = head + "[element:a]\nfactory=src\n[element:b]\nfactory=f\n[element:c]\nfactory=f\n";
-    CHECK(Graph::fromConf(two, &out, &error));
-    CHECK(!Graph::fromConf(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=zzz\nsinkpad=sink\n", &out, &error));
-    CHECK(!Graph::fromConf(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=b\n", &out, &error));  // sinkpad missing
-    CHECK(!Graph::fromConf(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=b\nsinkpad=sink\n"
+    CHECK(gps::conf::read(two, &out, &error));
+    CHECK(!gps::conf::read(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=zzz\nsinkpad=sink\n", &out, &error));
+    CHECK(!gps::conf::read(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=b\n", &out, &error));  // sinkpad missing
+    CHECK(!gps::conf::read(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=b\nsinkpad=sink\n"
                                 "[link:1]\nsrc=a\nsrcpad=src\nsink=c\nsinkpad=sink\n", &out, &error));  // one src pad twice
-    CHECK(!Graph::fromConf(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=c\nsinkpad=sink\n"
+    CHECK(!gps::conf::read(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=c\nsinkpad=sink\n"
                                 "[link:1]\nsrc=b\nsrcpad=src\nsink=c\nsinkpad=sink\n", &out, &error));  // one sink pad twice
-    CHECK(Graph::fromConf(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=c\nsinkpad=sink_%u\n"
+    CHECK(gps::conf::read(two + "[link:0]\nsrc=a\nsrcpad=src\nsink=c\nsinkpad=sink_%u\n"
                                "[link:1]\nsrc=b\nsrcpad=src\nsink=c\nsinkpad=sink_%u\n", &out, &error));  // a template may repeat
-    CHECK(!Graph::fromConf(two + "[link:0]\nsrc=b\nsrcpad=src\nsink=c\nsinkpad=sink\n"
+    CHECK(!gps::conf::read(two + "[link:0]\nsrc=b\nsrcpad=src\nsink=c\nsinkpad=sink\n"
                                 "[link:1]\nsrc=c\nsrcpad=src\nsink=b\nsinkpad=sink2\n", &out, &error));  // cycle
-    CHECK(!Graph::fromConf(two + "[expose:p]\ntarget=nope.x\n", &out, &error));
-    CHECK(!Graph::fromConf(two + "[expose:p]\ntarget=a.x\n[expose:p]\ntarget=b.x\n", &out, &error));
-    CHECK(!Graph::fromConf(two + "[expose:p]\ntarget=nodot\n", &out, &error));
+    CHECK(!gps::conf::read(two + "[expose:p]\ntarget=nope.x\n", &out, &error));
+    CHECK(!gps::conf::read(two + "[expose:p]\ntarget=a.x\n[expose:p]\ntarget=b.x\n", &out, &error));
+    CHECK(!gps::conf::read(two + "[expose:p]\ntarget=nodot\n", &out, &error));
     CHECK(!error.empty());
     // Windows line ends are fine.
-    CHECK(Graph::fromConf("[gstpipestudio]\r\nversion=1\r\n[element:a]\r\nfactory=src\r\n", &out, &error));
+    CHECK(gps::conf::read("[gstpipestudio]\r\nversion=1\r\n[element:a]\r\nfactory=src\r\n", &out, &error));
     CHECK_EQ(out.find("a")->factory, std::string("src"));
 }
 

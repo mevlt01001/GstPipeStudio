@@ -7,6 +7,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <set>
+#include <sstream>
 #include <tuple>
 
 namespace gps {
@@ -911,6 +912,106 @@ bool looksLikeLaunchText(const std::string& text) {
     }
     if (hasLaunchCommandPrefix(unfolded, pos, nullptr)) return true;
     return hasBangSeparator(normalizeLaunchText(trimmed));
+}
+
+// ---- text form
+
+namespace {
+
+// A value in the text form: backslash, newline and carriage return escaped (conf.cpp reads them back).
+std::string escape(const std::string& value) {
+    std::string out;
+    for (char c : value) {
+        if (c == '\\') out += "\\\\";
+        else if (c == '\n') out += "\\n";
+        else if (c == '\r') out += "\\r";
+        else out += c;
+    }
+    return out;
+}
+
+void put(std::ostringstream& out, const std::string& key, const std::string& value) {
+    out << key << "=" << escape(value) << "\n";
+}
+
+}  // namespace
+
+std::string Graph::toConf() const { return writeConf(Form::Inline); }
+
+std::string Graph::writeConf(Form form, const ReferencedCopies& copies) const {
+    // In the reference form, the members of each copy referenced are written as the copy: "<copy>" for an element,
+    // "<member inside the template>.<pad>" for a pad. Every other copy is written inline, so nothing is lost.
+    const std::map<std::string, std::string>& owner = copies.owner;  // member or nested instance -> the copy around it
+    std::vector<std::pair<const TemplateInstance*, const std::vector<std::pair<std::string, std::string>>*>> referenced;
+    for (const auto& [id, values] : copies.copies) {
+        if (const TemplateInstance* t = instance(id)) referenced.push_back({t, &values});
+    }
+    auto end = [&](const std::string& element, const std::string& pad, std::string* outPad) {
+        auto copy = owner.find(element);
+        if (copy == owner.end()) {
+            *outPad = pad;
+            return element;
+        }
+        *outPad = instance(copy->second)->local.at(element) + "." + pad;
+        return copy->second;
+    };
+
+    std::ostringstream out;
+    out << "[gstpipestudio]\nversion=1\n";
+    put(out, "name", name);
+    out << "complete=" << (complete ? 1 : 0) << "\n";
+    // The reader starts numbering after the highest number it reads; referenced members get new names every time.
+    if (form == Form::Inline) out << "next=" << nextId << "\n";
+    if (revision) out << "revision=" << revision << "\n";
+
+    for (const Element& e : elements) {
+        if (owner.count(e.name)) continue;
+        out << "\n[element:" << e.name << "]\n";
+        put(out, "factory", e.factory);
+        if (!e.group.empty()) put(out, "group", e.group);
+        for (const auto& r : e.requestSrc) out << "request." << r.first << "=" << r.second << "\n";
+        for (const auto& r : e.requestSink) out << "requestsink." << r.first << "=" << r.second << "\n";
+        for (const auto& p : e.props) put(out, "prop." + p.first, p.second);
+    }
+    int written = 0;
+    for (const Connection& l : links) {
+        auto from = owner.find(l.srcElement), to = owner.find(l.sinkElement);
+        if (from != owner.end() && to != owner.end() && from->second == to->second) continue;  // inside one copy
+        std::string srcPad, sinkPad;
+        out << "\n[link:" << written++ << "]\n";
+        put(out, "src", end(l.srcElement, l.srcPad, &srcPad));
+        put(out, "srcpad", srcPad);
+        put(out, "sink", end(l.sinkElement, l.sinkPad, &sinkPad));
+        put(out, "sinkpad", sinkPad);
+        if (!l.caps.empty()) put(out, "caps", l.caps);
+        for (const auto& p : l.sinkPadProps) put(out, "padprop." + p.first, p.second);
+    }
+    for (const ExposedParam& p : exposed) {
+        std::string property;
+        const std::string element = end(p.element, p.property, &property);
+        out << "\n[expose:" << p.name << "]\n";
+        put(out, "target", element + "." + property);
+    }
+    for (const auto& [t, values] : referenced) {
+        out << "\n[template:" << t->id << "]\n";
+        put(out, "template", t->templateName);
+        out << "revision=" << t->revision << "\n";
+        for (const auto& [param, value] : *values) {
+            if (!value.empty()) put(out, "prop." + param, value);
+        }
+    }
+    for (const TemplateInstance& t : instances) {
+        if (owner.count(t.id) || std::any_of(referenced.begin(), referenced.end(), [&](const auto& r) { return r.first->id == t.id; }))
+            continue;
+        out << "\n[template:" << t.id << "]\n";
+        put(out, "template", t.templateName);
+        out << "revision=" << t.revision << "\n";
+        if (!t.parent.empty()) put(out, "parent", t.parent);
+        if (!t.signature.empty()) put(out, "signature", t.signature);
+        for (const auto& [member, inside] : t.local) put(out, "local." + member, inside);
+        for (const ExposedParam& p : t.params) put(out, "param." + p.name, p.element + "." + p.property);
+    }
+    return out.str();
 }
 
 }  // namespace gps

@@ -1,5 +1,6 @@
 // fileoperations.cpp – see fileoperations.h.
 #include "fileoperations.h"
+#include "conf.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -277,7 +278,7 @@ void FileOperations::duplicateFile(const ExplorerEntry& entry) {
     }
     gps::Graph copy;
     std::string error;
-    if (gps::Graph::fromConf(QString::fromUtf8([&] { QFile f(copyPath); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }()).toStdString(), &copy, &error)) {
+    if (gps::conf::read(QString::fromUtf8([&] { QFile f(copyPath); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray(); }()).toStdString(), &copy, &error)) {
         editManifest(copyPath, [&](ProjectFile& manifest) {
             manifest.record(copyPath, copy);
             return true;

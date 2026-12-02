@@ -1,4 +1,4 @@
-// conf.cpp – the .conf text form of a Graph (SPEC 3). Provisional format, kept in this one file.
+// conf.cpp – see conf.h.
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -6,22 +6,11 @@
 #include <sstream>
 
 #include "files.h"
-#include "graph.h"
+#include "conf.h"
 #include "templates.h"
 
-namespace gps {
+namespace gps::conf {
 namespace {
-
-std::string escape(const std::string& value) {
-    std::string out;
-    for (char c : value) {
-        if (c == '\\') out += "\\\\";
-        else if (c == '\n') out += "\\n";
-        else if (c == '\r') out += "\\r";
-        else out += c;
-    }
-    return out;
-}
 
 std::string unescape(const std::string& value) {
     std::string out;
@@ -60,10 +49,6 @@ bool fail(std::string* error, int line, const std::string& message) {
     return false;
 }
 
-void put(std::ostringstream& out, const std::string& key, const std::string& value) {
-    out << key << "=" << escape(value) << "\n";
-}
-
 // The number a name ends with, "avidemux_12" -> 12, or -1.
 int suffixOf(const std::string& name) {
     size_t u = name.rfind('_');
@@ -74,102 +59,40 @@ int suffixOf(const std::string& name) {
     return name.size() - u > 9 ? -1 : std::stoi(name.substr(u + 1));
 }
 
-}  // namespace
 
-std::vector<std::string> Graph::referencable() const {
+// The copies the reference form names: unchanged and top-level.
+std::vector<std::string> referencable(const Graph& g) {
     std::vector<std::string> out;
-    for (const TemplateInstance& t : instances) {
-        if (t.parent.empty() && !templates::modified(*this, t.id)) out.push_back(t.id);
+    for (const TemplateInstance& t : g.instances) {
+        if (t.parent.empty() && !templates::modified(g, t.id)) out.push_back(t.id);
     }
     return out;
 }
 
-std::string Graph::toConf(Form form) const {
-    return writeConf(form, form == Form::Reference ? referencable() : std::vector<std::string>());
-}
-
-std::string Graph::writeConf(Form form, const std::vector<std::string>& copies) const {
-    // In the reference form, the members of each copy referenced are written as the copy: "<copy>" for an element,
-    // "<member inside the template>.<pad>" for a pad. Every other copy is written inline, so nothing is lost.
-    std::map<std::string, std::string> owner;  // member element or nested instance -> the referenced copy around it
-    std::vector<const TemplateInstance*> referenced;
-    for (const std::string& id : copies) {
-        const TemplateInstance* t = instance(id);
+// What the graph needs to write those copies by their template: whose members are whose, and their parameter values.
+Graph::ReferencedCopies copiesOf(const Graph& g, const std::vector<std::string>& ids) {
+    Graph::ReferencedCopies out;
+    for (const std::string& id : ids) {
+        const TemplateInstance* t = g.instance(id);
         if (!t) continue;
-        referenced.push_back(t);
-        for (const std::string& m : templates::members(*this, t->id)) owner[m] = t->id;
-        for (const std::string& n : templates::nested(*this, t->id)) owner[n] = t->id;
+        for (const std::string& m : templates::members(g, t->id)) out.owner[m] = t->id;
+        for (const std::string& n : templates::nested(g, t->id)) out.owner[n] = t->id;
+        std::vector<std::pair<std::string, std::string>> values;
+        for (const ExposedParam& p : t->params) values.push_back({p.name, templates::paramValue(g, p)});
+        out.copies.push_back({t->id, values});
     }
-    auto end = [&](const std::string& element, const std::string& pad, std::string* outPad) {
-        auto copy = owner.find(element);
-        if (copy == owner.end()) {
-            *outPad = pad;
-            return element;
-        }
-        *outPad = instance(copy->second)->local.at(element) + "." + pad;
-        return copy->second;
-    };
-
-    std::ostringstream out;
-    out << "[gstpipestudio]\nversion=1\n";
-    put(out, "name", name);
-    out << "complete=" << (complete ? 1 : 0) << "\n";
-    // The reader starts numbering after the highest number it reads; referenced members get new names every time.
-    if (form == Form::Inline) out << "next=" << nextId << "\n";
-    if (revision) out << "revision=" << revision << "\n";
-
-    for (const Element& e : elements) {
-        if (owner.count(e.name)) continue;
-        out << "\n[element:" << e.name << "]\n";
-        put(out, "factory", e.factory);
-        if (!e.group.empty()) put(out, "group", e.group);
-        for (const auto& r : e.requestSrc) out << "request." << r.first << "=" << r.second << "\n";
-        for (const auto& r : e.requestSink) out << "requestsink." << r.first << "=" << r.second << "\n";
-        for (const auto& p : e.props) put(out, "prop." + p.first, p.second);
-    }
-    int written = 0;
-    for (const Connection& l : links) {
-        auto from = owner.find(l.srcElement), to = owner.find(l.sinkElement);
-        if (from != owner.end() && to != owner.end() && from->second == to->second) continue;  // inside one copy
-        std::string srcPad, sinkPad;
-        out << "\n[link:" << written++ << "]\n";
-        put(out, "src", end(l.srcElement, l.srcPad, &srcPad));
-        put(out, "srcpad", srcPad);
-        put(out, "sink", end(l.sinkElement, l.sinkPad, &sinkPad));
-        put(out, "sinkpad", sinkPad);
-        if (!l.caps.empty()) put(out, "caps", l.caps);
-        for (const auto& p : l.sinkPadProps) put(out, "padprop." + p.first, p.second);
-    }
-    for (const ExposedParam& p : exposed) {
-        std::string property;
-        const std::string element = end(p.element, p.property, &property);
-        out << "\n[expose:" << p.name << "]\n";
-        put(out, "target", element + "." + property);
-    }
-    for (const TemplateInstance* t : referenced) {
-        out << "\n[template:" << t->id << "]\n";
-        put(out, "template", t->templateName);
-        out << "revision=" << t->revision << "\n";
-        for (const ExposedParam& p : t->params) {
-            const std::string value = templates::paramValue(*this, p);
-            if (!value.empty()) put(out, "prop." + p.name, value);
-        }
-    }
-    for (const TemplateInstance& t : instances) {
-        if (owner.count(t.id) || std::any_of(referenced.begin(), referenced.end(), [&](const TemplateInstance* r) { return r->id == t.id; }))
-            continue;
-        out << "\n[template:" << t.id << "]\n";
-        put(out, "template", t.templateName);
-        out << "revision=" << t.revision << "\n";
-        if (!t.parent.empty()) put(out, "parent", t.parent);
-        if (!t.signature.empty()) put(out, "signature", t.signature);
-        for (const auto& [member, inside] : t.local) put(out, "local." + member, inside);
-        for (const ExposedParam& p : t.params) put(out, "param." + p.name, p.element + "." + p.property);
-    }
-    return out.str();
+    return out;
 }
 
-bool Graph::fromConf(const std::string& text, Graph* out, std::string* error, const TemplateSource& templates) {
+}  // namespace
+
+std::string write(const Graph& graph, Graph::Form form) {
+    if (form == Graph::Form::Inline) return graph.toConf();
+    return graph.writeConf(form, copiesOf(graph, referencable(graph)));
+}
+
+
+bool read(const std::string& text, Graph* out, std::string* error, const TemplateSource& templates) {
     // 1. Cut the text into sections.
     std::vector<Section> sections;
     std::istringstream in(text);
@@ -318,17 +241,17 @@ std::string folderOf(const std::string& path) {
 
 }  // namespace
 
-bool Graph::save(const std::string& path, std::string* error) const { return files::writeAtomic(path, toConf(), error); }
+bool save(const Graph& graph, const std::string& path, std::string* error) { return files::writeAtomic(path, graph.toConf(), error); }
 
-std::string Graph::templatesFolder(const std::string& confPath) { return folderOf(confPath) + "/" + kTemplatesFolder; }
+std::string templatesFolder(const std::string& confPath) { return folderOf(confPath) + "/" + kTemplatesFolder; }
 
-bool Graph::saveProject(const std::string& path, std::string* error, const BeforeProjectWrite& beforeWrite) const {
+bool saveProject(const Graph& graph, const std::string& path, std::string* error, const BeforeProjectWrite& beforeWrite) {
     const std::string folder = templatesFolder(path);
     std::vector<std::string> referenced;
-    for (const std::string& id : referencable()) {
-        const TemplateInstance* instance = this->instance(id);
+    for (const std::string& id : referencable(graph)) {
+        const TemplateInstance* instance = graph.instance(id);
         const std::string file = folder + "/" + templates::fileName(instance->templateName);
-        Graph content = templates::extract(*this, id);
+        Graph content = templates::extract(graph, id);
         content.nextId = 0; // The template's local names determine its next identity on load.
         const std::string bytes = content.toConf();
         using files::CreateResult;
@@ -342,12 +265,12 @@ bool Graph::saveProject(const std::string& path, std::string* error, const Befor
         }
         referenced.push_back(id);
     }
-    const std::string replacement = writeConf(Form::Reference, referenced);
+    const std::string replacement = graph.writeConf(Graph::Form::Reference, copiesOf(graph, referenced));
     if (beforeWrite && !beforeWrite(replacement, error)) return false;
     return files::writeAtomic(path, replacement, error);
 }
 
-bool Graph::load(const std::string& path, Graph* out, std::string* error, const std::vector<std::string>& libraries) {
+bool load(const std::string& path, Graph* out, std::string* error, const std::vector<std::string>& libraries) {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
         if (error) *error = "cannot read " + path;
@@ -373,7 +296,7 @@ bool Graph::load(const std::string& path, Graph* out, std::string* error, const 
         *why = "not found in " + looked;
         return false;
     };
-    return fromConf(text.str(), out, error, find);
+    return read(text.str(), out, error, find);
 }
 
-}  // namespace gps
+}  // namespace gps::conf

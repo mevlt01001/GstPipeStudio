@@ -1,5 +1,6 @@
 // versionhistory.cpp – see versionhistory.h.
 #include "versionhistory.h"
+#include "conf.h"
 
 #include <QDir>
 #include <QFile>
@@ -34,7 +35,7 @@ bool keep(const QString& file, const QByteArray& replacement, QString* error, co
     if (content == replacement) return true;
     if (!templateFolders.isEmpty()) {
         gps::Graph previous;
-        if (gps::Graph::load(toStd(file), &previous, nullptr, toStd(templateFolders)))
+        if (gps::conf::load(toStd(file), &previous, nullptr, toStd(templateFolders)))
             content = QByteArray::fromStdString(previous.toConf());
     }
     const QDir folder(folderFor(file));

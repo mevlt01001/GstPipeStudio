@@ -5,6 +5,7 @@
 #include <iostream>
 
 #include "check.h"
+#include "conf.h"
 #include "graph.h"
 #include "names.h"
 #include "pipeline.h"
@@ -161,17 +162,17 @@ static void confForm() {
     g.linkExisting(src, "src", tpl::members(g, id).front(), "sink");
     Graph back;
     std::string error;
-    CHECK(Graph::fromConf(g.toConf(), &back, &error));
+    CHECK(gps::conf::read(g.toConf(), &back, &error));
     CHECK_EQ(error, std::string());
     CHECK_EQ(back.toConf(), g.toConf());
     CHECK(!tpl::modified(back, id));
 
     // A group must name an explicit template instance.
-    CHECK(!Graph::fromConf("[gstpipestudio]\nversion=1\n[element:a]\nfactory=a\ngroup=Chain#3\n", &back, &error));
+    CHECK(!gps::conf::read("[gstpipestudio]\nversion=1\n[element:a]\nfactory=a\ngroup=Chain#3\n", &back, &error));
 
     // A parameter outside its instance is refused.
     std::string bad = g.toConf() + "\n[template:Stray#1]\ntemplate=Stray\nparam.x=" + src + ".is-live\n";
-    CHECK(!Graph::fromConf(bad, &back, &error));
+    CHECK(!gps::conf::read(bad, &back, &error));
 }
 
 static void replacingKeepsMembership() {
@@ -227,7 +228,7 @@ static void references() {
     CHECK(g.linkExisting(inner.back(), "src", sink, "sink", "video/x-raw"));
     CHECK(tpl::setParam(g, g.instance(id)->params[0], "8000"));
 
-    const std::string text = g.toConf(Graph::Form::Reference);
+    const std::string text = gps::conf::write(g, Graph::Form::Reference);
     CHECK(text.find("factory=depay") == std::string::npos);  // the content is not in the project's conf
     CHECK(text.find("[template:Decode#1]\ntemplate=Decode\nrevision=3\nprop.bitrate=8000\n") != std::string::npos);
     CHECK(text.find("sink=Decode#1\nsinkpad=depay_0.sink\n") != std::string::npos);
@@ -240,7 +241,7 @@ static void references() {
         *t = decodeTemplate();
         return true;
     };
-    CHECK(Graph::fromConf(text, &back, &error, library));
+    CHECK(gps::conf::read(text, &back, &error, library));
     CHECK_EQ(error, std::string());
     CHECK_EQ(tpl::members(back, id).size(), size_t(3));
     CHECK(!tpl::modified(back, id));
@@ -250,15 +251,15 @@ static void references() {
     CHECK(in >= 0 && back.find(back.links[size_t(in)].sinkElement)->factory == "depay");
     CHECK(back.linkInto(sink, "sink") >= 0 && back.links[size_t(back.linkInto(sink, "sink"))].caps == "video/x-raw");
     CHECK(back.validate());
-    CHECK_EQ(back.toConf(Graph::Form::Reference), text);  // read and written again, the same file
+    CHECK_EQ(gps::conf::write(back, Graph::Form::Reference), text);  // read and written again, the same file
 
     // Without the template's file the conf cannot be read, and says which template is missing.
-    CHECK(!Graph::fromConf(text, &back, &error));
+    CHECK(!gps::conf::read(text, &back, &error));
     CHECK(error.find("Decode") != std::string::npos);
 
     // A changed copy is written whole: nothing of the change is lost.
     CHECK(g.setProps(g.instance(id)->params[0].element, {{"bitrate", "8000"}, {"preset", "fast"}}));
-    CHECK(g.toConf(Graph::Form::Reference).find("factory=depay") != std::string::npos);
+    CHECK(gps::conf::write(g, Graph::Form::Reference).find("factory=depay") != std::string::npos);
     CHECK_EQ(tpl::fileName("My cam: 2"), std::string("My_cam__2.conf"));
 }
 
@@ -271,10 +272,10 @@ static void projectFolder() {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / ("gps_project_" + std::to_string(::getpid()));
     std::filesystem::create_directories(folder);
     std::string error;
-    CHECK(g.saveProject((folder / "cam.conf").string(), &error));
+    CHECK(gps::conf::saveProject(g, (folder / "cam.conf").string(), &error));
     CHECK(std::filesystem::exists(folder / "templates" / "Decode.conf"));
     Graph back;
-    CHECK(Graph::load((folder / "cam.conf").string(), &back, &error));
+    CHECK(gps::conf::load((folder / "cam.conf").string(), &back, &error));
     CHECK_EQ(error, std::string());
     CHECK_EQ(tpl::members(back, id).size(), size_t(3));
     CHECK(!tpl::modified(back, id));
@@ -282,10 +283,10 @@ static void projectFolder() {
     Graph older;
     const std::string old = tpl::insertTemplate(older, decodeTemplate(), 0, 0);
     tpl::sync(older, old, 2);
-    CHECK(older.saveProject((folder / "door.conf").string(), &error));
-    CHECK(Graph::load((folder / "cam.conf").string(), &back, &error));
+    CHECK(gps::conf::saveProject(older, (folder / "door.conf").string(), &error));
+    CHECK(gps::conf::load((folder / "cam.conf").string(), &back, &error));
     CHECK_EQ(back.instance(id)->revision, 3);
-    CHECK(Graph::load((folder / "door.conf").string(), &back, &error));
+    CHECK(gps::conf::load((folder / "door.conf").string(), &back, &error));
     CHECK_EQ(back.instance(old)->revision, 2);
     CHECK(!tpl::modified(back, old));
 
@@ -294,16 +295,16 @@ static void projectFolder() {
     newerTemplate.elements.front().factory = "newdepay";
     Graph newer;
     const std::string latest = tpl::insertTemplate(newer, newerTemplate, 0, 0);
-    CHECK(newer.saveProject((folder / "new.conf").string(), &error));
-    CHECK(Graph::load((folder / "cam.conf").string(), &back, &error));
+    CHECK(gps::conf::saveProject(newer, (folder / "new.conf").string(), &error));
+    CHECK(gps::conf::load((folder / "cam.conf").string(), &back, &error));
     CHECK_EQ(back.instance(id)->revision, 3);
-    CHECK(Graph::load((folder / "new.conf").string(), &back, &error));
+    CHECK(gps::conf::load((folder / "new.conf").string(), &back, &error));
     CHECK_EQ(back.instance(latest)->revision, 4);
     CHECK_EQ(back.elements.front().factory, std::string("newdepay"));
 
     // Without the copy it is not found (no library given).
     std::filesystem::remove_all(folder / "templates");
-    CHECK(!Graph::load((folder / "cam.conf").string(), &back, &error));
+    CHECK(!gps::conf::load((folder / "cam.conf").string(), &back, &error));
     std::filesystem::remove_all(folder);
 }
 

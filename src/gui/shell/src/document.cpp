@@ -1,5 +1,6 @@
 // document.cpp – see document.h.
 #include "document.h"
+#include "conf.h"
 
 #include <QClipboard>
 #include <QGuiApplication>
@@ -127,7 +128,7 @@ void Document::paste() {
     const QString text = clipboard->text();
     gps::Graph clip;
     std::string error;
-    if (gps::Graph::fromConf(text.toStdString(), &clip, &error)) {
+    if (gps::conf::read(text.toStdString(), &clip, &error)) {
         const QStringList created = controller_->pasteSubplan(clip);
         if (!created.isEmpty()) scene_->setSelectedElements(created);
         return;

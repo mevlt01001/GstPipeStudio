@@ -1,4 +1,5 @@
 #include "pipeline.h"
+#include "conf.h"
 #include "nodes.h"
 #include "templates.h"
 #include "actions.h"
@@ -70,7 +71,7 @@ void invariantsAndFragments() {
     Graph bad=p.graph();bad.links.push_back(bad.links.front());CHECK(!bad.validate());
     bad=p.graph();bad.find(a)->x=std::numeric_limits<double>::infinity();CHECK(!bad.validate());
     auto saved=p.graph().toConf();Graph loaded;std::string error;
-    CHECK(Graph::fromConf(saved,&loaded,&error));CHECK(p.reset(loaded));CHECK_EQ(p.graph().toConf(),saved);
+    CHECK(gps::conf::read(saved,&loaded,&error));CHECK(p.reset(loaded));CHECK_EQ(p.graph().toConf(),saved);
 }
 void results() {
     Pipeline p("pipeline", traits); DeferredBackend backend;

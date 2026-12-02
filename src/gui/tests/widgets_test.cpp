@@ -35,6 +35,7 @@
 #include <QStatusBar>
 
 #include "canvasscene.h"
+#include "conf.h"
 #include "canvasview.h"
 #include "capspage.h"
 #include "drawer.h"
@@ -337,7 +338,7 @@ private slots:
         w.contextMenus()->element(*w.front(), source, QPoint(10, 10));
         choose(&w, "actionCopy");
         gps::Graph copied; std::string error;
-        QVERIFY(gps::Graph::fromConf(QGuiApplication::clipboard()->text().toStdString(), &copied, &error));
+        QVERIFY(gps::conf::read(QGuiApplication::clipboard()->text().toStdString(), &copied, &error));
         QCOMPARE(copied.elements.size(), size_t(1));
         QVERIFY(copied.links.empty());
         w.contextMenus()->element(*w.front(), source, QPoint(10, 10));
@@ -712,7 +713,7 @@ private slots:
         QCOMPARE(backup.title, QString("Untitled-1"));
         gps::Graph content;
         std::string error;
-        QVERIFY(gps::Graph::load(BackupService::contentOf(backup.id).toStdString(), &content, &error));
+        QVERIFY(gps::conf::load(BackupService::contentOf(backup.id).toStdString(), &content, &error));
         QCOMPARE(content.elements.size(), size_t(1));
         // Undone back to where it was clean, it has nothing to back up; redone, it has again.
         QVERIFY(c->undo());
@@ -747,7 +748,7 @@ private slots:
         gps::Graph changed;
         changed.addSource("audiotestsrc");
         std::string error;
-        QVERIFY(changed.save(a.toStdString(), &error));
+        QVERIFY(gps::conf::save(changed, a.toStdString(), &error));
         auto fresh = makeController();
         MainWindow again(fresh.get());
         again.show();
@@ -901,7 +902,7 @@ private slots:
         QVERIFY(!c->modified());
         gps::Graph written;
         std::string error;
-        QVERIFY(gps::Graph::load(a.toStdString(), &written, &error));
+        QVERIFY(gps::conf::load(a.toStdString(), &written, &error));
         QCOMPARE(written.elements.size(), size_t(3));
 
         // Deleted on disk: the tab stays, marked deleted and modified; back as it was (a checkout), it is clean again.
@@ -2798,7 +2799,7 @@ private slots:
         const std::string src = g.addSource("videotestsrc");
         g.addAfter(src, "src", "avidemux", "sink");  // a factory no other test asked about: the open waits for it
         std::string error;
-        QVERIFY(g.save(file.toStdString(), &error));
+        QVERIFY(gps::conf::save(g, file.toStdString(), &error));
         MainWindow w(c.get());
         w.show();
         w.openFile(file);
@@ -2833,7 +2834,7 @@ private slots:
         QVERIFY(!c->running());
         gps::Graph saved;
         std::string error;
-        QVERIFY(gps::Graph::load(file.toStdString(), &saved, &error));
+        QVERIFY(gps::conf::load(file.toStdString(), &saved, &error));
         QCOMPARE(saved.elements.size(), size_t(2));
     }
 

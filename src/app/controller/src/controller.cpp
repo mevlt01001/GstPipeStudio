@@ -1,6 +1,7 @@
 // controller.cpp – see controller.h. Rules come from gps_pipeline; this file only sequences the sessions with each
 // other and with the helpers.
 #include "controller.h"
+#include "conf.h"
 
 #include "actions.h"
 #include "boxplacement.h"
@@ -666,7 +667,7 @@ void Controller::load(const QString& source, std::shared_ptr<SaveTarget> target,
     std::string error;
     std::vector<std::string> libraries;
     for (const QString& folder : (target ? target : target_)->templateFolders()) libraries.push_back(toStd(folder));
-    if (!gps::Graph::load(toStd(source), loaded.get(), &error, libraries)) {
+    if (!gps::conf::load(toStd(source), loaded.get(), &error, libraries)) {
         report(NoticeSeverity::Error, "Unable to open file", fromStd(error), true);
         return;
     }
@@ -746,7 +747,7 @@ bool Controller::addLaunch(const QString& description, double targetX, double ta
         std::string error;
         std::vector<std::string> libraries;
         for (const QString& folder : target_->templateFolders()) libraries.push_back(toStd(folder));
-        if (!gps::Graph::load(toStd(path), imported.get(), &error, libraries)) {
+        if (!gps::conf::load(toStd(path), imported.get(), &error, libraries)) {
             report(NoticeSeverity::Error, "Unable to import pipeline", fromStd(error), true);
             emit changed();
             return;

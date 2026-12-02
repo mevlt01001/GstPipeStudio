@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QScopeGuard>
 #include "pluginpaths.h"
+#include "conf.h"
 #include <QLineF>
 #include <QSignalSpy>
 #include <QFileInfo>
@@ -537,7 +538,7 @@ private slots:
         QTemporaryDir dir;
         QVERIFY(saved(saveAs(*c, dir.filePath("x.conf"))));
         gps::Graph written;
-        QVERIFY(gps::Graph::load(toStd(dir.filePath("x.conf")), &written, nullptr));
+        QVERIFY(gps::conf::load(toStd(dir.filePath("x.conf")), &written, nullptr));
         QVERIFY(!written.complete);
         QVERIFY(!c->modified());
         ElementView v = c->view(sink);
@@ -638,7 +639,7 @@ private slots:
         QVERIFY(!c->modified());
         QCOMPARE(c->target().path(), path);
         gps::Graph persisted; std::string loadError;
-        QVERIFY(gps::Graph::load(path.toStdString(), &persisted, &loadError));
+        QVERIFY(gps::conf::load(path.toStdString(), &persisted, &loadError));
         QVERIFY(persisted.complete);
         QVERIFY(c->launchCommand().contains("gst-launch-1.0 demo"));
         QVERIFY(c->launchCommand().contains("GPS_PIPELINE_PATH=" + dir.path()));
@@ -658,7 +659,7 @@ private slots:
         QVERIFY(settle(*other));
         QVERIFY(other->modified());
         QVERIFY(saved(other->save()));
-        QVERIFY(gps::Graph::load(path.toStdString(), &persisted, &loadError));
+        QVERIFY(gps::conf::load(path.toStdString(), &persisted, &loadError));
         QVERIFY(!persisted.complete);
     }
 
@@ -784,7 +785,7 @@ private slots:
         QCOMPARE(history.size(), 1);
         QVERIFY(QDir(dir.filePath("templates")).removeRecursively());
         gps::Graph restored;
-        QVERIFY(gps::Graph::load(toStd(history.front().path), &restored, nullptr));
+        QVERIFY(gps::conf::load(toStd(history.front().path), &restored, nullptr));
         QCOMPARE(restored.instances.front().revision, 1);
         QCOMPARE(text(restored.elements.front().props.at("silent")), QString("true"));
     }
@@ -1027,7 +1028,7 @@ private slots:
 
         gps::Graph misnamed = one;
         misnamed.name = "Another";
-        QVERIFY(misnamed.save(toStd(folder.filePath("misnamed.conf")), nullptr));
+        QVERIFY(gps::conf::save(misnamed, toStd(folder.filePath("misnamed.conf")), nullptr));
         library.reload();
         QVERIFY(!library.plan("Another"));
         QVERIFY(!library.save("misnamed", one).ok);

@@ -1,5 +1,6 @@
 // templatelibrary.cpp – see templatelibrary.h.
 #include "templatelibrary.h"
+#include "conf.h"
 
 #include <QDir>
 #include <QFile>
@@ -31,7 +32,7 @@ void TemplateLibrary::reload() {
     for (const QString& name : folder.entryList({"*.conf"}, QDir::Files, QDir::Name)) {
         const QString path = folder.filePath(name);
         gps::Graph plan;
-        if (!gps::Graph::load(toStd(path), &plan, nullptr) || plan.elements.empty() ||
+        if (!gps::conf::load(toStd(path), &plan, nullptr) || plan.elements.empty() ||
             file(fromStd(plan.name)) != path) continue;
         plans_.push_back(std::move(plan));
     }
@@ -154,7 +155,7 @@ SaveResult TemplateLibrary::write(const QString& wanted, gps::Graph content, con
     if (!VersionHistory::keep(target, QByteArray::fromStdString(content.toConf()), &historyError))
         return SaveResult::failed("Unable to save the template: " + historyError);
     std::string failure;
-    if (!content.save(toStd(target), &failure)) return SaveResult::failed("Unable to save the template: " + fromStd(failure));
+    if (!gps::conf::save(content, toStd(target), &failure)) return SaveResult::failed("Unable to save the template: " + fromStd(failure));
     return SaveResult::written(target, content.revision);
 }
 
@@ -203,7 +204,7 @@ QString TemplateLibrary::removalNote(const QString& name) const {
 bool TemplateLibrary::exportTo(const QString& name, const QString& file, QString* error) const {
     const gps::Graph* t = plan(name);
     std::string failure;
-    if (t && t->save(toStd(file), &failure)) return true;
+    if (t && gps::conf::save(*t, toStd(file), &failure)) return true;
     if (error) *error = t ? fromStd(failure) : "There is no template named " + name + ".";
     return false;
 }
@@ -211,7 +212,7 @@ bool TemplateLibrary::exportTo(const QString& name, const QString& file, QString
 QString TemplateLibrary::importFrom(const QString& file, QString* error) {
     gps::Graph t;
     std::string failure;
-    if (!gps::Graph::load(toStd(file), &t, &failure, {toStd(AppPaths::templates())}) || t.elements.empty()) {
+    if (!gps::conf::load(toStd(file), &t, &failure, {toStd(AppPaths::templates())}) || t.elements.empty()) {
         if (error) *error = "Not a template: " + (failure.empty() ? QString("it holds no elements") : fromStd(failure));
         return QString();
     }

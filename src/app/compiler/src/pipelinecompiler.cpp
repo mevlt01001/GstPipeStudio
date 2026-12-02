@@ -1,4 +1,5 @@
 #include "pipelinecompiler.h"
+#include "conf.h"
 
 #include "pluginlibrary.h"
 
@@ -1253,10 +1254,10 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
     }
 
     // Flatten template instances via Inline conf round-trip.
-    const std::string inlineConf = graph.toConf(gps::Graph::Form::Inline);
+    const std::string inlineConf = graph.toConf();
     gps::Graph flatGraph;
     std::string confErr;
-    if (!gps::Graph::fromConf(inlineConf, &flatGraph, &confErr)) {
+    if (!gps::conf::read(inlineConf, &flatGraph, &confErr)) {
         res.error = "Failed to flatten pipeline: " + QString::fromStdString(confErr);
         return res;
     }

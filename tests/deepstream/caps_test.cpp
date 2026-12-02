@@ -3,6 +3,7 @@
 #include <string>
 
 #include "capstext.h"
+#include "conf.h"
 #include "check.h"
 #include "graph.h"
 
@@ -19,7 +20,7 @@ static std::string capsOfLink(const gps::Graph& plan, const std::string& src, co
 int main() {
     gps::Graph plan;
     std::string error;
-    bool loaded = gps::Graph::load(std::string(GPS_DS_PLANS) + "/s5_caps_choice.conf", &plan, &error);
+    bool loaded = gps::conf::load(std::string(GPS_DS_PLANS) + "/s5_caps_choice.conf", &plan, &error);
     CHECK(loaded);
     if (!loaded) {
         std::printf("load: %s\n", error.c_str());
@@ -50,7 +51,7 @@ int main() {
 
     // .conf round trip keeps the parentheses and the feature
     gps::Graph again;
-    CHECK(gps::Graph::fromConf(plan.toConf(), &again, &error));
+    CHECK(gps::conf::read(plan.toConf(), &again, &error));
     CHECK_EQ(capsOfLink(again, "nvvideoconvert_1", "nvvideoconvert_2"), nvmm.toText());
 
     // setCaps writes the same text

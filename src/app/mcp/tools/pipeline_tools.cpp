@@ -1,5 +1,6 @@
 // pipeline_tools.cpp – see pipeline_tools.h.
 #include "pipeline_tools.h"
+#include "conf.h"
 
 #include <QEventLoop>
 #include <QHash>
@@ -332,7 +333,7 @@ QJsonObject ProbePipelineMetricsTool::execute(McpToolContext& ctx, const QJsonOb
     }
     const QString confPath = tmp.filePath("probe.conf");
     std::string saveErr;
-    if (!ctx.controller->plan().save(toStd(confPath), &saveErr)) {
+    if (!gps::conf::save(ctx.controller->plan(), toStd(confPath), &saveErr)) {
         if (isError) *isError = true;
         return toolTextResult(fromStd(saveErr), true);
     }

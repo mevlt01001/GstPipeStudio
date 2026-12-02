@@ -1,5 +1,6 @@
 // Import a gst-launch pipeline description through GStreamer's parser and pad API.
 #include "common.h"
+#include "conf.h"
 #include "importer.h"
 #include <cstdlib>
 
@@ -25,7 +26,7 @@ int main(int argc, char** argv) {
         "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>");
     gps::ImportResult imported;
     bool ok = gps::importLaunch(description, probeMs, &imported, &error);
-    if (ok) ok = imported.graph.save(path, &error);
+    if (ok) ok = gps::conf::save(imported.graph, path, &error);
     gps::ImportReply reply;
     reply.status = ok ? "ok" : "error";
     reply.message = error;

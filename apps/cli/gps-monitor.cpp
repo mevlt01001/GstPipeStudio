@@ -1,5 +1,6 @@
 // Streams one JSON sample per line; the final line is the normal run result.
 #include "builder.h"
+#include "conf.h"
 #include "common.h"
 
 int main(int argc, char** argv) {
@@ -11,7 +12,7 @@ int main(int argc, char** argv) {
     if (!gps::takeTimeout(&args, &options.timeoutMs, &error)) return gps::usageError(out, error);
     if (args.size() != 1) return gps::usageError(out, "gps-monitor <pipeline.conf> [--timeout-ms N]");
     gps::Graph graph;
-    if (!gps::Graph::load(args[0], &graph, &error)) return gps::usageError(out, error);
+    if (!gps::conf::load(args[0], &graph, &error)) return gps::usageError(out, error);
     gps::installStopHandler();
     options.shouldStop = gps::stopRequested;
     options.onTelemetry = [&out](const gps::TelemetrySample& sample) { out.json(gps::toJson(sample)); };

@@ -1,4 +1,5 @@
 #include "importer.h"
+#include "conf.h"
 #include "nativepad.h"
 #include <gst/gst.h>
 #include <algorithm>
@@ -290,7 +291,7 @@ bool importLaunch(const std::string& description, int probeMs, ImportResult* out
     if (!error->empty()) return false;
     collapseCapsFilters(result.graph);
     Graph check;
-    if (!Graph::fromConf(result.graph.toConf(), &check, error)) return false;
+    if (!gps::conf::read(result.graph.toConf(), &check, error)) return false;
     *out = std::move(result);
     return true;
 }
