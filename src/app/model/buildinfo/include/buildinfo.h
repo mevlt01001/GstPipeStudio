@@ -1,3 +1,4 @@
+// buildinfo.h – what this build is: its version, revision and channel, and the window title and settings name they make.
 #pragma once
 #include <QString>
 namespace BuildInfo {

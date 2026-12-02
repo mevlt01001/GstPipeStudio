@@ -1,3 +1,4 @@
+// plugineditorwindow.h – the editor of a custom plugin's source: the code, its build output and diagnostics, Build and Reload.
 #pragma once
 
 #include <QFileSystemWatcher>

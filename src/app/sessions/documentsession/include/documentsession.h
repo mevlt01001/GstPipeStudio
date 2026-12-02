@@ -1,3 +1,4 @@
+// documentsession.h – one open document's parts kept together, its Controller and its backup; DocumentSessions opens and closes them.
 #pragma once
 
 #include <memory>

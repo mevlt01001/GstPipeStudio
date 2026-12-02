@@ -1,3 +1,4 @@
+// actions.h – named edits (IAction) the GraphEditor executes as one undo step: move elements, disconnect, insert a fragment.
 #pragma once
 #include "pipeline.h"
 

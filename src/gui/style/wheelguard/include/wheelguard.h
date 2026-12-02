@@ -1,3 +1,4 @@
+// wheelguard.h – the mouse wheel never edits a value control: it scrolls the form around it.
 #pragma once
 #include <QObject>
 class QApplication;

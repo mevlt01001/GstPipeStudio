@@ -1,3 +1,4 @@
+// plugintoolchain.h – building a custom plugin and loading it: the compiler run, its diagnostics and the result.
 #pragma once
 
 #include <QList>

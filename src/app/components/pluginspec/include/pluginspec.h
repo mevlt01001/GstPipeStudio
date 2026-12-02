@@ -1,3 +1,4 @@
+// pluginspec.h – a custom plugin's specification: its archetype, pads, caps, input, coordination and properties.
 #pragma once
 
 #include <QJsonObject>

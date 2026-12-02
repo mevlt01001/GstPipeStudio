@@ -1,3 +1,4 @@
+// gst_engine.h – the native execution backend: validates or runs an ExecutionPlan in this process with GStreamer (gps-update).
 #pragma once
 #include "session.h"
 #include "pipeline.h"

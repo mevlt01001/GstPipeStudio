@@ -1,3 +1,4 @@
+// connectionpreview.h – the wire drawn from a pad while the user drags a new link; it retracts when dropped nowhere.
 #pragma once
 #include <QGraphicsObject>
 #include <QPainterPath>

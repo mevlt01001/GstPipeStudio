@@ -1,3 +1,4 @@
+// pluginlibrary.h – the custom plugins as a component provider: create, build, edit, import and export them, and their build state.
 #pragma once
 
 #include <QMap>

@@ -1,3 +1,4 @@
+// runtime.h – what a validation or a run reports: every pad with its caps, element diagnostics, run results and telemetry samples (SPEC 7).
 #pragma once
 #include <cstdint>
 #include <string>

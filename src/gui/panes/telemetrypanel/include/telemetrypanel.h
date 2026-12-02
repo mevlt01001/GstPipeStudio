@@ -1,3 +1,4 @@
+// telemetrypanel.h – the Live metrics panel: one element's samples as a table and trends while the pipeline runs.
 #pragma once
 #include <QWidget>
 #include <QMap>

@@ -1,3 +1,4 @@
+// executionbackend.h – validation and runs in a helper process (gps-update, gps-run): a plugin that crashes takes the helper down, not the window.
 #pragma once
 #include "helperclient.h"
 #include "pipeline.h"

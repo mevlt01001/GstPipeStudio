@@ -1,3 +1,4 @@
+// pipeline.h – one pipeline being edited: Pipeline owns the committed Graph and its revisions, GraphEditor drafts, commits, undoes and redoes, and an ExecutionPlan is what one validation or run executes.
 #pragma once
 
 #include "graph.h"

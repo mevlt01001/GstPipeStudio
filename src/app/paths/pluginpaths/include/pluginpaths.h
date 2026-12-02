@@ -1,3 +1,4 @@
+// pluginpaths.h – where the custom plugins and their built libraries live, and the GStreamer search path that includes them.
 #pragma once
 
 #include <QProcessEnvironment>

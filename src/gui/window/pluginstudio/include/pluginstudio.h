@@ -1,3 +1,4 @@
+// pluginstudio.h – the window's custom plugin flows: create, edit, build, export and import, and placing one on the canvas.
 #pragma once
 
 #include <QHash>

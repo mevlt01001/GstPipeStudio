@@ -1,3 +1,4 @@
+// pipelinecompiler.h – a pipeline exported as a standalone shared library (.so) on the runtime SDK: its name rules, generated sources and build.
 #pragma once
 
 #include <QString>

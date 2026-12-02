@@ -1,3 +1,4 @@
+// telemetry.h – live samples from a running pipeline's pads (processing time, drop rate, age, queue level), never changing a buffer or the graph.
 #pragma once
 #include "runtime.h"
 #include <gst/gst.h>

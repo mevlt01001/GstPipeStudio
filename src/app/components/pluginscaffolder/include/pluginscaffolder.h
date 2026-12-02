@@ -1,3 +1,4 @@
+// pluginscaffolder.h – a custom plugin's sources made from its specification: the C++ file, its CMake, the AI prompt, and updates of the regions the specification owns.
 #pragma once
 
 #include "pluginspec.h"

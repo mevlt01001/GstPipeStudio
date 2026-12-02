@@ -1,3 +1,4 @@
+// pipelinefiledialog.h – the file chooser for a pipeline (.conf): the system's own dialog for users, a widget form for screenshots and tests.
 #pragma once
 #include <QDir>
 #include <QFileDialog>

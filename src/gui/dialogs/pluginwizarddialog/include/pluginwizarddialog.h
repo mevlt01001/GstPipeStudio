@@ -1,3 +1,4 @@
+// pluginwizarddialog.h – the wizard that writes a custom plugin's specification: its name, archetype, pads, caps and properties.
 #pragma once
 
 #include <QDialog>

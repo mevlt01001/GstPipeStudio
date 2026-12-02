@@ -1,3 +1,4 @@
+// notice.h – a message for the user: its severity, title and detail, and whether the log holds more.
 #pragma once
 
 #include <QString>

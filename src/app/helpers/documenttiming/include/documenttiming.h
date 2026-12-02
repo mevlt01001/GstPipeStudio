@@ -1,3 +1,4 @@
+// documenttiming.h – the timings one document's validation uses (delays and timeouts), read from the environment.
 #pragma once
 
 struct DocumentTiming {

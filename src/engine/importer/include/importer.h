@@ -1,3 +1,4 @@
+// importer.h – a gst-launch description read into a Graph: parsed by GStreamer, then its elements, properties and linked pads (gps-import).
 #pragma once
 
 #include "iengine_capabilities.h"
