@@ -14,6 +14,6 @@ When adding a new feature:
 2. If the new capability does not fit any existing interface, **do not add methods to a locked Protocol Class** if existing implementations do not need them. Instead, define a **new narrow Capability Protocol Class** in `contracts/` and implement it in a new submodule.
 
 ## 3. Sibling Isolation & Dependency Injection
-- Sibling submodules inside `src/engine/*` or `src/app/*` communicate through `contracts/` or narrow public headers; never bypass layer boundaries.
+- Sibling submodules inside `engine/*` or `app/*` communicate through `contracts/` or narrow public headers; never bypass layer boundaries.
 - Wire concrete implementations to contracts only at the Composition Root (`AppServices`, `GstPipeStudio`, `McpServerCore::registerTool`, or `apps/*/main.cpp`).
 - Colocate unit tests with each module (`src/<unit>/tests/`) and tag every CTest with hierarchical `LABELS` (e.g., `core`, `pipeline`, `engine.telemetry`, `app.mcp`, `gui`).

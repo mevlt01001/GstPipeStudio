@@ -18,7 +18,7 @@ Ask: *"Can this feature be implemented as a new concrete class behind an existin
 - If a new contract is required, create a pure C++ interface with zero data members, `virtual ~IName() = default;`, and `<= 8` pure virtual methods. See [protocol-template.md](./references/protocol-template.md).
 
 ## Step 2: Submodule Placement & Composition Root Wiring
-1. Place the implementation in the lowest valid DAG level (`src/core`, `src/pipeline`, `src/engine/<submod>`, `src/app/<submod>`, or `src/gui/<submod>`).
+1. Place the implementation in the lowest valid DAG level (`core`, `pipeline`, `engine/<submod>`, `app/<submod>`, or `gui/<submod>`).
 2. Register new source files in that layer's `CMakeLists.txt`.
 3. Wire the concrete class at the Composition Root (`AppServices`, `McpServerCore`, `GstPipeStudio`, or `apps/*/main.cpp`).
 

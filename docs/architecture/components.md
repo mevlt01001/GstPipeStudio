@@ -1,7 +1,8 @@
 # Component map
 
-Status: **applied** to `src/` on 2026-12-02. Every level is a tree of components, one folder and CMake target per
-component and a mainlib per node; there is no dependency cycle left at any level. Section 3 is generated from the
+Status: **applied** on 2026-12-02. The levels sit right under the repository root (`core`, `pipeline`, `engine`, `app`,
+`gui`, next to `sdk` and `apps`); every level is a tree of components, one folder and CMake target per component and a
+mainlib per node; there is no dependency cycle left at any level. Section 3 is generated from the
 folders: `scripts/component_tree.py` prints it, so after a change to the tree, paste its output here.
 
 ## 1. The rules
@@ -42,9 +43,9 @@ library of 59 components each, and four GUI test programs built a whole `MainWin
 ## 3. The tree
 
 ```
-src/core
+core
 
-src/pipeline
+pipeline
 ├── 1 text
 │   ├── 1.1 json                             the smallest JSON writer and reader that do the job
 │   └── 1.2 files                            the one way the application writes a file, and the one way it turns a name into a file name
@@ -63,7 +64,7 @@ src/pipeline
     ├── 8.1 conf                             the .conf files of a Graph (SPEC 3): reading the text, the project form with its templates/ folder, and files
     └── 8.2 wire                             the JSON the helper programs print and the GUI reads (SPEC 7)
 
-src/engine
+engine
 ├── 1 gst
 │   ├── 1.1 gstcompat                        the two GStreamer calls that appeared in 1.20; older GStreamer (1.16 and up) gets the old equivalents
 │   └── 1.2 nativepad                        how a native GstPad is named in Graph terms (Connection in graph.h)
@@ -77,7 +78,7 @@ src/engine
 ├── 5 gst_engine                             the native execution backend: validates or runs an ExecutionPlan in this process with GStreamer (gps-update)
 └── 6 importer                               a gst-launch description read into a Graph: parsed by GStreamer, then its elements, properties and linked pads (gps-import)
 
-src/app
+app
 ├── 1 model
 │   ├── 1.1 notice                           a message for the user: its severity, title and detail, and whether the log holds more
 │   ├── 1.2 diagnosticlog                    structured application-wide diagnostic log bus segmented by channel
@@ -149,7 +150,7 @@ src/app
 └── 12 sessions
     └── 12.1 documentsession                 one open document's parts kept together, its Controller and its backup; DocumentSessions opens and closes them
 
-src/gui
+gui
 ├── 1 style
 │   ├── 1.1 wheelguard                       the mouse wheel never edits a value control: it scrolls the form around it
 │   ├── 1.2 theme                            The active desktop colour scheme and its shared widget and canvas roles
@@ -232,7 +233,8 @@ src/gui
 
 ## 4. Build and test shape
 
-- A leaf is a folder with `include/`, `src/` (and later `tests/`); `gps_component(<target> DEPS ...)` builds it, and
+- A leaf is a folder with its header and source side by side (and its `tests/`); `gps_component(<target> DEPS ...)`
+  builds it, and
   `gps_node(<target> <children>)` makes a node's mainlib (`cmake/GpsComponents.cmake`). Targets are named by path:
   `gps_gui_canvas_items_linkitem`, node `gps_gui_canvas_items`, level `gps_gui`. Headers keep their names.
 - `scripts/affected_tests.py` maps a change to its targets, follows every target above that uses them and runs the
@@ -246,7 +248,7 @@ src/gui
 1. ~~This map~~ done.
 2. ~~The tools~~ done: `affected_tests.py`, the cycle and component checks, `component_tree.py`.
 3. ~~Break the cycles~~ done: C1–C7, the hidden ones and the module cycles.
-4. ~~Move files into the tree~~ done for `src/pipeline`, `src/engine`, `src/app`, `src/gui`.
+4. ~~Move files into the tree~~ done for `pipeline`, `engine`, `app`, `gui`.
 5. **Move the tests down** to the leaf they test, so a change runs only its own tests and those above it; today the
    GUI and app tests are still programs of their level.
 6. **Split the oversized leaves**, one per change: `pipelinecompiler`, `graph`, `mainwindow`, `controller`,

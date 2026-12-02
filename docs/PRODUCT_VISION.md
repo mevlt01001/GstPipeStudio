@@ -21,35 +21,35 @@ Defining clear boundaries keeps the product sharp, maintainable, and commerciall
 
 ---
 
-## 3. Pitchfork + Lakos 8-Level Physical Dependency DAG
+## 3. Lakos 8-Level Physical Dependency DAG
 
 ```text
   apps/{studio,cli,mcp,gst_plugin}  (Level 7 — Thin Composition Roots)
         │
-        ├──► src/gui/{contracts,canvas,explorer,pages,widgets,shell}  (Level 6 — Qt6 Widgets, zero GStreamer)
+        ├──► gui/{contracts,canvas,explorer,pages,widgets,shell}  (Level 6 — Qt6 Widgets, zero GStreamer)
         │          │
         │          ▼
-        └──► src/app/{contracts,model,services,persistence,plugins,compiler,controller,layout,mcp}  (Levels 4–5 — Qt Core/Gui)
+        └──► app/{contracts,model,services,persistence,plugins,compiler,controller,layout,mcp}  (Levels 4–5 — Qt Core/Gui)
                    │
                    ▼
-             src/engine/{contracts,gstwrapper,session,inspector,importer,telemetry}  (Levels 2–3 — GStreamer, zero Qt)
+             engine/{contracts,gstwrapper,session,inspector,importer,telemetry}  (Levels 2–3 — GStreamer, zero Qt)
                    │
-                   ├──► src/pipeline  (Level 1 — Pure C++17 Graph/Editor/Templates, zero Qt/GStreamer)
+                   ├──► pipeline  (Level 1 — Pure C++17 Graph/Editor/Templates, zero Qt/GStreamer)
                    ├──► sdk/element   (Level 1 — Standalone C++17 GstElement SDK)
                    ├──► sdk/runtime   (Level 1 — Standalone C99/C++17 .so Host Loader)
                    ▼
-             src/core  (Level 0 — Pure C++17 IModule & ExtensionRegistry<T>)
+             core  (Level 0 — Pure C++17 IModule & ExtensionRegistry<T>)
 ```
 
 | Level | Location | Responsibility | Allowed Dependencies |
 | :--- | :--- | :--- | :--- |
-| **0. `Core`** | `src/core/` | `IModule` Protocol Class and `ExtensionRegistry<T>`. | Pure C++17 only. **Zero Qt, zero GStreamer.** |
-| **1. `Pipeline`** | `src/pipeline/` | Authored `Graph`, topology rules, undo/redo (`GraphEditor`), `.conf` codec, `TemplateInstance` semantics, structured `ElementDiagnostic`. | Pure C++17 + `src/core`. **Zero Qt, zero GStreamer.** |
+| **0. `Core`** | `core/` | `IModule` Protocol Class and `ExtensionRegistry<T>`. | Pure C++17 only. **Zero Qt, zero GStreamer.** |
+| **1. `Pipeline`** | `pipeline/` | Authored `Graph`, topology rules, undo/redo (`GraphEditor`), `.conf` codec, `TemplateInstance` semantics, structured `ElementDiagnostic`. | Pure C++17 + `core`. **Zero Qt, zero GStreamer.** |
 | **1. `ElementSDK`** | `sdk/element/` | Pure OOP C++17 `GstElement` custom plugin SDK (`Video`, `Audio`, `ByteStream`, `BufferList`, `BufferPool`, `DmaBuf`, `CustomMeta<T>`, `NVMM`, `Pull-mode`, `URI`, `Clock`). | GStreamer C APIs (+ optional DeepStream). **Zero Qt, zero `src/`.** |
 | **1. `RuntimeSDK`** | `sdk/runtime/` | Standalone ABI-stable C99/C++17 host library (`gps::runtime::Pipeline`) that loads compiled pipeline `.so` files (`open`, `start`, `pause`, `stop`, `setParam`, `pushFrame`, `setFrameCallback`, `metrics`). | Standard C++17 + `dlopen`. **Zero Qt, zero `src/` headers.** |
-| **2–3. `Engine`** | `src/engine/` | `contracts/` (`IFactoryInspector`, `IPipelineImporter`, `IExecutionBackend`) + `gstwrapper/`, `session/`, `inspector/`, `importer/`, `telemetry/`. | `src/pipeline`, `src/core`, GStreamer C APIs (`contracts/` has zero `<gst/...>`). **Zero Qt.** |
-| **4–5. `App`** | `src/app/` | `contracts/` (`IMcpTool`, `IPipelineExporter`), `controller/`, `services/`, `persistence/`, `plugins/`, `compiler/`, `layout/`, `mcp/` (modular `IMcpTool` registry). | `src/core`, `src/pipeline`, Qt6 Core/Gui/Network, `external/quickjs`. **Zero `QtWidgets`, zero `<gst/...>`.** |
-| **6. `GUI`** | `src/gui/` | `contracts/` (`IExplorerSource`), `canvas/`, `explorer/`, `pages/`, `widgets/`, `shell/` (`MainWindow`, `OnboardingDialog`, `McpInspectorPanel`, `TelemetryPanel`). | `src/app`, Qt6 Widgets. **Zero direct `<gst/...>` includes.** |
+| **2–3. `Engine`** | `engine/` | `contracts/` (`IFactoryInspector`, `IPipelineImporter`, `IExecutionBackend`) + `gstwrapper/`, `session/`, `inspector/`, `importer/`, `telemetry/`. | `pipeline`, `core`, GStreamer C APIs (`contracts/` has zero `<gst/...>`). **Zero Qt.** |
+| **4–5. `App`** | `app/` | `contracts/` (`IMcpTool`, `IPipelineExporter`), `controller/`, `services/`, `persistence/`, `plugins/`, `compiler/`, `layout/`, `mcp/` (modular `IMcpTool` registry). | `core`, `pipeline`, Qt6 Core/Gui/Network, `external/quickjs`. **Zero `QtWidgets`, zero `<gst/...>`.** |
+| **6. `GUI`** | `gui/` | `contracts/` (`IExplorerSource`), `canvas/`, `explorer/`, `pages/`, `widgets/`, `shell/` (`MainWindow`, `OnboardingDialog`, `McpInspectorPanel`, `TelemetryPanel`). | `app`, Qt6 Widgets. **Zero direct `<gst/...>` includes.** |
 | **7. `Apps`** | `apps/` | Thin Composition Roots: `studio/` (`gstpipestudio`), `cli/` (`gps-*`), `mcp/` (`gps-mcp`), `gst_plugin/` (`libgstgpsconf.so`). | Wires implementations to contracts. |
 
 - **Scope Lock & AIDD Governance:** Enforced mechanically by `scripts/check_architecture.py` and `scripts/check_agents_governance.py` (`ctest -L governance`), backed by `AGENTS.md` and `.agents/{rules,skills}/`.
