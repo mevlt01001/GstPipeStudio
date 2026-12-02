@@ -126,13 +126,14 @@ bool Builder::build() {
         g_signal_connect(node.second, "no-more-pads", G_CALLBACK(onNoMorePads), this);
     }
 
-    // 4. the pads that exist now: Always ones, then the Request ones the Graph asks for
+    // 4. the pads that exist now: Always ones, then the Request ones the Graph asks for. An element keeps its pads in
+    // creation order (measured, GStreamer 1.20: three requests on compositor, concat and funnel list sink_0, sink_1,
+    // sink_2), so its lists are read as they are, here and in report().
     for (auto& node : nodes_) {
         std::vector<GstPad*> existing;
         GST_OBJECT_LOCK(node.second);
         for (GList* l = GST_ELEMENT_CAST(node.second)->srcpads; l; l = l->next) existing.push_back(GST_PAD(gst_object_ref(l->data)));
         GST_OBJECT_UNLOCK(node.second);
-        std::reverse(existing.begin(), existing.end());  // creation order
         for (GstPad* pad : existing) {
             onSrcPad(node.second, pad);
             gst_object_unref(pad);
@@ -528,7 +529,6 @@ std::vector<PadReport> Builder::report() const {
         GST_OBJECT_LOCK(node.second);
         for (GList* l = GST_ELEMENT_CAST(node.second)->sinkpads; l; l = l->next) sinks.push_back(GST_PAD(gst_object_ref(l->data)));
         GST_OBJECT_UNLOCK(node.second);
-        std::reverse(sinks.begin(), sinks.end());
         for (GstPad* pad : sinks) {
             const NativePad native(pad);
             PadReport r;
