@@ -1,6 +1,21 @@
 # GstPipeStudio Repository Constitution
 
-Before adding, changing, moving or removing code, follow the [component-tree skill](.agents/skills/component-tree/SKILL.md).
+## 0. Before you add, change, move or remove anything
+
+The repository is one tree of parts; every part has one job and one owner. Read the
+[component-tree skill](.agents/skills/component-tree/SKILL.md) and its `references/` before editing, and write the
+answers to these four questions in your reply first:
+
+1. **Scope:** what product pillar does it serve (adding, changing)? What stops working, and who uses it (removing)?
+2. **Job:** the one sentence the part does. A sentence that needs "and" is two parts.
+3. **Home:** used by one class → a part of that class's owner node; variants of one thing → a member of their family;
+   shared by several on one level → that level's foundation. A big existing class (`Graph`, `Controller`,
+   `MainWindow`) is not a home for a new job.
+4. **Uses:** everything it uses is below it. Never a sibling, never its owner, never a higher level.
+
+Then: a shared rule has one owner and every place that showed it calls that owner; new or changed behaviour gets a
+test; **a request to remove something that still has users, or a vague request ("seems unneeded"), is answered with
+the users and a question, not with a deletion.**
 
 Read [Product Vision](docs/PRODUCT_VISION.md), [Architecture](docs/architecture/README.md), and [Coding Style](docs/development/coding-style.md) before changing code.
 
@@ -16,8 +31,8 @@ Dependencies flow strictly downward (cycles are forbidden and enforced by `scrip
 - **Level 2 — `engine/contracts`**: Pure C++17 `INTERFACE` Protocol Classes + `pipeline`. Zero Qt, zero `<gst/...>`.
 - **Level 3 — `engine/{gst,inspector,builder,run,gst_engine,importer}`**: Implements `engine/contracts` using GStreamer. Zero Qt; inside the level, dependencies go down the component tree only (`docs/architecture/components.md`).
 - **Level 4 — `app/contracts`**: `INTERFACE` Protocol Classes (`core` + `pipeline` + Qt Core/Gui). Zero `QtWidgets`, zero `<gst/...>`.
-- **Level 5 — `app/{model,paths,layout,settings,helpers,files,components,process,document,compiler,mcp,sessions}`**: Application use cases (Qt Core/Gui/Network), each node using only the ones before it. Zero `QtWidgets`, zero `<gst/...>`.
-- **Level 6 — `gui/{contracts,style,controls,canvas,frames,pages,panes,dialogs,explorer,chrome,document,window}`**: Presentation (`app` + Qt6 Widgets), each node using only the ones before it. Zero `<gst/...>`.
+- **Level 5 — `app/{model,paths,layout,settings,helpers,files,components,process,document,compiler,mcp,sessions}`**: Application use cases (Qt Core/Gui/Network); dependencies only go down (section 0). Zero `QtWidgets`, zero `<gst/...>`.
+- **Level 6 — `gui/{contracts,style,controls,canvas,frames,pages,panes,dialogs,explorer,chrome,document,window}`**: Presentation (`app` + Qt6 Widgets); dependencies only go down (section 0). Zero `<gst/...>`.
 - **Level 7 — `apps/{studio,cli,mcp,gst_plugin}`**: Thin Composition Roots wiring implementations to contracts.
 
 ## 2. Mandatory Decision Gates
