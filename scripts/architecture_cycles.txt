@@ -1,0 +1,11 @@
+# Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.
+component: sdk/element:element <-> sdk/element:port
+component: src/app/controller:canvaslayout <-> src/app/controller:controller <-> src/app/controller:documentviews <-> src/app/controller:templateinstances
+component: src/app/persistence:savetarget <-> src/app/plugins:componentprovider <-> src/app/plugins:pluginlibrary <-> src/app/plugins:templatelibrary <-> src/app/services:appservices
+component: src/gui/canvas:canvasscene <-> src/gui/canvas:elementitem <-> src/gui/canvas:linkitem <-> src/gui/canvas:paditem <-> src/gui/canvas:templateframeitem
+component: src/gui/explorer:explorer <-> src/gui/shell:fileoperations <-> src/gui/shell:mainwindow <-> src/gui/shell:pluginstudio <-> src/gui/shell:saveflow
+component: src/gui/shell:document <-> src/gui/shell:documentregistry
+component: src/pipeline:graph <-> src/pipeline:pipeline <-> src/pipeline:templates
+module: src/app/compiler <-> src/app/controller <-> src/app/mcp <-> src/app/mcp/tools <-> src/app/persistence <-> src/app/plugins <-> src/app/services
+module: src/engine/gstwrapper <-> src/engine/inspector
+module: src/gui/canvas <-> src/gui/explorer <-> src/gui/pages <-> src/gui/shell <-> src/gui/widgets

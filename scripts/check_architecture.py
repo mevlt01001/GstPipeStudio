@@ -192,10 +192,130 @@ def check_legacy_layout(errors: list[str]) -> tuple[int, int]:
     return files_checked, 0
 
 
+# ---- cycles inside the levels (docs/architecture/components.md, rule 3)
+#
+# A component is a header with its source (Lakos); a module is the folder that holds them (src/gui/canvas). The level
+# checks above keep dependencies flowing down between levels; these keep them acyclic inside a level too. Today's
+# cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
+# listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
+CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
+COMPONENT_ROOTS = ("src", "sdk", "apps")
+
+
+def module_of(rel: pathlib.PurePath) -> str:
+    text = rel.as_posix()
+    for marker in ("/include/", "/src/"):
+        if marker in text:
+            return text.split(marker)[0]
+    return rel.parent.as_posix()
+
+
+def component_graph() -> tuple[dict[str, set[str]], dict[str, str]]:
+    """Every component with the components it includes, and the module of each."""
+    files = []
+    for root in COMPONENT_ROOTS:
+        base = ROOT / root
+        if base.exists():
+            files += [p for p in base.rglob("*") if p.suffix in (".h", ".hpp", ".cpp", ".c")
+                      and "tests" not in p.relative_to(ROOT).parts and "examples" not in p.relative_to(ROOT).parts]
+    component = {p: f"{module_of(p.relative_to(ROOT))}:{p.stem}" for p in files}
+    headers: dict[str, list[str]] = {}
+    for p, c in component.items():
+        if p.suffix in (".h", ".hpp"):
+            headers.setdefault(p.name, []).append(c)
+    graph: dict[str, set[str]] = {c: set() for c in component.values()}
+    module = {c: c.split(":")[0] for c in graph}
+    for p, c in component.items():
+        for inc in includes_of(p):
+            found = headers.get(inc.rsplit("/", 1)[-1], [])
+            same = [h for h in found if module[h] == module[c]]
+            for h in (same or found)[:1]:
+                if h != c:
+                    graph[c].add(h)
+    return graph, module
+
+
+def cycles(graph: dict[str, set[str]]) -> list[list[str]]:
+    """The strongly connected parts of more than one member (Tarjan, without recursion)."""
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    on_stack: set[str] = set()
+    found: list[list[str]] = []
+    counter = 0
+    for start in sorted(graph):
+        if start in index:
+            continue
+        work = [(start, iter(sorted(graph[start])))]
+        index[start] = low[start] = counter
+        counter += 1
+        stack.append(start)
+        on_stack.add(start)
+        while work:
+            node, children = work[-1]
+            advanced = False
+            for child in children:
+                if child not in index:
+                    index[child] = low[child] = counter
+                    counter += 1
+                    stack.append(child)
+                    on_stack.add(child)
+                    work.append((child, iter(sorted(graph.get(child, ())))))
+                    advanced = True
+                    break
+                if child in on_stack:
+                    low[node] = min(low[node], index[child])
+            if advanced:
+                continue
+            work.pop()
+            if work:
+                low[work[-1][0]] = min(low[work[-1][0]], low[node])
+            if low[node] == index[node]:
+                part = []
+                while True:
+                    member = stack.pop()
+                    on_stack.discard(member)
+                    part.append(member)
+                    if member == node:
+                        break
+                if len(part) > 1:
+                    found.append(sorted(part))
+    return found
+
+
+def current_cycles() -> list[str]:
+    graph, module = component_graph()
+    modules: dict[str, set[str]] = {}
+    for c, deps in graph.items():
+        modules.setdefault(module[c], set()).update(module[d] for d in deps if module[d] != module[c])
+    lines = [f"component: {' <-> '.join(part)}" for part in cycles(graph)]
+    lines += [f"module: {' <-> '.join(part)}" for part in cycles(modules)]
+    return sorted(lines)
+
+
+def check_cycles(errors: list[str]) -> int:
+    known = set()
+    if CYCLE_BASELINE.exists():
+        known = {l.strip() for l in CYCLE_BASELINE.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    now = set(current_cycles())
+    for line in sorted(now - known):
+        errors.append(f"new dependency cycle (break it; do not list it): {line}")
+    for line in sorted(known - now):
+        errors.append(f"cycle is gone, strike it from {CYCLE_BASELINE.name}: {line}")
+    return len(now)
+
+
 def main() -> int:
     errors: list[str] = []
+    if "--write-cycle-baseline" in sys.argv:
+        CYCLE_BASELINE.write_text("# Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.\n"
+                                  + "\n".join(current_cycles()) + "\n")
+        print(f"wrote {CYCLE_BASELINE}")
+        return 0
+    known_cycles = 0
     if (ROOT / "src").exists():
         files_checked, contracts_checked = check_src_layout(errors)
+        known_cycles = check_cycles(errors)
         mode = "pitchfork-lakos"
     else:
         files_checked, contracts_checked = check_legacy_layout(errors)
@@ -207,7 +327,7 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"governance.architecture OK (mode={mode}, files={files_checked}, contracts={contracts_checked})")
+    print(f"governance.architecture OK (mode={mode}, files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles})")
     return 0
 
 
