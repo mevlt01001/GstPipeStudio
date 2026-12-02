@@ -1,7 +1,7 @@
 // gps-run – runs the Graph for real, with no temporary ends (SPEC 6 and 7).
 //   gps-run <plan.conf> [name=value ...] [--timeout-ms N]
 // SIGINT and SIGTERM become EOS, so files get finished properly.
-#include "builder.h"
+#include "session.h"
 #include "conf.h"
 #include "common.h"
 

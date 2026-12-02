@@ -1,5 +1,5 @@
 #pragma once
-#include "builder.h"
+#include "session.h"
 #include "pipeline.h"
 #include <atomic>
 

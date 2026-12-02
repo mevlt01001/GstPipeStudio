@@ -13,7 +13,7 @@
 
 #include <gst/gst.h>
 
-#include "builder.h"
+#include "session.h"
 #include "check.h"
 #include "graph.h"
 

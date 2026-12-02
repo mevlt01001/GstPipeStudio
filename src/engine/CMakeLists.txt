@@ -20,6 +20,7 @@ add_library(gps_gstengine STATIC
 target_include_directories(gps_gstengine PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/gstwrapper/include
     ${CMAKE_CURRENT_SOURCE_DIR}/inspector/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/session/include
     ${CMAKE_CURRENT_SOURCE_DIR}/importer/include
     ${CMAKE_CURRENT_SOURCE_DIR}/telemetry/include)
 target_link_libraries(gps_gstengine PUBLIC gps_engine_contracts PkgConfig::GST)

@@ -25,18 +25,6 @@ using LogFn = std::function<void(const std::string& line)>;
 // Used for elements and for pads.
 bool setProperty(GObject* object, const std::string& property, const std::string& text, std::string* reason);
 
-struct UpdateOptions {
-    int timeoutMs = 10000;
-    std::function<bool()> shouldStop;  // polled; true ends update() at once with status error (gps-update: SIGINT, SIGTERM)
-};
-
-struct RunOptions {
-    int timeoutMs = 0;                  // 0 = no limit
-    std::function<bool()> shouldStop;   // polled; true makes run() send EOS (gps-run: SIGINT, SIGTERM)
-    std::function<void(const TelemetrySample&)> onTelemetry; // optional, emitted every 250 ms
-};
-
-
 struct BuildOptions {
     bool temporaryEnds = false;                  // update(): free src pads get queue ! typefind ! fakesink
     bool ghostPads = false;                      // plugin: free src pads become ghost pads of the bin
@@ -116,8 +104,5 @@ private:
     bool failed_ = false;
     Failure failure_;
 };
-
-UpdateResult update(const Graph& plan, const UpdateOptions& options, const LogFn& log);
-RunResult run(const Graph& plan, const std::map<std::string, std::string>& params, const RunOptions& options, const LogFn& log);
 
 }  // namespace gps

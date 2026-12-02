@@ -1,5 +1,5 @@
 // Streams one JSON sample per line; the final line is the normal run result.
-#include "builder.h"
+#include "session.h"
 #include "conf.h"
 #include "common.h"
 
