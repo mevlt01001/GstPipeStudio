@@ -54,7 +54,7 @@ bool TemplateInstances::finish(const QString& id, const QString& name, const std
         t->templateName = toStd(clean);
         t->params.clear();
         for (const gps::ExposedParam& p : params) {
-            if (gps::templates::inside(g, p.element, t->id)) t->params.push_back(p);
+            if (g.isInside(p.element, t->id)) t->params.push_back(p);
         }
         gps::templates::sync(g, t->id, 1);
         edit.action = "Saved template " + clean;

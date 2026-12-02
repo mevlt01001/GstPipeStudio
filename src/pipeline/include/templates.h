@@ -15,7 +15,6 @@ namespace gps::templates {
 std::vector<std::string> members(const Graph& g, const std::string& id);   // every element inside, nested ones too
 std::vector<std::string> nested(const Graph& g, const std::string& id);    // every instance inside, at any depth
 std::vector<std::string> chain(const Graph& g, const std::string& element);  // instances around it, innermost first
-bool inside(const Graph& g, const std::string& element, const std::string& id);
 
 // ---- placing
 std::string newId(const Graph& g, const std::string& templateName);  // "<name>#<n>", not used in g

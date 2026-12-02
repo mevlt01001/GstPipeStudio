@@ -209,7 +209,7 @@ static void updatingFromTheLibrary() {
     CHECK(!tpl::modified(g, id));
     // The link from outside reaches the first element of the new content.
     const int in = g.linkFrom(src, "src");
-    CHECK(in >= 0 && tpl::inside(g, g.links[size_t(in)].sinkElement, id));
+    CHECK(in >= 0 && g.isInside(g.links[size_t(in)].sinkElement, id));
     CHECK_EQ(g.find(g.links[size_t(in)].sinkElement)->factory, std::string("depay"));
     // The parameter kept its value.
     CHECK_EQ(tpl::paramValue(g, g.instance(id)->params[0]), std::string("8000"));

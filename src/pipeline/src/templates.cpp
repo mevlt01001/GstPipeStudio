@@ -13,20 +13,6 @@
 namespace gps::templates {
 namespace {
 
-// The instance id an element or an instance sits in, one level up.
-std::string around(const Graph& g, const std::string& elementOrInstance) {
-    if (const Element* e = g.find(elementOrInstance)) return e->group;
-    const TemplateInstance* t = g.instance(elementOrInstance);
-    return t ? t->parent : "";
-}
-
-bool within(const Graph& g, const std::string& elementOrInstance, const std::string& id) {
-    for (std::string up = around(g, elementOrInstance); !up.empty(); up = around(g, up)) {
-        if (up == id) return true;
-    }
-    return false;
-}
-
 // Where a caps field parameter lives: "caps.width" -> the element's own caps property when it has one, else the caps
 // of its only src link; "src_0.caps.width" -> the caps of that src pad's link.
 struct CapsTarget {
@@ -76,7 +62,7 @@ ExposedParam renamed(ExposedParam p, const std::map<std::string, std::string>& n
 std::vector<std::string> members(const Graph& g, const std::string& id) {
     std::vector<std::string> out;
     for (const Element& e : g.elements) {
-        if (within(g, e.name, id)) out.push_back(e.name);
+        if (g.isInside(e.name, id)) out.push_back(e.name);
     }
     return out;
 }
@@ -84,18 +70,17 @@ std::vector<std::string> members(const Graph& g, const std::string& id) {
 std::vector<std::string> nested(const Graph& g, const std::string& id) {
     std::vector<std::string> out;
     for (const TemplateInstance& t : g.instances) {
-        if (within(g, t.id, id)) out.push_back(t.id);
+        if (g.isInside(t.id, id)) out.push_back(t.id);
     }
     return out;
 }
 
 std::vector<std::string> chain(const Graph& g, const std::string& element) {
     std::vector<std::string> out;
-    for (std::string up = around(g, element); !up.empty(); up = around(g, up)) out.push_back(up);
+    for (std::string up = g.groupOf(element); !up.empty(); up = g.groupOf(up)) out.push_back(up);
     return out;
 }
 
-bool inside(const Graph& g, const std::string& element, const std::string& id) { return within(g, element, id); }
 
 // ---- placing
 
@@ -323,7 +308,7 @@ bool modified(const Graph& g, const std::string& id) {
 
 void sync(Graph& g, const std::string& id, int revision) {
     if (TemplateInstance* t = g.instance(id)) t->revision = revision;
-    for (std::string up = id; !up.empty(); up = around(g, up)) {
+    for (std::string up = id; !up.empty(); up = g.groupOf(up)) {
         if (TemplateInstance* t = g.instance(up)) t->signature = fingerprint(g, up);
     }
 }

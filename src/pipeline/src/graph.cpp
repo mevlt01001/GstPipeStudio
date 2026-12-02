@@ -1,7 +1,5 @@
 // plan.cpp – the rules of SPEC 4. Nothing in here knows an element by name except the queue (SPEC 4.4).
 #include "graph.h"
-#include "pipeline.h"
-#include "templates.h"
 
 #include <algorithm>
 #include <cctype>
@@ -235,16 +233,29 @@ bool Graph::validate(std::string* error) const {
             return reject("Template instances need unique identities");
     for (const auto& instance : instances) {
         if (!instance.parent.empty() && !instanceIds.count(instance.parent)) return reject("A template instance names a missing parent");
-        if (templates::inside(*this, instance.id, instance.id)) return reject("A template instance cannot be inside itself");
+        if (isInside(instance.id, instance.id)) return reject("A template instance cannot be inside itself");
         std::set<std::string_view> parameterNames;
         for (const auto& parameter : instance.params)
-            if (!templates::inside(*this, parameter.element, instance.id) || !parameterNames.insert(parameter.name).second)
+            if (!isInside(parameter.element, instance.id) || !parameterNames.insert(parameter.name).second)
                 return reject("A template parameter has a missing owner or duplicate name");
     }
     for (const Element& element : elements)
         if (!element.group.empty() && !instanceIds.count(element.group))
             return reject("An element names a missing template instance");
     return true;
+}
+
+std::string Graph::groupOf(const std::string& elementOrInstance) const {
+    if (const Element* e = find(elementOrInstance)) return e->group;
+    const TemplateInstance* t = instance(elementOrInstance);
+    return t ? t->parent : "";
+}
+
+bool Graph::isInside(const std::string& elementOrInstance, const std::string& instanceId) const {
+    for (std::string up = groupOf(elementOrInstance); !up.empty(); up = groupOf(up)) {
+        if (up == instanceId) return true;
+    }
+    return false;
 }
 
 bool Graph::wouldCycle(const std::string& srcElement, const std::string& sinkElement) const {
@@ -326,9 +337,34 @@ bool Graph::isElementTracked(const std::string& name, const TraitsFn& traits) co
 
 // What runs: the tracked elements as a fragment of the graph, under its name.
 Graph Graph::trackedSubplan(const TraitsFn& traits) const {
-    Graph sub = GraphFragment(trackedElements(traits)).copy(*this);
+    Graph sub = subgraph(trackedElements(traits));
     sub.name = name;
     return sub;
+}
+
+Graph Graph::subgraph(const std::vector<std::string>& names) const {
+    Graph out;
+    const std::set<std::string> selected(names.begin(), names.end());
+    for (const auto& e : elements) if (selected.count(e.name)) out.elements.push_back(e);
+    for (const auto& l : links)
+        if (selected.count(l.srcElement) && selected.count(l.sinkElement)) out.links.push_back(l);
+    for (const auto& p : exposed) if (selected.count(p.element)) out.exposed.push_back(p);
+    // A template instance comes along when all of its elements are selected.
+    for (const auto& t : instances) {
+        bool any = false, all = true;
+        for (const auto& e : elements) {
+            if (!isInside(e.name, t.id)) continue;
+            any = true;
+            all = all && selected.count(e.name) > 0;
+        }
+        if (any && all) out.instances.push_back(t);
+    }
+    for (auto& t : out.instances)
+        if (!out.instance(t.parent)) t.parent.clear();
+    for (auto& e : out.elements)
+        if (!out.instance(e.group)) e.group.clear();
+    out.nextId = nextId;
+    return out;
 }
 
 // ---- additions

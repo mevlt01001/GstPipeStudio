@@ -139,6 +139,10 @@ public:
     Element* find(const std::string& name);
     const TemplateInstance* instance(const std::string& id) const;
     TemplateInstance* instance(const std::string& id);
+    // Template containment, read from the graph alone: the instance an element or an instance sits in one level up
+    // ("" at the top), and whether it is inside an instance at any depth.
+    std::string groupOf(const std::string& elementOrInstance) const;
+    bool isInside(const std::string& elementOrInstance, const std::string& instanceId) const;
     std::string sinkIdentity(size_t link) const;
     PadRef srcOf(size_t link) const;   // the pads at the two ends of a link
     PadRef sinkOf(size_t link) const;
@@ -155,6 +159,9 @@ public:
     std::vector<std::string> trackedElements(const TraitsFn& traits) const;
     bool isElementTracked(const std::string& name, const TraitsFn& traits) const;
     Graph trackedSubplan(const TraitsFn& traits) const;
+    // The named elements with the links, exposed properties and whole template instances among them; a part of an
+    // instance comes as plain elements.
+    Graph subgraph(const std::vector<std::string>& names) const;
     bool empty() const { return elements.empty(); }
     std::vector<std::string> elementNames() const;  // every element's name, in order
     std::vector<std::string> factories() const;     // the factories its elements use, each once, in order

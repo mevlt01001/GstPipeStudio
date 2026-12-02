@@ -210,26 +210,7 @@ bool GraphEditor::redo() {
     state_ = entry.afterState;
     document_.install(entry.after); undo_.push_back(std::move(entry)); return true;
 }
-Graph GraphFragment::copy(const Graph& graph) const {
-    Graph out;
-    std::set<std::string> selected(elements_.begin(), elements_.end());
-    for (const auto& e : graph.elements) if (selected.count(e.name)) out.elements.push_back(e);
-    for (const auto& l : graph.links)
-        if (selected.count(l.srcElement) && selected.count(l.sinkElement)) out.links.push_back(l);
-    for (const auto& p : graph.exposed) if (selected.count(p.element)) out.exposed.push_back(p);
-    // A template instance comes along when all of it is selected; a part of one is plain elements.
-    for (const auto& t : graph.instances) {
-        const auto inner = templates::members(graph, t.id);
-        if (!inner.empty() && std::all_of(inner.begin(), inner.end(), [&](const std::string& m) { return selected.count(m) > 0; }))
-            out.instances.push_back(t);
-    }
-    for (auto& t : out.instances)
-        if (!out.instance(t.parent)) t.parent.clear();
-    for (auto& e : out.elements)
-        if (!out.instance(e.group)) e.group.clear();
-    out.nextId = graph.nextId;
-    return out;
-}
+Graph GraphFragment::copy(const Graph& graph) const { return graph.subgraph(elements_); }
 bool GraphFragment::connected(const Graph& graph) const {
     if (elements_.empty()) return false;
     std::set<std::string> selected(elements_.begin(), elements_.end()), seen;
