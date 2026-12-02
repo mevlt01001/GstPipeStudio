@@ -14,6 +14,7 @@
 #include <QStringList>
 
 #include "canvashost.h"
+#include "dragchain.h"
 #include "graph.h"
 #include "runtime.h"
 
@@ -27,7 +28,8 @@ class TemplateFrameItem;
 struct PadView;
 struct ElementView;
 
-class CanvasScene : public QGraphicsScene, public PadHost, public LinkHost, public DragHost, public BoxHost, public FrameHost {
+class CanvasScene : public QGraphicsScene, public PadHost, public LinkHost, public DragHost, public BoxHost, public FrameHost,
+                    private ChainCanvas {
     Q_OBJECT
 public:
     explicit CanvasScene(Controller* controller, QObject* parent = nullptr);
@@ -69,19 +71,13 @@ public:
     void frameExpanded(const QString& instanceId) override;
     void peekTemplate(const QString& instanceId) override;  // a quick look inside a collapsed template, near the pointer
     void updateLinks() override;
-    // With View > Move connected elements together, a drag moves the element's connected component. With Auto alignment
-    // on, its neighbours follow in a chain: each box keeps to the boxes it is linked to, where the last alignment put it
-    // beside them, so the first neighbour moves first and the next one after it. Released, the boxes find their place
-    // themselves and only then are the positions saved: nothing is predicted, nothing jumps.
+    // What the other boxes do while one is dragged belongs to the drag chain (dragchain.h).
     void beginItemDrag(const QString& name) override;
     void followItemDrag(ElementItem* item) override;
     void finishItemDrag() override;
-    bool liveSpringMoving() const override { return liveSpringMoving_; }
-    bool liveAlignActive() const { return !liveAnchor_.isNull(); }
-    bool liveAlignRunning() const { return liveAlignTimer_.isActive(); }
-    void beginConnectedMove(const QString& name);
-    void followConnectedMove(const QString& name, const QPointF& position);
-    void finishConnectedMove();
+    bool liveSpringMoving() const override { return chain_.moving(); }
+    bool liveAlignActive() const { return chain_.active(); }
+    bool liveAlignRunning() const { return chain_.running(); }
 
 public slots:
     void scheduleRebuild();  // coalesces many changes into one rebuild
@@ -106,24 +102,17 @@ protected:
     void mouseMoveEvent(QGraphicsSceneMouseEvent* event) override;
 
 private:
-    bool movingConnected_ = false;
-    QString movingAnchor_;
-    QPointF anchorStart_;
-    QHash<QString, QPointF> connectedStart_;
-    QTimer liveAlignTimer_;
-    bool liveSpringMoving_ = false;
-    QPointer<ElementItem> liveAnchor_;
-    QHash<ElementItem*, QPointF> liveOffsets_;  // where each following box rests, from the anchor
-    QHash<ElementItem*, QList<QPair<ElementItem*, QPointF>>> liveChain_;  // a box's linked boxes, with where it rests from each
-    QSet<ElementItem*> liveHeld_;  // the boxes under the pointer: the anchor and the selection moving with it
-    bool liveReleased_ = false;    // dropped: the chain settles, then the positions are saved
-    void stepLiveAlign();
-    void saveReleasedDrag();       // a dropped chain still settling: put at rest and saved now
+    // ChainCanvas
+    QList<QPair<QString, QString>> linkedElements() const override;
+    QPointF restOf(ElementItem* box) const override;
+    QList<QPair<QString, QPointF>> boxPositions() const override;
+    void linksMoved() override { updateLinks(); }
+    DragChain chain_{*this};
     // Positions sent to be saved and not in the plan yet (the save is queued): a rebuild in between draws them, not the
     // plan's old ones, so the boxes never flash back to where they were.
     QHash<QString, QPointF> unsavedMoves_;
     std::uint64_t unsavedAt_ = 0;  // the plan's revision when they were sent: once it changed, the plan is the truth
-    void saveMoves(const QList<QPair<QString, QPointF>>& positions);
+    void saveMoves(const QList<QPair<QString, QPointF>>& positions) override;
 
     Controller* controller_;
     QHash<QString, ElementItem*> elements_;

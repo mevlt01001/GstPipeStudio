@@ -27,8 +27,6 @@
 
 CanvasScene::CanvasScene(Controller* controller, QObject* parent) : QGraphicsScene(parent), controller_(controller) {
     setSceneRect(-2000, -2000, 4000, 4000);
-    liveAlignTimer_.setInterval(16);
-    connect(&liveAlignTimer_, &QTimer::timeout, this, &CanvasScene::stepLiveAlign);
     connect(controller_, &Controller::telemetryReceived, this, &CanvasScene::applyTelemetry);
     connect(&controller_->canvasLayout(), &CanvasLayout::applied, this, [this](const QHash<QString, QPointF>& from) {
         animateFrom_ = from;
@@ -118,7 +116,7 @@ void CanvasScene::scheduleRebuild() {
 void CanvasScene::rebuild() {
     pending_ = false;
     if (slide_) slide_->stop();  // its items go away with the rebuild
-    saveReleasedDrag();
+    chain_.saveReleased();
     finishItemDrag();
     dragWire_ = nullptr;
     if (!hasExplicitSelection_ && !elements_.isEmpty()) {
@@ -357,18 +355,8 @@ void CanvasScene::elementDragged(const QString& element, const QPointF&) {
     if (foundSplice) return;
 
     // Auto alignment: the chain finds its place itself, then the positions are saved.
-    if (liveAnchor_) {
-        liveReleased_ = true;
-        if (!liveAlignTimer_.isActive()) liveAlignTimer_.start();
-        return;
-    }
-    QList<QPair<QString, QPointF>> positions;
-    QSet<ElementItem*> seenItems;
-    for (ElementItem* item : std::as_const(elements_)) {
-        if (!item || seenItems.contains(item)) continue;
-        seenItems.insert(item);
-        positions.append({item->view().name, item->pos()});
-    }
+    if (chain_.drop()) return;
+    const auto positions = boxPositions();
     finishItemDrag();
     saveMoves(positions);
 }
@@ -405,137 +393,31 @@ void CanvasScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event) {
     QGraphicsScene::mouseMoveEvent(event);
 }
 
-void CanvasScene::beginConnectedMove(const QString& name) {
-    finishConnectedMove();
-    if (!controller_->services().view().connectedMove() || locked_) return;
-    ElementItem* anchor = element(name);
-    if (!anchor) return;
-    movingAnchor_ = name; anchorStart_ = anchor->pos();
-    QSet<QString> component{name};
-    QStringList pending{name};
-    while (!pending.isEmpty()) {
-        const QString current = pending.takeLast();
-        for (const auto& link : pipeline().graph().links) {
-            const QString src = QString::fromStdString(link.srcElement), sink = QString::fromStdString(link.sinkElement);
-            const QString next = src == current ? sink : sink == current ? src : QString();
-            if (!next.isEmpty() && !component.contains(next)) { component.insert(next); pending.append(next); }
-        }
-    }
-    for (const QString& member : component) {
-        auto* item = element(member);
-        if (item && item != anchor && !item->isSelected()) connectedStart_.insert(member, item->pos());
-    }
-}
-void CanvasScene::followConnectedMove(const QString& name, const QPointF& position) {
-    if (movingConnected_ || name != movingAnchor_) return;
-    movingConnected_ = true;
-    const QPointF delta = position-anchorStart_;
-    for (auto it = connectedStart_.cbegin(); it != connectedStart_.cend(); ++it)
-        if (auto* item = element(it.key())) item->setPos(it.value()+delta);
-    movingConnected_ = false;
-}
 void CanvasScene::beginItemDrag(const QString& name) {
-    saveReleasedDrag();
+    chain_.saveReleased();
     finishItemDrag();
     if (slide_) slide_->stop();
     if (locked_) return;
-    if (!controller_->services().view().autoAlign()) {
-        beginConnectedMove(name);
-        return;
-    }
-    ElementItem* anchor = element(name);
-    if (!anchor) return;
-    liveHeld_ = {anchor};
-    for (const QString& selected : selectedElementNames()) {
-        if (ElementItem* item = element(selected)) liveHeld_.insert(item);
-    }
-    // Where the last alignment put each box; a box it did not place rests where it is now.
-    const Outline outline = controller_->outline();
-    const CanvasLayout& layout = controller_->canvasLayout();
-    auto rest = [&](ElementItem* item) { return layout.targetPos(outline.boxOf(item->view().name)).value_or(item->pos()); };
-    for (const auto& link : pipeline().graph().links) {
-        ElementItem* src = element(fromStd(link.srcElement));
-        ElementItem* sink = element(fromStd(link.sinkElement));
-        if (!src || !sink || src == sink) continue;
-        const QPointF step = rest(sink) - rest(src);
-        liveChain_[sink].append({src, step});
-        liveChain_[src].append({sink, -step});
-    }
-    // The boxes linked to the held ones, near or far, follow; the rest of the canvas stays.
-    QList<ElementItem*> pending(liveHeld_.begin(), liveHeld_.end());
-    QSet<ElementItem*> reached(liveHeld_.begin(), liveHeld_.end());
-    while (!pending.isEmpty()) {
-        ElementItem* current = pending.takeLast();
-        for (const auto& [next, step] : liveChain_.value(current)) {
-            if (reached.contains(next)) continue;
-            reached.insert(next);
-            pending.append(next);
-            liveOffsets_.insert(next, rest(next) - rest(anchor));
-        }
-    }
-    liveAnchor_ = anchor;
+    const auto& view = controller_->services().view();
+    chain_.begin(name, view.autoAlign(), view.connectedMove());
 }
 
-void CanvasScene::followItemDrag(ElementItem* item) {
-    if (liveSpringMoving_ || !item) return;
-    if (liveAnchor_) {
-        if (liveHeld_.contains(item) && !liveOffsets_.isEmpty() && !liveAlignTimer_.isActive()) liveAlignTimer_.start();
-        return;
-    }
-    followConnectedMove(item->view().name, item->pos());
+void CanvasScene::followItemDrag(ElementItem* item) { chain_.follow(item); }
+
+void CanvasScene::finishItemDrag() { chain_.finish(); }
+
+QList<QPair<QString, QString>> CanvasScene::linkedElements() const {
+    QList<QPair<QString, QString>> out;
+    for (const auto& link : pipeline().graph().links) out.append({fromStd(link.srcElement), fromStd(link.sinkElement)});
+    return out;
 }
 
-void CanvasScene::finishItemDrag() {
-    liveAlignTimer_.stop();
-    liveAnchor_.clear();
-    liveOffsets_.clear();
-    liveChain_.clear();
-    liveHeld_.clear();
-    liveReleased_ = false;
-    finishConnectedMove();
+// Where the last alignment put the box; a box it did not place rests where it is now.
+QPointF CanvasScene::restOf(ElementItem* box) const {
+    return controller_->canvasLayout().targetPos(controller_->outline().boxOf(box->view().name)).value_or(box->pos());
 }
 
-// One step of the chain: every following box moves part of the way to where its linked boxes, as they were a step ago,
-// want it. So a pull reaches the first neighbour at once and each next box one step later.
-void CanvasScene::stepLiveAlign() {
-    if (!liveAnchor_ || liveOffsets_.isEmpty()) {
-        liveAlignTimer_.stop();
-        return;
-    }
-    constexpr double kFollow = 0.3;
-    constexpr double kAtRest = 0.5;
-    QHash<ElementItem*, QPointF> before;
-    for (auto it = liveChain_.cbegin(); it != liveChain_.cend(); ++it) before.insert(it.key(), it.key()->pos());
-    liveSpringMoving_ = true;
-    bool settled = true;
-    for (auto it = liveOffsets_.cbegin(); it != liveOffsets_.cend(); ++it) {
-        ElementItem* item = it.key();
-        QPointF wanted;
-        int count = 0;
-        for (const auto& [neighbour, step] : liveChain_.value(item)) {
-            wanted += before.value(neighbour, neighbour->pos()) + step;
-            ++count;
-        }
-        if (!count) continue;
-        wanted /= count;
-        const QPointF diff = wanted - item->pos();
-        const QPointF exact = liveAnchor_->pos() + it.value();
-        if (std::hypot(diff.x(), diff.y()) > kAtRest || QLineF(item->pos(), exact).length() > kAtRest) settled = false;
-        item->setPos(item->pos() + diff * kFollow);
-    }
-    if (settled) {
-        for (auto it = liveOffsets_.cbegin(); it != liveOffsets_.cend(); ++it) it.key()->setPos(liveAnchor_->pos() + it.value());
-    }
-    liveSpringMoving_ = false;
-    updateLinks();
-    if (!settled) return;
-    liveAlignTimer_.stop();
-    if (liveReleased_) saveReleasedDrag();
-}
-
-void CanvasScene::saveReleasedDrag() {
-    if (!liveAnchor_ || !liveReleased_) return;
-    for (auto it = liveOffsets_.cbegin(); it != liveOffsets_.cend(); ++it) it.key()->setPos(liveAnchor_->pos() + it.value());
+QList<QPair<QString, QPointF>> CanvasScene::boxPositions() const {
     QList<QPair<QString, QPointF>> positions;
     QSet<ElementItem*> seen;
     for (ElementItem* item : std::as_const(elements_)) {
@@ -543,9 +425,7 @@ void CanvasScene::saveReleasedDrag() {
         seen.insert(item);
         positions.append({item->view().name, item->pos()});
     }
-    finishItemDrag();
-    updateLinks();
-    saveMoves(positions);
+    return positions;
 }
 
 void CanvasScene::saveMoves(const QList<QPair<QString, QPointF>>& positions) {
@@ -554,4 +434,3 @@ void CanvasScene::saveMoves(const QList<QPair<QString, QPointF>>& positions) {
     emit elementsMoved(positions);
 }
 
-void CanvasScene::finishConnectedMove() { movingAnchor_.clear(); connectedStart_.clear(); }

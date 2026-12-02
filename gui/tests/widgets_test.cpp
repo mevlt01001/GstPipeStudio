@@ -1542,10 +1542,10 @@ private slots:
         QString src, mid, sink; buildChain(window, &src, &mid, &sink);
         auto* scene = window.scene();
         const QPointF start = scene->element(src)->pos(), before = scene->element(mid)->pos();
-        c->services().view().setConnectedMove(true); scene->beginConnectedMove(src);
+        c->services().view().setConnectedMove(true); scene->beginItemDrag(src);
         scene->element(src)->setPos(start+QPointF(120,60));
         QCOMPARE(scene->element(mid)->pos(), before+QPointF(120,60));
-        scene->finishConnectedMove(); scene->elementDragged(src, start+QPointF(120,60));
+        scene->finishItemDrag(); scene->elementDragged(src, start+QPointF(120,60));
         c->services().view().setConnectedMove(false);
         QTest::qWait(100);
         QVERIFY(c->canUndo()); QVERIFY(c->undo());

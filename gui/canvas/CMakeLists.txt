@@ -1,6 +1,7 @@
 add_subdirectory(canvashost)
 add_subdirectory(templatepeek)
 add_subdirectory(items)
+add_subdirectory(dragchain)
 add_subdirectory(canvasscene)
 add_subdirectory(canvasview)
-gps_node(gps_gui_canvas gps_gui_canvas_canvashost gps_gui_canvas_templatepeek gps_gui_canvas_items gps_gui_canvas_canvasscene gps_gui_canvas_canvasview)
+gps_node(gps_gui_canvas gps_gui_canvas_canvashost gps_gui_canvas_templatepeek gps_gui_canvas_items gps_gui_canvas_dragchain gps_gui_canvas_canvasscene gps_gui_canvas_canvasview)
