@@ -29,7 +29,7 @@ set(GPS_PRIVATE_DIR lib/gstpipestudio)
 
 # Pitchfork + Lakos physical dependency layers.
 # GPS_DIRS / GPS_TEST_DIRS allow selective developer builds.
-set(GPS_DIRS "src/core;src/pipeline;src/engine;src/app;src/gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
+set(GPS_DIRS "core;pipeline;engine;app;gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
 set(GPS_TEST_DIRS "core;unit;engine;cli;plugin;application;gui;sweep;deepstream" CACHE STRING "Test groups to build")
 set(GPS_ELEMENT_SDK_BUILD_DIR "${CMAKE_BINARY_DIR}/sdk")
 
@@ -37,7 +37,7 @@ if("apps/studio" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST
     set(GPS_ELEM_INSTALL_DIR "${GPS_PRIVATE_DIR}/sdk")
     add_subdirectory(sdk/element sdk)
 endif()
-if("apps/studio" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "src/gui" IN_LIST GPS_DIRS AND "apps/cli" IN_LIST GPS_DIRS) OR ("tests" IN_LIST GPS_DIRS AND "application" IN_LIST GPS_TEST_DIRS))
+if("apps/studio" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_DIRS AND "apps/cli" IN_LIST GPS_DIRS) OR ("tests" IN_LIST GPS_DIRS AND "application" IN_LIST GPS_TEST_DIRS))
     set(GPS_RUNTIME_INSTALL_DIR "${GPS_PRIVATE_DIR}/runtime_sdk")
     set(GPS_RUNTIME_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     add_subdirectory(sdk/runtime runtime_sdk)

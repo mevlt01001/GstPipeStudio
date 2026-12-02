@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 """component_tree.py – the component tree as it is on disk, for docs/architecture/components.md.
 
-A leaf is a folder with include/ (or a contracts folder of headers); its job is the first comment line of its header.
+A leaf is a folder with its header and source side by side; its job is the first sentence of its header's comment.
 A node is a folder of leaves and nodes, in the order its CMakeLists.txt adds them (the dependency order).
 
-    scripts/component_tree.py [level ...]     e.g. scripts/component_tree.py src/gui
+    scripts/component_tree.py [level ...]     e.g. scripts/component_tree.py gui
 """
 import pathlib
 import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-LEVELS = ["src/core", "src/pipeline", "src/engine", "src/app", "src/gui"]
+LEVELS = ["core", "pipeline", "engine", "app", "gui"]
 SUBDIR_RE = re.compile(r"add_subdirectory\(\s*([\w./${}]+)")
 FOREACH_RE = re.compile(r"foreach\(\s*\w+\s+([^)]*)\)")
 
 
 def job(folder: pathlib.Path) -> str:
     """The first sentence of the leading comment of the leaf's header, "" when it has none."""
-    headers = sorted((folder / "include").glob("*.h")) if (folder / "include").exists() else []
+    headers = sorted(folder.glob("*.h"))
     for header in headers:
         lines = []
         for line in header.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -29,6 +29,10 @@ def job(folder: pathlib.Path) -> str:
         if text:
             return re.split(r"(?<=[a-z0-9)\]])\.(\s|$)", text, maxsplit=1)[0].strip()
     return ""
+
+
+def is_leaf(folder: pathlib.Path) -> bool:
+    return any(folder.glob("*.h"))
 
 
 def children(folder: pathlib.Path) -> list[pathlib.Path]:
@@ -50,7 +54,7 @@ def walk(folder: pathlib.Path, prefix: str, number: str, out: list[str]) -> None
         last = i == len(kids)
         branch, more = ("└── ", "    ") if last else ("├── ", "│   ")
         label = f"{number}.{i} {kid.name}" if number else f"{i} {kid.name}"
-        leaf = (kid / "include").exists()
+        leaf = is_leaf(kid)
         text = f"{prefix}{branch}{label}"
         if leaf:
             text = f"{text:<44} {job(kid)}"
@@ -63,7 +67,7 @@ def unsaid(folder: pathlib.Path) -> list[str]:
     """The leaves under folder whose header does not say what they do."""
     out = []
     for kid in children(folder):
-        if (kid / "include").exists():
+        if is_leaf(kid):
             if not job(kid):
                 out.append(str(kid.relative_to(ROOT)))
         else:

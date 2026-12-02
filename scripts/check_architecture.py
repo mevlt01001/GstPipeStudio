@@ -101,12 +101,9 @@ def collect_headers_by_unit(base_dir: pathlib.Path, unit_dirs: dict[str, str]) -
 
 
 def check_src_layout(errors: list[str]) -> tuple[int, int]:
-    src = ROOT / "src"
+    src = ROOT  # the levels sit right under the root: core, pipeline, engine, app, gui
     apps = ROOT / "apps"
 
-    for child in sorted(src.iterdir()):
-        if child.is_dir() and child.name not in SRC_ALLOWLIST:
-            errors.append(f"src/{child.name}: unauthorized domain directory (allowlist: {sorted(SRC_ALLOWLIST)})")
     if apps.exists():
         for child in sorted(apps.iterdir()):
             if child.is_dir() and child.name not in APPS_ALLOWLIST:
@@ -194,12 +191,12 @@ def check_legacy_layout(errors: list[str]) -> tuple[int, int]:
 
 # ---- cycles inside the levels (docs/architecture/components.md, rule 3)
 #
-# A component is a header with its source (Lakos); a module is the folder that holds them (src/gui/canvas). The level
+# A component is a header with its source (Lakos); a module is the folder that holds them (gui/canvas). The level
 # checks above keep dependencies flowing down between levels; these keep them acyclic inside a level too. Today's
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("src", "sdk", "apps")
+COMPONENT_ROOTS = ("core", "pipeline", "engine", "app", "gui", "sdk", "apps")
 # Files that make one component together although their names differ: each needs the other by nature. An element of
 # the element SDK owns its ports and every port calls back into its element's virtuals; a base class users derive
 # from cannot take an interface in between without breaking the SDK's ABI.
@@ -336,7 +333,7 @@ def check_member_homes(errors: list[str]) -> None:
             for m in CLASS_RE.finditer(strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))):
                 declared.setdefault(m.group(1), set()).add(component(p))
     # A component is a header with its source: a source with no header of its name defines what another header
-    # declares (src/engine/session.cpp once defined update() and run() of builder.h). apps/ holds entry points.
+    # declares (engine/session.cpp once defined update() and run() of builder.h). apps/ holds entry points.
     headers = {component(p) for p in files if p.suffix in (".h", ".hpp")}
     for p in files:
         if p.suffix in (".cpp", ".c") and not p.relative_to(ROOT).parts[0] == "apps" and component(p) not in headers:
@@ -370,11 +367,11 @@ def main() -> int:
         print(f"wrote {CYCLE_BASELINE}")
         return 0
     known_cycles = 0
-    if (ROOT / "src").exists():
+    if all((ROOT / level).is_dir() for level in SRC_ALLOWLIST):
         files_checked, contracts_checked = check_src_layout(errors)
         known_cycles = check_cycles(errors)
         check_member_homes(errors)
-        mode = "pitchfork-lakos"
+        mode = "lakos-tree"
     else:
         files_checked, contracts_checked = check_legacy_layout(errors)
         mode = "pre-migration"
