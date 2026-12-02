@@ -9,14 +9,15 @@
 #include <memory>
 
 class Document;
-class MainWindow;
+class Notifier;
+class Workspace;
 class SaveTarget;
 struct SaveResult;
 
 class SaveFlow : public QObject {
     Q_OBJECT
 public:
-    explicit SaveFlow(MainWindow* window);
+    SaveFlow(Workspace& workspace, Notifier& notifier, QObject* parent = nullptr);
 
     bool save(Document* document);
     bool saveAs(Document* document, const QString& path = QString());  // "" asks for the file
@@ -34,5 +35,6 @@ private:
     bool overwrite(Document* document) const;  // its file changed on disk: true when the user overwrites it
     bool report(Document* document, const SaveResult& result) const;  // false, said in the status bar and the Log
 
-    MainWindow* window_;
+    Workspace& workspace_;
+    Notifier& notifier_;
 };

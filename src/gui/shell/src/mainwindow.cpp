@@ -81,7 +81,7 @@ MainWindow::MainWindow(Controller* controller, QWidget* parent)
 
 MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Controller* first, QWidget* parent)
     : QMainWindow(parent), services_(services), ownedSessions_(sessions ? nullptr : std::make_unique<DocumentSessions>(services)),
-      saveFlow_(new SaveFlow(this)), registry_(new DocumentRegistry(this)), files_(new FileOperations(services_, this)),
+      saveFlow_(new SaveFlow(*this, *this, this)), registry_(new DocumentRegistry(this)), files_(new FileOperations(services_, *this, *this, this)),
       tabs_(new DocumentTabs(sessions ? *sessions : *ownedSessions_, this)), commands_(new CommandSet(this)),
       menus_(new ContextMenus(*commands_, this)) {
     setObjectName("mainWindow");

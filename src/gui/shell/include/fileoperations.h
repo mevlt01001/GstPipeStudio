@@ -19,14 +19,15 @@
 
 class AppServices;
 class Document;
-class MainWindow;
+class Notifier;
+class Workspace;
 class SaveTarget;
 class PluginStudio;
 
 class FileOperations : public QObject {
     Q_OBJECT
 public:
-    FileOperations(AppServices& services, MainWindow* window);
+    FileOperations(AppServices& services, Workspace& workspace, Notifier& notifier, QObject* parent = nullptr);
 
     void run(ExplorerAction action, const ExplorerEntry& entry);  // what a menu chose
     // The menu of an entry. own carries out the actions its caller does itself (the Explorer renames in place and
@@ -70,7 +71,8 @@ private:
         std::function<bool(const QString&)> close;
     };
     AppServices& services_;
-    MainWindow* window_;
+    Workspace& workspace_;
+    Notifier& notifier_;
     PluginStudio* plugins_;
     QHash<QString, LibraryFiles> libraryFiles_;
     DesktopUrlOpener desktop_;

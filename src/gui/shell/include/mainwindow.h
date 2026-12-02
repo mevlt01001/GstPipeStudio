@@ -12,6 +12,7 @@
 #include "diagnosticlog.h"
 #include "documentregistry.h"
 #include "notice.h"
+#include "workspace.h"
 
 class ActivityRail;
 class AppServices;
@@ -40,7 +41,7 @@ class SetupPage;
 class UpdatePanel;
 class ValidationIndicator;
 
-class MainWindow : public QMainWindow {
+class MainWindow : public QMainWindow, public Workspace, public Notifier {
     Q_OBJECT
 public:
     explicit MainWindow(DocumentSessions& sessions, QWidget* parent = nullptr);
@@ -51,17 +52,18 @@ public:
     // ---- the tabs: one Document each; the one in front is what the commands, menus and panels act on
     Document* front() const;
     QList<Document*> documents() const;  // in tab order
-    DocumentTabs* documentTabs() const { return tabs_; }
+    DocumentTabs* documentTabs() const override { return tabs_; }
     QTabBar* tabs() const;
     Document* newDocument();                 // an untitled tab, in front
     bool closeDocument(Document* document);  // asks to save unsaved changes (SaveFlow); false when the user cancels
     void activate(Document* document);       // brings its tab to the front
     void restoreSession();  // the tabs open when the window last closed, and the ones a crash left (hot exit)
     // A file opens in a tab of its own; a file already open comes to the front.
-    void openFile(const QString& path);
+    void openFile(const QString& path) override;
     // A library template on a canvas tab of its own: Save writes its next revision, the other tabs are offered it.
     Document* openTemplate(const QString& name);
-    Document* openComponent(const ComponentRef& component);
+    Document* openComponent(const ComponentRef& component) override;
+    QWidget* dialogParent() override { return this; }
     void openCapsTab(const QString& srcElement, const QString& srcIdentity);
 
     // ---- the front document's parts
@@ -86,11 +88,11 @@ public:
     Explorer* pluginView() const { return pluginView_; }
     FileOperations* fileOperations() const { return files_; }  // every file operation the user asks for
     SaveFlow* saveFlow() const { return saveFlow_; }
-    DocumentRegistry* registry() const { return registry_; }  // the open tabs' files, watched on disk
+    DocumentRegistry* registry() const override { return registry_; }  // the open tabs' files, watched on disk
     NotificationOverlay* notifications() const { return notifications_; }
-    void notify(const Notice& notice);
+    void notify(const Notice& notice) override;
     void appendDiagnostic(LogChannel channel, const QString& source, const QString& message,
-                          NoticeSeverity severity = NoticeSeverity::Info);
+                          NoticeSeverity severity = NoticeSeverity::Info) override;
 
 protected:
     void closeEvent(QCloseEvent* event) override;  // hot exit: asks nothing, every tab comes back on the next start

@@ -11,30 +11,31 @@
 #include "documentregistry.h"
 #include "documenttabs.h"
 #include "logpanel.h"
-#include "mainwindow.h"
+#include "workspace.h"
 #include "newprojectdialog.h"
 #include "pipelinefiledialog.h"
 #include "prompt.h"
 #include "savetarget.h"
 #include "settings.h"
 
-SaveFlow::SaveFlow(MainWindow* window) : QObject(window), window_(window) {}
+SaveFlow::SaveFlow(Workspace& workspace, Notifier& notifier, QObject* parent)
+    : QObject(parent), workspace_(workspace), notifier_(notifier) {}
 
 bool SaveFlow::save(Document* d) {
     Controller* c = d->controller();
     if (!c->target().needsDestination()) return overwrite(d) && report(d, c->save());
-    window_->activate(d);  // the project asked for is this tab's
-    const QString conf = NewProjectDialog::ask(window_, window_->documentTabs()->openFiles());
+    workspace_.documentTabs()->activate(d);  // the project asked for is this tab's
+    const QString conf = NewProjectDialog::ask(workspace_.dialogParent(), workspace_.documentTabs()->openFiles());
     return !conf.isEmpty() && report(d, c->saveAs(std::make_unique<ProjectConfTarget>(conf)));
 }
 
 bool SaveFlow::saveAs(Document* d, const QString& path) {
     QString file = path;
-    if (file.isEmpty()) file = PipelineFileDialog::choose(window_, true, d->path().isEmpty() ? Settings::lastDir() : d->path());
+    if (file.isEmpty()) file = PipelineFileDialog::choose(workspace_.dialogParent(), true, d->path().isEmpty() ? Settings::lastDir() : d->path());
     if (file.isEmpty()) return false;
     if (!file.endsWith(".conf")) file += ".conf";
-    if (const Document* other = window_->documentTabs()->find(ProjectConfTarget::keyFor(file)); other && other != d) {
-        Prompt::error(window_, "Save as", QFileInfo(file).fileName() + " is open in another tab: save it there, or close that tab first.");
+    if (const Document* other = workspace_.documentTabs()->find(ProjectConfTarget::keyFor(file)); other && other != d) {
+        Prompt::error(workspace_.dialogParent(), "Save as", QFileInfo(file).fileName() + " is open in another tab: save it there, or close that tab first.");
         return false;  // a file opens once
     }
     return report(d, d->controller()->saveAs(std::make_unique<ProjectConfTarget>(file)));
@@ -51,7 +52,7 @@ bool SaveFlow::saveAll(const QList<Document*>& documents) {
             return false;
         }
     }
-    if (!skipped.isEmpty()) window_->notify({NoticeSeverity::Warning, "Some tabs were not saved", skipped.join(", "), false});
+    if (!skipped.isEmpty()) notifier_.notify({NoticeSeverity::Warning, "Some tabs were not saved", skipped.join(", "), false});
     return skipped.isEmpty();
 }
 
@@ -61,7 +62,7 @@ bool SaveFlow::confirmClose(const QList<Document*>& documents) {
         if (d->controller()->hasUnsavedWork()) unsaved << d;
     }
     if (unsaved.isEmpty()) return true;
-    if (unsaved.size() == 1) window_->activate(unsaved.first());
+    if (unsaved.size() == 1) workspace_.documentTabs()->activate(unsaved.first());
     switch (ask(unsaved)) {
     case Answer::Save:
         for (Document* d : unsaved) stopForSave(d);
@@ -77,7 +78,7 @@ SaveFlow::Answer SaveFlow::ask(const QList<Document*>& unsaved) const {
     const bool one = unsaved.size() == 1;
     QStringList titles;
     for (const Document* d : unsaved) titles << d->title();
-    const int answer = Prompt::ask(window_, {"saveChanges", "Unsaved changes",
+    const int answer = Prompt::ask(workspace_.dialogParent(), {"saveChanges", "Unsaved changes",
         one ? "Do you want to save the changes you made to " + titles.first() + "?"
             : QString("Do you want to save the changes to the following %1 files?").arg(unsaved.size()),
         (one ? QString() : titles.join("\n") + "\n\n") + "Your changes will be lost if you don't save them.",
@@ -100,16 +101,16 @@ void SaveFlow::stopForSave(Document* d) const {
 }
 
 bool SaveFlow::overwrite(Document* d) const {
-    if (!window_->registry()->changedSinceRead(d)) return true;
-    window_->activate(d);
-    return Prompt::ask(window_, {"changedOnDiskSave", "File changed on disk", d->title() + " was changed on disk by another program.",
+    if (!workspace_.registry()->changedSinceRead(d)) return true;
+    workspace_.documentTabs()->activate(d);
+    return Prompt::ask(workspace_.dialogParent(), {"changedOnDiskSave", "File changed on disk", d->title() + " was changed on disk by another program.",
                                  "Overwrite it with your version?", {{"Overwrite", "overwriteOnDisk"}, Prompt::cancel()}, 0,
                                  QMessageBox::Warning}) == 0;
 }
 
 bool SaveFlow::report(Document* d, const SaveResult& r) const {
     if (r.ok) return true;
-    window_->notify({NoticeSeverity::Error, "Save failed", r.error, true});
+    notifier_.notify({NoticeSeverity::Error, "Save failed", r.error, true});
     d->log()->append(r.error);
     return false;
 }

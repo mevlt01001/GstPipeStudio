@@ -4,13 +4,14 @@
 #include <QObject>
 #include <QPointer>
 
-class MainWindow;
+class Notifier;
+class Workspace;
 class PluginEditorWindow;
 class PluginLibrary;
 
 class PluginStudio : public QObject {
 public:
-    PluginStudio(PluginLibrary& library, MainWindow* window);
+    PluginStudio(PluginLibrary& library, Workspace& workspace, Notifier& notifier, QObject* parent = nullptr);
 
     void create();
     PluginEditorWindow* edit(const QString& id);
@@ -30,6 +31,7 @@ private:
     void openLocation(const QString& path);
 
     PluginLibrary& library_;
-    MainWindow* window_;
+    Workspace& workspace_;
+    Notifier& notifier_;
     QHash<QString, QPointer<PluginEditorWindow>> editors_;
 };

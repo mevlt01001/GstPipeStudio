@@ -2,7 +2,8 @@
 
 #include "controller.h"
 #include "document.h"
-#include "mainwindow.h"
+#include "documenttabs.h"
+#include "workspace.h"
 #include "logpanel.h"
 #include "plugineditorwindow.h"
 #include "pluginlibrary.h"
@@ -19,16 +20,16 @@
 #include <QFileInfo>
 #include <QUrl>
 
-PluginStudio::PluginStudio(PluginLibrary& library, MainWindow* window)
-    : QObject(window), library_(library), window_(window) {
+PluginStudio::PluginStudio(PluginLibrary& library, Workspace& workspace, Notifier& notifier, QObject* parent)
+    : QObject(parent), library_(library), workspace_(workspace), notifier_(notifier) {
     connect(&library_, &PluginLibrary::notice, this, [this](const QString& text) { fail("Plugin library", text); });
     connect(&library_, &PluginLibrary::buildOutputLine, this, [this](const QString& id, const QString& text) {
-        window_->appendDiagnostic(LogChannel::PluginBuild, id, text);
+        notifier_.appendDiagnostic(LogChannel::PluginBuild, id, text);
     });
 }
 
 void PluginStudio::create() {
-    PluginWizardDialog wizard(library_, std::nullopt, window_);
+    PluginWizardDialog wizard(library_, std::nullopt, workspace_.dialogParent());
     if (wizard.exec() != QDialog::Accepted) return;
     const auto spec = wizard.spec();
     QString error;
@@ -41,8 +42,8 @@ PluginEditorWindow* PluginStudio::edit(const QString& id) {
     if (library_.sourcePath(id).isEmpty()) return nullptr;
     auto& current = editors_[id];
     if (!current) {
-        current = new PluginEditorWindow(library_, id, window_);
-        connect(current, &PluginEditorWindow::notification, window_, &MainWindow::notify);
+        current = new PluginEditorWindow(library_, id, workspace_.dialogParent());
+        connect(current, &PluginEditorWindow::notification, this, [this](const Notice& notice) { notifier_.notify(notice); });
         connect(current, &PluginEditorWindow::buildRequested, this, [this, id] { build(id); });
         connect(current, &PluginEditorWindow::specificationRequested, this, [this, id] { editSpec(id); });
         connect(current, &PluginEditorWindow::externalEditorRequested, this, [this, id] { openExternal(id); });
@@ -59,7 +60,7 @@ void PluginStudio::editSpec(const QString& id) {
     if (!existing || library_.sourcePath(id).isEmpty()) return;
     const auto editor = editors_.value(id);
     if (editor && !editor->save()) return;
-    PluginWizardDialog wizard(library_, existing, editor ? static_cast<QWidget*>(editor.data()) : window_);
+    PluginWizardDialog wizard(library_, existing, editor ? static_cast<QWidget*>(editor.data()) : workspace_.dialogParent());
     if (wizard.exec() != QDialog::Accepted) return;
     QString error;
     if (!library_.updateSpec(id, wizard.spec(), &error)) fail("Unable to update plugin", error);
@@ -69,7 +70,7 @@ void PluginStudio::build(const QString& id) {
     const auto editor = editors_.value(id);
     if (editor && !editor->save()) return;
     library_.buildPlugin(id, this, [this, id](const PluginBuildResult& result) {
-        if (result.ok) window_->notify({NoticeSeverity::Info, "Plugin ready", id, false});
+        if (result.ok) notifier_.notify({NoticeSeverity::Info, "Plugin ready", id, false});
         else fail("Plugin build failed", result.error);
     });
 }
@@ -87,7 +88,7 @@ void PluginStudio::copyPrompt(const QString& id) {
         source = QString::fromUtf8(file.readAll());
     }
     QApplication::clipboard()->setText(PluginScaffolder::generateAiPrompt(*spec, source));
-    window_->notify({NoticeSeverity::Info, "AI prompt copied to clipboard", {}, false});
+    notifier_.notify({NoticeSeverity::Info, "AI prompt copied to clipboard", {}, false});
 }
 
 void PluginStudio::openLocation(const QString& path) {
@@ -99,7 +100,7 @@ void PluginStudio::openExternal(const QString& id) { openLocation(library_.sourc
 void PluginStudio::reveal(const QString& id) { openLocation(library_.directory(id)); }
 
 void PluginStudio::insert(const QString& id) {
-    if (auto* front = window_->front()) front->controller()->place({library_.kind(), id});
+    if (auto* front = workspace_.documentTabs()->front()) front->controller()->place({library_.kind(), id});
 }
 
 void PluginStudio::exportPlugin(const QString& id) {
@@ -108,12 +109,12 @@ void PluginStudio::exportPlugin(const QString& id) {
     const auto moduleName = library_.moduleFileName(id);
     const auto folder = QDir::home();
     if (library_.sourcePath(id).isEmpty()) {
-        const auto directory = QFileDialog::getExistingDirectory(window_, "Export module to folder", folder.path());
+        const auto directory = QFileDialog::getExistingDirectory(workspace_.dialogParent(), "Export module to folder", folder.path());
         if (directory.isEmpty()) return;
         destination = QDir(directory).filePath(moduleName);
     } else {
         QString selected;
-        destination = QFileDialog::getSaveFileName(window_, "Export plugin", folder.filePath(id),
+        destination = QFileDialog::getSaveFileName(workspace_.dialogParent(), "Export plugin", folder.filePath(id),
             "Plugin source folder (*);;GStreamer module (*.so)", &selected);
         if (selected.startsWith("GStreamer") && !destination.isEmpty())
             destination = QFileInfo(destination).dir().filePath(moduleName);
@@ -121,23 +122,23 @@ void PluginStudio::exportPlugin(const QString& id) {
     if (destination.isEmpty()) return;
     QString error;
     if (!library_.exportTo(id, destination, &error)) return fail("Unable to export plugin", error);
-    window_->notify({NoticeSeverity::Info, "Plugin exported", destination, false});
+    notifier_.notify({NoticeSeverity::Info, "Plugin exported", destination, false});
 }
 
 void PluginStudio::importPlugin() {
-    const auto path = QFileDialog::getOpenFileName(window_, "Import plugin", QDir::homePath(), "Custom plugins (plugin.json *.so)");
+    const auto path = QFileDialog::getOpenFileName(workspace_.dialogParent(), "Import plugin", QDir::homePath(), "Custom plugins (plugin.json *.so)");
     if (path.isEmpty()) return;
     if (path.endsWith(".so")) {
         library_.importModule(path, this, [this](const QString& id, const QString& error) {
             if (id.isEmpty()) fail("Unable to import plugin", error);
-            else window_->notify({NoticeSeverity::Info, "Plugin imported", id, false});
+            else notifier_.notify({NoticeSeverity::Info, "Plugin imported", id, false});
         });
         return;
     }
     QString error;
     const auto id = library_.importFrom(path, &error);
     if (id.isEmpty()) return fail("Unable to import plugin", error);
-    window_->notify({NoticeSeverity::Info, "Plugin imported", id, false});
+    notifier_.notify({NoticeSeverity::Info, "Plugin imported", id, false});
 }
 
 bool PluginStudio::closeEditor(const QString& id) {
@@ -153,6 +154,6 @@ bool PluginStudio::closeEditors() {
 }
 
 void PluginStudio::fail(const QString& title, const QString& error) {
-    if (auto* front = window_->front()) front->log()->append(title + ": " + error);
-    window_->notify({NoticeSeverity::Error, title, error, true});
+    if (auto* front = workspace_.documentTabs()->front()) front->log()->append(title + ": " + error);
+    notifier_.notify({NoticeSeverity::Error, title, error, true});
 }
