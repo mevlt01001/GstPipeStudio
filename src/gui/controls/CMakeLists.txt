@@ -1,0 +1,8 @@
+add_subdirectory(prompt)
+add_subdirectory(spinner)
+add_subdirectory(tabclosebutton)
+add_subdirectory(pipelinefiledialog)
+add_subdirectory(factorydelegate)
+add_subdirectory(propertyeditor)
+add_subdirectory(capsfieldeditor)
+gps_node(gps_gui_controls gps_gui_controls_prompt gps_gui_controls_spinner gps_gui_controls_tabclosebutton gps_gui_controls_pipelinefiledialog gps_gui_controls_factorydelegate gps_gui_controls_propertyeditor gps_gui_controls_capsfieldeditor)

@@ -1,0 +1,8 @@
+add_subdirectory(logpanel)
+add_subdirectory(updatepanel)
+add_subdirectory(telemetrypanel)
+add_subdirectory(validationindicator)
+add_subdirectory(notificationoverlay)
+add_subdirectory(mcpclientbar)
+add_subdirectory(mcpinspectorpanel)
+gps_node(gps_gui_panes gps_gui_panes_logpanel gps_gui_panes_updatepanel gps_gui_panes_telemetrypanel gps_gui_panes_validationindicator gps_gui_panes_notificationoverlay gps_gui_panes_mcpclientbar gps_gui_panes_mcpinspectorpanel)

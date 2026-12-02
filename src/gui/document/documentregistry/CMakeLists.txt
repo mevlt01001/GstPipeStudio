@@ -1,0 +1,1 @@
+gps_component(gps_gui_document_documentregistry QT DEPS gps_app_document_controller gps_app_document_documentbackup gps_gui_document_diskchange gps_gui_document_document Qt6::Widgets)

@@ -1,0 +1,1 @@
+gps_component(gps_gui_document_contextmenus QT DEPS gps_app_document_controller gps_gui_canvas_canvasscene gps_gui_document_commandset gps_gui_document_document Qt6::Widgets)

@@ -1,0 +1,1 @@
+gps_component(gps_gui_canvas_items_linkitem QT DEPS gps_app_model_canvasmetrics gps_app_model_capslabel gps_app_model_contract gps_app_model_elementview gps_gui_canvas_canvashost gps_gui_canvas_items_paditem gps_gui_style_theme Qt6::Widgets)

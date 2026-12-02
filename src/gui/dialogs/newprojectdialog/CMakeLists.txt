@@ -1,0 +1,1 @@
+gps_component(gps_gui_dialogs_newprojectdialog QT DEPS gps_app_files_projectfile gps_app_settings_settings gps_gui_style_theme gps_pipeline_text_files Qt6::Widgets)

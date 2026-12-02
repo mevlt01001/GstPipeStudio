@@ -1,0 +1,1 @@
+gps_component(gps_gui_canvas_canvashost QT DEPS gps_app_document_canvaslayout Qt6::Widgets)

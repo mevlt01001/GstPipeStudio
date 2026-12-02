@@ -1,0 +1,1 @@
+gps_component(gps_gui_controls_factorydelegate QT DEPS gps_gui_style_theme Qt6::Widgets)

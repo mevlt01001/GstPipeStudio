@@ -1,0 +1,3 @@
+add_subdirectory(windowchrome)
+add_subdirectory(activityrail)
+gps_node(gps_gui_chrome gps_gui_chrome_windowchrome gps_gui_chrome_activityrail)

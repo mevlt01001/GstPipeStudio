@@ -1,0 +1,1 @@
+gps_component(gps_gui_pages_setuppage QT DEPS gps_app_helpers_startupcheck gps_gui_style_theme Qt6::Widgets)

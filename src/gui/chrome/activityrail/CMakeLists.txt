@@ -1,0 +1,1 @@
+gps_component(gps_gui_chrome_activityrail QT DEPS gps_gui_style_icons gps_gui_style_theme Qt6::Widgets)

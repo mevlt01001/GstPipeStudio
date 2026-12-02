@@ -1,0 +1,1 @@
+gps_component(gps_gui_dialogs_plugineditorwindow QT DEPS gps_app_components_pluginlibrary gps_app_components_pluginscaffolder gps_app_components_plugintoolchain gps_app_model_notice gps_gui_controls_prompt gps_gui_style_theme Qt6::Widgets)

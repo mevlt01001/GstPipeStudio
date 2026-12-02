@@ -1,0 +1,4 @@
+add_subdirectory(wheelguard)
+add_subdirectory(theme)
+add_subdirectory(icons)
+gps_node(gps_gui_style gps_gui_style_wheelguard gps_gui_style_theme gps_gui_style_icons)

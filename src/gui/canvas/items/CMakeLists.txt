@@ -1,0 +1,7 @@
+add_subdirectory(connectionpreview)
+add_subdirectory(headerbutton)
+add_subdirectory(paditem)
+add_subdirectory(elementitem)
+add_subdirectory(linkitem)
+add_subdirectory(templateframeitem)
+gps_node(gps_gui_canvas_items gps_gui_canvas_items_connectionpreview gps_gui_canvas_items_headerbutton gps_gui_canvas_items_paditem gps_gui_canvas_items_elementitem gps_gui_canvas_items_linkitem gps_gui_canvas_items_templateframeitem)

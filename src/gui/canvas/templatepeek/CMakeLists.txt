@@ -1,0 +1,1 @@
+gps_component(gps_gui_canvas_templatepeek QT DEPS gps_app_layout_elkengine gps_app_layout_layoutgraph gps_app_layout_layoutrunner gps_app_model_contract gps_gui_style_theme gps_pipeline_graph_graph gps_pipeline_graph_names gps_pipeline_templates Qt6::Widgets)

@@ -1,0 +1,1 @@
+gps_component(gps_gui_controls_capsfieldeditor QT DEPS gps_app_model_contract Qt6::Widgets)

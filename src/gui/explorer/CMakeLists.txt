@@ -1,0 +1,6 @@
+add_subdirectory(explorerentry)
+add_subdirectory(explorersource)
+add_subdirectory(exploreroperations)
+add_subdirectory(explorerlook)
+add_subdirectory(explorer)
+gps_node(gps_gui_explorer gps_gui_explorer_explorerentry gps_gui_explorer_explorersource gps_gui_explorer_exploreroperations gps_gui_explorer_explorerlook gps_gui_explorer_explorer)

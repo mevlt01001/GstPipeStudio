@@ -1,0 +1,4 @@
+add_subdirectory(panels)
+add_subdirectory(drawer)
+add_subdirectory(panelslot)
+gps_node(gps_gui_frames gps_gui_frames_panels gps_gui_frames_drawer gps_gui_frames_panelslot)

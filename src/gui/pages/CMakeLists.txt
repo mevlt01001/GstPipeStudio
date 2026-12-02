@@ -1,0 +1,7 @@
+add_subdirectory(setuppage)
+add_subdirectory(capspage)
+add_subdirectory(pickerpage)
+add_subdirectory(propertypage)
+add_subdirectory(templatepage)
+add_subdirectory(templateparamspage)
+gps_node(gps_gui_pages gps_gui_pages_setuppage gps_gui_pages_capspage gps_gui_pages_pickerpage gps_gui_pages_propertypage gps_gui_pages_templatepage gps_gui_pages_templateparamspage)

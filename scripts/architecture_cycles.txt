@@ -1,2 +1,1 @@
 # Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.
-module: src/gui/canvas <-> src/gui/pages <-> src/gui/shell <-> src/gui/widgets

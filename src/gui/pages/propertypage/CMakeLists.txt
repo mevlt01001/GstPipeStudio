@@ -1,0 +1,1 @@
+gps_component(gps_gui_pages_propertypage QT DEPS gps_app_model_contract gps_app_model_elementedit gps_gui_controls_propertyeditor gps_gui_frames_drawer gps_gui_style_theme Qt6::Widgets)
