@@ -64,6 +64,7 @@ add_library(gps_gui STATIC
     widgets/include/validationindicator.h widgets/src/validationindicator.cpp
     widgets/include/commandpalette.h widgets/src/commandpalette.cpp
     widgets/include/activityrail.h widgets/src/activityrail.cpp
+    widgets/include/exportdialog.h widgets/src/exportdialog.cpp
     widgets/include/windowchrome.h widgets/src/windowchrome.cpp widgets/src/aboutdialog.cpp)
 target_include_directories(gps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

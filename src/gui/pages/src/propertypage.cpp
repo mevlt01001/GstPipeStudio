@@ -10,6 +10,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -39,11 +40,19 @@ PropertyPage::PropertyPage(const PropertyPageInput& input, QWidget* parent) : Dr
     search_->setObjectName("searchBox");
     search_->setPlaceholderText("Search properties…");
     search_->setClearButtonEnabled(true);
-    search_->setMaximumWidth(320);
-    topBar->addWidget(search_, 0, Qt::AlignTop);
+    topBar->addWidget(search_, 1, Qt::AlignTop);
+
+    modifiedOnly_ = new QToolButton(this);
+    modifiedOnly_->setObjectName("modifiedFilterButton");
+    modifiedOnly_->setText("Modified");
+    modifiedOnly_->setCheckable(true);
+    modifiedOnly_->setToolTip("Show only modified properties");
+    topBar->addWidget(modifiedOnly_, 0, Qt::AlignTop);
+    connect(modifiedOnly_, &QToolButton::toggled, this, [this] { filter(search_->text()); });
+
     auto* reset = new QPushButton("Reset all", this);
     reset->setObjectName("resetPropertiesButton");
-    reset->setFlat(true);
+    reset->setProperty("ghost", true);
     reset->setToolTip("Every property back to its factory default; Save applies the change");
     topBar->addWidget(reset, 0, Qt::AlignTop);
     connect(reset, &QPushButton::clicked, this, [this] {
@@ -76,11 +85,12 @@ PropertyPage::PropertyPage(const PropertyPageInput& input, QWidget* parent) : Dr
 
         auto* label = new QLabel(p.deprecated ? name + "  (deprecated)" : name, row);
         label->setToolTip(fromStd(p.blurb.empty() ? p.name : p.name + ": " + p.blurb));
-        label->setFixedWidth(220);
+        label->setMinimumWidth(110);
+        label->setMaximumWidth(180);
 
         auto* editor = new PropertyEditor(p, current, row);
         editor->setObjectName("editor_" + name);
-        editor->setMaximumWidth(420);
+        editor->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         auto mark = [label, editor, deprecated = p.deprecated] {
             Theme::setStyle(label, deprecated ? "color: @muted@;" :
                            editor->isDefault() ? QString() : "color: @accent@; font-weight: bold;");
@@ -181,11 +191,18 @@ void PropertyPage::focusFirst() { search_->setFocus(); }
 QString PropertyPage::sinkPad() const { return sinkPads_ ? sinkPads_->currentText() : QString(); }
 
 void PropertyPage::filter(const QString& text) {
+    const bool onlyMod = modifiedOnly_ && modifiedOnly_->isChecked();
+    int idx = 0;
     for (const PropertyInfo& p : input_.info.properties) {
+        if (!PropertyEditor::editable(p)) continue;
         QWidget* row = rows_.value(fromStd(p.name));
+        PropertyEditor* editor = idx < editors_.size() ? editors_[idx] : nullptr;
+        ++idx;
         if (!row) continue;
-        row->setVisible(text.isEmpty() || fromStd(p.name).contains(text, Qt::CaseInsensitive) ||
-                        fromStd(p.nick).contains(text, Qt::CaseInsensitive) || fromStd(p.blurb).contains(text, Qt::CaseInsensitive));
+        const bool textMatch = text.isEmpty() || fromStd(p.name).contains(text, Qt::CaseInsensitive) ||
+                               fromStd(p.nick).contains(text, Qt::CaseInsensitive) || fromStd(p.blurb).contains(text, Qt::CaseInsensitive);
+        const bool modMatch = !onlyMod || (editor && !editor->isDefault());
+        row->setVisible(textMatch && modMatch);
     }
 }
 

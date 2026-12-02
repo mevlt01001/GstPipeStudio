@@ -46,6 +46,7 @@
 #include "documentsession.h"
 #include "drawer.h"
 #include "explorer.h"
+#include "exportdialog.h"
 #include "explorersource.h"
 #include "fileoperations.h"
 #include "logpanel.h"
@@ -866,19 +867,14 @@ void MainWindow::importLaunch() {
 
 void MainWindow::exportSharedLibrary() {
     if (controller()->plan().empty() || controller()->busy()) return;
-    const QString outDir = QFileDialog::getExistingDirectory(this, "Export Shared Library", Settings::lastDir());
-    if (outDir.isEmpty()) return;
     const QString defaultName = PipelineCompiler::sanitizeModuleName(front()->title());
-    const auto moduleName = Prompt::text(this, "Export Shared Library",
-                                         "Module name (lowercase letters, digits, underscores):", defaultName);
-    if (!moduleName) return;
-    if (const QString nameErr = PipelineCompiler::validateModuleName(*moduleName); !nameErr.isEmpty()) {
-        Prompt::error(this, "Export Shared Library", nameErr);
-        return;
-    }
+    ExportDialog dialog(defaultName, Settings::lastDir(), this);
+    if (dialog.exec() != QDialog::Accepted) return;
+    const QString outDir = dialog.outputDir();
+    const QString moduleName = dialog.moduleName();
 
     PipelineExportOptions opts;
-    opts.moduleName = *moduleName;
+    opts.moduleName = moduleName;
     opts.outputDir = outDir;
     const gps::Graph plan = controller()->plan();
     services_.diagnosticLog().info(LogChannel::PluginBuild, opts.moduleName,

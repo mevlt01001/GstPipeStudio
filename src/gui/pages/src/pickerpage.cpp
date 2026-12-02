@@ -75,6 +75,8 @@ PickerPage::PickerPage(const PickerData& data, QWidget* parent) : DrawerPage(par
                                       [this](int id) { setRoleFilter(static_cast<RoleFilter>(id)); }));
         root->addLayout(makeChipGroup("filterPresence", {{"Any Pad", PresenceAll}, {"Always", PresenceAlways}, {"Sometimes", PresenceSometimes}, {"Request", PresenceRequest}},
                                       [this](int id) { setPresenceFilter(static_cast<PresenceFilter>(id)); }));
+        root->addLayout(makeChipGroup("filterDomain", {{"All Domains", DomainAll}, {"Video", DomainVideo}, {"Audio", DomainAudio}, {"Network", DomainNetwork}, {"DeepStream", DomainDeepStream}},
+                                      [this](int id) { setDomainFilter(static_cast<DomainFilter>(id)); }));
     }
 
     list_ = new QListWidget(this);
@@ -194,6 +196,11 @@ void PickerPage::setPresenceFilter(PresenceFilter presence) {
     filter(search_->text());
 }
 
+void PickerPage::setDomainFilter(DomainFilter domain) {
+    domainFilter_ = domain;
+    filter(search_->text());
+}
+
 void PickerPage::focusFirst() { search_->setFocus(); }
 
 void PickerPage::focusSearch() {
@@ -234,6 +241,13 @@ void PickerPage::filter(const QString& text) {
                 if (presenceFilter_ == PresenceAlways && !item->data(kHasAlwaysRole).toBool()) match = false;
                 else if (presenceFilter_ == PresenceSometimes && !item->data(kHasSometimesRole).toBool()) match = false;
                 else if (presenceFilter_ == PresenceRequest && !item->data(kHasRequestRole).toBool()) match = false;
+            }
+            if (match && domainFilter_ != DomainAll) {
+                const QString hay = item->data(SearchRole).toString();
+                if (domainFilter_ == DomainVideo && !hay.contains("video")) match = false;
+                else if (domainFilter_ == DomainAudio && !hay.contains("audio")) match = false;
+                else if (domainFilter_ == DomainNetwork && !hay.contains("rtp") && !hay.contains("rtsp") && !hay.contains("udp") && !hay.contains("tcp") && !hay.contains("http") && !hay.contains("network")) match = false;
+                else if (domainFilter_ == DomainDeepStream && !hay.contains("nvidia") && !hay.contains("nvstream") && !hay.contains("nvinfer") && !hay.contains("nvv4l2") && !hay.contains("nvds")) match = false;
             }
         }
         item->setHidden(!match);

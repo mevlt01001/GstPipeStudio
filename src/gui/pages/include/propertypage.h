@@ -13,6 +13,7 @@ class QCheckBox;
 class QComboBox;
 class QLineEdit;
 class QSpinBox;
+class QToolButton;
 
 struct PropertyPageInput {
     ElementInfo info;
@@ -44,6 +45,7 @@ private:
 
     PropertyPageInput input_;
     QLineEdit* search_;
+    QToolButton* modifiedOnly_ = nullptr;
     QList<PropertyEditor*> editors_;
     QMap<QString, QWidget*> rows_;
     QMap<QString, QSpinBox*> pads_;

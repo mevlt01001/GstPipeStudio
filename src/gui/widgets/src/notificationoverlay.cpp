@@ -16,6 +16,7 @@
 #include <QVBoxLayout>
 #include <memory>
 
+#include "icons.h"
 #include "theme.h"
 
 namespace {
@@ -38,15 +39,6 @@ const char* accentFor(NoticeSeverity severity) {
     return "@error@";
 }
 
-QStyle::StandardPixmap iconFor(NoticeSeverity severity) {
-    switch (severity) {
-    case NoticeSeverity::Info: return QStyle::SP_MessageBoxInformation;
-    case NoticeSeverity::Warning: return QStyle::SP_MessageBoxWarning;
-    case NoticeSeverity::Error: return QStyle::SP_MessageBoxCritical;
-    }
-    return QStyle::SP_MessageBoxCritical;
-}
-
 QString prefixFor(NoticeSeverity severity) {
     switch (severity) {
     case NoticeSeverity::Info: return "Info";
@@ -66,19 +58,23 @@ public:
         setFocusPolicy(Qt::NoFocus);
         setAttribute(Qt::WA_StyledBackground, true);
         Theme::setStyle(this, QString(
-            "QFrame#toastCard { background: @box@; border: 1px solid @line@; border-left: 4px solid %1; border-radius: 4px; }"
-            "QLabel#toastTitle { color: @text@; font-weight: bold; }"
+            "QFrame#toastCard { background: @box@; border: 1px solid @line@; border-left: 4px solid %1; border-radius: 10px; }"
+            "QLabel#toastTitle { color: @text@; font-weight: 600; }"
             "QLabel#toastDetail { color: @muted@; }"
-            "QLabel#toastCount { color: %1; font-weight: bold; }").arg(accentFor(notice.severity)));
+            "QLabel#toastCount { color: %1; font-weight: 600; }").arg(accentFor(notice.severity)));
 
         auto* root = new QVBoxLayout(this);
-        root->setContentsMargins(12, 10, 10, 10);
+        root->setContentsMargins(14, 12, 12, 12);
         root->setSpacing(6);
 
         auto* header = new QHBoxLayout;
         header->setSpacing(8);
         auto* iconLabel = new QLabel(this);
-        iconLabel->setPixmap(style()->standardIcon(iconFor(notice.severity)).pixmap(16, 16));
+        const Icons::Name iconName = notice.severity == NoticeSeverity::Error   ? Icons::Name::Error
+                                   : notice.severity == NoticeSeverity::Warning ? Icons::Name::Warning
+                                                                                : Icons::Name::Check;
+        const QColor iconTint(accentFor(notice.severity));
+        iconLabel->setPixmap(Icons::icon(iconName, iconTint, 16).pixmap(16, 16));
         header->addWidget(iconLabel, 0, Qt::AlignTop);
 
         auto* titleLabel = new QLabel(notice.title, this);
@@ -91,9 +87,9 @@ public:
         countLabel_->hide();
         header->addWidget(countLabel_, 0, Qt::AlignTop);
 
-        auto* closeBtn = new QPushButton("×", this);
+        auto* closeBtn = new QPushButton(this);
         closeBtn->setObjectName("toastClose");
-        closeBtn->setFlat(true);
+        closeBtn->setIcon(Icons::icon(Icons::Name::Close, Theme::muted(), 14));
         closeBtn->setFixedSize(22, 22);
         closeBtn->setToolTip("Dismiss notification");
         connect(closeBtn, &QPushButton::clicked, this, [this] { onClose_(); });
@@ -113,7 +109,7 @@ public:
             actions->addStretch(1);
             auto* logBtn = new QPushButton("View Log", this);
             logBtn->setObjectName("toastViewLog");
-            logBtn->setFlat(true);
+            logBtn->setProperty("ghost", true);
             connect(logBtn, &QPushButton::clicked, this, [onViewLog] { onViewLog(); });
             actions->addWidget(logBtn);
             root->addLayout(actions);

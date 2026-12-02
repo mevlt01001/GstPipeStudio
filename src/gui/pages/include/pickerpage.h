@@ -40,6 +40,7 @@ class PickerPage : public DrawerPage {
 public:
     enum RoleFilter { RoleAll = 0, RoleSrc, RoleFilterElem, RoleSink };
     enum PresenceFilter { PresenceAll = 0, PresenceAlways, PresenceSometimes, PresenceRequest };
+    enum DomainFilter { DomainAll = 0, DomainVideo, DomainAudio, DomainNetwork, DomainDeepStream };
 
     explicit PickerPage(const PickerData& data, QWidget* parent = nullptr);
     ~PickerPage() override;
@@ -49,6 +50,8 @@ public:
     RoleFilter roleFilter() const { return roleFilter_; }
     void setPresenceFilter(PresenceFilter presence);
     PresenceFilter presenceFilter() const { return presenceFilter_; }
+    void setDomainFilter(DomainFilter domain);
+    DomainFilter domainFilter() const { return domainFilter_; }
 
     void focusFirst() override;
     void focusSearch() override;
@@ -72,4 +75,5 @@ private:
     ComponentRef peeked_;  // the component under the pointer
     RoleFilter roleFilter_ = RoleAll;
     PresenceFilter presenceFilter_ = PresenceAll;
+    DomainFilter domainFilter_ = DomainAll;
 };
