@@ -32,7 +32,7 @@ approved; the measurements in section 2 are from the tree as it is on 2026-12-02
 | # | Cycle | Why | Break |
 |---|---|---|---|
 | C1 | `graph` ↔ `pipeline` ↔ `templates` | `graph.cpp` includes the document and the template rules | Graph is the bottom: it knows no document; templates and the document use it |
-| C2 | `element` ↔ `port` (sdk/element) | each calls into the other's internals | a small `port_owner` interface the element implements |
+| C2 | `element` ↔ `port` (sdk/element) | an element owns its ports, every port calls its element's virtuals | **one component** (decided): an interface between them would break the SDK's ABI for every built plugin; `check_architecture.py` groups the two files |
 | C3 | `canvasscene` ↔ `elementitem`, `paditem`, `linkitem`, `templateframeitem` | items call their scene back | items talk to a narrow `CanvasHost` interface; the scene implements it |
 | C4 | `controller` ↔ `canvaslayout` ↔ `documentviews` ↔ `templateinstances` | the parts reach back into the controller | each part gets what it needs passed in; the controller only composes them |
 | C5 | `savetarget` ↔ `appservices` ↔ `templatelibrary` ↔ `pluginlibrary` ↔ `componentprovider` | a save target knows the template library; services own everything | the library template's target moves to the template library; nobody below the top includes `appservices` |
@@ -85,9 +85,9 @@ gps
 │   │   ├── 3.1.3 memory           buffers, allocation, byte streams                          ← buffer, allocation, byte_stream
 │   │   ├── 3.1.4 timing           clock and barrier                                          ← clock, barrier
 │   │   ├── 3.1.5 media            audio, video and DeepStream helpers                        ← audio, video, deepstream
-│   │   ├── 3.1.6 port             one pad of an element (split by direction/mode)            ← port (split)
-│   │   ├── 3.1.7 element          the element base: state, events, queries (split)           ← element (split)
-│   │   └── 3.1.8 archetypes       ready element shapes (filter, source, sink)                ← archetypes
+│   │   ├── 3.1.6 element          the element base with its ports: one component, each needs
+│   │   │                          the other (split inside by concern, not by file)           ← element + port
+│   │   └── 3.1.7 archetypes       ready element shapes (filter, source, sink)                ← archetypes
 │   └── 3.2 runtime                loading an exported pipeline (.so)
 │       ├── 3.2.1 abi              the C ABI of an exported module                            ← runtime/abi
 │       └── 3.2.2 loader           dlopen and run it                                          ← runtime/pipeline

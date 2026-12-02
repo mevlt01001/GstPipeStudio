@@ -200,6 +200,10 @@ def check_legacy_layout(errors: list[str]) -> tuple[int, int]:
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
 COMPONENT_ROOTS = ("src", "sdk", "apps")
+# Files that make one component together although their names differ: each needs the other by nature. An element of
+# the element SDK owns its ports and every port calls back into its element's virtuals; a base class users derive
+# from cannot take an interface in between without breaking the SDK's ABI.
+COMPONENT_GROUPS = {"sdk/element:port": "sdk/element:element"}
 
 
 def module_of(rel: pathlib.PurePath) -> str:
@@ -219,6 +223,7 @@ def component_graph() -> tuple[dict[str, set[str]], dict[str, str]]:
             files += [p for p in base.rglob("*") if p.suffix in (".h", ".hpp", ".cpp", ".c")
                       and "tests" not in p.relative_to(ROOT).parts and "examples" not in p.relative_to(ROOT).parts]
     component = {p: f"{module_of(p.relative_to(ROOT))}:{p.stem}" for p in files}
+    component = {p: COMPONENT_GROUPS.get(c, c) for p, c in component.items()}
     headers: dict[str, list[str]] = {}
     for p, c in component.items():
         if p.suffix in (".h", ".hpp"):
