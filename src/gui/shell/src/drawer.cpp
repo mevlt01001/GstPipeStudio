@@ -1,5 +1,7 @@
 // drawer.cpp
 #include "drawer.h"
+#include "icons.h"
+#include "theme.h"
 
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -38,15 +40,19 @@ Drawer::Drawer(QWidget* parent) : QWidget(parent) {
     auto* header = new QHBoxLayout;
     back_ = new QToolButton(inner_);
     back_->setObjectName("drawerBack");
-    back_->setText("←");
+    back_->setIcon(Icons::icon(Icons::Name::ChevronLeft, Theme::muted(), 16));
     back_->setToolTip("Back");
     title_ = new QLabel(inner_);
     title_->setObjectName("drawerTitle");
     title_->setWordWrap(true);
     close_ = new QToolButton(inner_);
     close_->setObjectName("drawerClose");
-    close_->setText("✕");
+    close_->setIcon(Icons::icon(Icons::Name::Close, Theme::muted(), 16));
     close_->setToolTip("Close (Esc)");
+    Theme::onChanged(this, [this] {
+        back_->setIcon(Icons::icon(Icons::Name::ChevronLeft, Theme::muted(), 16));
+        close_->setIcon(Icons::icon(Icons::Name::Close, Theme::muted(), 16));
+    });
     header->addWidget(back_);
     header->addWidget(title_, 1);
     header->addWidget(close_);

@@ -7,26 +7,31 @@
 #include <QCloseEvent>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDockWidget>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QLocale>
+#include <QMenu>
 #include <QMenuBar>
 #include <QPointer>
 #include <QPushButton>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTimer>
-#include <QToolBar>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <tuple>
 
 #include "aboutdialog.h"
+#include "activityrail.h"
+#include "commandpalette.h"
 #include "onboardingdialog.h"
 #include "appservices.h"
 #include "buildinfo.h"
@@ -81,13 +86,14 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     setMinimumSize(960, 600);
     resize(1360, 860);
 
-    // The tabs over the canvas, as editors have them: one per open file.
+    // ActivityRail (48px) on the left + central stacked canvas pages; document tabs live in the unified 48px CommandBar.
     auto* centre = new QWidget(this);
-    auto* column = new QVBoxLayout(centre);
-    column->setContentsMargins(0, 0, 0, 0);
-    column->setSpacing(0);
-    column->addWidget(tabs_->bar());
-    column->addWidget(tabs_->pages(), 1);
+    auto* workspace = new QHBoxLayout(centre);
+    workspace->setContentsMargins(0, 0, 0, 0);
+    workspace->setSpacing(0);
+    rail_ = new ActivityRail(centre);
+    workspace->addWidget(rail_);
+    workspace->addWidget(tabs_->pages(), 1);
     setCentralWidget(centre);
     connect(tabs_, &DocumentTabs::added, this, &MainWindow::added);
     connect(tabs_, &DocumentTabs::activated, this, &MainWindow::activated);
@@ -133,11 +139,67 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     panels_->add(explorer_, "Explorer", 0, Qt::LeftDockWidgetArea);
     resizeDocks({panels_->dock(logPanel())}, {240}, Qt::Vertical);
     resizeDocks({panels_->dock(explorer_)}, {260}, Qt::Horizontal);
+    for (QWidget* p : {front()->propsTab(), front()->capsTab()}) {
+        if (QDockWidget* right = panels_->dock(p)) {
+            resizeDocks({right}, {320}, Qt::Horizontal);
+            right->hide();
+        }
+    }
     panels_->show(updatePanel());
 
     buildCommands();
     buildMenus();
-    setMenuWidget(new WindowChrome(this, menuBar()));
+    using C = Command;
+    auto& c = *commands_;
+    WindowChrome::CommandBarActions barActions{
+        c[C::New], c[C::Undo], c[C::Redo], c[C::ExportSharedLibrary], c[C::Validate], c[C::Run], c[C::LightTheme]};
+    auto* chrome = new WindowChrome(this, menuBar(), tabs_->bar(), barActions);
+    setMenuWidget(chrome);
+    connect(chrome, &WindowChrome::commandPaletteRequested, this, &MainWindow::openCommandPalette);
+    auto* paletteShortcut = new QShortcut(QKeySequence("Ctrl+K"), this);
+    connect(paletteShortcut, &QShortcut::activated, this, &MainWindow::openCommandPalette);
+
+    // Wire ActivityRail to panels and creation commands
+    auto toggleDock = [this](QWidget* panel) {
+        if (!panels_ || !panel) return;
+        QDockWidget* d = panels_->dock(panel);
+        if (!d) return;
+        if (d->isVisible()) d->hide();
+        else panels_->show(panel);
+    };
+    connect(rail_, &ActivityRail::explorerToggled, this, [this, toggleDock] {
+        toggleDock(explorer_);
+        if (QDockWidget* d = panels_->dock(explorer_)) rail_->setExplorerChecked(d->isVisible());
+    });
+    connect(rail_, &ActivityRail::addElementRequested, this, [&c] { c[C::AddElement]->trigger(); });
+    connect(rail_, &ActivityRail::addTemplateRequested, this, [&c] { c[C::AddTemplate]->trigger(); });
+    connect(rail_, &ActivityRail::addPluginRequested, this, [&c] { c[C::AddPlugin]->trigger(); });
+    connect(rail_, &ActivityRail::mcpToggled, this, [this, toggleDock] {
+        toggleDock(mcpPanel_);
+        if (QDockWidget* d = panels_->dock(mcpPanel_)) rail_->setMcpChecked(d->isVisible());
+    });
+    connect(rail_, &ActivityRail::themeToggled, this, [&c] { c[C::LightTheme]->trigger(); });
+    connect(rail_, &ActivityRail::settingsRequested, this, [this, &c] {
+        QMenu menu(this);
+        menu.addAction(c[C::LightTheme]);
+        menu.addSeparator();
+        menu.addAction(c[C::WelcomeTour]);
+        menu.addAction(c[C::GstInfo]);
+        menu.addAction("Reset layout", this, [this] { panels_->reset(updatePanel()); });
+        menu.addSeparator();
+        menu.addAction(c[C::Support]);
+        menu.addAction(c[C::About]);
+        menu.exec(QCursor::pos());
+    });
+    if (QDockWidget* expDock = panels_->dock(explorer_)) {
+        rail_->setExplorerChecked(expDock->isVisible());
+        connect(expDock, &QDockWidget::visibilityChanged, rail_, &ActivityRail::setExplorerChecked);
+    }
+    if (QDockWidget* mcpDock = panels_->dock(mcpPanel_)) {
+        rail_->setMcpChecked(mcpDock->isVisible());
+        connect(mcpDock, &QDockWidget::visibilityChanged, rail_, &ActivityRail::setMcpChecked);
+    }
+
     restoreGeometry(Settings::windowGeometry());
     restoreState(Settings::windowState());
     built_ = true;
@@ -392,21 +454,6 @@ void MainWindow::buildMenus() {
     help->addActions({c[C::WelcomeTour], c[C::GstInfo], c[C::Support]});
     help->addSeparator();
     help->addAction(c[C::About]);
-
-    QToolBar* bar = addToolBar("Tools");
-    bar->setObjectName("toolbar");
-    bar->setMovable(false);
-    bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    bar->addActions({c[C::New], c[C::Open], c[C::Save], c[C::SaveAs]});
-    bar->addSeparator();
-    bar->addActions({c[C::Undo], c[C::Redo]});
-    bar->addSeparator();
-    bar->addActions({c[C::Validate], c[C::Run]});
-    bar->addSeparator();
-    bar->addActions({c[C::AddElement], c[C::AddTemplate], c[C::AddPlugin], c[C::AddLaunch], c[C::SaveAsTemplate]});
-    bar->addSeparator();
-    bar->addAction(c[C::Delete]);
-    bar->widgetForAction(c[C::Run])->setObjectName("primaryAction");
 }
 
 void MainWindow::buildStatusBar() {
@@ -433,7 +480,7 @@ void MainWindow::buildStatusBar() {
     command_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     Theme::setStyle(command_, "font-family: 'DejaVu Sans Mono'; background: transparent; border: 0; color: @muted@;");
     statusBar()->setSizeGripEnabled(false);
-    statusBar()->addWidget(state_);
+    statusBar()->addWidget(state_, 1);
     statusBar()->addWidget(environment_);
     statusBar()->addWidget(mcpButton_);
     statusBar()->addPermanentWidget(command_, 1);
@@ -451,9 +498,13 @@ void MainWindow::updateMcpStatus() {
 // ---- documents
 
 void MainWindow::added(Document* d) {
-    for (auto [page, title, room] : {std::tuple{static_cast<QWidget*>(d->log()), "Log", 0}, {d->updates(), "Validation", 0},
-                                     {d->telemetry(), "Live metrics", 400}, {d->propsTab(), "Properties", 400}, {d->capsTab(), "Caps", 400}})
-        panels_->add(page, title, room);
+    for (auto [page, title, room, side] : {
+             std::tuple{static_cast<QWidget*>(d->log()), "Log", 0, Qt::BottomDockWidgetArea},
+             std::tuple{static_cast<QWidget*>(d->updates()), "Validation", 0, Qt::BottomDockWidgetArea},
+             std::tuple{static_cast<QWidget*>(d->telemetry()), "Live metrics", 240, Qt::BottomDockWidgetArea},
+             std::tuple{static_cast<QWidget*>(d->propsTab()), "Properties", 320, Qt::RightDockWidgetArea},
+             std::tuple{static_cast<QWidget*>(d->capsTab()), "Caps", 320, Qt::RightDockWidgetArea}})
+        panels_->add(page, title, room, side);
     connect(&services_.diagnosticLog(), &DiagnosticLog::recorded, d->log(), [log = d->log()](const LogRecord& r) {
         log->appendRaw(r.formatted());
     });
@@ -744,6 +795,16 @@ void MainWindow::askTemplatesOutdated(const QStringList& ids) {
     if (Prompt::yes(this, "Templates were updated",
                     "The library has newer versions of templates this file uses:\n\n  " + lines.join("\n  ") + "\n\nUse the newer versions?"))
         controller()->updateTemplates(ids);
+}
+
+void MainWindow::openCommandPalette() {
+    QList<QAction*> all;
+    for (int i = static_cast<int>(Command::New); i <= static_cast<int>(Command::About); ++i) {
+        if (QAction* a = (*commands_)[static_cast<Command>(i)]) all << a;
+    }
+    CommandPalette palette(all, this);
+    palette.openCentered(this);
+    palette.exec();
 }
 
 // ---- dialogs

@@ -24,6 +24,7 @@ ValidationIndicator::ValidationIndicator(Controller* controller, QWidget* parent
         auto* b = new QPushButton(text, this);
         b->setObjectName(name);
         b->setProperty("link", true);
+        b->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         b->setCursor(Qt::PointingHandCursor);
         return b;
     };

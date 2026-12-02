@@ -23,6 +23,14 @@ void Panels::add(QWidget* panel, const QString& title, int room, Qt::DockWidgetA
     dock->setWidget(pages);
     dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetClosable);
     dock->toggleViewAction()->setObjectName("actionPanel" + QString(title).remove(' '));
+    if (side != Qt::LeftDockWidgetArea) {
+        auto* emptyTitle = new QWidget(dock);
+        emptyTitle->setFixedHeight(0);
+        dock->setTitleBarWidget(emptyTitle);
+        connect(dock, &QDockWidget::topLevelChanged, dock, [dock, emptyTitle](bool floating) {
+            dock->setTitleBarWidget(floating ? nullptr : emptyTitle);
+        });
+    }
     window_->addDockWidget(side, dock);
     if (QDockWidget* first = firstOn(side)) window_->tabifyDockWidget(first, dock);
     docks_ << dock;
@@ -102,5 +110,6 @@ void Panels::reset(QWidget* front) {
     }
     if (QDockWidget* bottom = firstOn(Qt::BottomDockWidgetArea)) window_->resizeDocks({bottom}, {240}, Qt::Vertical);
     if (QDockWidget* left = firstOn(Qt::LeftDockWidgetArea)) window_->resizeDocks({left}, {260}, Qt::Horizontal);
+    if (QDockWidget* right = firstOn(Qt::RightDockWidgetArea)) window_->resizeDocks({right}, {320}, Qt::Horizontal);
     show(front);
 }

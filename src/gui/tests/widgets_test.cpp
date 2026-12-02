@@ -2858,11 +2858,11 @@ private slots:
         QVERIFY(w.scene()->element(convert) != w.scene()->element(sink));
         QCOMPARE(w.scene()->links().size(), 2);
 
-        // 6. Canvas Add submenu & toolbar expose Add from gst-launch.
+        // 6. Canvas Add submenu & CommandSet expose Add from gst-launch.
         QAction* addLaunchAction = w.findChild<QAction*>("actionAddLaunch");
         QVERIFY(addLaunchAction);
-        QToolBar* toolbar = w.findChild<QToolBar*>("toolbar");
-        QVERIFY(toolbar && toolbar->actions().contains(addLaunchAction));
+        QVERIFY(w.findChild<QWidget*>("windowChrome"));
+        QVERIFY(addLaunchAction->isEnabled());
         w.contextMenus()->canvas(*w.front(), w.mapToGlobal(QPoint(200, 200)), QPointF(120, 140));
         QMenu* canvasMenu = visibleChild<QMenu>(&w);
         QVERIFY(canvasMenu);

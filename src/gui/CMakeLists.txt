@@ -62,7 +62,9 @@ add_library(gps_gui STATIC
     widgets/include/telemetrypanel.h widgets/src/telemetrypanel.cpp
     widgets/include/templatepeek.h widgets/src/templatepeek.cpp
     widgets/include/validationindicator.h widgets/src/validationindicator.cpp
-    widgets/src/windowchrome.cpp widgets/src/aboutdialog.cpp)
+    widgets/include/commandpalette.h widgets/src/commandpalette.cpp
+    widgets/include/activityrail.h widgets/src/activityrail.cpp
+    widgets/include/windowchrome.h widgets/src/windowchrome.cpp widgets/src/aboutdialog.cpp)
 target_include_directories(gps_gui PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/canvas/include

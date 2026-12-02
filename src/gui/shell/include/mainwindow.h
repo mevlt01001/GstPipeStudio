@@ -13,6 +13,7 @@
 #include "documentregistry.h"
 #include "notice.h"
 
+class ActivityRail;
 class AppServices;
 class CanvasScene;
 class CanvasView;
@@ -126,6 +127,7 @@ private:
     void showWelcomeTour();
     void showAbout();
     void updateMcpStatus();
+    void openCommandPalette();
     // Why commands are off: GStreamer is not ready, a step is running, the canvas cannot be edited now, or nothing fit is
     // selected.
     QString environmentReason() const;
@@ -144,6 +146,7 @@ private:
     CommandSet* commands_;
     ContextMenus* menus_;
     Panels* panels_ = nullptr;
+    ActivityRail* rail_ = nullptr;
     Explorer* explorer_ = nullptr;
     McpInspectorPanel* mcpPanel_ = nullptr;
     McpBridgeServer* mcpBridge_ = nullptr;
