@@ -31,7 +31,8 @@ Read this whole file before touching structure; the references hold the details.
 
 Answer them in your reply before editing. If one has no clear answer, stop and ask the user.
 
-1. **Scope:** which product pillar does this serve? ([product-scope.md](../../rules/product-scope.md))
+1. **Scope:** adding or changing → which product pillar does it serve? ([product-scope.md](../../rules/product-scope.md));
+   removing → what stops working, and who still uses it?
 2. **Job:** what is the one sentence of the new or changed part? If it needs "and", it is two parts.
 3. **Home:** who uses it?
    - exactly one class → it is a **part** of that class's owner node;
@@ -47,6 +48,14 @@ Answer them in your reply before editing. If one has no clear answer, stop and a
 - **Change** a part so it needs something new: [recipes.md#change](references/recipes.md#change).
 - **Remove** a part: [recipes.md#remove](references/recipes.md#remove). Never remove what still has users.
 - **Move** a part to its right home: [recipes.md#move](references/recipes.md#move). Moves are commits of their own.
+
+## Finish
+
+- **Test what changed:** a new leaf or part gets its own test; a changed leaf gets a new case in its test.
+- **One rule, one owner:** when you move a shared rule down, every place that had its own copy now calls the one
+  owner (delete the copies). A number shown in two places comes from one function.
+- **The map:** after adding, moving or removing a part, run `python3 scripts/component_tree.py` and paste its output
+  into section 3 of [components.md](../../../docs/architecture/components.md).
 
 ## Verify
 

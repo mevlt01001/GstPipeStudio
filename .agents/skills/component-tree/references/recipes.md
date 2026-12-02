@@ -13,7 +13,9 @@ The class is a leaf `X` and needs a new part `p` that nobody else uses:
    `gps_component(<X target>_p [QT] DEPS <only what p uses>)`.
 2. In `X/CMakeLists.txt` add `PARTS p` to `gps_component(...)`. `X` is now an owner node; its own files stay where they
    are. Nobody but `X` can include `p.h`.
-3. Test: `<level>/tests/p_test.cpp`, an executable that links only `<X target>_p`; `add_test(NAME <level>.p ...)`.
+3. Test: `<level>/tests/p_test.cpp`, an executable that links only `<X target>_p` (not the whole level: the part's
+   header is on no other include path); `add_test(NAME <level>.p_test ...)` with `LABELS <level>`, like the level's
+   other tests (`gui.pipelinesummary_test`).
 
 ### A member of a family
 
@@ -41,9 +43,12 @@ A part `a` now needs something from `b`:
 - `b` is a **sibling** of `a` → do not include `b`. Choose:
   1. **Owner wires them:** `a` declares what it needs (a small interface in `a.h`, a `std::function`, or it connects to
      a signal); the owner creates both and passes `b` in. `a` never knows `b`.
-  2. **It is shared:** what `a` needs of `b` is used by several → move that piece down to the foundation.
+  2. **It is shared:** what `a` needs of `b` is used by several → move that piece down to the foundation, and make
+     `b` use it too (delete `b`'s own copy), so both show the same thing because it is one thing.
   3. **It is really a part:** `a` is the only user of `b` → move `b` under `a` as its part.
 - `b` is **above** `a` (`a`'s owner or a higher level) → invert: `a` defines the interface, `b` implements it.
+
+Whatever you choose, add a test case for the new behaviour to the changed leaf's test.
 
 ## Remove
 

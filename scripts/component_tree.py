@@ -2,7 +2,8 @@
 """component_tree.py – the component tree as it is on disk, for docs/architecture/components.md.
 
 A leaf is a folder with its header and source side by side; its job is the first sentence of its header's comment.
-A node is a folder of leaves and nodes, in the order its CMakeLists.txt adds them (the dependency order).
+A node is a folder of leaves and nodes, in the order its CMakeLists.txt adds them (the dependency order). An owner
+(gps_component ... PARTS) or a family (gps_family ... MEMBERS) is a node with a job of its own.
 
     scripts/component_tree.py [level ...]     e.g. scripts/component_tree.py gui
 """
@@ -14,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 LEVELS = ["core", "pipeline", "engine", "app", "gui"]
 SUBDIR_RE = re.compile(r"add_subdirectory\(\s*([\w./${}]+)")
 FOREACH_RE = re.compile(r"foreach\(\s*\w+\s+([^)]*)\)")
+SUBPARTS_RE = re.compile(r"\b(?:PARTS|MEMBERS)\b([^)]*)\)")
 
 
 def job(folder: pathlib.Path) -> str:
@@ -34,8 +36,19 @@ def job(folder: pathlib.Path) -> str:
     return ""
 
 
+def subparts(folder: pathlib.Path) -> list[str]:
+    """The PARTS of an owner or the MEMBERS of a family, in the order written."""
+    build = folder / "CMakeLists.txt"
+    if not build.exists():
+        return []
+    names: list[str] = []
+    for found in SUBPARTS_RE.findall(build.read_text(encoding="utf-8")):
+        names += [n for n in found.split() if n.isidentifier() or re.fullmatch(r"[\w-]+", n)]
+    return names
+
+
 def is_leaf(folder: pathlib.Path) -> bool:
-    return any(folder.glob("*.h"))
+    return any(folder.glob("*.h")) and not subparts(folder)
 
 
 def children(folder: pathlib.Path) -> list[pathlib.Path]:
@@ -47,6 +60,7 @@ def children(folder: pathlib.Path) -> list[pathlib.Path]:
             if "add_subdirectory(${" in text:
                 names += loop.split()
         names += [n for n in SUBDIR_RE.findall(text) if "$" not in n and "/" not in n]
+    names += subparts(folder)
     if folder.parent == ROOT and (folder / "contracts").is_dir():
         names.insert(0, "contracts")  # a level's Protocol Classes, under everything else of the level
     found = [folder / n for n in dict.fromkeys(names) if (folder / n).is_dir()]
@@ -61,7 +75,7 @@ def walk(folder: pathlib.Path, prefix: str, number: str, out: list[str]) -> None
         label = f"{number}.{i} {kid.name}" if number else f"{i} {kid.name}"
         leaf = is_leaf(kid)
         text = f"{prefix}{branch}{label}"
-        if leaf:
+        if leaf or job(kid):
             text = f"{text:<44} {job(kid)}"
         out.append(text.rstrip())
         if not leaf:
