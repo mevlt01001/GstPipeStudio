@@ -48,6 +48,7 @@ public:
     bool isAligned(double tolerance = 1.0) const;
     bool syncUniformShift(double tolerance = 1.0);
     QList<QList<QPointF>> route(const QString& linkId) const;
+    layout::Routing routing() const;  // the link style (View > Link style): how the links are drawn
     struct Frame {
         QRectF rect;
         QHash<QString, QPointF> ports;  // pad key -> centre on the border

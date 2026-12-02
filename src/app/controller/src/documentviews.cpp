@@ -239,6 +239,7 @@ QList<LinkView> DocumentViews::linkViews() const {
         v.sink = plan().sinkOf(i);
         v.id = fromStd(gps::LinkRef{v.src}.id());
         v.route = layout_.route(v.id);
+        v.rightAngles = layout_.routing() == layout::Routing::RightAngles;
         v.badge = l.caps.empty() ? QString() : badgeOf(fromStd(l.caps));
         v.tip = fromStd(l.caps);
         const PadReport* srcRep = pipeline_.observations().pad(l.srcElement, l.srcPad, true);

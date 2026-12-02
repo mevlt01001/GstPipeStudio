@@ -35,6 +35,8 @@ CanvasLayout::CanvasLayout(Controller& controller)
 
 const ViewPreferences& CanvasLayout::preferences() const { return controller_.services().view(); }
 
+layout::Routing CanvasLayout::routing() const { return preferences().routing(); }
+
 QRectF CanvasLayout::boxRect(const QString& box) const {
     const gps::Element* at = controller_.plan().find(toStd(controller_.outline().anchorOf(box)));
     if (!at) return QRectF();

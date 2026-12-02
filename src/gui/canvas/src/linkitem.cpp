@@ -1,6 +1,8 @@
 // linkitem.cpp
 #include "linkitem.h"
 
+#include <algorithm>
+
 #include <QFontMetrics>
 #include <QLineF>
 #include <QGraphicsSceneMouseEvent>
@@ -31,29 +33,77 @@ LinkItem::LinkItem(const LinkView& view, PadItem* from, PadItem* to) : view_(vie
     updatePath();
 }
 
+namespace {
+
+// The route of the last nice alignment for this link: the piece that runs between its two pads, also while both have
+// moved by the same step since (the canvas followed a drag); empty when the canvas changed under it.
+QList<QPointF> routeBetween(const QList<QList<QPointF>>& route, QPointF from, QPointF to) {
+    auto near = [](QPointF p, QPointF q) { return QLineF(p, q).length() < 1.5; };
+    for (const QList<QPointF>& piece : route) {
+        if (piece.size() >= 2 && near(piece.front(), from) && near(piece.back(), to)) return piece;
+    }
+    for (QList<QPointF> piece : route) {
+        if (piece.size() < 2) continue;
+        const QPointF step = from - piece.front();
+        if (!near(piece.back() + step, to)) continue;
+        for (QPointF& p : piece) p += step;
+        return piece;
+    }
+    return {};
+}
+
+// The corners of a right-angle route rounded: a curve that still keeps out of the boxes the route goes around.
+void addRounded(QPainterPath& path, const QList<QPointF>& points, double radius) {
+    QList<QPointF> p;
+    for (const QPointF& q : points) {
+        if (p.isEmpty() || QLineF(p.back(), q).length() > 0.01) p << q;
+    }
+    for (int i = 1; i + 1 < p.size(); ++i) {
+        const QLineF in(p[i - 1], p[i]), out(p[i], p[i + 1]);
+        const double r = std::min({radius, in.length() / 2, out.length() / 2});
+        path.lineTo(p[i] - (p[i] - p[i - 1]) / in.length() * r);
+        path.quadTo(p[i], p[i] + (p[i + 1] - p[i]) / out.length() * r);
+    }
+    path.lineTo(p.back());
+}
+
+}  // namespace
+
+// Both styles follow the aligner's route, which goes around the boxes: right angles as it is, curves with its corners
+// rounded. Without one (the canvas changed since) a link is drawn on its own: one curve, leaving and entering level, or
+// straight pieces at right angles.
 void LinkItem::updatePath() {
     prepareGeometryChange();
     // The line starts and ends at the pad's edge, so the pad circles stay visible.
     const double edge = metrics::kPadRadius + 2;
     const QPointF from = from_->center(), to = to_->center();
-    auto at = [](QPointF p, QPointF q) { return QLineF(p, q).length() < 1.5; };
-    // The route of the last nice alignment, while both pads are where it left them. Its pieces inside expanded templates
-    // belong to their frames (the connectors from border pads); the link draws the piece between its own two pads.
-    QList<QPointF> piece;
-    for (const QList<QPointF>& candidate : view_.route) {
-        if (candidate.size() >= 2 && at(candidate.front(), from) && at(candidate.back(), to)) piece = candidate;
-    }
+    const QPointF a = from + QPointF(edge, 0), b = to - QPointF(edge, 0);
     path_ = QPainterPath();
+    path_.moveTo(a);
+    QList<QPointF> piece = routeBetween(view_.route, from, to);
     if (!piece.isEmpty()) {
-        piece.front() += QPointF(edge, 0);
-        piece.back() -= QPointF(edge, 0);
-        path_.moveTo(piece.front());
-        for (int i = 1; i < piece.size(); ++i) path_.lineTo(piece[i]);
-    } else {
-        const QPointF a = from + QPointF(edge, 0), b = to - QPointF(edge, 0);
+        piece.front() = a;
+        piece.back() = b;
+        if (view_.rightAngles) {
+            for (int i = 1; i < piece.size(); ++i) path_.lineTo(piece[i]);
+        } else {
+            addRounded(path_, piece, metrics::kLinkCorner);
+        }
+    } else if (!view_.rightAngles) {
         const double reach = qBound(30.0, qAbs(b.x() - a.x()) / 2, 150.0);
-        path_.moveTo(a);
         path_.cubicTo(a + QPointF(reach, 0), b - QPointF(reach, 0), b);
+    } else if (b.x() - a.x() >= 2 * metrics::kLinkStub) {  // forwards: across, down or up halfway, across
+        const double middle = (a.x() + b.x()) / 2;
+        path_.lineTo(middle, a.y());
+        path_.lineTo(middle, b.y());
+        path_.lineTo(b);
+    } else {  // backwards: out, round between the two rows, in
+        const double out = a.x() + metrics::kLinkStub, in = b.x() - metrics::kLinkStub, between = (a.y() + b.y()) / 2;
+        path_.lineTo(out, a.y());
+        path_.lineTo(out, between);
+        path_.lineTo(in, between);
+        path_.lineTo(in, b.y());
+        path_.lineTo(b);
     }
     update();
 }
@@ -121,7 +171,9 @@ void LinkItem::paint(QPainter* p, const QStyleOptionGraphicsItem* option, QWidge
             p->drawText(textRect.adjusted(8, 6, -8, -6), Qt::AlignLeft | Qt::TextWordWrap, multi);
         } else if (widget != nullptr && lod >= 0.7) {
             const double pw = fm.horizontalAdvance(single);
-            if (lPipe >= pw + 28.0) {
+            // Only in the gap between the two boxes: a chip wider than the gap would sit on top of them.
+            const double gap = qAbs(path_.pointAtPercent(1).x() - path_.pointAtPercent(0).x());
+            if (lPipe >= pw + 28.0 && gap >= pw + 28.0) {
                 const QPointF mid = midPoint();
                 QRectF r(mid.x() - pw / 2 - 6, mid.y() - 10, pw + 12, 18);
                 p->setFont(baseFont);

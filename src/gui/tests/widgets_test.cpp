@@ -45,6 +45,8 @@
 #include "documentbackup.h"
 #include "documentregistry.h"
 #include "backupservice.h"
+#include "canvasmetrics.h"
+#include <QGraphicsRectItem>
 #include "explorer.h"
 #include "explorerentry.h"
 #include "explorersource.h"
@@ -1953,6 +1955,66 @@ private slots:
         QCOMPARE(scene->links()[0]->view().badge, QString("caps · 1"));
         QCOMPARE(scene->links()[0]->toolTip(), QString("video/x-raw, width=(int)640"));
         QVERIFY(scene->links()[0]->shape().contains(scene->links()[0]->midPoint() + QPointF(0, 8)));  // the badge is part of the link
+    }
+
+    // Every shape a link takes, in both styles: forwards and backwards, with the aligner's route and with a stale one.
+    // A curve runs pad edge to pad edge, leaving and entering level; a right-angle link is straight pieces only, leaving
+    // its src pad to the right and entering its sink pad from the left.
+    void linksTakeEveryShapeInBothStyles() {
+        QGraphicsScene scene;
+        auto* anchor = new QGraphicsRectItem;
+        scene.addItem(anchor);
+        PadView srcView, sinkView;
+        srcView.ref.direction = gps::Pad::Direction::Source;
+        auto* from = new PadItem(srcView, anchor);
+        auto* to = new PadItem(sinkView, anchor);
+        const double edge = metrics::kPadRadius + 2;
+        auto straight = [](const QPainterPath& path) {
+            for (int i = 1; i < path.elementCount(); ++i) {
+                const QPointF d = QPointF(path.elementAt(i)) - QPointF(path.elementAt(i - 1));
+                if (!path.elementAt(i).isLineTo() || (qAbs(d.x()) > 0.01 && qAbs(d.y()) > 0.01)) return false;
+            }
+            return true;
+        };
+        auto check = [&](QPointF a, QPointF b, bool rightAngles, const QList<QList<QPointF>>& route, const char* what) {
+            from->setPos(a);
+            to->setPos(b);
+            LinkView v;
+            v.rightAngles = rightAngles;
+            v.route = route;
+            LinkItem link(v, from, to);
+            const QPainterPath& path = link.path();
+            QVERIFY2(QLineF(path.pointAtPercent(0), a + QPointF(edge, 0)).length() < 0.5, what);
+            QVERIFY2(QLineF(path.pointAtPercent(1), b - QPointF(edge, 0)).length() < 0.5, what);
+            if (!rightAngles) {
+                QVERIFY2(path.elementCount() == 4 && path.elementAt(1).isCurveTo(), what);  // one cubic
+                QVERIFY2(qAbs(path.elementAt(1).y - a.y()) < 0.01 && qAbs(path.elementAt(2).y - b.y()) < 0.01, what);  // level
+                return;
+            }
+            QVERIFY2(straight(path), what);
+            QVERIFY2(path.elementAt(1).x > path.elementAt(0).x, what);  // out to the right
+            const int last = path.elementCount() - 1;
+            QVERIFY2(path.elementAt(last).x > path.elementAt(last - 1).x, what);  // in from the left
+        };
+        const QPointF a(100, 100), below(400, 300), behind(-200, 300), level(400, 100);
+        for (bool rightAngles : {false, true}) {
+            check(a, below, rightAngles, {}, "forwards, no route");
+            check(a, level, rightAngles, {}, "forwards, level");
+            check(a, behind, rightAngles, {}, "backwards, no route");
+            check(a, below, rightAngles, {{QPointF(0, 0), QPointF(50, 50)}}, "a stale route (not on its pads)");
+        }
+        // The aligner's route, while it starts and ends on the pads: followed point by point.
+        const QList<QPointF> route{a, QPointF(250, 100), QPointF(250, 300), below};
+        check(a, below, true, {route}, "the aligner's route");
+        from->setPos(a);
+        to->setPos(below);
+        LinkView v;
+        v.rightAngles = true;
+        v.route = {route};
+        LinkItem routed(v, from, to);
+        QCOMPARE(routed.path().elementCount(), 4);
+        QCOMPARE(QPointF(routed.path().elementAt(1)), QPointF(250, 100));
+        QCOMPARE(QPointF(routed.path().elementAt(2)), QPointF(250, 300));
     }
 
     void canvasShowsRequestSinkPadsOnlyWhenLinked() {

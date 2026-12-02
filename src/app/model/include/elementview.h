@@ -58,6 +58,7 @@ struct LinkView {
     int index = -1;
     QString id;             // gps::LinkRef::id(): the name the layout gives its route
     QList<QList<QPointF>> route;  // pieces of the route of the last nice alignment, empty when the canvas changed since
+    bool rightAngles = false;     // View > Link style: straight pieces at right angles, else one curve pad to pad
     gps::PadRef src, sink;  // the pads at its two ends
     QString badge;          // "caps · 2": the link carries a caps choice with 2 pinned fields; "" when Auto
     QString tip;            // the choice itself

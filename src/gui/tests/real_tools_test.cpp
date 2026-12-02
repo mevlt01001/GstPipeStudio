@@ -16,6 +16,13 @@
 
 #include "canvasscene.h"
 #include "canvasview.h"
+#include "elementitem.h"
+#include "linkitem.h"
+#include "paditem.h"
+#include "canvaslayout.h"
+#include "viewpreferences.h"
+#include <QSignalSpy>
+#include <algorithm>
 #include "document.h"
 #include "mainwindow.h"
 #include "notificationoverlay.h"
@@ -411,6 +418,65 @@ private slots:
         QVERIFY(c->addLaunch("not_a_real_element ! fakesink"));
         QVERIFY(waitFor([&] { return window.notifications()->count() >= 1 && !c->busy(); }, 15000));
         QCOMPARE(window.notifications()->findChild<QLabel*>("toastTitle")->text(), QString("Import failed"));
+    }
+
+    // Six sources into one mixer, laid out with curves and with right angles: the mixer's sink pads read sink_0 to sink_5
+    // top down, every link ends at its own pad, no two links cross, and a right-angle route has only straight pieces.
+    void linksIntoOneMixerStayInOrderWithEitherStyle() {
+        c->newPlan(std::make_unique<UntitledTarget>(1));
+        MainWindow w(c.get());
+        w.resize(1280, 860);
+        w.show();
+        QString launch = "compositor name=mix ! fakesink sync=false";
+        for (int i = 0; i < 6; ++i) launch += QString(" videotestsrc pattern=%1 num-buffers=3 ! mix.sink_%1").arg(i);
+        QVERIFY(c->importLaunch(launch));
+        QVERIFY(waitFor([&] { return c->plan().elements.size() == 8 && !c->busy() && !c->canvasLayout().busy(); }, 30000));
+        QString mixer;
+        for (const auto& e : c->plan().elements) {
+            if (e.factory == "compositor") mixer = fromStd(e.name);
+        }
+        QVERIFY(!mixer.isEmpty());
+        const auto restore = qScopeGuard([&] { c->services().view().setRouting(layout::Routing::Curves); });
+        for (const layout::Routing routing : {layout::Routing::Curves, layout::Routing::RightAngles}) {
+            const bool square = routing == layout::Routing::RightAngles;
+            c->services().view().setRouting(routing);
+            QSignalSpy aligned(&c->canvasLayout(), &CanvasLayout::aligned);
+            QVERIFY(c->niceAlign());
+            QVERIFY(aligned.wait(30000));
+            QVERIFY(waitFor([&] { return !c->busy() && !c->canvasLayout().busy(); }, 30000));
+            w.scene()->rebuild();
+            w.view()->fitAll();
+            QTest::qWait(200);
+            QVERIFY(w.grab().save(QString("%1/links_into_mixer_%2.png").arg(shotDir(), square ? "right_angles" : "curves")));
+
+            ElementItem* mix = w.scene()->element(mixer);
+            QVERIFY(mix);
+            QList<PadItem*> sinks;
+            for (PadItem* pad : mix->pads()) {
+                if (!pad->view().ref.isSrc()) sinks << pad;
+            }
+            std::sort(sinks.begin(), sinks.end(), [](PadItem* a, PadItem* b) { return a->center().y() < b->center().y(); });
+            QStringList labels;
+            for (PadItem* pad : sinks) labels << pad->view().label;
+            QCOMPARE(labels, QStringList({"sink_0", "sink_1", "sink_2", "sink_3", "sink_4", "sink_5"}));
+
+            // Sorted by where they end on the mixer, the links start in the same order: none crosses another.
+            QList<QPair<double, double>> ends;  // (sink pad y, src pad y)
+            for (LinkItem* link : w.scene()->links()) {
+                if (fromStd(link->view().sink.element) != mixer) continue;
+                QVERIFY2(!link->view().route.isEmpty(), "the link draws the route of the alignment");
+                const QList<QPointF>& piece = link->view().route.front();
+                ends << qMakePair(piece.back().y(), piece.front().y());
+                if (!square) continue;
+                for (int i = 1; i < piece.size(); ++i) {
+                    const QPointF d = piece[i] - piece[i - 1];
+                    QVERIFY2(qAbs(d.x()) < 0.5 || qAbs(d.y()) < 0.5, "a right-angle route has only straight pieces");
+                }
+            }
+            QCOMPARE(ends.size(), 6);
+            std::sort(ends.begin(), ends.end());
+            for (int i = 1; i < ends.size(); ++i) QVERIFY2(ends[i - 1].second < ends[i].second, "two links into the mixer cross");
+        }
     }
 
     // The same screenshots as with the fakes, but with the real catalog (hundreds of factories) and real caps.

@@ -32,12 +32,14 @@ function __layout(text) {
 function __pump() { var t = __timers; __timers = []; for (var i = 0; i < t.length; ++i) t[i](); return t.length; }
 )js";
 
-QJsonObject options(const Node& n, bool root, Routing routing) {
+QJsonObject options(const Node& n, bool root) {
     QJsonObject o;
     if (n.frame()) {
         o["org.eclipse.elk.algorithm"] = "layered";
         o["org.eclipse.elk.direction"] = "RIGHT";
-        o["org.eclipse.elk.edgeRouting"] = routing == Routing::Curves ? "SPLINES" : "ORTHOGONAL";
+        // Both styles are routed at right angles, around the boxes and in channels of their own; the canvas rounds the
+        // corners for curves. Splines bunch every link into one trunk in front of a many-pad element (a muxer).
+        o["org.eclipse.elk.edgeRouting"] = "ORTHOGONAL";
         o["org.eclipse.elk.layered.crossingMinimization.strategy"] = "LAYER_SWEEP";
         o["org.eclipse.elk.layered.thoroughness"] = "20";
         o["org.eclipse.elk.layered.spacing.nodeNodeBetweenLayers"] = "70";
@@ -54,10 +56,10 @@ QJsonObject options(const Node& n, bool root, Routing routing) {
     return o;
 }
 
-QJsonObject toElk(const Node& n, bool root, Routing routing) {
+QJsonObject toElk(const Node& n, bool root) {
     QJsonObject o;
     o["id"] = n.id;
-    o["layoutOptions"] = options(n, root, routing);
+    o["layoutOptions"] = options(n, root);
     if (!n.frame()) {
         o["width"] = n.width;
         o["height"] = n.height;
@@ -81,7 +83,7 @@ QJsonObject toElk(const Node& n, bool root, Routing routing) {
     }
     o["ports"] = ports;
     QJsonArray children, edges;
-    for (const Node& c : n.children) children.append(toElk(c, false, routing));
+    for (const Node& c : n.children) children.append(toElk(c, false));
     int piece = 0;
     for (const Edge& e : n.edges) {
         edges.append(QJsonObject{{"id", e.id + "~" + n.id + "~" + QString::number(piece++)}, {"sources", QJsonArray{e.from}},
@@ -92,34 +94,25 @@ QJsonObject toElk(const Node& n, bool root, Routing routing) {
     return o;
 }
 
-QList<QPointF> sampled(const QJsonObject& section, QPointF offset, Routing routing) {
+QList<QPointF> sampled(const QJsonObject& section, QPointF offset) {
     QList<QPointF> points;
     auto at = [&](const QJsonValue& v) { return QPointF(v["x"].toDouble(), v["y"].toDouble()) + offset; };
     points << at(section["startPoint"]);
     for (const QJsonValue& b : section["bendPoints"].toArray()) points << at(b);
     points << at(section["endPoint"]);
-    // Curves come as cubic Bézier control points: start, then (c1, c2, end) per piece.
-    if (routing != Routing::Curves || (points.size() - 1) % 3 != 0) return points;
-    QList<QPointF> out{points.front()};
-    for (int k = 0; k + 3 < points.size(); k += 3) {
-        for (int t = 1; t <= 12; ++t) {
-            const double u = t / 12.0, a = (1 - u) * (1 - u) * (1 - u), b = 3 * u * (1 - u) * (1 - u), c = 3 * u * u * (1 - u), d = u * u * u;
-            out << a * points[k] + b * points[k + 1] + c * points[k + 2] + d * points[k + 3];
-        }
-    }
-    return out;
+    return points;
 }
 
-void read(const QJsonObject& n, QPointF parent, Routing routing, Result* out) {
+void read(const QJsonObject& n, QPointF parent, Result* out) {
     const QPointF at = parent + QPointF(n["x"].toDouble(), n["y"].toDouble());
     out->nodes[n["id"].toString()] = QRectF(at, QSizeF(n["width"].toDouble(), n["height"].toDouble()));
     for (const QJsonValue& p : n["ports"].toArray())
         out->ports[p["id"].toString()] = at + QPointF(p["x"].toDouble() + kPortSize / 2, p["y"].toDouble() + kPortSize / 2);
     for (const QJsonValue& e : n["edges"].toArray()) {
         const QString link = e["id"].toString().section('~', 0, 0);
-        for (const QJsonValue& s : e["sections"].toArray()) out->edges[link] << sampled(s.toObject(), at, routing);
+        for (const QJsonValue& s : e["sections"].toArray()) out->edges[link] << sampled(s.toObject(), at);
     }
-    for (const QJsonValue& c : n["children"].toArray()) read(c.toObject(), at, routing, out);
+    for (const QJsonValue& c : n["children"].toArray()) read(c.toObject(), at, out);
 }
 
 }  // namespace
@@ -163,7 +156,8 @@ ElkEngine::~ElkEngine() {
     if (js_->runtime) JS_FreeRuntime(js_->runtime);
 }
 
-bool ElkEngine::run(const Node& root, Routing routing, Result* out, QString* error) {
+// The link style is the canvas's to draw (corners rounded or not): the routes are the same for both.
+bool ElkEngine::run(const Node& root, Routing, Result* out, QString* error) {
     if (!js_->runtime) {
         js_->runtime = JS_NewRuntime();
         JS_SetMaxStackSize(js_->runtime, 8 * 1024 * 1024);  // ELK recurses deeply; the layout thread has the room
@@ -178,7 +172,7 @@ bool ElkEngine::run(const Node& root, Routing routing, Result* out, QString* err
         if (error) *error = js_->loadError;
         return false;
     }
-    const QByteArray input = QJsonDocument(toElk(root, true, routing)).toJson(QJsonDocument::Compact);
+    const QByteArray input = QJsonDocument(toElk(root, true)).toJson(QJsonDocument::Compact);
     QByteArray call = "__layout(" + QJsonDocument(QJsonArray{QString::fromUtf8(input)}).toJson(QJsonDocument::Compact).mid(1);
     call.chop(1);
     call += ")";
@@ -202,7 +196,7 @@ bool ElkEngine::run(const Node& root, Routing routing, Result* out, QString* err
         return false;
     }
     *out = Result();
-    read(QJsonDocument::fromJson(answer.toUtf8()).object(), QPointF(), routing, out);
+    read(QJsonDocument::fromJson(answer.toUtf8()).object(), QPointF(), out);
     return true;
 }
 
