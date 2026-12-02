@@ -1,6 +1,8 @@
 // controller.cpp – see controller.h. Rules come from gps_pipeline; this file only sequences the sessions with each
 // other and with the helpers.
 #include "controller.h"
+
+#include "launchimport.h"
 #include "conf.h"
 
 #include "actions.h"
@@ -708,29 +710,26 @@ void Controller::load(const QString& source, std::shared_ptr<SaveTarget> target,
 
 bool Controller::runImportLaunch(const QString& description, std::function<void(const QString& path)> onReady) {
     if (busy() || description.trimmed().isEmpty()) return false;
-    const QString helper = findHelper("gps-import");
-    if (helper.isEmpty()) { report(NoticeSeverity::Error, "Import failed", "gps-import was not found", true); return false; }
-    const QString path = tmp_.filePath("import.conf");
-    opening_ = true;
-    emit changed();
-    HelperClient::run(this, "gps-import", {"--output", path, "--probe-ms", "1000", description.trimmed()}, 13000, logger(),
-              [this, path, onReady = std::move(onReady)](const HelperResult& result) {
+    const bool started = LaunchImport::start(this, description, tmp_.filePath("import.conf"), logger(),
+                                             [this, onReady = std::move(onReady)](const LaunchImport& imported) {
         opening_ = false;
-        gps::ImportReply reply;
-        reply.status.clear();
-        const bool answered = result.read(&reply);
-        if (reply.status != "ok") {
-            report(NoticeSeverity::Error, "Import failed",
-                   answered ? fromStd(reply.message) : QString("gps-import did not answer"), true);
+        if (!imported.ok) {
+            report(NoticeSeverity::Error, "Import failed", imported.error, true);
             emit changed();
             return;
         }
-        log(QString("Imported native pipeline %1: %2 elements, %3 links").arg(fromStd(reply.nativeName)).arg(reply.elements).arg(reply.links));
-        for (const std::string& warning : reply.warnings) log("[gps-import] " + fromStd(warning));
-        if (!reply.warnings.empty())
+        log(imported.summary);
+        for (const QString& warning : imported.warnings) log("[gps-import] " + warning);
+        if (!imported.warnings.isEmpty())
             report(NoticeSeverity::Warning, "Imported with warnings", "Review the Log and validate before running.", true);
-        onReady(path);
+        onReady(imported.path);
     });
+    if (!started) {
+        report(NoticeSeverity::Error, "Import failed", "gps-import was not found", true);
+        return false;
+    }
+    opening_ = true;
+    emit changed();
     return true;
 }
 
