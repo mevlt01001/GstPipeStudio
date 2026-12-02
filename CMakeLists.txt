@@ -51,6 +51,16 @@ foreach(dir ${GPS_DIRS})
     endif()
 endforeach()
 
+# The root of the component tree (docs/architecture/components.md): gps is the whole of this repository's libraries,
+# the levels' mainlibs and the SDKs that this build has. The programs of apps/ sit above it and use it.
+set(GPS_ROOT_CHILDREN "")
+foreach(child gps_core_contracts gps_pipeline gps_element_sdk gps_runtime_sdk gps_gstengine gps_application gps_gui)
+    if(TARGET ${child})
+        list(APPEND GPS_ROOT_CHILDREN ${child})
+    endif()
+endforeach()
+gps_node(gps ${GPS_ROOT_CHILDREN})
+
 # Mechanical AIDD governance and Lakos DAG fitness checks.
 find_program(GPS_PYTHON python3)
 if(GPS_PYTHON)

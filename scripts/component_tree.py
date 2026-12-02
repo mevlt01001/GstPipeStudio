@@ -79,10 +79,20 @@ def main() -> int:
     levels = sys.argv[1:] or LEVELS
     out: list[str] = []
     missing: list[str] = []
-    for level in levels:
-        out.append(level)
-        walk(ROOT / level, "", "", out)
-        out.append("")
+    whole = not sys.argv[1:]
+    if whole:
+        out.append("gps  (the repository root; the programs of apps/ sit above it)")
+    for i, level in enumerate(levels, 1):
+        last = i == len(levels)
+        if whole:
+            sub: list[str] = []
+            walk(ROOT / level, "", f"{i}", sub)
+            out.append(("└── " if last else "├── ") + f"{i} {level}")
+            out += [("    " if last else "│   ") + line for line in sub]
+        else:
+            out.append(level)
+            walk(ROOT / level, "", "", out)
+            out.append("")
         missing += unsaid(ROOT / level)
     print("\n".join(out).rstrip())
     if missing:
