@@ -298,6 +298,39 @@ def current_cycles() -> list[str]:
     return sorted(lines)
 
 
+# A class is one component's: its members are defined in that component's own source, never in another file. Members
+# spread over two components hide a dependency the cycle check cannot see (graph.h with its .conf members in conf.cpp).
+CLASS_RE = re.compile(r"^\s*(?:class|struct)\s+(\w+)\b[^;]*\{", re.MULTILINE)
+DEFINITION_RE = re.compile(r"^(?:[A-Za-z_][\w:<>,\*& ]*?[\s\*&])?(\w+)::~?\w+\s*\([^;{]*\)\s*(?:const\s*)?(?:noexcept\s*)?(?::[^;{]*)?\{",
+                           re.MULTILINE)
+
+
+def check_member_homes(errors: list[str]) -> None:
+    files = []
+    for root in COMPONENT_ROOTS:
+        base = ROOT / root
+        if base.exists():
+            files += [p for p in base.rglob("*") if p.suffix in (".h", ".hpp", ".cpp", ".c")
+                      and "tests" not in p.relative_to(ROOT).parts and "examples" not in p.relative_to(ROOT).parts]
+
+    def component(p: pathlib.Path) -> str:
+        c = f"{module_of(p.relative_to(ROOT))}:{p.stem}"
+        return COMPONENT_GROUPS.get(c, c)
+
+    declared: dict[str, set[str]] = {}
+    for p in files:
+        if p.suffix in (".h", ".hpp"):
+            for m in CLASS_RE.finditer(strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))):
+                declared.setdefault(m.group(1), set()).add(component(p))
+    for p in files:
+        if p.suffix not in (".cpp", ".c"):
+            continue
+        for m in DEFINITION_RE.finditer(strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))):
+            owners = declared.get(m.group(1), set())
+            if len(owners) == 1 and component(p) not in owners:
+                errors.append(f"{p.relative_to(ROOT)}: defines members of {m.group(1)}, which is {next(iter(owners))}'s")
+
+
 def check_cycles(errors: list[str]) -> int:
     known = set()
     if CYCLE_BASELINE.exists():
@@ -321,6 +354,7 @@ def main() -> int:
     if (ROOT / "src").exists():
         files_checked, contracts_checked = check_src_layout(errors)
         known_cycles = check_cycles(errors)
+        check_member_homes(errors)
         mode = "pitchfork-lakos"
     else:
         files_checked, contracts_checked = check_legacy_layout(errors)
