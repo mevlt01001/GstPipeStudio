@@ -1,5 +1,6 @@
 // mainwindow.cpp – see mainwindow.h.
 #include "mainwindow.h"
+#include "launchtext.h"
 
 #include <QActionGroup>
 #include <QApplication>

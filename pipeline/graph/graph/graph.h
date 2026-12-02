@@ -1,4 +1,4 @@
-// plan.h – the user's decisions as data, and every rule that edits them (SPEC 3 and 4).
+// graph.h – the user's decisions as data, and every rule that edits them (SPEC 3 and 4).
 // No GStreamer and no Qt in here: the GUI links this library, the engine builds pipelines from it.
 #pragma once
 
@@ -9,6 +9,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "pads.h"
 
 namespace gps {
 
@@ -26,38 +28,6 @@ using TraitsFn = std::function<FactoryTraits(const std::string& factory)>;
 
 using Props = std::map<std::string, std::string>;  // property name -> text, only what the user changed
 
-// Pads are document-owned descriptors. Connections remain the single source of
-// peer relationships; resolve peers by identity instead of keeping raw pointers.
-struct Pad {
-    enum class Direction { Source, Sink };
-    enum class Presence { Always, Sometimes, Request };
-    std::string identity, templateName;
-    Direction direction = Direction::Source;
-    Presence presence = Presence::Always;
-    std::string templateCaps, negotiatedCaps, allowedCaps;
-    std::string nativeName;    // what the last run called it ("video_0"), "" when it did not report the pad
-    bool unknownData = false;  // the last run could not tell what flows out of it
-};
-// A pad's address in a graph, and the one encoder of the strings that name it: the canvas and the layout key pads by
-// key(), and a link names its sink pad by linkName().
-struct PadRef {
-    std::string element;
-    std::string identity;  // the pad's identity (Pad::identity): "src", "src_%u#0", a Request sink's "sink_%u#1"
-    Pad::Direction direction = Pad::Direction::Source;
-
-    bool isSrc() const { return direction == Pad::Direction::Source; }
-    std::string templateName() const;  // "sink_%u#1" -> "sink_%u"; a plain pad name is its own template
-    std::string linkName() const;      // what a Connection holds: a src pad's identity, a sink pad's templateName()
-    std::string key() const;           // "<element>|<identity>|src" or "...|sink"
-    static std::optional<PadRef> fromKey(const std::string& key);
-    bool operator==(const PadRef& other) const;
-    bool operator<(const PadRef& other) const;
-};
-// A link's address: its src pad, which has at most one link. id() names it to the layout and the canvas.
-struct LinkRef {
-    PadRef src;
-    std::string id() const;  // "<src element>|<src pad>"
-};
 struct FactoryDefinition {
     bool isSource = false;  // no sink template
     std::vector<Pad> templates;
@@ -102,15 +72,6 @@ struct TemplateInstance {
     std::map<std::string, std::string> local;  // member element or nested instance -> its name inside the template
     std::string signature;     // content fingerprint at the last sync with the library (templates.h)
 };
-
-// "video_%u" and 0 -> "video_%u#0"
-std::string padIdentity(const std::string& templateName, int index);
-// "video_%u#0" -> true, "video_%u", 0. A plain pad name gives false.
-bool splitPadIdentity(const std::string& identity, std::string* templateName, int* index);
-// A sink pad name with a number slot is a Request template: any number of links may use it.
-bool isTemplateName(const std::string& padName);
-// "always" | "request" | anything else (sometimes), as GStreamer's presence is written in catalog and reports.
-Pad::Presence presenceOf(const std::string& text);
 
 // What an edit deleted.
 struct Removal {
@@ -241,14 +202,5 @@ private:
     void dropElement(const std::string& name, Removal* removed);
     void dropEmptyInstances();
 };
-
-// Elements whose src templates are all Request get one pad by default, others none (SPEC 4.2).
-// srcTemplates: (template name, presence) of every src template.
-std::map<std::string, int> defaultRequestSrc(const std::vector<std::pair<std::string, std::string>>& srcTemplates);
-
-// Strips shell continuations, leading env vars, "gst-launch[-1.0]" and its CLI flags into a clean pipeline string.
-std::string normalizeLaunchText(const std::string& text);
-// True when text looks like a gst-launch command or pipeline description (and not a .conf file).
-bool looksLikeLaunchText(const std::string& text);
 
 }  // namespace gps

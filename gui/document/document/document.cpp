@@ -1,5 +1,6 @@
 // document.cpp – see document.h.
 #include "document.h"
+#include "launchtext.h"
 #include "conf.h"
 
 #include <QClipboard>

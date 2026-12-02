@@ -1,4 +1,5 @@
 #include "pipeline.h"
+#include "launchtext.h"
 #include "conf.h"
 #include "nodes.h"
 #include "templates.h"

@@ -1,4 +1,5 @@
 #include "importer.h"
+#include "launchtext.h"
 #include "conf.h"
 #include "nativepad.h"
 #include <gst/gst.h>
