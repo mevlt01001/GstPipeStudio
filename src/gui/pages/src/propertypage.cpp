@@ -23,7 +23,6 @@ PropertyPage::PropertyPage(const PropertyPageInput& input, QWidget* parent) : Dr
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(6);
 
-    auto* topBar = new QHBoxLayout;
     auto* titleCol = new QVBoxLayout;
     titleCol->setSpacing(2);
     auto* heading = new QLabel(fromStd(input.info.entry.factory + "  —  " + input.info.entry.longName), this);
@@ -34,31 +33,33 @@ PropertyPage::PropertyPage(const PropertyPageInput& input, QWidget* parent) : Dr
     sub->setObjectName("muted");
     sub->setWordWrap(true);
     titleCol->addWidget(sub);
-    topBar->addLayout(titleCol, 1);
+    root->addLayout(titleCol);
 
+    auto* filterBar = new QHBoxLayout;
+    filterBar->setSpacing(6);
     search_ = new QLineEdit(this);
     search_->setObjectName("searchBox");
     search_->setPlaceholderText("Search properties…");
     search_->setClearButtonEnabled(true);
-    topBar->addWidget(search_, 1, Qt::AlignTop);
+    filterBar->addWidget(search_, 1);
 
     modifiedOnly_ = new QToolButton(this);
     modifiedOnly_->setObjectName("modifiedFilterButton");
     modifiedOnly_->setText("Modified");
     modifiedOnly_->setCheckable(true);
     modifiedOnly_->setToolTip("Show only modified properties");
-    topBar->addWidget(modifiedOnly_, 0, Qt::AlignTop);
+    filterBar->addWidget(modifiedOnly_);
     connect(modifiedOnly_, &QToolButton::toggled, this, [this] { filter(search_->text()); });
 
     auto* reset = new QPushButton("Reset all", this);
     reset->setObjectName("resetPropertiesButton");
     reset->setProperty("ghost", true);
     reset->setToolTip("Every property back to its factory default; Save applies the change");
-    topBar->addWidget(reset, 0, Qt::AlignTop);
+    filterBar->addWidget(reset);
     connect(reset, &QPushButton::clicked, this, [this] {
         for (auto* editor : editors_) editor->resetToDefault();
     });
-    root->addLayout(topBar);
+    root->addLayout(filterBar);
 
     auto* contentRow = new QHBoxLayout;
     contentRow->setSpacing(12);

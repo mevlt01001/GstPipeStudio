@@ -57,7 +57,8 @@ protected:
             const auto token = match.captured();
             auto format = base;
             if (token.startsWith("//")) format.setForeground(Theme::muted());
-            else if (token.startsWith('"') || token.startsWith('\'')) format.setForeground(Theme::accentHover());
+            else if (token.startsWith('"') || token.startsWith('\'')) format.setForeground(Theme::warning());
+            else if (token.startsWith('#') || token.startsWith("Gst") || token.startsWith("gps") || token == "bool" || token == "int" || token == "double" || token == "void") format.setForeground(Theme::live());
             else format.setForeground(Theme::accent());
             setFormat(match.capturedStart(), match.capturedLength(), format);
         }
@@ -333,7 +334,7 @@ void PluginEditorWindow::refresh() {
     status_->setText(status);
     QColor tint = Theme::text();
     if (unsaved || state == PluginBuildState::Outdated) tint = Theme::warning();
-    else if (state == PluginBuildState::Built) tint = Theme::accentHover();
+    else if (state == PluginBuildState::Built) tint = Theme::accent();
     else if (state == PluginBuildState::Failed) tint = Theme::error();
     status_->setStyleSheet("color: " + tint.name());
     if (active && !building_) {

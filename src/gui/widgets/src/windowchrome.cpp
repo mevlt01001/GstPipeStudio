@@ -75,10 +75,10 @@ WindowChrome::WindowChrome(QMainWindow* window, QMenuBar* menu, QTabBar* docTabs
     paletteButton_ = new QToolButton(this);
     paletteButton_->setObjectName("commandPaletteButton");
     paletteButton_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    paletteButton_->setText("Search elements, commands…   Ctrl+K");
+    paletteButton_->setText("Search commands…   Ctrl+K");
     paletteButton_->setToolTip("Command Palette (Ctrl+K)");
     paletteButton_->setFixedHeight(32);
-    paletteButton_->setMinimumWidth(220);
+    paletteButton_->setMinimumWidth(240);
     paletteButton_->setMaximumWidth(360);
     paletteButton_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     Theme::setStyle(paletteButton_,
@@ -133,7 +133,7 @@ WindowChrome::WindowChrome(QMainWindow* window, QMenuBar* menu, QTabBar* docTabs
         auto* exportBtn = new QToolButton(this);
         exportBtn->setObjectName("exportSharedButton");
         exportBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        bindActionButton(exportBtn, actions.exportLib, false);
+        bindActionButton(exportBtn, actions.exportLib, true);
         exportBtn->setText("Export .so");
         auto syncExport = [exportBtn] {
             exportBtn->setIcon(Icons::icon(Icons::Name::Export, exportBtn->isEnabled() ? Theme::text() : Theme::muted(), 15));

@@ -38,6 +38,7 @@ QTableWidget* table(const QStringList& columns, const char* name) {
     result->setHorizontalHeaderLabels(columns);
     result->horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
     result->horizontalHeader()->setStretchLastSection(true);
+    result->verticalHeader()->setDefaultSectionSize(38);
     result->verticalHeader()->hide();
     result->setSelectionBehavior(QAbstractItemView::SelectRows);
     result->setSelectionMode(QAbstractItemView::SingleSelection);
