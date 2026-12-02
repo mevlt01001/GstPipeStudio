@@ -1,5 +1,8 @@
 // mainwindow.cpp – see mainwindow.h.
 #include "mainwindow.h"
+
+#include "diskflow.h"
+#include "templateflow.h"
 #include "launchtext.h"
 
 #include <QActionGroup>
@@ -124,12 +127,15 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     connect(tabs_, &DocumentTabs::activated, this, &MainWindow::activated);
     connect(tabs_, &DocumentTabs::closeRequested, this, &MainWindow::closeDocument);
     connect(tabs_, &DocumentTabs::menuRequested, menus_, &ContextMenus::tab);
-    connect(registry_, &DocumentRegistry::changedOnDisk, this, [this](Document* d) { onChangedOnDisk(d, DiskChange::External); });
+    diskFlow_ = new DiskFlow(*this, *this, [this] { scheduleRefresh(); }, this);
+    templateFlow_ = std::make_unique<TemplateFlow>(services_.library(), this,
+                                                   [this](const QString& line) { statusBar()->showMessage(line, 8000); });
+    connect(registry_, &DocumentRegistry::changedOnDisk, diskFlow_, [this](Document* d) { diskFlow_->changed(d, DiskChange::External); });
     connect(registry_, &DocumentRegistry::deletedOnDisk, this, [this](Document* d) {
         notify({NoticeSeverity::Warning, "File deleted on disk", d->controller()->target().title() + " was deleted on disk: save to keep it", false});
     });
     // After the writing tab has taken its save: only the other tabs of that template are told.
-    connect(&services_.library(), &TemplateLibrary::changed, this, &MainWindow::onLibraryChanged, Qt::QueuedConnection);
+    connect(&services_.library(), &TemplateLibrary::changed, diskFlow_, &DiskFlow::libraryWrote, Qt::QueuedConnection);
 
     panels_ = new Panels(this);
     notifications_ = new NotificationOverlay(this);
@@ -542,9 +548,9 @@ void MainWindow::wire(Document* d) {
     connect(d->flows(), &Flows::componentMenuRequested, files_, &FileOperations::componentMenu);
     connect(d->flows(), &Flows::importRequested, files_, &FileOperations::importInto);
     // The document is their context: the caller's controller outlives the first tab when that tab closes.
-    connect(c, &Controller::templateChanged, d, [this, isFront](const QString& id) { if (isFront()) askTemplateChange(id); }, Qt::QueuedConnection);
-    connect(c, &Controller::templatesOutdated, d, [this, d, isFront](const QStringList& ids) {
-        if (isFront()) askTemplatesOutdated(ids);
+    connect(c, &Controller::templateChanged, d, [this, c, isFront](const QString& id) { if (isFront()) templateFlow_->askChange(c, id); }, Qt::QueuedConnection);
+    connect(c, &Controller::templatesOutdated, d, [this, c, d, isFront](const QStringList& ids) {
+        if (isFront()) templateFlow_->askOutdated(c, ids);
         else d->deferOutdated(ids);
     }, Qt::QueuedConnection);
     connect(c, &Controller::changed, d, [this, d] {
@@ -572,8 +578,8 @@ void MainWindow::activated(Document* d) {
     if (!built_) return;
     onEnvironment();
     const QStringList outdated = d->takeOutdated();
-    if (!outdated.isEmpty()) QTimer::singleShot(0, d, [this, d, outdated] { if (d == front()) askTemplatesOutdated(outdated); });
-    if (const auto why = d->takeChangedOnDisk()) QTimer::singleShot(0, d, [this, d, why] { if (d == front()) onChangedOnDisk(d, *why); });
+    if (!outdated.isEmpty()) QTimer::singleShot(0, d, [this, d, outdated] { if (d == front()) templateFlow_->askOutdated(d->controller(), outdated); });
+    if (const auto why = d->takeChangedOnDisk()) QTimer::singleShot(0, d, [this, d, why] { if (d == front()) diskFlow_->changed(d, *why); });
 }
 
 Document* MainWindow::newDocument() { return tabs_->add(); }
@@ -705,117 +711,9 @@ void MainWindow::onEnvironment() {
 // ---- files changed by someone else
 
 namespace {
-// What the user reads about a tab whose file changed: another program wrote it, or another tab saved a newer revision
-// of the template it edits to the library.
-struct ChangeWords {
-    QString title, headline, reloaded;
-};
-ChangeWords wordsFor(const Document* d, DiskChange why) {
-    if (why == DiskChange::Library)
-        return {"Template updated", d->title() + " has a newer revision, saved from another tab.", d->title() + " has a newer revision from another tab and was reloaded"};
-    return {"File changed on disk", d->title() + " was changed on disk by another program.", d->title() + " changed on disk and was reloaded"};
-}
 }  // namespace
 
-// Someone else changed a tab's file: without unsaved work it is read again; with some, the user chooses, when the tab
-// is in front. Asked again when a deferred tab comes to the front, it may be clean or saved by then. A busy tab is
-// asked once it has finished, once for all the changes meanwhile.
-void MainWindow::onChangedOnDisk(Document* d, DiskChange why) {
-    tabs_->refresh(d);                            // a deleted file that is back loses its mark
-    scheduleRefresh();
-    if (!registry_->changedSinceRead(d)) return;  // saved or reloaded meanwhile, or back as it was
-    if (d->controller()->busy()) {
-        whenIdle(d, [this, d, why] { onChangedOnDisk(d, why); });
-    } else if (!d->controller()->modified()) {
-        d->controller()->reload();
-        notify({NoticeSeverity::Info, "Reloaded from disk", wordsFor(d, why).reloaded, false});
-    } else if (d == front()) {
-        askReload(d, why);
-    } else {
-        d->deferChangedOnDisk(why);
-    }
-}
-
-// The library wrote: a tab editing one of its templates whose file is not what it read was not the writer.
-void MainWindow::onLibraryChanged() {
-    for (Document* d : documents()) {
-        if (!d->controller()->target().libraryTemplate().isEmpty() && registry_->catchUp(d)) onChangedOnDisk(d, DiskChange::Library);
-    }
-}
-
-// Opened, not run: the event loop goes on (saves, runs, the watcher) while it waits.
-void MainWindow::askReload(Document* d, DiskChange why) {
-    const ChangeWords words = wordsFor(d, why);
-    QPointer<Document> asked(d);
-    Prompt::askLater(this, {"changedOnDisk", words.title, words.headline, "Reload it and lose your changes, or keep your version?",
-                            {{"Reload", "reloadFromDisk", QMessageBox::DestructiveRole}, {"Keep mine", "keepMine", QMessageBox::RejectRole}},
-                            1, QMessageBox::Warning},
-                     [this, asked](int answer) {
-        if (!asked) return;
-        if (answer == 0) whenIdle(asked, [asked] { if (asked) asked->controller()->reload(); });  // a validation may still run
-        else registry_->accept(asked);
-    });
-}
-
-void MainWindow::whenIdle(Document* d, const std::function<void()>& then) {
-    if (!d->controller()->busy()) {
-        then();
-    } else if (d->startWaiting()) {
-        QTimer::singleShot(DocumentRegistry::kSettleMs, d, [this, d, then] {
-            d->stopWaiting();
-            whenIdle(d, then);
-        });
-    }
-}
-
 // ---- templates
-
-// "Template changes, what now?" (TEMPLATE_PLAN D17, D30): the change, the projects the template is used in, and four
-// answers. Closing the window is Undo: nothing was decided.
-void MainWindow::askTemplateChange(const QString& id) {
-    const QString name = controller()->templateOf(id);
-    if (name.isEmpty()) return;
-    QStringList used;
-    for (const QString& project : services_.library().projectsUsing(name)) used << QFileInfo(project).absolutePath();
-    const QString details = "Change: " + controller()->lastAction() + "\n\n" +
-                            (used.isEmpty() ? QString("No saved project uses this template yet.")
-                                            : "Used in:\n  " + used.join("\n  ") + "\n\nUpdating it changes these projects too.");
-    enum { Update, AsNew, Detach };
-    const int answer = Prompt::ask(this, {"templateChange", "Template changes", QString("<b>'%1' template changes</b>").arg(name.toHtmlEscaped()), details,
-                                          {{"Update template", "updateTemplate"}, {"Save as new template…", "saveAsNewTemplate", QMessageBox::ActionRole},
-                                           {"Detach", "detachTemplate", QMessageBox::ActionRole}, {"Undo", "undoTemplateChange", QMessageBox::RejectRole}}});
-    if (answer == Update) {
-        controller()->keepEditingTemplate(id);
-        statusBar()->showMessage("Editing template " + name + ": the change goes to the library when it collapses or the file is saved.", 8000);
-    } else if (answer == AsNew) {
-        const auto newName = Prompt::text(this, "Save as new template", "Name of the new template:", name + " 2");
-        QString error;
-        if (!newName || !controller()->saveTemplateAsNew(id, *newName, &error)) {
-            if (!error.isEmpty()) Prompt::error(this, "Save as new template", error);
-            controller()->undo();
-        }
-    } else if (answer == Detach) {
-        controller()->detachTemplate(id);
-    } else {
-        controller()->undo();
-    }
-}
-
-// An opened file holds older versions of templates the library has newer ones of.
-void MainWindow::askTemplatesOutdated(const QStringList& ids) {
-    QStringList lines;
-    for (const QString& id : ids) {
-        const gps::TemplateInstance* t = controller()->plan().instance(toStd(id));
-        if (!t) continue;
-        const QString name = fromStd(t->templateName);
-        lines << QString("%1: revision %2 → %3%4").arg(name).arg(t->revision).arg(services_.library().revision(name))
-                     .arg(gps::templates::modified(controller()->plan(), t->id) ? "  (its changes here would be lost)" : "");
-    }
-    if (lines.isEmpty()) return;
-    if (Prompt::yes(this, "Templates were updated",
-                    "The library has newer versions of templates this file uses:\n\n  " + lines.join("\n  ") + "\n\nUse the newer versions?"))
-        controller()->updateTemplates(ids);
-}
 
 void MainWindow::openCommandPalette() {
     QList<QAction*> all;

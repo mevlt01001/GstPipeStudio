@@ -24,7 +24,9 @@ class Document;
 class DocumentTabs;
 class DocumentSessions;
 class Drawer;
+class DiskFlow;
 class Explorer;
+class TemplateFlow;
 class FileOperations;
 class Flows;
 class LogPanel;
@@ -113,13 +115,7 @@ private:
     void showExplorer();  // what the editor shows, for the Explorer and its title
     void showStatus();
     void onEnvironment();
-    void onChangedOnDisk(Document* document, DiskChange why);
-    void askReload(Document* document, DiskChange why);
     // then, once the document no longer runs or validates; while it waits, a second ask is dropped.
-    void whenIdle(Document* document, const std::function<void()>& then);
-    void onLibraryChanged();  // a template a tab edits may have a newer revision, saved from another tab
-    void askTemplateChange(const QString& id);
-    void askTemplatesOutdated(const QStringList& ids);
     Document* openComponent(const ComponentRef& component, bool dismissDrawer);
     void showVersionHistory();
     std::optional<QString> askLaunchDescription(const QString& title);
@@ -151,6 +147,8 @@ private:
     Panels* panels_ = nullptr;
     ActivityRail* rail_ = nullptr;
     Explorer* explorer_ = nullptr;
+    DiskFlow* diskFlow_ = nullptr;
+    std::unique_ptr<TemplateFlow> templateFlow_;
     Explorer* pluginView_ = nullptr;
     McpInspectorPanel* mcpPanel_ = nullptr;
     McpBridgeServer* mcpBridge_ = nullptr;
