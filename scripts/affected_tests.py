@@ -4,6 +4,7 @@
 A changed file belongs to the CMake targets that build it (a header to the targets of its module). Every target that
 depends on one of those, directly or through others, is reached too; what they depend on is not. A test is reached
 when it runs a reached target, covers one (the "covers:<target>" label of gps_test_covers) or runs a changed script.
+A folder's CMakeLists.txt reaches the targets built from that folder; the top one, cmake/ and external/ reach all.
 The governance checks always run: they take seconds and guard the rules this relies on.
 
     scripts/affected_tests.py [--build DIR] [--base REF] [--run] [-j N] [file ...]
@@ -20,7 +21,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EVERYTHING = re.compile(r"(^|/)CMakeLists\.txt$|^cmake/|^external/")  # changes every target can see
+EVERYTHING = re.compile(r"^CMakeLists\.txt$|^cmake/|^external/")  # changes every target can see
 ALWAYS = re.compile(r"^governance\.")
 
 
@@ -69,6 +70,9 @@ def owners(path, targets):
     direct = {i for i, t in targets.items() if path in t["sources"]}
     if direct:
         return direct
+    if os.path.basename(path) == "CMakeLists.txt":  # a folder's build file: the targets built from that folder
+        folder = os.path.dirname(path)
+        return {i for i, t in targets.items() if any(s.startswith(folder + "/") for s in t["sources"])}
     root = path.split("/include/")[0] if "/include/" in path else os.path.dirname(path)
     return {i for i, t in targets.items() if any(s.startswith(root + "/") for s in t["sources"])}
 
