@@ -18,7 +18,7 @@
 #include "explorerentry.h"
 #include "explorersource.h"
 
-class FileOperations;
+class ExplorerOperations;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -33,10 +33,11 @@ public:
     static constexpr int kSettleMs = 150;
 
     // name: what the view is called ("Explorer", "Plugins"): its header while its section has nothing to say.
-    Explorer(const QString& name, const QList<ExplorerSource*>& sections, FileOperations& operations, QWidget* parent = nullptr);
+    Explorer(const QString& name, const QList<ExplorerSource*>& sections, ExplorerOperations& operations, QWidget* parent = nullptr);
 
     void present(const EditorState& editor);  // what the editor shows now; the window tells after every change
     void refresh();                           // every section read again now
+    void refreshSoon();                       // read again once a burst of changes settles (files were written)
     QString title() const;                    // the panel's title: "Explorer", or "Explorer · 2 unsaved"
     QTreeWidget* tree() const { return tree_; }
     QLineEdit* filter() const { return filter_; }
@@ -75,7 +76,7 @@ private:
     QList<ExplorerAction> actionsOf(const QTreeWidgetItem* item);  // what its section offers for it
 
     QList<Section> sections_;
-    FileOperations& operations_;
+    ExplorerOperations& operations_;
     QString name_;
     QLabel* title_ = nullptr;
     QList<QPair<ExplorerAction, QToolButton*>> buttons_;  // the header's, by what they do

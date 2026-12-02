@@ -19,7 +19,7 @@
 
 #include "explorerlook.h"
 #include "explorersource.h"
-#include "fileoperations.h"
+#include "exploreroperations.h"
 #include "icons.h"
 #include "savetarget.h"
 #include "theme.h"
@@ -44,7 +44,7 @@ void forEach(QTreeWidgetItem* item, const std::function<void(QTreeWidgetItem*)>&
 // take a refused name, and the rename itself runs once the editor has closed, since it rebuilds the rows.
 class RenameDelegate : public QStyledItemDelegate {
 public:
-    RenameDelegate(FileOperations& operations, QObject* parent) : QStyledItemDelegate(parent), operations_(operations) {}
+    RenameDelegate(ExplorerOperations& operations, QObject* parent) : QStyledItemDelegate(parent), operations_(operations) {}
 
     QWidget* createEditor(QWidget* parent, const QStyleOptionViewItem&, const QModelIndex& index) const override {
         auto* line = new QLineEdit(parent);
@@ -67,7 +67,7 @@ public:
         const QString wanted = static_cast<QLineEdit*>(editor)->text();
         const ExplorerEntry entry = stored(index);
         if (wanted == entry.name || !operations_.nameError(entry, wanted).isEmpty()) return;
-        QTimer::singleShot(0, &operations_, [operations = &operations_, entry, wanted] { operations->rename(entry, wanted); });
+        QTimer::singleShot(0, parent(), [operations = &operations_, entry, wanted] { operations->rename(entry, wanted); });
     }
 
 protected:
@@ -88,12 +88,12 @@ private:
         if (!error.isEmpty()) QToolTip::showText(line->mapToGlobal(QPoint(0, line->height())), error, line);
     }
 
-    FileOperations& operations_;
+    ExplorerOperations& operations_;
 };
 
 }  // namespace
 
-Explorer::Explorer(const QString& name, const QList<ExplorerSource*>& sections, FileOperations& operations, QWidget* parent)
+Explorer::Explorer(const QString& name, const QList<ExplorerSource*>& sections, ExplorerOperations& operations, QWidget* parent)
     : QWidget(parent), operations_(operations), name_(name) {
     setObjectName("explorer");
     auto* layout = new QVBoxLayout(this);
@@ -141,7 +141,6 @@ Explorer::Explorer(const QString& name, const QList<ExplorerSource*>& sections, 
     settle_.setInterval(kSettleMs);
     connect(&settle_, &QTimer::timeout, this, &Explorer::refresh);
     connect(&watcher_, &QFileSystemWatcher::directoryChanged, &settle_, qOverload<>(&QTimer::start));
-    connect(&operations, &FileOperations::wrote, &settle_, qOverload<>(&QTimer::start));
     connect(tree_, &QTreeWidget::itemActivated, this, [this](QTreeWidgetItem* item) {
         const QList<ExplorerAction> offered = actionsOf(item);
         if (offered.contains(ExplorerAction::AddComponent)) operations_.run(ExplorerAction::AddComponent, entryOf(item));
@@ -293,6 +292,8 @@ void Explorer::present(const EditorState& editor) {
     showHeader();
     if (moved || context) reveal(editor_.front);
 }
+
+void Explorer::refreshSoon() { settle_.start(); }
 
 void Explorer::refresh() {
     for (Section& s : sections_) reload(s);

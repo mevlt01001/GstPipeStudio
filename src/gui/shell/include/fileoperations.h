@@ -14,6 +14,7 @@
 
 #include "componentprovider.h"
 #include "explorerentry.h"
+#include "exploreroperations.h"
 #include "explorersource.h"
 #include "supportreport.h"
 
@@ -24,22 +25,19 @@ class Workspace;
 class SaveTarget;
 class PluginStudio;
 
-class FileOperations : public QObject {
+class FileOperations : public QObject, public ExplorerOperations {
     Q_OBJECT
 public:
     FileOperations(AppServices& services, Workspace& workspace, Notifier& notifier, QObject* parent = nullptr);
 
-    void run(ExplorerAction action, const ExplorerEntry& entry);  // what a menu chose
-    // The menu of an entry. own carries out the actions its caller does itself (the Explorer renames in place and
-    // refreshes its sections): true when it did.
-    using Own = std::function<bool(ExplorerAction)>;
-    void popup(const QList<ExplorerAction>& actions, const ExplorerEntry& entry, const QPoint& at, const Own& own = {});
+    void run(ExplorerAction action, const ExplorerEntry& entry) override;  // what a menu chose
+    void popup(const QList<ExplorerAction>& actions, const ExplorerEntry& entry, const QPoint& at, const Own& own = {}) override;
     void componentMenu(const ComponentRef& component, const QPoint& at);  // a component's menu, wherever it is listed
 
-    void open(const ExplorerEntry& entry);                                   // a conf or a project in a tab; a component to edit
-    QString nameError(const ExplorerEntry& entry, const QString& wanted) const;  // why it cannot be called so, "" when it can
-    bool rename(const ExplorerEntry& entry, const QString& wanted);         // a refusal is said
-    bool remove(const ExplorerEntry& entry);  // asks first, warning about unsaved tabs; to the trash
+    void open(const ExplorerEntry& entry) override;                          // a conf or a project in a tab; a component to edit
+    QString nameError(const ExplorerEntry& entry, const QString& wanted) const override;
+    bool rename(const ExplorerEntry& entry, const QString& wanted) override;  // a refusal is said
+    bool remove(const ExplorerEntry& entry) override;  // asks first, warning about unsaved tabs; to the trash
     void reveal(const ExplorerEntry& entry);
     void copyPath(const ExplorerEntry& entry);
     void exportComponent(const ExplorerEntry& entry);

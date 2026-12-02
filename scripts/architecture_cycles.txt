@@ -1,4 +1,4 @@
 # Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.
 module: src/app/compiler <-> src/app/controller <-> src/app/mcp <-> src/app/mcp/tools <-> src/app/persistence <-> src/app/plugins <-> src/app/services
 module: src/engine/gstwrapper <-> src/engine/inspector
-module: src/gui/canvas <-> src/gui/explorer <-> src/gui/pages <-> src/gui/shell <-> src/gui/widgets
+module: src/gui/canvas <-> src/gui/pages <-> src/gui/shell <-> src/gui/widgets

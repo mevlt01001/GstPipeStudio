@@ -163,6 +163,7 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     panels_->add(explorer_, "Explorer", 0, Qt::LeftDockWidgetArea);
     pluginView_ = new Explorer("Plugins", ExplorerSource::plugins(services_, this), *files_, this);
     panels_->add(pluginView_, "Plugins", 0, Qt::LeftDockWidgetArea);
+    for (Explorer* view : {explorer_, pluginView_}) connect(files_, &FileOperations::wrote, view, &Explorer::refreshSoon);
     resizeDocks({panels_->dock(logPanel())}, {240}, Qt::Vertical);
     resizeDocks({panels_->dock(explorer_)}, {260}, Qt::Horizontal);
     for (QWidget* p : {front()->propsTab(), front()->capsTab()}) {

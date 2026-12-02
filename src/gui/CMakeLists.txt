@@ -38,6 +38,7 @@ add_library(gps_gui STATIC
     widgets/include/notificationoverlay.h widgets/src/notificationoverlay.cpp
     widgets/include/onboardingdialog.h widgets/src/onboardingdialog.cpp
     shell/include/fileoperations.h shell/src/fileoperations.cpp
+    explorer/include/exploreroperations.h
     explorer/include/explorerentry.h explorer/src/explorerentry.cpp
     explorer/include/explorersource.h explorer/src/explorersource.cpp
     explorer/include/explorerlook.h explorer/src/explorerlook.cpp
