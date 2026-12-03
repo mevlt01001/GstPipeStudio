@@ -1,0 +1,1 @@
+gps_component(gps_gui_explorer_base_contracts)

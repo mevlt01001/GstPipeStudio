@@ -5,15 +5,18 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 set(CMAKE_AUTOMOC ON)
 
-add_library(gps_gui_contracts INTERFACE)
-target_include_directories(gps_gui_contracts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/contracts)
-add_library(GstPipeStudio::GuiContracts ALIAS gps_gui_contracts)
+# The window, Qt Widgets, no GStreamer: every part uses what is inside it and its ancestors' base/
+# (scripts/check_architecture.py).
+add_subdirectory(base)
+add_subdirectory(chrome)
+add_subdirectory(tabclose)
+add_subdirectory(dialogs)
+add_subdirectory(notifications)
+add_subdirectory(explorer)
+add_subdirectory(document)
 
-# Presentation, Qt Widgets (docs/architecture/components.md, 6): one folder per component, a mainlib per node, each
-# node using only the ones before it.
-foreach(node style controls canvas frames pages panes dialogs explorer chrome document window)
-    add_subdirectory(${node})
-endforeach()
-gps_node(gps_gui gps_application Qt6::Widgets gps_gui_contracts gps_gui_style gps_gui_controls gps_gui_canvas gps_gui_frames gps_gui_pages gps_gui_panes
-         gps_gui_dialogs gps_gui_explorer gps_gui_chrome gps_gui_document gps_gui_window)
+# The window's own code: MainWindow, the tabs and the open files, the commands and menus, and the flows that put the
+# parts together (saving, a file changed on disk, files and components, templates, custom plugins).
+gps_component(gps_gui QT DEPS gps_application gps_gui_base gps_gui_chrome gps_gui_tabclose gps_gui_dialogs gps_gui_notifications gps_gui_explorer gps_gui_document
+    gps_studio_documents_document gps_gui_document_canvas gps_studio_documents_backup gps_gui_base_diskchange gps_studio_documents_backup_service gps_studio_base_savetarget gps_studio gps_studio_documents gps_studio_base_settings gps_studio_base_componentprovider gps_studio_base_diagnosticlog gps_studio_base_notice gps_base_launchtext gps_studio_export gps_studio_base_versionhistory gps_studio_agents_bridge gps_studio_base_buildinfo gps_gui_document_canvas_view gps_gui_chrome_activityrail gps_gui_chrome_commandbar gps_gui_dialogs_filedialog gps_gui_base_prompt gps_gui_dialogs_about gps_gui_chrome_palette gps_gui_dialogs_export gps_gui_dialogs_onboarding gps_gui_document_drawer gps_gui_explorer_base_source gps_gui_document_drawer_base_frame gps_gui_base_docks gps_gui_document_drawer_properties gps_gui_document_setup gps_gui_document_panes_log gps_gui_base_mcpinspector gps_gui_document_panes_metrics gps_gui_document_panes_validation gps_gui_document_panes_statusbar gps_gui_base_icons gps_gui_base_theme gps_base_templates gps_gui_dialogs_newproject gps_studio_base_projectfile gps_studio_base_supportreport gps_gui_explorer_base_entry gps_gui_explorer_base_look gps_gui_explorer_base_operations gps_base_conf gps_studio_plugins gps_studio_plugins_scaffold gps_gui_dialogs_plugineditor gps_gui_dialogs_pluginwizard gps_studio_templates gps_studio_base_contract Qt6::Widgets)
 add_library(GstPipeStudio::GUI ALIAS gps_gui)

@@ -1,1 +1,0 @@
-gps_component(gps_gui_dialogs_onboardingdialog QT DEPS gps_studio_base_settings gps_gui_panes_mcpclientbar gps_gui_panes_mcpinspectorpanel gps_gui_style_theme Qt6::Widgets)

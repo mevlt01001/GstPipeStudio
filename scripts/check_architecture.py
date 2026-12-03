@@ -302,7 +302,7 @@ def check_member_homes(errors: list[str]) -> None:
 # a level uses the levels below it, and inside a level only two leaves of one folder may not use each other. The uses
 # still to remove are listed in TREE_BASELINE, which only shrinks (docs/architecture/module-guide.md).
 TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LEGACY_LEVELS = ["gui", "apps"]
+LEGACY_LEVELS = ["apps"]
 
 
 def inside(folder: str, node: str) -> bool:

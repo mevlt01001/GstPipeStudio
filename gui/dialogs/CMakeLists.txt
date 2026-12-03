@@ -1,8 +1,10 @@
-add_subdirectory(aboutdialog)
-add_subdirectory(exportdialog)
-add_subdirectory(newprojectdialog)
-add_subdirectory(onboardingdialog)
-add_subdirectory(commandpalette)
-add_subdirectory(pluginwizarddialog)
-add_subdirectory(plugineditorwindow)
-gps_node(gps_gui_dialogs gps_gui_dialogs_aboutdialog gps_gui_dialogs_exportdialog gps_gui_dialogs_newprojectdialog gps_gui_dialogs_onboardingdialog gps_gui_dialogs_commandpalette gps_gui_dialogs_pluginwizarddialog gps_gui_dialogs_plugineditorwindow)
+# The window's dialogs.
+add_subdirectory(about)
+add_subdirectory(export)
+add_subdirectory(newproject)
+add_subdirectory(onboarding)
+add_subdirectory(pluginwizard)
+add_subdirectory(plugineditor)
+add_subdirectory(filedialog)
+
+gps_node(gps_gui_dialogs gps_gui_dialogs_about gps_gui_dialogs_export gps_gui_dialogs_newproject gps_gui_dialogs_onboarding gps_gui_dialogs_pluginwizard gps_gui_dialogs_plugineditor gps_gui_dialogs_filedialog)

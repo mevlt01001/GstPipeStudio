@@ -1,1 +1,0 @@
-gps_component(gps_gui_canvas_items_connectionpreview QT DEPS gps_gui_style_theme Qt6::Widgets)

@@ -1,1 +1,0 @@
-gps_component(gps_gui_dialogs_aboutdialog QT DEPS gps_studio_base_buildinfo gps_gui_style_icons Qt6::Widgets)

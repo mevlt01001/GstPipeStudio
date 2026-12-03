@@ -1,1 +1,0 @@
-gps_component(gps_gui_window_templateflow QT DEPS gps_gui_controls_prompt gps_studio_documents_document gps_studio_templates gps_studio_base_contract gps_base_templates Qt6::Widgets)

@@ -1,7 +1,0 @@
-add_subdirectory(pluginstudio)
-add_subdirectory(fileoperations)
-add_subdirectory(saveflow)
-add_subdirectory(diskflow)
-add_subdirectory(templateflow)
-add_subdirectory(mainwindow)
-gps_node(gps_gui_window gps_gui_window_pluginstudio gps_gui_window_fileoperations gps_gui_window_saveflow gps_gui_window_diskflow gps_gui_window_templateflow gps_gui_window_mainwindow)

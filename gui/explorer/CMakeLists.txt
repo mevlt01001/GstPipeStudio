@@ -1,7 +1,5 @@
-add_subdirectory(explorerentry)
-add_subdirectory(explorersource)
-add_subdirectory(exploreroperations)
-add_subdirectory(explorerlook)
-add_subdirectory(renamedelegate)
-add_subdirectory(explorer)
-gps_node(gps_gui_explorer gps_gui_explorer_explorerentry gps_gui_explorer_explorersource gps_gui_explorer_exploreroperations gps_gui_explorer_explorerlook gps_gui_explorer_renamedelegate gps_gui_explorer_explorer)
+# The Explorer view: its rows (base/entry), sections (base/source), what is done with a row and how it looks; the node's
+# own code is the view; renaming in place is its part.
+add_subdirectory(base)
+
+gps_component(gps_gui_explorer QT DEPS gps_studio_base_savetarget gps_gui_explorer_base_entry gps_gui_explorer_base_look gps_gui_explorer_base_operations gps_gui_explorer_base_source gps_gui_base_icons gps_gui_base_theme Qt6::Widgets PARTS rename)
