@@ -1,1 +1,1 @@
-gps_component(gps_gstreamer_import DEPS gps_lib_launchtext gps_lib_conf gps_gstreamer_contracts gps_lib_gstterms PkgConfig::GST)
+gps_component(gps_gstreamer_import DEPS gps_lib_launchtext gps_lib_conf gps_lib_graph gps_lib_gstterms PkgConfig::GST)

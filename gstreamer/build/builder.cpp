@@ -3,6 +3,7 @@
 
 #include "gst_element_creator.h"
 #include "gstcompat.h"
+#include "nativeinfo.h"
 #include "nativepad.h"
 
 #include <algorithm>
@@ -10,6 +11,10 @@
 #include <thread>
 
 namespace gps {
+
+bool Builder::writeProperty(GObject* object, const std::string& property, const std::string& text, std::string* reason) {
+    return GstElementCreator::setProperty(object, property, text, reason);
+}
 namespace {
 
 // The temporary end of a free src pad (SPEC 5.4) names three factories; the queue is the SPEC 4.4 exception.

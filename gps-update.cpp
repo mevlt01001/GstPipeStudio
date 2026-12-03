@@ -1,9 +1,9 @@
 // gps-update – builds the Graph, gives free src pads a temporary end, reads every caps, prints JSON (SPEC 5 and 7).
 //   gps-update <plan.conf> [--timeout-ms N]
 // SIGINT and SIGTERM end it within about 2 s (status error, no process left).
-#include "gst_engine.h"
-#include "conf.h"
 #include "common.h"
+#include "conf.h"
+#include "gstreamer.h"
 
 int main(int argc, char** argv) {
     gps::Output out;

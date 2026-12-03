@@ -1,10 +1,13 @@
-// gstcompat.h – the two GStreamer calls that appeared in 1.20; older GStreamer (1.16 and up) gets the old equivalents.
+// gstcompat.h – GLib text as std::string, and the two GStreamer calls that appeared in 1.20; older GStreamer (1.16 and
+// up) gets the old equivalents.
 #pragma once
 
 #include <gst/gst.h>
 #include <string>
 
 namespace gps {
+
+inline std::string orEmpty(const gchar* text) { return text ? text : ""; }
 
 inline std::string take(gchar* text) {
     std::string out = text ? text : "";

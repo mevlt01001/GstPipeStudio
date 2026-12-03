@@ -92,7 +92,6 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
 # Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
 QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
 PURITY = (
-    ("gstreamer/contracts", {QT, GST}),
     ("gstreamer", {QT}),
     ("lib/gstterms", {QT}),
     ("studio/agents/base/registry", {QT, GST}),

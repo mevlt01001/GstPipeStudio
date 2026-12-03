@@ -9,10 +9,9 @@
 #include <string>
 #include <vector>
 
-#include "builder.h"
-#include "gst_element_creator.h"
 #include "conf.h"
 #include "graph.h"
+#include "gstreamer.h"
 
 GST_DEBUG_CATEGORY_STATIC(gpsconf_debug);
 #define GST_CAT_DEFAULT gpsconf_debug
@@ -106,7 +105,7 @@ void setProp(GObject* object, guint id, const GValue* value, GParamSpec*) {
     gchar* text = G_VALUE_HOLDS_STRING(value) ? g_value_dup_string(value) : gst_value_serialize(value);
     std::string reason;
     // Same path as gps-run: checked against the target's own spec, then gst_util_set_object_arg.
-    if (!gps::GstElementCreator::setProperty(G_OBJECT(child), slot->param.property, text ? text : "", &reason)) {
+    if (!gps::Builder::writeProperty(G_OBJECT(child), slot->param.property, text ? text : "", &reason)) {
         GST_WARNING_OBJECT(self, "%s -> %s.%s: '%s' is not valid, %s", slot->param.name.c_str(), slot->param.element.c_str(),
                            slot->param.property.c_str(), text ? text : "", reason.c_str());
     }

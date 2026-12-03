@@ -1,7 +1,7 @@
 // Streams one JSON sample per line; the final line is the normal run result.
-#include "session.h"
-#include "conf.h"
 #include "common.h"
+#include "conf.h"
+#include "gstreamer.h"
 
 int main(int argc, char** argv) {
     gps::Output out;

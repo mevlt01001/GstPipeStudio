@@ -8,9 +8,22 @@
 #include <gst/gst.h>
 
 #include "catalog.h"
-#include "iengine_capabilities.h"
 
 namespace gps {
+namespace engine {
+
+// Pure Lakos Protocol Class for querying element factories and caps from the media engine.
+class IFactoryInspector {
+public:
+    virtual ~IFactoryInspector() = default;
+    virtual std::vector<FactoryEntry> listFactories() const = 0;
+    virtual bool inspectPluginFile(const std::string& path, std::vector<FactoryEntry>* out, std::string* error) const = 0;
+    virtual bool inspect(const std::string& factory, ElementInfo* out, std::string* error) const = 0;
+    virtual bool compatibleFactories(const std::string& capsText, std::vector<std::string>* out, std::string* error) const = 0;
+    virtual bool parseCaps(const std::string& text, std::string* normalized, std::vector<StructureInfo>* out, std::string* error) const = 0;
+};
+
+}  // namespace engine
 
 class GstFactoryInspector final : public engine::IFactoryInspector {
 public:
@@ -29,11 +42,6 @@ bool inspect(const std::string& factory, ElementInfo* out, std::string* error);
 // Empty caps text: every factory that has a sink template.
 bool compatibleFactories(const std::string& capsText, std::vector<std::string>* out, std::string* error);
 bool parseCaps(const std::string& text, std::string* normalized, std::vector<StructureInfo>* out, std::string* error);
-
-// Structures of caps that GStreamer already parsed.
-std::vector<StructureInfo> structuresOf(const GstCaps* caps);
-// One property of a GObject class, as the GUI wants to see it.
-PropertyInfo describeProperty(GParamSpec* spec);
 
 // gps-inspect version: GStreamer numbers from gst_version(), the nvidia flag count and the registry counts.
 VersionInfo versionInfo(const std::vector<FactoryEntry>& entries);

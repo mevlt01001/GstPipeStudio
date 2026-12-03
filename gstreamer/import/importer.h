@@ -1,10 +1,29 @@
 // importer.h – a gst-launch description read into a Graph: parsed by GStreamer, then its elements, properties and linked pads (gps-import).
 #pragma once
 
-#include "iengine_capabilities.h"
 #include <string>
+#include <vector>
+
+#include "graph.h"
 
 namespace gps {
+
+struct ImportResult {
+    Graph graph;
+    std::string nativeName;
+    std::vector<std::string> warnings;
+};
+
+namespace engine {
+
+// Pure Lakos Protocol Class for importing a pipeline launch description into an authored Graph.
+class IPipelineImporter {
+public:
+    virtual ~IPipelineImporter() = default;
+    virtual bool importLaunch(const std::string& description, int probeMs, ImportResult* out, std::string* error) const = 0;
+};
+
+}  // namespace engine
 
 class GstPipelineImporter final : public engine::IPipelineImporter {
 public:

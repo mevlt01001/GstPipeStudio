@@ -13,8 +13,8 @@
 
 #include <gst/gst.h>
 
-#include "inspector.h"
 #include "graph.h"
+#include "runtime.h"
 
 namespace gps {
 
@@ -35,6 +35,9 @@ public:
     Builder(const Graph& plan, GstBin* bin, const BuildOptions& options, LogFn log);
     ~Builder();  // disconnects the signals; call it before the bin is destroyed
     Builder(const Builder&) = delete;
+    // Writes one property of an element or pad from text after checking it against the property's spec; false with a
+    // short English reason and nothing written otherwise (the plugin's exposed parameters).
+    static bool writeProperty(GObject* object, const std::string& property, const std::string& text, std::string* reason);
     Builder& operator=(const Builder&) = delete;
 
     // Creates the elements, sets the values, links what can be linked now. False: see failure().

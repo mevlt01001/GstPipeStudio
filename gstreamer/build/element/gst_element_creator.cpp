@@ -2,7 +2,7 @@
 #include "gst_element_creator.h"
 
 #include "gstcompat.h"
-#include "inspector.h"
+#include "nativeinfo.h"
 
 namespace gps {
 namespace {

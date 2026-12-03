@@ -1,7 +1,7 @@
 // Import a gst-launch pipeline description through GStreamer's parser and pad API.
 #include "common.h"
 #include "conf.h"
-#include "importer.h"
+#include "gstreamer.h"
 #include <cstdlib>
 
 int main(int argc, char** argv) {

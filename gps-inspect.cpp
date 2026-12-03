@@ -1,6 +1,6 @@
 // gps-inspect – element information from the registry as JSON.
 #include "common.h"
-#include "inspector.h"
+#include "gstreamer.h"
 
 #include <algorithm>
 #include <iterator>
