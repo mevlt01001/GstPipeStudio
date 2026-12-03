@@ -141,7 +141,7 @@ gui/document/panes/statusbar/spinner -> gui/base/theme
 gui/document/panes/validation -> gui/base/theme
 gui/document/panes/validation -> studio/documents/document
 gui/document/setup -> gui/base/theme
-gui/document/setup -> studio/gstreamer/check/startup
+gui/document/setup -> studio/environment/startup
 gui/explorer -> gui/base/icons
 gui/explorer -> gui/base/theme
 gui/explorer -> gui/explorer/base/entry
@@ -162,4 +162,3 @@ gui/explorer/rename -> gui/base/theme
 gui/explorer/rename -> gui/explorer/base/operations
 gui/notifications -> gui/base/icons
 gui/notifications -> gui/base/theme
-studio -> studio/gstreamer/check
