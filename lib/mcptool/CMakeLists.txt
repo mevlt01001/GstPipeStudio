@@ -1,1 +1,1 @@
-gps_component(gps_lib_mcptool DEPS gps_lib_elementcatalog gps_lib_graph gps_lib_runtime gps_lib_pipelineexport gps_lib_pluginstore Qt6::Core)
+gps_language(gps_lib_mcptool DEPS gps_lib_elementcatalog gps_lib_graph gps_lib_runtime gps_lib_pipelineexport gps_lib_pluginstore Qt6::Core)

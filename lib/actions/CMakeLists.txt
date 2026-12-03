@@ -1,1 +1,1 @@
-gps_component(gps_lib_actions DEPS gps_lib_pipeline)
+gps_language(gps_lib_actions DEPS gps_lib_pipeline)

@@ -1,1 +1,1 @@
-gps_component(gps_lib_catalog DEPS gps_lib_capstext gps_lib_graph gps_lib_runtime)
+gps_language(gps_lib_catalog DEPS gps_lib_capstext gps_lib_graph gps_lib_runtime)

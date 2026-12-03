@@ -1,1 +1,1 @@
-gps_component(gps_lib_pipeline DEPS gps_lib_graph gps_lib_runtime gps_lib_templates)
+gps_language(gps_lib_pipeline DEPS gps_lib_graph gps_lib_runtime gps_lib_templates)

@@ -1,1 +1,1 @@
-gps_component(gps_lib_pads)
+gps_language(gps_lib_pads)

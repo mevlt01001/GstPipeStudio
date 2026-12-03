@@ -87,20 +87,12 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
             errors.append(f"{rel}: Protocol class '{cls_name}' has {pure_count} pure virtual methods (max 8)")
 
 
-# What a part may include from outside the tree, by where it sits (the first matching folder wins). The product's
-# language (lib/) is pure C++; GStreamer runs Qt-free; the application logic has no widgets; the GUI no GStreamer.
-# Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
+# What a part may include from outside the tree, by where it sits (the first matching folder wins): GStreamer runs
+# Qt-free; the application logic has no widgets; the GUI no GStreamer. A language says in its CMakeLists what it is
+# written with (gps_language(... QT ...) for Qt Core/Gui, PkgConfig::GST for GStreamer); anything else is pure C++17.
 QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
-# The libraries written with Qt (Core and Gui, no widgets); every other library is pure C++.
-QT_LIBRARIES = ("notice", "buildinfo", "canvasmetrics", "elementview", "elementedit", "layout", "settings",
-                "documenttiming", "supportreport", "contract", "apppaths", "pluginpaths", "helperclient", "pluginspec",
-                "projectfile", "versionhistory", "saveresult", "savetarget", "componentprovider", "boundaryports",
-                "cescape", "outline", "elementcatalog", "templatestore", "editnote", "backupstore", "mcptool", "mcphelpers", "pipelineexport", "pluginstore")
 PURITY = (
     ("gstreamer", {QT}),
-    ("lib/gstterms", {QT}),
-    *((f"lib/{name}", {GST, WIDGETS}) for name in QT_LIBRARIES),
-    ("lib", {QT, GST}),
     ("studio", {GST, WIDGETS}),
     ("gui", {GST}),
 )
@@ -121,7 +113,11 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
     for path in tree_files():
         rel = path.relative_to(ROOT)
         text = rel.as_posix()
-        rules = next((r for folder, r in PURITY if text.startswith(folder + "/")), None)
+        lang = language_of(module_of(rel))
+        if lang is not None:
+            rules = {QT, GST, WIDGETS} - languages()[lang]
+        else:
+            rules = next((r for folder, r in PURITY if text.startswith(folder + "/")), None)
         if text in QT_FREE_GATES:
             rules = {QT}
         if rules is None:
@@ -144,7 +140,7 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("lib", "gstreamer", "studio", "gui", "sdk")
+COMPONENT_ROOTS = ("pipeline", "lib", "gstreamer", "studio", "gui", "sdk")
 # The root's gates that run without Qt: the engine programs and the GStreamer plugin.
 QT_FREE_GATES = ("common.h", "gps-inspect.cpp", "gps-update.cpp", "gps-run.cpp", "gps-import.cpp", "gps-monitor.cpp",
                  "gstgpsconf.cpp")
@@ -301,12 +297,65 @@ def check_member_homes(errors: list[str]) -> None:
                 errors.append(f"{p.relative_to(ROOT)}: defines members of {m.group(1)}, which is {next(iter(owners))}'s")
 
 
-# The module rule (docs/architecture/modules.md): a module uses its own code, the faces of its direct children and
-# libraries, nothing else: never a sibling, a grandchild, its owner or anything above it. Two children that must work
-# together are put together by their owner. A library (lib/, sdk/) knows nothing of the tree and uses only libraries.
-# The uses still to remove are listed in TREE_BASELINE, which only shrinks.
+# The module rule (docs/architecture/modules.md). There are two kinds of module:
+#   a part      (gps_component) uses its own code, the faces of its direct children and the languages it can see; never
+#               a sibling, a grandchild, its owner or anything above it. Two children that must work together are put
+#               together by their owner.
+#   a language  (gps_language) is words: types, pure functions, protocols and tools that know no part and keep no
+#               application state. It uses only languages. It is seen inside its owner: the part it sits in (a language
+#               in studio/export is export's), the language it is a piece of (graph's pads), or the whole tree for a
+#               language at the root; a folder that only groups languages (pipeline/) does not count as an owner.
+#               It sits at the lowest owner of all its users: a language only graph uses is graph's.
+# sdk/ is the standalone SDK: it knows nothing of the tree. The uses still to remove are listed in TREE_BASELINE and
+# the languages still to move or clean in LANGUAGE_BASELINE; both only shrink.
 TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LIBRARIES = ("lib", "sdk")
+LANGUAGE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_languages.txt"
+LIBRARIES = ("sdk",)
+LANGUAGE_RE = re.compile(r"gps_language\(\s*\S+([^)]*)\)", re.DOTALL)
+# What a language must not touch: the application's state (settings, the user's folders, the environment).
+APP_STATE_RE = re.compile(r"\b(QSettings|QStandardPaths|qEnvironmentVariable\w*|getenv|qgetenv)\b")
+_LANGUAGES: dict[str, set[str]] | None = None
+_GROUPS: set[str] | None = None
+
+
+def languages() -> dict[str, set[str]]:
+    """Every language module with what it may include besides the C++ standard library."""
+    global _LANGUAGES, _GROUPS
+    if _LANGUAGES is None:
+        _LANGUAGES, _GROUPS = {}, set()
+        for root in COMPONENT_ROOTS:
+            for cm in (ROOT / root).rglob("CMakeLists.txt") if (ROOT / root).exists() else []:
+                rel = cm.parent.relative_to(ROOT).as_posix()
+                if "tests" in rel.split("/"):
+                    continue
+                text = LINE_COMMENT_RE.sub("", re.sub(r"#[^\n]*", "", cm.read_text()))
+                m = LANGUAGE_RE.search(text)
+                if m:
+                    args = m.group(1)
+                    _LANGUAGES[rel] = ({QT} if re.search(r"\bQT\b|Qt6::", args) else set()) | (
+                        {GST} if "PkgConfig::GST" in args else set())
+                elif "gps_node(" in text and "gps_component(" not in text and "gps_family(" not in text:
+                    _GROUPS.add(rel)
+        # A grouping folder counts as one only when everything under it is a language.
+        _GROUPS = {g for g in _GROUPS if any(l.startswith(g + "/") for l in _LANGUAGES)}
+    return _LANGUAGES
+
+
+def language_of(module: str) -> str | None:
+    return module if module in languages() else None
+
+
+def owner_of(language: str) -> str:
+    """Where a language is seen: the nearest folder above it that is not a grouping folder."""
+    languages()
+    node = language.rsplit("/", 1)[0] if "/" in language else ""
+    while node in _GROUPS:
+        node = node.rsplit("/", 1)[0] if "/" in node else ""
+    return node
+
+
+def inside(module: str, node: str) -> bool:
+    return node == "" or module == node or module.startswith(node + "/")
 
 
 def is_library(module: str) -> bool:
@@ -318,8 +367,59 @@ def may_use(user: str, used: str) -> bool:
         return True
     if is_library(user):
         return False
+    if used in languages():
+        return inside(user, owner_of(used))
+    if user in languages():
+        return False
     owner = used.rsplit("/", 1)[0] if "/" in used else ""
     return owner == user
+
+
+def lowest_owner(modules: set[str]) -> str:
+    parts = [m.split("/") for m in modules]
+    common = []
+    for segs in zip(*parts):
+        if len(set(segs)) != 1:
+            break
+        common.append(segs[0])
+    return "/".join(common)
+
+
+def current_language_problems() -> list[str]:
+    graph, module = component_graph()
+    users: dict[str, set[str]] = {l: set() for l in languages()}
+    for c, deps in graph.items():
+        for d in deps:
+            used, user = module[d], module[c]
+            if used in users and not inside(user, used):
+                users[used].add(user)
+    lines = set()
+    for lang, who in users.items():
+        if not who:
+            lines.add(f"{lang}: used by nobody")
+            continue
+        home = lowest_owner(who)
+        owner = owner_of(lang)
+        if home != owner and inside(home, owner) and not inside(lang, home):
+            lines.add(f"{lang}: too high, only {home} uses it")
+    for path in tree_files():
+        lang = language_of(module_of(path.relative_to(ROOT)))
+        if lang and APP_STATE_RE.search(strip_comments_and_strings(path.read_text(encoding="utf-8", errors="replace"))):
+            lines.add(f"{lang}: keeps application state ({path.name})")
+    return sorted(lines)
+
+
+def check_languages(errors: list[str]) -> int:
+    known = set()
+    if LANGUAGE_BASELINE.exists():
+        known = {l.strip() for l in LANGUAGE_BASELINE.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    now = set(current_language_problems())
+    for line in sorted(now - known):
+        errors.append(f"language out of place (move it under the one that uses it, or give it what it reads; do not "
+                      f"list it): {line}")
+    for line in sorted(known - now):
+        errors.append(f"language problem is gone, strike it from {LANGUAGE_BASELINE.name}: {line}")
+    return len(now)
 
 
 def current_tree_breaks() -> list[str]:
@@ -366,11 +466,15 @@ def main() -> int:
                                   + "\n".join(current_cycles()) + "\n")
         TREE_BASELINE.write_text("# Uses outside the module rule still to remove (scripts/check_architecture.py,"
                                  " docs/architecture/modules.md). Only ever shrinks.\n" + "\n".join(current_tree_breaks()) + "\n")
-        print(f"wrote {CYCLE_BASELINE} and {TREE_BASELINE}")
+        LANGUAGE_BASELINE.write_text("# Languages still to move or to clean of application state (scripts/check_architecture.py,"
+                                     " docs/architecture/modules.md). Only ever shrinks.\n"
+                                     + "\n".join(current_language_problems()) + "\n")
+        print(f"wrote {CYCLE_BASELINE}, {TREE_BASELINE} and {LANGUAGE_BASELINE}")
         return 0
     files_checked, contracts_checked = check_purity(errors)
     known_cycles = check_cycles(errors)
     tree_breaks = check_tree_rule(errors)
+    language_left = check_languages(errors)
     check_member_homes(errors)
 
     if errors:
@@ -380,7 +484,7 @@ def main() -> int:
         return 1
 
     print(f"governance.architecture OK (files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles}, "
-          f"uses outside the module rule left={tree_breaks})")
+          f"uses outside the module rule left={tree_breaks}, languages out of place left={language_left})")
     return 0
 
 

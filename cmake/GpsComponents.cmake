@@ -57,6 +57,15 @@ function(gps_component target)
     _gps_library(${target} ${qt} DEPS ${ARG_DEPS} PRIVATE_DEPS ${parts})
 endfunction()
 
+# gps_language(<target> [QT] DEPS <target>... [PARTS <folder>...])
+#   Words, not a part: types, pure functions, protocols and tools that know no part and keep no application state (the
+#   pipeline graph, a notice, the helper-program call). Built like gps_component; scripts/check_architecture.py sees it
+#   inside its owner only and keeps it at the lowest owner of its users. QT: written with Qt Core/Gui;
+#   PkgConfig::GST in DEPS: with GStreamer; otherwise pure C++17.
+function(gps_language target)
+    gps_component(${target} ${ARGN})
+endfunction()
+
 # gps_family(<target> [QT] DEPS <target>... MEMBERS <folder>...)
 #   A family node: the code in the current folder is the base the members share (target <target>_base); each member is
 #   a subfolder (target <target>_<folder>) that links <target>_base and nothing of its siblings. <target> links the base

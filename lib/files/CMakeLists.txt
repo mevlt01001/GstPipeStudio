@@ -1,1 +1,1 @@
-gps_component(gps_lib_files)
+gps_language(gps_lib_files)

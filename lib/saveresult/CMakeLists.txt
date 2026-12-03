@@ -1,1 +1,1 @@
-gps_component(gps_lib_saveresult DEPS Qt6::Core)
+gps_language(gps_lib_saveresult DEPS Qt6::Core)
