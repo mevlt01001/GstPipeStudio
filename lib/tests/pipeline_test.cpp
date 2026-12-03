@@ -3,7 +3,6 @@
 #include "conf.h"
 #include "nodes.h"
 #include "templates.h"
-#include "actions.h"
 #include "check.h"
 #include <limits>
 using namespace gps;
