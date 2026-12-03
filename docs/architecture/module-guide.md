@@ -118,8 +118,9 @@ Duplicated code across files was measured (6 equal lines): only J was found, so 
 
 Each step builds and passes the tests on its own; moves and code changes never share a commit.
 
-1. **Tools**: `check_architecture.py` reports sibling uses and parts used from outside, as a list that only shrinks
-   (like the cycle list), so no new violation can enter while the rest is done.
+1. ~~**Tools**~~ done: `check_architecture.py` refuses a new sibling use; the 103 found on 2026-12-03 are listed in
+   `scripts/architecture_siblings.txt`, which only shrinks (like the cycle list). A part used from outside its owner
+   does not compile once it sits under `PARTS`.
 2. **Moves (M)**, one level per commit, bottom up: `pipeline`, `engine`, `app`, `gui`. The plain folders go away;
    targets keep their names where CMake allows, so users' `DEPS` change as little as possible.
 3. **Families (F)**, one per commit: `actions`, `savetarget`, `components`, `tools`, `pages`, `explorersource`,

@@ -347,6 +347,41 @@ def check_member_homes(errors: list[str]) -> None:
                 errors.append(f"{p.relative_to(ROOT)}: defines members of {m.group(1)}, which is {next(iter(owners))}'s")
 
 
+# Siblings never use each other (component-tree skill, R3): two leaves in one folder that is not a level's root (the
+# parts of one owner, the members of one family, the leaves of a plain folder) include nothing of each other. The
+# foundation right under a level's root is ordered by the cycle check alone. The uses still to remove are listed in
+# SIBLING_BASELINE, which only shrinks (docs/architecture/module-guide.md).
+SIBLING_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
+LEVEL_ROOTS = ("core", "pipeline", "engine", "app", "gui")
+
+
+def current_sibling_uses() -> list[str]:
+    graph, module = component_graph()
+    lines = set()
+    for c, deps in graph.items():
+        folder = module[c]
+        parent = folder.rsplit("/", 1)[0] if "/" in folder else ""
+        if folder.split("/")[0] not in LEVEL_ROOTS or parent in LEVEL_ROOTS or not parent:
+            continue
+        for d in deps:
+            other = module[d]
+            if other != folder and other.rsplit("/", 1)[0] == parent:
+                lines.add(f"{folder} -> {other}")
+    return sorted(lines)
+
+
+def check_sibling_uses(errors: list[str]) -> int:
+    known = set()
+    if SIBLING_BASELINE.exists():
+        known = {l.strip() for l in SIBLING_BASELINE.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    now = set(current_sibling_uses())
+    for line in sorted(now - known):
+        errors.append(f"new sibling use (let the owner wire them, or move what both need down; do not list it): {line}")
+    for line in sorted(known - now):
+        errors.append(f"sibling use is gone, strike it from {SIBLING_BASELINE.name}: {line}")
+    return len(now)
+
+
 def check_cycles(errors: list[str]) -> int:
     known = set()
     if CYCLE_BASELINE.exists():
@@ -361,15 +396,18 @@ def check_cycles(errors: list[str]) -> int:
 
 def main() -> int:
     errors: list[str] = []
-    if "--write-cycle-baseline" in sys.argv:
+    if "--write-cycle-baseline" in sys.argv or "--write-baselines" in sys.argv:
         CYCLE_BASELINE.write_text("# Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.\n"
                                   + "\n".join(current_cycles()) + "\n")
-        print(f"wrote {CYCLE_BASELINE}")
+        SIBLING_BASELINE.write_text("# Sibling uses still to remove (scripts/check_architecture.py, docs/architecture/module-guide.md)."
+                                    " Only ever shrinks.\n" + "\n".join(current_sibling_uses()) + "\n")
+        print(f"wrote {CYCLE_BASELINE} and {SIBLING_BASELINE}")
         return 0
-    known_cycles = 0
+    known_cycles = sibling_uses = 0
     if all((ROOT / level).is_dir() for level in SRC_ALLOWLIST):
         files_checked, contracts_checked = check_src_layout(errors)
         known_cycles = check_cycles(errors)
+        sibling_uses = check_sibling_uses(errors)
         check_member_homes(errors)
         mode = "lakos-tree"
     else:
@@ -382,7 +420,7 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"governance.architecture OK (mode={mode}, files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles})")
+    print(f"governance.architecture OK (mode={mode}, files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles}, sibling uses left={sibling_uses})")
     return 0
 
 

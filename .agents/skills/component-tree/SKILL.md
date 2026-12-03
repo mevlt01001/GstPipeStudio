@@ -74,7 +74,8 @@ Build with `-j4` (an unbounded `-j` runs out of memory). The full suite before f
 The rules above are the target. The repository is moving there node by node:
 - Most nodes are still plain folders (`gps_node`, no code). They are **waiting to become an owner or a family**; do not
   convert one unless the task is about it. A **new** node is always an owner or a family.
-- Some leaves of a plain folder still use an earlier sibling (legacy, listed by the [module guide](../../../docs/architecture/module-guide.md)). Do not add a new
+- Some leaves of a plain folder still use an earlier sibling (legacy, listed in `scripts/architecture_siblings.txt`, which only shrinks: a new one fails `check_architecture.py`;
+  where each goes is the [module guide](../../../docs/architecture/module-guide.md)). Do not add a new
   sibling use; do not copy the pattern.
 - `gps_component(... PARTS ...)` and `gps_family(...)` enforce the rules physically: a part's or member's header is
   not on anyone else's include path, so a wrong include does not compile.
