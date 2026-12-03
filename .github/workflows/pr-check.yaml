@@ -9,8 +9,17 @@ on:
   pull_request:
     paths:
       - CMakeLists.txt
-      - src/**
-      - apps/**
+      - '*.cpp'
+      - '*.h'
+      - base/**
+      - studio/**
+      - gui/**
+      - cli/**
+      - mcp/**
+      - gstplugin/**
+      - assets/**
+      - packaging/**
+      - cmake/**
       - sdk/**
       - external/**
       - scripts/**

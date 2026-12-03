@@ -2,10 +2,10 @@
 *                       @mevlt01001
 /AGENTS.md              @mevlt01001
 /.agents/               @mevlt01001
-/core/                  @mevlt01001
-/pipeline/              @mevlt01001
-/engine/                @mevlt01001
-/app/                   @mevlt01001
+/base/                  @mevlt01001
+/studio/                @mevlt01001
 /gui/                   @mevlt01001
+/cli/                   @mevlt01001
+/mcp/                   @mevlt01001
+/gstplugin/             @mevlt01001
 /sdk/                   @mevlt01001
-/apps/                  @mevlt01001

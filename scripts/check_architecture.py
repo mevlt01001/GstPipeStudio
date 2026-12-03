@@ -10,7 +10,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if not (ROOT / "AGENTS.md").exists():
     ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-APPS_ALLOWLIST = {"studio", "cli", "mcp", "gst_plugin"}
 
 RAW_STR_RE = re.compile(r'R"([A-Za-z0-9_]*)\(.*?\)\1"', re.DOTALL)
 BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -140,9 +139,9 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("base", "studio", "gui", "cli", "mcp", "gstplugin", "sdk", "apps")
+COMPONENT_ROOTS = ("base", "studio", "gui", "cli", "mcp", "gstplugin", "sdk")
 # Entry points: their sources have no header of their own.
-ENTRY_FOLDERS = ("apps", "cli", "mcp", "gstplugin")
+ENTRY_FOLDERS = ("cli", "mcp", "gstplugin")
 
 
 def tree_files() -> list[pathlib.Path]:
@@ -281,7 +280,7 @@ def check_member_homes(errors: list[str]) -> None:
             for m in CLASS_RE.finditer(strip_comments_and_strings(p.read_text(encoding="utf-8", errors="replace"))):
                 declared.setdefault(m.group(1), set()).add(component(p))
     # A component is a header with its source: a source with no header of its name defines what another header
-    # declares (engine/session.cpp once defined update() and run() of builder.h). apps/ holds entry points.
+    # declares (engine/session.cpp once defined update() and run() of builder.h). The programs' entry points have none.
     headers = {component(p) for p in files if p.suffix in (".h", ".hpp")}
     for p in files:
         entry = len(p.relative_to(ROOT).parts) == 1 or p.relative_to(ROOT).parts[0] in ENTRY_FOLDERS
@@ -302,7 +301,7 @@ def check_member_homes(errors: list[str]) -> None:
 # a level uses the levels below it, and inside a level only two leaves of one folder may not use each other. The uses
 # still to remove are listed in TREE_BASELINE, which only shrinks (docs/architecture/module-guide.md).
 TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LEGACY_LEVELS = ["apps"]
+LEGACY_LEVELS: list[str] = []
 
 
 def inside(folder: str, node: str) -> bool:
@@ -382,10 +381,6 @@ def main() -> int:
                                  " docs/architecture/module-guide.md). Only ever shrinks.\n" + "\n".join(current_tree_breaks()) + "\n")
         print(f"wrote {CYCLE_BASELINE} and {TREE_BASELINE}")
         return 0
-    if (ROOT / "apps").exists():
-        for child in sorted((ROOT / "apps").iterdir()):
-            if child.is_dir() and child.name not in APPS_ALLOWLIST:
-                errors.append(f"apps/{child.name}: unauthorized app directory (allowlist: {sorted(APPS_ALLOWLIST)})")
     files_checked, contracts_checked = check_purity(errors)
     known_cycles = check_cycles(errors)
     tree_breaks = check_tree_rule(errors)

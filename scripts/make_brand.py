@@ -4,7 +4,7 @@
 The mark: three arcs (three linked elements) draw the G, the crossbar is a link plugging into a live pad, and the tile
 around them is the package that ships. The intro plays that story once: Design, Observe, Ship, then the wordmark.
 
-Usage: python3 scripts/make_brand.py        (needs Pillow; writes into apps/studio)
+Usage: python3 scripts/make_brand.py        (needs Pillow; writes into assets/ and packaging/)
 """
 import math
 from pathlib import Path
@@ -12,8 +12,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-LOGO = ROOT / "apps/studio/assets/logo"
-ICONS = ROOT / "apps/studio/packaging/icons/hicolor"
+LOGO = ROOT / "assets/logo"
+ICONS = ROOT / "packaging/icons/hicolor"
 
 # Dark theme tokens (the design system's tokens.json).
 CANVAS, SURFACE, LINE, LINE_STRONG = "#111413", "#171b1a", "#2a302e", "#66706b"
