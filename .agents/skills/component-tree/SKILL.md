@@ -11,6 +11,7 @@ Read this whole file before touching structure; the references hold the details.
 - [rules.md](references/rules.md): the rules, why each exists, and how a violation is fixed.
 - [shapes.md](references/shapes.md): the three node shapes, how to recognise a family, which C++ tool to use when.
 - [recipes.md](references/recipes.md): add, change, remove and move, step by step, with the CMake lines.
+- Where every part is going (shape, home, evidence, work): [module-guide.md](../../../docs/architecture/module-guide.md).
 - The current tree with every leaf's job: [components.md](../../../docs/architecture/components.md) section 3
   (`python3 scripts/component_tree.py` prints it).
 
@@ -73,7 +74,7 @@ Build with `-j4` (an unbounded `-j` runs out of memory). The full suite before f
 The rules above are the target. The repository is moving there node by node:
 - Most nodes are still plain folders (`gps_node`, no code). They are **waiting to become an owner or a family**; do not
   convert one unless the task is about it. A **new** node is always an owner or a family.
-- Some leaves of a plain folder still use an earlier sibling (legacy, listed by the migration map). Do not add a new
+- Some leaves of a plain folder still use an earlier sibling (legacy, listed by the [module guide](../../../docs/architecture/module-guide.md)). Do not add a new
   sibling use; do not copy the pattern.
 - `gps_component(... PARTS ...)` and `gps_family(...)` enforce the rules physically: a part's or member's header is
   not on anyone else's include path, so a wrong include does not compile.

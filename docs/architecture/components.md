@@ -12,7 +12,8 @@ The rules, the node shapes and the recipes for adding, changing, moving and remo
 the same text. In short: a leaf is one job; a node has code and is an owner (private parts) or a family (a base and its
 members); siblings never use each other, their owner wires them; dependencies only go down. The tree in section 3 is
 the tree today; most of its nodes are still plain folders waiting to become owners or families, and some of their
-leaves still use an earlier sibling (migration, section 5).
+leaves still use an earlier sibling (migration, section 5). Where each part is going, and why, is the
+[module guide](module-guide.md).
 
 ## 2. What was found, and how it was solved
 
@@ -280,4 +281,5 @@ a node of its own: `element` with its `port` is one component (C2), next to
 8. **The test tree**: a test per leaf and per node, in the tree's order (CTest fixtures: a node's test runs after its
    children's and only when they pass), a few edge scenarios on top.
 9. **Owners and families**: turn each plain folder into an owner or a family (or dissolve it into its owners and the
-   foundation), so that no leaf uses a sibling any more; then `check_architecture.py` refuses a sibling use.
+   foundation), so that no leaf uses a sibling any more; then `check_architecture.py` refuses a sibling use. The
+   home of every part and the order of this work: [module-guide.md](module-guide.md).
