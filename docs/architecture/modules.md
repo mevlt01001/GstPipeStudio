@@ -1,55 +1,65 @@
-# Modules of modules
+# Modular Structure (Parnas' Two Structures)
 
-GstPipeStudio is one tree of modules. The repository root, `PipelineStudioGUI`, is a module too: the product.
+Sources: Parnas (1972) *On the Criteria To Be Used in Decomposing Systems into Modules*; Parnas (1979) *Designing
+Software for Ease of Extension and Contraction*; Parnas, Clements, Weiss (1985) *The Modular Structure of Complex Systems*.
 
-## The rule
+## The eight rules
 
-A module is a folder with one CMake target. It has a **face** (the headers in its folder) and an **inside** (its own
-sources and its child folders).
+1. **Module = folder + target + one job.** Every node of the tree is a module: one folder, one CMake target, and one
+   job stated in one sentence on its header's first line (`// name.h – <job>.`). A job sentence that needs "and" is two
+   modules.
+2. **Module structure ("what is part of what") is a tree.** Folders follow this tree only. A module's folder is chosen
+   by what it belongs to, never by who uses it.
+3. **Uses structure ("who needs whom") is an acyclic DAG, not a tree.** One module may have several users (for example,
+   `ElementView` is used by the canvas and the document; `Graph` by dozens). The uses graph has no cycles; a module only
+   uses modules below it (`level 0` = uses nothing; a module's `level = 1 + max(level of each module it uses)`); it never
+   uses a module above it or any of its own folder ancestors. The uses structure is declared in CMake (`DEPS`), checked
+   by `scripts/check_architecture.py`, and drawn with `scripts/check_architecture.py --levels`, not by folders.
+4. **No "private part" special case.** A module used by one module today may gain more users later; the build allows it
+   (`PARTS` are linked publicly so a second user can also link them without restructuring).
+5. **Owner wiring and OOP at three places.** Siblings that must cooperate at runtime are wired by their owner (interface,
+   callback, or signal). OOP rules apply at three places:
+   - *Between modules:* ADP (no cycles), SDP (depend in the direction of stability), CCP (what changes together lives
+     together).
+   - *At a module's face:* information hiding, DIP, ISP, and LSP for polymorphic types.
+   - *Inside a module:* SRP, encapsulation, and Law of Demeter.
+6. **Types.** A polymorphic type (a base with variants) is its own types module; variants derive from it in their own
+   modules. A non-polymorphic type lives in the module it is part of.
+7. **Qt dependency rule.** Modules used by the Qt-free engine programs (`gps-inspect`, `gps-update`, `gps-run`,
+   `gps-monitor`, `gps-import`, and the `gstgpsconf` GStreamer plugin) never link or include Qt. Today these are
+   `pipeline/` and `gstreamer/`, plus standalone `sdk/`.
+8. **Stateless shared modules.** Shared modules keep no application state (settings, user folders, environment
+   variables); the process owner reads them and passes them down.
 
-1. A module uses **its own code**, the **faces of its direct children** and **libraries**. Nothing else: never a
-   sibling, a grandchild, its owner or anything above it.
-2. A module makes its children, owns them and does its job with them. When two children must work together, their
-   owner puts them together: it takes what one gives and hands it to the other. A child never needs a sibling; if it
-   seems to, the work is the owner's, the two are one module, or one is the other's child.
-3. A **library** knows nothing of the tree: it is a tool every module may use, like `std`, Qt or GStreamer. Our own
-   libraries are the product's language and the generic tools (`base/`, to become `lib/`) and the two SDKs (`sdk/`). A
-   library uses only libraries. Nothing that holds the program's state or does one of its jobs is a library.
+`scripts/check_architecture.py` checks these rules. Remaining legacy violations are listed in
+`scripts/architecture_violations.txt`; that list only shrinks.
 
-`scripts/check_architecture.py` checks the rule on every build. The uses that still break it are listed in
-`scripts/architecture_siblings.txt`; the list only shrinks.
+## The root and its gates
 
-## The root
+The repository root (`PipelineStudioGUI`) owns the top-level modules and its **gates** — one entry source per program:
 
-The root's own code is its **gates**, one source per program, and the code that puts its children together:
+| Gate | Program | Uses |
+|---|---|---|
+| `main.cpp`, `gstpipestudio.cpp` | `gstpipestudio` (desktop window) | `gui/`, `studio/`, `vocabulary/`, `pipeline/` |
+| `gps-inspect`, `gps-update`, `gps-run`, `gps-import`, `gps-monitor` | Qt-free engine programs | `gstreamer/`, `pipeline/` |
+| `gstgpsconf.cpp` | `gstgpsconf` GStreamer plugin | `gstreamer/`, `pipeline/` |
+| `gps-mcp.cpp` | `gps-mcp` MCP server | `studio/`, `vocabulary/`, `pipeline/` |
 
-| Gate | Program |
+## Top-level folders
+
+| Folder | Role |
 |---|---|
-| `main.cpp` | GstPipeStudio, the window |
-| `gps-inspect`, `gps-update`, `gps-run`, `gps-import`, `gps-monitor` | the engine programs |
-| `gps-mcp` | the agents' server |
-| `gstgpsconf` | the GStreamer plugin |
+| `pipeline/` | Pure C++17 authored pipeline model, `.conf` codec, templates, runtime diagnostics, wire JSON (Qt-free, GStreamer-free). |
+| `vocabulary/` | Shared Qt Core/Gui types and helpers (`notice`, `buildinfo`, `contract`, `supportreport`, `apppaths`, `settings`, `canvas/`, `files/`, `components/`). |
+| `gstreamer/` | Qt-free GStreamer inspection, launch import, bin builder, live telemetry, and execution session. |
+| `studio/` | Headless application logic: documents, catalog, templates, plugins, export compiler, MCP server/tools, backups, environment. |
+| `gui/` | Qt6 Widgets presentation: main window, document tabs, canvas, drawer, panes, Explorer, dialogs, chrome, theme. |
+| `sdk/` | Standalone `sdk/element` and `sdk/runtime` (zero Qt, zero headers from product modules). |
 
-Every program is made of the root's children only. The window reaches GStreamer through the engine programs, so
-everything the window does can be done from outside as well.
+## CMake representation
 
-## The children of the root
-
-| Module | Job |
-|---|---|
-| `gstreamer/` | GStreamer in this process: what the registry knows, a launch text read in, a pipeline built, checked and run |
-| `catalog/` | what this machine's GStreamer offers, asked once through the engine programs |
-| `workspace/` | what lives on disk: settings, projects, history, backups, template and plugin folders |
-| `document/` | one pipeline being edited: edits, checks, runs, the views of it |
-| `plugins/` | custom elements: their spec, scaffold, toolchain and library |
-| `export/` | a pipeline compiled into a module |
-| `agents/` | the MCP server: tools, audit, clients |
-| `window/` | the window: the shell, the document's view, the Explorer, the dialogs |
-
-Each child is split the same way, down to leaves that use only libraries. The split of a module is written in its
-own `AGENTS.md` when the module is reached.
-
-## Order of work
-
-From the leaves up, one module at a time; every step builds and passes the tests, and pure moves are committed apart
-from code changes. A module is done when no line of the list names it.
+- `gps_component(<target> [QT] DEPS <target>... [PARTS <folder>...])` — builds a module in its folder. `DEPS` and `PARTS`
+  are linked publicly (`PUBLIC` / `INTERFACE`) so any module can link a lower-level module.
+- `gps_family(<target> [QT] DEPS <target>... MEMBERS <folder>...)` — builds a polymorphic base (`<target>_base`) and its
+  variant member modules (`<target>_<member>`).
+- `gps_node(<target> <child>...)` — groups child targets into an umbrella `INTERFACE` target.

@@ -1,47 +1,36 @@
-# Node shapes and families
+# Module Shapes and Types
 
-## The three shapes
+## Module shapes in CMake
 
-| Shape | The node's own code | Its children | CMake | Examples here |
-|---|---|---|---|---|
-| **Owner** (Facade / Composite) | the class that puts the parts together; the only thing others include | private **parts**, used only by it | `gps_component(<t> DEPS ... PARTS a b)` | `Document`, `Controller`, `MainWindow`, the module compiler |
-| **Family** | the **base** (abstract class or interface) every member derives from or implements | **members**, variants of one thing | `gps_family(<t> DEPS ... MEMBERS a b)` | `SaveTarget`, `IMcpTool` tools, `ComponentProvider`, drawer pages |
-| **Level** | its `contracts/` (Protocol Classes) | nodes and the **foundation** (parts shared by several owners) | `gps_node(<t> ...)` | `core` … `gui` |
+| Shape | What it is | CMake | Notes |
+|---|---|---|---|
+| **Leaf module** | One folder with its header/source and `tests/` | `gps_component(<t> [QT] DEPS ...)` | One job (`// name.h – <job>.`). |
+| **Composite / Owner module** | A module with child submodules in subfolders | `gps_component(<t> [QT] DEPS ... PARTS a b)` | `PARTS` are linked publicly (`PUBLIC`/`INTERFACE`), so a second user can also link them later. |
+| **Polymorphic types + variants** | A base/interface module and its derived variant modules | `gps_family(<t> [QT] DEPS ... MEMBERS a b)` (or standalone base + variant `gps_component`s) | Base (`<t>_base`) never uses a member; members derive from the base. |
+| **Grouping node** | Folder aggregating child targets | `gps_node(<t> <child>...)` | No code of its own; convenience target only. |
 
-The owner never uses its owner; the base never uses a member; a member never uses another member.
+## Polymorphic vs non-polymorphic types (Rule 6)
 
-## Finding a family (it is found, not invented)
-
-Parts form a family when they hide one common secret (Parnas). The secret shows as at least one of:
-1. **One contract:** a user treats them as one type (`for (DrawerPage* p : pages)`, a registry of `IMcpTool`).
-2. **Shared code:** the same steps are written in each; the base holds them once (Template Method).
-3. **One owner:** they are all parts of one whole – then they are the owner's parts, not a family.
-
-Being "the same kind of thing" (all widgets, all helpers, all "controls") is **not** evidence; Constantine calls it
-logical cohesion, the weak kind. Example from this repo: `propertyeditor` and `capsfieldeditor` both edit one value and
-go back to its default, and three pages use both → family `ValueEditor`. `spinner` is used only by
-`validationindicator` → it is that owner's part, not a "control".
-
-A family whose base was never written leaves no inheritance edge, so look for its traces too: a `switch` or `if`
-chain on one kind in several functions, the same lines in two files, one change that must touch several files, class
-names that end alike. Each trace is only a candidate; hold it to the evidence above, and write the outcome (family,
-value type, one owner, or rejected with its reason) in [module-guide.md](../../../../docs/architecture/module-guide.md)
-section 7.
-
-If the evidence is missing, do not write an empty base class; put each part with its real owner or in the foundation.
+- **Polymorphic type (base with variants):** lives in its own types module; each variant derives from it in its own
+  module (for example, `SaveTarget`, `ComponentProvider`, `IMcpTool`, `IAction`, `DrawerPage`, `ExplorerSource`).
+- **Non-polymorphic type:** lives in the module it is part of — not extracted into a separate "types" or "vocabulary"
+  grab-bag unless it is genuinely its own domain module.
+- **Finding a family (evidence, not guesswork):** variants share one contract used polymorphically, or share a workflow
+  via Template Method. Grouping unrelated classes just because they are "all dialogs" or "all widgets" is logical
+  cohesion, not a family.
 
 ## Which C++ tool, when
 
 | Situation | Use | Why |
 |---|---|---|
 | Variants chosen at run time, list open (new ones will come) | interface / abstract base | adding a variant changes no existing code (OCP) |
-| Variants form a closed, known set | `std::variant` + `std::visit` | no virtual calls or heap; the compiler lists every place a new variant must be handled |
-| A lower part must ask its owner one or two things | `std::function` callback | lighter than an interface class |
-| A part only announces that something happened | Qt signal | it never knows who listens |
+| Variants form a closed, known set | `std::variant` + `std::visit` | no virtual calls or heap; compiler checks all cases |
+| A lower module must ask its owner one or two things | `std::function` callback | lighter than an interface class |
+| A module only announces that something happened | Qt signal | it never knows who listens |
 | Type known at compile time, speed matters | template / CRTP | static polymorphism |
-| Variants share one workflow, differ in steps | abstract base with the workflow (Template Method) | the workflow lives once (DRY) |
+| Variants share one workflow, differ in steps | abstract base with Template Method | the workflow lives once |
 | Only data | `struct` value type | no hierarchy needed |
 
-An interface is worth writing only when a second implementation exists or a test fakes it, or when it inverts a
-dependency (R5). Interfaces in `contracts/` also follow [oop-architecture.md](../../../rules/oop-architecture.md):
-no data members, virtual destructor, at most 8 pure virtual functions, name starts with `I`.
+An interface is worth writing only when a second implementation exists, a test fakes it, or it inverts a dependency.
+Protocol Classes (`I...`) follow [oop-architecture.md](../../../rules/oop-architecture.md): zero non-static data members,
+`virtual ~IName() = default;`, and at most 8 pure virtual functions.

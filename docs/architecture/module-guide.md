@@ -1,33 +1,23 @@
-# Module guide: the tree every part is moving to
+# Module guide: historical placement analysis
 
-Status: **plan**, measured on 2026-12-03 (162 leaves, 32 plain folders; section 7 is the second scan). Nothing
-here is moved yet; the tree today is [components.md](components.md) section 3. The rules are the
-[component-tree skill](../../.agents/skills/component-tree/SKILL.md); this guide applies them to every part, in the
-form of Parnas's *module guide*: for each node its shape, its own code, its parts or members, the evidence, and the
-work it needs.
+Status: **historical reference** (measured on 2026-12-03). For the active modularity rules (Parnas' two structures:
+"what is part of what" folder tree + acyclic `DEPS` uses DAG, `PARTS` linkable by multiple users, polymorphic types in
+their own modules, stateless shared modules), see [modules.md](modules.md) and the
+[component-tree skill](../../.agents/skills/component-tree/SKILL.md).
 
-## 1. How the homes were found
+## 1. How the earlier scan grouped modules
 
-From the `#include`s of every leaf (who uses whom), the `apps/` that use a leaf directly, and the class hierarchy:
+The earlier scan examined `#include`s, root programs, and class hierarchies to identify candidate owners, families, and
+shared types. Under the active rule:
 
-| What the data says | Home | Rule |
-|---|---|---|
-| used by exactly one class of its level, and not in that class's header | a **private part** of that class's owner node | R4 |
-| used by one class, but its type is in that class's header (`graph.h` includes `pads.h`) | **public part**: the owner either stops showing it (forward declaration, member by pointer) or it is foundation | R4 |
-| variants used through one type (a base or interface with two or more implementations, or one and a test fake) | a **member** of that family | R2 |
-| used by several unrelated classes, or by a program of `apps/` | the **foundation** of its level | R3 |
-| used by nothing in its level, only from above | an **owner at the top** of its level | R5 |
+- A module's folder is chosen strictly by **"what is part of what"**, never by who uses it.
+- A module used by one module today may gain more users later (`PARTS` stay linkable publicly).
+- A polymorphic type (base with variants) is its own types module; a non-polymorphic type lives in the module it is part
+  of.
+- Shared modules keep no application state; the process owner reads settings, user folders, and environment variables and
+  passes them down.
 
-The foundation of a level sits right under the level folder (`app/notice/`, `gui/theme/`); the plain folders that
-only grouped leaves by kind (`text`, `model`, `controls`, `frames`, `panes`, …) dissolve (R2).
-
-Kinds of work, each a commit of its own: **M** move only (`git mv` + CMake); **W** the owner wires two parts that used
-each other (interface, callback or signal passed in), or stops handing a part out; **F** a family gets its base and its
-members a leaf each; **O** a rule written in several places gets one owner and the copies call it (R6); **R** an
-abstraction to review (one implementation, no test fake).
-
-The usage data finds the families that exist. A family whose base was never written leaves no inheritance edge, so
-section 7 adds the second scan: by the product's own words, by class names and by code smells.
+Section 7 below is preserved as an evidence log for candidate polymorphic families and shared-rule owners.
 
 ## 2. core
 
@@ -114,20 +104,8 @@ candidate was then held to the evidence rule; a rejected one is kept here so tha
 
 Duplicated code across files was measured (6 equal lines): only J was found, so the earlier one-owner work holds.
 
-## 8. Order of work
+## 8. Notes
 
-Each step builds and passes the tests on its own; moves and code changes never share a commit.
-
-1. ~~**Tools**~~ done: `check_architecture.py` refuses a new sibling use; the 103 found on 2026-12-03 are listed in
-   `scripts/architecture_siblings.txt`, which only shrinks (like the cycle list). A part used from outside its owner
-   does not compile once it sits under `PARTS`.
-2. **Moves (M)**, one level per commit, bottom up: ~~`pipeline`~~ (done), `engine`, `app`, `gui`. The plain folders go away;
-   targets keep their names where CMake allows, so users' `DEPS` change as little as possible.
-3. **Families (F)**, one per commit: `actions`, `savetarget`, `components`, `tools`, `pages`, `explorersource`,
-   then the new ones: `editors`, `subjects` (A), `mcpclients` (B), `boxes` (K).
-4. **One owner (O)**, one rule per commit: H, E, J, G, L, C, F, I (section 7).
-5. **Wiring (W)**, one owner per commit: `Controller`, `Document`, `AppServices`, `PluginLibrary`, `Explorer`.
-6. **Reviews (R)**: keep an interface only with a second implementation, a test fake, or an inverted dependency;
-   otherwise the class is used directly.
-7. The list of 1. is empty: `check_architecture.py` refuses any sibling use. Then the test tree (components.md
-   section 5, step 8).
+- Active mechanical enforcement lives in `scripts/check_architecture.py` with `scripts/architecture_violations.txt`.
+- Pure `git mv` moves and code changes are always committed separately.
+- Keep an interface/base only when a second implementation exists, a test fakes it, or it inverts a dependency.

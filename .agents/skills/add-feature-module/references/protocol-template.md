@@ -1,12 +1,12 @@
-# Lakos Protocol Class & Submodule Reference
+# Protocol Class & Module Reference
 
 ```cpp
-// <level>/contracts/imy_capability.h
+// imycapability.h – narrow capability interface for <domain>.
 #pragma once
 
 #include <string_view>
 
-namespace gps::<layer> {
+namespace gps::<domain> {
 
 class IMyCapability {
 public:
@@ -15,11 +15,11 @@ public:
     virtual bool execute(/* typed input */) = 0;
 };
 
-}  // namespace gps::<layer>
+}  // namespace gps::<domain>
 ```
 
 Checklist:
-- Header lives in `<level>/contracts/` and belongs to an `INTERFACE` CMake target.
+- Polymorphic base lives in its own types module; concrete variants derive from it in their own modules.
 - Zero non-static data members.
-- Zero `<gst/...>` or `QtWidgets` includes.
+- Zero `<gst/...>` or `QtWidgets` includes in headless interfaces.
 - At most 8 pure virtual (`= 0`) methods.

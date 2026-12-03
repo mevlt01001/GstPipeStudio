@@ -1,60 +1,45 @@
-# Component tree rules
+# Modularity Rules (Parnas' Two Structures)
 
-Sources: Parnas, *On the Criteria To Be Used in Decomposing Systems into Modules* (1972) and *Designing Software for
-Ease of Extension and Contraction* (1979); Parnas, Clements, Weiss, *The Modular Structure of Complex Systems* (1985,
-the "module guide"); Clements et al., *Documenting Software Architectures: Views and Beyond* (decomposition, uses and
-layered views); Lakos, *Large-Scale C++* Vol. I and Bloomberg BDE (components, packages, declared dependencies);
-Constantine and Yourdon, *Structured Design* (cohesion).
+Sources: Parnas, *On the Criteria To Be Used in Decomposing Systems into Modules* (1972); Parnas, *Designing Software for
+Ease of Extension and Contraction* (1979); Parnas, Clements, Weiss, *The Modular Structure of Complex Systems* (1985);
+Clements et al., *Documenting Software Architectures: Views and Beyond*; Martin, *Clean Architecture* (ADP, SDP, CCP).
 
-Three relations are kept apart (Views and Beyond):
-- **is part of** – the tree: leaf, owner, family, level (`PARTS`, `MEMBERS`, folders);
-- **uses** – the CMake `DEPS` and the `#include`s;
-- **may use** – the rules below.
+## R1. Every node is a module with one job
+One folder, one CMake target (`gps_component` or `gps_family`), and one job stated in one sentence on its header's first
+line (`// name.h – <job>.`). A class's members are defined in its own module (`check_architecture.py` enforces this).
+- *Why:* each module hides one design decision ("secret") so it changes for one reason.
+- *Fix:* a module whose job sentence needs "and" is split; two files that cannot work apart belong in one module.
 
-## R1. A leaf is one job
+## R2. Module structure = "what is part of what" (a tree)
+Folders follow the "part of" tree only. Choose a module's folder by what it belongs to, never by who uses it.
 
-One `name.h` + `name.cpp`, one class (with all its members) or one set of free functions, one CMake target, one
-sentence. A class's members are defined in its own component (`check_architecture.py` refuses otherwise).
-- *Why:* a job is what changes for one reason (Parnas: each module hides one decision, its "secret").
-- *Fix:* a leaf whose sentence needs "and" is split; two leaves that cannot be used one without the other are merged.
+## R3. Uses structure = "who needs whom" (an acyclic DAG)
+One module may have several users (`ElementView`, `Graph`, `Notice`). Declare uses in CMake `DEPS`.
+- The uses graph has **no cycles** (`check_architecture.py` forbids cycles at component, module, and folder-node depth).
+- A module uses only modules below it (`level 0` = uses nothing; `level = 1 + max(level of used modules)`), never a module
+  above it and **never one of its own folder ancestors**.
+- View computed levels with `python3 scripts/check_architecture.py --levels`.
 
-## R2. Every node has code and a shape
+## R4. No "private part" special case
+A module used by one module today may gain more users later. `PARTS` are linked publicly so a second user can also link
+them in `DEPS` without moving files or breaking the build.
 
-An **owner** puts its private parts together; a **family** is the base its members share; a **level** holds the
-contracts, the nodes and the foundation. A folder for which no meaningful class can be written is not a node: its
-contents belong to their real owners, family or the foundation. See [shapes.md](shapes.md).
-- *Why:* a node is the one class the outside talks to; it is the "wrapper" a developer needs to know, not its parts.
+## R5. Owner wiring and OOP at three places
+Siblings that must cooperate at runtime are wired by their owner (interface, callback, or Qt signal):
+- **Between modules:** ADP (acyclic dependencies), SDP (depend toward stability), CCP (what changes together lives together).
+- **At a module's face:** information hiding, DIP (depend on abstractions), ISP (narrow Protocol Classes `<= 8` pure virtuals),
+  LSP (substitutable variants).
+- **Inside a module:** SRP, encapsulation, Law of Demeter.
 
-## R3. Siblings never use each other
+## R6. Polymorphic vs non-polymorphic types
+A polymorphic type (a base with variants) is its own types module; variants derive from it in their own modules. A
+non-polymorphic type lives in the module it is part of.
 
-Two parts of one owner, two members of one family, two nodes of one level: none includes or links the other.
-- *Why:* siblings can then be added, changed, tested and removed alone (Parnas 1979: extension and contraction).
-- *Fix:* the owner wires them (interface, callback or signal passed in), or what both need moves down to the
-  foundation, or one is really a part of the other.
+## R7. Qt dependency rule
+Modules used by the Qt-free engine programs (`gps-inspect`, `gps-update`, `gps-run`, `gps-monitor`, `gps-import`, and the
+`gstgpsconf` plugin) never link or include Qt. Today these are `pipeline/` and `gstreamer/`, plus standalone `sdk/`.
+Modules outside `gstreamer/` and `sdk/` never include `<gst/...>`.
 
-## R4. A part is private to its owner
-
-Only the owner includes a part's header. `PARTS` links the part `PRIVATE`, so nobody else can even find the header.
-- *Why:* the owner can then replace or remove a part without touching anyone else.
-- *Fix:* if a second class needs the part, the part is shared: it moves down to the foundation (or to the lowest
-  level both reach), and both use it from there.
-
-## R5. Dependencies go down only
-
-A part may use: its own parts, its family's base (members only), its level's foundation and contracts, and anything of a
-lower level. Never its owner, a sibling, or a higher level. No cycle anywhere (`check_architecture.py`, cycle list
-`scripts/architecture_cycles.txt` only shrinks).
-- *Why:* every change is then tested by itself and what is above it (`scripts/affected_tests.py`), nothing below.
-- *Fix:* when a lower part must call up, it defines a narrow interface (or takes a callback, or emits a signal) and the
-  upper one implements or connects it (dependency inversion; `canvashost.h`, `ChainCanvas`, `Workspace` do this).
-
-## R6. One rule, one owner, no exceptions
-
-When a rule needs a special case, the rule measures the wrong thing; rewrite the owner so the case falls out of it
-(example: "unsaved" = what Save would write differs from what was saved, with no empty-canvas exception).
-
-## R7. Each level's limits (AGENTS.md section 1)
-
-`core`, `pipeline`, `engine/contracts`: no Qt, no GStreamer. `engine`: no Qt. `app`: no QtWidgets, no `<gst/...>`.
-`gui`: no `<gst/...>`. `apps/*`: composition roots only. `contracts/` headers follow
-[oop-architecture.md](../../../rules/oop-architecture.md).
+## R8. Stateless shared modules
+Shared modules (used by more than one module) keep no application state (`QSettings`, `QStandardPaths`, environment
+variables). The process owner reads them and passes values down.

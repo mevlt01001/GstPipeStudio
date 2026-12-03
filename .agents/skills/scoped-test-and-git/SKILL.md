@@ -11,11 +11,11 @@ The tests a change reaches, then the labels by level, then the full suite before
 ```sh
 docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && python3 scripts/affected_tests.py --run'
 docker/dev.sh deepstream 'cd build-docker-deepstream && ctest -L <label> --output-on-failure'
-docker/dev.sh deepstream 'cd build-docker-deepstream && ctest -j2 --output-on-failure'
+docker/dev.sh deepstream 'cd build-docker-deepstream && ctest -j4 --output-on-failure'
 ```
 
-Labels: `governance` (architecture and agent checks), `core`, `unit` (pipeline), `engine` and `engine.<module>`,
-`application` (app), `gui`, `cli`, `plugin`, `deepstream`, `sweep`, `slow`. Build with `-j4`.
+Labels: `governance` (architecture and agent checks), `core`, `unit` (`pipeline/`), `engine` (`gstreamer/`),
+`application` (`studio/`), `gui` (`gui/`), `cli`, `plugin`, `deepstream`, `sweep`, `slow`. Build with `-j4`.
 
 ## 2. Git rules
 

@@ -1,10 +1,9 @@
-# `app` — Application Use Cases & MCP
+# `studio` — Headless Application Logic & MCP
 
-- **Before any change:** answer the four questions of the root `AGENTS.md` section 0 (component-tree skill).
-- **Lakos Levels 4–5:** Qt6 Core/Gui/Network + `pipeline` + `core`. Zero `QtWidgets`, zero `<gst/...>`.
-- **Contracts (`contracts/`):** `gps_app_contracts` `INTERFACE` target (`IMcpTool`, `IPipelineExporter`).
-- **Layout:** one folder per component under its node (`model`, `paths`, `layout`, `settings`, `helpers`, `files`, `components`, `process`, `document`, `compiler`, `mcp`, `sessions`); dependencies only go down (root `AGENTS.md` section 0).
-- **Extension rule:** Add new MCP tools as `IMcpTool` components under `app/mcp/tools/<tool>/` and register them via `ExtensionRegistry<IMcpTool>` — never bloat `McpServerCore` with `if/else` dispatch.
+- **Before any change:** answer the four questions of the root `AGENTS.md` section 0 and follow `docs/architecture/modules.md`.
+- **Boundaries:** Qt6 Core/Gui/Network + `pipeline/` + `vocabulary/`. Zero `QtWidgets`, zero `<gst/...>`.
+- **Modules:** `documents/` (`document/`, `backup/`), `catalog/`, `templates/`, `plugins/`, `export/`, `agents/` (MCP server, bridge, tools, audit, clients, registry), `backups/`, `environment/`, `diagnosticlog/`, `viewpreferences/`, `projecttarget/`, and helpers. Dependencies declared in `DEPS` stay acyclic and never point to a folder ancestor.
+- **Extension rule:** Add new MCP tools as `IMcpTool` modules under `studio/agents/tools/<tool>/` and register them via `ExtensionRegistry<IMcpTool>`.
 - **Scoped tests:**
   ```sh
   docker/dev.sh deepstream 'cd build-docker-deepstream && ctest -L application --output-on-failure'

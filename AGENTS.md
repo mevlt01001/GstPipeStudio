@@ -2,57 +2,58 @@
 
 ## 0. Before you add, change, move or remove anything
 
-The repository is one tree of parts; every part has one job and one owner. Read the
-[component-tree skill](.agents/skills/component-tree/SKILL.md) and its `references/` before editing, and write the
-answers to these four questions in your reply first:
+Every node of the repository tree is a module; every module has one job and one home. Read
+[docs/architecture/modules.md](docs/architecture/modules.md) and the [component-tree skill](.agents/skills/component-tree/SKILL.md)
+before editing, and answer these four questions in your reply first:
 
-1. **Scope:** what product pillar does it serve (adding, changing)? What stops working, and who uses it (removing)?
-2. **Job:** the one sentence the part does. A sentence that needs "and" is two parts.
-3. **Home:** used by one class → a part of that class's owner node; variants of one thing → a member of their family;
-   shared by several on one level → that level's foundation. A big existing class (`Graph`, `Controller`,
-   `MainWindow`) is not a home for a new job.
-4. **Uses:** everything it uses is below it. Never a sibling, never its owner, never a higher level.
+1. **Scope:** what product pillar does it serve (adding, changing)? What stops working, and who still uses it (removing)?
+2. **Job:** the one sentence on its header's first line (`// name.h – <job>.`). A sentence that needs "and" is two modules.
+3. **Home (module structure — "what is part of what"):** folders follow the "part of" tree only, chosen by what a module
+   belongs to, never by who uses it. A polymorphic type (base with variants) is its own types module and variants
+   derive from it in their own modules; a non-polymorphic type lives in the module it is part of. Big existing classes
+   (`Graph`, `Controller`, `MainWindow`) are not homes for new jobs.
+4. **Uses (uses structure — "who needs whom"):** declared in CMake `DEPS` (not a tree: one module may have several
+   users). No cycles; a module uses only lower-level modules (`level 0` = uses nothing, `level = 1 + max(used)`), never a
+   module above it and never one of its own folder ancestors.
 
-Then: a shared rule has one owner and every place that showed it calls that owner; new or changed behaviour gets a
-test; **a request to remove something that still has users, or a vague request ("seems unneeded"), is answered with
-the users and a question, not with a deletion.**
+A shared rule has one owner and every place that showed it calls that owner; new or changed behaviour gets a test;
+**a request to remove something that still has users, or a vague request ("seems unneeded"), is answered with the users
+and a question, not with a deletion.**
 
 Read [Product Vision](docs/PRODUCT_VISION.md), [Architecture](docs/architecture/README.md), and [Coding Style](docs/development/coding-style.md) before changing code.
 
-## 1. Lakos 8-Level Physical Dependency DAG
+## 1. Parnas' Two Structures: Module Tree & Uses DAG
 
-Dependencies flow strictly downward (cycles are forbidden and enforced by `scripts/check_architecture.py`). Inside every level the code is a component tree, one folder and CMake target per component and a mainlib per node ([Component map](docs/architecture/components.md)):
-
-- **Level 0 — `core`**: Pure C++17 contracts and `ExtensionRegistry<T>`. Zero Qt, zero GStreamer.
-- **Level 1 — `pipeline` | `sdk/element` | `sdk/runtime`**:
-  - `pipeline`: Pure C++17 `Graph`, `GraphEditor`, `.conf` codec, templates. Zero Qt, zero GStreamer.
-  - `sdk/element`: Standalone C++17 `GstElement` SDK. Zero Qt, zero headers of `core`/`pipeline`/`engine`/`app`/`gui`.
-  - `sdk/runtime`: Standalone C99/C++17 `.so` host loader (`dlopen`). Zero Qt, zero headers of `core`/`pipeline`/`engine`/`app`/`gui`.
-- **Level 2 — `engine/contracts`**: Pure C++17 `INTERFACE` Protocol Classes + `pipeline`. Zero Qt, zero `<gst/...>`.
-- **Level 3 — `engine/{gst,inspector,builder,run,gst_engine,importer}`**: Implements `engine/contracts` using GStreamer. Zero Qt; inside the level, dependencies go down the component tree only (`docs/architecture/components.md`).
-- **Level 4 — `app/contracts`**: `INTERFACE` Protocol Classes (`core` + `pipeline` + Qt Core/Gui). Zero `QtWidgets`, zero `<gst/...>`.
-- **Level 5 — `app/{model,paths,layout,settings,helpers,files,components,process,document,compiler,mcp,sessions}`**: Application use cases (Qt Core/Gui/Network); dependencies only go down (section 0). Zero `QtWidgets`, zero `<gst/...>`.
-- **Level 6 — `gui/{contracts,style,controls,canvas,frames,pages,panes,dialogs,explorer,chrome,document,window}`**: Presentation (`app` + Qt6 Widgets); dependencies only go down (section 0). Zero `<gst/...>`.
-- **Level 7 — `apps/{studio,cli,mcp,gst_plugin}`**: Thin Composition Roots wiring implementations to contracts.
+1. **One module = one folder, one CMake target, one job** (`// name.h – <job>.`).
+2. **Module structure ("what is part of what")** is a tree (`pipeline/`, `vocabulary/`, `gstreamer/`, `studio/`, `gui/`,
+   standalone `sdk/`, and root program gates). Folders follow this tree only.
+3. **Uses structure ("who needs whom")** is an acyclic DAG declared in CMake `DEPS`, enforced by
+   `scripts/check_architecture.py`, and printed by `scripts/check_architecture.py --levels`.
+4. **No private-part lock-in:** `PARTS` remain linkable by additional users if needed later.
+5. **Runtime wiring & OOP:** siblings that cooperate at runtime are wired by their owner (interface, callback, or
+   signal). OOP rules apply between modules (ADP, SDP, CCP), at a module's face (information hiding, DIP, ISP, LSP), and
+   inside a module (SRP, encapsulation, Law of Demeter).
+6. **Types:** polymorphic types get their own types module; non-polymorphic types live in the module they belong to.
+7. **Qt rule:** modules used by the Qt-free engine programs (`gps-inspect`, `gps-update`, `gps-run`, `gps-monitor`,
+   `gps-import`, `gstgpsconf` — today `pipeline/` and `gstreamer/`, plus `sdk/`) never link or include Qt.
+8. **Stateless shared modules:** shared modules keep no application state (settings, user folders, environment
+   variables); the process owner reads them and passes them down.
 
 ## 2. Mandatory Decision Gates
 
 1. **Scope Gate:** Every feature must directly serve designing, observing, extending (`sdk/element`), or compiling/exporting (`sdk/runtime`) real-time streaming pipelines. See `.agents/rules/product-scope.md`.
-2. **Extension Gate (OCP/ISP):** Never bloat an existing locked Protocol Class in `contracts/`. Either derive a new concrete submodule from an existing contract, or add a new narrow Capability Protocol Class + submodule. See `.agents/rules/oop-architecture.md`.
+2. **Extension Gate (OCP/ISP):** Never bloat an existing Protocol Class (`I...`). Either derive a new concrete module from an existing contract, or add a new narrow Capability Protocol Class. See `.agents/rules/oop-architecture.md`.
 3. **Git Traceability:** Never mix pure file moves (`git mv`) with logic edits in the same commit.
 
 ## 3. Verification
 
-- After a change: only the tests it reaches (the changed targets and every target above that uses them):
-
 ```sh
+python3 scripts/check_agents_governance.py && python3 scripts/check_architecture.py
 docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && python3 scripts/affected_tests.py --run'
 ```
 
-- Full verification (required before finishing any task):
+Full verification before finishing (always `-j4`):
 
 ```sh
-docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && cd build-docker-deepstream && ctest --output-on-failure'
+docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && cd build-docker-deepstream && ctest -j4 --output-on-failure'
 ```
-
-Build with `-j4`: an unbounded `-j` runs out of memory on a 16 GB machine.

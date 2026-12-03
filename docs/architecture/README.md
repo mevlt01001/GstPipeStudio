@@ -1,16 +1,17 @@
-# GstPipeStudio architecture (Lakos component tree)
+# GstPipeStudio architecture
 
-> See [Product Vision](../PRODUCT_VISION.md) for the full 8-level Lakos dependency DAG (`core`, `pipeline`, `sdk/`, `engine`, `app`, `gui`, `apps/`), product scope lock, and commercial boundaries.
+> See [Modular Structure](modules.md) for Parnas' two structures (module tree and acyclic uses DAG), and [Product Vision](../PRODUCT_VISION.md) for product scope lock and commercial boundaries.
 
-The desktop entry point (`apps/studio/`) constructs `GstPipeStudio`, which owns the shared services, document sessions and main window. Each document session owns a controller and its backup. The window owns the views and releases them before closing their sessions.
+The desktop entry point (`main.cpp` / `GstPipeStudio`) owns the shared services, document sessions, and main window. Each document session owns a controller and its backup. The window owns the views and releases them before closing their sessions.
 
 | Unit | Target | Responsibility |
 |---|---|---|
-| `core` | `GstPipeStudio::CoreContracts` / `gps_core_contracts` | Level 0 pure C++17 `IModule` Protocol Class and `ExtensionRegistry<T>`. |
-| `pipeline` | `GstPipeStudio::Pipeline` / `gps_pipeline` | Authored graph, pad descriptors, transactions, history, discovery and execution contracts. No Qt or GStreamer. |
-| `engine` | `GstPipeStudio::EngineContracts` + `GstPipeStudio::GstEngine` | `contracts/` `INTERFACE` (`IFactoryInspector`, `IPipelineImporter`) + native `gst/`, `inspector/`, `builder/`, `run/`, `gst_engine/`, `importer/`. No Qt. |
-| `app` | `GstPipeStudio::AppContracts` + `GstPipeStudio::Application` | `contracts/` `INTERFACE` (`IMcpTool`, `IPipelineExporter`) + `model/`, `paths/`, `layout/`, `settings/`, `helpers/`, `files/`, `components/`, `process/`, `document/`, `compiler/`, `mcp/`, `sessions/`. |
-| `gui` | `GstPipeStudio::GuiContracts` + `GstPipeStudio::GUI` | `contracts/` (`IExplorerSource`) + `style/`, `controls/`, `canvas/`, `frames/`, `pages/`, `panes/`, `dialogs/`, `explorer/`, `chrome/`, `document/`, `window/`. Depends on `app` and Qt Widgets. |
+| `pipeline/` | `GstPipeStudio::Pipeline` / `gps_pipeline` | Pure C++17 authored graph, pad descriptors, transactions, history, templates, `.conf` codec, and execution contracts. No Qt or GStreamer. |
+| `vocabulary/` | `gps_vocabulary` | Shared Qt Core/Gui types and helpers (`notice`, `buildinfo`, `contract`, `supportreport`, `apppaths`, `settings`, `canvas/`, `files/`, `components/`). |
+| `gstreamer/` | `GstPipeStudio::GStreamer` / `gps_gstreamer` | Qt-free GStreamer inspection, launch import, bin builder, telemetry sampler, and session runner (`gps-inspect`, `gps-update`, `gps-run`, `gps-monitor`, `gps-import`, `gstgpsconf`). |
+| `studio/` | `GstPipeStudio::Application` / `gps_studio` | Headless application logic: documents, catalog, templates, plugins, export compiler, MCP server/tools, backups, and environment. No `QtWidgets` or `<gst/...>`. |
+| `gui/` | `GstPipeStudio::GUI` / `gps_gui` | Qt6 Widgets presentation: main window, document tabs, canvas, drawer, panes, Explorer, dialogs, chrome, and theme. No `<gst/...>`. |
+| `sdk/` | `gps_element_sdk`, `gps_runtime_sdk` | Standalone `sdk/element` (C++17) and `sdk/runtime` (C99/C++17) SDKs. No Qt, no product headers. |
 | `external/` | `gps_quickjs`, `elkjs` | QuickJS (MIT) and elkjs (EPL-2.0), vendored unchanged, for the layout engine. |
 
 The CLI tools and the `gpsconf` plugin are entrypoints into these units. They are not additional editable graph models.

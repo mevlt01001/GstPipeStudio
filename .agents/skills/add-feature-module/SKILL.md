@@ -1,6 +1,6 @@
 ---
 name: add-feature-module
-description: Guides adding a new feature or capability to GstPipeStudio using the Product Scope Gate, Lakos Protocol Class rules, submodule isolation, and label-scoped unit tests. Use when implementing any new feature, tool, exporter, backend, or UI capability.
+description: Guides adding a new feature or capability to GstPipeStudio using the Product Scope Gate, Protocol Class rules, Parnas module placement, and label-scoped unit tests. Use when implementing any new feature, tool, exporter, backend, or UI capability.
 ---
 
 # Add Feature Module
@@ -14,18 +14,15 @@ Verify the feature directly serves at least one core pillar in [product-scope.md
 
 ## Step 1: OCP / ISP Decision Gate
 Ask: *"Can this feature be implemented as a new concrete class behind an existing Protocol Class (`IModule`, `IMcpTool`, `IPipelineExporter`, `IAction`, `IExecutionBackend`, `ComponentProvider`, `SaveTarget`, `layout::Engine`, `IExplorerSource`), or does it need a new narrow Capability Protocol Class?"*
-- **NEVER** add unrelated methods to an existing locked `contracts/*.h` interface.
-- If a new contract is required, create a pure C++ interface with zero data members, `virtual ~IName() = default;`, and `<= 8` pure virtual methods. See [protocol-template.md](./references/protocol-template.md).
+- **NEVER** add unrelated methods to an existing Protocol Class.
+- If a new contract is required, create a pure C++ interface with zero non-static data members, `virtual ~IName() = default;`, and `<= 8` pure virtual methods in its own types module. See [protocol-template.md](./references/protocol-template.md).
 
-## Step 2: Placement in the Component Tree
-Follow [component-tree](../component-tree/SKILL.md): answer its four questions (scope, job, home, uses), then use its
-add recipe. It decides whether the new class is a part of an owner, a member of a family, or foundation, and gives the
-CMake lines. Wire concrete implementations of a contract at the Composition Root (`AppServices`, `McpServerCore`,
-`GstPipeStudio`, or `apps/*/main.cpp`).
+## Step 2: Placement in the Module Tree
+Follow [component-tree](../component-tree/SKILL.md): answer its four questions (scope, job, home, uses), then use its add recipe. Choose the folder by **"what is part of what"** (never by who uses it) and declare uses in CMake `DEPS`. Wire concrete implementations at the owner or composition root (`AppServices`, `McpServerCore`, `GstPipeStudio`, or root gates).
 
 ## Step 3: Scoped Tests & Fitness Verification
-1. Add a focused test in `<level>/tests/` that links only the new target, with CTest `LABELS`.
-2. Run the checks, then the tests the change reaches, then the full DeepStream Docker CTest suite:
+1. Add a focused test in `<top>/tests/` that links the new target, with CTest `LABELS`.
+2. Run the checks, then the tests the change reaches, then the full DeepStream Docker CTest suite (`-j4`):
    ```sh
    python3 scripts/check_agents_governance.py && python3 scripts/check_architecture.py
    docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && python3 scripts/affected_tests.py --run'

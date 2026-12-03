@@ -16,5 +16,4 @@ Every feature added to the core repository MUST directly advance one of four cor
 - **No Mandatory Cloud / External Database Dependencies:** Core studio workflows must remain 100% local, deterministic, and offline-capable.
 
 ## Mechanical Enforcement
-- `scripts/check_architecture.py` maintains an explicit allowlist of levels at the repository root (`core`, `pipeline`, `engine`, `app`, `gui`) and `apps/` (`studio`, `cli`, `mcp`, `gst_plugin`).
-- Introducing a new top-level domain outside this allowlist fails `ctest -L governance`.
+- `scripts/check_architecture.py` enforces Parnas' two structures (module tree + acyclic `DEPS` DAG, no folder-ancestor uses, Qt-free engine modules, stateless shared modules, Protocol Class invariants) and `ctest -L governance` runs it on every build.
