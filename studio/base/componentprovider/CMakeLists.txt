@@ -1,1 +1,0 @@
-gps_component(gps_studio_base_componentprovider QT DEPS gps_studio_base_savetarget gps_lib_nodes gps_lib_graph Qt6::Gui Qt6::Network)

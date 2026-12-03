@@ -38,12 +38,10 @@ gui -> gui/explorer/base/source
 gui -> studio
 gui -> studio/agents/bridge
 gui -> studio/base/buildinfo
-gui -> studio/base/componentprovider
 gui -> studio/base/diagnosticlog
 gui -> studio/base/notice
 gui -> studio/base/projectfile
 gui -> studio/base/projecttarget
-gui -> studio/base/savetarget
 gui -> studio/base/settings
 gui -> studio/base/supportreport
 gui -> studio/base/versionhistory
@@ -95,7 +93,6 @@ gui/document -> gui/document/panes/log
 gui/document -> gui/document/panes/metrics
 gui/document -> gui/document/panes/statusbar
 gui/document -> gui/document/panes/validation
-gui/document -> studio/base/savetarget
 gui/document -> studio/documents
 gui/document -> studio/documents/backup
 gui/document -> studio/documents/document
@@ -148,7 +145,6 @@ gui/document/drawer/newtemplate -> gui/document/drawer/base/frame
 gui/document/drawer/picker -> gui/base/theme
 gui/document/drawer/picker -> gui/document/base/peek
 gui/document/drawer/picker -> gui/document/drawer/base/frame
-gui/document/drawer/picker -> studio/base/componentprovider
 gui/document/drawer/picker -> studio/documents/document
 gui/document/drawer/picker/factoryrow -> gui/base/theme
 gui/document/drawer/properties -> gui/base/theme
@@ -176,10 +172,7 @@ gui/explorer -> gui/explorer/base/look
 gui/explorer -> gui/explorer/base/operations
 gui/explorer -> gui/explorer/base/source
 gui/explorer -> studio/base/projecttarget
-gui/explorer -> studio/base/savetarget
-gui/explorer/base/entry -> studio/base/componentprovider
 gui/explorer/base/entry -> studio/base/projecttarget
-gui/explorer/base/entry -> studio/base/savetarget
 gui/explorer/base/look -> gui/base/icons
 gui/explorer/base/look -> gui/base/theme
 gui/explorer/base/look -> gui/explorer/base/entry
@@ -200,7 +193,6 @@ studio -> studio/base/documenttiming
 studio -> studio/base/factorycatalog
 studio -> studio/base/mcpaudit
 studio -> studio/base/projecttarget
-studio -> studio/base/savetarget
 studio -> studio/base/viewpreferences
 studio -> studio/documents/backup/service
 studio -> studio/gstreamer/check
@@ -236,17 +228,14 @@ studio/agents/tools/plugins -> studio
 studio/agents/tools/plugins -> studio/agents/base/contracts
 studio/agents/tools/plugins -> studio/agents/base/toolhelpers
 studio/agents/tools/plugins -> studio/plugins
-studio/base/componentprovider -> studio/base/savetarget
 studio/base/diagnosticlog -> studio/base/notice
 studio/base/elementview -> studio/base/canvasmetrics
 studio/base/layout/elk -> studio/base/layout/graph
 studio/base/layout/placement -> studio/base/canvasmetrics
 studio/base/layout/runner -> studio/base/layout/graph
 studio/base/projecttarget -> studio/base/projectfile
-studio/base/projecttarget -> studio/base/savetarget
 studio/base/projecttarget -> studio/base/settings
 studio/base/projecttarget -> studio/base/versionhistory
-studio/base/savetarget -> studio/base/saveresult
 studio/base/settings -> studio/base/layout/graph
 studio/base/supportreport -> studio/base/buildinfo
 studio/base/viewpreferences -> studio/base/layout/graph
@@ -258,7 +247,6 @@ studio/documents/document -> studio/base/canvasmetrics
 studio/documents/document -> studio/base/elementedit
 studio/documents/document -> studio/base/layout/placement
 studio/documents/document -> studio/base/notice
-studio/documents/document -> studio/base/savetarget
 studio/documents/document -> studio/base/supportreport
 studio/documents/document -> studio/documents/document/base/canvaslayout
 studio/documents/document -> studio/documents/document/base/edit
@@ -284,10 +272,6 @@ studio/documents/document/views -> studio/documents/document/base/canvaslayout
 studio/documents/document/views -> studio/documents/document/base/outline
 studio/documents/document/views -> studio/documents/document/base/templatecopies
 studio/gstreamer/check -> studio/base/factorycatalog
-studio/plugins -> studio/base/componentprovider
-studio/templates -> studio/base/componentprovider
 studio/templates -> studio/base/factorycatalog
 studio/templates -> studio/base/projectfile
-studio/templates -> studio/base/saveresult
-studio/templates -> studio/base/savetarget
 studio/templates -> studio/base/versionhistory
