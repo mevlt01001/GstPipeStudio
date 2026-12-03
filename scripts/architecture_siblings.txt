@@ -40,11 +40,9 @@ gui -> studio/agents/bridge
 gui -> studio/base/buildinfo
 gui -> studio/base/diagnosticlog
 gui -> studio/base/notice
-gui -> studio/base/projectfile
 gui -> studio/base/projecttarget
 gui -> studio/base/settings
 gui -> studio/base/supportreport
-gui -> studio/base/versionhistory
 gui -> studio/documents
 gui -> studio/documents/backup
 gui -> studio/documents/backup/service
@@ -71,7 +69,6 @@ gui/dialogs/export -> gui/base/theme
 gui/dialogs/export -> studio/export
 gui/dialogs/export -> studio/export/modulename
 gui/dialogs/newproject -> gui/base/theme
-gui/dialogs/newproject -> studio/base/projectfile
 gui/dialogs/newproject -> studio/base/settings
 gui/dialogs/onboarding -> gui/base/mcpclientbar
 gui/dialogs/onboarding -> gui/base/mcpinspector
@@ -181,7 +178,6 @@ gui/explorer/base/operations -> gui/explorer/base/entry
 gui/explorer/base/operations -> gui/explorer/base/source
 gui/explorer/base/source -> gui/explorer/base/entry
 gui/explorer/base/source -> studio
-gui/explorer/base/source -> studio/base/projectfile
 gui/explorer/base/source -> studio/base/settings
 gui/explorer/rename -> gui/base/theme
 gui/explorer/rename -> gui/explorer/base/operations
@@ -233,9 +229,7 @@ studio/base/elementview -> studio/base/canvasmetrics
 studio/base/layout/elk -> studio/base/layout/graph
 studio/base/layout/placement -> studio/base/canvasmetrics
 studio/base/layout/runner -> studio/base/layout/graph
-studio/base/projecttarget -> studio/base/projectfile
 studio/base/projecttarget -> studio/base/settings
-studio/base/projecttarget -> studio/base/versionhistory
 studio/base/settings -> studio/base/layout/graph
 studio/base/supportreport -> studio/base/buildinfo
 studio/base/viewpreferences -> studio/base/layout/graph
@@ -273,5 +267,3 @@ studio/documents/document/views -> studio/documents/document/base/outline
 studio/documents/document/views -> studio/documents/document/base/templatecopies
 studio/gstreamer/check -> studio/base/factorycatalog
 studio/templates -> studio/base/factorycatalog
-studio/templates -> studio/base/projectfile
-studio/templates -> studio/base/versionhistory

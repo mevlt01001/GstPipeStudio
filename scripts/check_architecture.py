@@ -100,6 +100,8 @@ PURITY = (
     ("lib/pluginpaths", {GST, WIDGETS}),
     ("lib/helperclient", {GST, WIDGETS}),
     ("lib/pluginspec", {GST, WIDGETS}),
+    ("lib/projectfile", {GST, WIDGETS}),
+    ("lib/versionhistory", {GST, WIDGETS}),
     ("lib/saveresult", {GST, WIDGETS}),
     ("lib/savetarget", {GST, WIDGETS}),
     ("lib/componentprovider", {GST, WIDGETS}),

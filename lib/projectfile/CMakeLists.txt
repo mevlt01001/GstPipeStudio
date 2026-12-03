@@ -1,0 +1,1 @@
+gps_component(gps_lib_projectfile DEPS gps_lib_apppaths gps_lib_contract gps_lib_conf gps_lib_files gps_lib_graph Qt6::Core)

@@ -16,8 +16,8 @@ add_subdirectory(conf)
 add_subdirectory(wire)
 
 # The libraries written with Qt (Core only), built when Qt is there: the language in Qt text, the per-user folders, one
-# call of an engine program, a custom element's specification, where a document is saved, what can be placed on
-# a canvas, and what export writes into generated C++.
+# call of an engine program, a project's file and a file's earlier versions, a custom element's specification, where a
+# document is saved, what can be placed on a canvas, and what export writes into generated C++.
 find_package(Qt6 QUIET COMPONENTS Core)
 if(TARGET Qt6::Core)
     set(CMAKE_AUTOMOC ON)
@@ -26,6 +26,8 @@ if(TARGET Qt6::Core)
     add_subdirectory(pluginpaths)
     add_subdirectory(helperclient)
     add_subdirectory(pluginspec)
+    add_subdirectory(projectfile)
+    add_subdirectory(versionhistory)
     add_subdirectory(saveresult)
     add_subdirectory(savetarget)
     add_subdirectory(componentprovider)
