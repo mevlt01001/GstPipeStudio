@@ -1,1 +1,1 @@
-gps_component(gps_gui_document_drawer_newtemplate QT DEPS gps_lib_contract gps_gui_document_drawer_base_frame gps_gui_base_theme gps_lib_graph gps_lib_names gps_lib_templates Qt6::Widgets)
+gps_component(gps_gui_document_drawer_newtemplate QT DEPS gps_vocabulary_contract gps_gui_document_drawer_base_frame gps_gui_base_theme gps_pipeline_graph gps_pipeline_names gps_pipeline_templates Qt6::Widgets)

@@ -1,23 +1,8 @@
 # Languages still to move or to clean of application state (scripts/check_architecture.py, docs/architecture/modules.md). Only ever shrinks.
-lib/actions: too high, only studio/documents/document uses it
-lib/apppaths: keeps application state (apppaths.cpp)
-lib/backupstore: too high, only studio uses it
-lib/boundaryports: too high, only studio/export uses it
-lib/cescape: too high, only studio/export uses it
-lib/conf: keeps application state (conf.cpp)
-lib/documenttiming: keeps application state (documenttiming.cpp)
-lib/documenttiming: too high, only studio uses it
-lib/editnote: too high, only studio/documents/document uses it
-lib/gstterms: too high, only gstreamer uses it
-lib/helperclient: keeps application state (helperclient.cpp)
-lib/helperclient: too high, only studio uses it
-lib/layout/placement: too high, only studio uses it
-lib/mcphelpers: too high, only studio/agents uses it
-lib/mcptool: too high, only studio uses it
-lib/outline: too high, only studio/documents/document uses it
-lib/pads: too high, only lib/graph uses it
-lib/projectfile: keeps application state (projectfile.cpp)
-lib/registry: too high, only studio/agents uses it
-lib/settings: keeps application state (settings.cpp)
-lib/supportreport: keeps application state (supportreport.cpp)
-lib/templatestore: too high, only studio uses it
+pipeline/conf: keeps application state (conf.cpp)
+studio/documenttiming: keeps application state (documenttiming.cpp)
+studio/helperclient: keeps application state (helperclient.cpp)
+vocabulary/apppaths: keeps application state (apppaths.cpp)
+vocabulary/files/projectfile: keeps application state (projectfile.cpp)
+vocabulary/settings: keeps application state (settings.cpp)
+vocabulary/supportreport: keeps application state (supportreport.cpp)

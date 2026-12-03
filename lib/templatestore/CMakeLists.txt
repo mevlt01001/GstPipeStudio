@@ -1,1 +1,0 @@
-gps_language(gps_lib_templatestore DEPS gps_lib_componentprovider gps_lib_saveresult gps_lib_graph Qt6::Core)

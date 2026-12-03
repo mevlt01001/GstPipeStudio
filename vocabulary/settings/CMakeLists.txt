@@ -1,0 +1,1 @@
+gps_language(gps_vocabulary_settings QT DEPS gps_vocabulary_canvas_layout_graph Qt6::Gui)

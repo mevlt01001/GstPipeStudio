@@ -1,1 +1,0 @@
-gps_language(gps_lib_pluginstore DEPS gps_lib_componentprovider gps_lib_pluginspec Qt6::Core)

@@ -11,7 +11,8 @@ on:
       - CMakeLists.txt
       - '*.cpp'
       - '*.h'
-      - lib/**
+      - pipeline/**
+      - vocabulary/**
       - gstreamer/**
       - studio/**
       - gui/**

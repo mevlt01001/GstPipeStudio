@@ -1,1 +1,1 @@
-gps_component(gps_studio_projecttarget QT DEPS gps_lib_savetarget gps_lib_contract gps_lib_projectfile gps_lib_settings gps_lib_versionhistory gps_lib_conf Qt6::Gui Qt6::Network)
+gps_component(gps_studio_projecttarget QT DEPS gps_vocabulary_files_savetarget gps_vocabulary_contract gps_vocabulary_files_projectfile gps_vocabulary_settings gps_vocabulary_files_versionhistory gps_pipeline_conf Qt6::Gui Qt6::Network)

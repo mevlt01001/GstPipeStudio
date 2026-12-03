@@ -140,7 +140,7 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("pipeline", "lib", "gstreamer", "studio", "gui", "sdk")
+COMPONENT_ROOTS = ("pipeline", "vocabulary", "gstreamer", "studio", "gui", "sdk")
 # The root's gates that run without Qt: the engine programs and the GStreamer plugin.
 QT_FREE_GATES = ("common.h", "gps-inspect.cpp", "gps-update.cpp", "gps-run.cpp", "gps-import.cpp", "gps-monitor.cpp",
                  "gstgpsconf.cpp")

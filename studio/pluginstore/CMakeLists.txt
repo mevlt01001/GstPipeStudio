@@ -1,0 +1,1 @@
+gps_language(gps_studio_pluginstore DEPS gps_vocabulary_components_componentprovider gps_vocabulary_components_pluginspec Qt6::Core)

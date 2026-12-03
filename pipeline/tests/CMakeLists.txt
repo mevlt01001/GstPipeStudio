@@ -1,0 +1,23 @@
+add_executable(plan_test plan_test.cpp)
+target_link_libraries(plan_test PRIVATE gps_pipeline)
+target_include_directories(plan_test PRIVATE ${GPS_TEST_DIR})
+add_test(NAME unit.plan COMMAND plan_test)
+set_tests_properties(unit.plan PROPERTIES LABELS unit)
+
+add_executable(pipeline_test pipeline_test.cpp)
+target_link_libraries(pipeline_test PRIVATE gps_pipeline)
+target_include_directories(pipeline_test PRIVATE ${GPS_TEST_DIR})
+add_test(NAME unit.pipeline COMMAND pipeline_test)
+set_tests_properties(unit.pipeline PROPERTIES LABELS unit)
+
+add_executable(json_test json_test.cpp)
+target_link_libraries(json_test PRIVATE gps_pipeline_wire gps_pipeline_wire_json)
+target_include_directories(json_test PRIVATE ${GPS_TEST_DIR})
+add_test(NAME unit.json COMMAND json_test)
+set_tests_properties(unit.json PROPERTIES LABELS unit)
+
+add_executable(templates_test templates_test.cpp)
+target_link_libraries(templates_test PRIVATE gps_pipeline)
+target_include_directories(templates_test PRIVATE ${GPS_TEST_DIR})
+add_test(NAME unit.templates COMMAND templates_test)
+set_tests_properties(unit.templates PROPERTIES LABELS unit)

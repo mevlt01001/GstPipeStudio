@@ -1,0 +1,1 @@
+gps_language(gps_studio_agents_mcphelpers QT DEPS gps_vocabulary_contract gps_pipeline_wire gps_pipeline_graph Qt6::Gui)

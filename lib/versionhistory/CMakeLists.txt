@@ -1,1 +1,0 @@
-gps_language(gps_lib_versionhistory DEPS gps_lib_contract gps_lib_conf gps_lib_files gps_lib_graph Qt6::Core)

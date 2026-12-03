@@ -1,0 +1,1 @@
+gps_language(gps_studio_boxplacement QT DEPS gps_vocabulary_canvas_canvasmetrics gps_pipeline_graph Qt6::Gui)

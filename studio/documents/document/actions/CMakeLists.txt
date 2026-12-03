@@ -1,0 +1,1 @@
+gps_language(gps_studio_documents_document_actions DEPS gps_pipeline_pipeline)

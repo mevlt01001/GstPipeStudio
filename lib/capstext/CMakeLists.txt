@@ -1,1 +1,0 @@
-gps_language(gps_lib_capstext DEPS gps_lib_runtime)

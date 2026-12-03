@@ -1,1 +1,1 @@
-gps_component(gps_gui_document_panes_metrics QT DEPS gps_studio_documents_document gps_gui_base_theme gps_lib_runtime Qt6::Widgets)
+gps_component(gps_gui_document_panes_metrics QT DEPS gps_studio_documents_document gps_gui_base_theme gps_pipeline_runtime Qt6::Widgets)

@@ -29,7 +29,7 @@ set(GPS_PRIVATE_DIR lib/gstpipestudio)
 
 # Pitchfork + Lakos physical dependency layers.
 # GPS_DIRS / GPS_TEST_DIRS allow selective developer builds.
-set(GPS_DIRS "lib;gstreamer;studio;gui;tests" CACHE STRING "Directories to build")
+set(GPS_DIRS "pipeline;vocabulary;gstreamer;studio;gui;tests" CACHE STRING "Directories to build")
 set(GPS_TEST_DIRS "core;unit;engine;cli;plugin;application;gui;sweep;deepstream" CACHE STRING "Test groups to build")
 set(GPS_ELEMENT_SDK_BUILD_DIR "${CMAKE_BINARY_DIR}/sdk")
 
@@ -43,7 +43,7 @@ if("gui" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_DIR
     add_subdirectory(sdk/runtime runtime_sdk)
 endif()
 
-# What this build is (lib/buildinfo): its channel and revision.
+# What this build is (vocabulary/buildinfo): its channel and revision.
 set(GPS_BUILD_CHANNEL "Development" CACHE STRING "Application identity: Development or Release")
 set_property(CACHE GPS_BUILD_CHANNEL PROPERTY STRINGS Development Release)
 if(NOT GPS_BUILD_CHANNEL MATCHES "^(Development|Release)$")
@@ -76,12 +76,12 @@ if(TARGET gps_gstreamer)
     foreach(tool gps-inspect gps-update gps-run gps-monitor gps-import)
         add_executable(${tool} ${tool}.cpp)
         target_include_directories(${tool} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-        target_link_libraries(${tool} PRIVATE gps_gstreamer gps_lib_conf gps_lib_wire)
+        target_link_libraries(${tool} PRIVATE gps_gstreamer gps_pipeline_conf gps_pipeline_wire)
         install(TARGETS ${tool} RUNTIME DESTINATION ${GPS_PRIVATE_DIR}/bin)
     endforeach()
 
     add_library(gstgpsconf MODULE gstgpsconf.cpp)
-    target_link_libraries(gstgpsconf PRIVATE gps_gstreamer gps_lib_conf)
+    target_link_libraries(gstgpsconf PRIVATE gps_gstreamer gps_pipeline_conf)
     target_compile_definitions(gstgpsconf PRIVATE GPS_VERSION="${PROJECT_VERSION}")
     set_target_properties(gstgpsconf PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib/gstreamer-1.0)
     # GStreamer finds it there with no setting, when the prefix is /usr (lib/x86_64-linux-gnu or lib/aarch64-linux-gnu on Ubuntu)
@@ -134,7 +134,7 @@ endif()
 
 # The root of the component tree (docs/architecture/components.md): gps is the whole of this repository's libraries.
 set(GPS_ROOT_CHILDREN "")
-foreach(child gps_lib gps_element_sdk gps_runtime_sdk gps_gstreamer gps_application gps_gui)
+foreach(child gps_pipeline gps_vocabulary gps_element_sdk gps_runtime_sdk gps_gstreamer gps_application gps_gui)
     if(TARGET ${child})
         list(APPEND GPS_ROOT_CHILDREN ${child})
     endif()

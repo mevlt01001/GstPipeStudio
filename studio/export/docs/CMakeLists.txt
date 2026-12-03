@@ -1,1 +1,1 @@
-gps_component(gps_studio_export_docs DEPS gps_lib_cescape gps_lib_boundaryports gps_lib_graph Qt6::Core)
+gps_component(gps_studio_export_docs DEPS gps_studio_export_cescape gps_studio_export_boundaryports gps_pipeline_graph Qt6::Core)

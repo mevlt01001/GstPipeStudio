@@ -1,0 +1,1 @@
+gps_language(gps_studio_templatestore DEPS gps_vocabulary_components_componentprovider gps_vocabulary_files_saveresult gps_pipeline_graph Qt6::Core)
