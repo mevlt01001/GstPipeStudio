@@ -142,7 +142,7 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
 COMPONENT_ROOTS = ("pipeline", "vocabulary", "gstreamer", "studio", "gui", "sdk")
 # The root's gates that run without Qt: the engine programs and the GStreamer plugin.
-QT_FREE_GATES = ("common.h", "gps-inspect.cpp", "gps-update.cpp", "gps-run.cpp", "gps-import.cpp", "gps-monitor.cpp",
+QT_FREE_GATES = ("common.h", "templatepath.h", "gps-inspect.cpp", "gps-update.cpp", "gps-run.cpp", "gps-import.cpp", "gps-monitor.cpp",
                  "gstgpsconf.cpp")
 
 
@@ -312,8 +312,9 @@ TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings
 LANGUAGE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_languages.txt"
 LIBRARIES = ("sdk",)
 LANGUAGE_RE = re.compile(r"gps_language\(\s*\S+([^)]*)\)", re.DOTALL)
-# What a language must not touch: the application's state (settings, the user's folders, the environment).
-APP_STATE_RE = re.compile(r"\b(QSettings|QStandardPaths|qEnvironmentVariable\w*|getenv|qgetenv)\b")
+# What a language must not touch: the application's state (its settings, the user's folders, the environment). A
+# QSettings on a file named with QSettings::IniFormat is only a file format.
+APP_STATE_RE = re.compile(r"\bQSettings\b(?![^;\n]*IniFormat)(?![>\w])|\b(QStandardPaths|qEnvironmentVariable\w*|getenv|qgetenv)\b")
 _LANGUAGES: dict[str, set[str]] | None = None
 _GROUPS: set[str] | None = None
 

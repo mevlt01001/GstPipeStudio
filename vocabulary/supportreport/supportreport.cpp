@@ -1,25 +1,13 @@
 // supportreport.cpp
 #include "supportreport.h"
-#include "buildinfo.h"
 
-#include <QCoreApplication>
 #include <QDesktopServices>
-#include <QDir>
-#include <QFile>
 #include <QRegularExpression>
-#include <QSysInfo>
 
 namespace {
 
 constexpr const char* kIssueUrl = "https://github.com/mevlt01001/GstPipeStudio/issues/new";
 constexpr int kMaxLineLength = 300;
-
-QString driverVersion() {
-    QFile file("/proc/driver/nvidia/version");
-    if (!file.open(QIODevice::ReadOnly)) return QString();
-    QRegularExpressionMatch m = QRegularExpression("(\\d+\\.\\d+(?:\\.\\d+)?)").match(QString::fromUtf8(file.readLine()));
-    return m.hasMatch() ? m.captured(1) : QString();
-}
 
 QString clip(const QString& text, int max) { return text.size() <= max ? text : text.left(max - 1) + "…"; }
 
@@ -52,19 +40,6 @@ QUrl build(const QString& title, const QString& body) {
 }  // namespace
 
 bool DesktopUrlOpener::open(const QUrl& url) { return QDesktopServices::openUrl(url); }
-
-SupportInfo SupportReport::systemInfo() {
-    SupportInfo i;
-    i.appVersion = BuildInfo::version() + " (" + BuildInfo::channel() + ", " + BuildInfo::revision() + ")";
-    i.os = QSysInfo::prettyProductName();
-    i.arch = QSysInfo::currentCpuArchitecture();
-    i.qt = qVersion();
-    i.driver = driverVersion();
-    i.home = QDir::homePath();
-    i.user = qEnvironmentVariable("USER", qEnvironmentVariable("LOGNAME"));
-    i.host = QSysInfo::machineHostName();
-    return i;
-}
 
 // The home directory becomes ~, and so does any other /home/<name> or /Users/<name> (a container or sudo has another HOME);
 // a user or host name that shows up anywhere else is replaced as a whole word.

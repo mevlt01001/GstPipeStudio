@@ -4,6 +4,7 @@
 #include <QUrlQuery>
 #include <QtTest>
 
+#include "environmentservice.h"
 #include "slowwatch.h"
 #include "supportreport.h"
 
@@ -78,8 +79,9 @@ private slots:
         info.title = "Problem for alice on box7 in /home/alice";
         title = decodedField(SupportReport::url(info), "title");
         QCOMPARE(title, QString("Problem for <user> on <host> in ~"));
-        // The real machine: whatever systemInfo reports as home, user and host is hidden too.
-        SupportInfo real = SupportReport::systemInfo();
+        // The real machine: whatever the environment reports as home, user and host is hidden too.
+        SupportInfo real;
+        EnvironmentService().describe(real);
         QVERIFY(!real.os.isEmpty() && !real.qt.isEmpty() && !real.arch.isEmpty());
         real.action = "opened " + real.home + "/x.conf";
         QVERIFY(!SupportReport::body(real).contains(real.home + "/x.conf") || real.home.size() <= 1);

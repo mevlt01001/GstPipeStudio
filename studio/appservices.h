@@ -24,7 +24,9 @@
 class AppServices : public DocumentContext {
     Q_OBJECT
 public:
-    explicit AppServices(QObject* parent = nullptr) : AppServices(DocumentTiming::fromEnvironment(), parent) {}
+    explicit AppServices(QObject* parent = nullptr) : AppServices(timingFromEnvironment(), parent) {}
+    // GPS_VALIDATION_DEBOUNCE_MS, GPS_UPDATE_TIMEOUT_MS and GPS_BACKUP_DELAY_MS, each where it is a valid positive value.
+    static DocumentTiming timingFromEnvironment();
     explicit AppServices(DocumentTiming timing, QObject* parent = nullptr);
     AppServices(DocumentTiming timing, std::unique_ptr<IPluginBuilder> builder, QObject* parent = nullptr);
 

@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
     if (path.empty()) return gps::usageError(out, "gps-run <plan.conf> [name=value ...] [--timeout-ms N]");
 
     gps::Graph plan;
-    if (!gps::conf::load(path, &plan, &error)) {
+    if (!gps::conf::load(path, &plan, &error, gps::templatePath())) {
         gps::RunResult failed;
         failed.status = "error";
         failed.message = path + ": " + error;

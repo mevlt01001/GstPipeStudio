@@ -138,7 +138,7 @@ void Controller::report(NoticeSeverity severity, const QString& title, const QSt
 }
 
 SupportInfo Controller::supportInfo(const QString& title) const {
-    SupportInfo i = SupportReport::systemInfo();
+    SupportInfo i;
     i.title = title;
     i.action = edits_.lastAction();
     i.linking = edits_.lastLinking();

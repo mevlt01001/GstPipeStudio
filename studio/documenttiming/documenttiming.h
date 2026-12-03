@@ -1,4 +1,5 @@
-// documenttiming.h – the timings one document's validation uses (delays and timeouts), read from the environment.
+// documenttiming.h – the timings one document's validation uses (delays and timeouts); the studio reads them from the
+// environment.
 #pragma once
 
 struct DocumentTiming {
@@ -6,5 +7,4 @@ struct DocumentTiming {
     int validationTimeoutMs = 600000;
     int backupDelayMs = 1000;
 
-    static DocumentTiming fromEnvironment();
 };

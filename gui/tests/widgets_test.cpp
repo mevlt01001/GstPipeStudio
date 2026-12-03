@@ -269,7 +269,7 @@ private slots:
         const auto prior = qgetenv("GPS_USER_DIR");
         qputenv("GPS_USER_DIR", directory.path().toUtf8());
         const auto restore = qScopeGuard([&] { prior.isNull() ? qunsetenv("GPS_USER_DIR") : qputenv("GPS_USER_DIR", prior); });
-        AppServices services(DocumentTiming::fromEnvironment(), std::make_unique<PluginTestBuilder>());
+        AppServices services(AppServices::timingFromEnvironment(), std::make_unique<PluginTestBuilder>());
         services.catalog().load();
         QTRY_VERIFY(services.catalog().loaded());
         Controller opened(services);

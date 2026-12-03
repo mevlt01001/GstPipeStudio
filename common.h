@@ -12,6 +12,7 @@
 #include <gst/gst.h>
 
 #include "runtime.h"
+#include "templatepath.h"
 #include "wire.h"
 
 namespace gps {

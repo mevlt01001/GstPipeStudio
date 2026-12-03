@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
     if (args.size() != 1) return gps::usageError(out, "gps-update <plan.conf> [--timeout-ms N]");
 
     gps::Graph plan;
-    if (!gps::conf::load(args[0], &plan, &error)) {
+    if (!gps::conf::load(args[0], &plan, &error, gps::templatePath())) {
         gps::UpdateResult failed;  // a bad file is a result, not a crash (SPEC 7: exit 0 when the work is done)
         failed.status = "error";
         failed.message = args[0] + ": " + error;

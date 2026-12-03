@@ -25,7 +25,7 @@ bool save(const Graph& graph, const std::string& path, std::string* error);  // 
 // A copy goes inline when its content differs from the shared file. Existing references keep their content.
 bool saveProject(const Graph& graph, const std::string& path, std::string* error, const BeforeProjectWrite& beforeWrite = {});
 std::string templatesFolder(const std::string& confPath);  // <folder of the conf>/templates
-// References resolve from <folder of path>/templates, then the folders given, then GPS_TEMPLATE_PATH (':' between).
+// References resolve from <folder of path>/templates, then the folders given (the programs give GPS_TEMPLATE_PATH).
 bool load(const std::string& path, Graph* out, std::string* error, const std::vector<std::string>& libraries = {});
 
 }  // namespace gps::conf

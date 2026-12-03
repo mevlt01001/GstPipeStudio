@@ -12,6 +12,7 @@
 #include "conf.h"
 #include "graph.h"
 #include "gstreamer.h"
+#include "templatepath.h"
 
 GST_DEBUG_CATEGORY_STATIC(gpsconf_debug);
 #define GST_CAT_DEFAULT gpsconf_debug
@@ -163,7 +164,7 @@ void classInit(gpointer g_class, gpointer classData) {
     klass->plan = new gps::Graph;
     klass->slots = new std::vector<Slot>;
     klass->loadError = new std::string;
-    if (!gps::conf::load(static_cast<const char*>(classData), klass->plan, klass->loadError)) {
+    if (!gps::conf::load(static_cast<const char*>(classData), klass->plan, klass->loadError, gps::templatePath())) {
         GST_WARNING("%s: %s", static_cast<const char*>(classData), klass->loadError->c_str());
     }
 
@@ -241,7 +242,7 @@ gboolean pluginInit(GstPlugin* plugin) {
         }
         gps::Graph plan;
         std::string error;
-        if (!gps::conf::load(entry.second, &plan, &error)) {
+        if (!gps::conf::load(entry.second, &plan, &error, gps::templatePath())) {
             GST_WARNING("%s skipped: %s", entry.second.c_str(), error.c_str());
             continue;
         }

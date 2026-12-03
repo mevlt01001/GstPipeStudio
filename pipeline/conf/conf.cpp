@@ -280,12 +280,6 @@ bool load(const std::string& path, Graph* out, std::string* error, const std::ve
     text << file.rdbuf();
     std::vector<std::string> folders{templatesFolder(path)};
     folders.insert(folders.end(), libraries.begin(), libraries.end());
-    if (const char* more = std::getenv("GPS_TEMPLATE_PATH")) {
-        std::stringstream list(more);
-        for (std::string dir; std::getline(list, dir, ':');) {
-            if (!dir.empty()) folders.push_back(dir);
-        }
-    }
     auto find = [&](const std::string& name, Graph* tmpl, std::string* why) {
         for (const std::string& dir : folders) {
             const std::string candidate = dir + "/" + templates::fileName(name);

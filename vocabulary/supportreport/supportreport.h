@@ -14,7 +14,7 @@ struct SupportInfo {
     QString linking;     // pads being linked: "a.src (videotestsrc) -> b.sink (videoconvert)"
     QString validation;  // last validation status and message
     QStringList logTail; // newest last
-    // The machine: filled by SupportReport::systemInfo().
+    // The machine: filled by whoever knows it (the studio's environment).
     QString appVersion, os, arch, qt, gstreamer, driver;
     int nvidiaElements = -1;  // -1: unknown
     // What must never leave the machine: removed from every text.
@@ -34,7 +34,6 @@ public:
 
 class SupportReport {
 public:
-    static SupportInfo systemInfo();  // app, OS, CPU, Qt, NVIDIA driver, home / user / host to hide
     static QString body(const SupportInfo& info);  // Markdown, privacy applied, all log lines
     static QString title(const SupportInfo& info);
     static QString text(const SupportInfo& info);  // title and body, for a person without a browser

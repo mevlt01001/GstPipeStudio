@@ -35,7 +35,7 @@ public:
     virtual layout::Routing linkStyle() const = 0;
 
     // ---- the GStreamer check
-    virtual void describeEnvironment(SupportInfo& info) const = 0;  // its version and NVIDIA elements, for a support report
+    virtual void describeEnvironment(SupportInfo& info) const = 0;  // the machine and GStreamer, for a support report
     virtual void checkEnvironment() = 0;                            // once more (the setup page's Retry)
 
 signals:

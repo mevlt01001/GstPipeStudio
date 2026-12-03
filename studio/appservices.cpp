@@ -3,6 +3,28 @@
 
 #include "savetarget.h"
 
+#include <limits>
+
+#include "runtime.h"
+
+namespace {
+
+int positiveMilliseconds(const char* name, int fallback, int maximum = std::numeric_limits<int>::max()) {
+    bool valid = false;
+    const int value = qEnvironmentVariableIntValue(name, &valid);
+    return valid && value > 0 && value <= maximum ? value : fallback;
+}
+
+}  // namespace
+
+DocumentTiming AppServices::timingFromEnvironment() {
+    DocumentTiming timing;
+    timing.validationDebounceMs = positiveMilliseconds("GPS_VALIDATION_DEBOUNCE_MS", timing.validationDebounceMs);
+    timing.validationTimeoutMs = positiveMilliseconds("GPS_UPDATE_TIMEOUT_MS", timing.validationTimeoutMs, gps::kMaxTimeoutMs);
+    timing.backupDelayMs = positiveMilliseconds("GPS_BACKUP_DELAY_MS", timing.backupDelayMs);
+    return timing;
+}
+
 AppServices::AppServices(DocumentTiming timing, QObject* parent)
     : AppServices(timing, std::make_unique<CMakePluginBuilder>(CMakePluginBuilder::Options{
           qEnvironmentVariable("GPS_ELEMENT_SDK_DIR"), GPS_ELEMENT_SDK_BUILD_DIR}), parent) {}
@@ -26,11 +48,7 @@ AgentServices AppServices::agents() {
             }};
 }
 
-void AppServices::describeEnvironment(SupportInfo& info) const {
-    const StartupResult& env = environment_.result();
-    if (env.state == StartupResult::Ready || env.state == StartupResult::TooOld) info.gstreamer = env.version;
-    if (env.state == StartupResult::Ready) info.nvidiaElements = env.nvidia ? env.nvidiaElements : 0;
-}
+void AppServices::describeEnvironment(SupportInfo& info) const { environment_.describe(info); }
 
 std::unique_ptr<SaveTarget> AppServices::targetFor(const QString& sessionKey) {
     const QString kind = SaveTarget::kindOf(sessionKey), value = SaveTarget::valueOf(sessionKey);
