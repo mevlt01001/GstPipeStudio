@@ -10,7 +10,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if not (ROOT / "AGENTS.md").exists():
     ROOT = pathlib.Path(__file__).resolve().parents[1]
 
-SRC_ALLOWLIST = {"core", "pipeline", "engine", "app", "gui"}
 APPS_ALLOWLIST = {"studio", "cli", "mcp", "gst_plugin"}
 
 RAW_STR_RE = re.compile(r'R"([A-Za-z0-9_]*)\(.*?\)\1"', re.DOTALL)
@@ -89,104 +88,52 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
             errors.append(f"{rel}: Protocol class '{cls_name}' has {pure_count} pure virtual methods (max 8)")
 
 
-def collect_headers_by_unit(base_dir: pathlib.Path, unit_dirs: dict[str, str]) -> dict[str, set[str]]:
-    headers: dict[str, set[str]] = {u: set() for u in set(unit_dirs.values())}
-    for sub, unit in unit_dirs.items():
-        d = base_dir / sub
-        if not d.exists():
+# What a part may include from outside the tree, by where it sits (the first matching folder wins). The product's
+# language (base/) is pure C++; GStreamer runs Qt-free; the application logic has no widgets; the GUI no GStreamer.
+# Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
+QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
+PURITY = (
+    ("studio/gstreamer/native", {QT}),
+    ("base", {QT, GST}),
+    ("core", {QT, GST}),
+    ("pipeline", {QT, GST}),
+    ("engine/contracts", {QT, GST}),
+    ("engine", {QT}),
+    ("studio", {GST, WIDGETS}),
+    ("app", {GST, WIDGETS}),
+    ("gui", {GST}),
+    ("cli", {QT}),
+    ("gstplugin", {QT}),
+)
+
+
+def forbidden(inc: str, rules: set[str]) -> str:
+    if QT in rules and is_qt_header(inc):
+        return QT
+    if GST in rules and inc.startswith("gst/"):
+        return GST
+    if WIDGETS in rules and is_qtwidgets_header(inc):
+        return WIDGETS
+    return ""
+
+
+def check_purity(errors: list[str]) -> tuple[int, int]:
+    files_checked = contracts_checked = 0
+    for path in tree_files():
+        rel = path.relative_to(ROOT)
+        text = rel.as_posix()
+        rules = next((r for folder, r in PURITY if text.startswith(folder + "/")), None)
+        if rules is None:
             continue
-        for h in d.rglob("*.h"):
-            headers[unit].add(h.name)
-    return headers
-
-
-def check_src_layout(errors: list[str]) -> tuple[int, int]:
-    src = ROOT  # the levels sit right under the root: core, pipeline, engine, app, gui
-    apps = ROOT / "apps"
-
-    if apps.exists():
-        for child in sorted(apps.iterdir()):
-            if child.is_dir() and child.name not in APPS_ALLOWLIST:
-                errors.append(f"apps/{child.name}: unauthorized app directory (allowlist: {sorted(APPS_ALLOWLIST)})")
-
-    unit_map = {"core": "core", "pipeline": "pipeline", "engine": "engine", "app": "app", "gui": "gui"}
-    unit_headers = collect_headers_by_unit(src, unit_map)
-
-    files_checked = 0
-    contracts_checked = 0
-
-    for unit in ("core", "pipeline", "engine", "app", "gui"):
-        unit_dir = src / unit
-        if not unit_dir.exists():
-            continue
-        for path in sorted(list(unit_dir.rglob("*.h")) + list(unit_dir.rglob("*.cpp"))):
-            rel = path.relative_to(ROOT)
-            if "tests" in rel.parts:
-                continue
-            files_checked += 1
-            if "contracts" in rel.parts and path.suffix == ".h":
-                contracts_checked += 1
-                check_protocol_header(path, errors)
-
-            incs = includes_of(path)
-            is_contract = "contracts" in rel.parts
-            for inc in incs:
-                leaf = inc.rsplit("/", 1)[-1]
-                if unit == "core":
-                    if is_qt_header(inc) or inc.startswith("gst/"):
-                        errors.append(f"{rel}: core must not include '{inc}'")
-                    for higher in ("pipeline", "engine", "app", "gui"):
-                        if leaf in unit_headers[higher] and leaf not in unit_headers["core"]:
-                            errors.append(f"{rel}: core must not include {higher} header '{inc}'")
-                elif unit == "pipeline":
-                    if is_qt_header(inc) or inc.startswith("gst/"):
-                        errors.append(f"{rel}: pipeline must not include '{inc}'")
-                    for higher in ("engine", "app", "gui"):
-                        if leaf in unit_headers[higher] and leaf not in unit_headers["pipeline"]:
-                            errors.append(f"{rel}: pipeline must not include {higher} header '{inc}'")
-                elif unit == "engine":
-                    if is_qt_header(inc):
-                        errors.append(f"{rel}: engine must not include Qt header '{inc}'")
-                    if is_contract and inc.startswith("gst/"):
-                        errors.append(f"{rel}: engine/contracts must not include GStreamer header '{inc}'")
-                    for higher in ("app", "gui"):
-                        if leaf in unit_headers[higher] and leaf not in unit_headers["engine"]:
-                            errors.append(f"{rel}: engine must not include {higher} header '{inc}'")
-                elif unit == "app":
-                    if inc.startswith("gst/") or is_qtwidgets_header(inc):
-                        errors.append(f"{rel}: app must not include '{inc}'")
-                    if leaf in unit_headers["gui"] and leaf not in unit_headers["app"]:
-                        errors.append(f"{rel}: app must not include gui header '{inc}'")
-                elif unit == "gui":
-                    if inc.startswith("gst/"):
-                        errors.append(f"{rel}: gui must not include GStreamer header '{inc}'")
-
+        files_checked += 1
+        if "contracts" in rel.parts and path.suffix == ".h":
+            contracts_checked += 1
+            check_protocol_header(path, errors)
+        for inc in includes_of(path):
+            what = forbidden(inc, rules)
+            if what:
+                errors.append(f"{rel}: must not include {what} header '{inc}'")
     return files_checked, contracts_checked
-
-
-def check_legacy_layout(errors: list[str]) -> tuple[int, int]:
-    base = ROOT / "gstpipestudio"
-    files_checked = 0
-    for unit, forbid_qt, forbid_gst, forbid_widgets in (
-        ("Pipeline", True, True, True),
-        ("GstEngine", True, False, True),
-        ("Application", False, True, True),
-        ("GUI", False, True, False),
-    ):
-        d = base / unit
-        if not d.exists():
-            continue
-        for path in sorted(list(d.rglob("*.h")) + list(d.rglob("*.cpp"))):
-            files_checked += 1
-            rel = path.relative_to(ROOT)
-            for inc in includes_of(path):
-                if forbid_qt and is_qt_header(inc):
-                    errors.append(f"{rel}: {unit} must not include Qt header '{inc}'")
-                if forbid_gst and inc.startswith("gst/"):
-                    errors.append(f"{rel}: {unit} must not include GStreamer header '{inc}'")
-                if forbid_widgets and is_qtwidgets_header(inc):
-                    errors.append(f"{rel}: {unit} must not include QtWidgets header '{inc}'")
-    return files_checked, 0
 
 
 # ---- cycles inside the levels (docs/architecture/components.md, rule 3)
@@ -196,7 +143,20 @@ def check_legacy_layout(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("core", "pipeline", "engine", "app", "gui", "sdk", "apps")
+COMPONENT_ROOTS = ("base", "studio", "gui", "cli", "mcp", "gstplugin", "core", "pipeline", "engine", "app", "sdk", "apps")
+# Entry points: their sources have no header of their own.
+ENTRY_FOLDERS = ("apps", "cli", "mcp", "gstplugin")
+
+
+def tree_files() -> list[pathlib.Path]:
+    """Every source and header of the tree: the root's own files and the folders under it, without tests and examples."""
+    files = [p for p in ROOT.iterdir() if p.is_file() and p.suffix in (".h", ".hpp", ".cpp", ".c")]
+    for root in COMPONENT_ROOTS:
+        base = ROOT / root
+        if base.exists():
+            files += [p for p in base.rglob("*") if p.suffix in (".h", ".hpp", ".cpp", ".c")
+                      and "tests" not in p.relative_to(ROOT).parts and "examples" not in p.relative_to(ROOT).parts]
+    return files
 # Files that make one component together although their names differ: each needs the other by nature. An element of
 # the element SDK owns its ports and every port calls back into its element's virtuals; a base class users derive
 # from cannot take an interface in between without breaking the SDK's ABI.
@@ -208,17 +168,13 @@ def module_of(rel: pathlib.PurePath) -> str:
     for marker in ("/include/", "/src/"):
         if marker in text:
             return text.split(marker)[0]
-    return rel.parent.as_posix()
+    parent = rel.parent.as_posix()
+    return "" if parent == "." else parent
 
 
 def component_graph() -> tuple[dict[str, set[str]], dict[str, str]]:
     """Every component with the components it includes, and the module of each."""
-    files = []
-    for root in COMPONENT_ROOTS:
-        base = ROOT / root
-        if base.exists():
-            files += [p for p in base.rglob("*") if p.suffix in (".h", ".hpp", ".cpp", ".c")
-                      and "tests" not in p.relative_to(ROOT).parts and "examples" not in p.relative_to(ROOT).parts]
+    files = tree_files()
     component = {p: f"{module_of(p.relative_to(ROOT))}:{p.stem}" for p in files}
     component = {p: COMPONENT_GROUPS.get(c, c) for p, c in component.items()}
     headers: dict[str, list[str]] = {}
@@ -316,12 +272,7 @@ DEFINITION_RE = re.compile(r"^(?:[A-Za-z_][\w:<>,\*& ]*?[\s\*&])?(\w+)::~?\w+\s*
 
 
 def check_member_homes(errors: list[str]) -> None:
-    files = []
-    for root in COMPONENT_ROOTS:
-        base = ROOT / root
-        if base.exists():
-            files += [p for p in base.rglob("*") if p.suffix in (".h", ".hpp", ".cpp", ".c")
-                      and "tests" not in p.relative_to(ROOT).parts and "examples" not in p.relative_to(ROOT).parts]
+    files = tree_files()
 
     def component(p: pathlib.Path) -> str:
         c = f"{module_of(p.relative_to(ROOT))}:{p.stem}"
@@ -336,7 +287,8 @@ def check_member_homes(errors: list[str]) -> None:
     # declares (engine/session.cpp once defined update() and run() of builder.h). apps/ holds entry points.
     headers = {component(p) for p in files if p.suffix in (".h", ".hpp")}
     for p in files:
-        if p.suffix in (".cpp", ".c") and not p.relative_to(ROOT).parts[0] == "apps" and component(p) not in headers:
+        entry = len(p.relative_to(ROOT).parts) == 1 or p.relative_to(ROOT).parts[0] in ENTRY_FOLDERS
+        if p.suffix in (".cpp", ".c") and not entry and component(p) not in headers:
             errors.append(f"{p.relative_to(ROOT)}: a source with no header of its own name")
     for p in files:
         if p.suffix not in (".cpp", ".c"):
@@ -347,38 +299,68 @@ def check_member_homes(errors: list[str]) -> None:
                 errors.append(f"{p.relative_to(ROOT)}: defines members of {m.group(1)}, which is {next(iter(owners))}'s")
 
 
-# Siblings never use each other (component-tree skill, R3): two leaves in one folder that is not a level's root (the
-# parts of one owner, the members of one family, the leaves of a plain folder) include nothing of each other. The
-# foundation right under a level's root is ordered by the cycle check alone. The uses still to remove are listed in
-# SIBLING_BASELINE, which only shrinks (docs/architecture/module-guide.md).
-SIBLING_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LEVEL_ROOTS = ("core", "pipeline", "engine", "app", "gui")
+# The tree rule (component-tree skill): a part uses what is inside it and the base/ of each of its ancestors, nothing
+# else: never a sibling, a sibling's children or anything above it. Inside one base/ the parts build on each other in
+# order (the cycle check keeps that order). The folders of the old levels keep their old rule until they are moved:
+# a level uses the levels below it, and inside a level only two leaves of one folder may not use each other. The uses
+# still to remove are listed in TREE_BASELINE, which only shrinks (docs/architecture/module-guide.md).
+TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
+LEGACY_LEVELS = ["core", "pipeline", "engine", "app", "gui", "apps"]
 
 
-def current_sibling_uses() -> list[str]:
+def inside(folder: str, node: str) -> bool:
+    return node == "" or folder == node or folder.startswith(node + "/")
+
+
+def may_use(user: str, used: str) -> bool:
+    if inside(used, user):
+        return True
+    parts = user.split("/") if user else []
+    for depth in range(len(parts)):
+        ancestor = "/".join(parts[:depth])
+        if inside(used, f"{ancestor}/base" if ancestor else "base"):
+            return True
+    common = []
+    for a, b in zip(parts, used.split("/")):
+        if a != b:
+            break
+        common.append(a)
+    if "base" in common:
+        return True
+    top_user, top_used = parts[0] if parts else "", used.split("/")[0]
+    if top_user in LEGACY_LEVELS and top_used in LEGACY_LEVELS:
+        if LEGACY_LEVELS.index(top_used) < LEGACY_LEVELS.index(top_user):
+            return True
+        if top_used == top_user:
+            parent = user.rsplit("/", 1)[0] if "/" in user else ""
+            return not (parent and parent not in LEGACY_LEVELS and used.rsplit("/", 1)[0] == parent)
+    return False
+
+
+def current_tree_breaks() -> list[str]:
     graph, module = component_graph()
     lines = set()
     for c, deps in graph.items():
-        folder = module[c]
-        parent = folder.rsplit("/", 1)[0] if "/" in folder else ""
-        if folder.split("/")[0] not in LEVEL_ROOTS or parent in LEVEL_ROOTS or not parent:
-            continue
+        user = module[c]
         for d in deps:
-            other = module[d]
-            if other != folder and other.rsplit("/", 1)[0] == parent:
-                lines.add(f"{folder} -> {other}")
+            used = module[d]
+            if user.startswith("sdk") or used.startswith("sdk"):
+                continue
+            if used != user and not may_use(user, used):
+                lines.add(f"{user} -> {used}")
     return sorted(lines)
 
 
-def check_sibling_uses(errors: list[str]) -> int:
+def check_tree_rule(errors: list[str]) -> int:
     known = set()
-    if SIBLING_BASELINE.exists():
-        known = {l.strip() for l in SIBLING_BASELINE.read_text().splitlines() if l.strip() and not l.startswith("#")}
-    now = set(current_sibling_uses())
+    if TREE_BASELINE.exists():
+        known = {l.strip() for l in TREE_BASELINE.read_text().splitlines() if l.strip() and not l.startswith("#")}
+    now = set(current_tree_breaks())
     for line in sorted(now - known):
-        errors.append(f"new sibling use (let the owner wire them, or move what both need down; do not list it): {line}")
+        errors.append(f"new use outside the tree rule (let the parent wire them, or move what both need into the "
+                      f"parent's base/; do not list it): {line}")
     for line in sorted(known - now):
-        errors.append(f"sibling use is gone, strike it from {SIBLING_BASELINE.name}: {line}")
+        errors.append(f"use is gone, strike it from {TREE_BASELINE.name}: {line}")
     return len(now)
 
 
@@ -399,28 +381,27 @@ def main() -> int:
     if "--write-cycle-baseline" in sys.argv or "--write-baselines" in sys.argv:
         CYCLE_BASELINE.write_text("# Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.\n"
                                   + "\n".join(current_cycles()) + "\n")
-        SIBLING_BASELINE.write_text("# Sibling uses still to remove (scripts/check_architecture.py, docs/architecture/module-guide.md)."
-                                    " Only ever shrinks.\n" + "\n".join(current_sibling_uses()) + "\n")
-        print(f"wrote {CYCLE_BASELINE} and {SIBLING_BASELINE}")
+        TREE_BASELINE.write_text("# Uses outside the tree rule still to remove (scripts/check_architecture.py,"
+                                 " docs/architecture/module-guide.md). Only ever shrinks.\n" + "\n".join(current_tree_breaks()) + "\n")
+        print(f"wrote {CYCLE_BASELINE} and {TREE_BASELINE}")
         return 0
-    known_cycles = sibling_uses = 0
-    if all((ROOT / level).is_dir() for level in SRC_ALLOWLIST):
-        files_checked, contracts_checked = check_src_layout(errors)
-        known_cycles = check_cycles(errors)
-        sibling_uses = check_sibling_uses(errors)
-        check_member_homes(errors)
-        mode = "lakos-tree"
-    else:
-        files_checked, contracts_checked = check_legacy_layout(errors)
-        mode = "pre-migration"
+    if (ROOT / "apps").exists():
+        for child in sorted((ROOT / "apps").iterdir()):
+            if child.is_dir() and child.name not in APPS_ALLOWLIST:
+                errors.append(f"apps/{child.name}: unauthorized app directory (allowlist: {sorted(APPS_ALLOWLIST)})")
+    files_checked, contracts_checked = check_purity(errors)
+    known_cycles = check_cycles(errors)
+    tree_breaks = check_tree_rule(errors)
+    check_member_homes(errors)
 
     if errors:
-        print(f"Architecture check ({mode}) FAILED:", file=sys.stderr)
+        print("Architecture check FAILED:", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"governance.architecture OK (mode={mode}, files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles}, sibling uses left={sibling_uses})")
+    print(f"governance.architecture OK (files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles}, "
+          f"uses outside the tree rule left={tree_breaks})")
     return 0
 
 
