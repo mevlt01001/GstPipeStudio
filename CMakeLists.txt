@@ -29,7 +29,7 @@ set(GPS_PRIVATE_DIR lib/gstpipestudio)
 
 # Pitchfork + Lakos physical dependency layers.
 # GPS_DIRS / GPS_TEST_DIRS allow selective developer builds.
-set(GPS_DIRS "core;base;engine;app;gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
+set(GPS_DIRS "core;base;studio;app;gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
 set(GPS_TEST_DIRS "core;unit;engine;cli;plugin;application;gui;sweep;deepstream" CACHE STRING "Test groups to build")
 set(GPS_ELEMENT_SDK_BUILD_DIR "${CMAKE_BINARY_DIR}/sdk")
 

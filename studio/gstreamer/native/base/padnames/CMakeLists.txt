@@ -1,0 +1,1 @@
+gps_component(gps_studio_gstreamer_native_base_padnames DEPS gps_base_graph PkgConfig::GST)

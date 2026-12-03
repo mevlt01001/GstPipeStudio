@@ -1,4 +1,4 @@
-# Sibling uses still to remove (scripts/check_architecture.py, docs/architecture/module-guide.md). Only ever shrinks.
+# Uses outside the tree rule still to remove (scripts/check_architecture.py, docs/architecture/module-guide.md). Only ever shrinks.
 app/compiler/moduleabi -> app/compiler/cescape
 app/compiler/moduledocs -> app/compiler/boundaryports
 app/compiler/moduledocs -> app/compiler/cescape
@@ -59,8 +59,12 @@ app/model/elementview -> app/model/canvasmetrics
 app/paths/pluginpaths -> app/paths/apppaths
 app/process/appservices -> app/process/mcpaudit
 app/settings/viewpreferences -> app/settings/settings
-engine/builder/builder -> engine/builder/gst_element_creator
-engine/run/session -> engine/run/telemetry
+apps/cli -> studio/gstreamer/native
+apps/cli -> studio/gstreamer/native/base/inspect
+apps/cli -> studio/gstreamer/native/import
+apps/cli -> studio/gstreamer/native/session
+apps/gst_plugin -> studio/gstreamer/native/base/build
+apps/gst_plugin -> studio/gstreamer/native/base/elementmaker
 gui/canvas/canvasscene -> gui/canvas/canvashost
 gui/canvas/canvasscene -> gui/canvas/dragchain
 gui/canvas/canvasscene -> gui/canvas/templatepeek

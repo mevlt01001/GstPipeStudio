@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-LEVELS = ["core", "base", "engine", "app", "gui"]
+LEVELS = ["core", "base", "studio", "app", "gui"]
 SUBDIR_RE = re.compile(r"add_subdirectory\(\s*([\w./${}]+)")
 FOREACH_RE = re.compile(r"foreach\(\s*\w+\s+([^)]*)\)")
 SUBPARTS_RE = re.compile(r"\b(?:PARTS|MEMBERS)\b([^)]*)\)")

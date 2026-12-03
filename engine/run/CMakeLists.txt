@@ -1,3 +1,0 @@
-add_subdirectory(telemetry)
-add_subdirectory(session)
-gps_node(gps_engine_run gps_engine_run_telemetry gps_engine_run_session)

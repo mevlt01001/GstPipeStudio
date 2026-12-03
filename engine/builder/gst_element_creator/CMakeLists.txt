@@ -1,1 +1,0 @@
-gps_component(gps_engine_builder_gst_element_creator DEPS gps_engine_gst_gstcompat gps_engine_inspector gps_base_graph PkgConfig::GST)

@@ -93,11 +93,10 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
 # Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
 QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
 PURITY = (
+    ("studio/gstreamer/native/base/contracts", {QT, GST}),
     ("studio/gstreamer/native", {QT}),
     ("base", {QT, GST}),
     ("core", {QT, GST}),
-    ("engine/contracts", {QT, GST}),
-    ("engine", {QT}),
     ("studio", {GST, WIDGETS}),
     ("app", {GST, WIDGETS}),
     ("gui", {GST}),
@@ -142,7 +141,7 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("base", "studio", "gui", "cli", "mcp", "gstplugin", "core", "engine", "app", "sdk", "apps")
+COMPONENT_ROOTS = ("base", "studio", "gui", "cli", "mcp", "gstplugin", "core", "app", "sdk", "apps")
 # Entry points: their sources have no header of their own.
 ENTRY_FOLDERS = ("apps", "cli", "mcp", "gstplugin")
 
@@ -304,7 +303,7 @@ def check_member_homes(errors: list[str]) -> None:
 # a level uses the levels below it, and inside a level only two leaves of one folder may not use each other. The uses
 # still to remove are listed in TREE_BASELINE, which only shrinks (docs/architecture/module-guide.md).
 TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LEGACY_LEVELS = ["core", "engine", "app", "gui", "apps"]
+LEGACY_LEVELS = ["core", "app", "gui", "apps"]
 
 
 def inside(folder: str, node: str) -> bool:

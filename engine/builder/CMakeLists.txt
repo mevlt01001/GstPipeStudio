@@ -1,3 +1,0 @@
-add_subdirectory(gst_element_creator)
-add_subdirectory(builder)
-gps_node(gps_engine_builder gps_engine_builder_gst_element_creator gps_engine_builder_builder)

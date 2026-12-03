@@ -1,0 +1,1 @@
+gps_component(gps_studio_gstreamer_native_session DEPS gps_studio_gstreamer_native_base_build gps_studio_gstreamer_native_base_compat gps_base_runtime PkgConfig::GST PARTS telemetry)

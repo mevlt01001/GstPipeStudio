@@ -1,0 +1,2 @@
+gps_component(gps_studio_gstreamer_native_base_contracts DEPS gps_core_contracts gps_base)
+add_library(GstPipeStudio::EngineContracts ALIAS gps_studio_gstreamer_native_base_contracts)

@@ -17,6 +17,10 @@ foreach(name inspector update property run import nvidia backend telemetry)
     set_tests_properties(engine.${name} PROPERTIES LABELS "engine;${module_label}" TIMEOUT 120)
 endforeach()
 
+# telemetry is a part of session: the tests that read it link it directly.
+foreach(name telemetry run)
+    target_link_libraries(${name}_test PRIVATE gps_studio_gstreamer_native_session_telemetry)
+endforeach()
 set_tests_properties(engine.nvidia PROPERTIES SKIP_RETURN_CODE 77)
 
 # Observe temporary allocations without retaining them; --wrap is an ELF linker option.
