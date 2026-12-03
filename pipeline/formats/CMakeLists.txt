@@ -1,3 +1,0 @@
-add_subdirectory(conf)
-add_subdirectory(wire)
-gps_node(gps_pipeline_formats gps_pipeline_formats_conf gps_pipeline_formats_wire)

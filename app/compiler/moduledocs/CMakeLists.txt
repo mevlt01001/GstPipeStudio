@@ -1,1 +1,1 @@
-gps_component(gps_app_compiler_moduledocs DEPS gps_app_compiler_cescape gps_app_compiler_boundaryports gps_app_contracts gps_pipeline_graph_graph Qt6::Core)
+gps_component(gps_app_compiler_moduledocs DEPS gps_app_compiler_cescape gps_app_compiler_boundaryports gps_app_contracts gps_pipeline_graph Qt6::Core)

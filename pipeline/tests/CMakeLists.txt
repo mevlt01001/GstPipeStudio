@@ -11,7 +11,7 @@ add_test(NAME unit.pipeline COMMAND pipeline_test)
 set_tests_properties(unit.pipeline PROPERTIES LABELS unit)
 
 add_executable(json_test json_test.cpp)
-target_link_libraries(json_test PRIVATE gps_pipeline)
+target_link_libraries(json_test PRIVATE gps_pipeline_wire gps_pipeline_wire_json)
 target_include_directories(json_test PRIVATE ${GPS_TEST_DIR})
 add_test(NAME unit.json COMMAND json_test)
 set_tests_properties(unit.json PROPERTIES LABELS unit)

@@ -1,1 +1,0 @@
-gps_component(gps_pipeline_document_nodes DEPS gps_pipeline_graph_graph gps_pipeline_document_pipeline gps_pipeline_runtime gps_pipeline_templates)

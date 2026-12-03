@@ -1,4 +1,0 @@
-add_subdirectory(json)
-add_subdirectory(files)
-add_subdirectory(launchtext)
-gps_node(gps_pipeline_text gps_pipeline_text_json gps_pipeline_text_files gps_pipeline_text_launchtext)

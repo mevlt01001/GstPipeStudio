@@ -39,25 +39,21 @@ gps  (the repository root; the programs of apps/ sit above it)
 ├── 1 core
 │   └── 1.1 contracts                            Protocol Classes: extension_registry, imodule
 ├── 2 pipeline
-│   ├── 2.1 text
-│   │   ├── 2.1.1 json                           the smallest JSON writer and reader that do the job
-│   │   ├── 2.1.2 files                          the one way the application writes a file, and the one way it turns a name into a file name
-│   │   └── 2.1.3 launchtext                     a gst-launch command as text: recognised among other text, and cleaned into a pipeline description
-│   ├── 2.2 runtime                              what a validation or a run reports: every pad with its caps, element diagnostics, run results and telemetry samples (SPEC 7)
-│   ├── 2.3 capstext                             the caps text the user's choice becomes (SPEC 4.6)
-│   ├── 2.4 graph
-│   │   ├── 2.4.1 pads                           a pad and its address: what a pad is, how it is named in a graph (identity, key, the name a link holds), and how Request pads are numbered
-│   │   ├── 2.4.2 graph                          the user's decisions as data, and every rule that edits them (SPEC 3 and 4)
-│   │   └── 2.4.3 names                          every name the user reads instead of an identity: an element ("filesrc 2"), a pad ("filesrc 2.video_0"), a template copy (the name of the template it is a copy of) and a parameter ("filesrc 2.location")
-│   ├── 2.5 templates                            template instances inside a Graph: placing a library template, membership, parameters, the template an instance would save to the library, and the fingerprint that tells whether its content changed since the last sync
-│   ├── 2.6 catalog                              what the GStreamer registry tells about element factories (SPEC 7), as plain data
-│   ├── 2.7 document
-│   │   ├── 2.7.1 pipeline                       one pipeline being edited: Pipeline owns the committed Graph and its revisions, GraphEditor drafts, commits, undoes and redoes, and an ExecutionPlan is what one validation or run executes
-│   │   ├── 2.7.2 nodes                          what is placed on a canvas as one thing (an element or a template copy; later a plugin node) and its shape: the pads it shows to the outside, which of them are free, and whether it starts, passes on or ends a stream
-│   │   └── 2.7.3 actions                        named edits (IAction) the GraphEditor executes as one undo step: move elements, disconnect, insert a fragment
-│   └── 2.8 formats
-│       ├── 2.8.1 conf                           the .conf files of a Graph (SPEC 3): reading the text, the project form with its templates/ folder, and files
-│       └── 2.8.2 wire                           the JSON the helper programs print and the GUI reads (SPEC 7)
+│   ├── 2.1 files                                the one way the application writes a file, and the one way it turns a name into a file name
+│   ├── 2.2 launchtext                           a gst-launch command as text: recognised among other text, and cleaned into a pipeline description
+│   ├── 2.3 runtime                              what a validation or a run reports: every pad with its caps, element diagnostics, run results and telemetry samples (SPEC 7)
+│   ├── 2.4 capstext                             the caps text the user's choice becomes (SPEC 4.6)
+│   ├── 2.5 pads                                 a pad and its address: what a pad is, how it is named in a graph (identity, key, the name a link holds), and how Request pads are numbered
+│   ├── 2.6 graph                                the user's decisions as data, and every rule that edits them (SPEC 3 and 4)
+│   ├── 2.7 names                                every name the user reads instead of an identity: an element ("filesrc 2"), a pad ("filesrc 2.video_0"), a template copy (the name of the template it is a copy of) and a parameter ("filesrc 2.location")
+│   ├── 2.8 templates                            template instances inside a Graph: placing a library template, membership, parameters, the template an instance would save to the library, and the fingerprint that tells whether its content changed since the last sync
+│   ├── 2.9 catalog                              what the GStreamer registry tells about element factories (SPEC 7), as plain data
+│   ├── 2.10 pipeline                            one pipeline being edited: Pipeline owns the committed Graph and its revisions, GraphEditor drafts, commits, undoes and redoes, and an ExecutionPlan is what one validation or run executes
+│   ├── 2.11 nodes                               what is placed on a canvas as one thing (an element or a template copy; later a plugin node) and its shape: the pads it shows to the outside, which of them are free, and whether it starts, passes on or ends a stream
+│   ├── 2.12 actions                             named edits (IAction) the GraphEditor executes as one undo step: move elements, disconnect, insert a fragment
+│   ├── 2.13 conf                                the .conf files of a Graph (SPEC 3): reading the text, the project form with its templates/ folder, and files
+│   └── 2.14 wire                                the JSON the helper programs print and the GUI reads (SPEC 7)
+│       └── 2.14.1 json                          the smallest JSON writer and reader that do the job
 ├── 3 engine
 │   ├── 3.1 contracts                            Protocol Classes: iengine_capabilities
 │   ├── 3.2 gst

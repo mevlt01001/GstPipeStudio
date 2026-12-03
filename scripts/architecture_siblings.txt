@@ -98,7 +98,3 @@ gui/window/mainwindow -> gui/window/diskflow
 gui/window/mainwindow -> gui/window/fileoperations
 gui/window/mainwindow -> gui/window/saveflow
 gui/window/mainwindow -> gui/window/templateflow
-pipeline/document/actions -> pipeline/document/pipeline
-pipeline/document/nodes -> pipeline/document/pipeline
-pipeline/graph/graph -> pipeline/graph/pads
-pipeline/graph/names -> pipeline/graph/graph

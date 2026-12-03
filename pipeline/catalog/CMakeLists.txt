@@ -1,1 +1,1 @@
-gps_component(gps_pipeline_catalog DEPS gps_pipeline_capstext gps_pipeline_graph_graph gps_pipeline_runtime)
+gps_component(gps_pipeline_catalog DEPS gps_pipeline_capstext gps_pipeline_graph gps_pipeline_runtime)

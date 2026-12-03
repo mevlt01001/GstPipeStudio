@@ -39,9 +39,9 @@ section 7 adds the second scan: by the product's own words, by class names and b
 
 | Node | Shape | Own code | Parts / members | Evidence | Work |
 |---|---|---|---|---|---|
-| `wire` | owner | the JSON the helpers print | `json` | only `wire` uses `json` | M |
+| `wire` | owner | the JSON the helpers print | `json` | only `wire` uses `json` | ~~M~~ done |
 | `actions` | family | base `IAction` (out of `pipeline.h`) | `moveelements`, `disconnect`, `insertfragment` | `GraphEditor` executes every edit as an `IAction` | F: one leaf per action; `EditAction` stays the editor's own |
-| foundation | – | – | `files`, `launchtext`, `capstext`, `runtime`, `catalog`, `pads`, `graph`, `names`, `templates`, `nodes`, `pipeline`, `conf` | each has users in two or more levels | M (out of `text/`, `graph/`, `document/`, `formats/`) |
+| foundation | – | – | `files`, `launchtext`, `capstext`, `runtime`, `catalog`, `pads`, `graph`, `names`, `templates`, `nodes`, `pipeline`, `conf` | each has users in two or more levels | ~~M~~ done (out of `text/`, `graph/`, `document/`, `formats/`) |
 
 `pads` is a public part of `graph` (its types are the graph's API) and stays foundation.
 
@@ -121,7 +121,7 @@ Each step builds and passes the tests on its own; moves and code changes never s
 1. ~~**Tools**~~ done: `check_architecture.py` refuses a new sibling use; the 103 found on 2026-12-03 are listed in
    `scripts/architecture_siblings.txt`, which only shrinks (like the cycle list). A part used from outside its owner
    does not compile once it sits under `PARTS`.
-2. **Moves (M)**, one level per commit, bottom up: `pipeline`, `engine`, `app`, `gui`. The plain folders go away;
+2. **Moves (M)**, one level per commit, bottom up: ~~`pipeline`~~ (done), `engine`, `app`, `gui`. The plain folders go away;
    targets keep their names where CMake allows, so users' `DEPS` change as little as possible.
 3. **Families (F)**, one per commit: `actions`, `savetarget`, `components`, `tools`, `pages`, `explorersource`,
    then the new ones: `editors`, `subjects` (A), `mcpclients` (B), `boxes` (K).

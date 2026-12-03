@@ -1,4 +1,0 @@
-add_subdirectory(pipeline)
-add_subdirectory(nodes)
-add_subdirectory(actions)
-gps_node(gps_pipeline_document gps_pipeline_document_pipeline gps_pipeline_document_nodes gps_pipeline_document_actions)

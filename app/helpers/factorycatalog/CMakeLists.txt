@@ -1,1 +1,1 @@
-gps_component(gps_app_helpers_factorycatalog QT DEPS gps_app_model_contract gps_app_helpers_helperclient gps_pipeline_catalog gps_pipeline_graph_graph Qt6::Gui Qt6::Network)
+gps_component(gps_app_helpers_factorycatalog QT DEPS gps_app_model_contract gps_app_helpers_helperclient gps_pipeline_catalog gps_pipeline_graph Qt6::Gui Qt6::Network)
