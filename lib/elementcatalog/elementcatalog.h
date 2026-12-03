@@ -21,6 +21,9 @@ public:
 
     using QObject::QObject;
 
+    virtual void load() = 0;  // the factory list; ready() when it arrived
+    virtual bool loaded() const = 0;
+
     virtual const std::vector<FactoryEntry>& entries() const = 0;
     virtual const ElementInfo* info(const QString& factory) const = 0;  // nullptr until fetchInfo() brought it
     virtual const gps::FactoryDefinition* definition(const QString& factory) const = 0;  // its pad templates, for the Pipeline
@@ -39,6 +42,7 @@ public:
     virtual void fetchCompatible(const QString& caps, QObject* context, NamesCallback done) = 0;  // ranked factories that can follow these caps
 
 signals:
+    void ready();
     void factoryReloaded(const QString& factory);
     void infoArrived(const QString& factory);  // before the callbacks that waited for it run
     void notice(const QString& text);

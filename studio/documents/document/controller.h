@@ -26,6 +26,7 @@
 #include "documentviews.h"
 #include "editsession.h"
 #include "elementedit.h"
+#include "imcptool.h"
 #include "notice.h"
 #include "pipeline.h"
 #include "runsession.h"
@@ -34,7 +35,8 @@
 #include "templateinstances.h"
 #include "validationsession.h"
 
-class Controller : public QObject, public LayoutDocument {
+// It is also the document an AI agent works on (McpDocument).
+class Controller : public QObject, public LayoutDocument, public McpDocument {
     Q_OBJECT
 public:
     static constexpr double kFree = std::numeric_limits<double>::quiet_NaN();  // no position given: a free spot
@@ -47,12 +49,12 @@ public:
     const gps::Graph& plan() const override { return pipeline_.editor().view(); }
     const gps::Pipeline& pipeline() const override { return pipeline_; }
     gps::NodeShape shape() const { return views_.shape(); }
-    const UpdateResult& result() const { return pipeline_.observations(); }  // the last validation, owned by Pipeline
-    bool updating() const { return validation_.updating(); }
+    const UpdateResult& result() const override { return pipeline_.observations(); }  // the last validation, owned by Pipeline
+    bool updating() const override { return validation_.updating(); }
     bool running() const { return runs_.running(); }
     bool monitoring() const { return runs_.monitoring(); }
-    bool busy() const { return !busyReason().isEmpty(); }
-    QString busyReason() const;  // why a step is running (editing is blocked, or validation runs), "" when none is
+    bool busy() const override { return !busyReason().isEmpty(); }
+    QString busyReason() const override;  // why a step is running (editing is blocked, or validation runs), "" when none is
     bool editingBlocked() const override { return edits_.blocked(); }
     bool canRun() const { return runBlockedReason().isEmpty(); }    // validated, no problem, and complete
     QString saveBlockedReason() const { return edits_.blockedReason(); }  // why Save (and editing) is off, "" when on: Save always writes, unless a file opens or it runs
@@ -154,8 +156,8 @@ public:
     bool disconnectBetweenElements(const QStringList& names);
     // Nice alignment of the selected elements, or of the whole canvas when the list is empty: one undo step when it
     // lands (asynchronously, canvasLayout().aligned()). Leaves execution untouched.
-    bool niceAlign(const QStringList& elements = {});
-    bool applyBatchEdit(const QString& action, const std::function<bool(gps::Graph&, QString*)>& change, QString* error = nullptr);
+    bool niceAlign(const QStringList& elements = {}) override;
+    bool applyBatchEdit(const QString& action, const std::function<bool(gps::Graph&, QString*)>& change, QString* error = nullptr) override;
     CanvasLayout& canvasLayout() { return *layout_; }
     const CanvasLayout& canvasLayout() const { return *layout_; }
 
@@ -170,10 +172,13 @@ public:
     bool importLaunch(const QString& description); // brief native probe, then opens an unsaved canvas graph
     // Brief native probe, then inserts into the active document (keeping its SaveTarget) and lays out immediately.
     bool addLaunch(const QString& description, double targetX = kFree, double targetY = kFree,
-                   std::function<void(const QStringList&)> onAdded = {});
+                   std::function<void(const QStringList&)> onAdded = {}) override;
     SaveResult save() { return write(target_); }   // to the target
     SaveResult saveAs(std::unique_ptr<SaveTarget> target) { return write(std::move(target)); }  // written, bound to it
-    bool refresh();  // validate again
+    bool refresh() override;  // validate again
+    QMetaObject::Connection onValidated(QObject* receiver, std::function<void(bool ok)> done) override {
+        return connect(this, &Controller::updateFinished, receiver, std::move(done));
+    }
     bool run() { return canRun() && runs_.run(plan()); }
     void stopRun() { runs_.stop(); }
     bool startMonitoring() { return canRun() && runs_.startMonitoring(plan()); }

@@ -5,6 +5,7 @@
 #include <QSet>
 
 #include "componentprovider.h"
+#include "pluginstore.h"
 #include "pluginspec.h"
 #include "plugintoolchain.h"
 
@@ -22,7 +23,7 @@ public:
 
 enum class PluginBuildState { Untested, Building, Built, Outdated, Failed };
 
-class PluginLibrary : public ComponentProvider {
+class PluginLibrary : public PluginStore {
     Q_OBJECT
 public:
     // Call changed() when the registry has loaded: the plugins' availability shows then.
@@ -49,17 +50,17 @@ public:
 
     std::optional<PluginSpec> spec(const QString& id) const;
     QString newIdError(const QString& id) const;
-    QString directory(const QString& id) const;
-    QString sourcePath(const QString& id) const;
+    QString directory(const QString& id) const override;
+    QString sourcePath(const QString& id) const override;
     QString moduleFileName(const QString& id) const;
-    QString publishedModule(const QString& id) const;
+    QString publishedModule(const QString& id) const override;
     PluginBuildState state(const QString& id) const;
-    QString statusText(const QString& id) const;
+    QString statusText(const QString& id) const override;
     PluginBuildResult lastBuild(const QString& id) const;
-    bool createPlugin(const PluginSpec& spec, QString* error);
+    bool createPlugin(const PluginSpec& spec, QString* error) override;
     bool updateSpec(const QString& id, const PluginSpec& spec, QString* error);
-    bool saveSource(const QString& id, const QString& text, QString* error);
-    void buildPlugin(const QString& id, QObject* context, IPluginBuilder::Done done);
+    bool saveSource(const QString& id, const QString& text, QString* error) override;
+    void buildPlugin(const QString& id, QObject* context, IPluginBuilder::Done done) override;
 
 signals:
     void buildOutputLine(const QString& id, const QString& line);

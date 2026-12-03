@@ -7,25 +7,16 @@
 #include <vector>
 
 #include "catalog.h"
+#include "pluginstore.h"
 
 class QObject;
 
-struct BuildDiagnostic {
-    QString file, severity, message;
-    int line = 0;
-    int column = 0;
-};
 
 class DiagnosticParser {
 public:
     static QList<BuildDiagnostic> parse(const QString& output);
 };
 
-struct PluginBuildResult {
-    bool ok = false;
-    QString error, output, module;
-    QList<BuildDiagnostic> diagnostics;
-};
 
 struct PluginBuildRequest {
     QString id, directory;

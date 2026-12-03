@@ -6,9 +6,7 @@
 #include <QTimer>
 #include <utility>
 
-#include "appservices.h"
 #include "mcp_tool_helpers.h"
-#include "pluginlibrary.h"
 #include "pluginspec.h"
 
 QString ListCustomPluginsTool::name() const { return QStringLiteral("list_custom_plugins"); }
@@ -21,15 +19,15 @@ QJsonObject ListCustomPluginsTool::inputSchema() const { return makeSchema({}); 
 
 QJsonObject ListCustomPluginsTool::execute(McpToolContext& ctx, const QJsonObject& /*args*/, bool* /*isError*/) const {
     QJsonArray plugins;
-    for (const auto& info : ctx.services.plugins().components()) {
+    for (const auto& info : ctx.services.plugins.components()) {
         const QString id = info.ref.id;
         plugins.append(QJsonObject{
             {"id", id},
             {"title", info.title},
             {"description", info.description},
-            {"status", ctx.services.plugins().statusText(id)},
-            {"sourcePath", ctx.services.plugins().sourcePath(id)},
-            {"publishedModule", ctx.services.plugins().publishedModule(id)},
+            {"status", ctx.services.plugins.statusText(id)},
+            {"sourcePath", ctx.services.plugins.sourcePath(id)},
+            {"publishedModule", ctx.services.plugins.publishedModule(id)},
         });
     }
     return toolJsonResult({{"plugins", plugins}});
@@ -53,15 +51,15 @@ QJsonObject ScaffoldCustomPluginTool::execute(McpToolContext& ctx, const QJsonOb
         if (isError) *isError = true;
         return toolTextResult(err.isEmpty() ? "Invalid PluginSpec JSON" : err, true);
     }
-    if (!ctx.services.plugins().createPlugin(spec, &err)) {
+    if (!ctx.services.plugins.createPlugin(spec, &err)) {
         if (isError) *isError = true;
         return toolTextResult(err, true);
     }
     return toolJsonResult({
         {"ok", true},
         {"id", spec.id},
-        {"directory", ctx.services.plugins().directory(spec.id)},
-        {"sourcePath", ctx.services.plugins().sourcePath(spec.id)},
+        {"directory", ctx.services.plugins.directory(spec.id)},
+        {"sourcePath", ctx.services.plugins.sourcePath(spec.id)},
     });
 }
 
@@ -80,11 +78,11 @@ QJsonObject UpdateCustomPluginCodeTool::execute(McpToolContext& ctx, const QJson
     const QString id = args.value("id").toString();
     const QString source = args.value("source").toString();
     QString err;
-    if (!ctx.services.plugins().saveSource(id, source, &err)) {
+    if (!ctx.services.plugins.saveSource(id, source, &err)) {
         if (isError) *isError = true;
         return toolTextResult(err, true);
     }
-    return toolJsonResult({{"ok", true}, {"id", id}, {"sourcePath", ctx.services.plugins().sourcePath(id)}});
+    return toolJsonResult({{"ok", true}, {"id", id}, {"sourcePath", ctx.services.plugins.sourcePath(id)}});
 }
 
 QString BuildCustomPluginTool::name() const { return QStringLiteral("build_custom_plugin"); }
@@ -111,7 +109,7 @@ QJsonObject BuildCustomPluginTool::execute(McpToolContext& ctx, const QJsonObjec
     bool done = false;
     QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
 
-    ctx.services.plugins().buildPlugin(id, ctx.asyncContext, [&](PluginBuildResult r) {
+    ctx.services.plugins.buildPlugin(id, ctx.asyncContext, [&](PluginBuildResult r) {
         buildRes = std::move(r);
         done = true;
         loop.quit();

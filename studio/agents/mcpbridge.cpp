@@ -7,15 +7,11 @@
 #include <QJsonParseError>
 #include <QLocalSocket>
 
-#include "appservices.h"
-#include "controller.h"
-#include "diagnosticlog.h"
-#include "mcpservercore.h"
 
-McpBridgeServer::McpBridgeServer(AppServices& services, McpAuditLogger& audit, ControllerProvider frontController,
+McpBridgeServer::McpBridgeServer(AgentServices services, McpAuditLogger& audit, ControllerProvider frontController,
                                  QObject* parent)
     : QObject(parent), services_(services), audit_(audit), frontController_(std::move(frontController)),
-      core_(new McpServerCore(services, audit, /*headless=*/true, this)) {
+      core_(new McpServerCore(std::move(services), audit, /*headless=*/true, this)) {
     connect(&server_, &QLocalServer::newConnection, this, &McpBridgeServer::onNewConnection);
 }
 
@@ -27,8 +23,7 @@ bool McpBridgeServer::start() {
     QDir().mkpath(QFileInfo(path).absolutePath());
     QLocalServer::removeServer(path);
     if (!server_.listen(path)) {
-        services_.diagnosticLog().warn(LogChannel::Mcp, "McpBridgeServer",
-                                       QString("Failed to listen on %1: %2").arg(path, server_.errorString()));
+        services_.log("McpBridgeServer", QString("Failed to listen on %1: %2").arg(path, server_.errorString()), true);
         return false;
     }
     emit listeningChanged(true);
@@ -79,12 +74,12 @@ void McpBridgeServer::handleSocketLine(QLocalSocket* socket, const QByteArray& l
     const QJsonObject params = req.value("params").toObject();
     const QString target = method == "tools/call" ? params.value("name").toString() : params.value("uri").toString();
 
-    Controller* controller = frontController_ ? frontController_() : nullptr;
+    McpDocument* controller = frontController_ ? frontController_() : nullptr;
     if (!controller) {
         const QJsonObject errReply{{"ok", false}, {"error", QStringLiteral("No active pipeline document in GUI")}};
         socket->write(QJsonDocument(errReply).toJson(QJsonDocument::Compact) + '\n');
         socket->flush();
-        services_.diagnosticLog().warn(LogChannel::Mcp, "McpBridge", QString("%1 %2 failed: no active document").arg(method, target));
+        services_.log("McpBridge", QString("%1 %2 failed: no active document").arg(method, target), true);
         emit requestAudited(method, target, false, "No active document");
         return;
     }
@@ -103,8 +98,8 @@ void McpBridgeServer::handleSocketLine(QLocalSocket* socket, const QByteArray& l
 
     const QString summary = ok ? QStringLiteral("ok") : errSummary;
     if (ok)
-        services_.diagnosticLog().info(LogChannel::Mcp, "McpBridge", QString("%1 %2").arg(method, target));
+        services_.log("McpBridge", QString("%1 %2").arg(method, target), false);
     else
-        services_.diagnosticLog().warn(LogChannel::Mcp, "McpBridge", QString("%1 %2: %3").arg(method, target, errSummary));
+        services_.log("McpBridge", QString("%1 %2: %3").arg(method, target, errSummary), true);
     emit requestAudited(method, target, ok, summary);
 }

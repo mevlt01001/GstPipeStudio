@@ -7,18 +7,16 @@
 #include <functional>
 
 #include "mcpaudit.h"
+#include "mcpservercore.h"
 
-class AppServices;
-class Controller;
-class McpServerCore;
 class QLocalSocket;
 
 class McpBridgeServer : public QObject {
     Q_OBJECT
 public:
-    using ControllerProvider = std::function<Controller*()>;
+    using ControllerProvider = std::function<McpDocument*()>;  // the window's front document, null when none
 
-    McpBridgeServer(AppServices& services, McpAuditLogger& audit, ControllerProvider frontController,
+    McpBridgeServer(AgentServices services, McpAuditLogger& audit, ControllerProvider frontController,
                     QObject* parent = nullptr);
     ~McpBridgeServer() override;
 
@@ -36,7 +34,7 @@ private:
     void handleSocketLine(QLocalSocket* socket, const QByteArray& line);
     void stopInternal(bool emitSignal);
 
-    AppServices& services_;
+    AgentServices services_;
     McpAuditLogger& audit_;
     ControllerProvider frontController_;
     QLocalServer server_;

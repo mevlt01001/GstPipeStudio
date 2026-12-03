@@ -12,8 +12,18 @@ AppServices::AppServices(DocumentTiming timing, std::unique_ptr<IPluginBuilder> 
     connect(&catalog_, &FactoryCatalog::ready, &library_, &TemplateLibrary::reload);
     connect(&catalog_, &FactoryCatalog::ready, &plugins_, &PluginLibrary::changed);
     connect(&environment_, &EnvironmentService::checked, this, [this](const StartupResult& r) {
+        if (r.state == StartupResult::Ready && !catalog_.loaded()) catalog_.load();  // GStreamer can answer now
         emit environmentChecked(r.state == StartupResult::Ready ? r.statusText() : "GStreamer check: the environment is not ready");
     });
+}
+
+AgentServices AppServices::agents() {
+    return {{catalog_, plugins_, exporter_},
+            [this]() -> std::unique_ptr<McpDocument> { return std::make_unique<Controller>(*this); },
+            [this](const QString& source, const QString& text, bool warning) {
+                if (warning) diagnosticLog_.warn(LogChannel::Mcp, source, text);
+                else diagnosticLog_.info(LogChannel::Mcp, source, text);
+            }};
 }
 
 void AppServices::describeEnvironment(SupportInfo& info) const {

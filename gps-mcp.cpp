@@ -180,7 +180,7 @@ int main(int argc, char* argv[]) {
     app.setApplicationName(BuildInfo::settingsName());
 
     AppServices services;
-    McpServerCore core(services, services.mcpAudit(), headless);
+    McpServerCore core(services.agents(), services.mcpAudit(), headless);
 
     std::atomic<bool> eofReached{false};
     std::thread reader([&app, &core, &eofReached] {

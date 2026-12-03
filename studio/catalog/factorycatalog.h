@@ -24,11 +24,11 @@ class FactoryCatalog : public ElementCatalog {
 public:
     explicit FactoryCatalog(QObject* parent = nullptr) : ElementCatalog(parent) {}
 
-    void load();  // the factory list; ready() when it arrived
+    void load() override;  // the factory list; ready() when it arrived
     void reloadList(std::function<void(bool)> done = {});
     void forgetFactory(const QString& factory);
     void reloadFactory(const QString& factory, std::function<void(bool)> done = {});
-    bool loaded() const { return loaded_; }
+    bool loaded() const override { return loaded_; }
     const std::vector<FactoryEntry>& entries() const override { return entries_; }
 
     const ElementInfo* info(const QString& factory) const override;  // nullptr until fetchInfo() brought it
@@ -44,8 +44,6 @@ public:
     void fetchCompatible(const QString& caps, QObject* context, NamesCallback done) override;  // ranked factories that can follow these caps
     gps::TraitsFn traits() const override;
 
-signals:
-    void ready();
 
 private:
     HelperClient* ask(const QStringList& args, std::function<void(const HelperResult&)> done);

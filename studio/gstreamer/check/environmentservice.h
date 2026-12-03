@@ -1,17 +1,15 @@
 // environmentservice.h – the GStreamer check of the process (StartupCheck): run when the window opens and again on
-// Retry, never per tab. When GStreamer is ready it starts loading the shared factory catalog.
+// Retry, never per tab. Its owner starts loading the factory catalog once GStreamer is ready.
 #pragma once
 
 #include <QObject>
 
 #include "startupcheck.h"
 
-class FactoryCatalog;
-
 class EnvironmentService : public QObject {
     Q_OBJECT
 public:
-    explicit EnvironmentService(FactoryCatalog& catalog, QObject* parent = nullptr);
+    explicit EnvironmentService(QObject* parent = nullptr);
 
     void check();  // asynchronous; checked() follows
     const StartupResult& result() const { return check_.result(); }
@@ -21,6 +19,5 @@ signals:
     void checked(const StartupResult& result);
 
 private:
-    FactoryCatalog& catalog_;
     StartupCheck check_;
 };

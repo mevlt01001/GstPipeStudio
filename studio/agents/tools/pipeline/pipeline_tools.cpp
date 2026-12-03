@@ -9,10 +9,7 @@
 #include <QTimer>
 #include <algorithm>
 
-#include "appservices.h"
 #include "boxplacement.h"
-#include "controller.h"
-#include "factorycatalog.h"
 #include "helperclient.h"
 #include "mcp_tool_helpers.h"
 
@@ -25,15 +22,15 @@ QString GetPipelineStateTool::description() const {
 QJsonObject GetPipelineStateTool::inputSchema() const { return makeSchema({}); }
 
 QJsonObject GetPipelineStateTool::execute(McpToolContext& ctx, const QJsonObject& /*args*/, bool* isError) const {
-    if (!ctx.controller) {
+    if (!ctx.document) {
         if (isError) *isError = true;
         return toolTextResult("No active controller", true);
     }
     return toolJsonResult({
-        {"graph", serializeGraph(ctx.controller->plan())},
-        {"validation", serializeUpdateResult(ctx.controller->result())},
-        {"busy", ctx.controller->busy()},
-        {"busyReason", ctx.controller->busyReason()},
+        {"graph", serializeGraph(ctx.document->plan())},
+        {"validation", serializeUpdateResult(ctx.document->result())},
+        {"busy", ctx.document->busy()},
+        {"busyReason", ctx.document->busyReason()},
     });
 }
 
@@ -49,7 +46,7 @@ QJsonObject EditPipelineTool::inputSchema() const {
 }
 
 QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& args, bool* isError) const {
-    if (!ctx.controller) {
+    if (!ctx.document) {
         if (isError) *isError = true;
         return toolTextResult("No active controller", true);
     }
@@ -70,7 +67,7 @@ QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& ar
     if (!factoriesToFetch.isEmpty()) {
         bool missingAny = false;
         for (const QString& f : factoriesToFetch) {
-            if (!ctx.services.catalog().info(f)) {
+            if (!ctx.services.catalog.info(f)) {
                 missingAny = true;
                 break;
             }
@@ -80,7 +77,7 @@ QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& ar
             QTimer timer;
             timer.setSingleShot(true);
             QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-            ctx.services.catalog().fetchInfos(factoriesToFetch, ctx.asyncContext, [&](bool) { loop.quit(); });
+            ctx.services.catalog.fetchInfos(factoriesToFetch, ctx.asyncContext, [&](bool) { loop.quit(); });
             timer.start(10000);
             loop.exec();
         }
@@ -91,7 +88,7 @@ QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& ar
     QStringList launchDescriptions;
     QString err;
 
-    const bool ok = ctx.controller->applyBatchEdit("MCP edit_pipeline", [&](gps::Graph& g, QString* localErr) {
+    const bool ok = ctx.document->applyBatchEdit("MCP edit_pipeline", [&](gps::Graph& g, QString* localErr) {
         QHash<QString, QString> aliases;
         std::vector<std::string> unpositioned;
         auto resolve = [&](const QString& name) { return aliases.value(name, name); };
@@ -237,7 +234,7 @@ QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& ar
         QTimer timer;
         timer.setSingleShot(true);
         QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-        ctx.controller->addLaunch(desc, Controller::kFree, Controller::kFree, [&](const QStringList& added) {
+        ctx.document->addLaunch(desc, McpDocument::kFree, McpDocument::kFree, [&](const QStringList& added) {
             created.append(added);
             loop.quit();
         });
@@ -245,11 +242,11 @@ QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& ar
         loop.exec();
     }
 
-    if (wantAlign) ctx.controller->niceAlign();
+    if (wantAlign) ctx.document->niceAlign();
 
     QJsonArray createdArr;
     for (const QString& c : created) createdArr.append(c);
-    return toolJsonResult({{"ok", true}, {"created", createdArr}, {"graph", serializeGraph(ctx.controller->plan())}});
+    return toolJsonResult({{"ok", true}, {"created", createdArr}, {"graph", serializeGraph(ctx.document->plan())}});
 }
 
 QString ValidatePipelineTool::name() const { return QStringLiteral("validate_pipeline"); }
@@ -261,11 +258,11 @@ QString ValidatePipelineTool::description() const {
 QJsonObject ValidatePipelineTool::inputSchema() const { return makeSchema({}); }
 
 QJsonObject ValidatePipelineTool::execute(McpToolContext& ctx, const QJsonObject& /*args*/, bool* isError) const {
-    if (!ctx.controller) {
+    if (!ctx.document) {
         if (isError) *isError = true;
         return toolTextResult("No active controller", true);
     }
-    if (ctx.controller->plan().empty()) {
+    if (ctx.document->plan().empty()) {
         return toolJsonResult({
             {"status", "empty"},
             {"message", "Pipeline is empty"},
@@ -279,18 +276,18 @@ QJsonObject ValidatePipelineTool::execute(McpToolContext& ctx, const QJsonObject
     QTimer timer;
     timer.setSingleShot(true);
     bool finished = false;
-    auto conn = QObject::connect(ctx.controller, &Controller::updateFinished, &loop, [&](bool) {
+    auto conn = ctx.document->onValidated(&loop, [&](bool) {
         finished = true;
         loop.quit();
     });
     QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
 
-    if (!ctx.controller->refresh()) {
-        if (!ctx.controller->updating()) {
+    if (!ctx.document->refresh()) {
+        if (!ctx.document->updating()) {
             QObject::disconnect(conn);
             if (isError) *isError = true;
             return toolTextResult(
-                ctx.controller->busyReason().isEmpty() ? "Unable to start validation" : ctx.controller->busyReason(),
+                ctx.document->busyReason().isEmpty() ? "Unable to start validation" : ctx.document->busyReason(),
                 true);
         }
     }
@@ -302,7 +299,7 @@ QJsonObject ValidatePipelineTool::execute(McpToolContext& ctx, const QJsonObject
         if (isError) *isError = true;
         return toolTextResult("validate_pipeline timed out waiting for gps-update", true);
     }
-    return toolJsonResult(serializeUpdateResult(ctx.controller->result()));
+    return toolJsonResult(serializeUpdateResult(ctx.document->result()));
 }
 
 QString ProbePipelineMetricsTool::name() const { return QStringLiteral("probe_pipeline_metrics"); }
@@ -316,11 +313,11 @@ QJsonObject ProbePipelineMetricsTool::inputSchema() const {
 }
 
 QJsonObject ProbePipelineMetricsTool::execute(McpToolContext& ctx, const QJsonObject& args, bool* isError) const {
-    if (!ctx.controller) {
+    if (!ctx.document) {
         if (isError) *isError = true;
         return toolTextResult("No active controller", true);
     }
-    if (ctx.controller->plan().empty()) {
+    if (ctx.document->plan().empty()) {
         if (isError) *isError = true;
         return toolTextResult("Cannot probe empty pipeline", true);
     }
@@ -333,7 +330,7 @@ QJsonObject ProbePipelineMetricsTool::execute(McpToolContext& ctx, const QJsonOb
     }
     const QString confPath = tmp.filePath("probe.conf");
     std::string saveErr;
-    if (!gps::conf::save(ctx.controller->plan(), toStd(confPath), &saveErr)) {
+    if (!gps::conf::save(ctx.document->plan(), toStd(confPath), &saveErr)) {
         if (isError) *isError = true;
         return toolTextResult(fromStd(saveErr), true);
     }

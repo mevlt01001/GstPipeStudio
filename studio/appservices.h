@@ -14,7 +14,8 @@
 #include "documenttiming.h"
 #include "environmentservice.h"
 #include "factorycatalog.h"
-#include "mcpaudit.h"
+#include "mcpservercore.h"
+#include "pipelinecompiler.h"
 #include "pluginlibrary.h"
 #include "templatelibrary.h"
 #include "viewpreferences.h"
@@ -41,6 +42,8 @@ public:
     BackupService& backups() override { return backups_; }
     DiagnosticLog& diagnosticLog() { return diagnosticLog_; }
     McpAuditLogger& mcpAudit() { return mcpAudit_; }
+    // What an AI agent's server needs of the process: the catalog, the plugins, the exporter, a new document and the log.
+    AgentServices agents();
 
     // ---- what a document asks of the view preferences and the GStreamer check
     bool autoAlign() const override { return view_.autoAlign(); }
@@ -84,11 +87,12 @@ private:
     FactoryCatalog catalog_;
     PluginRegistry registry_{catalog_};
     TemplateCatalog templateCatalog_{catalog_};
-    EnvironmentService environment_{catalog_};
+    EnvironmentService environment_;
     TemplateLibrary library_{templateCatalog_};
     std::unique_ptr<IPluginBuilder> pluginBuilder_;
     PluginLibrary plugins_;
     ViewPreferences view_;
+    SharedLibPipelineExporter exporter_;
     BackupService backups_;
     DiagnosticLog diagnosticLog_;
     McpAuditLogger mcpAudit_;

@@ -159,7 +159,8 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     connect(mcpPanel_, &McpInspectorPanel::clientError, this, [this](const QString& message) {
         notify({NoticeSeverity::Error, "MCP client configuration failed", message, false});
     });
-    mcpBridge_ = new McpBridgeServer(services_, services_.mcpAudit(), [this] { return front() ? front()->controller() : nullptr; }, this);
+    mcpBridge_ = new McpBridgeServer(services_.agents(), services_.mcpAudit(),
+                                     [this]() -> McpDocument* { return front() ? front()->controller() : nullptr; }, this);
     connect(mcpBridge_, &McpBridgeServer::listeningChanged, this, [this, panel = QPointer<McpInspectorPanel>(mcpPanel_)](bool listening) {
         if (panel) panel->setBridgeListening(listening);
         updateMcpStatus();

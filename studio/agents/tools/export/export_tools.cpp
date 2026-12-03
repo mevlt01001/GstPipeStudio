@@ -3,10 +3,7 @@
 
 #include <QStringList>
 
-#include "appservices.h"
-#include "controller.h"
 #include "mcp_tool_helpers.h"
-#include "pipelinecompiler.h"
 
 QString ExportPipelineSoTool::name() const { return QStringLiteral("export_pipeline_so"); }
 
@@ -23,7 +20,7 @@ QJsonObject ExportPipelineSoTool::inputSchema() const {
 }
 
 QJsonObject ExportPipelineSoTool::execute(McpToolContext& ctx, const QJsonObject& args, bool* isError) const {
-    if (!ctx.controller) {
+    if (!ctx.document) {
         if (isError) *isError = true;
         return toolTextResult("No active controller", true);
     }
@@ -33,11 +30,10 @@ QJsonObject ExportPipelineSoTool::execute(McpToolContext& ctx, const QJsonObject
     if (args.contains("version")) opts.version = args.value("version").toString();
     if (args.contains("description")) opts.description = args.value("description").toString();
 
-    const PluginLibrary& plugins = ctx.services.plugins();
+    const PluginStore& plugins = ctx.services.plugins;
     opts.pluginModule = [&plugins](const QString& factory) { return plugins.publishedModule(factory); };
 
-    const SharedLibPipelineExporter exporter;
-    const PipelineExportResult res = exporter.exportGraph(ctx.controller->plan(), opts);
+    const PipelineExportResult res = ctx.services.exporter.exportGraph(ctx.document->plan(), opts);
     if (isError) *isError = !res.ok;
     return toolJsonResult({{"ok", res.ok},
                            {"soPath", res.soPath},
@@ -63,7 +59,7 @@ QJsonObject GenerateHostIntegrationPromptTool::inputSchema() const {
 
 QJsonObject GenerateHostIntegrationPromptTool::execute(McpToolContext& ctx, const QJsonObject& args,
                                                        bool* isError) const {
-    if (!ctx.controller) {
+    if (!ctx.document) {
         if (isError) *isError = true;
         return toolTextResult("No active controller", true);
     }
@@ -72,7 +68,7 @@ QJsonObject GenerateHostIntegrationPromptTool::execute(McpToolContext& ctx, cons
     const QString extra = args.value("extraNotes").toString();
 
     QStringList paramLines;
-    for (const auto& ex : ctx.controller->plan().exposed) {
+    for (const auto& ex : ctx.document->plan().exposed) {
         paramLines.append(QString("- `%1` -> `%2.%3`").arg(fromStd(ex.name), fromStd(ex.element), fromStd(ex.property)));
     }
     if (paramLines.isEmpty()) paramLines.append("- (No exposed parameters yet — use `edit_pipeline` with `expose_param`)");

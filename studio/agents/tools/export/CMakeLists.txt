@@ -1,1 +1,1 @@
-gps_component(gps_studio_agents_tools_export QT DEPS gps_studio_export gps_lib_mcptool gps_studio_documents_document gps_lib_mcphelpers gps_studio Qt6::Gui Qt6::Network)
+gps_component(gps_studio_agents_tools_export QT DEPS gps_lib_mcptool gps_lib_mcphelpers Qt6::Gui Qt6::Network)

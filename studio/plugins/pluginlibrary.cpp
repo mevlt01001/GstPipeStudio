@@ -64,7 +64,7 @@ QString buildKey(const QString& root, const QString& id) { return QDir(root).fil
 }  // namespace
 
 PluginLibrary::PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, QObject* parent)
-    : ComponentProvider(parent), registry_(registry), builder_(builder) {
+    : PluginStore(parent), registry_(registry), builder_(builder) {
     reload();
 }
 

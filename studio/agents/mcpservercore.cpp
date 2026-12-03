@@ -8,9 +8,8 @@
 #include <QLocalSocket>
 #include <utility>
 
-#include "appservices.h"
+#include "buildinfo.h"
 #include "builtin_tools.h"
-#include "controller.h"
 #include "mcpaudit.h"
 #include "mcp_tool_helpers.h"
 
@@ -70,8 +69,8 @@ QJsonObject jsonRpcError(const QJsonValue& id, int code, const QString& message)
 
 }  // namespace
 
-McpServerCore::McpServerCore(AppServices& services, McpAuditLogger& audit, bool headless, QObject* parent)
-    : QObject(parent), services_(services), audit_(audit), headless_(headless) {
+McpServerCore::McpServerCore(AgentServices services, McpAuditLogger& audit, bool headless, QObject* parent)
+    : QObject(parent), services_(std::move(services)), audit_(audit), headless_(headless) {
     registerBuiltinMcpTools(tools_, QString::fromUtf8(kDriverManualText));
 }
 
@@ -83,8 +82,8 @@ bool McpServerCore::registerTool(std::unique_ptr<IMcpTool> tool) {
     return tools_.registerItem(id, std::move(tool));
 }
 
-Controller* McpServerCore::ensureHeadlessController() {
-    if (!ownedController_) ownedController_ = std::make_unique<Controller>(services_);
+McpDocument* McpServerCore::ensureHeadlessController() {
+    if (!ownedController_ && services_.newDocument) ownedController_ = services_.newDocument();
     return ownedController_.get();
 }
 
@@ -222,7 +221,7 @@ std::optional<QJsonObject> McpServerCore::handleMessage(const QJsonObject& reque
     return response;
 }
 
-QJsonObject McpServerCore::executeLocalRequest(Controller* controller, const QString& method, const QJsonObject& params,
+QJsonObject McpServerCore::executeLocalRequest(McpDocument* controller, const QString& method, const QJsonObject& params,
                                                 bool* ok, QString* errorSummary) {
     bool localOk = true;
     QString localErr;
@@ -255,7 +254,7 @@ QJsonObject McpServerCore::handleInitialize(const QJsonObject& params) {
     return {
         {"protocolVersion", version},
         {"capabilities", QJsonObject{{"tools", QJsonObject{}}, {"resources", QJsonObject{}}, {"prompts", QJsonObject{}}}},
-        {"serverInfo", QJsonObject{{"name", "gps-mcp"}, {"version", QStringLiteral(GPS_APP_VERSION)}}},
+        {"serverInfo", QJsonObject{{"name", "gps-mcp"}, {"version", BuildInfo::version()}}},
         {"instructions", QString::fromUtf8(kDriverManualText)},
     };
 }
@@ -272,7 +271,7 @@ QJsonObject McpServerCore::handleResourcesList() {
     };
 }
 
-QJsonObject McpServerCore::handleResourcesRead(Controller* controller, const QJsonObject& params, bool* ok, QString* err) {
+QJsonObject McpServerCore::handleResourcesRead(McpDocument* controller, const QJsonObject& params, bool* ok, QString* err) {
     const QString uri = params.value("uri").toString();
     QString mime = "text/markdown";
     QString text;
@@ -293,7 +292,7 @@ QJsonObject McpServerCore::handleResourcesRead(Controller* controller, const QJs
     } else if (uri == "gps://workspace/custom-plugins") {
         mime = "application/json";
         if (const IMcpTool* tool = tools_.find("list_custom_plugins")) {
-            McpToolContext ctx{services_, controller, this};
+            McpToolContext ctx{services_.tools, controller, this};
             bool isError = false;
             text = tool->execute(ctx, {}, &isError).value("content").toArray().at(0).toObject().value("text").toString();
         }
@@ -383,7 +382,7 @@ QJsonObject McpServerCore::handleToolsList() {
     return {{"tools", tools}};
 }
 
-QJsonObject McpServerCore::handleToolsCall(Controller* controller, const QJsonObject& params, bool* ok, QString* err) {
+QJsonObject McpServerCore::handleToolsCall(McpDocument* controller, const QJsonObject& params, bool* ok, QString* err) {
     const QString name = params.value("name").toString();
     const QJsonObject args = params.value("arguments").toObject();
     const IMcpTool* tool = tools_.find(name.toStdString());
@@ -395,7 +394,7 @@ QJsonObject McpServerCore::handleToolsCall(Controller* controller, const QJsonOb
     }
 
     bool isError = false;
-    McpToolContext ctx{services_, controller, this};
+    McpToolContext ctx{services_.tools, controller, this};
     const QJsonObject res = tool->execute(ctx, args, &isError);
 
     if (ok) *ok = !isError;

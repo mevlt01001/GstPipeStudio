@@ -7,8 +7,6 @@
 #include <algorithm>
 #include <utility>
 
-#include "appservices.h"
-#include "factorycatalog.h"
 #include "mcp_tool_helpers.h"
 
 GetStudioManualTool::GetStudioManualTool(QString manualText) : manualText_(std::move(manualText)) {}
@@ -39,12 +37,12 @@ QJsonObject SearchElementsTool::inputSchema() const {
 }
 
 QJsonObject SearchElementsTool::execute(McpToolContext& ctx, const QJsonObject& args, bool* /*isError*/) const {
-    FactoryCatalog& catalog = ctx.services.catalog();
+    ElementCatalog& catalog = ctx.services.catalog;
     if (!catalog.loaded()) {
         QEventLoop loop;
         QTimer timer;
         timer.setSingleShot(true);
-        QObject::connect(&catalog, &FactoryCatalog::ready, &loop, &QEventLoop::quit);
+        QObject::connect(&catalog, &ElementCatalog::ready, &loop, &QEventLoop::quit);
         QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
         catalog.load();
         timer.start(10000);
@@ -119,13 +117,13 @@ QJsonObject InspectElementTool::execute(McpToolContext& ctx, const QJsonObject& 
         return toolTextResult("Missing required argument: factory", true);
     }
 
-    const ElementInfo* cached = ctx.services.catalog().info(factory);
+    const ElementInfo* cached = ctx.services.catalog.info(factory);
     if (!cached) {
         QEventLoop loop;
         QTimer timer;
         timer.setSingleShot(true);
         QObject::connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
-        ctx.services.catalog().fetchInfo(factory, ctx.asyncContext, [&](const ElementInfo* info) {
+        ctx.services.catalog.fetchInfo(factory, ctx.asyncContext, [&](const ElementInfo* info) {
             cached = info;
             loop.quit();
         });

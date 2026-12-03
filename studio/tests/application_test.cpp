@@ -379,7 +379,7 @@ private slots:
         QVERIFY(auditDir.isValid());
         AppServices services;
         McpAuditLogger audit(auditDir.path());
-        McpServerCore server(services, audit, /*headless=*/true);
+        McpServerCore server(services.agents(), audit, /*headless=*/true);
 
         QVERIFY(server.registerTool(std::make_unique<CustomEchoTool>()));
         QVERIFY(!server.registerTool(std::make_unique<CustomEchoTool>()));
