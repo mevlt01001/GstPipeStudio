@@ -15,5 +15,12 @@ add_subdirectory(actions)
 add_subdirectory(conf)
 add_subdirectory(wire)
 
+# The libraries written with Qt text, built when Qt is there: what the studio's export writes into generated C++.
+find_package(Qt6 QUIET COMPONENTS Core)
+if(TARGET Qt6::Core)
+    add_subdirectory(boundaryports)
+    add_subdirectory(cescape)
+endif()
+
 gps_node(gps_lib gps_lib_files gps_lib_launchtext gps_lib_runtime gps_lib_capstext gps_lib_pads gps_lib_graph gps_lib_names gps_lib_templates gps_lib_catalog gps_lib_pipeline gps_lib_nodes gps_lib_actions gps_lib_conf gps_lib_wire)
 add_library(GstPipeStudio::Lib ALIAS gps_lib)

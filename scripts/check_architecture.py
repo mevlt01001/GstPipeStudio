@@ -94,6 +94,8 @@ QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
 PURITY = (
     ("gstreamer", {QT}),
     ("lib/gstterms", {QT}),
+    ("lib/boundaryports", {GST, WIDGETS}),
+    ("lib/cescape", {GST, WIDGETS}),
     ("studio/agents/base/registry", {QT, GST}),
     ("lib", {QT, GST}),
     ("studio", {GST, WIDGETS}),
