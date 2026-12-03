@@ -1,4 +1,0 @@
-# Languages still to move or to clean of application state (scripts/check_architecture.py, docs/architecture/modules.md). Only ever shrinks.
-studio/helperclient: keeps application state (helperclient.cpp)
-vocabulary/apppaths: keeps application state (apppaths.cpp)
-vocabulary/settings: keeps application state (settings.cpp)
