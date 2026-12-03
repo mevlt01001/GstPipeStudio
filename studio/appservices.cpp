@@ -1,4 +1,5 @@
 #include "appservices.h"
+#include "projecttarget.h"
 
 #include "savetarget.h"
 
@@ -7,7 +8,9 @@ AppServices::AppServices(DocumentTiming timing, QObject* parent)
           qEnvironmentVariable("GPS_ELEMENT_SDK_DIR"), GPS_ELEMENT_SDK_BUILD_DIR}), parent) {}
 
 AppServices::AppServices(DocumentTiming timing, std::unique_ptr<IPluginBuilder> builder, QObject* parent)
-    : QObject(parent), timing_(timing), pluginBuilder_(std::move(builder)), plugins_(catalog_, *pluginBuilder_) {}
+    : QObject(parent), timing_(timing), pluginBuilder_(std::move(builder)), plugins_(registry_, *pluginBuilder_) {
+    connect(&catalog_, &FactoryCatalog::ready, &plugins_, &PluginLibrary::changed);
+}
 
 std::unique_ptr<SaveTarget> AppServices::targetFor(const QString& sessionKey) {
     const QString kind = SaveTarget::kindOf(sessionKey), value = SaveTarget::valueOf(sessionKey);

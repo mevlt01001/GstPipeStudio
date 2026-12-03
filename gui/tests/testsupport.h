@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "appservices.h"
+#include "projecttarget.h"
 #include "controller.h"
 #include "settings.h"
 #include "theme.h"

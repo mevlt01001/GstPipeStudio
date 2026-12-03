@@ -1,7 +1,6 @@
 #include "pluginlibrary.h"
 
 #include "contract.h"
-#include "factorycatalog.h"
 #include "pluginpaths.h"
 #include "pluginscaffolder.h"
 
@@ -64,9 +63,8 @@ QString buildKey(const QString& root, const QString& id) { return QDir(root).fil
 
 }  // namespace
 
-PluginLibrary::PluginLibrary(FactoryCatalog& catalog, IPluginBuilder& builder, QObject* parent)
-    : ComponentProvider(parent), catalog_(catalog), builder_(builder) {
-    connect(&catalog_, &FactoryCatalog::ready, this, &PluginLibrary::changed);
+PluginLibrary::PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, QObject* parent)
+    : ComponentProvider(parent), registry_(registry), builder_(builder) {
     reload();
 }
 
@@ -154,7 +152,7 @@ QList<ComponentInfo> PluginLibrary::components() const {
     QList<ComponentInfo> result;
     for (const auto& entry : entries_) {
         const QString id = entry.spec.id;
-        const auto* available = QFileInfo(modulePath(entry)).isFile() ? catalog_.entry(id) : nullptr;
+        const auto* available = QFileInfo(modulePath(entry)).isFile() ? registry_.entry(id) : nullptr;
         const bool input = available ? !available->isSource : entry.spec.hasPort(PluginDirection::Sink);
         const bool output = available ? !available->isSink : entry.spec.hasPort(PluginDirection::Src);
         ComponentInfo info;
@@ -178,7 +176,7 @@ QString PluginLibrary::placementError(const QString& id) const {
     const auto* entry = find(id);
     if (!entry) return "The plugin is no longer in the library.";
     if (!QFileInfo(modulePath(*entry)).isFile()) return "Build " + id + " before adding it to a pipeline.";
-    if (!catalog_.entry(id)) return "The factory " + id + " is unavailable. Refresh the library or rebuild the plugin.";
+    if (!registry_.entry(id)) return "The factory " + id + " is unavailable. Refresh the library or rebuild the plugin.";
     return {};
 }
 
@@ -195,8 +193,8 @@ std::optional<gps::NodeRef> PluginLibrary::place(gps::Graph& graph, const QStrin
 
 QString PluginLibrary::newIdError(const QString& id) const {
     if (const auto why = PluginSpec::idError(id); !why.isEmpty()) return why;
-    if (!catalog_.loaded()) return "Wait for the GStreamer factory catalog to load.";
-    if (find(id) || QFileInfo::exists(directory(id)) || catalog_.entry(id))
+    if (!registry_.loaded()) return "Wait for the GStreamer factory catalog to load.";
+    if (find(id) || QFileInfo::exists(directory(id)) || registry_.entry(id))
         return "The factory ID " + id + " is already in use.";
     return {};
 }
@@ -224,10 +222,10 @@ void PluginLibrary::reload() {
         entries_.insert(name, std::move(entry));
     }
     for (auto iter = previous.constBegin(); iter != previous.constEnd(); ++iter) {
-        if (oldRoot != root_ || !find(iter.key()) || !QFileInfo::exists(modulePath(iter.value()))) catalog_.forgetFactory(iter.key());
+        if (oldRoot != root_ || !find(iter.key()) || !QFileInfo::exists(modulePath(iter.value()))) registry_.forgetFactory(iter.key());
     }
     emit changed();
-    if (!entries_.isEmpty() || !previous.isEmpty()) catalog_.reloadList();
+    if (!entries_.isEmpty() || !previous.isEmpty()) registry_.reloadList();
 }
 
 bool PluginLibrary::writeManifest(const QString& at, const Entry& entry, QString* error) const {
@@ -354,7 +352,7 @@ void PluginLibrary::buildFinished(const QString& id, const QString& root, const 
     }
     if (result.ok) result.ok = PluginModules::publish(result.module, modulePath(*find(id)), &result.error);
     if (!result.ok) return finish(std::move(result));
-    catalog_.reloadFactory(id, [finish, result = std::move(result)](bool ok) mutable {
+    registry_.reloadFactory(id, [finish, result = std::move(result)](bool ok) mutable {
         result.ok = ok;
         if (!ok) result.error = "The factory was verified but could not be refreshed in the active GStreamer registry.";
         finish(std::move(result));
@@ -430,9 +428,9 @@ bool PluginLibrary::remove(const QString& id) {
     if (!QFile::moveToTrash(staging.path())) return rollback();
     for (const auto& member : members) {
         entries_.remove(member);
-        catalog_.forgetFactory(member);
+        registry_.forgetFactory(member);
     }
-    catalog_.reloadList();
+    registry_.reloadList();
     emit changed();
     return true;
 }
@@ -530,7 +528,7 @@ void PluginLibrary::importModule(const QString& path, QObject* context, std::fun
         auto remaining = std::make_shared<qsizetype>(installed.size());
         auto failed = std::make_shared<QStringList>();
         for (const auto& id : installed) {
-            catalog_.reloadFactory(id, [guard, this, id, installed, remaining, failed, done](bool ok) {
+            registry_.reloadFactory(id, [guard, this, id, installed, remaining, failed, done](bool ok) {
                 if (!ok) *failed << id;
                 if (--*remaining != 0) return;
                 emit changed();

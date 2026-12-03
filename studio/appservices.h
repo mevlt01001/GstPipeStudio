@@ -42,8 +42,25 @@ public:
     McpAuditLogger& mcpAudit() { return mcpAudit_; }
 
 private:
+    // The catalog as the plugins see it (pluginlibrary.h).
+    class PluginRegistry final : public IPluginRegistry {
+    public:
+        explicit PluginRegistry(FactoryCatalog& catalog) : catalog_(catalog) {}
+        bool loaded() const override { return catalog_.loaded(); }
+        const gps::FactoryEntry* entry(const QString& factory) const override { return catalog_.entry(factory); }
+        void forgetFactory(const QString& factory) override { catalog_.forgetFactory(factory); }
+        void reloadList() override { catalog_.reloadList(); }
+        void reloadFactory(const QString& factory, std::function<void(bool)> done) override {
+            catalog_.reloadFactory(factory, std::move(done));
+        }
+
+    private:
+        FactoryCatalog& catalog_;
+    };
+
     DocumentTiming timing_;
     FactoryCatalog catalog_;
+    PluginRegistry registry_{catalog_};
     EnvironmentService environment_{catalog_};
     TemplateLibrary library_{catalog_};
     std::unique_ptr<IPluginBuilder> pluginBuilder_;

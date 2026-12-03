@@ -1,5 +1,6 @@
 // saveflow.cpp – see saveflow.h.
 #include "saveflow.h"
+#include "projecttarget.h"
 
 #include <QEventLoop>
 #include <QFileInfo>

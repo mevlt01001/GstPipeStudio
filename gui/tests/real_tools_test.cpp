@@ -13,6 +13,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include "pluginscaffolder.h"
+#include "projecttarget.h"
 
 #include "canvasscene.h"
 #include "canvasview.h"

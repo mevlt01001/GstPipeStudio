@@ -1,5 +1,6 @@
 // fileoperations.cpp – see fileoperations.h.
 #include "fileoperations.h"
+#include "projecttarget.h"
 #include "conf.h"
 
 #include <QClipboard>

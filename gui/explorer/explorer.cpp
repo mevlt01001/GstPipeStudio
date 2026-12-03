@@ -1,5 +1,6 @@
 // explorer.cpp – see explorer.h.
 #include "explorer.h"
+#include "projecttarget.h"
 
 #include <QDir>
 #include <QFileInfo>

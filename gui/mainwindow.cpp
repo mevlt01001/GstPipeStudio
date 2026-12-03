@@ -1,5 +1,6 @@
 // mainwindow.cpp – see mainwindow.h.
 #include "mainwindow.h"
+#include "projecttarget.h"
 
 #include "diskflow.h"
 #include "templateflow.h"

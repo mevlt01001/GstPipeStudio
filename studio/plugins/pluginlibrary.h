@@ -8,14 +8,25 @@
 #include "pluginspec.h"
 #include "plugintoolchain.h"
 
-class FactoryCatalog;
+// What the plugins need of the element catalog: whether it is loaded and knows a factory, and to be told to read the
+// plugins again after a build, an import or a removal. The owner hands in the catalog it keeps (AppServices).
+class IPluginRegistry {
+public:
+    virtual ~IPluginRegistry() = default;
+    virtual bool loaded() const = 0;
+    virtual const gps::FactoryEntry* entry(const QString& factory) const = 0;
+    virtual void forgetFactory(const QString& factory) = 0;
+    virtual void reloadList() = 0;
+    virtual void reloadFactory(const QString& factory, std::function<void(bool)> done) = 0;
+};
 
 enum class PluginBuildState { Untested, Building, Built, Outdated, Failed };
 
 class PluginLibrary : public ComponentProvider {
     Q_OBJECT
 public:
-    PluginLibrary(FactoryCatalog& catalog, IPluginBuilder& builder, QObject* parent = nullptr);
+    // Call changed() when the registry has loaded: the plugins' availability shows then.
+    PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, QObject* parent = nullptr);
 
     QString kind() const override { return "plugin"; }
     QString title() const override { return "Plugins"; }
@@ -72,7 +83,7 @@ private:
     bool installEntry(const Entry& entry, const QString& sourceDirectory, QString* error);
     void buildFinished(const QString& id, const QString& root, const QByteArray& revision, PluginBuildResult result,
                        const IPluginBuilder::Done& done);
-    FactoryCatalog& catalog_;
+    IPluginRegistry& registry_;
     IPluginBuilder& builder_;
     QString root_;
     QMap<QString, Entry> entries_;

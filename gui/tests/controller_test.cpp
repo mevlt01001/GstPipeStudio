@@ -2,6 +2,7 @@
 #include <QDir>
 #include <QScopeGuard>
 #include "pluginpaths.h"
+#include "projecttarget.h"
 #include "conf.h"
 #include <QLineF>
 #include <QSignalSpy>

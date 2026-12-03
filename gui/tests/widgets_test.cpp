@@ -35,6 +35,7 @@
 #include <QStatusBar>
 
 #include "canvasscene.h"
+#include "projecttarget.h"
 #include "conf.h"
 #include "canvasview.h"
 #include "capspage.h"
