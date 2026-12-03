@@ -295,42 +295,25 @@ def check_member_homes(errors: list[str]) -> None:
                 errors.append(f"{p.relative_to(ROOT)}: defines members of {m.group(1)}, which is {next(iter(owners))}'s")
 
 
-# The tree rule (component-tree skill): a part uses what is inside it and the base/ of each of its ancestors, nothing
-# else: never a sibling, a sibling's children or anything above it. Inside one base/ the parts build on each other in
-# order (the cycle check keeps that order). The folders of the old levels keep their old rule until they are moved:
-# a level uses the levels below it, and inside a level only two leaves of one folder may not use each other. The uses
-# still to remove are listed in TREE_BASELINE, which only shrinks (docs/architecture/module-guide.md).
+# The module rule (docs/architecture/modules.md): a module uses its own code, the faces of its direct children and
+# libraries, nothing else: never a sibling, a grandchild, its owner or anything above it. Two children that must work
+# together are put together by their owner. A library (lib/, sdk/) knows nothing of the tree and uses only libraries.
+# The uses still to remove are listed in TREE_BASELINE, which only shrinks.
 TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LEGACY_LEVELS: list[str] = []
+LIBRARIES = ("base", "sdk")
 
 
-def inside(folder: str, node: str) -> bool:
-    return node == "" or folder == node or folder.startswith(node + "/")
+def is_library(module: str) -> bool:
+    return any(module == lib or module.startswith(lib + "/") for lib in LIBRARIES)
 
 
 def may_use(user: str, used: str) -> bool:
-    if inside(used, user):
+    if is_library(used):
         return True
-    parts = user.split("/") if user else []
-    for depth in range(len(parts)):
-        ancestor = "/".join(parts[:depth])
-        if inside(used, f"{ancestor}/base" if ancestor else "base"):
-            return True
-    common = []
-    for a, b in zip(parts, used.split("/")):
-        if a != b:
-            break
-        common.append(a)
-    if "base" in common:
-        return True
-    top_user, top_used = parts[0] if parts else "", used.split("/")[0]
-    if top_user in LEGACY_LEVELS and top_used in LEGACY_LEVELS:
-        if LEGACY_LEVELS.index(top_used) < LEGACY_LEVELS.index(top_user):
-            return True
-        if top_used == top_user:
-            parent = user.rsplit("/", 1)[0] if "/" in user else ""
-            return not (parent and parent not in LEGACY_LEVELS and used.rsplit("/", 1)[0] == parent)
-    return False
+    if is_library(user):
+        return False
+    owner = used.rsplit("/", 1)[0] if "/" in used else ""
+    return owner == user
 
 
 def current_tree_breaks() -> list[str]:
@@ -340,10 +323,8 @@ def current_tree_breaks() -> list[str]:
         user = module[c]
         for d in deps:
             used = module[d]
-            if user.startswith("sdk") or used.startswith("sdk"):
-                continue
             if used != user and not may_use(user, used):
-                lines.add(f"{user} -> {used}")
+                lines.add(f"{user or '.'} -> {used}")
     return sorted(lines)
 
 
@@ -353,8 +334,8 @@ def check_tree_rule(errors: list[str]) -> int:
         known = {l.strip() for l in TREE_BASELINE.read_text().splitlines() if l.strip() and not l.startswith("#")}
     now = set(current_tree_breaks())
     for line in sorted(now - known):
-        errors.append(f"new use outside the tree rule (let the parent wire them, or move what both need into the "
-                      f"parent's base/; do not list it): {line}")
+        errors.append(f"new use outside the module rule (a module uses its own code, its direct children and "
+                      f"libraries; let the owner put two children together; do not list it): {line}")
     for line in sorted(known - now):
         errors.append(f"use is gone, strike it from {TREE_BASELINE.name}: {line}")
     return len(now)
@@ -377,8 +358,8 @@ def main() -> int:
     if "--write-cycle-baseline" in sys.argv or "--write-baselines" in sys.argv:
         CYCLE_BASELINE.write_text("# Dependency cycles still to break (scripts/check_architecture.py). Only ever shrinks.\n"
                                   + "\n".join(current_cycles()) + "\n")
-        TREE_BASELINE.write_text("# Uses outside the tree rule still to remove (scripts/check_architecture.py,"
-                                 " docs/architecture/module-guide.md). Only ever shrinks.\n" + "\n".join(current_tree_breaks()) + "\n")
+        TREE_BASELINE.write_text("# Uses outside the module rule still to remove (scripts/check_architecture.py,"
+                                 " docs/architecture/modules.md). Only ever shrinks.\n" + "\n".join(current_tree_breaks()) + "\n")
         print(f"wrote {CYCLE_BASELINE} and {TREE_BASELINE}")
         return 0
     files_checked, contracts_checked = check_purity(errors)
@@ -393,7 +374,7 @@ def main() -> int:
         return 1
 
     print(f"governance.architecture OK (files={files_checked}, contracts={contracts_checked}, cycles left={known_cycles}, "
-          f"uses outside the tree rule left={tree_breaks})")
+          f"uses outside the module rule left={tree_breaks})")
     return 0
 
 
