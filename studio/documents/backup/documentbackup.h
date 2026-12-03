@@ -1,5 +1,5 @@
 // documentbackup.h – the hot-exit backup of one document. After the configured delay, unsaved work goes to the
-// backups folder (BackupService); when the document is clean again (saved, reverted, undone
+// backups folder (BackupStore); when the document is clean again (saved, reverted, undone
 // to the save point) the backup goes. Quitting keeps it, and the next start reopens the document from it; closing the
 // tab without saving drops it.
 #pragma once
@@ -11,7 +11,7 @@
 #include <optional>
 #include <utility>
 
-#include "backupservice.h"
+#include "backupstore.h"
 #include "savetarget.h"
 
 class DocumentBackup : public QObject {
@@ -24,7 +24,7 @@ public:
         std::function<const SaveTarget&()> target;
         std::function<QByteArray()> content;
     };
-    DocumentBackup(BackupService& backups, Document document, int delayMs);
+    DocumentBackup(BackupStore& backups, Document document, int delayMs);
 
     QString id() const { return id_; }
     bool active() const { return active_; }   // it backs up unsaved work: once flushed, its backup is on disk
@@ -43,7 +43,7 @@ public:
 private:
     void write();
 
-    BackupService& backups_;
+    BackupStore& backups_;
     Document document_;
     QString id_;
     QTimer due_;

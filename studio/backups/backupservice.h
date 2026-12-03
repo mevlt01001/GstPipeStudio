@@ -13,21 +13,13 @@
 #include <optional>
 #include <utility>
 
+#include "backupstore.h"
 #include "settings.h"
 
-struct Backup {
-    Backup(QString id = {}, QString key = {}, QString title = {}, QByteArray base = {}, QString owner = {})
-        : id(std::move(id)), key(std::move(key)), title(std::move(title)), base(std::move(base)), owner(std::move(owner)) {}
-    QString id;     // "" for a tab to reopen that has no unsaved changes
-    QString key;    // its target's session key: "file:…", "template:…", "untitled:N"
-    QString title;  // its tab's text when it was written
-    QByteArray base;  // the file content the unsaved work was based on, as DocumentRegistry hashes it; empty: none
-    QString owner;    // the running application that writes it (BackupService's instance), "" for an older backup
-};
 
 // Two applications may run at once: each holds a lock in the folder while it runs, and leaves the backups another
 // running one writes alone (it does not reopen, count or drop them). One whose application is gone is anyone's.
-class BackupService {
+class BackupService : public BackupStore {
 public:
     BackupService();
     ~BackupService();
@@ -37,12 +29,11 @@ public:
     // is never counted: its tab comes back even when it could not load it (GStreamer not ready, say).
     static constexpr int kStartsKept = 3;
 
-    static QString newId();
     static QString contentOf(const QString& id);  // the .conf of the backup, "" for no id
 
-    bool write(const Backup& backup, const QByteArray& content) const;  // the content first, then what it is
-    void remove(const QString& id) const;
-    std::optional<Backup> find(const QString& id) const;  // a backup whose two files are there
+    bool write(const Backup& backup, const QByteArray& content) const override;  // the content first, then what it is
+    void remove(const QString& id) const override;
+    std::optional<Backup> find(const QString& id) const override;  // a backup whose two files are there
     QList<Backup> list() const;                           // every backup in the folder, oldest first
 
     // The tabs to reopen: the session's, in order, each with its backup; a backup the session does not name (a crash

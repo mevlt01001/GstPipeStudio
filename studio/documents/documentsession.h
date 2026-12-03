@@ -16,7 +16,7 @@ public:
 
 private:
     friend class DocumentSessions;
-    DocumentSession(AppServices& services, Controller* borrowed);
+    DocumentSession(DocumentContext& context, Controller* borrowed);
 
     std::unique_ptr<Controller> ownedController_;
     Controller& controller_;
@@ -25,13 +25,13 @@ private:
 
 class DocumentSessions final {
 public:
-    explicit DocumentSessions(AppServices& services) : services_(services) {}
+    explicit DocumentSessions(DocumentContext& context) : context_(context) {}
 
-    AppServices& services() const { return services_; }
+    DocumentContext& context() const { return context_; }
     DocumentSession& open(Controller* borrowed = nullptr);
     void close(DocumentSession& session);
 
 private:
-    AppServices& services_;
+    DocumentContext& context_;
     std::vector<std::unique_ptr<DocumentSession>> sessions_;
 };

@@ -1,8 +1,8 @@
 // documentbackup.cpp – see documentbackup.h.
 #include "documentbackup.h"
 
-DocumentBackup::DocumentBackup(BackupService& backups, Document document, int delayMs)
-    : backups_(backups), document_(std::move(document)), id_(BackupService::newId()) {
+DocumentBackup::DocumentBackup(BackupStore& backups, Document document, int delayMs)
+    : backups_(backups), document_(std::move(document)), id_(BackupStore::newId()) {
     due_.setSingleShot(true);
     due_.setInterval(delayMs);
     connect(&due_, &QTimer::timeout, this, &DocumentBackup::write);

@@ -67,17 +67,17 @@ private slots:
     }
 
     void catalogHasTheUsualElementsAndNvidiaBadges() {
-        QVERIFY(c->services().catalog().loaded());
-        QVERIFY2(c->services().catalog().entries().size() > 50, qPrintable(QString::number(c->services().catalog().entries().size())));
+        QVERIFY(servicesOf(*c).catalog().loaded());
+        QVERIFY2(servicesOf(*c).catalog().entries().size() > 50, qPrintable(QString::number(servicesOf(*c).catalog().entries().size())));
         QMap<QString, FactoryEntry> by;
-        for (const FactoryEntry& e : c->services().catalog().entries()) by[fromStd(e.factory)] = e;
+        for (const FactoryEntry& e : servicesOf(*c).catalog().entries()) by[fromStd(e.factory)] = e;
         for (const char* f : {"videotestsrc", "videoconvert", "fakesink", "queue", "tee", "compositor"}) QVERIFY2(by.contains(f), f);
         QVERIFY(by["videotestsrc"].isSource);
         QVERIFY(!by["videoconvert"].isSource);
         QVERIFY(by["tee"].hasRequestSrc);
         int nvidia = 0;
-        for (const FactoryEntry& e : c->services().catalog().entries()) nvidia += e.nvidia;
-        qInfo() << "factories:" << c->services().catalog().entries().size() << "nvidia:" << nvidia;
+        for (const FactoryEntry& e : servicesOf(*c).catalog().entries()) nvidia += e.nvidia;
+        qInfo() << "factories:" << servicesOf(*c).catalog().entries().size() << "nvidia:" << nvidia;
     }
 
     void elementInfoParses() {
@@ -224,7 +224,7 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(ended.size(), 1, 20000);
         QCOMPARE(ended.front().front().toString(), QString("eos"));
 
-        MainWindow window(&opened);
+        MainWindow window(servicesOf(opened), &opened);
         window.show();
         QTRY_VERIFY(window.pluginView()->itemOf("plugin|" + id));
         QVERIFY(window.pluginView()->itemOf("plugin|" + id)->text(0).endsWith("✓"));
@@ -376,7 +376,7 @@ private slots:
 
     void importsARealLaunchPipelineIntoAnUnsavedCanvas() {
         c->newPlan(std::make_unique<UntitledTarget>(1));
-        MainWindow window(c.get());
+        MainWindow window(servicesOf(*c), c.get());
         window.show();
         QVERIFY(window.findChild<QAction*>("actionImportLaunch"));
         QVERIFY(c->importLaunch("videotestsrc num-buffers=5 is-live=true ! queue ! fakesink sync=false"));
@@ -400,7 +400,7 @@ private slots:
         QTemporaryDir dir;
         const QString projectPath = dir.filePath("proj/pipeline.conf");
         c->newPlan(std::make_unique<ProjectConfTarget>(projectPath));
-        MainWindow window(c.get());
+        MainWindow window(servicesOf(*c), c.get());
         window.show();
 
         QVERIFY(window.front()->controller()->addLaunch("videotestsrc num-buffers=5 is-live=true ! queue ! fakesink sync=false"));
@@ -425,7 +425,7 @@ private slots:
     // top down, every link ends at its own pad, no two links cross, and a right-angle route has only straight pieces.
     void linksIntoOneMixerStayInOrderWithEitherStyle() {
         c->newPlan(std::make_unique<UntitledTarget>(1));
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.resize(1280, 860);
         w.show();
         QString launch = "compositor name=mix ! fakesink sync=false";
@@ -437,10 +437,10 @@ private slots:
             if (e.factory == "compositor") mixer = fromStd(e.name);
         }
         QVERIFY(!mixer.isEmpty());
-        const auto restore = qScopeGuard([&] { c->services().view().setRouting(layout::Routing::Curves); });
+        const auto restore = qScopeGuard([&] { servicesOf(*c).view().setRouting(layout::Routing::Curves); });
         for (const layout::Routing routing : {layout::Routing::Curves, layout::Routing::RightAngles}) {
             const bool square = routing == layout::Routing::RightAngles;
-            c->services().view().setRouting(routing);
+            servicesOf(*c).view().setRouting(routing);
             QSignalSpy aligned(&c->canvasLayout(), &CanvasLayout::aligned);
             QVERIFY(c->niceAlign());
             QVERIFY(aligned.wait(30000));
@@ -483,7 +483,7 @@ private slots:
     // The same screenshots as with the fakes, but with the real catalog (hundreds of factories) and real caps.
     void screenshotsWithTheRealCatalog() {
         c->newPlan(std::make_unique<UntitledTarget>(1));
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc", withProps({{"pattern", "ball"}}));
         QString convert = addAfter(*c, src, "src", "videoconvert");
@@ -496,11 +496,11 @@ private slots:
         QVERIFY(w.grab().save(QString("%1/ux_30_real_helpers.png").arg(shotDir())));
 
         QStringList compatible;
-        c->services().catalog().fetchCompatible(c->padAllowed(nv, "src"), c.get(), [&](const QStringList& l) { compatible = l; });
+        servicesOf(*c).catalog().fetchCompatible(c->padAllowed(nv, "src"), c.get(), [&](const QStringList& l) { compatible = l; });
         QVERIFY(waitFor([&] { return !compatible.isEmpty(); }));
         PickerData data;
         data.compatible = compatible;
-        for (const FactoryEntry& e : c->services().catalog().entries()) {
+        for (const FactoryEntry& e : servicesOf(*c).catalog().entries()) {
             if (!e.isSource) data.candidates.push_back(e);
         }
         QElapsedTimer timer;

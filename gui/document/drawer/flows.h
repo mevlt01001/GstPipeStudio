@@ -76,7 +76,7 @@ private:
     void abandonPending();
     // The catalog's sources (true) or everything that is not a source (false), for a picker.
     std::vector<FactoryEntry> factories(bool sources) const;
-    FactoryCatalog& catalog() const { return controller_->services().catalog(); }
+    ElementCatalog& catalog() const { return controller_->context().catalog(); }
     QList<const ComponentProvider*> providers() const;
 
     Controller* controller_;

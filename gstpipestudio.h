@@ -14,5 +14,5 @@ public:
 private:
     AppServices services_;
     DocumentSessions documents_{services_};
-    MainWindow window_{documents_};
+    MainWindow window_{services_, documents_};
 };

@@ -25,7 +25,7 @@ class SaveTarget;
 class DocumentTabs : public QObject {
     Q_OBJECT
 public:
-    DocumentTabs(DocumentSessions& sessions, QWidget* window);
+    DocumentTabs(AppServices& services, DocumentSessions& sessions, QWidget* window);
     ~DocumentTabs() override;  // the documents go first, while the docks and stacks that show their pages still stand
 
     QTabBar* bar() const { return bar_; }

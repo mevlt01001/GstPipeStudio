@@ -79,16 +79,16 @@
 #include "versionhistory.h"
 #include "windowchrome.h"
 
-MainWindow::MainWindow(DocumentSessions& sessions, QWidget* parent)
-    : MainWindow(sessions.services(), &sessions, nullptr, parent) {}
+MainWindow::MainWindow(AppServices& services, DocumentSessions& sessions, QWidget* parent)
+    : MainWindow(services, &sessions, nullptr, parent) {}
 
-MainWindow::MainWindow(Controller* controller, QWidget* parent)
-    : MainWindow(controller->services(), nullptr, controller, parent) {}
+MainWindow::MainWindow(AppServices& services, Controller* controller, QWidget* parent)
+    : MainWindow(services, nullptr, controller, parent) {}
 
 MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Controller* first, QWidget* parent)
     : QMainWindow(parent), services_(services), ownedSessions_(sessions ? nullptr : std::make_unique<DocumentSessions>(services)),
       saveFlow_(new SaveFlow(*this, *this, this)), registry_(new DocumentRegistry(this)), files_(new FileOperations(services_, *this, *this, this)),
-      tabs_(new DocumentTabs(sessions ? *sessions : *ownedSessions_, this)), commands_(new CommandSet(this)),
+      tabs_(new DocumentTabs(services_, sessions ? *sessions : *ownedSessions_, this)), commands_(new CommandSet(this)),
       menus_(new ContextMenus(*commands_, this)) {
     setObjectName("mainWindow");
     setWindowFlag(Qt::FramelessWindowHint);

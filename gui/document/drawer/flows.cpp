@@ -171,7 +171,7 @@ void Flows::chooseComponent(const QString& providerKind) {
 
 QList<const ComponentProvider*> Flows::providers() const {
     QList<const ComponentProvider*> out;
-    for (const ComponentProvider* p : controller_->services().providers()) out << p;
+    for (const ComponentProvider* p : controller_->context().providers()) out << p;
     return out;
 }
 
@@ -368,7 +368,7 @@ void Flows::showElementProperties(const QString& element, PanelSlot::Visibility 
         closeProperties();
         controller_->deleteElement(element);
     });
-    connect(&catalog(), &FactoryCatalog::factoryReloaded, page, [this, page, element, factory = fromStd(e->factory)](const QString& id) {
+    connect(&catalog(), &ElementCatalog::factoryReloaded, page, [this, page, element, factory = fromStd(e->factory)](const QString& id) {
         if (factory == id && propertyPage() == page) showElementProperties(element, PanelSlot::Visibility::Keep, page->edit());
     }, Qt::QueuedConnection);
     presentProperties(page, "Edit properties · " + title(element), visibility);

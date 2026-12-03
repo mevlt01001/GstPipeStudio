@@ -82,14 +82,14 @@ private slots:
     void cleanup() { c.reset(); }
 
     void emptyCanvas() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QTest::qWait(200);
         save(&w, "ux_01_empty_canvas");
     }
 
     void firstSource() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         addSource(*c, "videotestsrc", withProps({{"pattern", "snow"}, {"is-live", "true"}}));
         settleWindow(w);
@@ -97,7 +97,7 @@ private slots:
     }
 
     void completePipeline() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         buildRichPipeline();
         QVERIFY(c->result().complete());
@@ -113,7 +113,7 @@ private slots:
     }
 
     void demuxWithSometimesPadsAndUnknownData() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString file = addSource(*c, "filesrc", withProps({{"location", "/data/a.avi"}}));
         QString demux = addAfter(*c, file, "src", "avidemux");
@@ -125,7 +125,7 @@ private slots:
     }
 
     void failedUpdate() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString conv = addAfter(*c, src, "src", "videoconvert");
@@ -136,7 +136,7 @@ private slots:
     }
 
     void refusedLink() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         addAfter(*c, src, "src", "jpegdec");
@@ -145,7 +145,7 @@ private slots:
     }
 
     void crashedHelper() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         addSource(*c, "videotestsrc");
         QString bad = addSource(*c, "audiotestsrc", withProps({{"fake-crash", "1"}}));
@@ -162,7 +162,7 @@ private slots:
     }
 
     void drawerPages() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         buildRichPipeline();
         settleWindow(w);
@@ -211,7 +211,7 @@ private slots:
     }
 
     void menus() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         buildRichPipeline();
         settleWindow(w);
@@ -230,7 +230,7 @@ private slots:
     }
 
     void validatingAndSlow() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         buildRichPipeline();
         settleWindow(w);
@@ -255,7 +255,7 @@ private slots:
     }
 
     void helperStopped() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         addSource(*c, "videotestsrc");
         addSource(*c, "audiotestsrc", withProps({{"fake-crash", "1"}}));
@@ -275,7 +275,7 @@ private slots:
             qputenv("GPS_FAKE_GST_VERSION", k.version);
             qputenv("GPS_FAKE_NO_GST", k.noGst);
             qputenv("GPS_FAKE_BROKEN", k.broken);
-            MainWindow w(c.get());
+            MainWindow w(servicesOf(*c), c.get());
             w.show();
             QVERIFY(waitFor([&] { return w.showingSetup(); }));
             QTest::qWait(100);

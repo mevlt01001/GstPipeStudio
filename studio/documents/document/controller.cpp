@@ -36,12 +36,12 @@ QString shellQuote(const QString& s) {
 
 }  // namespace
 
-Controller::Controller(AppServices& services, QObject* parent)
-    : QObject(parent), services_(services),
-      layout_(new CanvasLayout(*this, [&services] { return services.view().routing(); }, this)),
+Controller::Controller(DocumentContext& context, QObject* parent)
+    : QObject(parent), context_(context),
+      layout_(new CanvasLayout(*this, [&context] { return context.linkStyle(); }, this)),
       templates_([this](const TemplateInstances::Change& change) { return edits_.transact(change); }, pipeline_,
-                 services.library(), services.catalog()),
-      views_(pipeline_, services.catalog(),
+                 context.library(), context.catalog()),
+      views_(pipeline_, context.catalog(),
              {[this] { return templates_.expandedSet(); }, [this](const QString& link) { return layout_->route(link); },
               [this] { return layout_->routing() == layout::Routing::RightAngles; }}) {
     edits_.setBlocker([this] { return blockedReason(); });
@@ -71,8 +71,8 @@ Controller::Controller(AppServices& services, QObject* parent)
     connect(&templates_, &TemplateInstances::logLine, this, logger());
     // The shared catalog already knows the factories other documents asked for; the Pipeline learns them now.
     catalog().forEachInfo([this](const QString& factory, const ElementInfo&) { registerFactory(factory); });
-    connect(&catalog(), &FactoryCatalog::infoArrived, this, &Controller::registerFactory);
-    connect(&catalog(), &FactoryCatalog::factoryReloaded, this, [this](const QString& factory) {
+    connect(&catalog(), &ElementCatalog::infoArrived, this, &Controller::registerFactory);
+    connect(&catalog(), &ElementCatalog::factoryReloaded, this, [this](const QString& factory) {
         if (std::none_of(plan().elements.begin(), plan().elements.end(),
                          [&](const gps::Element& element) { return element.factory == toStd(factory); })) return;
         if (running() || monitoring()) {
@@ -82,12 +82,10 @@ Controller::Controller(AppServices& services, QObject* parent)
         }
         validation_.request();  // emits changed, after the Pipeline receives the current pad definitions
     });
-    connect(&catalog(), &FactoryCatalog::notice, this, forwardError);
-    connect(&catalog(), &FactoryCatalog::logLine, this, logger());
-    connect(&services_.environment(), &EnvironmentService::checked, this, [this](const StartupResult& r) {
-        log(r.state == StartupResult::Ready ? r.statusText() : "GStreamer check: the environment is not ready");
-    });
-    connect(&services_.library(), &TemplateLibrary::changed, this, &Controller::changed);  // any tab wrote the library
+    connect(&catalog(), &ElementCatalog::notice, this, forwardError);
+    connect(&catalog(), &ElementCatalog::logLine, this, logger());
+    connect(&context_, &DocumentContext::environmentChecked, this, &Controller::log);
+    connect(&context_.library(), &ComponentProvider::changed, this, &Controller::changed);  // any tab wrote the library
 }
 
 void Controller::registerFactory(const QString& factory) {
@@ -147,9 +145,7 @@ SupportInfo Controller::supportInfo(const QString& title) const {
     if (result().valid()) i.validation = statusText(result()) + (result().message.empty() ? QString() : " – " + fromStd(result().message));
     else if (notValidated()) i.validation = "cancelled";
     i.logTail = logTail_.mid(qMax(0, logTail_.size() - 15));
-    const StartupResult& env = services_.environment().result();
-    if (env.state == StartupResult::Ready || env.state == StartupResult::TooOld) i.gstreamer = env.version;
-    if (env.state == StartupResult::Ready) i.nvidiaElements = env.nvidia ? env.nvidiaElements : 0;
+    context_.describeEnvironment(i);
     return i;
 }
 
@@ -238,7 +234,7 @@ QPointF Controller::spotAfter(const gps::Element& from) { return {from.x + metri
 // worked out on the draft it is placed in. After a pad it moves down off any box there, as an added element does.
 QStringList Controller::land(const ComponentRef& component, const QPointF& at, const std::optional<gps::PadRef>& after,
                              const std::function<void()>& retry) {
-    const ComponentProvider* provider = services_.provider(component.provider);
+    const ComponentProvider* provider = context_.provider(component.provider);
     if (!provider) return {};
     if (const auto why = provider->placementError(component.id); !why.isEmpty()) {
         report(NoticeSeverity::Warning, "Unable to insert component", why, false);
@@ -597,12 +593,12 @@ bool Controller::applyBatchEdit(const QString& action, const std::function<bool(
 
 // An edit of the user's, with automatic alignment on: the whole canvas follows, once for a burst of edits.
 void Controller::alignAfterEdit() {
-    if (!services_.view().autoAlign() || layout_->applying() || alignQueued_) return;
+    if (!context_.autoAlign() || layout_->applying() || alignQueued_) return;
     if (layout_->syncUniformShift() || layout_->isAligned()) return;
     alignQueued_ = true;
     QTimer::singleShot(0, this, [this] {
         alignQueued_ = false;
-        if (!services_.view().autoAlign() || layout_->applying() || layout_->syncUniformShift() || layout_->isAligned()) return;
+        if (!context_.autoAlign() || layout_->applying() || layout_->syncUniformShift() || layout_->isAligned()) return;
         niceAlign();
     });
 }

@@ -29,8 +29,6 @@ BackupService::BackupService() : instance_(newId()) {}
 
 BackupService::~BackupService() = default;
 
-QString BackupService::newId() { return QUuid::createUuid().toString(QUuid::Id128); }
-
 QString BackupService::contentOf(const QString& id) { return id.isEmpty() ? QString() : fileOf(id, ".conf"); }
 
 bool BackupService::write(const Backup& backup, const QByteArray& content) const {

@@ -46,6 +46,9 @@ inline AppServices& services() {
     return *shared;
 }
 
+// The services a test's Controller was made with: the test composed them, so it knows they are AppServices.
+inline AppServices& servicesOf(const Controller& c) { return static_cast<AppServices&>(c.context()); }
+
 // The application's folders (the template library among them) go below folder, or back to the real ones when it is
 // empty; the shared library reads its new folder at once.
 inline void useUserDir(const QString& folder) {
@@ -85,7 +88,7 @@ inline bool saved(const SaveResult& r) {
 inline const ElementInfo* need(Controller& c, const QString& factory) {
     const ElementInfo* found = nullptr;
     bool done = false;
-    c.services().catalog().fetchInfo(factory, &c, [&](const ElementInfo* i) {
+    servicesOf(c).catalog().fetchInfo(factory, &c, [&](const ElementInfo* i) {
         found = i;
         done = true;
     });
@@ -127,7 +130,7 @@ inline bool saveTemplate(Controller& c, const QString& name, const QStringList& 
 // Whether a copy on the canvas is older than its library template.
 inline bool holdsOlderTemplates(Controller& c) {
     for (const gps::TemplateInstance& t : c.plan().instances) {
-        if (c.services().library().isNewer(QString::fromStdString(t.templateName), t.revision)) return true;
+        if (servicesOf(c).library().isNewer(QString::fromStdString(t.templateName), t.revision)) return true;
     }
     return false;
 }

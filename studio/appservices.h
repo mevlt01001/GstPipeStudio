@@ -10,6 +10,7 @@
 
 #include "backupservice.h"
 #include "diagnosticlog.h"
+#include "documentsession.h"
 #include "documenttiming.h"
 #include "environmentservice.h"
 #include "factorycatalog.h"
@@ -18,28 +19,35 @@
 #include "templatelibrary.h"
 #include "viewpreferences.h"
 
-class AppServices : public QObject {
+// The context every document of the process runs in (DocumentContext, the documents' face).
+class AppServices : public DocumentContext {
     Q_OBJECT
 public:
     explicit AppServices(QObject* parent = nullptr) : AppServices(DocumentTiming::fromEnvironment(), parent) {}
     explicit AppServices(DocumentTiming timing, QObject* parent = nullptr);
     AppServices(DocumentTiming timing, std::unique_ptr<IPluginBuilder> builder, QObject* parent = nullptr);
 
-    const DocumentTiming& timing() const { return timing_; }
+    const DocumentTiming& timing() const override { return timing_; }
 
     EnvironmentService& environment() { return environment_; }
-    FactoryCatalog& catalog() { return catalog_; }
-    TemplateLibrary& library() { return library_; }
+    FactoryCatalog& catalog() override { return catalog_; }
+    TemplateLibrary& library() override { return library_; }
     PluginLibrary& plugins() { return plugins_; }
     // Everything that can be placed besides a single element, one section each in the picker and the Explorer.
-    QList<ComponentProvider*> providers() { return {&library_, &plugins_}; }
-    ComponentProvider* provider(const QString& kind) { return providerOf(providers(), kind); }
+    QList<ComponentProvider*> providers() override { return {&library_, &plugins_}; }
     // The target a session key ("<kind>:<value>") names, a provider's too; null when the kind is unknown.
     std::unique_ptr<SaveTarget> targetFor(const QString& sessionKey);
     ViewPreferences& view() { return view_; }
-    BackupService& backups() { return backups_; }
+    BackupService& backups() override { return backups_; }
     DiagnosticLog& diagnosticLog() { return diagnosticLog_; }
     McpAuditLogger& mcpAudit() { return mcpAudit_; }
+
+    // ---- what a document asks of the view preferences and the GStreamer check
+    bool autoAlign() const override { return view_.autoAlign(); }
+    bool connectedMove() const override { return view_.connectedMove(); }
+    layout::Routing linkStyle() const override { return view_.routing(); }
+    void describeEnvironment(SupportInfo& info) const override;
+    void checkEnvironment() override { environment_.check(); }
 
 private:
     // The catalog as the plugins see it (pluginlibrary.h).

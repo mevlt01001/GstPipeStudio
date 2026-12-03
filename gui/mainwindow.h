@@ -46,9 +46,9 @@ class ValidationIndicator;
 class MainWindow : public QMainWindow, public Workspace, public Notifier {
     Q_OBJECT
 public:
-    explicit MainWindow(DocumentSessions& sessions, QWidget* parent = nullptr);
-    // A caller can lend the first controller to inspect a window over an existing document.
-    explicit MainWindow(Controller* controller, QWidget* parent = nullptr);
+    MainWindow(AppServices& services, DocumentSessions& sessions, QWidget* parent = nullptr);
+    // A caller can lend the first controller (made with these services) to inspect a window over an existing document.
+    MainWindow(AppServices& services, Controller* controller, QWidget* parent = nullptr);
     ~MainWindow() override;
 
     // ---- the tabs: one Document each; the one in front is what the commands, menus and panels act on

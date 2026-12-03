@@ -398,8 +398,8 @@ void CanvasScene::beginItemDrag(const QString& name) {
     finishItemDrag();
     if (slide_) slide_->stop();
     if (locked_) return;
-    const auto& view = controller_->services().view();
-    chain_.begin(name, view.autoAlign(), view.connectedMove());
+    const DocumentContext& context = controller_->context();
+    chain_.begin(name, context.autoAlign(), context.connectedMove());
 }
 
 void CanvasScene::followItemDrag(ElementItem* item) { chain_.follow(item); }

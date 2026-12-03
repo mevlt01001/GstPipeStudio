@@ -275,7 +275,7 @@ private slots:
         services.catalog().load();
         QTRY_VERIFY(services.catalog().loaded());
         Controller opened(services);
-        MainWindow window(&opened);
+        MainWindow window(servicesOf(opened), &opened);
         window.show();
 
         auto* create = window.findChild<QToolButton*>("explorerNewPluginButton");
@@ -333,7 +333,7 @@ private slots:
     }
 
     void singleElementContextMenuCopiesAndPastes() {
-        MainWindow w(c.get()); w.show();
+        MainWindow w(servicesOf(*c), c.get()); w.show();
         const QString source = addSource(*c, "videotestsrc");
         w.scene()->rebuild();
         w.contextMenus()->element(*w.front(), source, QPoint(10, 10));
@@ -350,7 +350,7 @@ private slots:
     }
 
     void liveMetricsPanelShowsSamplesAndStops() {
-        MainWindow w(c.get()); w.show();
+        MainWindow w(servicesOf(*c), c.get()); w.show();
         QString source = addSource(*c, "videotestsrc");
         QString middle = addAfter(*c, source, "src", "videoconvert");
         addAfter(*c, middle, "src", "fakesink");
@@ -396,7 +396,7 @@ private slots:
     void expandedTemplateHasAFrameWithItsPadsOnTheBorder() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.resize(1400, 900);
         w.show();
         QString src, convert, sink;
@@ -450,7 +450,7 @@ private slots:
     void editTemplateOpensATabOfItsOwn() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -508,7 +508,7 @@ private slots:
     // Tabs as editors have them: a dot while a tab has unsaved changes, a file opens once, closing asks to save.
     void tabsMarkUnsavedChangesAndAskBeforeClosing() {
         QTemporaryDir root;
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         const QString src = addSource(*c, "videotestsrc");
         QVERIFY(!src.isEmpty());
@@ -566,7 +566,7 @@ private slots:
         QTemporaryDir root;
         useUserDir(root.filePath("user"));
         Settings::setProjectsLocation(root.path());
-        auto w = std::make_unique<MainWindow>(c.get());
+        auto w = std::make_unique<MainWindow>(servicesOf(*c), c.get());
         w->show();
         QCOMPARE(w->tabs()->tabText(0), QString("Untitled-1"));
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
@@ -612,9 +612,9 @@ private slots:
 
     // A new tab is ready at once: it shares the process's catalog and GStreamer check, and asks for neither again.
     void aNewTabSharesTheCatalogAndNeedsNoCheck() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
-        AppServices& shared = c->services();
+        AppServices& shared = servicesOf(*c);
         QVERIFY(waitFor([&] { return shared.environment().result().state == StartupResult::Ready; }));
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());  // the first tab is not pristine: New opens another
         QSignalSpy checked(&shared.environment(), &EnvironmentService::checked);
@@ -622,7 +622,7 @@ private slots:
         w.findChild<QAction*>("actionNew")->trigger();
         Controller* second = w.front()->controller();
         QVERIFY(second != c.get());
-        QCOMPARE(&second->services(), &shared);
+        QCOMPARE(&servicesOf(*second), &shared);
         QVERIFY(!w.showingSetup());
         QVERIFY(w.findChild<QAction*>("actionAddElement")->isEnabled());
         // A factory the first tab fetched is known here without asking gps-inspect again.
@@ -637,9 +637,9 @@ private slots:
     // The View menu sets one preference for every tab, the menu shows it however it was set, and the link style is
     // remembered.
     void theViewMenuSetsOnePreferenceForEveryTab() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
-        ViewPreferences& view = c->services().view();
+        ViewPreferences& view = servicesOf(*c).view();
         auto* rightAngles = w.findChild<QAction*>("actionLinkRightAngles");
         rightAngles->trigger();
         QCOMPARE(view.routing(), layout::Routing::RightAngles);
@@ -655,7 +655,7 @@ private slots:
 
     // The first tab's controller is the caller's and outlives its tab: what it says afterwards reaches no closed tab.
     void theCallersControllerOutlivesItsClosedTab() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         Document* first = w.front();
         Document* second = w.newDocument();
@@ -674,7 +674,7 @@ private slots:
         useUserDir(library.path());
         const QString a = root.filePath("a.conf"), b = root.filePath("b.conf");
         {
-            MainWindow w(c.get());
+            MainWindow w(servicesOf(*c), c.get());
             w.show();
             QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
             QVERIFY(w.saveFlow()->saveAs(w.front(), a));
@@ -686,7 +686,7 @@ private slots:
             QVERIFY(w.close());
         }
         auto fresh = makeController();
-        MainWindow again(fresh.get());
+        MainWindow again(servicesOf(*fresh), fresh.get());
         again.show();
         again.restoreSession();
         QCOMPARE(again.tabs()->count(), 2);
@@ -703,10 +703,10 @@ private slots:
     void aChangedTabIsBackedUpUntilItIsSaved() {
         QTemporaryDir root;
         useUserDir(root.filePath("user"));
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
-        BackupService& backups = c->services().backups();
+        BackupService& backups = servicesOf(*c).backups();
         QVERIFY(waitFor([&] { return backups.list().size() == 1; }, 3000));
         const Backup backup = backups.list().front();
         QCOMPARE(backup.id, w.front()->backup()->id());
@@ -739,7 +739,7 @@ private slots:
         useUserDir(root.filePath("user"));
         const QString a = root.filePath("a.conf");
         {
-            MainWindow w(c.get());
+            MainWindow w(servicesOf(*c), c.get());
             w.show();
             const QString src = addSource(*c, "videotestsrc");
             QVERIFY(w.saveFlow()->saveAs(w.front(), a));
@@ -751,7 +751,7 @@ private slots:
         std::string error;
         QVERIFY(gps::conf::save(changed, a.toStdString(), &error));
         auto fresh = makeController();
-        MainWindow again(fresh.get());
+        MainWindow again(servicesOf(*fresh), fresh.get());
         again.show();
         again.restoreSession();
         auto question = [&] { auto* box = again.findChild<QMessageBox*>("changedOnDisk"); return box && box->isVisible() ? box : nullptr; };
@@ -770,7 +770,7 @@ private slots:
         useUserDir(root.filePath("user"));
         const QString a = root.filePath("a.conf");
         {
-            MainWindow w(c.get());
+            MainWindow w(servicesOf(*c), c.get());
             w.show();
             const QString src = addSource(*c, "videotestsrc");
             QVERIFY(w.saveFlow()->saveAs(w.front(), a));
@@ -799,16 +799,16 @@ private slots:
         };
         {
             auto fresh = makeController();
-            MainWindow again(fresh.get());
+            MainWindow again(servicesOf(*fresh), fresh.get());
             reopened(again);
             QCOMPARE(again.tabs()->tabText(0), QString("a.conf"));  // the session's order
-            QVERIFY(waitFor([&] { return c->services().backups().list().size() == 2; }, 3000));  // the same two, written on
+            QVERIFY(waitFor([&] { return servicesOf(*c).backups().list().size() == 2; }, 3000));  // the same two, written on
         }  // a crash: the window goes without saving its session
         Settings::setSession({});
         auto fresh = makeController();
-        MainWindow afterCrash(fresh.get());
+        MainWindow afterCrash(servicesOf(*fresh), fresh.get());
         reopened(afterCrash);
-        QCOMPARE(c->services().backups().list().size(), 2);
+        QCOMPARE(servicesOf(*c).backups().list().size(), 2);
         Settings::setSession({});
         Settings::setWindow({}, {});
         useUserDir({});
@@ -819,7 +819,7 @@ private slots:
     void aBackupNoTabTakesUpGoesAfterAFewStarts() {
         QTemporaryDir root;
         useUserDir(root.filePath("user"));
-        BackupService& backups = c->services().backups();
+        BackupService& backups = servicesOf(*c).backups();
         QVERIFY(backups.write({"stale", "untitled:7", "Untitled-7"}, "not a pipeline"));
         QCOMPARE(backups.reopen({}).size(), 1);
         QVERIFY(backups.write({"stale", "untitled:7", "Untitled-7"}, "not a pipeline"));  // its tab wrote it: alive
@@ -872,7 +872,7 @@ private slots:
             QFile from(with), to(file);
             return from.open(QIODevice::ReadOnly) && to.open(QIODevice::WriteOnly | QIODevice::Truncate) && to.write(from.readAll()) > 0;
         };
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
         QVERIFY(w.saveFlow()->saveAs(w.front(), a));
@@ -940,7 +940,7 @@ private slots:
     void saveAsTemplateDrawsTheBorderThenAsksForNameAndParameters() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -982,7 +982,7 @@ private slots:
         QTest::keyClicks(page->findChild<QLineEdit*>("templateName"), "Tail");
         press(page, "saveButton");
         QVERIFY(waitFor([&] { return !w.flows()->propertyPage() && !visibleChild<TemplatePage>(&w); }));
-        QCOMPARE(c->services().library().names(), QStringList({"Tail"}));
+        QCOMPARE(servicesOf(*c).library().names(), QStringList({"Tail"}));
         const auto params = c->plan().instance(toStd(id))->params;
         QCOMPARE(params.size(), size_t(2));
         QCOMPARE(params[0].name, c->names().element(toStd(convert)) + ".caps.width");
@@ -996,7 +996,7 @@ private slots:
     void cancellingSaveAsTemplateLeavesPlainElements() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -1013,14 +1013,14 @@ private slots:
         QVERIFY(waitFor([&] { return c->plan().instances.empty(); }));
         QVERIFY(waitFor([&] { return !w.scene()->ghosts().isEmpty(); }));
         QCOMPARE(w.scene()->ghosts().front()->kind(), FrameGhost::Untrace);
-        QVERIFY(c->services().library().names().isEmpty());
+        QVERIFY(servicesOf(*c).library().names().isEmpty());
         QVERIFY(c->plan().find(toStd(convert))->group.empty());
     }
 
     void addTemplateListsTheLibraryWithAPeekAndInsertsCollapsed() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -1106,7 +1106,7 @@ private slots:
         QTemporaryDir root, library;
         useUserDir(library.path());
         Settings::setProjectsLocation(root.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(QDir().mkpath(root.filePath("garden")));  // a project the offers know
         QFile garden(root.filePath("garden/garden.conf"));
@@ -1150,7 +1150,7 @@ private slots:
         QVERIFY(w.grab().save(shotDir() + "/explorer.png"));
 
         // With nothing open, the section offers the projects it knows.
-        ProjectSection fresh(c->services().library(), nullptr);
+        ProjectSection fresh(servicesOf(*c).library(), nullptr);
         QVERIFY(fresh.idle(EditorState{}));
         QStringList known;
         for (const ExplorerEntry& e : fresh.suggestions(EditorState{})) known << e.name;
@@ -1201,7 +1201,7 @@ private slots:
         QTemporaryDir root, library;
         useUserDir(library.path());
         Settings::setProjectsLocation(root.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
         const QString door = root.filePath("door/door.conf");
@@ -1247,7 +1247,7 @@ private slots:
     void renamingAConfInPlaceRebindsItsTab() {
         QTemporaryDir root, library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
         const QString door = root.filePath("door/door.conf"), front = root.filePath("door/front.conf");
@@ -1286,7 +1286,7 @@ private slots:
     void renamingALibraryTemplateRebindsItsTab() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -1316,7 +1316,7 @@ private slots:
     // tab from the Explorer; one no tab has offers only its path.
     void aConfNotOnDiskOpensItsTabFromTheExplorer() {
         QTemporaryDir root;
-        ProjectSection section(c->services().library(), nullptr);
+        ProjectSection section(servicesOf(*c).library(), nullptr);
         ExplorerEntry e;
         e.kind = ExplorerEntry::Kind::Conf;
         e.path = root.filePath("fresh/fresh.conf");
@@ -1333,7 +1333,7 @@ private slots:
         QTemporaryDir root, library, data;
         useUserDir(library.path());
         qputenv("XDG_DATA_HOME", data.path().toUtf8());  // the trash of this test
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
         const QString door = root.filePath("door/door.conf"), notes = root.filePath("door/notes.txt");
@@ -1374,7 +1374,7 @@ private slots:
     void aTemplateTabHearsOfANewerRevisionFromTheLibrary() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -1383,7 +1383,7 @@ private slots:
         Document* tab = w.openTemplate("Tail");
         Controller* t = tab->controller();
         QVERIFY(waitFor([&] { return settle(*t) && t->plan().elements.size() == 2; }, 30000));
-        TemplateLibrary& lib = c->services().library();
+        TemplateLibrary& lib = servicesOf(*c).library();
         auto revise = [&] {
             gps::Graph next = lib.content("Tail");
             next.revision = lib.nextRevision("Tail", next.revision);
@@ -1428,7 +1428,7 @@ private slots:
     void aCollapsedTemplateShowsOnlyItsParametersAsProperties() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -1466,7 +1466,7 @@ private slots:
     void changingATemplateAsksWhatNow() {
         QTemporaryDir library;
         useUserDir(library.path());
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -1539,15 +1539,15 @@ private slots:
     }
 
     void connectedMovementFollowsAndCommitsTogether() {
-        MainWindow window(c.get()); window.show();
+        MainWindow window(servicesOf(*c), c.get()); window.show();
         QString src, mid, sink; buildChain(window, &src, &mid, &sink);
         auto* scene = window.scene();
         const QPointF start = scene->element(src)->pos(), before = scene->element(mid)->pos();
-        c->services().view().setConnectedMove(true); scene->beginItemDrag(src);
+        servicesOf(*c).view().setConnectedMove(true); scene->beginItemDrag(src);
         scene->element(src)->setPos(start+QPointF(120,60));
         QCOMPARE(scene->element(mid)->pos(), before+QPointF(120,60));
         scene->finishItemDrag(); scene->elementDragged(src, start+QPointF(120,60));
-        c->services().view().setConnectedMove(false);
+        servicesOf(*c).view().setConnectedMove(false);
         QTest::qWait(100);
         QVERIFY(c->canUndo()); QVERIFY(c->undo());
         QTest::qWait(100);
@@ -1848,7 +1848,7 @@ private slots:
         PickerData data;
         data.existing = {{"mix_1", "compositor", "sink_%u", true}, {"over_2", "textoverlay", "video_sink", false}};
         data.compatible = {"jpegdec", "videoconvert"};
-        for (const FactoryEntry& e : c->services().catalog().entries()) {
+        for (const FactoryEntry& e : servicesOf(*c).catalog().entries()) {
             if (!e.isSource) data.candidates.push_back(e);
         }
         Drawer drawer;  // Enter and Esc are the drawer's
@@ -1910,7 +1910,7 @@ private slots:
     void pickerDoubleClickAndCancel() {
         PickerData data;
         data.compatible = {"queue"};
-        for (const FactoryEntry& e : c->services().catalog().entries()) {
+        for (const FactoryEntry& e : servicesOf(*c).catalog().entries()) {
             if (!e.isSource) data.candidates.push_back(e);
         }
         PickerPage first(data);
@@ -1932,7 +1932,7 @@ private slots:
     // ---- canvas
 
     void canvasDrawsElementsPadsAndLinks() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2020,7 +2020,7 @@ private slots:
     }
 
     void canvasShowsRequestSinkPadsOnlyWhenLinked() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString mix = addAfter(*c, src, "src", "compositor", "sink_%u");
@@ -2038,7 +2038,7 @@ private slots:
     }
 
     void canvasPadColoursFollowTheSpec() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString mix = addAfter(*c, src, "src", "compositor", "sink_%u");
@@ -2075,7 +2075,7 @@ private slots:
     }
 
     void canvasErrorShowsRedOnTheElement() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString sink = addAfter(*c, src, "src", "fakesink", "sink", withProps({{"fake-error", "no way"}}));
@@ -2096,7 +2096,7 @@ private slots:
     }
 
     void canvasClicksReachTheRightSignals() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2151,7 +2151,7 @@ private slots:
     }
 
     void canvasDragSavesThePosition() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild();
@@ -2171,7 +2171,7 @@ private slots:
     }
 
     void canvasZoomAndPan() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild();
@@ -2209,7 +2209,7 @@ private slots:
     // ---- main window and the drawer flows
 
     void actionsFollowTheStateOfTheUpdate() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         auto act = [&](const char* name) { return w.findChild<QAction*>(name); };
         auto label = [&] { return w.findChild<QLabel*>("stateLabel")->text(); };
@@ -2254,7 +2254,7 @@ private slots:
     }
 
     void statusBarShowsTheLaunchCommandAfterSaving() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString sink = addAfter(*c, src, "src", "fakesink");
@@ -2271,7 +2271,7 @@ private slots:
     }
 
     void updateAndLogPanelsShowTheHelpersAnswer() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString sink = addAfter(*c, src, "src", "fakesink", "sink", withProps({{"fake-error", "kaput"}}));
@@ -2311,7 +2311,7 @@ private slots:
     }
 
     void refusedAndUnknownShowInTheUpdatePanel() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         addAfter(*c, src, "src", "jpegdec");
@@ -2320,7 +2320,7 @@ private slots:
     }
 
     void theDrawerIsClosedAtFirstAndThereIsNoPermanentSourcePanel() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!w.drawer()->isOpen());
         QCOMPARE(w.drawer()->width(), 0);
@@ -2329,7 +2329,7 @@ private slots:
     }
 
     void theExplorerAndBottomPanelsAreClosedAtFirstAndAProblemOpensValidation() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         for (QWidget* panel : {static_cast<QWidget*>(w.explorer()), static_cast<QWidget*>(w.updatePanel()),
                                static_cast<QWidget*>(w.logPanel())})
@@ -2340,7 +2340,7 @@ private slots:
     }
 
     void toolbarAddElementOpensThePickerAndTheFlowAddsASource() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         w.findChild<QAction*>("actionAddElement")->trigger();
         auto* picker = pageOf<PickerPage>(w);
@@ -2384,7 +2384,7 @@ private slots:
     }
 
     void escAndEnterWorkInTheDrawer() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         w.flows()->chooseElement();
         auto* picker = pageOf<PickerPage>(w);
@@ -2402,7 +2402,7 @@ private slots:
     }
 
     void addElementBehindAPadWithEveryCancelPoint() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild();
@@ -2490,7 +2490,7 @@ private slots:
     }
 
     void severalSinkPadsAreChosenOnThePropertiesPage() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild();
@@ -2518,7 +2518,7 @@ private slots:
     }
 
     void pickerOffersExistingElementsAndRequestPads() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString mix = addAfter(*c, src, "src", "compositor", "sink_%u");
@@ -2548,7 +2548,7 @@ private slots:
     }
 
     void linkMenuHasTheFourActions() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2578,7 +2578,7 @@ private slots:
 
     // The context menus show the window's own commands: the same actions as the menu bar, with the same rules.
     void contextMenusShareTheWindowsCommands() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2600,7 +2600,7 @@ private slots:
     }
 
     void queueInsertAndRemoveThroughTheMenus() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2617,7 +2617,7 @@ private slots:
     }
 
     void cutAsksFirstAndCancelChangesNothing() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2632,7 +2632,7 @@ private slots:
     }
 
     void replaceAsksFirstAndKeepsTheLinkPad() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2660,7 +2660,7 @@ private slots:
     }
 
     void deleteSourceAsksFirst() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2674,7 +2674,7 @@ private slots:
     }
 
     void deleteKeyKeepsUsingTheCanvasAfterOpeningProperties() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         w.activateWindow();
         QString src, convert, sink;
@@ -2717,7 +2717,7 @@ private slots:
     }
 
     void editPropertiesByDoubleClick() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild();
@@ -2740,7 +2740,7 @@ private slots:
     }
 
     void editCapsFromTheMenu() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
@@ -2770,7 +2770,7 @@ private slots:
     }
 
     void editingIsRefusedDuringPlayback() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         need(*c, "fakesink");
@@ -2801,7 +2801,7 @@ private slots:
         g.addAfter(src, "src", "avidemux", "sink");  // a factory no other test asked about: the open waits for it
         std::string error;
         QVERIFY(gps::conf::save(g, file.toStdString(), &error));
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         w.openFile(file);
         QVERIFY(w.front()->controller()->busy());
@@ -2823,7 +2823,7 @@ private slots:
     void closingARunningTabSavesItOnceTheRunStops() {
         QTemporaryDir root;
         const QString file = root.filePath("run.conf");
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         Document* d = w.front();
         const QString src = addSource(*c, "videotestsrc");
@@ -2840,7 +2840,7 @@ private slots:
     }
 
     void runFromTheToolbarLogsTheHelper() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         addAfter(*c, src, "src", "fakesink");
@@ -2868,7 +2868,7 @@ private slots:
             QVERIFY(saved(saveAs(*c, path)));
         }
         auto other = makeController();
-        MainWindow w(other.get());
+        MainWindow w(servicesOf(*other), other.get());
         w.show();
         w.openFile(path);
         QVERIFY(waitFor([&] { return other->result().valid() && !other->busy() && w.scene()->element(sink) != nullptr; }, 8000));
@@ -2883,7 +2883,7 @@ private slots:
     }
 
     void rightDrawerFiltersBottomCapsTabAndDynamicPipeCaps() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
 
         // 1. Right drawer position: drawer sits to the right of the canvas view.
@@ -2897,7 +2897,7 @@ private slots:
         picker->setRoleFilter(PickerPage::RoleSrc);
         auto* list = picker->findChild<QListWidget*>("pickerList");
         for (int i = 1; i < list->count(); ++i) {
-            if (!list->item(i)->isHidden()) QVERIFY(c->services().catalog().traits()(list->item(i)->text().toStdString()).isSource);
+            if (!list->item(i)->isHidden()) QVERIFY(servicesOf(*c).catalog().traits()(list->item(i)->text().toStdString()).isSource);
         }
         picker->setRoleFilter(PickerPage::RoleAll);
         picker->setPresenceFilter(PickerPage::PresenceRequest);
@@ -3016,7 +3016,7 @@ private slots:
     }
 
     void liveAutoAlignFollowsDraggedElement() {
-        MainWindow w(c.get()); w.show();
+        MainWindow w(servicesOf(*c), c.get()); w.show();
         QString src, convert, sink;
         buildChain(w, &src, &convert, &sink);
         QSignalSpy aligned(&c->canvasLayout(), &CanvasLayout::aligned);
@@ -3026,7 +3026,7 @@ private slots:
         scene_rebuild(w);
         QTest::qWait(350);  // let the post-align slide animation settle before reading initial positions
 
-        c->services().view().setAutoAlign(true);
+        servicesOf(*c).view().setAutoAlign(true);
         ElementItem* srcItem = w.scene()->element(src);
         ElementItem* convertItem = w.scene()->element(convert);
         ElementItem* sinkItem = w.scene()->element(sink);
@@ -3084,7 +3084,7 @@ private slots:
         }
         QVERIFY(QLineF(QPointF(c->plan().find(toStd(sink))->x, c->plan().find(toStd(sink))->y), end).length() < 1.0);
         QVERIFY(QLineF(w.scene()->element(sink)->pos(), end).length() < 1.0);
-        c->services().view().setAutoAlign(false);
+        servicesOf(*c).view().setAutoAlign(false);
     }
 
     void mcpInspectorPanelRendersLiveAuditAndCopiesConfig() {
@@ -3153,7 +3153,7 @@ private slots:
         const auto reset = qScopeGuard([] { Settings::setOnboardingCompleted(false); });
         QVERIFY(!Settings::onboardingCompleted());
 
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
 
         auto* mcpStatusBtn = w.findChild<QToolButton*>("mcpStatusButton");

@@ -46,9 +46,9 @@ private slots:
     void cleanup() { c.reset(); }
 
     void catalogAndTraits() {
-        QVERIFY(c->services().catalog().loaded());
+        QVERIFY(servicesOf(*c).catalog().loaded());
         auto find = [&](const QString& f) {
-            for (const FactoryEntry& e : c->services().catalog().entries()) {
+            for (const FactoryEntry& e : servicesOf(*c).catalog().entries()) {
                 if (fromStd(e.factory) == f) return e;
             }
             return FactoryEntry();
@@ -58,10 +58,10 @@ private slots:
         QVERIFY(find("nvvideoconvert").nvidia);
         QVERIFY(find("tee").hasRequestSrc);
         // Traits come from the catalog before the info is fetched, from the info afterwards.
-        QVERIFY(c->services().catalog().traits()("videotestsrc").isSource);
-        QVERIFY(!c->services().catalog().traits()("tee").isSource);
+        QVERIFY(servicesOf(*c).catalog().traits()("videotestsrc").isSource);
+        QVERIFY(!servicesOf(*c).catalog().traits()("tee").isSource);
         QVERIFY(need(*c, "audiotestsrc")->entry.isSource);
-        QVERIFY(c->services().catalog().traits()("audiotestsrc").isSource);
+        QVERIFY(servicesOf(*c).catalog().traits()("audiotestsrc").isSource);
     }
 
     void reloadsAPluginIntoAnOpenController() {
@@ -190,10 +190,10 @@ private slots:
         QVERIFY(done.wait(30000));
         auto at = [&](const QString& name) { const auto* e = c->plan().find(toStd(name)); return QPointF(e->x, e->y); };
         const double line = at(chain.src).y();
-        c->services().view().setAutoAlign(true);
+        servicesOf(*c).view().setAutoAlign(true);
         c->setPositions({{chain.convert, at(chain.convert) + QPointF(0, 400)}});
         QVERIFY(done.wait(30000));
-        c->services().view().setAutoAlign(false);
+        servicesOf(*c).view().setAutoAlign(false);
         QVERIFY(qAbs(at(chain.convert).y() - at(chain.src).y()) < 1);
         // Off, nothing follows a drag.
         c->setPositions({{chain.convert, at(chain.convert) + QPointF(0, 400)}});
@@ -211,7 +211,7 @@ private slots:
         QVERIFY(c->canvasLayout().isAligned());
 
         auto at = [&](const QString& name) { const auto* e = c->plan().find(toStd(name)); return QPointF(e->x, e->y); };
-        c->services().view().setAutoAlign(true);
+        servicesOf(*c).view().setAutoAlign(true);
         // Uniformly shifting every box preserves equilibrium without re-running ELK.
         const QPointF delta(120, 80);
         c->setPositions({{chain.src, at(chain.src) + delta},
@@ -227,7 +227,7 @@ private slots:
         QVERIFY(!c->canvasLayout().isAligned());
         QVERIFY(done.wait(30000));
         QVERIFY(c->canvasLayout().isAligned());
-        c->services().view().setAutoAlign(false);
+        servicesOf(*c).view().setAutoAlign(false);
     }
 
     void addSourceRunsAnUpdate() {
@@ -621,7 +621,7 @@ private slots:
         QString before = text(c->plan().toConf());
         need(*c, "tee");
         QStringList compatible;
-        c->services().catalog().fetchCompatible("video/x-raw", c.get(), [&](const QStringList& l) { compatible = l; });
+        servicesOf(*c).catalog().fetchCompatible("video/x-raw", c.get(), [&](const QStringList& l) { compatible = l; });
         QVERIFY(waitFor([&] { return !compatible.isEmpty(); }));
         QVERIFY(compatible.contains("videoconvert"));
         QVERIFY(!compatible.contains("audiotestsrc"));
@@ -871,13 +871,13 @@ private slots:
         const Chain chain = makeChain();
         QVERIFY(settle(*c));
         QVERIFY(saveTemplate(*c, "Tail", {chain.convert, chain.sink}));
-        c->open(std::make_unique<LibraryTemplateTarget>("Tail", c->services().library()));
+        c->open(std::make_unique<LibraryTemplateTarget>("Tail", servicesOf(*c).library()));
         QVERIFY(waitFor([&] { return c->target().libraryTemplate() == "Tail" && !c->busy(); }));
         const QString convert = fromStd(c->plan().elements.front().name);
         QVERIFY(c->editElement(convert, withProps({{"qos", "false"}})));
         QVERIFY(settle(*c));
         QVERIFY(saved(c->save()));
-        TemplateLibrary& library = c->services().library();
+        TemplateLibrary& library = servicesOf(*c).library();
         QCOMPARE(library.content("Tail").revision, 2);
         const QList<VersionHistory::Version> versions = VersionHistory::versions(c->target().path());
         QCOMPARE(versions.size(), 1);
@@ -925,7 +925,7 @@ private slots:
         QVERIFY(saveTemplate(*c, "Tail", {chain.convert, chain.sink}));
         QVERIFY(settle(*c));
 
-        c->open(std::make_unique<LibraryTemplateTarget>("Tail", c->services().library()));
+        c->open(std::make_unique<LibraryTemplateTarget>("Tail", servicesOf(*c).library()));
         QVERIFY(waitFor([&] { return c->target().libraryTemplate() == "Tail"; }));
         QVERIFY(settle(*c));
         QCOMPARE(c->plan().elements.size(), size_t(2));
@@ -940,7 +940,7 @@ private slots:
         QVERIFY(settle(*c));
         QString error;
         QVERIFY(saved(c->save()));
-        TemplateLibrary& library = c->services().library();
+        TemplateLibrary& library = servicesOf(*c).library();
         QCOMPARE(library.content("Tail").revision, 2);
         QCOMPARE(library.content("Tail").exposed.size(), size_t(1));
         QVERIFY(!c->modified());
@@ -1004,7 +1004,7 @@ private slots:
         const QString id = c->outline().collapsedTemplate(chain.convert);
         QCOMPARE(fromStd(c->names().instance(toStd(id))), QString("Tail"));
         QString clean, error;
-        QVERIFY(c->services().library().rename("Tail", "Ending", &clean, &error));
+        QVERIFY(servicesOf(*c).library().rename("Tail", "Ending", &clean, &error));
         QVERIFY(c->plan().instance(toStd(id)) && !id.contains("Ending"));  // the id is not the name
         QCOMPARE(fromStd(c->names().instance(toStd(id))), QString("Ending"));
         QCOMPARE(c->templateView(id).displayTitle, QString("Ending"));
@@ -1016,7 +1016,7 @@ private slots:
     void theLibraryKeepsOneFilePerTemplate() {
         QTemporaryDir state;
         useUserDir(state.path());
-        TemplateLibrary& library = c->services().library();
+        TemplateLibrary& library = servicesOf(*c).library();
         const QDir folder(AppPaths::templates());
         gps::Graph one;
         one.addElement("videotestsrc");
@@ -1126,7 +1126,7 @@ private slots:
         QVERIFY(settle(*c));
 
         c->setTemplateExpanded(first, false);  // collapsing ends the session: the library gets revision 2
-        QCOMPARE(c->services().library().content("Tail").revision, 2);
+        QCOMPARE(servicesOf(*c).library().content("Tail").revision, 2);
         QVERIFY(waitFor([&] { return c->plan().instance(toStd(other)) && c->plan().instance(toStd(other))->revision == 2; }, 5000));
         bool followed = false;
         for (const QString& m : c->outline().membersOf(other)) {
@@ -1142,7 +1142,7 @@ private slots:
         QVERIFY(outdated.wait(10000));
         QCOMPARE(outdated[0][0].toStringList().size(), 2);
         QVERIFY(settle(*c));
-        c->services().library().reload();  // read again, as when the catalog arrives: the same revision asks once
+        servicesOf(*c).library().reload();  // read again, as when the catalog arrives: the same revision asks once
         QTest::qWait(100);
         QCOMPARE(outdated.count(), 1);
         QVERIFY(c->updateTemplates(outdated[0][0].toStringList()));
@@ -1333,7 +1333,7 @@ private slots:
 
         // 4. Save the connected pair (conv -> scale) as a reusable Template ("ScaleConvert").
         QVERIFY(saveTemplate(*c, "ScaleConvert", {conv, scale}));
-        const QList<ComponentInfo> templates = c->services().library().components();
+        const QList<ComponentInfo> templates = servicesOf(*c).library().components();
         QCOMPARE(templates.size(), 1);
         QCOMPARE(templates.first().title, QString("ScaleConvert"));
         QCOMPARE(templates.first().hint, QString("template · 2"));

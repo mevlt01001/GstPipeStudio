@@ -192,7 +192,7 @@ private slots:
         static const QRegularExpression turkish(
             "[\\x{e7}\\x{11f}\\x{131}\\x{f6}\\x{15f}\\x{fc}\\x{c7}\\x{11e}\\x{130}\\x{d6}\\x{15e}\\x{dc}]"
             "|\\b(Kaydet|Iptal|Guncelle|Calistir|Kaynak|Gunluk|Otomatik|Sabitle|Vazgec|Tamam|Hata|Baglanti|Eleman|Dosya|Sil|Sec|Ekle|Yeni|Ac)\\b");
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         auto verify = [&](QWidget* root, const QString& where) {
             for (const QString& s : strings(root)) QVERIFY2(!turkish.match(s).hasMatch(), qPrintable(where + ": " + s));
@@ -246,7 +246,7 @@ private slots:
         // the three setup pages
         for (auto k : {std::array<const char*, 3>{"1.20.3", "1", ""}, {"1.14.5", "", ""}, {"1.20.3", "", "1"}}) {
             env(k[0], k[1], k[2]);
-            MainWindow bad(c.get());
+            MainWindow bad(servicesOf(*c), c.get());
             bad.show();
             QVERIFY(waitFor([&] { return bad.showingSetup(); }));
             verify(&bad, QString("setup ") + k[0]);
@@ -255,7 +255,7 @@ private slots:
 
     // Preview status is visible while the document remains editable.
     void indicatorShowsDuringASlowUpdateAndCanvasRemainsEditable() {
-        MainWindow w(c.get()); w.show();
+        MainWindow w(servicesOf(*c), c.get()); w.show();
         const QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild(); w.view()->fitAll();
         QVERIFY(c->editElement(src, withProps({{"fake-slow", "1500"}})));
@@ -293,7 +293,7 @@ private slots:
     // ---- 3. slow validation: the 60 s question, Wait, Request support, Cancel
 
     void slowQuestionWaitSupportAndCancelKillTheHelper() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QTemporaryDir project;
@@ -425,7 +425,7 @@ private slots:
     // ---- helper crash
 
     void aCrashedValidatorShowsTheMessageWithSupportAndRetry() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QString bad = addAfter(*c, src, "src", "fakesink", "sink", withProps({{"fake-crash", "1"}}));
@@ -459,7 +459,7 @@ private slots:
     }
 
     void supportFromTheHelpMenuAndTheValidationTab() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         w.findChild<QAction*>("actionSupport")->trigger();
         QCOMPARE(capture.urls.size(), 1);
@@ -527,7 +527,7 @@ private slots:
 
     void theSetupPageShowsForEveryBadStateAndRetryRecovers() {
         env("1.20.3", "1", "");
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(waitFor([&] { return w.showingSetup(); }));
         auto* page = w.setupPage();
@@ -569,7 +569,7 @@ private slots:
     }
 
     void aWorkingEnvironmentGoesStraightToTheCanvas() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(waitFor([&] { return !w.findChild<QLabel*>("environmentLabel")->text().isEmpty(); }));
         QVERIFY(!w.showingSetup());
@@ -602,7 +602,7 @@ private slots:
             Settings::setLightTheme(false);
             Theme::setMode(*qApp, Theme::Mode::Dark);
         });
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         QVERIFY(!src.isEmpty());
@@ -667,14 +667,14 @@ private slots:
     void windowKeepsItsMinimumSizeAndRemembersItsLayout() {
         QSettings().clear();
         {
-            MainWindow w(c.get());
+            MainWindow w(servicesOf(*c), c.get());
             QCOMPARE(w.minimumSize(), QSize(960, 600));
             w.show();
             w.resize(960, 700);
             QTest::qWait(50);
             w.close();
         }
-        MainWindow again(c.get());
+        MainWindow again(servicesOf(*c), c.get());
         QCOMPARE(again.size(), QSize(960, 700));  // the default is 1360 x 860
         QVERIFY(!Settings::windowState().isEmpty());
         // The last folder is remembered too.
@@ -689,7 +689,7 @@ private slots:
     }
 
     void keyboardShortcutsFollowTheRules() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         auto keys = [&](const char* name) {
             QStringList out;
             for (const QKeySequence& k : w.findChild<QAction*>(name)->shortcuts()) out << k.toString(QKeySequence::PortableText);
@@ -709,7 +709,7 @@ private slots:
     }
 
     void openingTheDrawerKeepsTheCanvasWhereItWas() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         buildSomething();
         w.scene()->rebuild();
@@ -730,7 +730,7 @@ private slots:
 
     // Closing properties while validation runs: no caps page opens afterwards.
     void closingTheDrawerDuringTheValidationDropsTheCapsStep() {
-        MainWindow w(c.get());
+        MainWindow w(servicesOf(*c), c.get());
         w.show();
         QString src = addSource(*c, "videotestsrc");
         w.scene()->rebuild();

@@ -18,7 +18,7 @@ int main(int argc, char** argv) {
     support::isolateSettings();
     Theme::apply(app);
     auto controller = support::makeController();
-    MainWindow window(controller.get());
+    MainWindow window(support::servicesOf(*controller), controller.get());
     window.resize(1280, 760); window.show();
     const QString output = qEnvironmentVariable("GPS_DEMO_DIR", "/tmp/gpspipestudio-demo");
     QDir().mkpath(output);
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
     capture(20);
     controller->stopMonitoring();
     support::waitFor([&] { return !controller->monitoring(); }, 4000);
-    AboutDialog about(controller->services().environment().result().statusText(), &window);
+    AboutDialog about(support::servicesOf(*controller).environment().result().statusText(), &window);
     about.show(); QTest::qWait(200); about.grab().save(output + "/../about.png"); about.close();
     PipelineFileDialog picker(&window, false, "/workspace/examples/monitoring");
     picker.show(); QTest::qWait(200); picker.grab().save(output + "/../files.png"); picker.close();

@@ -83,7 +83,7 @@ Document::Document(DocumentSession& session, QWidget* window)
         else c->spliceElement(element, linkSrc, linkPad);
     }, Qt::QueuedConnection);
     connect(scene, &CanvasScene::rebuilt, this, &Document::rebuilt);
-    connect(setup_, &SetupPage::retry, &c->services().environment(), &EnvironmentService::check);
+    connect(setup_, &SetupPage::retry, c, [c] { c->context().checkEnvironment(); });
     connect(c, &Controller::changed, scene, &CanvasScene::scheduleRebuild);
     connect(c, &Controller::changed, this, &Document::showState);
     connect(c, &Controller::logLine, log_, &LogPanel::append);

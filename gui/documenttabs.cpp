@@ -16,8 +16,8 @@
 #include "settings.h"
 #include "tabclosebutton.h"
 
-DocumentTabs::DocumentTabs(DocumentSessions& sessions, QWidget* window)
-    : QObject(window), sessions_(sessions), services_(sessions.services()), window_(window), bar_(new QTabBar(window)),
+DocumentTabs::DocumentTabs(AppServices& services, DocumentSessions& sessions, QWidget* window)
+    : QObject(window), sessions_(sessions), services_(services), window_(window), bar_(new QTabBar(window)),
       pages_(new QStackedWidget(window)) {
     bar_->setObjectName("documentTabs");
     bar_->setDocumentMode(true);

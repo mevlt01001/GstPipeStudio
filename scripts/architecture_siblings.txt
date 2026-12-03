@@ -194,6 +194,4 @@ studio/agents/tools/plugins -> studio
 studio/agents/tools/plugins -> studio/agents/base/contracts
 studio/agents/tools/plugins -> studio/agents/base/toolhelpers
 studio/agents/tools/plugins -> studio/plugins
-studio/documents/backup -> studio/backups
-studio/documents/document -> studio
 studio/gstreamer/check -> studio/catalog

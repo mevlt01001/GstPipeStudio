@@ -7,7 +7,7 @@
 //   TemplateInstances  expanded, edited and modified copies, commit, newer revisions, parameters
 //   DocumentViews      what the canvas and the drawer show; names and the outline kept per revision
 // Validation allows further edits; running, opening a file and cancelling a validation block them.
-// Call services().catalog().fetchInfo(factory, context, …) before edits that refer to a new factory.
+// Call context().catalog().fetchInfo(factory, context, …) before edits that refer to a new factory.
 #pragma once
 
 #include <QObject>
@@ -20,9 +20,9 @@
 #include <memory>
 #include <optional>
 
-#include "appservices.h"
 #include "canvaslayout.h"
 #include "contract.h"
+#include "documentcontext.h"
 #include "documentviews.h"
 #include "editsession.h"
 #include "elementedit.h"
@@ -39,9 +39,9 @@ class Controller : public QObject, public LayoutDocument {
 public:
     static constexpr double kFree = std::numeric_limits<double>::quiet_NaN();  // no position given: a free spot
 
-    // One per document; the services are the process's, shared with the other documents.
-    explicit Controller(AppServices& services, QObject* parent = nullptr);
-    AppServices& services() const { return services_; }
+    // One per document; the context is the process's, shared with the other documents.
+    explicit Controller(DocumentContext& context, QObject* parent = nullptr);
+    DocumentContext& context() const { return context_; }
 
     // ---- state
     const gps::Graph& plan() const override { return pipeline_.editor().view(); }
@@ -84,7 +84,7 @@ public:
     void requestSupport(const QString& title);  // opens the prefilled issue in the browser
     QString lastAction() const { return edits_.lastAction(); }  // what the last edit did, in words
 
-    // ---- template copies (TemplateInstances); the library itself is services().library()
+    // ---- template copies (TemplateInstances); the library itself is context().library()
     QString beginTemplate(const QStringList& elements);  // the new copy, expanded so the canvas makes room; "" when refused
     bool finishTemplate(const QString& id, const QString& name, const std::vector<gps::ExposedParam>& params, QString* error) {
         return templates_.finish(id, name, params, error);
@@ -224,14 +224,14 @@ private:
     bool linkInOrder(gps::Graph& g, const QStringList& expanded, QString* lastTouched);
 
     // What GStreamer offers (gps-inspect), shared by every document; each fetched factory is registered with the Pipeline.
-    FactoryCatalog& catalog() const { return services_.catalog(); }
+    ElementCatalog& catalog() const { return context_.catalog(); }
     void registerFactory(const QString& factory);  // its definition, from the catalog, for the Pipeline
 
-    AppServices& services_;
+    DocumentContext& context_;
     gps::Pipeline pipeline_{"pipeline", [this](const std::string& factory) { return catalog().traits()(factory); }};
     std::shared_ptr<SaveTarget> target_ = std::make_shared<UntitledTarget>(1);
     EditSession edits_{pipeline_};
-    ValidationSession validation_{pipeline_, services_.timing()};
+    ValidationSession validation_{pipeline_, context_.timing()};
     bool factoryReloadPending_ = false;
     RunSession runs_;
     CanvasLayout* layout_;
