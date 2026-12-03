@@ -1,7 +1,7 @@
 # Module guide: the tree every part is moving to
 
-Status: **plan**, measured on 2026-12-03 (162 leaves, 32 plain folders). Nothing here is moved yet; the tree today is
-[components.md](components.md) section 3. The rules are the
+Status: **plan**, measured on 2026-12-03 (162 leaves, 32 plain folders; section 7 is the second scan). Nothing
+here is moved yet; the tree today is [components.md](components.md) section 3. The rules are the
 [component-tree skill](../../.agents/skills/component-tree/SKILL.md); this guide applies them to every part, in the
 form of Parnas's *module guide*: for each node its shape, its own code, its parts or members, the evidence, and the
 work it needs.
@@ -23,7 +23,11 @@ only grouped leaves by kind (`text`, `model`, `controls`, `frames`, `panes`, …
 
 Kinds of work, each a commit of its own: **M** move only (`git mv` + CMake); **W** the owner wires two parts that used
 each other (interface, callback or signal passed in), or stops handing a part out; **F** a family gets its base and its
-members a leaf each; **R** an abstraction to review (one implementation, no test fake).
+members a leaf each; **O** a rule written in several places gets one owner and the copies call it (R6); **R** an
+abstraction to review (one implementation, no test fake).
+
+The usage data finds the families that exist. A family whose base was never written leaves no inheritance edge, so
+section 7 adds the second scan: by the product's own words, by class names and by code smells.
 
 ## 2. core
 
@@ -81,11 +85,36 @@ members a leaf each; **R** an abstraction to review (one implementation, no test
 | foundation | – | – | `icons`, `prompt`, `pipelinefiledialog`, `newprojectdialog`, `canvashost`, `paditem`, `headerbutton`, `elementitem`, `linkitem`, `templatepeek`, `drawer`, `panels`, `logpanel`, `mcpclientbar`, `mcpinspectorpanel`, `commandset`, `diskchange`, `workspace`, `documentregistry`, `explorerentry`, `explorerlook`, `exploreroperations` | each has several users | M |
 | `contracts` | level | `IExplorerSource` | – | – | – |
 
-Open checks in `gui` (evidence first, no empty base): whether `prompt`, `pipelinefiledialog` and `newprojectdialog`
-share code as "asking the user" (then family `ask`); whether the canvas items share code beyond `canvashost.h`
-(then family `items` with a base).
+The two open questions of the first scan, "asking the user" and the canvas items, are answered in section 7 (H, I).
 
-## 7. Order of work
+## 7. Candidate families: the second scan
+
+Candidates came from three places: the product's vocabulary (what is placed, saved, run, asked, shown), class names
+that end alike (`…Flow`, `…Panel`, `…Session`, `…Item`, `…Dialog`), and code smells (Fowler): a `switch` or an `if`
+chain on one kind in several functions, the same lines in two files, one change that has to touch several files. Each
+candidate was then held to the evidence rule; a rejected one is kept here so that nobody proposes it again.
+
+| # | Candidate | Signal | Evidence found | Outcome | Work |
+|---|---|---|---|---|---|
+| A | what an Explorer row stands for | `ExplorerEntry::Kind` branched in 5 files; `open`, `nameError`, `rename`, `remove` and `reveal` of `FileOperations` each ask "component or file?" | the component half already has its contract (`ComponentProvider`: `rename`, `remove`, `nameError`, `removalNote`); the file half is written inline, with a `.conf` special case in three of them | **family** `subjects`: base with `open`, `nameError`, `rename`, `remove`, `reveal`; members `file` (a `.conf` adds the manifest and the tab's new target) and `component` (asks its provider) | F, then `FileOperations` has no kind branch |
+| B | the AI clients the MCP server registers with | `McpClient` switched in 4 functions of `mcpclientinstaller` (18 places): config path, detection, file format, the extra step after install | the list is open (new clients come); two formats (JSON, TOML) share the writing | **family** `mcpclients`: base with path, detect, format and an install hook (Template Method); members `antigravity`, `claudedesktop`, `claudecode`, `codex` | F |
+| K | a box on the canvas | `ElementItem` asks `isTemplate` 14 times: tooltip, header colour, title width, expand button, telemetry labels ("Max …"), hover peek, click | two variants now and a third announced (`nodes.h`: "later a plugin node") | **family** `boxes`: the base draws the box, its pads and properties; members `elementbox`, `templatebox` (Template Method) | F |
+| F | the panel pages of a document | the five pages are listed twice (`Document::panelPages()`, `MainWindow::added()`); their title, height and side live in the window | `Panels` takes every page the same way, but what they share is data only | **value type** `PanelPage{widget, title, room, side}`, listed once by `Document` (no base class) | O |
+| H | asking the user | `prompt.h` says it is the one way to ask; a file or folder is asked in 9 places three ways (`PipelineFileDialog::choose`, 8 direct `QFileDialog` calls) | tests cannot drive the direct calls; the native-or-widget choice is made once, in one of them | **one owner**: `prompt` asks questions, text, files and folders; every caller goes through it | O |
+| E | the window's flows | `DiskFlow`, `SaveFlow`, `FileOperations`, `PluginStudio` hold the same `Workspace&` and `Notifier&` | not used through one type; but a failure is told two ways (`FileOperations`: a dialog, `PluginStudio`: the log and a toast) | **not a family**; telling a failure gets one owner (`Notifier`) | O |
+| J | running a CMake build | `modulebuild` and `plugintoolchain` share lines and steps (environment, merged output, exit code) | only `plugintoolchain` says that cmake, pkg-config or the compiler is missing | **one owner** `cmakebuild` in the foundation, used by both | O |
+| G | the 2 s grace before a helper is killed | `executionbackend`, `runsession` and `pipeline_tools` each write 2000 ms | one number in three places | **one owner**: `HelperClient` holds the grace | O |
+| L | an element's role (source, filter, sink) | worked out from its pads in `nodes.cpp` and again in `pluginlibrary.cpp` | one rule in two places | **one owner**: `nodes` | O |
+| C | plugin archetypes | `PluginArchetype` in `pluginspec` (14) and in the wizard (6) | a closed set tied to the SDK; but which option an archetype allows (live, URI protocol, clock sync) is decided in both | **not a family**; `pluginspec` answers which options an archetype allows, the wizard asks | O |
+| I | canvas items | `elementitem`, `paditem`, `linkitem`, `templateframeitem` handle hover alike | `ElementItem` and `PadItem` write the same fade animation; the items derive from different Qt bases | **shared part**, not a base: `hoverfade` in the foundation (composition) | O |
+| D | notice severity | `NoticeSeverity` switched 3 times in `notificationoverlay` | duration, colour, icon and name of a severity, all in one class | **rejected**: a closed set with one owner, a value table | – |
+| S | the document's sessions | `EditSession`, `ValidationSession`, `RunSession` | different jobs; nobody uses them through one type (finding G is their only shared rule) | **rejected** | – |
+| P | dialogs | `AboutDialog`, `ExportDialog`, `OnboardingDialog`, … | the same Qt base, nothing else shared | **rejected** (logical cohesion) | – |
+| T | canvas hosts | `PadHost`, `LinkHost`, `DragHost`, `BoxHost`, `FrameHost` | narrow role interfaces of one implementer (`CanvasScene`) for dependency inversion | **rejected** as a family; kept as they are (R5) | – |
+
+Duplicated code across files was measured (6 equal lines): only J was found, so the earlier one-owner work holds.
+
+## 8. Order of work
 
 Each step builds and passes the tests on its own; moves and code changes never share a commit.
 
@@ -94,9 +123,10 @@ Each step builds and passes the tests on its own; moves and code changes never s
 2. **Moves (M)**, one level per commit, bottom up: `pipeline`, `engine`, `app`, `gui`. The plain folders go away;
    targets keep their names where CMake allows, so users' `DEPS` change as little as possible.
 3. **Families (F)**, one per commit: `actions`, `savetarget`, `components`, `tools`, `pages`, `explorersource`,
-   then the new `editors` base.
-4. **Wiring (W)**, one owner per commit: `Controller`, `Document`, `AppServices`, `PluginLibrary`, `Explorer`.
-5. **Reviews (R)**: keep an interface only with a second implementation, a test fake, or an inverted dependency;
+   then the new ones: `editors`, `subjects` (A), `mcpclients` (B), `boxes` (K).
+4. **One owner (O)**, one rule per commit: H, E, J, G, L, C, F, I (section 7).
+5. **Wiring (W)**, one owner per commit: `Controller`, `Document`, `AppServices`, `PluginLibrary`, `Explorer`.
+6. **Reviews (R)**: keep an interface only with a second implementation, a test fake, or an inverted dependency;
    otherwise the class is used directly.
-6. The list of 1. is empty: `check_architecture.py` refuses any sibling use. Then the test tree (components.md
+7. The list of 1. is empty: `check_architecture.py` refuses any sibling use. Then the test tree (components.md
    section 5, step 8).

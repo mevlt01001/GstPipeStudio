@@ -22,6 +22,12 @@ logical cohesion, the weak kind. Example from this repo: `propertyeditor` and `c
 go back to its default, and three pages use both → family `ValueEditor`. `spinner` is used only by
 `validationindicator` → it is that owner's part, not a "control".
 
+A family whose base was never written leaves no inheritance edge, so look for its traces too: a `switch` or `if`
+chain on one kind in several functions, the same lines in two files, one change that must touch several files, class
+names that end alike. Each trace is only a candidate; hold it to the evidence above, and write the outcome (family,
+value type, one owner, or rejected with its reason) in [module-guide.md](../../../../docs/architecture/module-guide.md)
+section 7.
+
 If the evidence is missing, do not write an empty base class; put each part with its real owner or in the foundation.
 
 ## Which C++ tool, when
