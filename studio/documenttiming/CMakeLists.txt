@@ -1,1 +1,1 @@
-gps_language(gps_studio_documenttiming)
+gps_component(gps_studio_documenttiming)

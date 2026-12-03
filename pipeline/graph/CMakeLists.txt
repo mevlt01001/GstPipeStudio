@@ -1,2 +1,2 @@
 add_subdirectory(pads)
-gps_language(gps_pipeline_graph DEPS gps_pipeline_graph_pads)
+gps_component(gps_pipeline_graph DEPS gps_pipeline_graph_pads)

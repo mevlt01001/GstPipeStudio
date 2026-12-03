@@ -1,6 +1,5 @@
-# The product's language, pure C++17 (gps_language), that every part of the tree may use: the authored pipeline, its
-# files and what GStreamer reports about it. Its leaves build on each other in dependency order; graph owns pads, wire
-# owns json.
+# Pure C++17 pipeline domain modules (Qt-free, GStreamer-free): authored pipeline, files, templates, runtime
+# diagnostics, and wire JSON.
 add_subdirectory(files)
 add_subdirectory(launchtext)
 add_subdirectory(runtime)

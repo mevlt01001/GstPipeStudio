@@ -1,1 +1,1 @@
-gps_language(gps_pipeline_launchtext)
+gps_component(gps_pipeline_launchtext)

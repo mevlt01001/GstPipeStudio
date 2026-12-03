@@ -1,7 +1,5 @@
-# The words the studio and the window share, in Qt Core/Gui (gps_language): a message for the user, what this build is,
-# the pipeline's types in Qt text, a support request, what the app remembers and the per-user folders, what the canvas
-# shows (canvas/), files and saving (files/), and what can be placed on a canvas (components/). Words that only one
-# module uses live in that module.
+# Shared Qt Core/Gui types and helpers (notice, buildinfo, contract, supportreport, apppaths, settings, canvas/,
+# files/, components/).
 find_package(Qt6 REQUIRED COMPONENTS Core Gui)
 set(CMAKE_AUTOMOC ON)
 

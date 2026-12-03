@@ -1,6 +1,5 @@
-# The studio: everything the program does, whatever face asks for it (the window, the terminal, an AI agent). Qt
-# Core/Gui/Network, no widgets, no GStreamer. A module uses its own code, its direct children and libraries
-# (docs/architecture/modules.md).
+# The studio: headless application logic (documents, catalog, templates, plugins, export, MCP). Qt Core/Gui/Network,
+# no widgets, no GStreamer (docs/architecture/modules.md).
 if(TARGET gps_application)
     return()
 endif()

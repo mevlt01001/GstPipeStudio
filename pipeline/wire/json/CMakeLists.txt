@@ -1,1 +1,1 @@
-gps_language(gps_pipeline_wire_json)
+gps_component(gps_pipeline_wire_json)

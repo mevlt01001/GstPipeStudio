@@ -1,1 +1,1 @@
-gps_language(gps_vocabulary_apppaths DEPS Qt6::Core)
+gps_component(gps_vocabulary_apppaths DEPS Qt6::Core)

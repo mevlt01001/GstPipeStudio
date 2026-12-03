@@ -1,1 +1,1 @@
-gps_language(gps_vocabulary_components_componentprovider QT DEPS gps_vocabulary_files_savetarget gps_pipeline_nodes gps_pipeline_graph Qt6::Core)
+gps_component(gps_vocabulary_components_componentprovider QT DEPS gps_vocabulary_files_savetarget gps_pipeline_nodes gps_pipeline_graph Qt6::Core)

@@ -5,8 +5,8 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 set(CMAKE_AUTOMOC ON)
 
-# The window, Qt Widgets, no GStreamer: every part uses what is inside it and its ancestors' base/
-# (scripts/check_architecture.py).
+# The window, Qt Widgets, no GStreamer: modules follow the "part of" tree and use lower-level modules via DEPS
+# (docs/architecture/modules.md).
 add_subdirectory(base)
 add_subdirectory(chrome)
 add_subdirectory(tabclose)
