@@ -30,7 +30,6 @@
 #include "pipeline.h"
 #include "runsession.h"
 #include "savetarget.h"
-#include "slowwatch.h"
 #include "supportreport.h"
 #include "templateinstances.h"
 #include "validationsession.h"

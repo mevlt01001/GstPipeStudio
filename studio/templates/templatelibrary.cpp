@@ -15,7 +15,7 @@
 #include "templates.h"
 #include "versionhistory.h"
 
-TemplateLibrary::TemplateLibrary(ITemplateCatalog& catalog, QObject* parent) : ComponentProvider(parent), catalog_(catalog) {
+TemplateLibrary::TemplateLibrary(ITemplateCatalog& catalog, QObject* parent) : TemplateStore(parent), catalog_(catalog) {
     reload();
 }
 

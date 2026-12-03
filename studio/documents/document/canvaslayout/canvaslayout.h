@@ -10,6 +10,7 @@
 #include <QPointF>
 #include <QRectF>
 #include <QStringList>
+#include <functional>
 #include <optional>
 
 #include "elementview.h"
@@ -19,7 +20,6 @@
 #include "outline.h"
 
 namespace gps { class Graph; class Pipeline; }
-class ViewPreferences;
 
 // What nice alignment needs of the document it lays out: its plan and revisions, its boxes and how they look, which
 // templates are open, whether it takes edits now, and the two things it does to it: move boxes and say a failure.
@@ -40,7 +40,8 @@ public:
 class CanvasLayout : public QObject {
     Q_OBJECT
 public:
-    CanvasLayout(LayoutDocument& document, const ViewPreferences& view, QObject* parent = nullptr);
+    // linkStyle: the link style the user chose (View > Link style), asked at every layout.
+    CanvasLayout(LayoutDocument& document, std::function<layout::Routing()> linkStyle, QObject* parent = nullptr);
 
     // Where the answer lands: the boxes of these elements keep the centre they are drawn around now. Gathered, the
     // canvas draws them at that centre while the answer is on its way and they slide out of it: a template grows out of
@@ -84,11 +85,10 @@ signals:
     void applied(const QHash<QString, QPointF>& from);  // where the moved boxes were: the canvas animates from there
 
 private:
-    const ViewPreferences& preferences() const;  // the link style it routes with
     void finished(quint64 ticket, bool ok, const layout::Result& result, const QString& error);
 
     LayoutDocument& document_;
-    const ViewPreferences& preferences_;
+    std::function<layout::Routing()> routing_;
     layout::Runner runner_;
     quint64 pending_ = 0;
     std::optional<Pin> pin_;

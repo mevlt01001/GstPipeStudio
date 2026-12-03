@@ -9,19 +9,17 @@
 #include <QSet>
 #include <QString>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <vector>
 
 #include "contract.h"
+#include "elementcatalog.h"
 #include "elementview.h"
 #include "names.h"
 #include "nodes.h"
 #include "outline.h"
 #include "pipeline.h"
-
-class CanvasLayout;
-class FactoryCatalog;
-class TemplateInstances;
 
 // A place a free src pad can be linked to inside the plan.
 struct ExistingTarget {
@@ -31,8 +29,14 @@ struct ExistingTarget {
 
 class DocumentViews {
 public:
-    DocumentViews(const gps::Pipeline& pipeline, const FactoryCatalog& catalog, const TemplateInstances& templates,
-                  const CanvasLayout& layout);
+    // What the views ask of the canvas: the template copies open now, and the last layout's route of a link (empty when
+    // it has none) and whether links are drawn with right angles.
+    struct Canvas {
+        std::function<QSet<QString>()> expanded;
+        std::function<QList<QList<QPointF>>(const QString& linkId)> route;
+        std::function<bool()> rightAngles;
+    };
+    DocumentViews(const gps::Pipeline& pipeline, const ElementCatalog& catalog, Canvas canvas);
 
     gps::Names names() const;    // every name the user reads; kept per revision
     Outline outline() const;     // what is drawn as one box; kept per revision and expanded set
@@ -60,9 +64,8 @@ private:
     QList<PadView> padViews(const std::vector<gps::Port>& ports) const;
 
     const gps::Pipeline& pipeline_;
-    const FactoryCatalog& catalog_;
-    const TemplateInstances& templates_;
-    const CanvasLayout& layout_;
+    const ElementCatalog& catalog_;
+    Canvas canvas_;
     static constexpr std::uint64_t kNeverKept = std::numeric_limits<std::uint64_t>::max();
     mutable gps::Names names_;
     mutable std::uint64_t namesRevision_ = kNeverKept;

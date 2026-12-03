@@ -10,8 +10,8 @@
 #include "documenttiming.h"
 #include "executionbackend.h"
 #include "pipeline.h"
+#include "slowwatch.h"
 
-class SlowWatch;
 
 class ValidationSession : public QObject {
     Q_OBJECT

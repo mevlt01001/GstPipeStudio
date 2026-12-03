@@ -2,25 +2,20 @@
 #include "templateinstances.h"
 
 #include "capstext.h"
-#include "editsession.h"
-#include "factorycatalog.h"
 #include "names.h"
 #include "pipeline.h"
-#include "templatelibrary.h"
 #include "templates.h"
 
 #include <utility>
 
-using Edit = EditSession::Edit;
-
-TemplateInstances::TemplateInstances(EditSession& edits, const gps::Pipeline& pipeline, TemplateLibrary& library,
-                                     const FactoryCatalog& catalog, QObject* parent)
-    : QObject(parent), edits_(edits), pipeline_(pipeline), library_(library), catalog_(catalog) {
+TemplateInstances::TemplateInstances(Transact transact, const gps::Pipeline& pipeline, TemplateStore& library,
+                                     const ElementCatalog& catalog, QObject* parent)
+    : QObject(parent), transact_(std::move(transact)), pipeline_(pipeline), library_(library), catalog_(catalog) {
     offerTimer_.setSingleShot(true);
     connect(&offerTimer_, &QTimer::timeout, this, &TemplateInstances::offerNow);
     // Any tab wrote the library: the newer versions of the copies here are offered.
-    connect(&library_, &TemplateLibrary::changed, this, &TemplateInstances::offer);
-    connect(&library_, &TemplateLibrary::renamed, this, &TemplateInstances::followRename);
+    connect(&library_, &ComponentProvider::changed, this, &TemplateInstances::offer);
+    connect(&library_, &ComponentProvider::renamed, this, &TemplateInstances::followRename);
 }
 
 Outline TemplateInstances::outline() const { return Outline(pipeline_.graph(), expanded_); }
@@ -38,7 +33,7 @@ QString TemplateInstances::begin(const QStringList& elements) {
     const QStringList members = outline().expand(elements);
     if (members.isEmpty()) return QString();
     QString id;
-    const bool made = edits_.transact([&](gps::Graph& g, Edit& edit) {
+    const bool made = transact_([&](gps::Graph& g, EditNote& edit) {
         id = fromStd(gps::templates::wrap(g, toStd(members), "New template", {}));
         edit.action = QString("Made a template of %1 element(s)").arg(members.size());
         edit.presentation = true;
@@ -50,7 +45,7 @@ QString TemplateInstances::begin(const QStringList& elements) {
 bool TemplateInstances::finish(const QString& id, const QString& name, const std::vector<gps::ExposedParam>& params, QString* error) {
     QString clean;
     if (!library_.acceptName(name, &clean, error) || !onCanvas(id, error)) return false;
-    edits_.transact([&](gps::Graph& g, Edit& edit) {
+    transact_([&](gps::Graph& g, EditNote& edit) {
         gps::TemplateInstance* t = g.instance(toStd(id));
         t->templateName = toStd(clean);
         t->params.clear();
@@ -67,7 +62,7 @@ bool TemplateInstances::finish(const QString& id, const QString& name, const std
 
 bool TemplateInstances::detach(const QString& id) {
     if (id.isEmpty() || !plan().instance(toStd(id))) return false;
-    return edits_.transact([&](gps::Graph& g, Edit& edit) {
+    return transact_([&](gps::Graph& g, EditNote& edit) {
         edit.action = "Detached from template " + fromStd(gps::Names(pipeline_.graph()).instance(toStd(id)));
         gps::templates::detach(g, toStd(id));
         expanded_.remove(id);
@@ -119,7 +114,7 @@ bool TemplateInstances::saveAsNew(const QString& id, const QString& name, QStrin
     QString clean;
     if (!library_.acceptName(name, &clean, error) || !onCanvas(id, error)) return false;
     editing_.remove(id);
-    edits_.transact([&](gps::Graph& g, Edit& edit) {
+    transact_([&](gps::Graph& g, EditNote& edit) {
         g.instance(toStd(id))->templateName = toStd(clean);
         gps::templates::sync(g, toStd(id), 1);
         edit.action = "Saved a copy as the new template " + clean;
@@ -135,7 +130,7 @@ bool TemplateInstances::commit(const QString& id) {
     if (!t || !gps::templates::modified(plan(), t->id)) return false;
     const QString name = fromStd(t->templateName);
     const int revision = library_.nextRevision(name, t->revision);
-    edits_.transact([&](gps::Graph& g, Edit& edit) {
+    transact_([&](gps::Graph& g, EditNote& edit) {
         gps::templates::sync(g, toStd(id), revision);
         edit.action = QString("Updated template %1 to revision %2").arg(name).arg(revision);
         edit.presentation = true;
@@ -173,7 +168,7 @@ QStringList TemplateInstances::outdated() const {
 }
 
 bool TemplateInstances::update(const QStringList& ids) {
-    const bool done = edits_.transact([&](gps::Graph& g, Edit& edit) {
+    const bool done = transact_([&](gps::Graph& g, EditNote& edit) {
         bool any = false;
         for (const QString& id : ids) {
             const gps::Graph* library = library_.plan(libraryOf(id));
@@ -210,7 +205,7 @@ void TemplateInstances::offerNow() {
 bool TemplateInstances::setParams(const QString& id, const std::map<std::string, std::string>& values) {
     if (!plan().instance(toStd(id))) return false;
     const QString title = fromStd(gps::Names(pipeline_.graph()).instance(toStd(id)));
-    return edits_.transact([&](gps::Graph& g, Edit& edit) {
+    return transact_([&](gps::Graph& g, EditNote& edit) {
         for (const gps::ExposedParam& p : g.instance(toStd(id))->params) {
             auto value = values.find(p.name);
             if (value != values.end()) gps::templates::setParam(g, p, value->second);
@@ -222,7 +217,7 @@ bool TemplateInstances::setParams(const QString& id, const std::map<std::string,
 }
 
 void TemplateInstances::setTemplateParameters(const std::vector<gps::ExposedParam>& params) {
-    edits_.transact([&](gps::Graph& g, Edit& edit) {
+    transact_([&](gps::Graph& g, EditNote& edit) {
         g.setExposed(params);
         edit.action = QString("Set %1 template parameter(s)").arg(g.exposed.size());
         edit.presentation = true;
@@ -231,7 +226,7 @@ void TemplateInstances::setTemplateParameters(const std::vector<gps::ExposedPara
 }
 
 void TemplateInstances::followRename(const QString& from, const QString& to) {
-    edits_.transact([&](gps::Graph& g, Edit& edit) {
+    transact_([&](gps::Graph& g, EditNote& edit) {
         bool any = false;
         for (gps::TemplateInstance& t : g.instances) {
             if (t.templateName == toStd(from)) t.templateName = toStd(to), any = true;

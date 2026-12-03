@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "componentprovider.h"
+#include "templatestore.h"
 #include "graph.h"
 #include "saveresult.h"
 #include "savetarget.h"
@@ -26,7 +27,7 @@ public:
     virtual void describe(const QStringList& factories) = 0;
 };
 
-class TemplateLibrary : public ComponentProvider {
+class TemplateLibrary : public TemplateStore {
     Q_OBJECT
 public:
     // Reads the folder now; its components are described with what the catalog knows of their factories.
@@ -48,19 +49,18 @@ public:
     bool canImport() const override { return true; }
 
     QStringList names() const;  // in the folder's order
-    const gps::Graph* plan(const QString& name) const;  // nullptr when there is no such template
+    const gps::Graph* plan(const QString& name) const override;  // nullptr when there is no such template
     gps::Graph content(const QString& name) const;      // a copy of it, empty when there is none
-    int revision(const QString& name) const;                // the library's revision of it, 0 when there is none
-    bool isNewer(const QString& name, int held) const { return revision(name) > held; }  // than a copy held at held
-    int nextRevision(const QString& name, int base) const;  // the revision after both the library's and base
+    int revision(const QString& name) const override;       // the library's revision of it, 0 when there is none
+    int nextRevision(const QString& name, int base) const override;  // the revision after both the library's and base
     QStringList projectsUsing(const QString& name) const;   // .gpsproj files of the projects it is used in
 
     // The name a template may take: trimmed, '#' made '_', not empty, and neither the name nor its file taken by another
     // template (except is the template's own name, when it is renamed). False with the reason in error.
-    bool acceptName(const QString& wanted, QString* clean, QString* error, const QString& except = QString()) const;
+    bool acceptName(const QString& wanted, QString* clean, QString* error, const QString& except = QString()) const override;
 
     // The writes. Each says changed() when it wrote something.
-    SaveResult save(const QString& name, gps::Graph content);  // a new template or its next revision
+    SaveResult save(const QString& name, gps::Graph content) override;  // a new template or its next revision
     QString nameError(const QString& name, const QString& wanted) const override;  // acceptName, as a component
     bool rename(const QString& from, const QString& to, QString* clean, QString* error) override;
     bool remove(const QString& name) override;  // to the trash; projects that use it keep their own copy in templates/

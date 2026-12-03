@@ -4,7 +4,14 @@
 
 DocumentSession::DocumentSession(AppServices& services, Controller* borrowed)
     : ownedController_(borrowed ? nullptr : std::make_unique<Controller>(services)),
-      controller_(borrowed ? *borrowed : *ownedController_), backup_(services.backups(), controller_, services.timing().backupDelayMs) {}
+      controller_(borrowed ? *borrowed : *ownedController_),
+      backup_(services.backups(),
+              {[this] { return controller_.modified(); }, [this]() -> const SaveTarget& { return controller_.target(); },
+               [this] { return QByteArray::fromStdString(controller_.plan().toConf()); }},
+              services.timing().backupDelayMs) {
+    // The backup follows the document: the owner, who keeps both, connects them.
+    QObject::connect(&controller_, &Controller::changed, &backup_, &DocumentBackup::follow);
+}
 
 DocumentSession& DocumentSessions::open(Controller* borrowed) {
     auto session = std::unique_ptr<DocumentSession>(new DocumentSession(services_, borrowed));

@@ -1,1 +1,1 @@
-gps_component(gps_studio_templates QT DEPS gps_lib_contract gps_lib_saveresult gps_lib_projectfile gps_lib_versionhistory gps_lib_savetarget gps_lib_componentprovider gps_lib_apppaths gps_lib_conf gps_lib_graph gps_lib_templates Qt6::Gui Qt6::Network)
+gps_component(gps_studio_templates QT DEPS gps_lib_contract gps_lib_saveresult gps_lib_projectfile gps_lib_versionhistory gps_lib_savetarget gps_lib_componentprovider gps_lib_templatestore gps_lib_apppaths gps_lib_conf gps_lib_graph gps_lib_templates Qt6::Gui Qt6::Network)

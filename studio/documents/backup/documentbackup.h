@@ -7,17 +7,24 @@
 #include <QObject>
 #include <QString>
 #include <QTimer>
+#include <functional>
 #include <optional>
 #include <utility>
 
 #include "backupservice.h"
-
-class Controller;
+#include "savetarget.h"
 
 class DocumentBackup : public QObject {
     Q_OBJECT
 public:
-    DocumentBackup(BackupService& backups, Controller& controller, int delayMs);
+    // What it backs up: whether the document holds unsaved work, what it is saved to, and its content as .conf text.
+    // The owner calls follow() whenever the document changed.
+    struct Document {
+        std::function<bool()> modified;
+        std::function<const SaveTarget&()> target;
+        std::function<QByteArray()> content;
+    };
+    DocumentBackup(BackupService& backups, Document document, int delayMs);
 
     QString id() const { return id_; }
     bool active() const { return active_; }   // it backs up unsaved work: once flushed, its backup is on disk
@@ -31,13 +38,13 @@ public:
     std::optional<Backup> held() const;
     void flush();                             // what is waiting is written now (the window quits)
     void discard();                           // its changes saved or dropped: its backup goes, a held one stays
+    void follow();                            // the document changed
 
 private:
-    void follow();  // the document changed
     void write();
 
     BackupService& backups_;
-    Controller& controller_;
+    Document document_;
     QString id_;
     QTimer due_;
     bool active_ = false;    // the backup of id_ is this document's to write and to drop

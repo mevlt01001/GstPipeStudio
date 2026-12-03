@@ -1,14 +1,11 @@
 // documentbackup.cpp – see documentbackup.h.
 #include "documentbackup.h"
 
-#include "controller.h"
-
-DocumentBackup::DocumentBackup(BackupService& backups, Controller& controller, int delayMs)
-    : backups_(backups), controller_(controller), id_(BackupService::newId()) {
+DocumentBackup::DocumentBackup(BackupService& backups, Document document, int delayMs)
+    : backups_(backups), document_(std::move(document)), id_(BackupService::newId()) {
     due_.setSingleShot(true);
     due_.setInterval(delayMs);
     connect(&due_, &QTimer::timeout, this, &DocumentBackup::write);
-    connect(&controller_, &Controller::changed, this, &DocumentBackup::follow);
 }
 
 // It becomes this document's once the document holds the unsaved work: a backup that failed to open is left alone.
@@ -36,7 +33,7 @@ void DocumentBackup::discard() {
 
 // The first edit starts the timer, so a continuous burst still gets backed up at the configured interval.
 void DocumentBackup::follow() {
-    if (controller_.modified()) {
+    if (document_.modified()) {
         active_ = true;
         if (!due_.isActive()) due_.start();
     } else if (active_) {
@@ -45,7 +42,7 @@ void DocumentBackup::follow() {
 }
 
 void DocumentBackup::write() {
-    if (!controller_.modified()) return;
-    const SaveTarget& target = controller_.target();
-    backups_.write({id_, target.sessionKey(), target.title(), base_}, QByteArray::fromStdString(controller_.plan().toConf()));
+    if (!document_.modified()) return;
+    const SaveTarget& target = document_.target();
+    backups_.write({id_, target.sessionKey(), target.title(), base_}, document_.content());
 }

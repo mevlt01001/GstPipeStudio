@@ -37,9 +37,13 @@ QString shellQuote(const QString& s) {
 }  // namespace
 
 Controller::Controller(AppServices& services, QObject* parent)
-    : QObject(parent), services_(services), layout_(new CanvasLayout(*this, services.view(), this)),
-      templates_(edits_, pipeline_, services.library(), services.catalog()),
-      views_(pipeline_, services.catalog(), templates_, *layout_) {
+    : QObject(parent), services_(services),
+      layout_(new CanvasLayout(*this, [&services] { return services.view().routing(); }, this)),
+      templates_([this](const TemplateInstances::Change& change) { return edits_.transact(change); }, pipeline_,
+                 services.library(), services.catalog()),
+      views_(pipeline_, services.catalog(),
+             {[this] { return templates_.expandedSet(); }, [this](const QString& link) { return layout_->route(link); },
+              [this] { return layout_->routing() == layout::Routing::RightAngles; }}) {
     edits_.setBlocker([this] { return blockedReason(); });
     auto forwardError = [this](const QString& text) { report(NoticeSeverity::Error, text); };
     connect(&edits_, &EditSession::committed, this, &Controller::committed);

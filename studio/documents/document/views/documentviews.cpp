@@ -4,11 +4,8 @@
 #include <QRectF>
 #include <algorithm>
 
-#include "canvaslayout.h"
 #include "canvasmetrics.h"
 #include "capstext.h"
-#include "factorycatalog.h"
-#include "templateinstances.h"
 #include "templates.h"
 
 namespace {
@@ -29,9 +26,8 @@ QStringList limitedLines(const QStringList& lines) {
 
 }  // namespace
 
-DocumentViews::DocumentViews(const gps::Pipeline& pipeline, const FactoryCatalog& catalog, const TemplateInstances& templates,
-                             const CanvasLayout& layout)
-    : pipeline_(pipeline), catalog_(catalog), templates_(templates), layout_(layout) {}
+DocumentViews::DocumentViews(const gps::Pipeline& pipeline, const ElementCatalog& catalog, Canvas canvas)
+    : pipeline_(pipeline), catalog_(catalog), canvas_(std::move(canvas)) {}
 
 // A draft is never kept: it changes under the edit that holds it.
 std::uint64_t DocumentViews::revision() const { return pipeline_.editor().editing() ? kNeverKept : pipeline_.lastChange().revision; }
@@ -49,7 +45,7 @@ QString DocumentViews::padName(const gps::PadRef& pad) const { return fromStd(na
 
 Outline DocumentViews::outline() const {
     const std::uint64_t now = revision();
-    const QSet<QString> expanded = templates_.expandedSet();
+    const QSet<QString> expanded = canvas_.expanded();
     if (now == kNeverKept || now != outlineRevision_ || expanded != outlineExpanded_) {
         outline_ = Outline(plan(), expanded);
         outlineRevision_ = now;
@@ -238,8 +234,8 @@ QList<LinkView> DocumentViews::linkViews() const {
         v.src = plan().srcOf(i);
         v.sink = plan().sinkOf(i);
         v.id = fromStd(gps::LinkRef{v.src}.id());
-        v.route = layout_.route(v.id);
-        v.rightAngles = layout_.routing() == layout::Routing::RightAngles;
+        v.route = canvas_.route(v.id);
+        v.rightAngles = canvas_.rightAngles();
         v.badge = l.caps.empty() ? QString() : badgeOf(fromStd(l.caps));
         v.tip = fromStd(l.caps);
         const PadReport* srcRep = pipeline_.observations().pad(l.srcElement, l.srcPad, true);

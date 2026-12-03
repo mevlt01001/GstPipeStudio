@@ -6,7 +6,6 @@
 
 #include "contract.h"
 #include "pipeline.h"
-#include "viewpreferences.h"
 #include "elkengine.h"
 #include "templates.h"
 
@@ -22,8 +21,8 @@ QRectF bounds(const QList<QRectF>& rects) {
 
 }  // namespace
 
-CanvasLayout::CanvasLayout(LayoutDocument& document, const ViewPreferences& view, QObject* parent)
-    : QObject(parent), document_(document), preferences_(view), runner_([] { return std::make_unique<layout::ElkEngine>(); }, this) {
+CanvasLayout::CanvasLayout(LayoutDocument& document, std::function<layout::Routing()> linkStyle, QObject* parent)
+    : QObject(parent), document_(document), routing_(std::move(linkStyle)), runner_([] { return std::make_unique<layout::ElkEngine>(); }, this) {
     connect(&runner_, &layout::Runner::finished, this, &CanvasLayout::finished);
     // Loading ELK takes a moment: do it now, so the first real layout does not wait for it.
     layout::Node warm;
@@ -32,12 +31,10 @@ CanvasLayout::CanvasLayout(LayoutDocument& document, const ViewPreferences& view
     one.id = "warm";
     one.width = one.height = 10;
     warm.children << one;
-    runner_.request(warm, preferences().routing());
+    runner_.request(warm, routing());
 }
 
-const ViewPreferences& CanvasLayout::preferences() const { return preferences_; }
-
-layout::Routing CanvasLayout::routing() const { return preferences().routing(); }
+layout::Routing CanvasLayout::routing() const { return routing_(); }
 
 QRectF CanvasLayout::boxRect(const QString& box) const {
     const gps::Element* at = document_.plan().find(toStd(document_.outline().anchorOf(box)));
@@ -148,7 +145,7 @@ bool CanvasLayout::align(const QStringList& elements, std::optional<Pin> pin) {
     const layout::Node root = tree(elements);
     if (root.children.isEmpty()) return false;
     pin_ = std::move(pin);
-    pending_ = runner_.request(root, preferences().routing());
+    pending_ = runner_.request(root, routing());
     return true;
 }
 

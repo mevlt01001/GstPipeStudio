@@ -9,16 +9,17 @@
 #include <QSet>
 #include <QStringList>
 #include <QTimer>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
 
 #include "graph.h"
+#include "editnote.h"
+#include "elementcatalog.h"
 #include "outline.h"
+#include "templatestore.h"
 
-class EditSession;
-class FactoryCatalog;
-class TemplateLibrary;
 namespace gps {
 class Pipeline;
 }
@@ -26,7 +27,13 @@ class Pipeline;
 class TemplateInstances : public QObject {
     Q_OBJECT
 public:
-    TemplateInstances(EditSession& edits, const gps::Pipeline& pipeline, TemplateLibrary& library, const FactoryCatalog& catalog,
+    // One edit of the document: change gets a draft of the plan and says what it did in note; false drops it. The
+    // document makes it one undo step, refused while editing is blocked.
+    using Change = std::function<bool(gps::Graph& draft, EditNote& note)>;
+    using Transact = std::function<bool(const Change& change)>;
+
+    // The library and the catalog are the studio's; the copies follow the library's changed() and renamed().
+    TemplateInstances(Transact transact, const gps::Pipeline& pipeline, TemplateStore& library, const ElementCatalog& catalog,
                       QObject* parent = nullptr);
 
     // ---- expanded copies: their members are drawn inside a frame
@@ -78,10 +85,10 @@ private:
     void followRename(const QString& from, const QString& to);  // the library renamed a template: its copies say so
     void offerNow();
 
-    EditSession& edits_;
+    Transact transact_;
     const gps::Pipeline& pipeline_;
-    TemplateLibrary& library_;
-    const FactoryCatalog& catalog_;
+    TemplateStore& library_;
+    const ElementCatalog& catalog_;
     QSet<QString> expanded_;
     QSet<QString> editing_;        // copies whose changes go to their template (Update template was chosen)
     QSet<QString> knownModified_;  // copies already known to differ from their template

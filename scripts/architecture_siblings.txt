@@ -195,14 +195,5 @@ studio/agents/tools/plugins -> studio/agents/base/contracts
 studio/agents/tools/plugins -> studio/agents/base/toolhelpers
 studio/agents/tools/plugins -> studio/plugins
 studio/documents/backup -> studio/backups
-studio/documents/backup -> studio/documents/document
 studio/documents/document -> studio
-studio/documents/document -> studio/documents/document/validation/slowwatch
-studio/documents/document/canvaslayout -> studio/viewpreferences
-studio/documents/document/templatecopies -> studio/catalog
-studio/documents/document/templatecopies -> studio/documents/document/edit
-studio/documents/document/templatecopies -> studio/templates
-studio/documents/document/views -> studio/catalog
-studio/documents/document/views -> studio/documents/document/canvaslayout
-studio/documents/document/views -> studio/documents/document/templatecopies
 studio/gstreamer/check -> studio/catalog

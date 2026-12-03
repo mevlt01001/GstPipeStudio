@@ -12,17 +12,13 @@
 #include <limits>
 #include <string>
 
+#include "editnote.h"
 #include "pipeline.h"
 
 class EditSession : public QObject {
     Q_OBJECT
 public:
-    // What one user edit says about itself; its change fills it in.
-    struct Edit {
-        QString action, linking;    // for the support report
-        QString touched;            // the element it concerned: the suspect when the validator dies
-        bool presentation = false;  // groups and positions only: committed without any validation
-    };
+    using Edit = EditNote;  // what one user edit says about itself; its change fills it in
 
     explicit EditSession(gps::Pipeline& pipeline, QObject* parent = nullptr);
 

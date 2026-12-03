@@ -12,13 +12,14 @@
 #include <vector>
 
 #include "contract.h"
+#include "elementcatalog.h"
 #include "catalog.h"
 #include "graph.h"
 
 class HelperClient;
 struct HelperResult;
 
-class FactoryCatalog : public QObject {
+class FactoryCatalog : public QObject, public ElementCatalog {
     Q_OBJECT
 public:
     using InfoCallback = std::function<void(const ElementInfo*)>;
@@ -33,11 +34,11 @@ public:
     bool loaded() const { return loaded_; }
     const std::vector<FactoryEntry>& entries() const { return entries_; }
 
-    const ElementInfo* info(const QString& factory) const;  // nullptr until fetchInfo() brought it
+    const ElementInfo* info(const QString& factory) const override;  // nullptr until fetchInfo() brought it
     const gps::FactoryDefinition* definition(const QString& factory) const;  // its pad templates, as the Pipeline reads them
     void forEachInfo(const std::function<void(const QString&, const ElementInfo&)>& visit) const;  // every one fetched so far
     // The factory's row: from its fetched information, else from the list; nullptr when neither knows it.
-    const FactoryEntry* entry(const QString& factory) const;
+    const FactoryEntry* entry(const QString& factory) const override;
     // The questions to gps-inspect. The catalog serves every tab, so each answer goes to done only while context (the
     // asking tab's object) still exists: a tab closed meanwhile is not called back.
     void fetchInfo(const QString& factory, QObject* context, InfoCallback done);  // done at once when cached; nullptr on failure
@@ -47,7 +48,7 @@ public:
         fetchInfos(missing(graph), context, std::move(done));
     }
     void fetchCompatible(const QString& caps, QObject* context, NamesCallback done);  // ranked factories that can follow these caps
-    gps::TraitsFn traits() const;
+    gps::TraitsFn traits() const override;
 
 signals:
     void ready();
