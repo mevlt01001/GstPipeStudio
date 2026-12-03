@@ -13,18 +13,11 @@ Follow the **Clarify -> Inspect -> Plan -> Atomic Mutate -> Validate & Probe** l
 3. Call `inspect_element` (`factory`) to verify exact pad names (`src`, `sink`, `sink_%u`), presence (`Always`, `Request`, `Sometimes`), caps, and writable property names/enums.
 
 ## 2. Atomic Batch Mutation (`edit_pipeline`)
-Send all graph changes in a single `edit_pipeline` call (`operations` array) so the user gets **one clean Undo step**. Supported operations:
-
-- `{"op": "clear"}` — Clear the active canvas.
-- `{"op": "add_element", "id": "src", "factory": "videotestsrc", "props": {"is-live": true}}` — `id` is a local alias usable in later ops of the same batch; omit `x`/`y` to let `BoxPlacement` auto-place without overlap.
-- `{"op": "remove_element", "element": "src", "autoHeal": true}` — Remove element (and optionally bridge its neighbors).
-- `{"op": "set_property", "element": "src", "properties": {"pattern": "ball", "num-buffers": 100}}` (or single `"property"` + `"value"`, `null` resets to default).
-- `{"op": "expose_param", "name": "pattern", "element": "src", "property": "pattern"}` — Expose a runtime-adjustable parameter for `RuntimeSDK` / `.so` export.
-- `{"op": "connect", "src": "src", "srcPad": "src", "sink": "conv", "sinkPad": "sink", "caps": "video/x-raw,width=1280,height=720"}` — `caps` is optional.
-- `{"op": "disconnect", "src": "src", "srcPad": "src"}`
-- `{"op": "set_link_caps", "src": "src", "srcPad": "src", "caps": "video/x-raw,format=RGBA"}`
-- `{"op": "add_gst_launch", "description": "videotestsrc ! videoconvert ! fakesink"}`
-- `{"op": "auto_align"}` — Run ELK graph auto-layout after the batch.
+Send all graph changes of one step in a single `edit_pipeline` call (`operations` array): the user gets **one clean Undo
+step**, and nothing changes if one operation fails. Give `add_element` an `id` to refer to it later in the same call.
+The operations (`clear`, `add_element`, `remove_element`, `set_property`, `connect`, `disconnect`, `set_link_caps`,
+`expose_param`, `add_gst_launch`, `auto_align`) and their fields are listed in the driver manual: call
+`get_studio_manual` once per session.
 
 ## 3. DeepStream & Remote GPU Offload Rules
 - **NVIDIA DeepStream:** Match `memory:NVMM` caps across `nvvideoconvert`, `nvstreammux` (`batch-size`, `width`, `height`), `nvinfer`, and `nvdsosd`. Insert `nvvideoconvert` when crossing between CPU (`video/x-raw`) and GPU (`video/x-raw(memory:NVMM)`).

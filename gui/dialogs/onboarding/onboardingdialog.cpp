@@ -13,8 +13,6 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-#include "mcpclientbar.h"
-#include "mcpinspectorpanel.h"
 #include "settings.h"
 #include "theme.h"
 
@@ -80,62 +78,6 @@ OnboardingDialog::OnboardingDialog(QWidget* parent) : QDialog(parent) {
             "Export any pipeline as a standalone .so shared library with a lightweight C/C++ RuntimeSDK host."
         }));
 
-    // Step 4: Audited AI Driver (gps-mcp)
-    auto* mcpExtra = new QFrame(this);
-    Theme::setStyle(mcpExtra, "QFrame { background: @box@; border: 1px solid @line@; border-radius: 6px; }");
-    auto* mcpLayout = new QVBoxLayout(mcpExtra);
-    mcpLayout->setContentsMargins(12, 10, 12, 10);
-    mcpLayout->setSpacing(8);
-
-    auto* mcpRow = new QHBoxLayout;
-    auto* mcpTitle = new QLabel("MCP Server Configuration (gps-mcp)", mcpExtra);
-    Theme::setStyle(mcpTitle, "font-weight: 600; color: @text@; border: none;");
-    auto* copyBtn = new QPushButton("Copy MCP Config", mcpExtra);
-    copyBtn->setObjectName("onboardingCopyMcpButton");
-    auto* copiedLabel = new QLabel(mcpExtra);
-    copiedLabel->setObjectName("onboardingMcpCopiedLabel");
-    Theme::setStyle(copiedLabel, "color: @accent@; font-weight: 600; border: none;");
-    copiedLabel->hide();
-
-    mcpRow->addWidget(mcpTitle);
-    mcpRow->addStretch(1);
-    mcpRow->addWidget(copiedLabel);
-    mcpRow->addWidget(copyBtn);
-    mcpLayout->addLayout(mcpRow);
-
-    auto* clientRow = new QHBoxLayout;
-    clientRow->setSpacing(8);
-    auto* connectHint = new QLabel("One-click connect:", mcpExtra);
-    Theme::setStyle(connectHint, "color: @muted@; border: none;");
-    auto* clientBar = new McpClientBar(mcpExtra);
-    clientRow->addWidget(connectHint);
-    clientRow->addWidget(clientBar, 1);
-    mcpLayout->addLayout(clientRow);
-
-    auto* configPreview = new QPlainTextEdit(McpInspectorPanel::mcpConfigJson().trimmed(), mcpExtra);
-    configPreview->setReadOnly(true);
-    configPreview->setMaximumHeight(84);
-    Theme::setStyle(configPreview, "font-family: 'DejaVu Sans Mono'; font-size: 11px; background: @panel@; color: @text@; border: 1px solid @line@;");
-    mcpLayout->addWidget(configPreview);
-
-    connect(copyBtn, &QPushButton::clicked, this, [copiedLabel] {
-        if (QClipboard* cb = QApplication::clipboard()) {
-            cb->setText(McpInspectorPanel::mcpConfigJson());
-        }
-        copiedLabel->setText("Copied!");
-        copiedLabel->show();
-        QTimer::singleShot(2000, copiedLabel, &QLabel::hide);
-    });
-
-    stack_->addWidget(buildStepPage(
-        "04 / AUDITED AI DRIVER",
-        "Audited AI Driver (gps-mcp)",
-        "Let AI coding assistants inspect, build, and validate pipelines safely through an audited Model Context Protocol server.",
-        {
-            "Connect Claude, Codex, Cursor, or Antigravity via gps-mcp using the configuration below.",
-            "Inspect every AI JSON-RPC request and response live in the bottom MCP panel."
-        },
-        mcpExtra));
 
     root->addWidget(stack_, 1);
 

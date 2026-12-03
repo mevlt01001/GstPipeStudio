@@ -31,7 +31,6 @@ class FileOperations;
 class Flows;
 class LogPanel;
 class McpBridgeServer;
-class McpInspectorPanel;
 class NotificationOverlay;
 class QLabel;
 class QLineEdit;
@@ -75,7 +74,6 @@ public:
     Drawer* drawer() const;
     UpdatePanel* updatePanel() const;
     LogPanel* logPanel() const;
-    McpInspectorPanel* mcpPanel() const { return mcpPanel_; }
     QWidget* propertiesTab() const;
     QWidget* capsTab() const;
     SetupPage* setupPage() const;
@@ -125,7 +123,6 @@ private:
     void focusSearch();
     void showWelcomeTour();
     void showAbout();
-    void updateMcpStatus();
     void openCommandPalette();
     // Why commands are off: GStreamer is not ready, a step is running, the canvas cannot be edited now, or nothing fit is
     // selected.
@@ -150,12 +147,10 @@ private:
     DiskFlow* diskFlow_ = nullptr;
     std::unique_ptr<TemplateFlow> templateFlow_;
     Explorer* pluginView_ = nullptr;
-    McpInspectorPanel* mcpPanel_ = nullptr;
     McpBridgeServer* mcpBridge_ = nullptr;
     NotificationOverlay* notifications_ = nullptr;
     QLabel* state_ = nullptr;
     QLabel* environment_ = nullptr;
-    QToolButton* mcpButton_ = nullptr;
     QLineEdit* command_ = nullptr;
     bool built_ = false;         // menus and actions exist: the state can be shown
     bool failing_ = false;       // the front document's last validation reported a problem

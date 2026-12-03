@@ -12,7 +12,6 @@ enum class Name {
     FilePipeline,
     Template,
     Plugin,
-    Mcp,
     Settings,
     Elements,
     Search,

@@ -1,4 +1,4 @@
-// activityrail.h – the 48px rail at the window's left edge: the views (Explorer, Plugins, MCP), each lit while it is
+// activityrail.h – the 48px rail at the window's left edge: the views (Explorer, Plugins), each lit while it is
 // open, the Add element and Add template pickers, and Preferences & Help.
 #pragma once
 
@@ -13,14 +13,12 @@ public:
 
     void setExplorerChecked(bool checked);
     void setPluginsChecked(bool checked);
-    void setMcpChecked(bool checked);
 
 signals:
     void explorerToggled();
     void addElementRequested();
     void addTemplateRequested();
     void pluginsToggled();
-    void mcpToggled();
     void settingsRequested();
 
 private:
@@ -30,6 +28,5 @@ private:
     QToolButton* elements_ = nullptr;
     QToolButton* templates_ = nullptr;
     QToolButton* plugins_ = nullptr;
-    QToolButton* mcp_ = nullptr;
     QToolButton* settings_ = nullptr;
 };

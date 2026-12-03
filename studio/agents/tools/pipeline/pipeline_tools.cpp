@@ -37,12 +37,20 @@ QJsonObject GetPipelineStateTool::execute(McpToolContext& ctx, const QJsonObject
 QString EditPipelineTool::name() const { return QStringLiteral("edit_pipeline"); }
 
 QString EditPipelineTool::description() const {
-    return QStringLiteral("Apply an atomic batch of graph mutations as a single undoable transaction.");
+    return QStringLiteral(
+        "Change the document: run a list of operations in order as one undoable step (nothing changes if one fails). "
+        "Operations: clear, add_element, remove_element, set_property, connect, disconnect, set_link_caps, expose_param, "
+        "add_gst_launch, auto_align. Give add_element an id to name it in later operations of the same call. The fields of "
+        "each operation are in get_studio_manual. Call validate_pipeline afterwards.");
 }
 
 QJsonObject EditPipelineTool::inputSchema() const {
-    return makeSchema({{"operations", QJsonObject{{"type", "array"}, {"items", QJsonObject{{"type", "object"}}}}}},
-                      {"operations"});
+    const QJsonArray ops{"clear", "add_element", "remove_element", "set_property", "connect", "disconnect",
+                         "set_link_caps", "expose_param", "add_gst_launch", "auto_align"};
+    const QJsonObject operation{{"type", "object"},
+                                {"properties", QJsonObject{{"op", QJsonObject{{"type", "string"}, {"enum", ops}}}}},
+                                {"required", QJsonArray{"op"}}};
+    return makeSchema({{"operations", QJsonObject{{"type", "array"}, {"items", operation}}}}, {"operations"});
 }
 
 QJsonObject EditPipelineTool::execute(McpToolContext& ctx, const QJsonObject& args, bool* isError) const {

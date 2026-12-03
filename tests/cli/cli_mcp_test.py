@@ -73,7 +73,10 @@ def main():
         check_eq(r3.get("id"), 3, "get_studio_manual id")
         check_eq(r3["result"].get("isError"), False, "get_studio_manual not error")
         manual_text = r3["result"]["content"][0]["text"]
-        check("Clarify -> Plan -> Mutate -> Validate" in manual_text, "manual explains loop")
+        check("## 3. The loop" in manual_text and "validate (`validate_pipeline`)" in manual_text, "manual explains loop")
+        check(all(f"`{op}`" in manual_text for op in ("clear", "add_element", "remove_element", "set_property", "connect",
+              "disconnect", "set_link_caps", "expose_param", "add_gst_launch", "auto_align")),
+              "manual names every edit_pipeline operation")
 
         # 5. edit_pipeline
         send({

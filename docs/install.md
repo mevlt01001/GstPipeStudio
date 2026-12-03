@@ -23,7 +23,7 @@ For additional plugins: `sudo apt install gstreamer1.0-plugins-bad gstreamer1.0-
 
 ## Connect AI clients
 
-The desktop package includes `gps-mcp`, a local MCP server that clients start over standard input and output. After installing GstPipeStudio, open its **MCP** panel and select your client. You can also register all detected clients from your own account:
+The desktop package includes `gps-mcp`, a local MCP server that clients start over standard input and output. After installing GstPipeStudio, register it for the clients you use from your own account:
 
 ```sh
 gps-mcp --install-client all

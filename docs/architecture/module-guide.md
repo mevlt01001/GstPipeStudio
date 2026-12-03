@@ -82,7 +82,7 @@ section 7 adds the second scan: by the product's own words, by class names and b
 | `editors` | family | base `ValueEditor`: a value, its default, reset, `edited` | `propertyeditor`, `capsfieldeditor` | three pages use both the same way | F (new base, code change) |
 | `documenttabs` | owner | the tabs | `tabclosebutton` | only user | M |
 | `theme` | owner | the colour scheme | `wheelguard` | only user | M |
-| foundation | – | – | `icons`, `prompt`, `pipelinefiledialog`, `newprojectdialog`, `canvashost`, `paditem`, `headerbutton`, `elementitem`, `linkitem`, `templatepeek`, `drawer`, `panels`, `logpanel`, `mcpclientbar`, `mcpinspectorpanel`, `commandset`, `diskchange`, `workspace`, `documentregistry`, `explorerentry`, `explorerlook`, `exploreroperations` | each has several users | M |
+| foundation | – | – | `icons`, `prompt`, `pipelinefiledialog`, `newprojectdialog`, `canvashost`, `paditem`, `headerbutton`, `elementitem`, `linkitem`, `templatepeek`, `drawer`, `panels`, `logpanel`, `commandset`, `diskchange`, `workspace`, `documentregistry`, `explorerentry`, `explorerlook`, `exploreroperations` | each has several users | M |
 | `contracts` | level | `IExplorerSource` | – | – | – |
 
 The two open questions of the first scan, "asking the user" and the canvas items, are answered in section 7 (H, I).

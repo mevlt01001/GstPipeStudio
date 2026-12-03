@@ -225,8 +225,6 @@ QToolButton:pressed { background: @line@; }
 QToolButton:checked { background: @accentSoft@; color: @accent@; border-color: @accent@; font-weight: 600; }
 QToolButton:checked:hover { background: @accentSoft@; border-color: @hover@; }
 QToolButton:disabled { color: @disabled@; }
-QToolButton#mcpStatusButton { padding: 2px 8px; color: @muted@; border-radius: 4px; }
-QToolButton#mcpStatusButton:hover { color: @text@; background: @itemHover@; }
 QToolButton#primaryAction { background: @accent@; color: @onAccent@; font-weight: 600; border-color: @accent@; padding: 5px 14px; }
 QToolButton#primaryAction:hover { background: @hover@; border-color: @hover@; }
 QToolButton#primaryAction:focus { border: 2px solid @text@; padding: 4px 13px; }
@@ -266,7 +264,6 @@ QToolBar#activityRailBar { background: @panel@; border: none; padding: 0; spacin
 QPushButton { background: @button@; border: 1px solid @line@; border-radius: 6px; padding: 6px 16px; min-width: 64px; color: @text@; }
 QPushButton:hover { background: @itemHover@; border-color: @lineStrong@; }
 QPushButton:focus { border: 2px solid @focus@; padding: 5px 15px; }
-QPushButton[mcpConnected="true"] { border-color: @accent@; color: @accent@; font-weight: 600; }
 QPushButton[link="true"] { background: transparent; border: none; color: @accent@; padding: 2px 8px; min-width: 0; }
 QPushButton[link="true"]:hover { text-decoration: underline; background: transparent; }
 QPushButton[link="true"]:focus { border: 2px solid @focus@; padding: 0 6px; }

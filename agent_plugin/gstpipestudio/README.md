@@ -15,8 +15,8 @@ This plugin connects AI coding assistants (**Antigravity**, **Claude Code**, and
 
 GstPipeStudio ships the local `gps-mcp` server. Register it for the AI clients you use under your own account after installing GstPipeStudio.
 
-- **From GstPipeStudio:** Open the **MCP** panel or **Help → Welcome & Quick Tour…** and select your client.
-- **From a terminal:**
+From a terminal:
+
   ```sh
   gps-mcp --install-client all
   # Or register individual clients.

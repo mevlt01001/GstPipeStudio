@@ -31,14 +31,12 @@ ActivityRail::ActivityRail(QWidget* parent) : QWidget(parent) {
     elements_ = makeBtn("railElements", "Add element (Ctrl+E)", false);
     templates_ = makeBtn("railTemplates", "Add template (Ctrl+T)", false);
     plugins_ = makeBtn("railPlugins", "Plugins", true);
-    mcp_ = makeBtn("railMcp", "MCP Inspector", true);
     settings_ = makeBtn("railSettings", "Preferences & Help", false);
 
     col->addWidget(explorer_);
     col->addWidget(plugins_);
     col->addWidget(elements_);
     col->addWidget(templates_);
-    col->addWidget(mcp_);
     col->addStretch(1);
     col->addWidget(settings_);
 
@@ -55,7 +53,6 @@ ActivityRail::ActivityRail(QWidget* parent) : QWidget(parent) {
     connect(elements_, &QToolButton::clicked, this, &ActivityRail::addElementRequested);
     connect(templates_, &QToolButton::clicked, this, &ActivityRail::addTemplateRequested);
     connect(plugins_, &QToolButton::clicked, this, &ActivityRail::pluginsToggled);
-    connect(mcp_, &QToolButton::clicked, this, &ActivityRail::mcpToggled);
     connect(settings_, &QToolButton::clicked, this, &ActivityRail::settingsRequested);
 }
 
@@ -69,16 +66,10 @@ void ActivityRail::setPluginsChecked(bool checked) {
     refreshIcons();
 }
 
-void ActivityRail::setMcpChecked(bool checked) {
-    mcp_->setChecked(checked);
-    refreshIcons();
-}
-
 void ActivityRail::refreshIcons() {
     explorer_->setIcon(Icons::icon(Icons::Name::Folder, explorer_->isChecked() ? Theme::accent() : Theme::muted(), 20));
     elements_->setIcon(Icons::icon(Icons::Name::Elements, Theme::muted(), 20));
     templates_->setIcon(Icons::icon(Icons::Name::Template, Theme::muted(), 20));
     plugins_->setIcon(Icons::icon(Icons::Name::Plugin, plugins_->isChecked() ? Theme::accent() : Theme::muted(), 20));
-    mcp_->setIcon(Icons::icon(Icons::Name::Mcp, mcp_->isChecked() ? Theme::accent() : Theme::muted(), 20));
     settings_->setIcon(Icons::icon(Icons::Name::Settings, Theme::muted(), 20));
 }

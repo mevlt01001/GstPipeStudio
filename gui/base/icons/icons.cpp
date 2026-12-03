@@ -59,14 +59,6 @@ void drawStroke(QPainter& p, Name name, const QColor& c) {
         p.drawLine(QPointF(12, 18), QPointF(12, 21));
         break;
 
-    case Name::Mcp:
-        p.drawEllipse(QPointF(6.5, 12), 2.5, 2.5);
-        p.drawEllipse(QPointF(17.5, 7), 2.5, 2.5);
-        p.drawEllipse(QPointF(17.5, 17), 2.5, 2.5);
-        p.drawLine(QPointF(8.8, 11), QPointF(15.2, 8));
-        p.drawLine(QPointF(8.8, 13), QPointF(15.2, 16));
-        break;
-
     case Name::Settings:
         p.drawEllipse(QPointF(12, 12), 3.2, 3.2);
         for (int i = 0; i < 8; ++i) {

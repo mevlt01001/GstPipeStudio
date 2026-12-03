@@ -15,28 +15,106 @@
 
 namespace {
 
-constexpr const char* kDriverManualText = R"(# GstPipeStudio MCP Driver Manual
+constexpr const char* kDriverManualText = R"(# GstPipeStudio — Driver Manual for AI Agents
 
-## 1. Architecture (7-Unit Modular DAG)
-1. **Pipeline** (`gstpipestudio/Pipeline/`): Pure C++17 authored `Graph`, topology rules, `GraphEditor` undo/redo, `.conf` codec, `TemplateInstance` semantics, `ElementDiagnostic`.
-2. **ElementSDK** (`element_sdk/`): Pure C++17 `GstElement` custom plugin SDK (`VideoFrame`, `AudioFrame`, `ByteStreamAdapter`, `CustomMeta<T>`, `NVMM`, `Mailbox`, `BufferPool`, `DmaBuf`).
-3. **RuntimeSDK** (`runtime_sdk/`): Standalone ABI-stable C99/C++17 host loader (`gps::runtime::Pipeline`: `open`, `start`, `pause`, `stop`, `setParam`, `pushFrame`, `setFrameCallback`, `metrics`).
-4. **GstEngine** (`gstpipestudio/GstEngine/`): Native GStreamer inspection, `Builder`, `Importer`, lock-free `TelemetrySampler`, `Session`, and `gpsconf` plugin bridge.
-5. **Application** (`gstpipestudio/Application/`): `Controller`, `EditSession`, `ValidationSession`, `RunSession`, `FactoryCatalog`, `PluginLibrary`, `PipelineCompiler`, `McpAuditLogger`, `McpServerCore`, `McpBridgeServer`.
-6. **MCP (`gps-mcp`)**: Audited JSON-RPC 2.0 server + `QLocalServer` live GUI bridge.
-7. **GUI** (`gstpipestudio/GUI/`): Qt6 Widgets canvas, Explorer, Plugin Studio, Telemetry Panel, and MCP Inspector.
+GstPipeStudio designs, validates, observes and compiles real-time GStreamer / NVIDIA DeepStream pipelines. You drive it
+through the `gps-mcp` tools below. Read this manual once per session; call `get_studio_manual` to read it again.
 
-## 2. Explicit Scope & Non-Goals
-- **Does:** Design, validate, and debug arbitrary M->N GStreamer/DeepStream pipelines; scaffold/compile C++17 `element_sdk` plugins; compile authored pipelines into dual-personality `.so` modules + host integration prompts.
-- **Does NOT:** Build domain-specific end-user desktop/web UIs; train ML/GAN models (wraps inference engines and exposes runtime controls); execute silent unlogged AI mutations (all MCP traffic is audited).
-- **Remote GPU Offload:** Model explicitly with network/streaming elements (`udpsink`/`udpsrc`, `rtph264pay`/`depay`, `rtspsink`, `srtserversink`, `tcpclientsink`, or custom `element_sdk` nodes) and expose host-controllable parameters.
+## 1. Which document you work on
+- **The studio window is open:** every call works on the document in its front tab, live. The user sees each change on
+  the canvas, and each `edit_pipeline` is one step they can undo.
+- **No window is open:** `gps-mcp` keeps its own document, in memory, for this session.
+- Every request and answer is written to the audit log (`mcp/mcp_audit.jsonl` in the studio's state folder). Nothing
+  you do is silent.
 
-## 3. Recommended Loop: Clarify -> Plan -> Mutate -> Validate -> Export
-1. **Clarify & Inspect:** Use `get_pipeline_state`, `search_elements`, `inspect_element`, and `list_custom_plugins` before inventing element names or properties.
-2. **Plan:** Identify required elements, caps, exposed parameters, and any custom `element_sdk` nodes (`scaffold_custom_plugin`, `update_custom_plugin_code`, `build_custom_plugin`).
-3. **Mutate Atomically:** Use `edit_pipeline` with a batch `operations` list (executes in a single Undo transaction).
-4. **Validate & Probe:** Call `validate_pipeline` to inspect negotiated caps, pad reports, and `ElementDiagnostic`s; optionally call `probe_pipeline_metrics` for live `TelemetrySample` latency/drop data.
-5. **Export & Handoff:** Call `export_pipeline_so` and `generate_host_integration_prompt` (e.g., for live-streamer GAN / UDP control host UIs).
+## 2. Rules
+1. **Look before you name.** Never guess a factory, pad or property name. Find factories with `search_elements`, read
+   their pads and properties with `inspect_element`, read the current document with `get_pipeline_state`.
+2. **Ask before you build** when it matters: media type, resolution and frame rate, CPU or NVIDIA (`memory:NVMM`), the
+   network transport, and which values a host application must change at run time.
+3. **One change, one batch.** Put every change of one step into a single `edit_pipeline` call: it is one undo step.
+4. **Always validate.** After every `edit_pipeline`, call `validate_pipeline`. Report success only when its `status` is
+   not an error, `complete` is true, and no diagnostic has `isError: true`.
+5. **Stay in scope.** GstPipeStudio builds the streaming engine, its custom elements and the compiled `.so`. It does not
+   build end-user applications or train models: for an end-user UI, export the `.so` with exposed parameters and hand
+   over `generate_host_integration_prompt`.
+
+## 3. The loop
+Inspect (`get_pipeline_state`, `search_elements`, `inspect_element`, `list_custom_plugins`) → plan → mutate
+(`edit_pipeline`) → validate (`validate_pipeline`) → observe (`probe_pipeline_metrics`) → export (`export_pipeline_so`,
+`generate_host_integration_prompt`). Repeat mutate and validate until validation is clean.
+
+## 4. Tools
+
+### Reading
+| Tool | Arguments | Returns |
+|---|---|---|
+| `get_studio_manual` | — | this manual |
+| `get_pipeline_state` | — | `graph` (elements with `name`, `factory`, `props`, `x`, `y`, `pads`; links; `exposed` parameters) and the last validation |
+| `search_elements` | `query`, `role` (`source`/`filter`/`sink`), `caps`, `limit` (all optional) | factories installed on this machine |
+| `inspect_element` | `factory` | its pad templates (name, direction, presence, caps) and its properties |
+| `list_custom_plugins` | — | the user's custom elements: `id`, `title`, `status`, `sourcePath`, `publishedModule` |
+
+### Changing the document: `edit_pipeline`
+Argument `operations`: a list run in order as one undoable transaction. If one operation fails, nothing changes and the
+error names it (`op[i] …`). Element names are made by the studio (`videotestsrc0`, …): give an element an `id` and use
+that id in later operations of the same call; the answer's `created` lists the real names.
+
+| Operation | Fields | Does |
+|---|---|---|
+| `clear` | — | empties the document |
+| `add_element` | `factory`; optional `id`, `props` {name: value}, `x`, `y` | adds an element; without `x`/`y` it is placed off the others |
+| `remove_element` | `element`; optional `autoHeal` (default true) | removes it; `autoHeal` links its neighbours together |
+| `set_property` | `element` and either `property` + `value`, or `properties` {name: value} | sets properties; `null` returns one to its default |
+| `connect` | `src`, `sink`; optional `srcPad` (default `src`), `sinkPad` (default `sink`), `caps` | links two pads; use the exact pad names `inspect_element` gave, e.g. `sink_%u` for request pads |
+| `disconnect` | `src`; optional `srcPad` | removes the link leaving that pad |
+| `set_link_caps` | `src`, `caps`; optional `srcPad` | pins the caps of a link, e.g. `video/x-raw,format=RGBA,width=1280` |
+| `expose_param` | `name`, `element`, `property` | makes a property a run-time parameter of the exported `.so` (`setParam`/`getParam`) |
+| `add_gst_launch` | `description` | adds a `gst-launch-1.0` description as elements (`videotestsrc ! videoconvert ! fakesink`); applied after the batch |
+| `auto_align` | — | lays the canvas out once the batch is in |
+
+Example:
+```json
+{"operations": [
+  {"op": "add_element", "id": "src", "factory": "videotestsrc", "props": {"is-live": true, "pattern": "ball"}},
+  {"op": "add_element", "id": "conv", "factory": "videoconvert"},
+  {"op": "add_element", "id": "sink", "factory": "autovideosink"},
+  {"op": "connect", "src": "src", "sink": "conv"},
+  {"op": "connect", "src": "conv", "sink": "sink", "caps": "video/x-raw,width=1280,height=720"},
+  {"op": "expose_param", "name": "pattern", "element": "src", "property": "pattern"},
+  {"op": "auto_align"}
+]}
+```
+
+### Checking and observing
+| Tool | Arguments | Returns |
+|---|---|---|
+| `validate_pipeline` | — | `status`, `message`, `errorElement`, `complete`, `diagnostics` [{`element`, `pad`, `message`, `isError`}], `pads` [{`element`, `pad`, `caps`, `allowed`, `linked`, `presence`}], `missing` (dynamic pads that never appeared), `refused` (links GStreamer refused) |
+| `probe_pipeline_metrics` | `durationMs` (200–15000, default 1500) | per-element `processingMs`, `queueMs`, `pendingMs`, `dropRatePercent`, `ageMs`, buffer and QoS counts |
+
+Reading a failed validation: a caps mismatch shows as a pad whose `caps` is outside its `allowed`; insert
+`videoconvert`, `audioconvert`, `audioresample` or `nvvideoconvert` (between `video/x-raw` and
+`video/x-raw(memory:NVMM)`), or pin the caps with `set_link_caps`. DeepStream: keep `memory:NVMM` from `nvstreammux`
+(set `batch-size`, `width`, `height`) through `nvinfer` to `nvdsosd`.
+
+### Custom elements (ElementSDK, C++17)
+| Tool | Arguments | Does |
+|---|---|---|
+| `scaffold_custom_plugin` | `spec` (PluginSpec JSON, see `gps://guide/element-sdk`) | creates the plugin's sources |
+| `update_custom_plugin_code` | `id`, `source` | replaces its C++ source |
+| `build_custom_plugin` | `id` | compiles it; the answer carries the compiler's diagnostics. Once built, its factory can be added with `add_element` |
+
+### Export
+| Tool | Arguments | Does |
+|---|---|---|
+| `export_pipeline_so` | `moduleName`, `outputDir`; optional `version`, `description` | compiles the document into a `.so`: a C/C++ host module and a GStreamer plugin; answers `soPath`, `integrationDocPath`, `exampleHostPath` |
+| `generate_host_integration_prompt` | `moduleName`; optional `targetAudience`, `extraNotes` | the hand-off text for the team that embeds the `.so` |
+
+## 5. Resources and prompts
+- Resources: `gps://guide/driver-manual` (this text), `gps://guide/element-sdk`, `gps://guide/runtime-sdk`,
+  `gps://workspace/active-pipeline`, `gps://workspace/custom-plugins`.
+- Prompts: `architect_pipeline` (`goal`), `create_custom_element` (`name`, `purpose`), `host_ui_integration_handoff`
+  (`moduleName`, `targetAudience`).
 )";
 
 constexpr const char* kElementSdkGuideText = R"(# GstPipeStudio ElementSDK Guide

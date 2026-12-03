@@ -5,7 +5,6 @@
 . -> studio/documents
 gui -> gui/base/diskchange
 gui -> gui/base/docks
-gui -> gui/base/mcpinspector
 gui -> gui/base/prompt
 gui -> gui/base/theme
 gui -> gui/chrome/activityrail
@@ -46,11 +45,6 @@ gui -> studio/plugins/scaffold
 gui -> studio/projecttarget
 gui -> studio/templates
 gui/base/icons -> gui/base/theme
-gui/base/mcpclientbar -> studio/agents/clients
-gui/base/mcpinspector -> gui/base/mcpclientbar
-gui/base/mcpinspector -> gui/base/theme
-gui/base/mcpinspector -> studio/agents/audit
-gui/base/mcpinspector -> studio/agents/clients
 gui/chrome/activityrail -> gui/base/icons
 gui/chrome/activityrail -> gui/base/theme
 gui/chrome/commandbar -> gui/base/icons
@@ -61,8 +55,6 @@ gui/dialogs/export -> gui/base/theme
 gui/dialogs/export -> studio/export
 gui/dialogs/export -> studio/export/modulename
 gui/dialogs/newproject -> gui/base/theme
-gui/dialogs/onboarding -> gui/base/mcpclientbar
-gui/dialogs/onboarding -> gui/base/mcpinspector
 gui/dialogs/onboarding -> gui/base/theme
 gui/dialogs/plugineditor -> gui/base/prompt
 gui/dialogs/plugineditor -> gui/base/theme

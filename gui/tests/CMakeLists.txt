@@ -18,7 +18,6 @@ endfunction()
 
 gps_gui_test(controller_test)
 gps_gui_test(widgets_test)
-add_dependencies(widgets_test gps-mcp)
 gps_gui_test(screens_test)
 gps_gui_test(ux_test)
 gps_gui_test(support_test)

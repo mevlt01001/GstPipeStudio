@@ -60,7 +60,6 @@
 #include "fileoperations.h"
 #include "logpanel.h"
 #include "mcpbridge.h"
-#include "mcpinspectorpanel.h"
 #include "flows.h"
 #include "notificationoverlay.h"
 #include "panels.h"
@@ -143,31 +142,11 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     connect(notifications_, &NotificationOverlay::viewLogRequested, this, [this] { panels_->show(logPanel()); });
     buildStatusBar();
     tabs_->add(first);
-    mcpPanel_ = new McpInspectorPanel(services_.mcpAudit(), this);
-    panels_->add(mcpPanel_, "MCP", 0, Qt::BottomDockWidgetArea);
-    connect(mcpPanel_, &McpInspectorPanel::countChanged, this, [this](int) { updateMcpStatus(); });
-    connect(mcpPanel_, &McpInspectorPanel::configCopied, this, [this] {
-        notify({NoticeSeverity::Info, "MCP Config Copied", "Copied gps-mcp configuration JSON to clipboard.", false});
-    });
-    connect(mcpPanel_, &McpInspectorPanel::clientToggled, this, [this](const QString& name, bool registered) {
-        notify({NoticeSeverity::Info,
-                registered ? QString("%1 can now use GstPipeStudio").arg(name) : QString("%1 no longer uses GstPipeStudio").arg(name),
-                registered ? QString("Restart %1 to load the gps-mcp tools.").arg(name)
-                           : QString("gps-mcp was removed from %1's settings.").arg(name),
-                false});
-    });
-    connect(mcpPanel_, &McpInspectorPanel::clientError, this, [this](const QString& message) {
-        notify({NoticeSeverity::Error, "MCP client configuration failed", message, false});
-    });
+    // An AI agent (gps-mcp in Claude Code, Codex or Antigravity) drives the front document through this bridge; the
+    // window shows nothing of it.
     mcpBridge_ = new McpBridgeServer(services_.agents(), services_.mcpAudit(),
                                      [this]() -> McpDocument* { return front() ? front()->controller() : nullptr; }, this);
-    connect(mcpBridge_, &McpBridgeServer::listeningChanged, this, [this, panel = QPointer<McpInspectorPanel>(mcpPanel_)](bool listening) {
-        if (panel) panel->setBridgeListening(listening);
-        updateMcpStatus();
-    });
     if (!qEnvironmentVariableIsSet("GPS_TEST_MODE")) mcpBridge_->start();
-    mcpPanel_->setBridgeListening(mcpBridge_->isListening());
-    updateMcpStatus();
     // The views left of the canvas, one at a time from the rail: the open project's files, and the custom plugins.
     explorer_ = new Explorer("Explorer", ExplorerSource::project(services_, this), *files_, this);
     panels_->add(explorer_, "Explorer", 0, Qt::LeftDockWidgetArea);
@@ -201,7 +180,6 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     // The rail: its views open one at a time on their side, and each is lit while it shows.
     connect(rail_, &ActivityRail::explorerToggled, this, [this] { panels_->toggle(explorer_); });
     connect(rail_, &ActivityRail::pluginsToggled, this, [this] { panels_->toggle(pluginView_); });
-    connect(rail_, &ActivityRail::mcpToggled, this, [this] { panels_->toggle(mcpPanel_); });
     connect(rail_, &ActivityRail::addElementRequested, this, [&c] { c[C::AddElement]->trigger(); });
     connect(rail_, &ActivityRail::addTemplateRequested, this, [&c] { c[C::AddTemplate]->trigger(); });
     connect(rail_, &ActivityRail::settingsRequested, this, [this, &c] {
@@ -215,7 +193,7 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
         menu.exec(QCursor::pos());
     });
     for (auto [view, lit] : {std::pair<QWidget*, void (ActivityRail::*)(bool)>{explorer_, &ActivityRail::setExplorerChecked},
-                             {pluginView_, &ActivityRail::setPluginsChecked}, {mcpPanel_, &ActivityRail::setMcpChecked}}) {
+                             {pluginView_, &ActivityRail::setPluginsChecked}}) {
         if (QDockWidget* d = panels_->dock(view)) {
             (rail_->*lit)(d->isVisible());
             connect(d, &QDockWidget::visibilityChanged, rail_, lit);
@@ -486,14 +464,6 @@ void MainWindow::buildStatusBar() {
     environment_->setObjectName("environmentLabel");
     environment_->setMinimumWidth(1);
     Theme::setStyle(environment_, "color: @muted@;");
-    mcpButton_ = new QToolButton(this);
-    mcpButton_->setObjectName("mcpStatusButton");
-    mcpButton_->setAutoRaise(true);
-    mcpButton_->setText("MCP · 0");
-    mcpButton_->setToolTip("Open MCP Inspector");
-    connect(mcpButton_, &QToolButton::clicked, this, [this] {
-        if (mcpPanel_ && panels_) panels_->show(mcpPanel_);
-    });
     command_ = new QLineEdit(this);
     command_->setObjectName("commandLabel");
     command_->setAccessibleName("Pipeline launch command");
@@ -504,17 +474,7 @@ void MainWindow::buildStatusBar() {
     statusBar()->setSizeGripEnabled(false);
     statusBar()->addWidget(state_, 1);
     statusBar()->addWidget(environment_);
-    statusBar()->addWidget(mcpButton_);
     statusBar()->addPermanentWidget(command_, 1);
-}
-
-void MainWindow::updateMcpStatus() {
-    if (!mcpButton_ || !mcpPanel_) return;
-    const int count = mcpPanel_->entryCount();
-    const bool live = mcpBridge_ && mcpBridge_->isListening();
-    mcpButton_->setText(QString("%1 · %2").arg(live ? QStringLiteral("MCP Live") : QStringLiteral("MCP")).arg(count));
-    mcpButton_->setToolTip(live ? "Live GUI MCP bridge active — click to open MCP Inspector"
-                                : "Open MCP Inspector");
 }
 
 // ---- documents

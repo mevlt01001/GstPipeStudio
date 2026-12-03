@@ -41,7 +41,6 @@
 #include "capspage.h"
 #include "drawer.h"
 #include "elementitem.h"
-#include "mcpclientbar.h"
 #include "document.h"
 #include "documenttabs.h"
 #include "documentbackup.h"
@@ -73,7 +72,6 @@
 #include "capslabel.h"
 #include "linkitem.h"
 #include "logpanel.h"
-#include "mcpinspectorpanel.h"
 #include "commandset.h"
 #include "contextmenus.h"
 #include "mainwindow.h"
@@ -3087,79 +3085,13 @@ private slots:
         servicesOf(*c).view().setAutoAlign(false);
     }
 
-    void mcpInspectorPanelRendersLiveAuditAndCopiesConfig() {
-        QTemporaryDir auditDir;
-        QVERIFY(auditDir.isValid());
-        McpAuditLogger audit(auditDir.path());
-        McpInspectorPanel panel(audit);
-
-        auto* table = panel.findChild<QTableWidget*>("mcpAuditTable");
-        auto* reqView = panel.findChild<QPlainTextEdit*>("mcpRequestView");
-        auto* respView = panel.findChild<QPlainTextEdit*>("mcpResponseView");
-        auto* copyBtn = panel.findChild<QPushButton*>("mcpCopyConfigButton");
-        QVERIFY(table && reqView && respView && copyBtn);
-        QCOMPARE(table->rowCount(), 0);
-
-        McpAuditEntry entry;
-        entry.clientName = "test-agent";
-        entry.clientVersion = "1.2";
-        entry.mode = "live-gui";
-        entry.method = "tools/call";
-        entry.toolOrResource = "edit_pipeline";
-        entry.requestJson = R"({"jsonrpc":"2.0","id":1,"method":"tools/call"})";
-        entry.responseJson = R"({"jsonrpc":"2.0","id":1,"result":{"ok":true}})";
-        entry.durationMs = 12.5;
-        entry.ok = true;
-        audit.record(entry);
-
-        QTRY_COMPARE_WITH_TIMEOUT(table->rowCount(), 1, 2000);
-        QCOMPARE(table->item(0, 1)->text(), QString("test-agent 1.2"));
-        QVERIFY(table->item(0, 2)->text().contains("edit_pipeline"));
-        QVERIFY(reqView->toPlainText().contains("\"tools/call\""));
-        QVERIFY(respView->toPlainText().contains("\"ok\": true"));
-
-        copyBtn->click();
-        const QString copied = QGuiApplication::clipboard()->text();
-        QVERIFY(copied.contains("gps-mcp"));
-        const QJsonDocument cfg = QJsonDocument::fromJson(copied.toUtf8());
-        QVERIFY(cfg.isObject());
-        QCOMPARE(cfg.object().value("mcpServers").toObject().value("gstpipestudio").toObject().value("command").toString(),
-                 QDir(QCoreApplication::applicationDirPath()).filePath("gps-mcp"));
-
-        // Bridge badge & 1-click client toggle bar
-        auto* badge = panel.findChild<QLabel*>("mcpBridgeBadge");
-        QVERIFY(badge);
-        panel.setBridgeListening(true);
-        QVERIFY(badge->text().contains("Bridge Live"));
-        panel.setBridgeListening(false);
-        QVERIFY(badge->text().contains("Bridge Offline"));
-
-        QTemporaryDir fakeHome;
-        QVERIFY(fakeHome.isValid());
-        QVERIFY(panel.clientBar());
-        panel.clientBar()->setHomeOverride(fakeHome.path());
-        auto* codexBtn = panel.findChild<QPushButton*>("mcpClientBtn_codex");
-        QVERIFY(codexBtn);
-        QVERIFY(!codexBtn->property("mcpConnected").toBool());
-        codexBtn->click();
-        QVERIFY(codexBtn->property("mcpConnected").toBool());
-        QVERIFY(QFileInfo::exists(QDir(fakeHome.path()).filePath(".codex/config.toml")));
-        codexBtn->click();
-        QVERIFY(!codexBtn->property("mcpConnected").toBool());
-    }
-
-    void onboardingTourStepsThroughPagesCopiesMcpAndMarksCompleted() {
+    void onboardingTourStepsThroughPagesAndMarksCompleted() {
         Settings::setOnboardingCompleted(false);
         const auto reset = qScopeGuard([] { Settings::setOnboardingCompleted(false); });
         QVERIFY(!Settings::onboardingCompleted());
 
         MainWindow w(servicesOf(*c), c.get());
         w.show();
-
-        auto* mcpStatusBtn = w.findChild<QToolButton*>("mcpStatusButton");
-        QVERIFY(mcpStatusBtn);
-        mcpStatusBtn->click();
-        QVERIFY(w.mcpPanel() && w.mcpPanel()->isVisible());
 
         auto* action = w.findChild<QAction*>("actionWelcomeTour");
         QVERIFY(action);
@@ -3176,35 +3108,21 @@ private slots:
             auto* stepLabel = dialog->findChild<QLabel*>("onboardingStepLabel");
             auto* backBtn = dialog->findChild<QPushButton*>("onboardingBackButton");
             auto* nextBtn = dialog->findChild<QPushButton*>("onboardingNextButton");
-            auto* copyBtn = dialog->findChild<QPushButton*>("onboardingCopyMcpButton");
-            QVERIFY(stack && stepLabel && backBtn && nextBtn && copyBtn);
-            QCOMPARE(stack->count(), 4);
+            QVERIFY(stack && stepLabel && backBtn && nextBtn);
+            QCOMPARE(stack->count(), 3);
             QCOMPARE(stack->currentIndex(), 0);
-            QCOMPARE(stepLabel->text(), QString("Step 1 of 4"));
+            QCOMPARE(stepLabel->text(), QString("Step 1 of 3"));
             QVERIFY(!backBtn->isEnabled());
 
             nextBtn->click();
             QCOMPARE(stack->currentIndex(), 1);
-            QCOMPARE(stepLabel->text(), QString("Step 2 of 4"));
+            QCOMPARE(stepLabel->text(), QString("Step 2 of 3"));
             QVERIFY(backBtn->isEnabled());
 
             nextBtn->click();
             QCOMPARE(stack->currentIndex(), 2);
-            QCOMPARE(stepLabel->text(), QString("Step 3 of 4"));
-
-            nextBtn->click();
-            QCOMPARE(stack->currentIndex(), 3);
-            QCOMPARE(stepLabel->text(), QString("Step 4 of 4"));
+            QCOMPARE(stepLabel->text(), QString("Step 3 of 3"));
             QCOMPARE(nextBtn->text(), QString("Get Started"));
-            QVERIFY(dialog->findChild<QWidget*>("mcpClientBar") != nullptr);
-
-            copyBtn->click();
-            const QString copied = QGuiApplication::clipboard()->text();
-            QVERIFY(copied.contains("gps-mcp"));
-            const QJsonDocument cfg = QJsonDocument::fromJson(copied.toUtf8());
-            QVERIFY(cfg.isObject());
-            QCOMPARE(cfg.object().value("mcpServers").toObject().value("gstpipestudio").toObject().value("command").toString(),
-                     QDir(QCoreApplication::applicationDirPath()).filePath("gps-mcp"));
 
             nextBtn->click();
             completedDialog = (dialog->result() == QDialog::Accepted);

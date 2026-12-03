@@ -9,7 +9,7 @@
 - **7-Unit Modular DAG:** `Pipeline` (pure C++17) -> `GstEngine` (GStreamer) -> `Application` (Qt6 Core/Gui) -> `GUI` (Qt6 Widgets), plus standalone `ElementSDK` (`element_sdk/`), standalone `RuntimeSDK` (`runtime_sdk/`), and `MCP` (`gps-mcp`).
 - **Universal Custom Elements (`element_sdk/`):** Pure OOP C++17 `GstElement` SDK supporting `VideoFrame`, `AudioFrame`, `ByteStreamAdapter`, `BufferList`, `BufferPool`/`DmaBuf`, `CustomMeta<T>`, `Mailbox` async side-inputs, pull-mode, URI handlers, clock providers, and DeepStream `NVMM` + `NvDsBatchMeta`.
 - **Dual-Personality Compiled Pipelines (`PipelineCompiler` + `runtime_sdk/`):** Exports any authored graph into `lib<name>.so` (`gps_pipeline_get_module_v1` C99 ABI + native `GstBin` GStreamer plugin) with `INTEGRATION.md` and `example_host.cpp`.
-- **Audited AI Driver & Cross-Client Agent Plugin:** `gps-mcp` JSON-RPC 2.0 stdio server, `QLocalServer` live GUI bridge, bottom `MCP` Inspector panel, `OnboardingDialog`, 1-click `McpClientInstaller`, and `agent_plugin/gstpipestudio/` bundle for **Antigravity**, **Claude Code**, **Claude Desktop**, and **OpenAI Codex**.
+- **Audited AI Driver & Cross-Client Agent Plugin:** `gps-mcp` JSON-RPC 2.0 stdio server, `QLocalServer` live bridge to the open document, `gps-mcp --install-client` registration, one driver manual (`get_studio_manual`), and `agent_plugin/gstpipestudio/` bundle for **Antigravity**, **Claude Code**, **Claude Desktop**, and **OpenAI Codex**.
 
 ---
 
