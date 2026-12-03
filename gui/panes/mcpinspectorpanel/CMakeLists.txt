@@ -1,1 +1,1 @@
-gps_component(gps_gui_panes_mcpinspectorpanel QT DEPS gps_app_mcp_mcpclientinstaller gps_app_process_mcpaudit gps_gui_panes_mcpclientbar gps_gui_style_theme Qt6::Widgets)
+gps_component(gps_gui_panes_mcpinspectorpanel QT DEPS gps_studio_agents_clients gps_studio_base_mcpaudit gps_gui_panes_mcpclientbar gps_gui_style_theme Qt6::Widgets)

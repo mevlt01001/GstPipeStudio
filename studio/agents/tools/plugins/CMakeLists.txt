@@ -1,0 +1,1 @@
+gps_component(gps_studio_agents_tools_plugins QT DEPS gps_studio_agents_base_contracts gps_studio_agents_base_toolhelpers gps_studio_plugins gps_studio_plugins_base_spec gps_studio Qt6::Gui Qt6::Network)

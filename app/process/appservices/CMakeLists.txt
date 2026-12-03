@@ -1,2 +1,0 @@
-gps_component(gps_app_process_appservices QT DEPS gps_app_process_mcpaudit gps_app_model_diagnosticlog gps_app_files gps_app_components gps_app_helpers gps_app_settings_viewpreferences Qt6::Gui Qt6::Network)
-target_compile_definitions(gps_app_process_appservices PRIVATE GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")

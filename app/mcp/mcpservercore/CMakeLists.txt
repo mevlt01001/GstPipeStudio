@@ -1,1 +1,0 @@
-gps_component(gps_app_mcp_mcpservercore QT DEPS gps_app_contracts gps_app_document_controller gps_app_mcp_tools gps_app_process_mcpaudit gps_app_process_appservices gps_core_contracts Qt6::Gui Qt6::Network)

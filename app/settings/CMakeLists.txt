@@ -1,3 +1,0 @@
-add_subdirectory(settings)
-add_subdirectory(viewpreferences)
-gps_node(gps_app_settings gps_app_settings_settings gps_app_settings_viewpreferences)

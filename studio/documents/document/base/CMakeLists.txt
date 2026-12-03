@@ -1,0 +1,5 @@
+add_subdirectory(outline)
+add_subdirectory(edit)
+add_subdirectory(templatecopies)
+add_subdirectory(canvaslayout)
+add_subdirectory(slowwatch)

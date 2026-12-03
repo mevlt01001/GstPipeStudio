@@ -1,1 +1,0 @@
-gps_component(gps_app_document_canvaslayout QT DEPS gps_app_document_outline gps_app_layout gps_app_model gps_app_settings_viewpreferences gps_base_pipeline gps_base_templates Qt6::Gui Qt6::Network)

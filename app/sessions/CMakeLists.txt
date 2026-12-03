@@ -1,2 +1,0 @@
-add_subdirectory(documentsession)
-gps_node(gps_app_sessions gps_app_sessions_documentsession)

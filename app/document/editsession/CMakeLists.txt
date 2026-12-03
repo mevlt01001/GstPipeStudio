@@ -1,1 +1,0 @@
-gps_component(gps_app_document_editsession QT DEPS gps_base_pipeline Qt6::Gui Qt6::Network)

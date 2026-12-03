@@ -1,1 +1,0 @@
-gps_component(gps_app_compiler_moduleabi DEPS gps_app_compiler_cescape gps_app_contracts Qt6::Core)

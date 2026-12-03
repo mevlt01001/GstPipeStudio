@@ -1,7 +1,0 @@
-add_subdirectory(componentprovider)
-add_subdirectory(templatelibrary)
-add_subdirectory(pluginspec)
-add_subdirectory(pluginscaffolder)
-add_subdirectory(plugintoolchain)
-add_subdirectory(pluginlibrary)
-gps_node(gps_app_components gps_app_components_componentprovider gps_app_components_templatelibrary gps_app_components_pluginspec gps_app_components_pluginscaffolder gps_app_components_plugintoolchain gps_app_components_pluginlibrary)

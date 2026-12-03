@@ -1,1 +1,0 @@
-gps_component(gps_app_mcp_tools_export_tools QT DEPS gps_app_compiler_pipelinecompiler gps_app_contracts gps_app_document_controller gps_app_mcp_tools_mcp_tool_helpers gps_app_process_appservices Qt6::Gui Qt6::Network)

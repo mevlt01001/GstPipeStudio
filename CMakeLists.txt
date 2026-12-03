@@ -29,7 +29,7 @@ set(GPS_PRIVATE_DIR lib/gstpipestudio)
 
 # Pitchfork + Lakos physical dependency layers.
 # GPS_DIRS / GPS_TEST_DIRS allow selective developer builds.
-set(GPS_DIRS "core;base;studio;app;gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
+set(GPS_DIRS "base;studio;gui;apps/cli;apps/mcp;apps/gst_plugin;apps/studio;tests" CACHE STRING "Directories to build")
 set(GPS_TEST_DIRS "core;unit;engine;cli;plugin;application;gui;sweep;deepstream" CACHE STRING "Test groups to build")
 set(GPS_ELEMENT_SDK_BUILD_DIR "${CMAKE_BINARY_DIR}/sdk")
 
@@ -54,7 +54,7 @@ endforeach()
 # The root of the component tree (docs/architecture/components.md): gps is the whole of this repository's libraries,
 # the levels' mainlibs and the SDKs that this build has. The programs of apps/ sit above it and use it.
 set(GPS_ROOT_CHILDREN "")
-foreach(child gps_core_contracts gps_base gps_element_sdk gps_runtime_sdk gps_gstengine gps_application gps_gui)
+foreach(child gps_base gps_element_sdk gps_runtime_sdk gps_gstengine gps_application gps_gui)
     if(TARGET ${child})
         list(APPEND GPS_ROOT_CHILDREN ${child})
     endif()

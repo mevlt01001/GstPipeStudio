@@ -1,1 +1,1 @@
-gps_component(gps_gui_panes_updatepanel QT DEPS gps_app_document_controller gps_gui_style_theme Qt6::Widgets)
+gps_component(gps_gui_panes_updatepanel QT DEPS gps_studio_documents_document gps_gui_style_theme Qt6::Widgets)

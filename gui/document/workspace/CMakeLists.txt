@@ -1,1 +1,1 @@
-gps_component(gps_gui_document_workspace QT DEPS gps_app_components_componentprovider gps_app_model_diagnosticlog gps_app_model_notice Qt6::Widgets)
+gps_component(gps_gui_document_workspace QT DEPS gps_studio_base_componentprovider gps_studio_base_diagnosticlog gps_studio_base_notice Qt6::Widgets)

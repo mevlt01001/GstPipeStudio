@@ -1,6 +1,0 @@
-add_subdirectory(saveresult)
-add_subdirectory(projectfile)
-add_subdirectory(versionhistory)
-add_subdirectory(backupservice)
-add_subdirectory(savetarget)
-gps_node(gps_app_files gps_app_files_saveresult gps_app_files_projectfile gps_app_files_versionhistory gps_app_files_backupservice gps_app_files_savetarget)

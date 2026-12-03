@@ -1,0 +1,8 @@
+# One document: its plan, what it is saved to and the sessions that work on it. base/ is what the controller and its
+# parts share; views, validation and run are its sessions (its header shows them), import is its own private part.
+add_subdirectory(base)
+add_subdirectory(views)
+add_subdirectory(validation)
+add_subdirectory(run)
+
+gps_component(gps_studio_documents_document QT DEPS gps_studio_documents_document_views gps_studio_documents_document_validation gps_studio_documents_document_run gps_studio_documents_document_base_canvaslayout gps_studio_documents_document_base_edit gps_studio_documents_document_base_templatecopies gps_studio_base_layout_placement gps_studio_base_notice gps_studio_base_diagnosticlog gps_studio_base_contract gps_studio_base_canvasmetrics gps_studio_base_elementview gps_studio_base_elementedit gps_studio_base_buildinfo gps_studio_base_savetarget gps_studio_base_pluginpaths gps_studio gps_studio_documents_document_base_slowwatch gps_studio_base_supportreport gps_base_pipeline gps_base_actions gps_base_conf gps_base_templates Qt6::Gui Qt6::Network PARTS import)

@@ -1,1 +1,0 @@
-gps_component(gps_app_components_templatelibrary QT DEPS gps_app_model_contract gps_app_files gps_app_components_componentprovider gps_app_paths_apppaths gps_app_helpers_factorycatalog gps_base_conf gps_base_graph gps_base_templates Qt6::Gui Qt6::Network)

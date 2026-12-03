@@ -7,7 +7,8 @@ set(GPS_SHOT_DIR ${CMAKE_BINARY_DIR}/report/screenshots)
 
 function(gps_gui_test name)
     add_executable(${name} ${name}.cpp)
-    target_link_libraries(${name} PRIVATE gps_gui Qt6::Test)
+    # capslabel is a part of linkitem: the tests that check it link it directly.
+    target_link_libraries(${name} PRIVATE gps_gui gps_gui_canvas_items_linkitem_capslabel Qt6::Test)
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(${name} PRIVATE GPS_SHOT_DIR="${GPS_SHOT_DIR}")
     add_test(NAME gui.${name} COMMAND ${name})

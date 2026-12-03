@@ -1,0 +1,5 @@
+add_executable(core_test core_test.cpp)
+target_link_libraries(core_test PRIVATE gps_studio_agents_base_registry)
+target_include_directories(core_test PRIVATE ${GPS_ROOT}/tests)
+add_test(NAME core.registry COMMAND core_test)
+set_tests_properties(core.registry PROPERTIES LABELS "core;unit")

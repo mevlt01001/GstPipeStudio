@@ -1,1 +1,0 @@
-gps_component(gps_app_document_validationsession QT DEPS gps_app_model_contract gps_app_helpers_documenttiming gps_app_helpers_executionbackend gps_app_helpers_slowwatch gps_base_pipeline Qt6::Gui Qt6::Network)

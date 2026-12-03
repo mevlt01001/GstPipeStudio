@@ -1,5 +1,5 @@
 if(NOT TARGET gps_application)
-    add_subdirectory(${GPS_ROOT}/app ${CMAKE_BINARY_DIR}/app)
+    add_subdirectory(${GPS_ROOT}/studio ${CMAKE_BINARY_DIR}/studio)
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)

@@ -1,0 +1,1 @@
+gps_component(gps_studio_export_docs DEPS gps_studio_export_base_cescape gps_studio_export_base_ports gps_studio_export_base_contracts gps_base_graph Qt6::Core)

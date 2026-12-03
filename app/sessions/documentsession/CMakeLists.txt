@@ -1,1 +1,0 @@
-gps_component(gps_app_sessions_documentsession QT DEPS gps_app_document_controller gps_app_document_documentbackup Qt6::Gui Qt6::Network)
