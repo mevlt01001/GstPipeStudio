@@ -1,1 +1,0 @@
-gps_component(gps_base_templates DEPS gps_base_capstext gps_base_files gps_base_graph)

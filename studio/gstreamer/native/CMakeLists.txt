@@ -8,7 +8,7 @@ add_subdirectory(base)
 add_subdirectory(session)
 add_subdirectory(import)
 
-gps_component(gps_studio_gstreamer_native DEPS gps_studio_gstreamer_native_base_contracts gps_studio_gstreamer_native_session gps_base_pipeline PkgConfig::GST)
+gps_component(gps_studio_gstreamer_native DEPS gps_studio_gstreamer_native_base_contracts gps_studio_gstreamer_native_session gps_lib_pipeline PkgConfig::GST)
 
 gps_node(gps_gstengine gps_studio_gstreamer_native gps_studio_gstreamer_native_base gps_studio_gstreamer_native_session gps_studio_gstreamer_native_import)
 add_library(GstPipeStudio::GstEngine ALIAS gps_gstengine)

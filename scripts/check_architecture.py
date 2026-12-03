@@ -88,14 +88,14 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
 
 
 # What a part may include from outside the tree, by where it sits (the first matching folder wins). The product's
-# language (base/) is pure C++; GStreamer runs Qt-free; the application logic has no widgets; the GUI no GStreamer.
+# language (lib/) is pure C++; GStreamer runs Qt-free; the application logic has no widgets; the GUI no GStreamer.
 # Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
 QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
 PURITY = (
     ("studio/gstreamer/native/base/contracts", {QT, GST}),
     ("studio/gstreamer/native", {QT}),
     ("studio/agents/base/registry", {QT, GST}),
-    ("base", {QT, GST}),
+    ("lib", {QT, GST}),
     ("studio", {GST, WIDGETS}),
     ("gui", {GST}),
     ("cli", {QT}),
@@ -139,7 +139,7 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("base", "studio", "gui", "cli", "mcp", "gstplugin", "sdk")
+COMPONENT_ROOTS = ("lib", "studio", "gui", "cli", "mcp", "gstplugin", "sdk")
 # Entry points: their sources have no header of their own.
 ENTRY_FOLDERS = ("cli", "mcp", "gstplugin")
 
@@ -300,7 +300,7 @@ def check_member_homes(errors: list[str]) -> None:
 # together are put together by their owner. A library (lib/, sdk/) knows nothing of the tree and uses only libraries.
 # The uses still to remove are listed in TREE_BASELINE, which only shrinks.
 TREE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_siblings.txt"
-LIBRARIES = ("base", "sdk")
+LIBRARIES = ("lib", "sdk")
 
 
 def is_library(module: str) -> bool:

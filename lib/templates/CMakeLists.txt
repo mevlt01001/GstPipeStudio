@@ -1,0 +1,1 @@
+gps_component(gps_lib_templates DEPS gps_lib_capstext gps_lib_files gps_lib_graph)

@@ -1,1 +1,0 @@
-gps_component(gps_base_capstext DEPS gps_base_runtime)

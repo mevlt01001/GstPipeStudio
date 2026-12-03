@@ -11,7 +11,7 @@ on:
       - CMakeLists.txt
       - '*.cpp'
       - '*.h'
-      - base/**
+      - lib/**
       - studio/**
       - gui/**
       - cli/**

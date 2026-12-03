@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-full}"
 case "$MODE" in
-    core) DIRS='base;tests'; TEST_DIRS=unit ;;
-    full) DIRS='base;studio;gui;cli;mcp;gstplugin;tests'; TEST_DIRS='unit;engine;cli;plugin;application;gui;sweep;deepstream' ;;
+    core) DIRS='lib;tests'; TEST_DIRS=unit ;;
+    full) DIRS='lib;studio;gui;cli;mcp;gstplugin;tests'; TEST_DIRS='unit;engine;cli;plugin;application;gui;sweep;deepstream' ;;
     *) echo 'Usage: dev.sh [core|full]' >&2; exit 2 ;;
 esac
 BUILD_DIR="${GPS_BUILD_DIR:-$ROOT/build-dev-zero-$MODE}"
