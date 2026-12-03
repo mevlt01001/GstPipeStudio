@@ -1,1 +1,0 @@
-gps_component(gps_studio_agents_bridge QT DEPS gps_studio_documents_document gps_studio_mcpaudit gps_studio_agents gps_studio_diagnosticlog gps_studio Qt6::Gui Qt6::Network)

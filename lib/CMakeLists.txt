@@ -20,7 +20,7 @@ add_subdirectory(registry)
 # what the canvas shows of an element and how big it is, what is drawn as one box, laying out a canvas, what the app remembers, a document's
 # timings, a support request, the language in Qt text, the per-user folders, one
 # call of an engine program, a project's file and a file's earlier versions, a custom element's specification, where a
-# document is saved, what can be placed on a canvas, what a document asks of the element catalog and of the template library, what one edit says about itself, where the hot-exit backups are kept, an AI agent's tool and its JSON helpers, and what export writes into generated C++.
+# document is saved, what can be placed on a canvas, what a document asks of the element catalog and of the template library, what one edit says about itself, where the hot-exit backups are kept, an AI agent's tool and its JSON helpers, what exporting a pipeline asks and answers, and what export writes into generated C++.
 find_package(Qt6 QUIET COMPONENTS Core Gui)
 if(TARGET Qt6::Gui)
     set(CMAKE_AUTOMOC ON)
@@ -50,6 +50,7 @@ if(TARGET Qt6::Gui)
     add_subdirectory(backupstore)
     add_subdirectory(mcptool)
     add_subdirectory(mcphelpers)
+    add_subdirectory(pipelineexport)
     add_subdirectory(boundaryports)
     add_subdirectory(cescape)
 endif()

@@ -95,7 +95,7 @@ QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
 QT_LIBRARIES = ("notice", "buildinfo", "canvasmetrics", "elementview", "elementedit", "layout", "settings",
                 "documenttiming", "supportreport", "contract", "apppaths", "pluginpaths", "helperclient", "pluginspec",
                 "projectfile", "versionhistory", "saveresult", "savetarget", "componentprovider", "boundaryports",
-                "cescape", "outline", "elementcatalog", "templatestore", "editnote", "backupstore", "mcptool", "mcphelpers")
+                "cescape", "outline", "elementcatalog", "templatestore", "editnote", "backupstore", "mcptool", "mcphelpers", "pipelineexport")
 PURITY = (
     ("gstreamer", {QT}),
     ("lib/gstterms", {QT}),

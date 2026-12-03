@@ -2,4 +2,4 @@
 # generated source (source/ with its four parts), what ships beside it (docs) and its build (build).
 add_subdirectory(modulename)
 
-gps_component(gps_studio_export QT DEPS gps_lib_boundaryports gps_studio_export_modulename gps_lib_conf gps_lib_graph Qt6::Gui Qt6::Network PARTS source docs build)
+gps_component(gps_studio_export QT DEPS gps_lib_pipelineexport gps_lib_boundaryports gps_studio_export_modulename gps_lib_conf gps_lib_graph Qt6::Gui Qt6::Network PARTS source docs build)

@@ -33,7 +33,7 @@ gui -> gui/explorer/base/look
 gui -> gui/explorer/base/operations
 gui -> gui/explorer/base/source
 gui -> studio
-gui -> studio/agents/bridge
+gui -> studio/agents
 gui -> studio/backups
 gui -> studio/diagnosticlog
 gui -> studio/documents
@@ -49,8 +49,8 @@ gui/base/icons -> gui/base/theme
 gui/base/mcpclientbar -> studio/agents/clients
 gui/base/mcpinspector -> gui/base/mcpclientbar
 gui/base/mcpinspector -> gui/base/theme
+gui/base/mcpinspector -> studio/agents/audit
 gui/base/mcpinspector -> studio/agents/clients
-gui/base/mcpinspector -> studio/mcpaudit
 gui/chrome/activityrail -> gui/base/icons
 gui/chrome/activityrail -> gui/base/theme
 gui/chrome/commandbar -> gui/base/icons
@@ -162,15 +162,11 @@ gui/explorer/rename -> gui/base/theme
 gui/explorer/rename -> gui/explorer/base/operations
 gui/notifications -> gui/base/icons
 gui/notifications -> gui/base/theme
+studio -> studio/agents/audit
 studio -> studio/gstreamer/check
 studio/agents -> studio
+studio/agents -> studio/diagnosticlog
 studio/agents -> studio/documents/document
-studio/agents -> studio/mcpaudit
-studio/agents/bridge -> studio
-studio/agents/bridge -> studio/agents
-studio/agents/bridge -> studio/diagnosticlog
-studio/agents/bridge -> studio/documents/document
-studio/agents/bridge -> studio/mcpaudit
 studio/agents/tools/catalog -> studio
 studio/agents/tools/catalog -> studio/catalog
 studio/agents/tools/export -> studio
