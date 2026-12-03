@@ -1,1 +1,0 @@
-gps_component(gps_studio_gstreamer_native_base_elementmaker DEPS gps_studio_gstreamer_native_base_compat gps_studio_gstreamer_native_base_inspect gps_lib_graph PkgConfig::GST)

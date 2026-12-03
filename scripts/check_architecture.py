@@ -92,8 +92,9 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
 # Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
 QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
 PURITY = (
-    ("studio/gstreamer/native/base/contracts", {QT, GST}),
-    ("studio/gstreamer/native", {QT}),
+    ("gstreamer/contracts", {QT, GST}),
+    ("gstreamer", {QT}),
+    ("lib/gstterms", {QT}),
     ("studio/agents/base/registry", {QT, GST}),
     ("lib", {QT, GST}),
     ("studio", {GST, WIDGETS}),
@@ -139,7 +140,7 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("lib", "studio", "gui", "cli", "mcp", "gstplugin", "sdk")
+COMPONENT_ROOTS = ("lib", "gstreamer", "studio", "gui", "cli", "mcp", "gstplugin", "sdk")
 # Entry points: their sources have no header of their own.
 ENTRY_FOLDERS = ("cli", "mcp", "gstplugin")
 
