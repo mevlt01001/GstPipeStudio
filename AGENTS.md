@@ -25,7 +25,7 @@ Read [Product Vision](docs/PRODUCT_VISION.md), [Architecture](docs/architecture/
 ## 1. Parnas' Two Structures: Module Tree & Uses DAG
 
 1. **One module = one folder, one CMake target, one job** (`// name.h – <job>.`).
-2. **Module structure ("what is part of what")** is a tree (`pipeline/`, `vocabulary/`, `gstreamer/`, `studio/`, `gui/`,
+2. **Module structure ("what is part of what")** is a tree (`pipeline/`, `gstreamer/`, `studio/`, `gui/`,
    standalone `sdk/`, and root program gates). Folders follow this tree only.
 3. **Uses structure ("who needs whom")** is an acyclic DAG declared in CMake `DEPS`, enforced by
    `scripts/check_architecture.py`, and printed by `scripts/check_architecture.py --levels`.

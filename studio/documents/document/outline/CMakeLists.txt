@@ -1,1 +1,1 @@
-gps_component(gps_studio_documents_document_outline QT DEPS gps_vocabulary_contract gps_pipeline_graph gps_pipeline_templates Qt6::Gui)
+gps_component(gps_studio_documents_document_outline QT DEPS gps_studio_contract gps_pipeline_graph gps_pipeline_templates Qt6::Gui)

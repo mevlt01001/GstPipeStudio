@@ -1,1 +1,0 @@
-gps_component(gps_vocabulary_canvas_elementview QT DEPS gps_vocabulary_canvas_canvasmetrics gps_pipeline_graph Qt6::Gui)

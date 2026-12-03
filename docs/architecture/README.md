@@ -7,9 +7,8 @@ The desktop entry point (`main.cpp` / `GstPipeStudio`) owns the shared services,
 | Unit | Target | Responsibility |
 |---|---|---|
 | `pipeline/` | `GstPipeStudio::Pipeline` / `gps_pipeline` | Pure C++17 authored graph, pad descriptors, transactions, history, templates, `.conf` codec, and execution contracts. No Qt or GStreamer. |
-| `vocabulary/` | `gps_vocabulary` | Shared Qt Core/Gui types and helpers (`notice`, `buildinfo`, `contract`, `supportreport`, `apppaths`, `settings`, `canvas/`, `files/`, `components/`). |
 | `gstreamer/` | `GstPipeStudio::GStreamer` / `gps_gstreamer` | Qt-free GStreamer inspection, launch import, bin builder, telemetry sampler, and session runner (`gps-inspect`, `gps-update`, `gps-run`, `gps-monitor`, `gps-import`, `gstgpsconf`). |
-| `studio/` | `GstPipeStudio::Application` / `gps_studio` | Headless application logic: documents, catalog, templates, plugins, export compiler, MCP server/tools, backups, and environment. No `QtWidgets` or `<gst/...>`. |
+| `studio/` | `GstPipeStudio::Application` / `gps_application` | Headless application logic: documents, catalog, templates, plugins, export compiler, layout, projects, save targets, MCP server/tools, backups, and environment. No `QtWidgets` or `<gst/...>`. |
 | `gui/` | `GstPipeStudio::GUI` / `gps_gui` | Qt6 Widgets presentation: main window, document tabs, canvas, drawer, panes, Explorer, dialogs, chrome, and theme. No `<gst/...>`. |
 | `sdk/` | `gps_element_sdk`, `gps_runtime_sdk` | Standalone `sdk/element` (C++17) and `sdk/runtime` (C99/C++17) SDKs. No Qt, no product headers. |
 | `external/` | `gps_quickjs`, `elkjs` | QuickJS (MIT) and elkjs (EPL-2.0), vendored unchanged, for the layout engine. |

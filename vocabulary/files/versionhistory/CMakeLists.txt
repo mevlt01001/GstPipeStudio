@@ -1,1 +1,0 @@
-gps_component(gps_vocabulary_files_versionhistory DEPS gps_vocabulary_contract gps_pipeline_conf gps_pipeline_files gps_pipeline_graph Qt6::Core)

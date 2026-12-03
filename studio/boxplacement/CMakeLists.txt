@@ -1,1 +1,1 @@
-gps_component(gps_studio_boxplacement QT DEPS gps_vocabulary_canvas_canvasmetrics gps_pipeline_graph Qt6::Gui)
+gps_component(gps_studio_boxplacement QT DEPS gps_studio_canvasmetrics gps_pipeline_graph Qt6::Gui)

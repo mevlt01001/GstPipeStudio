@@ -1,1 +1,0 @@
-gps_component(gps_vocabulary_files_savetarget DEPS gps_vocabulary_files_saveresult gps_vocabulary_apppaths gps_pipeline_graph Qt6::Core)

@@ -1,0 +1,1 @@
+gps_component(gps_studio_documents_document_elementview QT DEPS gps_studio_canvasmetrics gps_pipeline_graph Qt6::Gui)

@@ -35,7 +35,7 @@ Add a test case for any new or changed behaviour.
 ## Remove
 
 1. Find every user, both ways:
-   `grep -rn "<target>" --include=CMakeLists.txt .` and `grep -rn '#include "<name>.h"' pipeline vocabulary gstreamer studio gui sdk *.h *.cpp`.
+   `grep -rn "<target>" --include=CMakeLists.txt .` and `grep -rn '#include "<name>.h"' pipeline gstreamer studio gui sdk *.h *.cpp`.
 2. Users left → stop and report them to the user; remove a module only after its users no longer need it.
 3. No users → delete the folder, its line in the parent's `CMakeLists.txt`, its test, and its registration; run checks.
 

@@ -1,1 +1,1 @@
-gps_component(gps_studio_plugins_toolchain QT DEPS gps_studio_pluginstore gps_vocabulary_contract gps_studio_helperclient gps_pipeline_catalog Qt6::Gui Qt6::Network)
+gps_component(gps_studio_plugins_toolchain QT DEPS gps_studio_pluginstore gps_studio_contract gps_studio_helperclient gps_pipeline_catalog Qt6::Gui Qt6::Network)

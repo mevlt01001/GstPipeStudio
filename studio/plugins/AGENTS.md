@@ -5,4 +5,4 @@
 - **Face:** `pluginlibrary.h`: `PluginLibrary` (a `ComponentProvider`) and `IPluginRegistry` (what it needs of the element catalog). The owner hands in the catalog and connects `ready` to `changed()`.
 - **Own code:** `pluginlibrary` creates, edits, builds, imports, exports, and lists plugins and their build state.
 - **Child modules:** `scaffold/` (sources generated from a spec), `toolchain/` (building a plugin and inspecting its module).
-- **Uses (`DEPS`):** `studio/pluginstore`, `vocabulary/components/pluginspec`, `vocabulary/components/componentprovider`, `studio/helperclient`, `studio/pluginpaths`, `vocabulary/contract`, and the element SDK through generated sources.
+- **Uses (`DEPS`):** `studio/pluginstore`, `studio/pluginspec`, `studio/componentprovider`, `studio/helperclient`, `studio/pluginpaths`, `studio/contract`, and the element SDK through generated sources.

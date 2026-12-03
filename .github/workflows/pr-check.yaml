@@ -12,7 +12,6 @@ on:
       - '*.cpp'
       - '*.h'
       - pipeline/**
-      - vocabulary/**
       - gstreamer/**
       - studio/**
       - gui/**

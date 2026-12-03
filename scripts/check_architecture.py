@@ -16,7 +16,7 @@ LINE_COMMENT_RE = re.compile(r"//[^\n]*")
 STR_LIT_RE = re.compile(r'"(?:\\.|[^"\\])*"')
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"]([^">]+)[">]', re.MULTILINE)
 
-COMPONENT_ROOTS = ("pipeline", "vocabulary", "gstreamer", "studio", "gui", "sdk")
+COMPONENT_ROOTS = ("pipeline", "gstreamer", "studio", "gui", "sdk")
 LIBRARIES = ("sdk",)
 COMPONENT_GROUPS = {"sdk/element:port": "sdk/element:element"}
 QT_FREE_GATES = (

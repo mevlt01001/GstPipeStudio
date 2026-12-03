@@ -40,19 +40,18 @@ The repository root (`PipelineStudioGUI`) owns the top-level modules and its **g
 
 | Gate | Program | Uses |
 |---|---|---|
-| `main.cpp`, `gstpipestudio.cpp` | `gstpipestudio` (desktop window) | `gui/`, `studio/`, `vocabulary/`, `pipeline/` |
+| `main.cpp`, `gstpipestudio.cpp` | `gstpipestudio` (desktop window) | `gui/`, `studio/`, `pipeline/` |
 | `gps-inspect`, `gps-update`, `gps-run`, `gps-import`, `gps-monitor` | Qt-free engine programs | `gstreamer/`, `pipeline/` |
 | `gstgpsconf.cpp` | `gstgpsconf` GStreamer plugin | `gstreamer/`, `pipeline/` |
-| `gps-mcp.cpp` | `gps-mcp` MCP server | `studio/`, `vocabulary/`, `pipeline/` |
+| `gps-mcp.cpp` | `gps-mcp` MCP server | `studio/`, `pipeline/` |
 
 ## Top-level folders
 
 | Folder | Role |
 |---|---|
 | `pipeline/` | Pure C++17 authored pipeline model, `.conf` codec, templates, runtime diagnostics, wire JSON (Qt-free, GStreamer-free). |
-| `vocabulary/` | Shared Qt Core/Gui types and helpers (`notice`, `buildinfo`, `contract`, `supportreport`, `apppaths`, `settings`, `canvas/`, `files/`, `components/`). |
 | `gstreamer/` | Qt-free GStreamer inspection, launch import, bin builder, live telemetry, and execution session. |
-| `studio/` | Headless application logic: documents, catalog, templates, plugins, export compiler, MCP server/tools, backups, environment. |
+| `studio/` | Headless application logic: documents, catalog, templates, plugins, export compiler, layout, projects, save targets, MCP server/tools, backups, and environment. |
 | `gui/` | Qt6 Widgets presentation: main window, document tabs, canvas, drawer, panes, Explorer, dialogs, chrome, theme. |
 | `sdk/` | Standalone `sdk/element` and `sdk/runtime` (zero Qt, zero headers from product modules). |
 
