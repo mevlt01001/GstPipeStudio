@@ -1,0 +1,1 @@
+gps_component(gps_studio_documents_document_canvaslayout QT DEPS gps_lib_outline gps_lib_layout gps_lib_notice gps_studio_diagnosticlog gps_lib_contract gps_lib_canvasmetrics gps_lib_elementview gps_lib_elementedit gps_lib_buildinfo gps_studio_viewpreferences gps_lib_pipeline gps_lib_templates Qt6::Gui Qt6::Network)
