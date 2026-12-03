@@ -16,4 +16,4 @@ When adding a new feature:
 ## 3. Sibling Isolation & Dependency Injection
 - Siblings never use each other; their owner wires them. Placement, shapes and the full rules: `.agents/skills/component-tree/`.
 - Wire concrete implementations to contracts only at the Composition Root (`AppServices`, `GstPipeStudio`, `McpServerCore::registerTool`, or `apps/*/main.cpp`).
-- Tests live in `<level>/tests/`, one small test per new leaf, tagged with hierarchical `LABELS` (e.g., `core`, `pipeline`, `engine.telemetry`, `app.mcp`, `gui`).
+- Tests live in `<level>/tests/`, one small test per new leaf, tagged with the level's `LABELS` (`core`, `unit` for pipeline, `engine` plus `engine.<module>`, `application`, `gui`).

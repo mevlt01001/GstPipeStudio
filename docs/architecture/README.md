@@ -121,7 +121,7 @@ Projects: a folder with saved confs gets `<folder>.gpsproj` (its confs and the t
 - Add a native capability: inspect registry metadata or specialize a GstEngine policy; preserve the Pipeline execution contract.
 - Add GUI presentation: read Pipeline/Controller views and emit actions; no GStreamer objects belong in widgets.
 - Add a layout engine: implement `layout::Engine` and hand its factory to `layout::Runner`.
-- Change saved data: update `Pipeline/src/conf.cpp` and its round-trip/compatibility tests. Version 1 is unchanged by this migration.
+- Change saved data: update `pipeline/formats/conf/conf.cpp` and its round-trip/compatibility tests. Version 1 is unchanged by this migration.
 
 See [development commands](../development/README.md) and the [original proposal](../archive/dev-zero-proposal.md). This page describes the implementation; the proposal contains future refinements and must not be read as a list of shipped classes.
 

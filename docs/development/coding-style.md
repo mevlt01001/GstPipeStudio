@@ -17,11 +17,11 @@
 
 ## Interfaces and extension points
 
-- Follow John Lakos's Protocol Class rules for `src/*/contracts/*.h` (`INTERFACE` CMake targets): zero non-static data members, `virtual ~IName() = default;`, and at most 8 pure virtual (`= 0`) methods.
+- Follow John Lakos's Protocol Class rules for `<level>/contracts/*.h` (`INTERFACE` CMake targets): zero non-static data members, `virtual ~IName() = default;`, and at most 8 pure virtual (`= 0`) methods.
 - **Extension Gate (OCP/ISP):** Never bloat an existing locked Protocol Class. Either derive a new concrete implementation in its own submodule (`IMcpTool` under `app/mcp/tools/`, `IAction`, `IExecutionBackend`, `SaveTarget`, `ComponentProvider`) and register it via `ExtensionRegistry<T>` at the Composition Root, or add a new narrow Capability Protocol Class + submodule.
 - Keep templates first-class. Preserve revision, nested instance, parameter and boundary-pad semantics. Custom element providers use the same component discovery and placement path. A provider owns its specialized behavior and reports its supported operations.
 - Treat a protocol or file format as a compatibility boundary. Verify previously saved files and normal entry points before changing it. A single in-memory rule may have different diagnostics at different boundaries.
-- Tag colocated module tests (`src/<unit>/tests/`) with CTest `LABELS` (`core`, `unit`, `engine.*`, `application`, `gui`, `governance`) and keep pure `git mv` commits separate from logic edits (recording move SHAs in `.git-blame-ignore-revs`).
+- Tag colocated module tests (`<level>/tests/`) with CTest `LABELS` (`core`, `unit`, `engine.*`, `application`, `gui`, `governance`) and keep pure `git mv` commits separate from logic edits (recording move SHAs in `.git-blame-ignore-revs`).
 
 ## Branching and configuration
 

@@ -1,7 +1,7 @@
 # Lakos Protocol Class & Submodule Reference
 
 ```cpp
-// src/<layer>/contracts/imy_capability.h
+// <level>/contracts/imy_capability.h
 #pragma once
 
 #include <string_view>
@@ -19,7 +19,7 @@ public:
 ```
 
 Checklist:
-- Header lives in `src/<layer>/contracts/` and belongs to an `INTERFACE` CMake target.
+- Header lives in `<level>/contracts/` and belongs to an `INTERFACE` CMake target.
 - Zero non-static data members.
 - Zero `<gst/...>` or `QtWidgets` includes.
 - At most 8 pure virtual (`= 0`) methods.
