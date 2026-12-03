@@ -266,4 +266,3 @@ studio/documents/document/views -> studio/documents/document/base/canvaslayout
 studio/documents/document/views -> studio/documents/document/base/outline
 studio/documents/document/views -> studio/documents/document/base/templatecopies
 studio/gstreamer/check -> studio/base/factorycatalog
-studio/templates -> studio/base/factorycatalog

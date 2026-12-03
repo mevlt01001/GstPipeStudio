@@ -58,11 +58,26 @@ private:
         FactoryCatalog& catalog_;
     };
 
+    // The catalog as the templates see it (templatelibrary.h).
+    class TemplateCatalog final : public ITemplateCatalog {
+    public:
+        explicit TemplateCatalog(FactoryCatalog& catalog) : catalog_(catalog) {}
+        bool loaded() const override { return catalog_.loaded(); }
+        QStringList missing(const gps::Graph& graph) const override { return catalog_.missing(graph); }
+        bool installed(const QString& factory) const override { return catalog_.entry(factory) != nullptr; }
+        const gps::FactoryDefinition* definition(const QString& factory) const override { return catalog_.definition(factory); }
+        void describe(const QStringList& factories) override { catalog_.fetchInfos(factories, &catalog_, [](bool) {}); }
+
+    private:
+        FactoryCatalog& catalog_;
+    };
+
     DocumentTiming timing_;
     FactoryCatalog catalog_;
     PluginRegistry registry_{catalog_};
+    TemplateCatalog templateCatalog_{catalog_};
     EnvironmentService environment_{catalog_};
-    TemplateLibrary library_{catalog_};
+    TemplateLibrary library_{templateCatalog_};
     std::unique_ptr<IPluginBuilder> pluginBuilder_;
     PluginLibrary plugins_;
     ViewPreferences view_;

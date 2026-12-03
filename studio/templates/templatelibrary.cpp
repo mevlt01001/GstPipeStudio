@@ -10,14 +10,12 @@
 
 #include "apppaths.h"
 #include "contract.h"
-#include "factorycatalog.h"
 #include "projectfile.h"
 #include "savetarget.h"
 #include "templates.h"
 #include "versionhistory.h"
 
-TemplateLibrary::TemplateLibrary(FactoryCatalog& catalog, QObject* parent) : ComponentProvider(parent), catalog_(catalog) {
-    connect(&catalog, &FactoryCatalog::ready, this, &TemplateLibrary::reload);
+TemplateLibrary::TemplateLibrary(ITemplateCatalog& catalog, QObject* parent) : ComponentProvider(parent), catalog_(catalog) {
     reload();
 }
 
@@ -53,10 +51,10 @@ void TemplateLibrary::describe() {
     QStringList missing;
     for (const gps::Graph& content : plans_) {
         for (const QString& factory : catalog_.missing(content)) {
-            if (catalog_.entry(factory) && !missing.contains(factory)) missing << factory;
+            if (catalog_.installed(factory) && !missing.contains(factory)) missing << factory;
         }
     }
-    catalog_.fetchInfos(missing, this, [](bool) {});
+    catalog_.describe(missing);
 }
 
 // A template is described as one node: its pads are those its members leave free. A factory the catalog has not

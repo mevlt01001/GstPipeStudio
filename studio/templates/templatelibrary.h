@@ -13,13 +13,24 @@
 #include "saveresult.h"
 #include "savetarget.h"
 
-class FactoryCatalog;
+// What the templates need of the element catalog to describe a template: whether it has its list, the factories a
+// template uses that it has not described yet, whether a factory is installed, the definition of one it described, and
+// to describe more. The owner hands in the catalog it keeps (AppServices) and calls reload() when the catalog is ready.
+class ITemplateCatalog {
+public:
+    virtual ~ITemplateCatalog() = default;
+    virtual bool loaded() const = 0;
+    virtual QStringList missing(const gps::Graph& graph) const = 0;
+    virtual bool installed(const QString& factory) const = 0;
+    virtual const gps::FactoryDefinition* definition(const QString& factory) const = 0;
+    virtual void describe(const QStringList& factories) = 0;
+};
 
 class TemplateLibrary : public ComponentProvider {
     Q_OBJECT
 public:
     // Reads the folder now; its components are described with what the catalog knows of their factories.
-    explicit TemplateLibrary(FactoryCatalog& catalog, QObject* parent = nullptr);
+    explicit TemplateLibrary(ITemplateCatalog& catalog, QObject* parent = nullptr);
 
     static ComponentRef ref(const QString& name) { return {kKind, name}; }
     QString file(const QString& name) const;
@@ -63,7 +74,7 @@ private:
     SaveResult write(const QString& name, gps::Graph content, const QString& replacing);  // the file and its history, no signal
     void describe();  // asks the catalog for the factories its templates use that it has not described yet
 
-    FactoryCatalog& catalog_;
+    ITemplateCatalog& catalog_;
     std::vector<gps::Graph> plans_;
 };
 

@@ -9,6 +9,7 @@ AppServices::AppServices(DocumentTiming timing, QObject* parent)
 
 AppServices::AppServices(DocumentTiming timing, std::unique_ptr<IPluginBuilder> builder, QObject* parent)
     : QObject(parent), timing_(timing), pluginBuilder_(std::move(builder)), plugins_(registry_, *pluginBuilder_) {
+    connect(&catalog_, &FactoryCatalog::ready, &library_, &TemplateLibrary::reload);
     connect(&catalog_, &FactoryCatalog::ready, &plugins_, &PluginLibrary::changed);
 }
 
