@@ -91,22 +91,15 @@ def check_protocol_header(path: pathlib.Path, errors: list[str]) -> None:
 # language (lib/) is pure C++; GStreamer runs Qt-free; the application logic has no widgets; the GUI no GStreamer.
 # Folders of the old levels are listed until they are moved (docs/architecture/module-guide.md).
 QT, GST, WIDGETS = "Qt", "GStreamer", "QtWidgets"
+# The libraries written with Qt (Core and Gui, no widgets); every other library is pure C++.
+QT_LIBRARIES = ("notice", "buildinfo", "canvasmetrics", "elementview", "elementedit", "layout", "settings",
+                "documenttiming", "supportreport", "contract", "apppaths", "pluginpaths", "helperclient", "pluginspec",
+                "projectfile", "versionhistory", "saveresult", "savetarget", "componentprovider", "boundaryports",
+                "cescape")
 PURITY = (
     ("gstreamer", {QT}),
     ("lib/gstterms", {QT}),
-    ("lib/boundaryports", {GST, WIDGETS}),
-    ("lib/contract", {GST, WIDGETS}),
-    ("lib/apppaths", {GST, WIDGETS}),
-    ("lib/pluginpaths", {GST, WIDGETS}),
-    ("lib/helperclient", {GST, WIDGETS}),
-    ("lib/pluginspec", {GST, WIDGETS}),
-    ("lib/projectfile", {GST, WIDGETS}),
-    ("lib/versionhistory", {GST, WIDGETS}),
-    ("lib/saveresult", {GST, WIDGETS}),
-    ("lib/savetarget", {GST, WIDGETS}),
-    ("lib/componentprovider", {GST, WIDGETS}),
-    ("lib/cescape", {GST, WIDGETS}),
-    ("studio/agents/base/registry", {QT, GST}),
+    *((f"lib/{name}", {GST, WIDGETS}) for name in QT_LIBRARIES),
     ("lib", {QT, GST}),
     ("studio", {GST, WIDGETS}),
     ("gui", {GST}),

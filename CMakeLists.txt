@@ -43,6 +43,22 @@ if("gui" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_DIR
     add_subdirectory(sdk/runtime runtime_sdk)
 endif()
 
+# What this build is (lib/buildinfo): its channel and revision.
+set(GPS_BUILD_CHANNEL "Development" CACHE STRING "Application identity: Development or Release")
+set_property(CACHE GPS_BUILD_CHANNEL PROPERTY STRINGS Development Release)
+if(NOT GPS_BUILD_CHANNEL MATCHES "^(Development|Release)$")
+    message(FATAL_ERROR "GPS_BUILD_CHANNEL must be Development or Release")
+endif()
+set(GPS_BUILD_REVISION "" CACHE STRING "Commit identity supplied by CI or container build")
+set(GPS_REVISION "${GPS_BUILD_REVISION}")
+if(NOT GPS_REVISION)
+    execute_process(COMMAND git -c safe.directory=${GPS_ROOT} rev-parse --short HEAD
+        WORKING_DIRECTORY ${GPS_ROOT} OUTPUT_VARIABLE GPS_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
+if(NOT GPS_REVISION)
+    set(GPS_REVISION "unknown")
+endif()
+
 # The root's children, then its own code, then the tests (they look for the programs).
 foreach(dir ${GPS_DIRS})
     if(dir STREQUAL "tests")

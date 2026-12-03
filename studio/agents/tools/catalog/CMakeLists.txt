@@ -1,1 +1,1 @@
-gps_component(gps_studio_agents_tools_catalog QT DEPS gps_studio_agents_base_contracts gps_studio_agents_base_toolhelpers gps_studio gps_studio_base_factorycatalog Qt6::Gui Qt6::Network)
+gps_component(gps_studio_agents_tools_catalog QT DEPS gps_studio_agents_base_contracts gps_studio_agents_base_toolhelpers gps_studio gps_studio_catalog Qt6::Gui Qt6::Network)

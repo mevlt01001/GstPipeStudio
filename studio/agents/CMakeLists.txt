@@ -5,4 +5,4 @@ add_subdirectory(tools)
 add_subdirectory(bridge)
 add_subdirectory(clients)
 
-gps_component(gps_studio_agents QT DEPS gps_studio_agents_base_toolhelpers gps_studio_agents_base_contracts gps_studio_documents_document gps_studio_agents_tools gps_studio_base_mcpaudit gps_studio gps_studio_agents_base_registry Qt6::Gui Qt6::Network)
+gps_component(gps_studio_agents QT DEPS gps_studio_agents_base_toolhelpers gps_studio_agents_base_contracts gps_studio_documents_document gps_studio_agents_tools gps_studio_mcpaudit gps_studio gps_studio_agents_base_registry Qt6::Gui Qt6::Network)

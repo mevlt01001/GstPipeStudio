@@ -15,12 +15,23 @@ add_subdirectory(actions)
 add_subdirectory(conf)
 add_subdirectory(wire)
 
-# The libraries written with Qt (Core only), built when Qt is there: the language in Qt text, the per-user folders, one
+# The libraries written with Qt (Core and Gui), built when Qt is there: a message for the user, what this build is,
+# what the canvas shows of an element and how big it is, laying out a canvas, what the app remembers, a document's
+# timings, a support request, the language in Qt text, the per-user folders, one
 # call of an engine program, a project's file and a file's earlier versions, a custom element's specification, where a
 # document is saved, what can be placed on a canvas, and what export writes into generated C++.
-find_package(Qt6 QUIET COMPONENTS Core)
-if(TARGET Qt6::Core)
+find_package(Qt6 QUIET COMPONENTS Core Gui)
+if(TARGET Qt6::Gui)
     set(CMAKE_AUTOMOC ON)
+    add_subdirectory(notice)
+    add_subdirectory(buildinfo)
+    add_subdirectory(canvasmetrics)
+    add_subdirectory(elementview)
+    add_subdirectory(elementedit)
+    add_subdirectory(layout)
+    add_subdirectory(settings)
+    add_subdirectory(documenttiming)
+    add_subdirectory(supportreport)
     add_subdirectory(contract)
     add_subdirectory(apppaths)
     add_subdirectory(pluginpaths)
