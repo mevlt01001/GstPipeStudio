@@ -1,14 +1,15 @@
 # Uses outside the module rule still to remove (scripts/check_architecture.py, docs/architecture/modules.md). Only ever shrinks.
+. -> gstreamer/build
+. -> gstreamer/build/element
+. -> gstreamer/import
+. -> gstreamer/inspect
 . -> gui/base/theme
+. -> studio/agents
+. -> studio/agents/clients
 . -> studio/base/buildinfo
 . -> studio/base/notice
 . -> studio/base/settings
 . -> studio/documents
-cli -> gstreamer
-cli -> gstreamer/import
-cli -> gstreamer/inspect
-gstplugin -> gstreamer/build
-gstplugin -> gstreamer/build/element
 gstreamer/build -> gstreamer/inspect
 gstreamer/build/element -> gstreamer/inspect
 gstreamer/import -> gstreamer/contracts
@@ -210,10 +211,6 @@ gui/explorer/rename -> gui/explorer/base/operations
 gui/notifications -> gui/base/icons
 gui/notifications -> gui/base/theme
 gui/notifications -> studio/base/notice
-mcp -> studio
-mcp -> studio/agents
-mcp -> studio/agents/clients
-mcp -> studio/base/buildinfo
 studio -> studio/base/diagnosticlog
 studio -> studio/base/documenttiming
 studio -> studio/base/factorycatalog

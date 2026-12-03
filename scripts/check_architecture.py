@@ -99,8 +99,6 @@ PURITY = (
     ("lib", {QT, GST}),
     ("studio", {GST, WIDGETS}),
     ("gui", {GST}),
-    ("cli", {QT}),
-    ("gstplugin", {QT}),
 )
 
 
@@ -120,6 +118,8 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
         rel = path.relative_to(ROOT)
         text = rel.as_posix()
         rules = next((r for folder, r in PURITY if text.startswith(folder + "/")), None)
+        if text in QT_FREE_GATES:
+            rules = {QT}
         if rules is None:
             continue
         files_checked += 1
@@ -140,9 +140,10 @@ def check_purity(errors: list[str]) -> tuple[int, int]:
 # cycles are listed in CYCLE_BASELINE and are being broken one by one: a cycle not in the list fails, and so does a
 # listed one that is gone, so a broken cycle is struck off and cannot come back unnoticed.
 CYCLE_BASELINE = pathlib.Path(__file__).resolve().parent / "architecture_cycles.txt"
-COMPONENT_ROOTS = ("lib", "gstreamer", "studio", "gui", "cli", "mcp", "gstplugin", "sdk")
-# Entry points: their sources have no header of their own.
-ENTRY_FOLDERS = ("cli", "mcp", "gstplugin")
+COMPONENT_ROOTS = ("lib", "gstreamer", "studio", "gui", "sdk")
+# The root's gates that run without Qt: the engine programs and the GStreamer plugin.
+QT_FREE_GATES = ("common.h", "gps-inspect.cpp", "gps-update.cpp", "gps-run.cpp", "gps-import.cpp", "gps-monitor.cpp",
+                 "gstgpsconf.cpp")
 
 
 def tree_files() -> list[pathlib.Path]:
@@ -284,7 +285,7 @@ def check_member_homes(errors: list[str]) -> None:
     # declares (engine/session.cpp once defined update() and run() of builder.h). The programs' entry points have none.
     headers = {component(p) for p in files if p.suffix in (".h", ".hpp")}
     for p in files:
-        entry = len(p.relative_to(ROOT).parts) == 1 or p.relative_to(ROOT).parts[0] in ENTRY_FOLDERS
+        entry = len(p.relative_to(ROOT).parts) == 1
         if p.suffix in (".cpp", ".c") and not entry and component(p) not in headers:
             errors.append(f"{p.relative_to(ROOT)}: a source with no header of its own name")
     for p in files:

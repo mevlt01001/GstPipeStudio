@@ -29,30 +29,62 @@ set(GPS_PRIVATE_DIR lib/gstpipestudio)
 
 # Pitchfork + Lakos physical dependency layers.
 # GPS_DIRS / GPS_TEST_DIRS allow selective developer builds.
-set(GPS_DIRS "lib;gstreamer;studio;gui;cli;mcp;gstplugin;tests" CACHE STRING "Directories to build")
+set(GPS_DIRS "lib;gstreamer;studio;gui;tests" CACHE STRING "Directories to build")
 set(GPS_TEST_DIRS "core;unit;engine;cli;plugin;application;gui;sweep;deepstream" CACHE STRING "Test groups to build")
 set(GPS_ELEMENT_SDK_BUILD_DIR "${CMAKE_BINARY_DIR}/sdk")
 
-if("gui" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_TEST_DIRS AND "cli" IN_LIST GPS_DIRS))
+if("gui" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_TEST_DIRS AND "gstreamer" IN_LIST GPS_DIRS))
     set(GPS_ELEM_INSTALL_DIR "${GPS_PRIVATE_DIR}/sdk")
     add_subdirectory(sdk/element sdk)
 endif()
-if("gui" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_DIRS AND "cli" IN_LIST GPS_DIRS) OR ("tests" IN_LIST GPS_DIRS AND "application" IN_LIST GPS_TEST_DIRS))
+if("gui" IN_LIST GPS_DIRS OR ("tests" IN_LIST GPS_DIRS AND "gui" IN_LIST GPS_DIRS AND "gstreamer" IN_LIST GPS_DIRS) OR ("tests" IN_LIST GPS_DIRS AND "application" IN_LIST GPS_TEST_DIRS))
     set(GPS_RUNTIME_INSTALL_DIR "${GPS_PRIVATE_DIR}/runtime_sdk")
     set(GPS_RUNTIME_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     add_subdirectory(sdk/runtime runtime_sdk)
 endif()
 
+# The root's children, then its own code, then the tests (they look for the programs).
 foreach(dir ${GPS_DIRS})
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt)
+    if(dir STREQUAL "tests")
+        continue()
+    elseif(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/CMakeLists.txt)
         add_subdirectory(${dir})
     else()
         message(FATAL_ERROR "Unknown GPS_DIRS entry: ${dir}")
     endif()
 endforeach()
 
-# The root's own code: the studio program, the window and the studio put together (gstpipestudio.cpp, main.cpp), with
-# what is installed beside it (assets/, packaging/). The other programs are the root's parts: cli/, mcp/, gstplugin/.
+# The root's gates: one source per program, each made of the root's children only. The engine programs and the
+# GStreamer plugin are made of gstreamer/; gps-mcp of the studio's agents.
+if(TARGET gps_gstreamer)
+    foreach(tool gps-inspect gps-update gps-run gps-monitor gps-import)
+        add_executable(${tool} ${tool}.cpp)
+        target_include_directories(${tool} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(${tool} PRIVATE gps_gstreamer)
+        install(TARGETS ${tool} RUNTIME DESTINATION ${GPS_PRIVATE_DIR}/bin)
+    endforeach()
+
+    add_library(gstgpsconf MODULE gstgpsconf.cpp)
+    target_link_libraries(gstgpsconf PRIVATE gps_gstreamer)
+    target_compile_definitions(gstgpsconf PRIVATE GPS_VERSION="${PROJECT_VERSION}")
+    set_target_properties(gstgpsconf PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib/gstreamer-1.0)
+    # GStreamer finds it there with no setting, when the prefix is /usr (lib/x86_64-linux-gnu or lib/aarch64-linux-gnu on Ubuntu)
+    install(TARGETS gstgpsconf LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/gstreamer-1.0)
+endif()
+
+if(TARGET gps_application)
+    find_package(Qt6 REQUIRED COMPONENTS Gui Network)
+    add_executable(gps-mcp gps-mcp.cpp)
+    target_link_libraries(gps-mcp PRIVATE gps_application)
+    install(TARGETS gps-mcp RUNTIME DESTINATION ${GPS_PRIVATE_DIR}/bin)
+    add_custom_target(install-mcp-clients
+        COMMAND $<TARGET_FILE:gps-mcp> --install-client all
+        DEPENDS gps-mcp
+        COMMENT "Registering gps-mcp with detected AI clients")
+endif()
+
+# The studio program: the window and the studio put together (gstpipestudio.cpp, main.cpp), with what is installed
+# beside it (assets/, packaging/).
 if(TARGET gps_gui)
     find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
@@ -71,11 +103,17 @@ if(TARGET gps_gui)
         install(DIRECTORY ${GPS_QT_PREFIX}/plugins/ DESTINATION ${GPS_PRIVATE_DIR}/plugins)
         file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/qt.conf "[Paths]\nPrefix = ..\nPlugins = plugins\nLibraries = lib\n")
         install(FILES ${CMAKE_CURRENT_BINARY_DIR}/qt.conf DESTINATION ${GPS_PRIVATE_DIR}/bin)
-        set_target_properties(gstpipestudio PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
-        target_link_options(gstpipestudio PRIVATE LINKER:--disable-new-dtags)
+        foreach(program gstpipestudio gps-mcp)
+            set_target_properties(${program} PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+            target_link_options(${program} PRIVATE LINKER:--disable-new-dtags)
+        endforeach()
     endif()
 
     add_subdirectory(packaging)
+endif()
+
+if("tests" IN_LIST GPS_DIRS)
+    add_subdirectory(tests)
 endif()
 
 # The root of the component tree (docs/architecture/components.md): gps is the whole of this repository's libraries.

@@ -100,7 +100,7 @@ def main() -> int:
     missing: list[str] = []
     whole = not sys.argv[1:]
     if whole:
-        out.append("gps  (the repository root: the studio program; cli/, mcp/ and gstplugin/ are its other programs)")
+        out.append("gps  (the repository root: its gates are the programs)")
     for i, level in enumerate(levels, 1):
         last = i == len(levels)
         if whole:
