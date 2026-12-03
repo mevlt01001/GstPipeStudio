@@ -1,2 +1,0 @@
-gps_component(gps_studio_agents_base_registry)
-add_library(GstPipeStudio::CoreContracts ALIAS gps_studio_agents_base_registry)

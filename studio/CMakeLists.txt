@@ -37,6 +37,6 @@ gps_node(gps_application gps_studio gps_studio_diagnosticlog gps_studio_viewpref
          gps_studio_plugins_toolchain gps_studio_export gps_studio_export_modulename
          gps_studio_documents gps_studio_documents_document
          gps_studio_documents_backup gps_studio_backups gps_studio_agents
-         gps_studio_agents_base_contracts gps_studio_agents_bridge gps_studio_agents_clients
+         gps_lib_mcptool gps_studio_agents_bridge gps_studio_agents_clients
          gps_studio_gstreamer_check_startup)
 add_library(GstPipeStudio::Application ALIAS gps_application)

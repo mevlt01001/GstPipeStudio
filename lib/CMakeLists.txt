@@ -1,5 +1,5 @@
 # The root's base: the product's language, pure C++17, that every part of the tree may use (the authored pipeline,
-# its files and what GStreamer reports about it). Its leaves build on each other in dependency order; wire owns json.
+# its files and what GStreamer reports about it), and a registry of extensions. Its leaves build on each other in dependency order; wire owns json.
 add_subdirectory(files)
 add_subdirectory(launchtext)
 add_subdirectory(runtime)
@@ -14,12 +14,13 @@ add_subdirectory(nodes)
 add_subdirectory(actions)
 add_subdirectory(conf)
 add_subdirectory(wire)
+add_subdirectory(registry)
 
 # The libraries written with Qt (Core and Gui), built when Qt is there: a message for the user, what this build is,
 # what the canvas shows of an element and how big it is, what is drawn as one box, laying out a canvas, what the app remembers, a document's
 # timings, a support request, the language in Qt text, the per-user folders, one
 # call of an engine program, a project's file and a file's earlier versions, a custom element's specification, where a
-# document is saved, what can be placed on a canvas, what a document asks of the element catalog and of the template library, what one edit says about itself, where the hot-exit backups are kept, and what export writes into generated C++.
+# document is saved, what can be placed on a canvas, what a document asks of the element catalog and of the template library, what one edit says about itself, where the hot-exit backups are kept, an AI agent's tool and its JSON helpers, and what export writes into generated C++.
 find_package(Qt6 QUIET COMPONENTS Core Gui)
 if(TARGET Qt6::Gui)
     set(CMAKE_AUTOMOC ON)
@@ -47,6 +48,8 @@ if(TARGET Qt6::Gui)
     add_subdirectory(templatestore)
     add_subdirectory(editnote)
     add_subdirectory(backupstore)
+    add_subdirectory(mcptool)
+    add_subdirectory(mcphelpers)
     add_subdirectory(boundaryports)
     add_subdirectory(cescape)
 endif()
