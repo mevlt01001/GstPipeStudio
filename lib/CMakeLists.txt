@@ -15,9 +15,16 @@ add_subdirectory(actions)
 add_subdirectory(conf)
 add_subdirectory(wire)
 
-# The libraries written with Qt text, built when Qt is there: what the studio's export writes into generated C++.
+# The libraries written with Qt (Core only), built when Qt is there: the language in Qt text, the per-user folders, one
+# call of an engine program, a custom element's specification, and what export writes into generated C++.
 find_package(Qt6 QUIET COMPONENTS Core)
 if(TARGET Qt6::Core)
+    set(CMAKE_AUTOMOC ON)
+    add_subdirectory(contract)
+    add_subdirectory(apppaths)
+    add_subdirectory(pluginpaths)
+    add_subdirectory(helperclient)
+    add_subdirectory(pluginspec)
     add_subdirectory(boundaryports)
     add_subdirectory(cescape)
 endif()
