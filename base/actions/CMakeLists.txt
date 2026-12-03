@@ -1,0 +1,1 @@
+gps_component(gps_base_actions DEPS gps_base_pipeline)

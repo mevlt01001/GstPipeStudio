@@ -11,7 +11,7 @@ add_subdirectory(${GPS_ROOT}/external/quickjs ${CMAKE_BINARY_DIR}/external/quick
 
 add_library(gps_app_contracts INTERFACE)
 target_include_directories(gps_app_contracts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/contracts)
-target_link_libraries(gps_app_contracts INTERFACE gps_core_contracts gps_pipeline Qt6::Gui)
+target_link_libraries(gps_app_contracts INTERFACE gps_core_contracts gps_base Qt6::Gui)
 add_library(GstPipeStudio::AppContracts ALIAS gps_app_contracts)
 
 set(GPS_BUILD_CHANNEL "Development" CACHE STRING "Application identity: Development or Release")

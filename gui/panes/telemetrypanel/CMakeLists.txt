@@ -1,1 +1,1 @@
-gps_component(gps_gui_panes_telemetrypanel QT DEPS gps_app_document_controller gps_gui_style_theme gps_pipeline_runtime Qt6::Widgets)
+gps_component(gps_gui_panes_telemetrypanel QT DEPS gps_app_document_controller gps_gui_style_theme gps_base_runtime Qt6::Widgets)

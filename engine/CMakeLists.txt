@@ -1,7 +1,7 @@
 if(NOT TARGET gps_engine_contracts)
     add_library(gps_engine_contracts INTERFACE)
     target_include_directories(gps_engine_contracts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/contracts)
-    target_link_libraries(gps_engine_contracts INTERFACE gps_core_contracts gps_pipeline)
+    target_link_libraries(gps_engine_contracts INTERFACE gps_core_contracts gps_base)
     add_library(GstPipeStudio::EngineContracts ALIAS gps_engine_contracts)
 endif()
 

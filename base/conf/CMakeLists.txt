@@ -1,0 +1,1 @@
+gps_component(gps_base_conf DEPS gps_base_files gps_base_graph gps_base_templates)

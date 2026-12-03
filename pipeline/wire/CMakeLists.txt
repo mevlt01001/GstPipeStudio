@@ -1,1 +1,0 @@
-gps_component(gps_pipeline_wire DEPS gps_pipeline_catalog gps_pipeline_runtime PARTS json)

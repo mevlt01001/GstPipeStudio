@@ -1,0 +1,1 @@
+gps_component(gps_base_catalog DEPS gps_base_capstext gps_base_graph gps_base_runtime)

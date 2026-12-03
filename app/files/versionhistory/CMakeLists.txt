@@ -1,1 +1,1 @@
-gps_component(gps_app_files_versionhistory QT DEPS gps_app_model_contract gps_pipeline_conf gps_pipeline_graph gps_pipeline_files Qt6::Gui Qt6::Network)
+gps_component(gps_app_files_versionhistory QT DEPS gps_app_model_contract gps_base_conf gps_base_graph gps_base_files Qt6::Gui Qt6::Network)

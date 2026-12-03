@@ -1,1 +1,1 @@
-gps_component(gps_engine_inspector DEPS gps_engine_contracts gps_engine_gst gps_pipeline_catalog PkgConfig::GST)
+gps_component(gps_engine_inspector DEPS gps_engine_contracts gps_engine_gst gps_base_catalog PkgConfig::GST)

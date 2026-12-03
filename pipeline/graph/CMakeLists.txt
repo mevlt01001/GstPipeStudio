@@ -1,1 +1,0 @@
-gps_component(gps_pipeline_graph DEPS gps_pipeline_pads)

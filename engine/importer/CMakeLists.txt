@@ -1,1 +1,1 @@
-gps_component(gps_engine_importer DEPS gps_pipeline_launchtext gps_engine_contracts gps_engine_gst_nativepad PkgConfig::GST)
+gps_component(gps_engine_importer DEPS gps_base_launchtext gps_engine_contracts gps_engine_gst_nativepad PkgConfig::GST)

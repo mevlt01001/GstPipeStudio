@@ -1,0 +1,1 @@
+gps_component(gps_base_graph DEPS gps_base_pads)
