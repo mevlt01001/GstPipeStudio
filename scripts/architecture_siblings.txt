@@ -314,7 +314,6 @@ studio/documents/document/views -> studio/base/factorycatalog
 studio/documents/document/views -> studio/documents/document/base/canvaslayout
 studio/documents/document/views -> studio/documents/document/base/outline
 studio/documents/document/views -> studio/documents/document/base/templatecopies
-studio/export -> studio/export/base/contracts
 studio/gstreamer/check -> studio/base/factorycatalog
 studio/gstreamer/check/startup -> studio/base/helperclient
 studio/plugins -> studio/base/componentprovider

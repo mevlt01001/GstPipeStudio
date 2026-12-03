@@ -40,7 +40,7 @@ target_compile_definitions(gps_studio PRIVATE GPS_ELEMENT_SDK_BUILD_DIR="${GPS_E
 gps_node(gps_application gps_studio gps_studio_base gps_studio_gstreamer_check gps_studio_templates
          gps_studio_plugins gps_studio_plugins_base_spec gps_studio_plugins_scaffold
          gps_studio_plugins_toolchain gps_studio_export gps_studio_export_modulename
-         gps_studio_export_base_contracts gps_studio_documents gps_studio_documents_document
+         gps_studio_documents gps_studio_documents_document
          gps_studio_documents_backup gps_studio_documents_backup_service gps_studio_agents
          gps_studio_agents_base_contracts gps_studio_agents_bridge gps_studio_agents_clients
          gps_studio_gstreamer_check_startup)
