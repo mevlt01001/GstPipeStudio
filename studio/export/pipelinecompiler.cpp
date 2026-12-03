@@ -7,8 +7,6 @@
 #include "modulesource.h"
 #include "conf.h"
 
-#include "pluginlibrary.h"
-
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -29,8 +27,7 @@
 
 using namespace moduleexport;
 
-PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const PipelineExportOptions& opts,
-                                               const PluginLibrary* plugins) {
+PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const PipelineExportOptions& opts) {
     PipelineExportResult res;
     if (const QString err = ModuleName::validate(opts.moduleName); !err.isEmpty()) {
         res.error = err;
@@ -63,10 +60,10 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
     const std::vector<BoundaryPort> ports = collectBoundaryPorts(graph, flatGraph);
 
     // Copy custom plugin .so files used by factories in flatGraph into <outputDir>/plugins/
-    if (plugins) {
+    if (opts.pluginModule) {
         QSet<QString> copied;
         for (const std::string& factory : flatGraph.factories()) {
-            const QString mod = plugins->publishedModule(QString::fromStdString(factory));
+            const QString mod = opts.pluginModule(QString::fromStdString(factory));
             if (mod.isEmpty() || !QFileInfo::exists(mod)) continue;
             const QString fileName = QFileInfo(mod).fileName();
             if (copied.contains(fileName)) continue;
@@ -101,10 +98,10 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
     const QString integrationPath = outDir.filePath("INTEGRATION.md");
     const QString exampleHostPath = outDir.filePath("example_host.cpp");
 
-    if (!writeTextFile(moduleCppPath, generateModuleSource(flatGraph, ports, opts), &res.error)) return res;
+    if (!writeTextFile(moduleCppPath, generateModuleSource(flatGraph, ports, opts.moduleName, opts.version, opts.description), &res.error)) return res;
     if (!writeTextFile(cmakePath, generateCMakeLists(opts.moduleName), &res.error)) return res;
-    if (!writeTextFile(integrationPath, generateIntegrationDoc(flatGraph, ports, opts), &res.error)) return res;
-    if (!writeTextFile(exampleHostPath, generateExampleHost(opts), &res.error)) return res;
+    if (!writeTextFile(integrationPath, generateIntegrationDoc(flatGraph, ports, opts.moduleName, opts.version, opts.description), &res.error)) return res;
+    if (!writeTextFile(exampleHostPath, generateExampleHost(opts.moduleName), &res.error)) return res;
 
     const QString cmake = QStandardPaths::findExecutable("cmake");
     if (cmake.isEmpty()) {
@@ -136,10 +133,10 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
 }
 
 void PipelineCompiler::compileAsync(const gps::Graph& graph, const PipelineExportOptions& opts, QObject* context,
-                                    OutputFn output, DoneFn done, const PluginLibrary* plugins) {
+                                    OutputFn output, DoneFn done) {
     QPointer<QObject> guard(context);
-    auto* thread = QThread::create([graph, opts, plugins, guard, output = std::move(output), done = std::move(done)]() mutable {
-        PipelineExportResult result = compile(graph, opts, plugins);
+    auto* thread = QThread::create([graph, opts, guard, output = std::move(output), done = std::move(done)]() mutable {
+        PipelineExportResult result = compile(graph, opts);
         if (!guard) return;
         QMetaObject::invokeMethod(
             guard.data(),
@@ -161,7 +158,7 @@ QString SharedLibPipelineExporter::validateName(const QString& name) const {
     return ModuleName::validate(name);
 }
 
-PipelineExportResult SharedLibPipelineExporter::exportGraph(const gps::Graph& graph, const PipelineExportOptions& opts,
-                                                          const PluginLibrary* plugins) const {
-    return PipelineCompiler::compile(graph, opts, plugins);
+PipelineExportResult SharedLibPipelineExporter::exportGraph(const gps::Graph& graph,
+                                                          const PipelineExportOptions& opts) const {
+    return PipelineCompiler::compile(graph, opts);
 }

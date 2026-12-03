@@ -3,4 +3,4 @@
 add_subdirectory(base)
 add_subdirectory(modulename)
 
-gps_component(gps_studio_export QT DEPS gps_lib_boundaryports gps_studio_export_modulename gps_studio_export_base_contracts gps_studio_plugins gps_lib_conf gps_lib_graph Qt6::Gui Qt6::Network PARTS source docs build)
+gps_component(gps_studio_export QT DEPS gps_lib_boundaryports gps_studio_export_modulename gps_studio_export_base_contracts gps_lib_conf gps_lib_graph Qt6::Gui Qt6::Network PARTS source docs build)

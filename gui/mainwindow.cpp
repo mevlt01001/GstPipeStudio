@@ -793,6 +793,7 @@ void MainWindow::exportSharedLibrary() {
     PipelineExportOptions opts;
     opts.moduleName = moduleName;
     opts.outputDir = outDir;
+    opts.pluginModule = [plugins = &services_.plugins()](const QString& factory) { return plugins->publishedModule(factory); };
     const gps::Graph plan = controller()->plan();
     services_.diagnosticLog().info(LogChannel::PluginBuild, opts.moduleName,
                                    "Exporting shared library to " + opts.outputDir + "…");
@@ -813,8 +814,7 @@ void MainWindow::exportSharedLibrary() {
                 self->services_.diagnosticLog().error(LogChannel::PluginBuild, name, result.error);
                 self->notify({NoticeSeverity::Error, "Shared library export failed", result.error, false});
             }
-        },
-        &services_.plugins());
+        });
 }
 
 void MainWindow::addLaunch() {

@@ -5,7 +5,7 @@
 
 namespace moduleexport {
 
-QString moduleAbiSource(const PipelineExportOptions& opts) {
+QString moduleAbiSource(const QString& moduleName, const QString& version) {
     QString s;
     s += R"CPP(// ============================================================================
 // Personality 1: runtime_sdk C99 ABI
@@ -96,7 +96,7 @@ GpsPipelineHandle* abiCreate(char* errBuf, size_t errCap) {
     ensureGstReady();
     auto* h = new GpsPipelineHandle();
     h->pipeline = gst_pipeline_new()CPP";
-    s += cEscape(opts.moduleName);
+    s += cEscape(moduleName);
     s += R"CPP();
     if (!h->pipeline) {
         copyStr(errBuf, errCap, "gst_pipeline_new failed");
@@ -327,7 +327,7 @@ int abiGetMetrics(GpsPipelineHandle* h, GpsRuntimeMetrics* outMetrics) {
 const GpsPipelineModuleV1 kModule = {
     GPS_PIPELINE_ABI_VERSION,
     )CPP";
-    s += cEscape(opts.moduleName) + ",\n    " + cEscape(opts.version) + ",\n";
+    s += cEscape(moduleName) + ",\n    " + cEscape(version) + ",\n";
     s += R"CPP(    kParams,
     kParamCount,
     kPorts,

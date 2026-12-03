@@ -7,11 +7,10 @@
 
 #include "boundaryports.h"
 #include "graph.h"
-#include "ipipelineexporter.h"
 
 namespace moduleexport {
 
 QString generateModuleSource(const gps::Graph& flatGraph, const std::vector<BoundaryPort>& ports,
-                             const PipelineExportOptions& opts);
+                             const QString& moduleName, const QString& version, const QString& description);
 
 }  // namespace moduleexport

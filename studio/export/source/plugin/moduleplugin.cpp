@@ -5,7 +5,7 @@
 
 namespace moduleexport {
 
-QString modulePluginSource(const PipelineExportOptions& opts) {
+QString modulePluginSource(const QString& moduleName, const QString& version, const QString& description) {
     QString s;
     s += R"CPP(// ============================================================================
 // Personality 2: Native GStreamer Plugin (GstBin subclass)
@@ -126,9 +126,9 @@ void binClassInit(gpointer gClass, gpointer) {
     elemClass->change_state = binChangeState;
     gst_element_class_set_metadata(elemClass,
                                    )CPP";
-    const QString desc = opts.description.isEmpty() ? QString("Compiled GstPipeStudio pipeline: %1").arg(opts.moduleName)
-                                                    : opts.description;
-    s += cEscape(opts.moduleName) + ", \"Generic/Bin\", " + cEscape(desc) + ", \"GstPipeStudio\");\n";
+    const QString desc = description.isEmpty() ? QString("Compiled GstPipeStudio pipeline: %1").arg(moduleName)
+                                                    : description;
+    s += cEscape(moduleName) + ", \"Generic/Bin\", " + cEscape(desc) + ", \"GstPipeStudio\");\n";
     s += R"CPP(
     for (size_t i = 0; i < kParamCount; ++i) {
         const GpsRuntimeParamDesc& param = kParams[i];
@@ -182,10 +182,10 @@ gboolean pluginInit(GstPlugin* plugin) {
     info.instance_size = sizeof(BinInstance);
     info.instance_init = binInstanceInit;
     const GType gtype = g_type_register_static(GST_TYPE_BIN, )CPP";
-    s += cEscape("GpsBin_" + opts.moduleName);
+    s += cEscape("GpsBin_" + moduleName);
     s += R"CPP(, &info, static_cast<GTypeFlags>(0));
     return gst_element_register(plugin, )CPP";
-    s += cEscape(opts.moduleName);
+    s += cEscape(moduleName);
     s += R"CPP(, GST_RANK_NONE, gtype);
 }
 
@@ -193,7 +193,7 @@ gboolean pluginInit(GstPlugin* plugin) {
 
 #define PACKAGE "gstpipestudio"
 GST_PLUGIN_DEFINE(GST_VERSION_MAJOR, GST_VERSION_MINOR, )CPP";
-    s += opts.moduleName + ", " + cEscape(desc) + ", pluginInit, " + cEscape(opts.version) +
+    s += moduleName + ", " + cEscape(desc) + ", pluginInit, " + cEscape(version) +
          ", \"MIT/X11\", \"gstpipestudio\", \"https://github.com/mevlt01001/GstPipeStudio\")\n";
     return s;
 }

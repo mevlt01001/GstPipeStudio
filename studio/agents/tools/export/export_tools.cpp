@@ -33,8 +33,11 @@ QJsonObject ExportPipelineSoTool::execute(McpToolContext& ctx, const QJsonObject
     if (args.contains("version")) opts.version = args.value("version").toString();
     if (args.contains("description")) opts.description = args.value("description").toString();
 
+    const PluginLibrary& plugins = ctx.services.plugins();
+    opts.pluginModule = [&plugins](const QString& factory) { return plugins.publishedModule(factory); };
+
     const SharedLibPipelineExporter exporter;
-    const PipelineExportResult res = exporter.exportGraph(ctx.controller->plan(), opts, &ctx.services.plugins());
+    const PipelineExportResult res = exporter.exportGraph(ctx.controller->plan(), opts);
     if (isError) *isError = !res.ok;
     return toolJsonResult({{"ok", res.ok},
                            {"soPath", res.soPath},

@@ -3,10 +3,9 @@
 
 #include <QString>
 
-#include "ipipelineexporter.h"
 
 namespace moduleexport {
 
-QString modulePluginSource(const PipelineExportOptions& opts);
+QString modulePluginSource(const QString& moduleName, const QString& version, const QString& description);
 
 }  // namespace moduleexport
