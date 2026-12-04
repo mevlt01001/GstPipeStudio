@@ -54,7 +54,7 @@ gps  (the repository root: its gates are the programs)
 │   │   └── 2.4.1 element                        one GStreamer element as the builder needs it: made from its Element, a property written from text after checking it against the property's spec, a Request pad asked by template name, its factory's traits
 │   └── 2.5 telemetry                            live samples from a running pipeline's pads (processing time, drop rate, age, queue level), never changing a buffer or the graph
 ├── 3 studio
-│   ├── 3.1 apppaths                             the one owner of the per-user folders, by the platform's rules (QStandardPaths: XDG base directories on Linux, AppData on Windows, Application Support on macOS)
+│   ├── 3.1 apppaths                             the per-user folder layout passed down from the process owner: state, plugins, templates, backups, and MCP audit directory
 │   ├── 3.2 buildinfo                            what this build is: its version, revision and channel, and the window title and settings name they make
 │   ├── 3.3 notice                               a message for the user: its severity, title and detail, and whether the log holds more
 │   ├── 3.4 contract                             the Pipeline contract types as the GUI names them, and the conversions between std and Qt text
@@ -63,7 +63,7 @@ gps  (the repository root: its gates are the programs)
 │   │   ├── 3.6.1 graph                          what a layout engine is asked and what it answers
 │   │   ├── 3.6.2 elk                            layout::Engine on ELK Layered (Eclipse Layout Kernel, elkjs) running inside QuickJS. ELK places boxes in columns with as few crossings as it can find, keeps ports where the boxes draw their pads, lays out every frame with the same rules, and routes links around boxes as curves or right-angle lines
 │   │   └── 3.6.3 runner                         runs a layout::Engine on its own thread, so the window never waits for a layout
-│   ├── 3.7 settings                             the one owner of what the application remembers between starts (QSettings)
+│   ├── 3.7 settings                             what the application remembers between starts, kept in memory and persisted via a callback supplied by the process owner
 │   ├── 3.8 savetarget                           what a document is saved to
 │   │   └── 3.8.1 saveresult                     what a write answers, whoever made it: written or not, where, and why not in the user's words
 │   ├── 3.9 componentprovider                    what can be placed on a canvas besides a single GStreamer element: the template library now, a library of custom element plugins later

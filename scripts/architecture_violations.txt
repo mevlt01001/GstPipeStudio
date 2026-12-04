@@ -1,2 +1,1 @@
 # Current architecture violations still to fix (scripts/check_architecture.py). Only ever shrinks.
-header job: studio/agents/registry/imodule.h

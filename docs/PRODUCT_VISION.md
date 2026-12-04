@@ -38,12 +38,12 @@ Defining clear boundaries keeps the product sharp, maintainable, and commerciall
                    ├──► sdk/element   (Level 1 — Standalone C++17 GstElement SDK)
                    ├──► sdk/runtime   (Level 1 — Standalone C99/C++17 .so Host Loader)
                    ▼
-             core  (Level 0 — Pure C++17 IModule & ExtensionRegistry<T>)
+             core  (Level 0 — Pure C++17 ExtensionRegistry<T>)
 ```
 
 | Level | Location | Responsibility | Allowed Dependencies |
 | :--- | :--- | :--- | :--- |
-| **0. `Core`** | `core/` | `IModule` Protocol Class and `ExtensionRegistry<T>`. | Pure C++17 only. **Zero Qt, zero GStreamer.** |
+| **0. `Core`** | `core/` | `ExtensionRegistry<T>`. | Pure C++17 only. **Zero Qt, zero GStreamer.** |
 | **1. `Pipeline`** | `pipeline/` | Authored `Graph`, topology rules, undo/redo (`GraphEditor`), `.conf` codec, `TemplateInstance` semantics, structured `ElementDiagnostic`. | Pure C++17 + `core`. **Zero Qt, zero GStreamer.** |
 | **1. `ElementSDK`** | `sdk/element/` | Pure OOP C++17 `GstElement` custom plugin SDK (`Video`, `Audio`, `ByteStream`, `BufferList`, `BufferPool`, `DmaBuf`, `CustomMeta<T>`, `NVMM`, `Pull-mode`, `URI`, `Clock`). | GStreamer C APIs (+ optional DeepStream). **Zero Qt, zero app-level headers.** |
 | **1. `RuntimeSDK`** | `sdk/runtime/` | Standalone ABI-stable C99/C++17 host library (`gps::runtime::Pipeline`) that loads compiled pipeline `.so` files (`open`, `start`, `pause`, `stop`, `setParam`, `pushFrame`, `setFrameCallback`, `metrics`). | Standard C++17 + `dlopen`. **Zero Qt, zero app-level headers.** |

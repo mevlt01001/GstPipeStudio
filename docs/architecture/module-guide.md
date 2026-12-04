@@ -23,7 +23,7 @@ Section 7 below is preserved as an evidence log for candidate polymorphic famili
 
 | Node | Shape | Own code | Children | Work |
 |---|---|---|---|---|
-| `core` | level | `contracts/`: `ExtensionRegistry<T>`, `IModule` | – | **R** `IModule`: only a test implements it, no program uses it |
+| `core` | level | `contracts/`: `ExtensionRegistry<T>` | – | ~~R~~ `IModule` removed: only a test implemented it, no program used it |
 
 ## 3. pipeline (the model: nearly all of it is foundation, everything above uses it)
 
