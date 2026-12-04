@@ -109,8 +109,9 @@ QList<ExplorerSource*> ExplorerSource::project(AppServices& services, QObject* p
 // and its components are listed by the Add template picker).
 QList<ExplorerSource*> ExplorerSource::plugins(AppServices& services, QObject* parent) {
     QList<ExplorerSource*> out;
-    for (ComponentProvider* provider : services.providers()) {
-        if (provider->canCreate()) out << new ComponentSection(*provider, parent);
+    for (IComponentLibrary* lib : services.componentLibraries()) {
+        if (!lib->canCreate()) continue;
+        if (ComponentCatalog* cat = services.componentCatalog(lib->kind())) out << new ComponentSection(*cat, *lib, parent);
     }
     return out;
 }
@@ -207,37 +208,38 @@ QList<ExplorerAction> ProjectSection::sectionActions() const {
 
 // ---- ComponentSection
 
-ComponentSection::ComponentSection(ComponentProvider& provider, QObject* parent) : ExplorerSource(parent), provider_(provider) {
-    connect(&provider, &ComponentProvider::changed, this, &ExplorerSource::changed);
+ComponentSection::ComponentSection(ComponentCatalog& catalog, IComponentLibrary& library, QObject* parent)
+    : ExplorerSource(parent), catalog_(catalog), library_(library) {
+    connect(&catalog, &ComponentCatalog::changed, this, &ExplorerSource::changed);
 }
 
-QString ComponentSection::id() const { return provider_.kind(); }
+QString ComponentSection::id() const { return catalog_.kind(); }
 
-QString ComponentSection::label(const EditorState&) const { return provider_.title(); }
+QString ComponentSection::label(const EditorState&) const { return catalog_.title(); }
 
-QString ComponentSection::emptyHint() const { return provider_.emptyHint(); }
+QString ComponentSection::emptyHint() const { return catalog_.emptyHint(); }
 
-void ComponentSection::refresh() { provider_.reload(); }
+void ComponentSection::refresh() { library_.reload(); }
 
 QList<ExplorerEntry> ComponentSection::entries(const EditorState&) const {
     QList<ExplorerEntry> out;
-    for (const ComponentInfo& c : provider_.components()) out << componentEntry(c);
+    for (const ComponentInfo& c : catalog_.components()) out << componentEntry(c);
     return out;
 }
 
-ExplorerEntry ComponentSection::entryOf(const ComponentProvider& provider, const QString& id) {
-    for (const ComponentInfo& c : provider.components()) {
+ExplorerEntry ComponentSection::entryOf(const ComponentCatalog& catalog, const QString& id) {
+    for (const ComponentInfo& c : catalog.components()) {
         if (c.ref.id == id) return componentEntry(c);
     }
     ComponentInfo fallback;
-    fallback.ref = {provider.kind(), id};
+    fallback.ref = {catalog.kind(), id};
     fallback.title = id;
     return componentEntry(fallback);
 }
 
-QList<ExplorerAction> ComponentSection::actionsOf(const ComponentProvider& provider, const QString& id) {
+QList<ExplorerAction> ComponentSection::actionsOf(const IComponentLibrary& library, const QString& id) {
     QList<ExplorerAction> out;
-    for (ComponentAction a : provider.actions(id)) {
+    for (ComponentAction a : library.actions(id)) {
         switch (a) {
         case ComponentAction::Edit: out << ExplorerAction::Edit; break;
         case ComponentAction::Rename: out << ExplorerAction::Rename; break;
@@ -257,14 +259,14 @@ QList<ExplorerAction> ComponentSection::actionsOf(const ComponentProvider& provi
 
 QList<ExplorerAction> ComponentSection::sectionActions() const {
     QList<ExplorerAction> actions;
-    if (provider_.canCreate()) actions << ExplorerAction::NewPlugin;
-    if (provider_.canImport()) actions << ExplorerAction::Import;
+    if (library_.canCreate()) actions << ExplorerAction::NewPlugin;
+    if (library_.canImport()) actions << ExplorerAction::Import;
     return actions << ExplorerAction::Refresh;
 }
 
 QList<ExplorerAction> ComponentSection::quickActions() const {
-    if (provider_.canCreate()) return {ExplorerAction::NewPlugin, ExplorerAction::Refresh};
+    if (library_.canCreate()) return {ExplorerAction::NewPlugin, ExplorerAction::Refresh};
     return {ExplorerAction::Refresh};
 }
 
-QList<ExplorerAction> ComponentSection::rowActions(const ExplorerEntry& e) const { return actionsOf(provider_, e.path); }
+QList<ExplorerAction> ComponentSection::rowActions(const ExplorerEntry& e) const { return actionsOf(library_, e.path); }

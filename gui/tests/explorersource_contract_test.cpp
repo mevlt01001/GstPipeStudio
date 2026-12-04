@@ -61,7 +61,7 @@ private slots:
             g.addAfter(src, "src", "fakesink", "sink");
             QVERIFY(library.save("SampleTemplate", g).ok);
 
-            c.make = [&] { return std::make_unique<ComponentSection>(library, nullptr); };
+            c.make = [&] { return std::make_unique<ComponentSection>(library, library, nullptr); };
         }
         contract::runExplorerSourceContract(c);
     }

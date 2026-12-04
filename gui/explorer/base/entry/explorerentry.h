@@ -8,7 +8,7 @@
 #include <QMetaType>
 #include <QString>
 
-#include "componentprovider.h"
+#include "componentcatalog.h"
 
 struct ExplorerEntry {
     enum class Kind {

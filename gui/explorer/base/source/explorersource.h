@@ -12,7 +12,8 @@
 #include "explorerentry.h"
 
 class AppServices;
-class ComponentProvider;
+class ComponentCatalog;
+class IComponentLibrary;
 class Settings;
 class TemplateLibrary;
 
@@ -95,7 +96,7 @@ private:
 class ComponentSection : public ExplorerSource {
     Q_OBJECT
 public:
-    ComponentSection(ComponentProvider& provider, QObject* parent);
+    ComponentSection(ComponentCatalog& catalog, IComponentLibrary& library, QObject* parent);
 
     QString id() const override;
     QString label(const EditorState&) const override;
@@ -104,14 +105,15 @@ public:
     void refresh() override;
     QList<ExplorerAction> quickActions() const override;
 
-    // A component's row, and what its menu offers: what its provider supports.
-    static ExplorerEntry entryOf(const ComponentProvider& provider, const QString& id);
-    static QList<ExplorerAction> actionsOf(const ComponentProvider& provider, const QString& id);
+    // A component's row, and what its menu offers: what its library supports.
+    static ExplorerEntry entryOf(const ComponentCatalog& catalog, const QString& id);
+    static QList<ExplorerAction> actionsOf(const IComponentLibrary& library, const QString& id);
 
 protected:
     QList<ExplorerAction> sectionActions() const override;
     QList<ExplorerAction> rowActions(const ExplorerEntry& entry) const override;
 
 private:
-    ComponentProvider& provider_;
+    ComponentCatalog& catalog_;
+    IComponentLibrary& library_;
 };
