@@ -14,7 +14,6 @@ struct ComponentLibraryCase {
     QString name;
     QString existingId;
     QString renameTarget;
-    bool expectRenameNoSignal = false;
     std::function<std::unique_ptr<IComponentLibrary>()> make;
 };
 
@@ -42,9 +41,6 @@ inline void runComponentLibraryContract(const ComponentLibraryCase& c) {
         QString err;
         const bool ok = library->rename(c.existingId, c.renameTarget, &newId, &err);
         QVERIFY2(ok, qPrintable(err));
-        if (c.expectRenameNoSignal) {
-            QEXPECT_FAIL("", "audit §3.2: PluginLibrary::rename never emits renamed()", Continue);
-        }
         QCOMPARE(notified, 1);
     }
 }

@@ -402,6 +402,7 @@ bool PluginLibrary::rename(const QString& id, const QString& name, QString* newI
         return false;
     }
     if (newId) *newId = id;
+    emit renamed(id, id);
     return true;
 }
 

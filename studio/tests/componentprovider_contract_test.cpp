@@ -153,7 +153,6 @@ private slots:
         } else {
             c.existingId = "contract_plugin";
             c.renameTarget = "Contract Plugin Renamed";
-            c.expectRenameNoSignal = true;
             c.make = [&] { return makePluginLibrary(pluginReg, pluginBuilder, dir); };
         }
         contract::runComponentLibraryContract(c);
