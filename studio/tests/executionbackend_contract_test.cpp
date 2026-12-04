@@ -15,19 +15,31 @@ public:
     void execute(const gps::ExecutionPlan& plan, Completion done) override {
         plans_.push_back(plan);
         callbacks_.push_back(std::move(done));
+        pending_ = callbacks_.size() - 1;
     }
-    void cancel() override { ++cancellations_; }
+    // Like HelperExecutionBackend: cancel() completes the pending run once, as "cancelled".
+    void cancel() override {
+        ++cancellations_;
+        finish(pending_, "cancelled");
+    }
 
-    void finishLatest() {
-        if (callbacks_.empty()) return;
-        const size_t i = callbacks_.size() - 1;
+    void finishLatest() { finish(callbacks_.size() - 1, "ok"); }
+
+private:
+    void finish(size_t i, const char* status) {
+        if (i >= callbacks_.size() || !callbacks_[i]) return;
+        Completion done = std::move(callbacks_[i]);
+        callbacks_[i] = nullptr;
         gps::UpdateResult res;
-        res.status = "ok";
-        callbacks_[i]({plans_[i].ticket(), res});
+        res.status = status;
+        done({plans_[i].ticket(), res});
     }
+
+public:
 
     std::vector<gps::ExecutionPlan> plans_;
     std::vector<Completion> callbacks_;
+    size_t pending_ = 0;
     int cancellations_ = 0;
 };
 
@@ -50,8 +62,6 @@ private slots:
         contract::ExecutionBackendCase c;
         c.name = kind;
         if (kind == "gst") {
-            c.expectSyncExecute = true;
-            c.expectCancelSilent = false;
             c.make = [] {
                 return std::make_unique<gps::GstEngine>(gps::UpdateOptions{3000, {}}, gps::LogFn{});
             };
@@ -72,7 +82,6 @@ private slots:
                     ticket, [](const std::string& f) { return gps::FactoryTraits{f == "videotestsrc"}; });
             };
         } else {
-            c.expectCancelSilent = true;
             c.make = [] { return std::make_unique<DeferredContractBackend>(); };
             c.makePlan = [](int ticket) {
                 return contract::defaultExecutionPlan(
