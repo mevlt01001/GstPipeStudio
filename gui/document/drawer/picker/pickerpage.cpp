@@ -89,7 +89,7 @@ PickerPage::PickerPage(const PickerData& data, QWidget* parent) : DrawerPage(par
     peek_->setSingleShot(true);
     peek_->setInterval(TemplatePeek::kHoverMs);
     connect(peek_, &QTimer::timeout, this, [this] {
-        if (const ComponentProvider* provider = providerOf(data_.providers, peeked_.provider)) TemplatePeek::show(provider->peek(peeked_.id), QCursor::pos(), this);
+        if (const ComponentCatalog* provider = providerOf(data_.providers, peeked_.provider)) TemplatePeek::show(provider->peek(peeked_.id), QCursor::pos(), this);
     });
 
     auto addHeader = [&](const QString& text) {
@@ -110,7 +110,7 @@ PickerPage::PickerPage(const PickerData& data, QWidget* parent) : DrawerPage(par
         }
     }
 
-    for (const ComponentProvider* provider : data.providers) {
+    for (const ComponentCatalog* provider : data.providers) {
         QList<ComponentInfo> offered;
         for (const ComponentInfo& c : provider->components()) {
             if (!data.offers || data.offers(c)) offered << c;

@@ -142,7 +142,8 @@ void Flows::chooseComponent(const QString& providerKind) {
     if (data.providers.isEmpty()) return;
     data.componentMenu = [this](const ComponentRef& component, const QPoint& at) { emit componentMenuRequested(component, at); };
     for (const auto* provider : data.providers) {
-        if (!provider->canImport()) continue;
+        const IComponentLibrary* library = controller_->context().componentLibrary(provider->kind());
+        if (!library || !library->canImport()) continue;
         data.importComponent = [this, kind = provider->kind()] { emit importRequested(kind); };
         break;
     }
@@ -154,7 +155,7 @@ void Flows::chooseComponent(const QString& providerKind) {
     });
     // Renamed, deleted or imported from anywhere: the list is shown again, with it.
     for (const auto* provider : data.providers) {
-        connect(provider, &ComponentProvider::changed, page, [this, page, providerKind] {
+        connect(provider, &ComponentCatalog::changed, page, [this, page, providerKind] {
             if (drawer_->page() == page) chooseComponent(providerKind);
         }, Qt::QueuedConnection);
     }
@@ -169,9 +170,9 @@ void Flows::chooseComponent(const QString& providerKind) {
                      Drawer::Replace);
 }
 
-QList<const ComponentProvider*> Flows::providers() const {
-    QList<const ComponentProvider*> out;
-    for (const ComponentProvider* p : controller_->context().providers()) out << p;
+QList<const ComponentCatalog*> Flows::providers() const {
+    QList<const ComponentCatalog*> out;
+    for (const ComponentCatalog* p : controller_->context().componentCatalogs()) out << p;
     return out;
 }
 

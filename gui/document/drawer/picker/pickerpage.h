@@ -4,15 +4,15 @@
 
 #include <functional>
 
-#include "componentprovider.h"
+#include "componentcatalog.h"
 #include "controller.h"
 #include "drawer.h"
 
 struct PickerData {
     QString newHeader = "New element";
     QList<ExistingTarget> existing;   // free Always sink pads and Request sink templates of elements in the plan
-    // Components a section per provider, its title as the header; an empty section is left out. Hovering one peeks inside.
-    QList<const ComponentProvider*> providers;
+    // Components a section per catalog, its title as the header; an empty section is left out. Hovering one peeks inside.
+    QList<const ComponentCatalog*> providers;
     std::function<bool(const ComponentInfo&)> offers;  // which components are offered; every one when unset
     std::function<void(const ComponentRef&, const QPoint&)> componentMenu;  // set: right click on a component opens it
     std::function<void()> importComponent;  // set: an Import button beside Choose

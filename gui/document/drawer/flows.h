@@ -77,7 +77,7 @@ private:
     // The catalog's sources (true) or everything that is not a source (false), for a picker.
     std::vector<FactoryEntry> factories(bool sources) const;
     ElementCatalog& catalog() const { return controller_->context().catalog(); }
-    QList<const ComponentProvider*> providers() const;
+    QList<const ComponentCatalog*> providers() const;
 
     Controller* controller_;
     Drawer* drawer_;
