@@ -143,6 +143,7 @@ gps_elem_add_test(test_scenario10_meta_pool_dmabuf tests/test_scenario10_meta_po
 gps_elem_add_test(test_scenario11_pull_seek_uri_clock tests/test_scenario11_pull_seek_uri_clock.cpp)
 gps_elem_add_test(test_scenario12_deepstream_nvmm tests/test_scenario12_deepstream_nvmm.cpp)
 gps_elem_add_test(test_adversarial tests/test_adversarial.cpp)
+gps_elem_add_test(test_archetype_contract tests/test_archetype_contract.cpp)
 
 # Plugin verification via gst-inspect-1.0 & gst-launch-1.0
 add_test(
