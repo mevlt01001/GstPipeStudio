@@ -85,7 +85,7 @@ Controller::Controller(DocumentContext& context, QObject* parent)
     connect(&catalog(), &ElementCatalog::notice, this, forwardError);
     connect(&catalog(), &ElementCatalog::logLine, this, logger());
     connect(&context_, &DocumentContext::environmentChecked, this, &Controller::log);
-    connect(&context_.library(), &ComponentProvider::changed, this, &Controller::changed);  // any tab wrote the library
+    context_.library().onChanged(this, [this] { emit changed(); });  // any tab wrote the library
 }
 
 void Controller::registerFactory(const QString& factory) {

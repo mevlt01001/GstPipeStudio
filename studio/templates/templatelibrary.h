@@ -6,6 +6,7 @@
 
 #include <QList>
 #include <QString>
+#include <functional>
 #include <vector>
 
 #include "componentprovider.h"
@@ -27,7 +28,7 @@ public:
     virtual void describe(const QStringList& factories) = 0;
 };
 
-class TemplateLibrary : public TemplateStore {
+class TemplateLibrary : public ComponentProvider, public TemplateStore {
     Q_OBJECT
 public:
     // Reads the folder now; its components are described with what the catalog knows of their factories.
@@ -64,6 +65,8 @@ public:
 
     // The writes. Each says changed() when it wrote something.
     SaveResult save(const QString& name, gps::Graph content) override;  // a new template or its next revision
+    void onChanged(QObject* context, std::function<void()> callback) override;
+    void onRenamed(QObject* context, std::function<void(const QString& from, const QString& to)> callback) override;
     QString nameError(const QString& name, const QString& wanted) const override;  // acceptName, as a component
     bool rename(const QString& from, const QString& to, QString* clean, QString* error) override;
     bool remove(const QString& name) override;  // to the trash; projects that use it keep their own copy in templates/

@@ -22,7 +22,8 @@ inline void runDocumentContextContract(DocumentContext& ctx) {
     // Contract (studio/documents/document/documentcontext.h:27-31):
     // Provides ElementCatalog&, TemplateStore&, non-empty providers(), and provider(kind) lookup.
     (void)ctx.catalog().loaded();
-    QVERIFY(!ctx.library().kind().isEmpty());
+    QCOMPARE(ctx.library().plan(QStringLiteral("__missing_template__")), nullptr);
+    (void)ctx.library().directory();
     const QList<ComponentProvider*> provs = ctx.providers();
     QVERIFY(!provs.isEmpty());
     for (ComponentProvider* p : provs) {

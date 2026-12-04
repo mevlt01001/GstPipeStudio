@@ -14,8 +14,8 @@ TemplateInstances::TemplateInstances(Transact transact, const gps::Pipeline& pip
     offerTimer_.setSingleShot(true);
     connect(&offerTimer_, &QTimer::timeout, this, &TemplateInstances::offerNow);
     // Any tab wrote the library: the newer versions of the copies here are offered.
-    connect(&library_, &ComponentProvider::changed, this, &TemplateInstances::offer);
-    connect(&library_, &ComponentProvider::renamed, this, &TemplateInstances::followRename);
+    library_.onChanged(this, [this] { offer(); });
+    library_.onRenamed(this, [this](const QString& from, const QString& to) { followRename(from, to); });
 }
 
 Outline TemplateInstances::outline() const { return Outline(pipeline_.graph(), expanded_); }

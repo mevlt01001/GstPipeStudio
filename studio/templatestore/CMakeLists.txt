@@ -1,1 +1,1 @@
-gps_component(gps_studio_templatestore DEPS gps_studio_componentprovider gps_studio_savetarget_saveresult gps_pipeline_graph Qt6::Core)
+gps_component(gps_studio_templatestore DEPS gps_studio_savetarget_saveresult gps_pipeline_graph Qt6::Core)

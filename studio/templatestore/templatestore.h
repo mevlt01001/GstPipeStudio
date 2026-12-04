@@ -1,17 +1,17 @@
-// templatestore.h – a library of templates as the copies on a canvas ask it: a template's plan and revision, the name a
-// new one may take, and writing one. It is a component provider, so its changed() and renamed() say when it moved on.
-// The studio's template library answers it; a document's template copies know only this.
+// templatestore.h – protocol for querying, saving, observing templates on behalf of canvas template copies.
 #pragma once
 
 #include <QString>
+#include <functional>
 
-#include "componentprovider.h"
 #include "graph.h"
 #include "saveresult.h"
 
-class TemplateStore : public ComponentProvider {
+class QObject;
+
+class TemplateStore {
 public:
-    explicit TemplateStore(QObject* parent = nullptr) : ComponentProvider(parent) {}
+    virtual ~TemplateStore() = default;
 
     virtual const gps::Graph* plan(const QString& name) const = 0;  // nullptr when there is no such template
     virtual QString directory() const { return {}; }                // library folder on disk, if any
@@ -22,4 +22,8 @@ public:
     // reason in error.
     virtual bool acceptName(const QString& wanted, QString* clean, QString* error, const QString& except = QString()) const = 0;
     virtual SaveResult save(const QString& name, gps::Graph content) = 0;  // a new template or its next revision
+
+    // Lifetime-bound observers: callback fires while context is alive.
+    virtual void onChanged(QObject* context, std::function<void()> callback) = 0;
+    virtual void onRenamed(QObject* context, std::function<void(const QString& from, const QString& to)> callback) = 0;
 };
