@@ -297,8 +297,4 @@ bool importLaunch(const std::string& description, int probeMs, ImportResult* out
     return true;
 }
 
-bool GstPipelineImporter::importLaunch(const std::string& description, int probeMs, ImportResult* out, std::string* error) const {
-    return gps::importLaunch(description, probeMs, out, error);
-}
-
 } // namespace gps
