@@ -93,7 +93,8 @@ if(TARGET gps_application)
     add_executable(gps-mcp gps-mcp.cpp)
     target_include_directories(gps-mcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(gps-mcp PRIVATE gps_application)
-    target_compile_definitions(gps-mcp PRIVATE GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
+    target_compile_definitions(gps-mcp PRIVATE GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}"
+        GPS_AGENT_PLUGIN_DIR="${GPS_ROOT}/agent_plugin/gstpipestudio")
     install(TARGETS gps-mcp RUNTIME DESTINATION ${GPS_PRIVATE_DIR}/bin)
     add_custom_target(install-mcp-clients
         COMMAND $<TARGET_FILE:gps-mcp> --install-client all

@@ -46,6 +46,7 @@ inline StudioConfig makeTestConfig(const QString& userRoot = {}, const QString& 
     StudioConfig cfg;
     const QString root = userRoot.isEmpty() ? fallbackUser.path() : userRoot;
     cfg.paths = AppPaths::under(root);
+    cfg.paths.documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
     cfg.helpers = makeHelperPaths(binDir, cfg.paths.plugins);
     const QString cmake = QStandardPaths::findExecutable("cmake");
     const QString pkgConfig = QStandardPaths::findExecutable("pkg-config");
@@ -78,7 +79,9 @@ inline AppServices& servicesOf(const Controller& c) { return static_cast<AppServ
 inline void useUserDir(const QString& folder) {
     static QTemporaryDir defaultDir;
     const QString root = folder.isEmpty() ? defaultDir.path() : folder;
-    services().setPaths(AppPaths::under(root));
+    AppPaths paths = AppPaths::under(root);
+    paths.documents = services().paths().documents;
+    services().setPaths(paths);
 }
 
 inline void useBinDir(const QString& dir) {

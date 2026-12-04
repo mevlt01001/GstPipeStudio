@@ -33,9 +33,9 @@ void printUsage() {
               << "  -h, --help                 Show this help message\n";
 }
 
-int runClientStatus(const QString& homeOverride) {
+int runClientStatus(const McpClientEnv& env) {
     QJsonArray clients;
-    for (const auto& s : McpClientInstaller::detectAll(homeOverride)) {
+    for (const auto& s : McpClientInstaller::detectAll(env)) {
         clients.append(QJsonObject{
             {"id", s.id},
             {"displayName", s.displayName},
@@ -48,17 +48,17 @@ int runClientStatus(const QString& homeOverride) {
     return 0;
 }
 
-int runInstallClient(const QString& target, const QString& command, const QString& homeOverride) {
+int runInstallClient(const QString& target, const QString& command, const McpClientEnv& env) {
     QJsonArray installed;
     QJsonArray skipped;
     if (target.trimmed().toLower() == "all") {
-        for (const auto& s : McpClientInstaller::detectAll(homeOverride)) {
+        for (const auto& s : McpClientInstaller::detectAll(env)) {
             if (!s.detected && !s.installed) {
                 skipped.append(s.id);
                 continue;
             }
             QString err;
-            if (!McpClientInstaller::install(s.client, command, homeOverride, &err)) {
+            if (!McpClientInstaller::install(s.client, env, command, &err)) {
                 std::cerr << "Failed to register " << s.id.toStdString() << ": " << err.toStdString() << '\n';
                 return 1;
             }
@@ -72,7 +72,7 @@ int runInstallClient(const QString& target, const QString& command, const QStrin
             return 2;
         }
         QString err;
-        if (!McpClientInstaller::install(*client, command, homeOverride, &err)) {
+        if (!McpClientInstaller::install(*client, env, command, &err)) {
             std::cerr << "Failed to register " << target.toStdString() << ": " << err.toStdString() << '\n';
             return 1;
         }
@@ -83,13 +83,13 @@ int runInstallClient(const QString& target, const QString& command, const QStrin
     return 0;
 }
 
-int runUninstallClient(const QString& target, const QString& homeOverride) {
+int runUninstallClient(const QString& target, const McpClientEnv& env) {
     QJsonArray removed;
     if (target.trimmed().toLower() == "all") {
-        for (const auto& s : McpClientInstaller::detectAll(homeOverride)) {
+        for (const auto& s : McpClientInstaller::detectAll(env)) {
             if (!s.installed) continue;
             QString err;
-            if (!McpClientInstaller::uninstall(s.client, homeOverride, &err)) {
+            if (!McpClientInstaller::uninstall(s.client, env, &err)) {
                 std::cerr << "Failed to uninstall " << s.id.toStdString() << ": " << err.toStdString() << '\n';
                 return 1;
             }
@@ -103,7 +103,7 @@ int runUninstallClient(const QString& target, const QString& homeOverride) {
             return 2;
         }
         QString err;
-        if (!McpClientInstaller::uninstall(*client, homeOverride, &err)) {
+        if (!McpClientInstaller::uninstall(*client, env, &err)) {
             std::cerr << "Failed to uninstall " << target.toStdString() << ": " << err.toStdString() << '\n';
             return 1;
         }
@@ -163,9 +163,10 @@ int main(int argc, char* argv[]) {
     }
     if (clientStatus || !installClientTarget.isEmpty() || !uninstallClientTarget.isEmpty()) {
         QCoreApplication app(argc, argv);
-        if (clientStatus) return runClientStatus(homeOverride);
-        if (!installClientTarget.isEmpty()) return runInstallClient(installClientTarget, commandOverride, homeOverride);
-        return runUninstallClient(uninstallClientTarget, homeOverride);
+        const McpClientEnv clientEnv = gps::readMcpClientEnv(homeOverride, QStringLiteral(GPS_AGENT_PLUGIN_DIR));
+        if (clientStatus) return runClientStatus(clientEnv);
+        if (!installClientTarget.isEmpty()) return runInstallClient(installClientTarget, commandOverride, clientEnv);
+        return runUninstallClient(uninstallClientTarget, clientEnv);
     }
 
     if (qEnvironmentVariableIsEmpty("DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") &&

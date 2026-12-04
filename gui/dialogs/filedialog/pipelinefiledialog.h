@@ -5,12 +5,11 @@
 #include <QFileInfo>
 #include <QHeaderView>
 #include <QSplitter>
-#include <QStandardPaths>
 #include <QTreeView>
 // The widget form is kept for screenshots and tests, which need a dialog they can see inside; users get choose().
 class PipelineFileDialog final : public QFileDialog {
   public:
-    PipelineFileDialog(QWidget* parent, bool save, const QString& start) : QFileDialog(parent) {
+    PipelineFileDialog(QWidget* parent, bool save, const QString& start, const QString& documentsDir = {}) : QFileDialog(parent) {
         setOption(DontUseNativeDialog);
         setWindowTitle(save ? "Save pipeline" : "Open pipeline");
         setAcceptMode(save ? AcceptSave : AcceptOpen);
@@ -20,8 +19,9 @@ class PipelineFileDialog final : public QFileDialog {
         setViewMode(Detail);
         setLabelText(FileName, "Pipeline file:");
         setLabelText(Accept, save ? "Save pipeline" : "Open pipeline");
-        setSidebarUrls({QUrl::fromLocalFile(QDir::homePath()),
-                        QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation))});
+        QList<QUrl> sidebar{QUrl::fromLocalFile(QDir::homePath())};
+        if (!documentsDir.isEmpty()) sidebar.append(QUrl::fromLocalFile(documentsDir));
+        setSidebarUrls(sidebar);
         if (!start.isEmpty()) {
             if (QFileInfo(start).isDir())
                 setDirectory(start);

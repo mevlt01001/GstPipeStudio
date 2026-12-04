@@ -59,7 +59,8 @@ int main(int argc, char** argv) {
     support::waitFor([&] { return !controller->monitoring(); }, 4000);
     AboutDialog about(support::servicesOf(*controller).environment().result().statusText(), &window);
     about.show(); QTest::qWait(200); about.grab().save(output + "/../about.png"); about.close();
-    PipelineFileDialog picker(&window, false, "/workspace/examples/monitoring");
+    PipelineFileDialog picker(&window, false, "/workspace/examples/monitoring",
+                              support::servicesOf(*controller).paths().documents);
     picker.show(); QTest::qWait(200); picker.grab().save(output + "/../files.png"); picker.close();
     return frame == 114 ? 0 : 9;
 }

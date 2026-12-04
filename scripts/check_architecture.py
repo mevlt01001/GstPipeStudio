@@ -509,19 +509,12 @@ def check_member_homes(files: list[pathlib.Path], violations: list[str]) -> None
                 )
 
 
-def check_shared_app_state(files: list[pathlib.Path], uses: dict[str, set[str]], violations: list[str]) -> None:
-    users: dict[str, set[str]] = {m: set() for m in uses}
-    for u, vs in uses.items():
-        for v in vs:
-            users.setdefault(v, set()).add(u)
-
+def check_app_state(files: list[pathlib.Path], violations: list[str]) -> None:
     seen_hits: set[str] = set()
     for path in files:
         rel = path.relative_to(ROOT)
         mod = module_of(rel)
-        if not mod or is_library(mod):
-            continue
-        if len(users.get(mod, set())) <= 1:
+        if not mod:
             continue
         cleaned = strip_comments_and_strings(path.read_text(encoding="utf-8", errors="replace"))
         if APP_STATE_RE.search(cleaned):
@@ -560,7 +553,7 @@ def main() -> int:
     )
     check_header_jobs(files, violations)
     check_member_homes(files, violations)
-    check_shared_app_state(files, uses, violations)
+    check_app_state(files, violations)
 
     now = sorted(set(violations))
     if "--write-baseline" in sys.argv or "--write-baselines" in sys.argv:

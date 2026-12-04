@@ -1,13 +1,16 @@
 // processenv.h – reads user folders, settings, tool paths and timings from the host environment for the root programs.
 #pragma once
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QtGlobal>
 #include <limits>
 
 #include "appservices.h"
+#include "mcpclientinstaller.h"
 #include "runtime.h"
 
 namespace gps {
@@ -22,9 +25,12 @@ inline AppPaths readAppPaths(const QString& auditOverride = {}) {
     const QString userDir = qEnvironmentVariable("GPS_USER_DIR");
     const QString envAudit = qEnvironmentVariable("GPS_MCP_AUDIT_DIR");
     const QString audit = !auditOverride.isEmpty() ? auditOverride : envAudit;
-    if (!userDir.isEmpty()) return AppPaths::under(userDir, audit);
-    return AppPaths::fromBases(QStandardPaths::writableLocation(QStandardPaths::StateLocation),
-                               QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), audit);
+    AppPaths paths = userDir.isEmpty()
+                         ? AppPaths::fromBases(QStandardPaths::writableLocation(QStandardPaths::StateLocation),
+                                               QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), audit)
+                         : AppPaths::under(userDir, audit);
+    paths.documents = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    return paths;
 }
 
 inline StudioConfig readStudioConfig(const QString& sdkBuildDir, const QString& auditOverride = {}) {
@@ -87,6 +93,34 @@ inline Settings makeDiskSettings() {
         out.setValue("view/autoAlign", data.autoAlign);
         out.setValue("app/onboardingCompleted", data.onboardingCompleted);
     });
+}
+
+inline QString findAgentPluginDir(const QString& compiledPluginDir = {}) {
+    auto valid = [](const QString& path) {
+        return !path.isEmpty() && QFileInfo::exists(QDir(path).filePath("plugin.json"));
+    };
+    const QString env = qEnvironmentVariable("GPS_AGENT_PLUGIN_DIR");
+    if (valid(env)) return QDir(env).absolutePath();
+    if (QCoreApplication::instance()) {
+        const QString installed =
+            QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../agent_plugin/gstpipestudio");
+        if (valid(installed)) return installed;
+    }
+    if (valid(compiledPluginDir)) return QDir(compiledPluginDir).absolutePath();
+    return {};
+}
+
+inline McpClientEnv readMcpClientEnv(const QString& homeOverride = {}, const QString& compiledPluginDir = {}) {
+    McpClientEnv env;
+    env.home = homeOverride.isEmpty() ? QDir::homePath() : QDir(homeOverride).absolutePath();
+    env.agentPluginDir = findAgentPluginDir(compiledPluginDir);
+    const QFileInfo sibling(QDir(QCoreApplication::applicationDirPath()).filePath("gps-mcp"));
+    env.defaultCommand =
+        (sibling.isFile() && sibling.isExecutable()) ? sibling.absoluteFilePath()
+                                                     : QStandardPaths::findExecutable("gps-mcp");
+    env.claudeOnPath = homeOverride.isEmpty() && !QStandardPaths::findExecutable("claude").isEmpty();
+    env.codexOnPath = homeOverride.isEmpty() && !QStandardPaths::findExecutable("codex").isEmpty();
+    return env;
 }
 
 }  // namespace gps

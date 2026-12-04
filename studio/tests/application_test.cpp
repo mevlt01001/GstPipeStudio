@@ -218,7 +218,8 @@ private slots:
         QTemporaryDir homeDir;
         QVERIFY(homeDir.isValid());
         const QString home = homeDir.path();
-        QVERIFY(!McpClientInstaller::findAgentPluginDir().isEmpty());
+        const McpClientEnv env{home, QStringLiteral(GPS_AGENT_PLUGIN_DIR), QStringLiteral("/usr/bin/gps-mcp"), false, false};
+        QVERIFY(QFileInfo::exists(QDir(env.agentPluginDir).filePath("plugin.json")));
 
         const QString agPath = QDir(home).filePath(".gemini/config/mcp_config.json");
         const QString legacyPath = QDir(home).filePath(".gemini/config/plugins/gstpipestudio/mcp_config.json");
@@ -233,10 +234,10 @@ private slots:
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write(R"({"extra":42,"mcpServers":{"other":{"command":"other-bin"}}})");
         }
-        QVERIFY(!McpClientInstaller::status(McpClient::Antigravity, home).installed);
+        QVERIFY(!McpClientInstaller::status(McpClient::Antigravity, env).installed);
         QString err;
-        QVERIFY2(McpClientInstaller::install(McpClient::Antigravity, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
-        const McpClientStatus agStatus = McpClientInstaller::status(McpClient::Antigravity, home);
+        QVERIFY2(McpClientInstaller::install(McpClient::Antigravity, env, "/usr/bin/gps-mcp", &err), qPrintable(err));
+        const McpClientStatus agStatus = McpClientInstaller::status(McpClient::Antigravity, env);
         QVERIFY(agStatus.detected);
         QVERIFY(agStatus.installed);
         QCOMPARE(agStatus.configPath, agPath);
@@ -256,8 +257,8 @@ private slots:
             QVERIFY(!servers.contains("gstpipestudio"));
             QVERIFY(servers.contains("other-plugin"));
         }
-        QVERIFY2(McpClientInstaller::uninstall(McpClient::Antigravity, home, &err), qPrintable(err));
-        QVERIFY(!McpClientInstaller::status(McpClient::Antigravity, home).installed);
+        QVERIFY2(McpClientInstaller::uninstall(McpClient::Antigravity, env, &err), qPrintable(err));
+        QVERIFY(!McpClientInstaller::status(McpClient::Antigravity, env).installed);
         {
             QFile f(agPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
@@ -267,13 +268,13 @@ private slots:
         }
 
         // 2. Claude Code: installs ~/.claude.json + ~/.claude/skills/gstpipestudio-*
-        QVERIFY2(McpClientInstaller::install(McpClient::ClaudeCode, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
-        QVERIFY(McpClientInstaller::status(McpClient::ClaudeCode, home).installed);
+        QVERIFY2(McpClientInstaller::install(McpClient::ClaudeCode, env, "/usr/bin/gps-mcp", &err), qPrintable(err));
+        QVERIFY(McpClientInstaller::status(McpClient::ClaudeCode, env).installed);
         QVERIFY(QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-pipeline-architect/SKILL.md")));
         QVERIFY(QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-custom-element-sdk/SKILL.md")));
         QVERIFY(QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-runtime-so-handoff/SKILL.md")));
-        QVERIFY2(McpClientInstaller::uninstall(McpClient::ClaudeCode, home, &err), qPrintable(err));
-        QVERIFY(!McpClientInstaller::status(McpClient::ClaudeCode, home).installed);
+        QVERIFY2(McpClientInstaller::uninstall(McpClient::ClaudeCode, env, &err), qPrintable(err));
+        QVERIFY(!McpClientInstaller::status(McpClient::ClaudeCode, env).installed);
         QVERIFY(!QFileInfo::exists(QDir(home).filePath(".claude/skills/gstpipestudio-pipeline-architect")));
 
         // 3. Malformed JSON is never clobbered (Claude Desktop)
@@ -284,7 +285,7 @@ private slots:
             QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Text));
             f.write("{broken json");
         }
-        QVERIFY(!McpClientInstaller::install(McpClient::ClaudeDesktop, "/usr/bin/gps-mcp", home, &err));
+        QVERIFY(!McpClientInstaller::install(McpClient::ClaudeDesktop, env, "/usr/bin/gps-mcp", &err));
         QVERIFY(!err.isEmpty());
         {
             QFile f(claudePath);
@@ -301,10 +302,10 @@ private slots:
             f.write("# User Codex config\nmodel = \"gpt-5\"\n\n[mcp_servers.existing]\ncommand = \"foo\"\n\n"
                     "[plugins.\"gstpipestudio@gstpipestudio-local\"]\nenabled = true\n");
         }
-        QVERIFY2(McpClientInstaller::install(McpClient::Codex, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
-        QVERIFY(McpClientInstaller::status(McpClient::Codex, home).installed);
+        QVERIFY2(McpClientInstaller::install(McpClient::Codex, env, "/usr/bin/gps-mcp", &err), qPrintable(err));
+        QVERIFY(McpClientInstaller::status(McpClient::Codex, env).installed);
         QVERIFY(QFileInfo::exists(QDir(home).filePath(".agents/skills/gstpipestudio-pipeline-architect/SKILL.md")));
-        QVERIFY2(McpClientInstaller::install(McpClient::Codex, "/usr/bin/gps-mcp", home, &err), qPrintable(err));
+        QVERIFY2(McpClientInstaller::install(McpClient::Codex, env, "/usr/bin/gps-mcp", &err), qPrintable(err));
         {
             QFile f(codexPath);
             QVERIFY(f.open(QIODevice::ReadOnly));
@@ -315,8 +316,8 @@ private slots:
             QVERIFY(text.contains("[plugins.\"gstpipestudio@gstpipestudio-local\"]"));
             QVERIFY(text.contains("command = \"/usr/bin/gps-mcp\""));
         }
-        QVERIFY2(McpClientInstaller::uninstall(McpClient::Codex, home, &err), qPrintable(err));
-        QVERIFY(!McpClientInstaller::status(McpClient::Codex, home).installed);
+        QVERIFY2(McpClientInstaller::uninstall(McpClient::Codex, env, &err), qPrintable(err));
+        QVERIFY(!McpClientInstaller::status(McpClient::Codex, env).installed);
         QVERIFY(!QFileInfo::exists(QDir(home).filePath(".agents/skills/gstpipestudio-pipeline-architect")));
         {
             QFile f(codexPath);

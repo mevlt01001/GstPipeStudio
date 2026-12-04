@@ -4,6 +4,8 @@ if(TARGET gps_application)
     set(CMAKE_AUTOMOC ON)
     add_executable(application_test application_test.cpp)
     target_link_libraries(application_test PRIVATE gps_application Qt6::Test)
+    target_compile_definitions(application_test PRIVATE
+        GPS_AGENT_PLUGIN_DIR="${GPS_ROOT}/agent_plugin/gstpipestudio")
     if(TARGET GpsRuntimeSdk::Runtime)
         target_link_libraries(application_test PRIVATE GpsRuntimeSdk::Runtime)
         target_compile_definitions(application_test PRIVATE GPS_HAS_RUNTIME_SDK=1)

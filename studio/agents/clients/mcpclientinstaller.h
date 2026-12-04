@@ -22,14 +22,21 @@ struct McpClientStatus {
     bool installed = false;
 };
 
+struct McpClientEnv {
+    QString home;
+    QString agentPluginDir;
+    QString defaultCommand;
+    bool claudeOnPath = false;
+    bool codexOnPath = false;
+};
+
 class McpClientInstaller {
 public:
-    static QString findAgentPluginDir();
-    static QList<McpClientStatus> detectAll(const QString& homeOverride = {});
-    static McpClientStatus status(McpClient client, const QString& homeOverride = {});
+    static QList<McpClientStatus> detectAll(const McpClientEnv& env);
+    static McpClientStatus status(McpClient client, const McpClientEnv& env);
     static std::optional<McpClient> parseClientId(const QString& id);
     static QString configSnippet(McpClient client, const QString& command = QStringLiteral("gps-mcp"));
-    static bool install(McpClient client, const QString& command = QStringLiteral("gps-mcp"),
-                        const QString& homeOverride = {}, QString* error = nullptr);
-    static bool uninstall(McpClient client, const QString& homeOverride = {}, QString* error = nullptr);
+    static bool install(McpClient client, const McpClientEnv& env, const QString& command = {},
+                        QString* error = nullptr);
+    static bool uninstall(McpClient client, const McpClientEnv& env, QString* error = nullptr);
 };
