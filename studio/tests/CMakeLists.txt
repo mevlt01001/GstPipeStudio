@@ -45,4 +45,11 @@ if(TARGET gps_application)
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
     gps_test_covers(contract.mcp_tool gps_studio_mcptool gps_studio_agents_tools gps_studio_agents_tools_catalog
         gps_studio_agents_tools_pipeline gps_studio_agents_tools_plugins gps_studio_agents_tools_export)
+
+    add_executable(action_contract_test action_contract_test.cpp)
+    target_link_libraries(action_contract_test PRIVATE gps_studio_documents_document_actions gps_pipeline Qt6::Test)
+    target_include_directories(action_contract_test PRIVATE ${GPS_ROOT}/pipeline/pipeline/tests)
+    add_test(NAME contract.action COMMAND action_contract_test)
+    set_tests_properties(contract.action PROPERTIES LABELS "contract;unit;application" TIMEOUT 60)
+    gps_test_covers(contract.action gps_pipeline_pipeline gps_studio_documents_document_actions)
 endif()
