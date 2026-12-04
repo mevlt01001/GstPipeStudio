@@ -19,11 +19,8 @@ SUBPARTS_RE = re.compile(r"\b(?:PARTS|MEMBERS)\b([^)]*)\)")
 
 
 def job(folder: pathlib.Path) -> str:
-    """The first sentence of the leading comment of the leaf's header, "" when it has none. A level's contracts/ is the
-    set of its Protocol Classes: its job is their names."""
+    """The first sentence of the leading comment of the leaf's header, "" when it has none."""
     headers = sorted(folder.glob("*.h"))
-    if folder.name == "contracts":
-        return "Protocol Classes: " + ", ".join(h.stem for h in headers)
     for header in headers:
         lines = []
         for line in header.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -61,8 +58,6 @@ def children(folder: pathlib.Path) -> list[pathlib.Path]:
                 names += loop.split()
         names += [n for n in SUBDIR_RE.findall(text) if "$" not in n and "/" not in n]
     names += subparts(folder)
-    if folder.parent == ROOT and (folder / "contracts").is_dir():
-        names.insert(0, "contracts")  # a level's Protocol Classes, under everything else of the level
     found = [folder / n for n in dict.fromkeys(names) if (folder / n).is_dir()]
     return [f for f in found if f.name != "tests"]
 
