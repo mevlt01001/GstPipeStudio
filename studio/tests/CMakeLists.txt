@@ -68,4 +68,12 @@ if(TARGET gps_application)
     set_tests_properties(contract.mcp_document PROPERTIES LABELS "contract;application" TIMEOUT 60
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
     gps_test_covers(contract.mcp_document gps_studio_mcptool gps_studio_documents_document)
+
+    add_executable(elementcatalog_contract_test elementcatalog_contract_test.cpp)
+    target_link_libraries(elementcatalog_contract_test PRIVATE gps_application Qt6::Test)
+    target_include_directories(elementcatalog_contract_test PRIVATE ${GPS_ROOT}/studio/elementcatalog/tests)
+    add_test(NAME contract.element_catalog COMMAND elementcatalog_contract_test)
+    set_tests_properties(contract.element_catalog PROPERTIES LABELS "contract;application" TIMEOUT 60
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
+    gps_test_covers(contract.element_catalog gps_studio_elementcatalog gps_studio_catalog)
 endif()
