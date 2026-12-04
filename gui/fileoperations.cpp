@@ -47,9 +47,13 @@ FileOperations::FileOperations(AppServices& services, Workspace& workspace, Noti
         [this](const QString& id) { return plugins_->closeEditor(id); },
     });
     // Renamed anywhere (here, the picker, a test), a component's tab follows: it saves under the new name.
-    for (ComponentProvider* provider : services.providers()) {
-        connect(provider, &ComponentProvider::renamed, this, [this, provider](const QString& from, const QString& to) {
-            rebind(ComponentSection::entryOf(*provider, from).key(), provider->documentTarget(to, ComponentProvider::DocumentAccess::Restore));
+    for (IComponentLibrary* library : services.componentLibraries()) {
+        library->onRenamed(this, [this, kind = library->kind()](const QString& from, const QString& to) {
+            IComponentDocuments* docs = services_.componentDocuments(kind);
+            const ComponentCatalog* catalog = services_.componentCatalog(kind);
+            if (!docs || !catalog) return;
+            rebind(ComponentSection::entryOf(*catalog, from).key(),
+                   docs->documentTarget(to, IComponentDocuments::DocumentAccess::Restore));
         });
     }
 }
@@ -101,8 +105,10 @@ void FileOperations::popup(const QList<ExplorerAction>& actions, const ExplorerE
 }
 
 void FileOperations::componentMenu(const ComponentRef& component, const QPoint& at) {
-    if (const ComponentProvider* provider = services_.provider(component.provider))
-        popup(ComponentSection::actionsOf(*provider, component.id), ComponentSection::entryOf(*provider, component.id), at);
+    const IComponentLibrary* library = services_.componentLibrary(component.provider);
+    const ComponentCatalog* catalog = services_.componentCatalog(component.provider);
+    if (library && catalog)
+        popup(ComponentSection::actionsOf(*library, component.id), ComponentSection::entryOf(*catalog, component.id), at);
 }
 
 void FileOperations::open(const ExplorerEntry& entry) {
@@ -112,8 +118,8 @@ void FileOperations::open(const ExplorerEntry& entry) {
 
 QString FileOperations::nameError(const ExplorerEntry& entry, const QString& wanted) const {
     if (entry.kind == Kind::Component) {
-        const ComponentProvider* provider = services_.provider(entry.origin);
-        return provider ? provider->nameError(entry.path, wanted) : "There is no such component.";
+        const IComponentLibrary* library = services_.componentLibrary(entry.origin);
+        return library ? library->nameError(entry.path, wanted) : "There is no such component.";
     }
     const QString name = wanted.trimmed();
     if (name.isEmpty()) return "Give it a name.";
@@ -129,9 +135,9 @@ bool FileOperations::rename(const ExplorerEntry& entry, const QString& wanted) {
         return false;
     }
     QString renamed, error;
-    ComponentProvider* provider = entry.kind == Kind::Component ? services_.provider(entry.origin) : nullptr;
-    const bool ok = provider ? provider->rename(entry.path, wanted, &renamed, &error) : renameFile(entry, wanted.trimmed());
-    if (!ok && provider) fail("Rename", error);
+    IComponentLibrary* library = entry.kind == Kind::Component ? services_.componentLibrary(entry.origin) : nullptr;
+    const bool ok = library ? library->rename(entry.path, wanted, &renamed, &error) : renameFile(entry, wanted.trimmed());
+    if (!ok && library) fail("Rename", error);
     if (ok) emit wrote();
     return ok;
 }
@@ -156,12 +162,12 @@ bool FileOperations::remove(const ExplorerEntry& entry) {
     for (const Document* d : tabsOf(entry)) {
         if (d->controller()->modified()) unsaved << d->title();
     }
-    ComponentProvider* provider = entry.kind == Kind::Component ? services_.provider(entry.origin) : nullptr;
+    IComponentLibrary* library = entry.kind == Kind::Component ? services_.componentLibrary(entry.origin) : nullptr;
     QStringList notes;
-    if (provider) notes << provider->removalNote(entry.path);
+    if (library) notes << library->removalNote(entry.path);
     if (!unsaved.isEmpty()) notes << "Open with unsaved changes: " + unsaved.join(", ") + ". The tab keeps them, marked deleted.";
     notes.removeAll(QString());
-    const QString question = provider ? "Delete the " + entry.origin + " " + entry.name + " from the library? It goes to the trash."
+    const QString question = library ? "Delete the " + entry.origin + " " + entry.name + " from the library? It goes to the trash."
                              : entry.isFolder() ? "Move " + entry.name + " and everything in it to the trash?"
                                                 : "Move " + entry.name + " to the trash?";
     const Prompt::Question ask{"confirmDelete", "Delete", question, notes.join("\n\n"),
@@ -171,7 +177,7 @@ bool FileOperations::remove(const ExplorerEntry& entry) {
 
     const auto flow = libraryFiles_.constFind(entry.origin);
     if (flow != libraryFiles_.constEnd() && !flow->close(entry.path)) return false;
-    const bool removed = provider ? provider->remove(entry.path) : QFile::moveToTrash(entry.location());
+    const bool removed = library ? library->remove(entry.path) : QFile::moveToTrash(entry.location());
     if (!removed) {
         fail("Delete", "Unable to move " + entry.name + " to the trash.");
         return false;
@@ -195,22 +201,22 @@ void FileOperations::copyPath(const ExplorerEntry& entry) {
 void FileOperations::exportComponent(const ExplorerEntry& entry) {
     const auto flow = libraryFiles_.constFind(entry.origin);
     if (flow != libraryFiles_.constEnd()) return flow->exportTo(entry.path);
-    const ComponentProvider* provider = services_.provider(entry.origin);
-    if (!provider) return;
+    const IComponentLibrary* library = services_.componentLibrary(entry.origin);
+    if (!library) return;
     const QString file = QFileDialog::getSaveFileName(workspace_.dialogParent(), "Export " + entry.origin, QDir::home().filePath(entry.path + ".conf"), "Templates (*.conf)");
     QString error;
-    if (!file.isEmpty() && !provider->exportTo(entry.path, file, &error)) fail("Export " + entry.origin, error);
+    if (!file.isEmpty() && !library->exportTo(entry.path, file, &error)) fail("Export " + entry.origin, error);
 }
 
 void FileOperations::importInto(const QString& providerKind) {
     const auto flow = libraryFiles_.constFind(providerKind);
     if (flow != libraryFiles_.constEnd()) return flow->import();
-    ComponentProvider* provider = services_.provider(providerKind);
-    if (!provider || !provider->canImport()) return;
+    IComponentLibrary* library = services_.componentLibrary(providerKind);
+    if (!library || !library->canImport()) return;
     const QString file = QFileDialog::getOpenFileName(workspace_.dialogParent(), "Import " + providerKind, QDir::homePath(), "Templates (*.conf)");
     if (file.isEmpty()) return;
     QString error;
-    if (provider->importFrom(file, &error).isEmpty()) fail("Import " + providerKind, error);
+    if (library->importFrom(file, &error).isEmpty()) fail("Import " + providerKind, error);
     else emit wrote();
 }
 

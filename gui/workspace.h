@@ -5,7 +5,7 @@
 
 #include <QString>
 
-#include "componentprovider.h"
+#include "componentcatalog.h"
 #include "diagnosticlog.h"
 #include "notice.h"
 

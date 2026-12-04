@@ -8,7 +8,7 @@
 #include <memory>
 
 #include "commandset.h"
-#include "componentprovider.h"
+#include "componentcatalog.h"
 #include "diagnosticlog.h"
 #include "documentregistry.h"
 #include "notice.h"

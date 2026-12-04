@@ -567,10 +567,10 @@ Document* MainWindow::openComponent(const ComponentRef& component) {
 Document* MainWindow::openTemplate(const QString& name) { return openComponent(TemplateLibrary::ref(name), false); }
 
 Document* MainWindow::openComponent(const ComponentRef& component, bool dismissDrawer) {
-    ComponentProvider* provider = services_.provider(component.provider);
-    if (!provider) return nullptr;
+    IComponentDocuments* docs = services_.componentDocuments(component.provider);
+    if (!docs) return nullptr;
     QString error;
-    auto target = provider->documentTarget(component.id, ComponentProvider::DocumentAccess::Open, &error);
+    auto target = docs->documentTarget(component.id, IComponentDocuments::DocumentAccess::Open, &error);
     if (dismissDrawer && (target || !error.isEmpty())) drawer()->dismiss();
     if (!target) {
         if (!error.isEmpty()) notify({NoticeSeverity::Error, "Unable to open component", error, false});

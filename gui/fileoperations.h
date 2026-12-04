@@ -12,10 +12,12 @@
 #include <memory>
 #include <optional>
 
-#include "componentprovider.h"
+#include "componentcatalog.h"
 #include "explorerentry.h"
 #include "exploreroperations.h"
 #include "explorersource.h"
+#include "icomponentdocuments.h"
+#include "icomponentlibrary.h"
 #include "supportreport.h"
 
 class AppServices;
