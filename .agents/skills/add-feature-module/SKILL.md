@@ -13,7 +13,7 @@ Verify the feature directly serves at least one core pillar in [product-scope.md
 - If it builds a domain-specific vertical UI, ML trainer, NLE, or mandatory cloud service, **stop and reject/redirect** it out of core.
 
 ## Step 1: OCP / ISP Decision Gate
-Ask: *"Can this feature be implemented as a new concrete class behind an existing Protocol Class (`IMcpTool`, `IAction`, `IExecutionBackend`, `ComponentProvider`, `SaveTarget`, `DrawerPage`), or does it need a new narrow Capability Protocol Class?"*
+Ask: *"Can this feature be implemented as a new concrete class behind an existing Protocol Class (`IMcpTool`, `IAction`, `IExecutionBackend`, `ComponentCatalog`, `IComponentDocuments`, `IComponentLibrary`, `SaveTarget`, `DrawerPage`), or does it need a new narrow Capability Protocol Class?"*
 - **NEVER** add unrelated methods to an existing Protocol Class.
 - If a new contract is required, create a pure C++ interface with zero non-static data members, `virtual ~IName() = default;`, and `<= 8` pure virtual methods in its own types module. See [protocol-template.md](./references/protocol-template.md).
 

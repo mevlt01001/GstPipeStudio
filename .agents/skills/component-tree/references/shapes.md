@@ -12,7 +12,7 @@
 ## Polymorphic vs non-polymorphic types (Rule 6)
 
 - **Polymorphic type (base with variants):** lives in its own types module; each variant derives from it in its own
-  module (for example, `SaveTarget`, `ComponentProvider`, `IMcpTool`, `IAction`, `DrawerPage`, `ExplorerSource`).
+  module (for example, `SaveTarget`, `ComponentCatalog`, `IComponentLibrary`, `IMcpTool`, `IAction`, `DrawerPage`, `ExplorerSource`).
 - **Non-polymorphic type:** lives in the module it is part of — not extracted into a separate "types" or "vocabulary"
   grab-bag unless it is genuinely its own domain module.
 - **Finding a family (evidence, not guesswork):** variants share one contract used polymorphically, or share a workflow

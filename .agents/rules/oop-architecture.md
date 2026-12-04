@@ -10,7 +10,7 @@ Every abstract Protocol Class header (`class I<Name>`) must obey:
 
 ## 2. Extension Gate: Submodule Over Interface Bloat (OCP)
 When adding a new feature:
-1. Check if an existing Protocol Class (`IMcpTool`, `IAction`, `IExecutionBackend`, `ComponentProvider`, `SaveTarget`, `DrawerPage`) already models the capability. If yes, **add a new concrete implementation class in its own module** and register it at the owner or composition root.
+1. Check if an existing Protocol Class (`IMcpTool`, `IAction`, `IExecutionBackend`, `ComponentCatalog`, `IComponentDocuments`, `IComponentLibrary`, `SaveTarget`, `DrawerPage`) already models the capability. If yes, **add a new concrete implementation class in its own module** and register it at the owner or composition root.
 2. If the new capability does not fit any existing interface, **do not add methods to an existing Protocol Class** if existing implementations do not need them. Instead, define a **new narrow Capability Protocol Class** in its own types module and implement it in a new module.
 
 ## 3. Owner Wiring & Dependency Injection

@@ -66,71 +66,73 @@ gps  (the repository root: its gates are the programs)
 │   ├── 3.7 settings                             what the application remembers between starts, kept in memory and persisted via a callback supplied by the process owner
 │   ├── 3.8 savetarget                           what a document is saved to
 │   │   └── 3.8.1 saveresult                     what a write answers, whoever made it: written or not, where, and why not in the user's words
-│   ├── 3.9 componentprovider                    what can be placed on a canvas besides a single GStreamer element: the template library now, a library of custom element plugins later
-│   ├── 3.10 pluginspec                          a custom plugin's specification: its archetype, pads, caps, input, coordination and properties
-│   ├── 3.11 pluginstore                         the custom element plugins as an AI agent's tools ask them: each one's state, files and published module, making one from a specification, saving its source and building it
-│   ├── 3.12 pluginpaths                         where the custom plugins and their built libraries live, and the GStreamer search path that includes them
-│   ├── 3.13 pipelineexport                      Lakos Protocol Class for pipeline export backends (zero data members, zero QtWidgets/GStreamer)
-│   ├── 3.14 elementcatalog                      what is known of the GStreamer factories, as a document and what shows it ask: the factory list, each factory's information, pad templates and traits, the questions that fetch what is not known yet, and the factories that can follow some caps
-│   ├── 3.15 canvasmetrics                       the size of an element box
-│   ├── 3.16 boxplacement                        pixel collision avoidance for newly placed elements and inserted queues
-│   ├── 3.17 helperclient                        one asynchronous call of a helper program (gps-inspect, gps-update, gps-run, gps-monitor)
-│   ├── 3.18 documenttiming                      the timings one document's validation uses (delays and timeouts); the studio reads them from the environment
-│   ├── 3.19 backupstore                         where the hot-exit backups of the open documents are kept, as one document's backup asks it: write one, drop one, find one
-│   ├── 3.20 templatestore                       a library of templates as the copies on a canvas ask it: a template's plan and revision, the name a new one may take, and writing one
-│   ├── 3.21 mcptool                             an AI agent's tool (MCP) and what it works with: the document a request is for, as a protocol, and the process's catalog, plugins and exporter, as protocols
-│   ├── 3.22 projects
-│   │   ├── 3.22.1 projectfile                   a project is a folder: its confs, and one <folder name>.gpsproj that knows all of them and the templates they use with the revision each holds (TEMPLATE_PLAN D23, D25, like a .sln)
-│   │   └── 3.22.2 versionhistory                earlier versions of a file, kept next to it in a hidden folder (TEMPLATE_PLAN D20, D25): before a save overwrites a file, the file as it was goes to <folder>/.gpsstudio/history/<file name>/<time>.conf
-│   ├── 3.23 diagnosticlog                       structured application-wide diagnostic log bus segmented by channel
-│   ├── 3.24 viewpreferences                     how every canvas of the process looks and moves: the link style, automatic alignment (both remembered) and moving connected elements together (this session only)
-│   ├── 3.25 catalog                             what this installation's GStreamer offers, asked from gps-inspect once and kept for the session: the factory list, each factory's full information on first use, and the factories that can follow some caps
-│   ├── 3.26 projecttarget                       a project's conf as a save target: what a document saved into a project writes
-│   ├── 3.27 backups                             hot exit: the unsaved content of the open tabs, kept in AppPaths::backups() so that quitting asks nothing and a crash loses about a second of work
-│   ├── 3.28 environment                         the GStreamer check of the process (StartupCheck): run when the window opens and again on Retry, never per tab
-│   │   └── 3.28.1 startup                       the first-run check (UI_RULES 3.5)
-│   ├── 3.29 templates                           the user's saved multi-element presets ("templates"): one .conf per template in the template directory
-│   ├── 3.30 plugins                             the custom plugins as a component provider: create, build, edit, import and export them, and their build state
-│   │   ├── 3.30.1 scaffold                      a custom plugin's sources made from its specification: the C++ file, its CMake, the AI prompt, and updates of the regions the specification owns
-│   │   └── 3.30.2 toolchain                     building a custom plugin and loading it: the compiler run, its diagnostics and the result
-│   ├── 3.31 export                              a pipeline exported as a standalone shared library (.so) on the runtime SDK: its name rules, generated sources and build
-│   │   ├── 3.31.1 cescape                       text written into generated C++ as a string literal
-│   │   ├── 3.31.2 boundaryports                 the pads an exported module offers its host, found in the flattened graph
-│   │   ├── 3.31.3 modulename                    the name an exported module goes by: what makes a valid one, and a valid one made from a title
-│   │   ├── 3.31.4 source                        the C++ source of an exported module, one translation unit put together in order: the graph as tables (moduletables), the code that builds them into a bin (modulebin) and its two personalities (moduleabi, moduleplugin)
-│   │   │   ├── 3.31.4.1 tables                  the pipeline of an exported module as C tables: its elements, links, parameters and ports
-│   │   │   ├── 3.31.4.2 bin                     the generated code every exported module shares: it builds the tables into a GstBin, links its dynamic pads and reads and writes its parameters
-│   │   │   ├── 3.31.4.3 abi                     the first personality of an exported module: the runtime_sdk C99 ABI (gps_pipeline_get_module_v1) around the bin
-│   │   │   └── 3.31.4.4 plugin                  the second personality of an exported module: a native GStreamer plugin whose element is the bin
-│   │   ├── 3.31.5 docs                          what ships beside an exported module: an example host program and the integration guide
-│   │   └── 3.31.6 build                         the build tree of an exported module: its files, its CMake, the runtime SDK it uses, and running the build
-│   ├── 3.32 documents                           one open document's parts kept together, its Controller and its backup; DocumentSessions opens and closes them
-│   │   ├── 3.32.1 document                      one document: its plan (gps::Pipeline), what it is saved to (SaveTarget), and the sessions that work on it
-│   │   │   ├── 3.32.1.1 elementview             what the canvas shows of one element, worked out by the Controller (SPEC 8)
-│   │   │   ├── 3.32.1.2 elementedit             what a properties page hands to the Controller
-│   │   │   ├── 3.32.1.3 outline                 what the canvas draws as one box, worked out once for a plan and the set of expanded template copies: an element on its own, or a collapsed copy holding all its members; and the frames of the expanded copies around them
-│   │   │   ├── 3.32.1.4 editnote                what one user edit of a document says about itself: its words for the support report, the element it concerned and whether it only moved or grouped boxes
-│   │   │   ├── 3.32.1.5 actions                 named edits (IAction) the GraphEditor executes as one undo step: move elements, disconnect, insert a fragment
-│   │   │   ├── 3.32.1.6 edit                    the one way a document changes
-│   │   │   ├── 3.32.1.7 canvaslayout            nice alignment: one rule that places every box on the canvas
-│   │   │   ├── 3.32.1.8 templatecopies          the template copies on one document's canvas, like modules a file imports from the library: which are expanded, which are being edited (their changes go to the library as the template's next revision), which differ from their template (the window asks what that means, once) and which the library has newer revisions of (offered once per revision)
-│   │   │   ├── 3.32.1.9 views                   what the canvas and the drawer show of one document, read from its plan, its last validation and the catalog: the boxes (an element, a collapsed template copy), the frames of expanded copies, the links, the places a free src pad can go
-│   │   │   ├── 3.32.1.10 validation             the validation of one document by gps-update
-│   │   │   │   ├── 3.32.1.10.1 execute          validation and runs in a helper process (gps-update, gps-run): a plugin that crashes takes the helper down, not the window
-│   │   │   │   └── 3.32.1.10.2 slowwatch        decides when a validation is "slow": the first question comes after 2 s, every Wait adds 15 s
-│   │   │   ├── 3.32.1.11 run                    the pipeline of one document running: by gps-run, or with live metrics by gps-monitor
-│   │   │   └── 3.32.1.12 import                 a gst-launch description read into a .conf file by gps-import, in the background: the file, or why not, and the warnings it gave
-│   │   └── 3.32.2 backup                        the hot-exit backup of one document
-│   └── 3.33 agents                              QLocalServer bridge hosted by MainWindow so external gps-mcp processes drive the live front document
-│       ├── 3.33.1 registry                      insertion-ordered collection of polymorphic extensions indexed by identifier
-│       ├── 3.33.2 mcphelpers                    Shared inline JSON/serialization helpers for IMcpTool implementations
-│       ├── 3.33.3 audit                         process-safe persistent audit log for every MCP request and response, with live file watching
-│       ├── 3.33.4 tools                         Registers built-in IMcpTool implementations into an ExtensionRegistry
-│       │   ├── 3.33.4.1 catalog                 MCP tools for element discovery and studio manual
-│       │   ├── 3.33.4.2 pipeline                MCP tools for reading, editing, validating, and probing pipelines
-│       │   ├── 3.33.4.3 plugins                 MCP tools for listing, scaffolding, editing, and building custom element_sdk plugins
-│       │   └── 3.33.4.4 export                  MCP tools for exporting compiled pipeline .so modules and host integration prompts
-│       └── 3.33.5 clients                       single-owner detection and safe JSON/TOML registration for external AI MCP clients
+│   ├── 3.9 componentcatalog                       placeable canvas components as the picker, Explorer, Controller discover them
+│   ├── 3.10 componentdocuments                    editable document targets for component libraries opened as canvas tabs
+│   ├── 3.11 componentlibrary                      library management operations on reusable components for Explorer file flows
+│   ├── 3.12 pluginspec                            a custom plugin's specification: its archetype, pads, caps, input, coordination and properties
+│   ├── 3.13 pluginstore                           custom element plugins as agent tools manage them, answered by the studio's plugin library
+│   ├── 3.14 pluginpaths                           where the custom plugins and their built libraries live, and the GStreamer search path that includes them
+│   ├── 3.15 pipelineexport                        protocol for exporting an authored pipeline graph into a distributable artifact
+│   ├── 3.16 elementcatalog                        what is known of the GStreamer factories, as a document and what shows it ask: the factory list, each factory's information, pad templates and traits, the questions that fetch what is not known yet, and the factories that can follow some caps
+│   ├── 3.17 canvasmetrics                         the size of an element box
+│   ├── 3.18 boxplacement                          pixel collision avoidance for newly placed elements and inserted queues
+│   ├── 3.19 helperclient                          one asynchronous call of a helper program (gps-inspect, gps-update, gps-run, gps-monitor)
+│   ├── 3.20 documenttiming                        the timings one document's validation uses (delays and timeouts); the studio reads them from the environment
+│   ├── 3.21 backupstore                           where the hot-exit backups of the open documents are kept, as one document's backup asks it: write one, drop one, find one
+│   ├── 3.22 templatestore                         saved templates as canvas template copies read or update them, answered by the studio's template library
+│   ├── 3.23 mcptool                               an AI agent's tool (MCP) and what it works with: the document a request is for, as a protocol, and the process's catalog, plugins and exporter, as protocols
+│   ├── 3.24 projects
+│   │   ├── 3.24.1 projectfile                     a project is a folder: its confs, and one <folder name>.gpsproj that knows all of them and the templates they use with the revision each holds (TEMPLATE_PLAN D23, D25, like a .sln)
+│   │   └── 3.24.2 versionhistory                earlier versions of a file, kept next to it in a hidden folder (TEMPLATE_PLAN D20, D25): before a save overwrites a file, the file as it was goes to <folder>/.gpsstudio/history/<file name>/<time>.conf
+│   ├── 3.25 diagnosticlog                         structured application-wide diagnostic log bus segmented by channel
+│   ├── 3.26 viewpreferences                       how every canvas of the process looks and moves: the link style, automatic alignment (both remembered) and moving connected elements together (this session only)
+│   ├── 3.27 catalog                               what this installation's GStreamer offers, asked from gps-inspect once and kept for the session: the factory list, each factory's full information on first use, and the factories that can follow some caps
+│   ├── 3.28 projecttarget                         a project's conf as a save target: what a document saved into a project writes
+│   ├── 3.29 backups                               hot exit: the unsaved content of the open tabs, kept in AppPaths::backups() so that quitting asks nothing and a crash loses about a second of work
+│   ├── 3.30 environment                           the GStreamer check of the process (StartupCheck): run when the window opens and again on Retry, never per tab
+│   │   └── 3.30.1 startup                       the first-run check (UI_RULES 3.5)
+│   ├── 3.31 templates                             the user's saved multi-element presets ("templates"): one .conf per template in the template directory
+│   ├── 3.32 plugins                               the custom plugins as a component provider: create, build, edit, import and export them, and their build state
+│   │   ├── 3.32.1 scaffold                      a custom plugin's sources made from its specification: the C++ file, its CMake, the AI prompt, and updates of the regions the specification owns
+│   │   └── 3.32.2 toolchain                     building a custom plugin and loading it: the compiler run, its diagnostics and the result
+│   ├── 3.33 export                                a pipeline exported as a standalone shared library (.so) on the runtime SDK: its name rules, generated sources and build
+│   │   ├── 3.33.1 cescape                       text written into generated C++ as a string literal
+│   │   ├── 3.33.2 boundaryports                 the pads an exported module offers its host, found in the flattened graph
+│   │   ├── 3.33.3 modulename                    the name an exported module goes by: what makes a valid one, and a valid one made from a title
+│   │   ├── 3.33.4 source                        the C++ source of an exported module, one translation unit put together in order: the graph as tables (moduletables), the code that builds them into a bin (modulebin) and its two personalities (moduleabi, moduleplugin)
+│   │   │   ├── 3.33.4.1 tables                  the pipeline of an exported module as C tables: its elements, links, parameters and ports
+│   │   │   ├── 3.33.4.2 bin                     the generated code every exported module shares: it builds the tables into a GstBin, links its dynamic pads and reads and writes its parameters
+│   │   │   ├── 3.33.4.3 abi                     the first personality of an exported module: the runtime_sdk C99 ABI (gps_pipeline_get_module_v1) around the bin
+│   │   │   └── 3.33.4.4 plugin                  the second personality of an exported module: a native GStreamer plugin whose element is the bin
+│   │   ├── 3.33.5 docs                          what ships beside an exported module: an example host program and the integration guide
+│   │   └── 3.33.6 build                         the build tree of an exported module: its files, its CMake, the runtime SDK it uses, and running the build
+│   ├── 3.34 documents                             one open document's parts kept together, its Controller and its backup; DocumentSessions opens and closes them
+│   │   ├── 3.34.1 document                      one document: its plan (gps::Pipeline), what it is saved to (SaveTarget), and the sessions that work on it
+│   │   │   ├── 3.34.1.1 elementview             what the canvas shows of one element, worked out by the Controller (SPEC 8)
+│   │   │   ├── 3.34.1.2 elementedit             what a properties page hands to the Controller
+│   │   │   ├── 3.34.1.3 outline                 what the canvas draws as one box, worked out once for a plan and the set of expanded template copies: an element on its own, or a collapsed copy holding all its members; and the frames of the expanded copies around them
+│   │   │   ├── 3.34.1.4 editnote                what one user edit of a document says about itself: its words for the support report, the element it concerned and whether it only moved or grouped boxes
+│   │   │   ├── 3.34.1.5 actions                 named edits (IAction) the GraphEditor executes as one undo step: move elements, disconnect, insert a fragment
+│   │   │   ├── 3.34.1.6 edit                    the one way a document changes
+│   │   │   ├── 3.34.1.7 canvaslayout            nice alignment: one rule that places every box on the canvas
+│   │   │   ├── 3.34.1.8 templatecopies          the template copies on one document's canvas, like modules a file imports from the library: which are expanded, which are being edited (their changes go to the library as the template's next revision), which differ from their template (the window asks what that means, once) and which the library has newer revisions of (offered once per revision)
+│   │   │   ├── 3.34.1.9 views                   what the canvas and the drawer show of one document, read from its plan, its last validation and the catalog: the boxes (an element, a collapsed template copy), the frames of expanded copies, the links, the places a free src pad can go
+│   │   │   ├── 3.34.1.10 validation             the validation of one document by gps-update
+│   │   │   │   ├── 3.34.1.10.1 execute          validation and runs in a helper process (gps-update, gps-run): a plugin that crashes takes the helper down, not the window
+│   │   │   │   └── 3.34.1.10.2 slowwatch        decides when a validation is "slow": the first question comes after 2 s, every Wait adds 15 s
+│   │   │   ├── 3.34.1.11 run                    the pipeline of one document running: by gps-run, or with live metrics by gps-monitor
+│   │   │   └── 3.34.1.12 import                 a gst-launch description read into a .conf file by gps-import, in the background: the file, or why not, and the warnings it gave
+│   │   └── 3.34.2 backup                        the hot-exit backup of one document
+│   └── 3.35 agents                              QLocalServer bridge hosted by MainWindow so external gps-mcp processes drive the live front document
+│       ├── 3.35.1 registry                      insertion-ordered collection of polymorphic extensions indexed by identifier
+│       ├── 3.35.2 mcphelpers                    Shared inline JSON/serialization helpers for IMcpTool implementations
+│       ├── 3.35.3 audit                         process-safe persistent audit log for every MCP request and response, with live file watching
+│       ├── 3.35.4 tools                         Registers built-in IMcpTool implementations into an ExtensionRegistry
+│       │   ├── 3.35.4.1 catalog                 MCP tools for element discovery and studio manual
+│       │   ├── 3.35.4.2 pipeline                MCP tools for reading, editing, validating, and probing pipelines
+│       │   ├── 3.35.4.3 plugins                 MCP tools for listing, scaffolding, editing, and building custom element_sdk plugins
+│       │   └── 3.35.4.4 export                  MCP tools for exporting compiled pipeline .so modules and host integration prompts
+│       └── 3.35.5 clients                       single-owner detection and safe JSON/TOML registration for external AI MCP clients
 └── 4 gui
     ├── 4.1 base
     │   ├── 4.1.1 theme                          the active desktop colour scheme and its shared widget and canvas roles
