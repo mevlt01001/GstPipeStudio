@@ -4,8 +4,9 @@
 #include "contract.h"
 #include "slowwatch.h"
 
-ValidationSession::ValidationSession(gps::Pipeline& pipeline, const DocumentTiming& timing, QObject* parent)
-    : QObject(parent), pipeline_(pipeline), backend_(timing.validationTimeoutMs), watch_(new SlowWatch(this)) {
+ValidationSession::ValidationSession(gps::Pipeline& pipeline, const DocumentTiming& timing,
+                                     const HelperPaths& helpers, QObject* parent)
+    : QObject(parent), pipeline_(pipeline), backend_(helpers, timing.validationTimeoutMs), watch_(new SlowWatch(this)) {
     pause_.setSingleShot(true);
     pause_.setInterval(timing.validationDebounceMs);
     connect(&pause_, &QTimer::timeout, this, &ValidationSession::dispatch);

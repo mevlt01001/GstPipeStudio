@@ -21,7 +21,7 @@ QString StartupResult::statusText() const {
     return text;
 }
 
-StartupCheck::StartupCheck(QObject* parent) : QObject(parent) {}
+StartupCheck::StartupCheck(const HelperPaths& helpers, QObject* parent) : QObject(parent), helpers_(helpers) {}
 
 void StartupCheck::start() {
     result_ = StartupResult();
@@ -36,7 +36,7 @@ void StartupCheck::start() {
         r.read(&error);
         onVersion(usable, version, QString::fromStdString(error.error));
     });
-    client->start(findHelper("gps-inspect"), {"version"}, kAskMs);
+    client->start(helpers_.helper("gps-inspect"), {"version"}, kAskMs);
 }
 
 void StartupCheck::onVersion(bool usable, const gps::VersionInfo& version, const QString& error) {
@@ -56,7 +56,7 @@ void StartupCheck::onVersion(bool usable, const gps::VersionInfo& version, const
 void StartupCheck::askSystemTool() {
     StartupResult r;
     r.detail = result_.detail;
-    QString tool = findSystemTool("gst-inspect-1.0");
+    QString tool = helpers_.gstInspect;
     if (tool.isEmpty()) {
         r.state = StartupResult::NotInstalled;
         done(r);

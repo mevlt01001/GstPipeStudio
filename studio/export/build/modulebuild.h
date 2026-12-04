@@ -8,7 +8,7 @@ namespace moduleexport {
 
 bool writeTextFile(const QString& path, const QString& content, QString* error);
 bool copyFileOverwrite(const QString& src, const QString& dst, QString* error);
-QString findRuntimeSdkDir();  // the runtime SDK the module builds against, "" when there is none
+QString findRuntimeSdkDir(const QString& sdkOverride = {});  // the runtime SDK the module builds against, "" when there is none
 QString generateCMakeLists(const QString& moduleName);
 bool runProcess(const QString& program, const QStringList& args, const QString& workDir, QString* output, QString* error);
 

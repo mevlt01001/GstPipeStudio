@@ -16,7 +16,7 @@ public:
     static QString pathForConf(const QString& conf);         // <folder>/<folder name>.gpsproj
     static QString mainConf(const QString& folder);          // <folder>/<folder name>.conf: the conf it is named after
     static QString templatesFolder(const QString& conf);     // <folder>/templates: its copies of the templates it uses
-    static void opened(const QString& conf);                 // a conf was opened: its project is remembered, when it has one
+    static void opened(const QString& conf, const QString& registryFile);  // a conf was opened: its project is remembered, when it has one
     static ProjectFile load(const QString& path);     // empty when it does not exist yet
 
     QString path() const { return path_; }
@@ -35,7 +35,7 @@ private:
 };
 
 namespace ProjectRegistry {
-bool remember(const QString& projectPath, QString* error = nullptr);
-QStringList projects();                               // the ones still on disk
-QStringList usingTemplate(const QString& templateName);  // project files a template is used in
+bool remember(const QString& registryFile, const QString& projectPath, QString* error = nullptr);
+QStringList projects(const QString& registryFile);                               // the ones still on disk
+QStringList usingTemplate(const QString& registryFile, const QString& templateName);  // project files a template is used in
 }  // namespace ProjectRegistry

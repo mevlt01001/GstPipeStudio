@@ -13,12 +13,13 @@ namespace gps {
 struct Graph;
 }
 class HelperClient;
+struct HelperPaths;
 struct HelperResult;
 
 class RunSession : public QObject {
     Q_OBJECT
 public:
-    explicit RunSession(QObject* parent = nullptr);
+    explicit RunSession(const HelperPaths& helpers, QObject* parent = nullptr);
 
     bool run(const gps::Graph& plan);  // false when the copy cannot be written
     void stop();                       // Ctrl+C, as a terminal stops gst-launch
@@ -52,6 +53,7 @@ private:
     void finished(Channel& channel, const HelperResult& result);
     void sample(const QString& line);
 
+    const HelperPaths& helpers_;
     QTemporaryDir tmp_;
     Channel run_;
     Channel monitor_;

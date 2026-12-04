@@ -16,7 +16,8 @@
 class ValidationSession : public QObject {
     Q_OBJECT
 public:
-    ValidationSession(gps::Pipeline& pipeline, const DocumentTiming& timing, QObject* parent = nullptr);
+    ValidationSession(gps::Pipeline& pipeline, const DocumentTiming& timing, const HelperPaths& helpers,
+                      QObject* parent = nullptr);
 
     // A validation soon; suspect is the element the last edit concerned, named when the validator dies.
     void request(const QString& suspect = QString());

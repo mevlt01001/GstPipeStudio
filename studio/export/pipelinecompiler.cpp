@@ -17,7 +17,6 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
-#include <QStandardPaths>
 #include <QThread>
 
 #include <map>
@@ -27,7 +26,8 @@
 
 using namespace moduleexport;
 
-PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const PipelineExportOptions& opts) {
+PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const PipelineExportOptions& opts,
+                                                   const ExportToolchain& tools) {
     PipelineExportResult res;
     if (const QString err = ModuleName::validate(opts.moduleName); !err.isEmpty()) {
         res.error = err;
@@ -75,7 +75,7 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
 
     // Copy runtime_sdk headers (and pipeline.cpp if available) so outputDir is self-contained.
     if (opts.copyRuntimeHeaders) {
-        const QString sdkDir = findRuntimeSdkDir();
+        const QString sdkDir = findRuntimeSdkDir(tools.runtimeSdkOverride);
         if (sdkDir.isEmpty()) {
             res.error = "runtime_sdk headers (gps_runtime/abi.h, pipeline.hpp) were not found.";
             return res;
@@ -103,7 +103,7 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
     if (!writeTextFile(integrationPath, generateIntegrationDoc(flatGraph, ports, opts.moduleName, opts.version, opts.description), &res.error)) return res;
     if (!writeTextFile(exampleHostPath, generateExampleHost(opts.moduleName), &res.error)) return res;
 
-    const QString cmake = QStandardPaths::findExecutable("cmake");
+    const QString& cmake = tools.cmake;
     if (cmake.isEmpty()) {
         res.error = "cmake executable was not found in PATH.";
         return res;
@@ -112,7 +112,7 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
     const QString buildDir = outDir.filePath("build");
     QStringList configureArgs = {"-S", outDir.absolutePath(), "-B", buildDir, "-DCMAKE_BUILD_TYPE=RelWithDebInfo"};
     if (!QFileInfo::exists(QDir(buildDir).filePath("CMakeCache.txt"))) {
-        if (!QStandardPaths::findExecutable("ninja").isEmpty()) configureArgs << "-G" << "Ninja";
+        if (!tools.ninja.isEmpty()) configureArgs << "-G" << "Ninja";
     }
     if (!runProcess(cmake, configureArgs, outDir.absolutePath(), &res.output, &res.error)) return res;
     if (!runProcess(cmake, {"--build", buildDir, "--parallel"}, outDir.absolutePath(), &res.output, &res.error)) return res;
@@ -132,11 +132,11 @@ PipelineExportResult PipelineCompiler::compile(const gps::Graph& graph, const Pi
     return res;
 }
 
-void PipelineCompiler::compileAsync(const gps::Graph& graph, const PipelineExportOptions& opts, QObject* context,
-                                    OutputFn output, DoneFn done) {
+void PipelineCompiler::compileAsync(const gps::Graph& graph, const PipelineExportOptions& opts,
+                                    const ExportToolchain& tools, QObject* context, OutputFn output, DoneFn done) {
     QPointer<QObject> guard(context);
-    auto* thread = QThread::create([graph, opts, guard, output = std::move(output), done = std::move(done)]() mutable {
-        PipelineExportResult result = compile(graph, opts);
+    auto* thread = QThread::create([graph, opts, tools, guard, output = std::move(output), done = std::move(done)]() mutable {
+        PipelineExportResult result = compile(graph, opts, tools);
         if (!guard) return;
         QMetaObject::invokeMethod(
             guard.data(),
@@ -160,5 +160,11 @@ QString SharedLibPipelineExporter::validateName(const QString& name) const {
 
 PipelineExportResult SharedLibPipelineExporter::exportGraph(const gps::Graph& graph,
                                                           const PipelineExportOptions& opts) const {
-    return PipelineCompiler::compile(graph, opts);
+    return PipelineCompiler::compile(graph, opts, tools_);
+}
+
+void SharedLibPipelineExporter::compileAsync(const gps::Graph& graph, const PipelineExportOptions& opts,
+                                             QObject* context, PipelineCompiler::OutputFn output,
+                                             PipelineCompiler::DoneFn done) const {
+    PipelineCompiler::compileAsync(graph, opts, tools_, context, std::move(output), std::move(done));
 }

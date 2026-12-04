@@ -117,7 +117,7 @@ class UxTest : public QObject {
     Capture capture;
 
     StartupResult check() {
-        StartupCheck startup;
+        StartupCheck startup(services().helpers());
         QSignalSpy done(&startup, &StartupCheck::finished);
         startup.start();
         if (!waitFor([&] { return done.count() == 1; })) return StartupResult();
@@ -301,12 +301,14 @@ private slots:
         const auto prior = qgetenv("GPS_USER_DIR");
         const auto restore = qScopeGuard([&] { prior.isNull() ? qunsetenv("GPS_USER_DIR") : qputenv("GPS_USER_DIR", prior); });
         const QString longFolder = project.filePath(QString(180, 'p'));
-        qputenv("GPS_USER_DIR", longFolder.toUtf8());
-        QVERIFY(QDir().mkpath(PluginPaths::binaries()));
-        QFile marker(QDir(PluginPaths::binaries()).filePath("libgstfixture.so"));
+        useUserDir(longFolder);
+        const QString bins = PluginPaths::binaries(services().paths().plugins);
+        QVERIFY(QDir().mkpath(bins));
+        QFile marker(QDir(bins).filePath("libgstfixture.so"));
         QVERIFY(marker.open(QIODevice::WriteOnly));
         marker.close();
         QVERIFY(saved(saveAs(*c, QDir(longFolder).filePath("long-command.conf"))));
+        const auto restoreDir = qScopeGuard([] { useUserDir({}); });
         w.setFixedWidth(960);
         refreshed();
         QVERIFY(c->launchCommand().startsWith("GST_PLUGIN_PATH_1_0="));
@@ -506,14 +508,14 @@ private slots:
         env("1.20.3", "", "");
         QTemporaryDir empty;
         QByteArray old = qgetenv("GPS_BIN_DIR");
-        qputenv("GPS_BIN_DIR", empty.path().toUtf8());
+        const auto restoreBin = qScopeGuard([&] { useBinDir(QString::fromUtf8(old)); });
+        useBinDir(empty.path());
         QCOMPARE(check().state, StartupResult::NotInstalled);
-        qputenv("GPS_BIN_DIR", old);
     }
 
     // Asked again before the first answer came (Retry, a second window), only the last start answers.
     void aCheckAskedAgainAnswersOnlyForItsLastStart() {
-        StartupCheck startup;
+        StartupCheck startup(services().helpers());
         QSignalSpy done(&startup, &StartupCheck::finished);
         env("1.20.3", "1", "");
         startup.start();  // would say NotInstalled
@@ -599,7 +601,7 @@ private slots:
 
     void lightThemeChangesTheOpenWindowAndPersists() {
         const auto restore = qScopeGuard([] {
-            Settings::setLightTheme(false);
+            testSettings().setLightTheme(false);
             Theme::setMode(*qApp, Theme::Mode::Dark);
         });
         MainWindow w(servicesOf(*c), c.get());
@@ -615,7 +617,7 @@ private slots:
         action->trigger();
         QCOMPARE(Theme::mode(), Theme::Mode::Light);
         QVERIFY(action->isChecked());
-        QVERIFY(Settings::lightTheme());
+        QVERIFY(testSettings().lightTheme());
         QCOMPARE(qApp->palette().color(QPalette::Window), Theme::background());
         QVERIFY(Theme::background().lightness() > dark.lightness());
         QVERIFY(Theme::accent().green() > Theme::accent().red());
@@ -629,7 +631,7 @@ private slots:
         action->trigger();
         QCOMPARE(Theme::mode(), Theme::Mode::Dark);
         QVERIFY(!action->isChecked());
-        QVERIFY(!Settings::lightTheme());
+        QVERIFY(!testSettings().lightTheme());
         QCOMPARE(Theme::background(), dark);
     }
 
@@ -665,7 +667,7 @@ private slots:
     // ---- window rules
 
     void windowKeepsItsMinimumSizeAndRemembersItsLayout() {
-        QSettings().clear();
+        testSettings().clear();
         {
             MainWindow w(servicesOf(*c), c.get());
             QCOMPARE(w.minimumSize(), QSize(960, 600));
@@ -676,7 +678,7 @@ private slots:
         }
         MainWindow again(servicesOf(*c), c.get());
         QCOMPARE(again.size(), QSize(960, 700));  // the default is 1360 x 860
-        QVERIFY(!Settings::windowState().isEmpty());
+        QVERIFY(!testSettings().windowState().isEmpty());
         // The last folder is remembered too.
         QTemporaryDir dir;
         QString path = dir.filePath("p.conf");
@@ -685,7 +687,7 @@ private slots:
         f.write("");
         f.close();
         again.openFile(path);
-        QCOMPARE(Settings::lastDir(), dir.path());
+        QCOMPARE(testSettings().lastDir(), dir.path());
     }
 
     void keyboardShortcutsFollowTheRules() {

@@ -15,6 +15,7 @@
 #include "buildinfo.h"
 #include "mcpclientinstaller.h"
 #include "mcpservercore.h"
+#include "processenv.h"
 
 namespace {
 
@@ -171,15 +172,12 @@ int main(int argc, char* argv[]) {
         qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
-    if (!auditDir.isEmpty()) {
-        qputenv("GPS_MCP_AUDIT_DIR", auditDir.toUtf8());
-    }
-
     QGuiApplication app(argc, argv);
     app.setOrganizationName("GstPipeStudio");
     app.setApplicationName(BuildInfo::settingsName());
 
-    AppServices services;
+    Settings settings = gps::makeDiskSettings();
+    AppServices services(gps::readStudioConfig(GPS_ELEMENT_SDK_BUILD_DIR, auditDir), settings);
     McpServerCore core(services.agents(), services.mcpAudit(), headless);
 
     std::atomic<bool> eofReached{false};

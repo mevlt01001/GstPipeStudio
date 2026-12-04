@@ -1,10 +1,4 @@
 # Current architecture violations still to fix (scripts/check_architecture.py). Only ever shrinks.
-app state: studio (appservices.cpp)
-app state: studio/export (pipelinecompiler.cpp)
-app state: studio/helperclient (helperclient.cpp)
-app state: studio/plugins/toolchain (plugintoolchain.cpp)
-app state: studio/apppaths (apppaths.cpp)
-app state: studio/settings (settings.cpp)
 header job: gstpipestudio.h
 header job: studio/agents/registry/extension_registry.h
 header job: studio/agents/registry/imodule.h

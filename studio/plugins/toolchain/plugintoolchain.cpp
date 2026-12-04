@@ -12,7 +12,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
-#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <memory>
@@ -25,8 +24,10 @@ const QString installTools =
 
 class BuildJob : public QObject {
 public:
-    BuildJob(PluginBuildRequest request, QObject* parent, IPluginBuilder::Output output, IPluginBuilder::Done done)
-        : QObject(parent), request_(std::move(request)), output_(std::move(output)), done_(std::move(done)) {
+    BuildJob(PluginBuildRequest request, HelperPaths helpers, QObject* parent, IPluginBuilder::Output output,
+             IPluginBuilder::Done done)
+        : QObject(parent), request_(std::move(request)), helpers_(std::move(helpers)), output_(std::move(output)),
+          done_(std::move(done)) {
         process_.setProcessChannelMode(QProcess::MergedChannels);
         process_.setWorkingDirectory(request_.directory);
         auto environment = QProcessEnvironment::systemEnvironment();
@@ -51,10 +52,10 @@ public:
         });
     }
 
-    void start(const QString& sdk) {
-        const auto cmake = QStandardPaths::findExecutable("cmake");
-        const auto pkgConfig = QStandardPaths::findExecutable("pkg-config");
-        const auto compiler = QStandardPaths::findExecutable("c++");
+    void start(const QString& sdk, const CMakePluginBuilder::Options& options) {
+        const auto& cmake = options.cmake;
+        const auto& pkgConfig = options.pkgConfig;
+        const auto& compiler = options.cxx;
         if (cmake.isEmpty() || pkgConfig.isEmpty() || compiler.isEmpty()) {
             fail("Custom plugins need CMake, a C++ compiler and pkg-config.\n" + installTools);
             return;
@@ -67,7 +68,7 @@ public:
         QStringList configure{"-S", request_.directory, "-B", build, "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
                               "-DGpsElementSdk_DIR=" + QDir(sdk).filePath("cmake")};
         if (!QFileInfo::exists(QDir(build).filePath("CMakeCache.txt"))) {
-            const bool ninja = !QStandardPaths::findExecutable("ninja").isEmpty();
+            const bool ninja = !options.ninja.isEmpty();
             configure << "-G" << (ninja ? "Ninja" : "Unix Makefiles");
         }
         steps_ = {
@@ -106,7 +107,7 @@ private:
 
     void verify() {
         const QString module = QDir(request_.directory).filePath("build/libgst" + request_.id + ".so");
-        PluginModules::inspect(module, this, [this, module](const std::vector<gps::FactoryEntry>& entries, const QString& error) {
+        PluginModules::inspect(module, helpers_, this, [this, module](const std::vector<gps::FactoryEntry>& entries, const QString& error) {
             if (!error.isEmpty()) return fail(error);
             if (std::none_of(entries.begin(), entries.end(), [&](const auto& entry) { return entry.factory == toStd(request_.id); }))
                 return fail("The module did not register the expected factory " + request_.id + ".");
@@ -130,6 +131,7 @@ private:
     }
 
     PluginBuildRequest request_;
+    HelperPaths helpers_;
     IPluginBuilder::Output output_;
     IPluginBuilder::Done done_;
     QProcess process_;
@@ -167,11 +169,11 @@ QString CMakePluginBuilder::sdkDirectory() const {
 }
 
 void CMakePluginBuilder::build(const PluginBuildRequest& request, QObject* context, Output output, Done done) {
-    auto* job = new BuildJob(request, context, std::move(output), std::move(done));
-    QTimer::singleShot(0, job, [job, sdk = sdkDirectory()] { job->start(sdk); });
+    auto* job = new BuildJob(request, options_.helpers, context, std::move(output), std::move(done));
+    QTimer::singleShot(0, job, [job, sdk = sdkDirectory(), options = options_] { job->start(sdk, options); });
 }
 
-void PluginModules::inspect(const QString& module, QObject* context, ProbeDone done) {
+void PluginModules::inspect(const QString& module, const HelperPaths& helpers, QObject* context, ProbeDone done) {
     auto isolated = std::make_shared<QTemporaryDir>();
     if (!isolated->isValid()) {
         done({}, "Unable to prepare a temporary GStreamer registry.");
@@ -183,7 +185,7 @@ void PluginModules::inspect(const QString& module, QObject* context, ProbeDone d
     environment.insert("GST_PLUGIN_PATH", "");
     environment.insert("LD_BIND_NOW", "1");
     auto log = std::make_shared<QStringList>();
-    HelperClient::run(context, "gps-inspect", {"plugin-file", module}, 30000,
+    HelperClient::run(context, helpers, "gps-inspect", {"plugin-file", module}, 30000,
         [log](const QString& line) { *log << line; },
         [isolated, log, done = std::move(done)](const HelperResult& result) {
             gps::FactoryList list;

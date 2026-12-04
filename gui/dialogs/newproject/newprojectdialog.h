@@ -7,21 +7,23 @@
 
 class QLabel;
 class QLineEdit;
+class Settings;
 
 class NewProjectDialog : public QDialog {
     Q_OBJECT
 public:
     // open: the confs open in tabs (a new project not saved yet among them): their names are taken too.
-    explicit NewProjectDialog(QWidget* parent = nullptr, const QStringList& open = {});
+    NewProjectDialog(Settings& settings, QWidget* parent = nullptr, const QStringList& open = {});
 
     QString confPath() const;  // <location>/<name>/<name>.conf
 
     // Asks; "" when cancelled. Nothing is made yet: the first save writes the folder.
-    static QString ask(QWidget* parent, const QStringList& open = {});
+    static QString ask(Settings& settings, QWidget* parent, const QStringList& open = {});
 
 private:
     void check();
 
+    Settings& settings_;
     QLineEdit* name_;
     QLabel* where_;
     QLabel* error_;

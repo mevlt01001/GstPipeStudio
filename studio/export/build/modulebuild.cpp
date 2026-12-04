@@ -8,7 +8,6 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
-#include <QStandardPaths>
 
 namespace moduleexport {
 
@@ -43,13 +42,12 @@ bool copyFileOverwrite(const QString& src, const QString& dst, QString* error) {
     return true;
 }
 
-QString findRuntimeSdkDir() {
+QString findRuntimeSdkDir(const QString& sdkOverride) {
     auto valid = [](const QString& path) {
         return !path.isEmpty() && QFileInfo::exists(QDir(path).filePath("include/gps_runtime/abi.h")) &&
                QFileInfo::exists(QDir(path).filePath("include/gps_runtime/pipeline.hpp"));
     };
-    const QString env = qEnvironmentVariable("GPS_RUNTIME_SDK_DIR");
-    if (valid(env)) return QDir(env).absolutePath();
+    if (valid(sdkOverride)) return QDir(sdkOverride).absolutePath();
     const QString installed = QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../runtime_sdk");
     if (valid(installed)) return installed;
 #ifdef GPS_RUNTIME_SDK_DIR

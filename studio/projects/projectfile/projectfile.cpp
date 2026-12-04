@@ -10,13 +10,8 @@
 #include <QTemporaryDir>
 #include <algorithm>
 
-#include "apppaths.h"
 #include "contract.h"
 #include "files.h"
-
-namespace {
-QString registryFile() { return QDir(AppPaths::state()).filePath("projects"); }
-}
 
 QString ProjectFile::pathForConf(const QString& conf) {
     const QDir folder = QFileInfo(conf).absoluteDir();
@@ -30,8 +25,9 @@ QString ProjectFile::mainConf(const QString& folder) {
 
 QString ProjectFile::templatesFolder(const QString& conf) { return fromStd(gps::conf::templatesFolder(toStd(conf))); }
 
-void ProjectFile::opened(const QString& conf) {
-    if (const QString manifest = pathForConf(conf); QFile::exists(manifest)) ProjectRegistry::remember(manifest);
+void ProjectFile::opened(const QString& conf, const QString& registryFile) {
+    if (const QString manifest = pathForConf(conf); QFile::exists(manifest))
+        ProjectRegistry::remember(registryFile, manifest);
 }
 
 ProjectFile ProjectFile::load(const QString& path) {
@@ -106,20 +102,22 @@ bool ProjectFile::save(QString* error) const {
 
 namespace ProjectRegistry {
 
-bool remember(const QString& projectPath, QString* error) {
-    QStringList all = projects();
+bool remember(const QString& registryFile, const QString& projectPath, QString* error) {
+    if (registryFile.isEmpty()) return true;
+    QStringList all = projects(registryFile);
     const QString path = QFileInfo(projectPath).absoluteFilePath();
     if (all.contains(path)) return true;
     all << path;
     std::string failure;
-    if (gps::files::writeAtomic(toStd(registryFile()), toStd(all.join("\n") + "\n"), &failure)) return true;
+    if (gps::files::writeAtomic(toStd(registryFile), toStd(all.join("\n") + "\n"), &failure)) return true;
     if (error) *error = fromStd(failure);
     return false;
 }
 
-QStringList projects() {
+QStringList projects(const QString& registryFile) {
     QStringList out;
-    QFile file(registryFile());
+    if (registryFile.isEmpty()) return out;
+    QFile file(registryFile);
     if (!file.open(QIODevice::ReadOnly)) return out;
     for (const QString& line : QString::fromUtf8(file.readAll()).split('\n', Qt::SkipEmptyParts)) {
         if (QFile::exists(line) && !out.contains(line)) out << line;  // a moved or deleted project drops out
@@ -127,9 +125,9 @@ QStringList projects() {
     return out;
 }
 
-QStringList usingTemplate(const QString& templateName) {
+QStringList usingTemplate(const QString& registryFile, const QString& templateName) {
     QStringList out;
-    for (const QString& project : projects()) {
+    for (const QString& project : projects(registryFile)) {
         if (ProjectFile::load(project).templates().contains(templateName)) out << project;
     }
     return out;

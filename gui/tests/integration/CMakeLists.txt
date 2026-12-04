@@ -10,7 +10,8 @@ if(TARGET gps-update AND TARGET gps-inspect AND TARGET gps-run)
     target_compile_definitions(integration_test PRIVATE
         GPS_SHOT_DIR="${CMAKE_BINARY_DIR}/report/screenshots"
         GPS_REPORT_DIR="${CMAKE_BINARY_DIR}/report"
-        GPS_FIXTURE_SCRIPT="${GPS_FIXTURES}/make_fixtures.sh")
+        GPS_FIXTURE_SCRIPT="${GPS_FIXTURES}/make_fixtures.sh"
+        GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
     add_dependencies(integration_test gps-update gps-inspect gps-run)
     add_test(NAME gui.integration_test COMMAND integration_test)
     set_tests_properties(gui.integration_test PROPERTIES LABELS "integration;gui" TIMEOUT 600

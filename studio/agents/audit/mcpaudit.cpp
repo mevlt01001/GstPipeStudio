@@ -10,16 +10,7 @@
 #include <QJsonParseError>
 #include <QLockFile>
 
-#include "apppaths.h"
-
 namespace {
-
-QString resolveAuditDir(const QString& dirOverride) {
-    if (!dirOverride.isEmpty()) return dirOverride;
-    const QString env = qEnvironmentVariable("GPS_MCP_AUDIT_DIR");
-    if (!env.isEmpty()) return env;
-    return QDir(AppPaths::state()).filePath("mcp");
-}
 
 QString formatHumanLine(const McpAuditEntry& e) {
     QString line = QString("[%1] #%2 pid=%3 mode=%4 client=%5/%6 method=%7")
@@ -76,8 +67,8 @@ bool McpAuditEntry::fromJson(const QJsonObject& obj, McpAuditEntry* out) {
     return true;
 }
 
-McpAuditLogger::McpAuditLogger(QString dirOverride, QObject* parent)
-    : QObject(parent), dir_(resolveAuditDir(dirOverride)) {
+McpAuditLogger::McpAuditLogger(QString directory, QObject* parent)
+    : QObject(parent), dir_(std::move(directory)) {
     QDir().mkpath(dir_);
     QFile f(jsonlPath());
     if (f.exists()) {

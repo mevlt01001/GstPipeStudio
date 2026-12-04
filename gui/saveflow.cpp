@@ -7,6 +7,7 @@
 #include <QStatusBar>
 #include <QTimer>
 
+#include "appservices.h"
 #include "controller.h"
 #include "document.h"
 #include "documentregistry.h"
@@ -19,27 +20,27 @@
 #include "savetarget.h"
 #include "settings.h"
 
-SaveFlow::SaveFlow(Workspace& workspace, Notifier& notifier, QObject* parent)
-    : QObject(parent), workspace_(workspace), notifier_(notifier) {}
+SaveFlow::SaveFlow(AppServices& services, Workspace& workspace, Notifier& notifier, QObject* parent)
+    : QObject(parent), services_(services), workspace_(workspace), notifier_(notifier) {}
 
 bool SaveFlow::save(Document* d) {
     Controller* c = d->controller();
     if (!c->target().needsDestination()) return overwrite(d) && report(d, c->save());
     workspace_.documentTabs()->activate(d);  // the project asked for is this tab's
-    const QString conf = NewProjectDialog::ask(workspace_.dialogParent(), workspace_.documentTabs()->openFiles());
-    return !conf.isEmpty() && report(d, c->saveAs(std::make_unique<ProjectConfTarget>(conf)));
+    const QString conf = NewProjectDialog::ask(services_.settings(), workspace_.dialogParent(), workspace_.documentTabs()->openFiles());
+    return !conf.isEmpty() && report(d, c->saveAs(services_.projectTarget(conf)));
 }
 
 bool SaveFlow::saveAs(Document* d, const QString& path) {
     QString file = path;
-    if (file.isEmpty()) file = PipelineFileDialog::choose(workspace_.dialogParent(), true, d->path().isEmpty() ? Settings::lastDir() : d->path());
+    if (file.isEmpty()) file = PipelineFileDialog::choose(workspace_.dialogParent(), true, d->path().isEmpty() ? services_.settings().lastDir() : d->path());
     if (file.isEmpty()) return false;
     if (!file.endsWith(".conf")) file += ".conf";
     if (const Document* other = workspace_.documentTabs()->find(ProjectConfTarget::keyFor(file)); other && other != d) {
         Prompt::error(workspace_.dialogParent(), "Save as", QFileInfo(file).fileName() + " is open in another tab: save it there, or close that tab first.");
         return false;  // a file opens once
     }
-    return report(d, d->controller()->saveAs(std::make_unique<ProjectConfTarget>(file)));
+    return report(d, d->controller()->saveAs(services_.projectTarget(file)));
 }
 
 // A tab that cannot be saved now (it runs, or a file opens in it) is passed over and named, not a stop.

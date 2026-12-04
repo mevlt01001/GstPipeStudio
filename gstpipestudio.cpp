@@ -1,8 +1,12 @@
 #include "gstpipestudio.h"
 
 #include <QApplication>
+#include <utility>
 
 #include "notice.h"
+
+GstPipeStudio::GstPipeStudio(StudioConfig config, Settings& settings, bool testMode)
+    : services_(std::move(config), settings), window_(services_, documents_, settings, testMode) {}
 
 int GstPipeStudio::run(QApplication& application, const QString& pipelinePath) {
     window_.show();

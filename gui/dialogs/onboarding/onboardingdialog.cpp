@@ -16,7 +16,7 @@
 #include "settings.h"
 #include "theme.h"
 
-OnboardingDialog::OnboardingDialog(QWidget* parent) : QDialog(parent) {
+OnboardingDialog::OnboardingDialog(Settings& settings, QWidget* parent) : QDialog(parent), settings_(settings) {
     setObjectName("onboardingDialog");
     setWindowTitle("Welcome to GstPipeStudio");
     resize(700, 500);
@@ -84,7 +84,7 @@ OnboardingDialog::OnboardingDialog(QWidget* parent) : QDialog(parent) {
     auto* footer = new QHBoxLayout;
     dontShowCheck_ = new QCheckBox("Don't show on startup", this);
     dontShowCheck_->setObjectName("onboardingDontShowCheck");
-    dontShowCheck_->setChecked(Settings::onboardingCompleted());
+    dontShowCheck_->setChecked(settings_.onboardingCompleted());
 
     skipButton_ = new QPushButton("Skip", this);
     skipButton_->setObjectName("onboardingSkipButton");
@@ -175,13 +175,13 @@ void OnboardingDialog::updateNavigation() {
 }
 
 void OnboardingDialog::completeTour() {
-    Settings::setOnboardingCompleted(true);
+    settings_.setOnboardingCompleted(true);
     accept();
 }
 
 void OnboardingDialog::skipTour() {
     if (dontShowCheck_->isChecked()) {
-        Settings::setOnboardingCompleted(true);
+        settings_.setOnboardingCompleted(true);
     }
     reject();
 }

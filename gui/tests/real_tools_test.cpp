@@ -51,13 +51,14 @@ private slots:
         QByteArray dir = qgetenv("GPS_REAL_BIN_DIR");
         if (dir.isEmpty()) QSKIP("GPS_REAL_BIN_DIR is not set");
         qputenv("GPS_BIN_DIR", dir);
+        useBinDir(QString::fromUtf8(dir));
         qInfo() << "REAL TOOLS in" << dir;
         c = makeController();
     }
     void cleanupTestCase() { c.reset(); }
 
     void theRealVersionAnswerMeetsTheMinimum() {
-        StartupCheck check;
+        StartupCheck check(services().helpers());
         QSignalSpy done(&check, &StartupCheck::finished);
         check.start();
         QVERIFY(waitFor([&] { return done.count() == 1; }));
@@ -142,7 +143,7 @@ private slots:
         const auto prior = qgetenv("GPS_USER_DIR");
         qputenv("GPS_USER_DIR", plugins.path().toUtf8());
         const auto restore = qScopeGuard([&] { prior.isNull() ? qunsetenv("GPS_USER_DIR") : qputenv("GPS_USER_DIR", prior); });
-        AppServices local;
+        AppServices local(makeTestConfig(plugins.path()), testSettings());
         Controller opened(local);
         opened.setUpdateTimeoutMs(5000);
         auto& library = local.plugins();
@@ -299,7 +300,7 @@ private slots:
         const auto prior = qgetenv("GPS_USER_DIR");
         qputenv("GPS_USER_DIR", dir.filePath("build-user").toUtf8());
         const auto restore = qScopeGuard([&] { prior.isNull() ? qunsetenv("GPS_USER_DIR") : qputenv("GPS_USER_DIR", prior); });
-        AppServices local;
+        AppServices local(makeTestConfig(dir.filePath("build-user")), testSettings());
         auto& catalog = local.catalog();
         auto& library = local.plugins();
         catalog.load();
@@ -323,7 +324,7 @@ private slots:
 
         // A fresh installation has neither manifest nor published binary.
         qputenv("GPS_USER_DIR", dir.filePath("import-user").toUtf8());
-        AppServices imported;
+        AppServices imported(makeTestConfig(dir.filePath("import-user")), testSettings());
         imported.catalog().load();
         QTRY_VERIFY(imported.catalog().loaded());
         QVERIFY(!imported.catalog().entry(spec.id));
@@ -399,7 +400,7 @@ private slots:
     void addsLaunchPipelineIntoActiveProjectAndClipboardPaste() {
         QTemporaryDir dir;
         const QString projectPath = dir.filePath("proj/pipeline.conf");
-        c->newPlan(std::make_unique<ProjectConfTarget>(projectPath));
+        c->newPlan(servicesOf(*c).projectTarget(projectPath));
         MainWindow window(servicesOf(*c), c.get());
         window.show();
 

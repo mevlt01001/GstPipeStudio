@@ -25,10 +25,13 @@ struct HelperResult {
     template <class T> bool read(T* answer) const { return gps::fromJson(out.toStdString(), answer); }
 };
 
-// GPS_BIN_DIR when it is set, else the folder of this executable. Empty when the helper is nowhere.
-QString findHelper(const QString& name);
-// A system tool such as gst-inspect-1.0: looked up in PATH, or only in GPS_BIN_DIR when that is set (tests).
-QString findSystemTool(const QString& name);
+struct HelperPaths {
+    QString binDir;      // folder of gps-* helpers (override or applicationDirPath)
+    QString gstInspect;  // resolved gst-inspect-1.0 executable path
+    QString pluginsDir;  // managed custom plugin directory
+
+    QString helper(const QString& name) const;
+};
 
 class HelperClient : public QObject {
     Q_OBJECT
@@ -37,15 +40,17 @@ public:
 
     explicit HelperClient(QObject* parent = nullptr);
 
-    // One call of helper `name` (found with findHelper): its stderr lines go to log as "[name] line", the client deletes
+    // One call of helper `name` (resolved via helpers): its stderr lines go to log as "[name] line", the client deletes
     // itself after done ran. The returned client can be interrupted or cancelled until then. With line, stdout is read
     // line by line as it comes and each line goes there; the result holds the last one.
-    static HelperClient* run(QObject* parent, const QString& name, const QStringList& args, int killAfterMs,
-                             std::function<void(const QString&)> log, std::function<void(const HelperResult&)> done,
-                             std::function<void(const QString&)> line = {}, const QProcessEnvironment& overrides = {});
+    static HelperClient* run(QObject* parent, const HelperPaths& helpers, const QString& name, const QStringList& args,
+                             int killAfterMs, std::function<void(const QString&)> log,
+                             std::function<void(const HelperResult&)> done, std::function<void(const QString&)> line = {},
+                             const QProcessEnvironment& overrides = {});
 
     // killAfterMs <= 0: no watchdog. An empty program (helper not found) finishes with NotFound.
-    void start(const QString& program, const QStringList& args, int killAfterMs, const QProcessEnvironment& overrides = {});
+    void start(const QString& program, const QStringList& args, int killAfterMs,
+               const QProcessEnvironment& overrides = {}, const QString& pluginsDir = {});
     void interrupt(int killAfterMs = 0);  // SIGINT, the way a terminal's Ctrl+C stops gst-launch; SIGKILL later when > 0
     void cancel();     // SIGTERM, then SIGKILL after kKillAfterTermMs; finishes with Cancelled
 

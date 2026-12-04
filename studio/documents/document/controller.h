@@ -236,9 +236,9 @@ private:
     gps::Pipeline pipeline_{"pipeline", [this](const std::string& factory) { return catalog().traits()(factory); }};
     std::shared_ptr<SaveTarget> target_ = std::make_shared<UntitledTarget>(1);
     EditSession edits_{pipeline_};
-    ValidationSession validation_{pipeline_, context_.timing()};
+    ValidationSession validation_{pipeline_, context_.timing(), context_.helpers()};
     bool factoryReloadPending_ = false;
-    RunSession runs_;
+    RunSession runs_{context_.helpers()};
     CanvasLayout* layout_;
     TemplateInstances templates_;
     DocumentViews views_;

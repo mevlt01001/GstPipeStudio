@@ -11,7 +11,8 @@
 class EnvironmentService : public QObject {
     Q_OBJECT
 public:
-    explicit EnvironmentService(QObject* parent = nullptr);
+    explicit EnvironmentService(const HelperPaths& helpers, QString userName = {}, QObject* parent = nullptr);
+    void setHelpers(const HelperPaths& helpers) { check_.setHelpers(helpers); }
 
     void check();  // asynchronous; checked() follows
     const StartupResult& result() const { return check_.result(); }
@@ -25,4 +26,5 @@ signals:
 
 private:
     StartupCheck check_;
+    QString userName_;
 };

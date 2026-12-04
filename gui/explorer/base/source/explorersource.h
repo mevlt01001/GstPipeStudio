@@ -13,6 +13,7 @@
 
 class AppServices;
 class ComponentProvider;
+class Settings;
 class TemplateLibrary;
 
 // What a menu of the Explorer can do; FileOperations carries each one out.
@@ -61,7 +62,8 @@ protected:
 class ProjectSection : public ExplorerSource {
     Q_OBJECT
 public:
-    ProjectSection(const TemplateLibrary& library, QObject* parent);
+    ProjectSection(const TemplateLibrary& library, const Settings& settings, QString projectsRegistryFile,
+                   QObject* parent);
 
     QString id() const override { return "project"; }
     QString label(const EditorState& editor) const override;
@@ -84,6 +86,8 @@ protected:
 
 private:
     const TemplateLibrary& library_;
+    const Settings& settings_;
+    QString projectsRegistryFile_;
     mutable QString folder_;  // the project shown: the front tab's, kept while the front tab has none
 };
 

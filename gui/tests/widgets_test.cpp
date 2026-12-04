@@ -269,7 +269,7 @@ private slots:
         const auto prior = qgetenv("GPS_USER_DIR");
         qputenv("GPS_USER_DIR", directory.path().toUtf8());
         const auto restore = qScopeGuard([&] { prior.isNull() ? qunsetenv("GPS_USER_DIR") : qputenv("GPS_USER_DIR", prior); });
-        AppServices services(AppServices::timingFromEnvironment(), std::make_unique<PluginTestBuilder>());
+        AppServices services(makeTestConfig(directory.path()), testSettings(), std::make_unique<PluginTestBuilder>());
         services.catalog().load();
         QTRY_VERIFY(services.catalog().loaded());
         Controller opened(services);
@@ -563,7 +563,7 @@ private slots:
     void untitledTabsSaveAllAndCloseTogether() {
         QTemporaryDir root;
         useUserDir(root.filePath("user"));
-        Settings::setProjectsLocation(root.path());
+        testSettings().setProjectsLocation(root.path());
         auto w = std::make_unique<MainWindow>(servicesOf(*c), c.get());
         w->show();
         QCOMPARE(w->tabs()->tabText(0), QString("Untitled-1"));
@@ -601,10 +601,10 @@ private slots:
         // Closing the window asks nothing.
         QVERIFY(w->close());
         for (Document* d : w->documents()) QVERIFY(d->controller()->modified());
-        QCOMPARE(Settings::session().tabs.size(), 2);
-        Settings::setSession({});
-        Settings::setWindow({}, {});  // the next windows start at their own size
-        Settings::setProjectsLocation({});
+        QCOMPARE(testSettings().session().tabs.size(), 2);
+        testSettings().setSession({});
+        testSettings().setWindow({}, {});  // the next windows start at their own size
+        testSettings().setProjectsLocation({});
         useUserDir({});
     }
 
@@ -641,7 +641,7 @@ private slots:
         auto* rightAngles = w.findChild<QAction*>("actionLinkRightAngles");
         rightAngles->trigger();
         QCOMPARE(view.routing(), layout::Routing::RightAngles);
-        QCOMPARE(Settings::linkRouting(), layout::Routing::RightAngles);
+        QCOMPARE(testSettings().linkRouting(), layout::Routing::RightAngles);
         view.setConnectedMove(true);
         support::refreshed();
         QVERIFY(w.findChild<QAction*>("actionConnectedMove")->isChecked());
@@ -691,8 +691,8 @@ private slots:
         QVERIFY(waitFor([&] { return again.tabs()->tabText(0) == "a.conf" && again.tabs()->tabText(1) == "b.conf"; }, 30000));
         QCOMPARE(again.tabs()->currentIndex(), 0);
         for (Document* d : again.documents()) QVERIFY(settle(*d->controller()));
-        Settings::setSession({});
-        Settings::setWindow({}, {});  // the next windows start at their own size
+        testSettings().setSession({});
+        testSettings().setWindow({}, {});  // the next windows start at their own size
         useUserDir({});
     }
 
@@ -712,7 +712,7 @@ private slots:
         QCOMPARE(backup.title, QString("Untitled-1"));
         gps::Graph content;
         std::string error;
-        QVERIFY(gps::conf::load(BackupService::contentOf(backup.id).toStdString(), &content, &error));
+        QVERIFY(gps::conf::load(backups.contentOf(backup.id).toStdString(), &content, &error));
         QCOMPARE(content.elements.size(), size_t(1));
         // Undone back to where it was clean, it has nothing to back up; redone, it has again.
         QVERIFY(c->undo());
@@ -756,8 +756,8 @@ private slots:
         QVERIFY(waitFor([&] { return question(); }, 30000));
         question()->findChild<QPushButton*>("keepMine")->click();
         QCOMPARE(again.front()->controller()->plan().elements.size(), size_t(2));
-        Settings::setSession({});
-        Settings::setWindow({}, {});
+        testSettings().setSession({});
+        testSettings().setWindow({}, {});
         useUserDir({});
     }
 
@@ -802,13 +802,13 @@ private slots:
             QCOMPARE(again.tabs()->tabText(0), QString("a.conf"));  // the session's order
             QVERIFY(waitFor([&] { return servicesOf(*c).backups().list().size() == 2; }, 3000));  // the same two, written on
         }  // a crash: the window goes without saving its session
-        Settings::setSession({});
+        testSettings().setSession({});
         auto fresh = makeController();
         MainWindow afterCrash(servicesOf(*fresh), fresh.get());
         reopened(afterCrash);
         QCOMPARE(servicesOf(*c).backups().list().size(), 2);
-        Settings::setSession({});
-        Settings::setWindow({}, {});
+        testSettings().setSession({});
+        testSettings().setWindow({}, {});
         useUserDir({});
     }
 
@@ -841,7 +841,7 @@ private slots:
         useUserDir(root.filePath("user"));
         BackupService& mine = services().backups();
         {
-            BackupService other;
+            BackupService other(mine.directory());
             QVERIFY(other.write({"theirs", "untitled:3", "Untitled-3"}, "x"));
             Settings::Session session;
             session.tabs << "untitled:3";
@@ -1077,8 +1077,8 @@ private slots:
     // A new project: a name, and its folder under the projects location; Save of a never saved canvas asks the same.
     void aNewProjectGetsAFolderOfItsOwn() {
         QTemporaryDir root;
-        Settings::setProjectsLocation(root.path());
-        NewProjectDialog dialog;
+        testSettings().setProjectsLocation(root.path());
+        NewProjectDialog dialog(testSettings());
         auto* create = dialog.findChild<QPushButton*>("createProject");
         QVERIFY(!create->isEnabled());  // no name yet
         QTest::keyClicks(dialog.findChild<QLineEdit*>("projectName"), "front door");
@@ -1091,9 +1091,9 @@ private slots:
         dialog.findChild<QLineEdit*>("projectName")->clear();
         dialog.findChild<QLineEdit*>("projectName")->setText("front door");
         QVERIFY(!create->isEnabled());  // there is one already
-        Settings::setProjectsLocation({});
+        testSettings().setProjectsLocation({});
 
-        c->newPlan(std::make_unique<ProjectConfTarget>(root.filePath("back/back.conf")));
+        c->newPlan(servicesOf(*c).projectTarget(root.filePath("back/back.conf")));
         QCOMPARE(c->target().path(), root.filePath("back/back.conf"));
         QVERIFY(c->plan().empty());
     }
@@ -1103,7 +1103,7 @@ private slots:
     void theExplorerShowsTheOpenProjectsFolder() {
         QTemporaryDir root, library;
         useUserDir(library.path());
-        Settings::setProjectsLocation(root.path());
+        testSettings().setProjectsLocation(root.path());
         MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(QDir().mkpath(root.filePath("garden")));  // a project the offers know
@@ -1148,7 +1148,7 @@ private slots:
         QVERIFY(w.grab().save(shotDir() + "/explorer.png"));
 
         // With nothing open, the section offers the projects it knows.
-        ProjectSection fresh(servicesOf(*c).library(), nullptr);
+        ProjectSection fresh(servicesOf(*c).library(), testSettings(), servicesOf(*c).paths().projectsRegistry(), nullptr);
         QVERIFY(fresh.idle(EditorState{}));
         QStringList known;
         for (const ExplorerEntry& e : fresh.suggestions(EditorState{})) known << e.name;
@@ -1189,7 +1189,7 @@ private slots:
         QVERIFY(waitFor([&] { return w.explorer()->itemOf("project|" + root.filePath("yard/yard.conf")) != nullptr; }));
         QCOMPARE(w.explorer()->findChild<QLabel*>("explorerTitle")->text(), QString("YARD"));
         QVERIFY(!w.explorer()->itemOf("project|" + conf));
-        Settings::setProjectsLocation({});
+        testSettings().setProjectsLocation({});
         useUserDir({});
     }
 
@@ -1198,7 +1198,7 @@ private slots:
     void theExplorerFollowsTheEditor() {
         QTemporaryDir root, library;
         useUserDir(library.path());
-        Settings::setProjectsLocation(root.path());
+        testSettings().setProjectsLocation(root.path());
         MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
@@ -1236,7 +1236,7 @@ private slots:
         QVERIFY(row("project", yard)->font(0).strikeOut());
         QVERIFY(w.saveFlow()->save(w.front()));
         QVERIFY(waitFor([&] { return row("project", yard) && w.explorer()->entryOf(row("project", yard)).state == ExplorerEntry::State::Open; }));
-        Settings::setProjectsLocation({});
+        testSettings().setProjectsLocation({});
         useUserDir({});
     }
 
@@ -1314,7 +1314,7 @@ private slots:
     // tab from the Explorer; one no tab has offers only its path.
     void aConfNotOnDiskOpensItsTabFromTheExplorer() {
         QTemporaryDir root;
-        ProjectSection section(servicesOf(*c).library(), nullptr);
+        ProjectSection section(servicesOf(*c).library(), testSettings(), servicesOf(*c).paths().projectsRegistry(), nullptr);
         ExplorerEntry e;
         e.kind = ExplorerEntry::Kind::Conf;
         e.path = root.filePath("fresh/fresh.conf");
@@ -3086,9 +3086,9 @@ private slots:
     }
 
     void onboardingTourStepsThroughPagesAndMarksCompleted() {
-        Settings::setOnboardingCompleted(false);
-        const auto reset = qScopeGuard([] { Settings::setOnboardingCompleted(false); });
-        QVERIFY(!Settings::onboardingCompleted());
+        testSettings().setOnboardingCompleted(false);
+        const auto reset = qScopeGuard([] { testSettings().setOnboardingCompleted(false); });
+        QVERIFY(!testSettings().onboardingCompleted());
 
         MainWindow w(servicesOf(*c), c.get());
         w.show();
@@ -3130,7 +3130,7 @@ private slots:
 
         action->trigger();
         QTRY_VERIFY(completedDialog);
-        QVERIFY(Settings::onboardingCompleted());
+        QVERIFY(testSettings().onboardingCompleted());
     }
 
 private:

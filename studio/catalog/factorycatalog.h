@@ -15,14 +15,14 @@
 #include "elementcatalog.h"
 #include "catalog.h"
 #include "graph.h"
-
-class HelperClient;
-struct HelperResult;
+#include "helperclient.h"
 
 class FactoryCatalog : public ElementCatalog {
     Q_OBJECT
 public:
-    explicit FactoryCatalog(QObject* parent = nullptr) : ElementCatalog(parent) {}
+    explicit FactoryCatalog(const HelperPaths& helpers, QObject* parent = nullptr)
+        : ElementCatalog(parent), helpers_(helpers) {}
+    void setHelpers(const HelperPaths& helpers) { helpers_ = helpers; }
 
     void load() override;  // the factory list; ready() when it arrived
     void reloadList(std::function<void(bool)> done = {});
@@ -50,6 +50,7 @@ private:
 
     void requestInfo(const QString& factory, bool reload, std::function<void(bool)> done);
 
+    HelperPaths helpers_;
     std::vector<FactoryEntry> entries_;
     std::uint64_t registryRevision_ = 0;
     std::uint64_t listRequest_ = 0;

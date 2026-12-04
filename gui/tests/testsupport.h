@@ -2,7 +2,7 @@
 #pragma once
 
 #include <QDir>
-#include <QSettings>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <memory>
@@ -22,14 +22,38 @@ inline QString shotDir() {
     return dir;
 }
 
+inline Settings& testSettings() {
+    static Settings instance;
+    return instance;
+}
+
 // Window size and splitter state go to a temporary place, never to the user's real settings.
 inline void isolateSettings() {
-    static QTemporaryDir dir;
-    QCoreApplication::setOrganizationName("GstPipeStudioTests");
-    QCoreApplication::setApplicationName("gui-tests");
-    QSettings::setDefaultFormat(QSettings::IniFormat);
-    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
-    QSettings().clear();
+    testSettings().clear();
+}
+
+inline HelperPaths makeHelperPaths(const QString& binDir = qEnvironmentVariable("GPS_BIN_DIR"),
+                                   const QString& pluginsDir = {}) {
+    HelperPaths h;
+    h.binDir = binDir;
+    h.gstInspect = QStandardPaths::findExecutable("gst-inspect-1.0", binDir.isEmpty() ? QStringList{} : QStringList{binDir});
+    h.pluginsDir = pluginsDir;
+    return h;
+}
+
+inline StudioConfig makeTestConfig(const QString& userRoot = {}, const QString& binDir = qEnvironmentVariable("GPS_BIN_DIR")) {
+    static QTemporaryDir fallbackUser;
+    StudioConfig cfg;
+    const QString root = userRoot.isEmpty() ? fallbackUser.path() : userRoot;
+    cfg.paths = AppPaths::under(root);
+    cfg.helpers = makeHelperPaths(binDir, cfg.paths.plugins);
+    const QString cmake = QStandardPaths::findExecutable("cmake");
+    const QString pkgConfig = QStandardPaths::findExecutable("pkg-config");
+    const QString cxx = QStandardPaths::findExecutable("c++");
+    const QString ninja = QStandardPaths::findExecutable("ninja");
+    cfg.pluginToolchain = {cmake, pkgConfig, cxx, ninja, {}, GPS_ELEMENT_SDK_BUILD_DIR, cfg.helpers};
+    cfg.exportToolchain = {cmake, ninja, {}};
+    return cfg;
 }
 
 inline bool waitFor(const std::function<bool()>& condition, int ms = 10000) { return QTest::qWaitFor(condition, ms); }
@@ -38,7 +62,7 @@ inline bool waitFor(const std::function<bool()>& condition, int ms = 10000) { re
 // names when it is first asked for.
 inline AppServices& services() {
     static AppServices* shared = [] {
-        auto* made = new AppServices(qApp);
+        auto* made = new AppServices(makeTestConfig(), testSettings(), qApp);
         made->catalog().load();
         waitFor([made] { return made->catalog().loaded(); }, 30000);
         return made;
@@ -52,10 +76,14 @@ inline AppServices& servicesOf(const Controller& c) { return static_cast<AppServ
 // The application's folders (the template library among them) go below folder, or back to the real ones when it is
 // empty; the shared library reads its new folder at once.
 inline void useUserDir(const QString& folder) {
-    if (folder.isEmpty()) qunsetenv("GPS_USER_DIR");
-    else qputenv("GPS_USER_DIR", folder.toUtf8());
-    services().library().reload();
-    services().plugins().reload();
+    static QTemporaryDir defaultDir;
+    const QString root = folder.isEmpty() ? defaultDir.path() : folder;
+    services().setPaths(AppPaths::under(root));
+}
+
+inline void useBinDir(const QString& dir) {
+    const HelperPaths h = makeHelperPaths(dir);
+    services().setBinDir(h.binDir, h.gstInspect);
 }
 
 // A Controller over the shared services. The library is read again, so a test starts from what its folder holds.
@@ -78,7 +106,9 @@ inline bool settle(Controller& c) {
 }
 
 // Save as a project conf at path, as File > Save as does.
-inline SaveResult saveAs(Controller& c, const QString& path) { return c.saveAs(std::make_unique<ProjectConfTarget>(path)); }
+inline SaveResult saveAs(Controller& c, const QString& path) {
+    return c.saveAs(servicesOf(c).projectTarget(path));
+}
 // Whether a save wrote; why not goes to the test's output.
 inline bool saved(const SaveResult& r) {
     if (!r.ok) qWarning() << r.error;

@@ -14,6 +14,7 @@ public:
     explicit TemplateStore(QObject* parent = nullptr) : ComponentProvider(parent) {}
 
     virtual const gps::Graph* plan(const QString& name) const = 0;  // nullptr when there is no such template
+    virtual QString directory() const { return {}; }                // library folder on disk, if any
     virtual int revision(const QString& name) const = 0;            // the library's revision of it, 0 when there is none
     bool isNewer(const QString& name, int held) const { return revision(name) > held; }  // than a copy held at held
     virtual int nextRevision(const QString& name, int base) const = 0;  // the revision after both the library's and base

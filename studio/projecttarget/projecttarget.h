@@ -6,12 +6,15 @@
 
 #include "savetarget.h"
 
+class Settings;
+
 // A project's conf: the file in the reference form, a copy of every template it uses in its templates/ folder, the
 // project manifest, the projects registry, the version history and the recent files.
 class ProjectConfTarget final : public SaveTarget {
 public:
     static constexpr const char* kKind = "file";
-    explicit ProjectConfTarget(const QString& confPath);
+    explicit ProjectConfTarget(const QString& confPath, QString templatesLibraryDir = {},
+                               QString projectsRegistryFile = {}, Settings* settings = nullptr);
     static QString keyFor(const QString& confPath);
 
     QString title() const override;
@@ -24,4 +27,7 @@ public:
 
 private:
     QString path_;  // absolute
+    QString templatesLibraryDir_;
+    QString projectsRegistryFile_;
+    Settings* settings_ = nullptr;
 };

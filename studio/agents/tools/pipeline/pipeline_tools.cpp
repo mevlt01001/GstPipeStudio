@@ -350,7 +350,7 @@ QJsonObject ProbePipelineMetricsTool::execute(McpToolContext& ctx, const QJsonOb
     bool gotResult = false;
 
     HelperClient* client = HelperClient::run(
-        ctx.asyncContext, "gps-monitor", {confPath}, durationMs + 5000, [](const QString&) {},
+        ctx.asyncContext, ctx.services.helpers, "gps-monitor", {confPath}, durationMs + 5000, [](const QString&) {},
         [&](const HelperResult& res) {
             finalResult = res;
             gotResult = true;

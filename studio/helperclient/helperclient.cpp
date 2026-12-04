@@ -4,26 +4,19 @@
 
 #include <QCoreApplication>
 #include <QFileInfo>
-#include <QStandardPaths>
 #include <QTimer>
 #include <csignal>
 
-QString findHelper(const QString& name) {
-    // GPS_BIN_DIR, when set, is the only place to look: an override that silently falls back to another copy of
-    // the helpers (next to the executable in a full build) would hide a wrong path.
-    const QString override = qEnvironmentVariable("GPS_BIN_DIR");
-    const QString directory = override.isEmpty() ? QCoreApplication::applicationDirPath() : override;
+QString HelperPaths::helper(const QString& name) const {
+    const QString directory = binDir.isEmpty() ? QCoreApplication::applicationDirPath() : binDir;
     const QFileInfo file(directory + "/" + name);
     return file.isFile() && file.isExecutable() ? file.absoluteFilePath() : QString();
 }
 
-QString findSystemTool(const QString& name) {
-    return qEnvironmentVariableIsSet("GPS_BIN_DIR") ? findHelper(name) : QStandardPaths::findExecutable(name);
-}
-
-HelperClient* HelperClient::run(QObject* parent, const QString& name, const QStringList& args, int killAfterMs,
-                                std::function<void(const QString&)> log, std::function<void(const HelperResult&)> done,
-                                std::function<void(const QString&)> line, const QProcessEnvironment& overrides) {
+HelperClient* HelperClient::run(QObject* parent, const HelperPaths& helpers, const QString& name, const QStringList& args,
+                                int killAfterMs, std::function<void(const QString&)> log,
+                                std::function<void(const HelperResult&)> done, std::function<void(const QString&)> line,
+                                const QProcessEnvironment& overrides) {
     auto* client = new HelperClient(parent);
     connect(client, &HelperClient::stderrLine, parent, [log, name](const QString& text) { log("[" + name + "] " + text); });
     if (line) {
@@ -35,7 +28,7 @@ HelperClient* HelperClient::run(QObject* parent, const QString& name, const QStr
         client->deleteLater();
         done(r);
     });
-    client->start(findHelper(name), args, killAfterMs, overrides);
+    client->start(helpers.helper(name), args, killAfterMs, overrides, helpers.pluginsDir);
     return client;
 }
 
@@ -58,13 +51,14 @@ HelperClient::HelperClient(QObject* parent)
     });
 }
 
-void HelperClient::start(const QString& program, const QStringList& args, int killAfterMs, const QProcessEnvironment& overrides) {
+void HelperClient::start(const QString& program, const QStringList& args, int killAfterMs,
+                         const QProcessEnvironment& overrides, const QString& pluginsDir) {
     if (program.isEmpty()) {
         QTimer::singleShot(0, this, [this] { finish(HelperResult::NotFound, 0); });
         return;
     }
     auto environment = QProcessEnvironment::systemEnvironment();
-    const QString pluginPath = PluginPaths::searchPath(environment);
+    const QString pluginPath = PluginPaths::searchPath(pluginsDir, environment);
     if (!pluginPath.isEmpty()) environment.insert("GST_PLUGIN_PATH_1_0", pluginPath);
     environment.insert(overrides);
     process_->setProcessEnvironment(environment);

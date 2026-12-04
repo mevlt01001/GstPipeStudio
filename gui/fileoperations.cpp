@@ -147,7 +147,7 @@ bool FileOperations::renameFile(const ExplorerEntry& entry, const QString& name)
     QDir().rename(VersionHistory::folderFor(entry.path), VersionHistory::folderFor(to));
     if (entry.kind != Kind::Conf) return true;
     editManifest(entry.path, [&](ProjectFile& manifest) { return manifest.rename(entry.path, to); });
-    rebind(entry.key(), std::make_unique<ProjectConfTarget>(to));
+    rebind(entry.key(), services_.projectTarget(to));
     return true;
 }
 
@@ -219,13 +219,13 @@ void FileOperations::newPlugin() { plugins_->create(); }
 bool FileOperations::closePluginEditors() { return plugins_->closeEditors(); }
 
 void FileOperations::newProject() {
-    const QString conf = NewProjectDialog::ask(workspace_.dialogParent(), workspace_.documentTabs()->openFiles());
-    if (!conf.isEmpty()) workspace_.documentTabs()->target()->controller()->newPlan(std::make_unique<ProjectConfTarget>(conf));
+    const QString conf = NewProjectDialog::ask(services_.settings(), workspace_.dialogParent(), workspace_.documentTabs()->openFiles());
+    if (!conf.isEmpty()) workspace_.documentTabs()->target()->controller()->newPlan(services_.projectTarget(conf));
 }
 
 // A folder of the user's: a GstPipeStudio project, or any folder of pipelines; it opens with its pipeline.
 void FileOperations::openProject() {
-    const QString folder = QFileDialog::getExistingDirectory(workspace_.dialogParent(), "Open project folder", Settings::projectsLocation());
+    const QString folder = QFileDialog::getExistingDirectory(workspace_.dialogParent(), "Open project folder", services_.settings().projectsLocation());
     if (folder.isEmpty()) return;
     const QString conf = ProjectSection::pipelineOf(folder);
     if (conf.isEmpty()) return fail("Open project folder", QFileInfo(folder).fileName() + " has no pipeline (.conf) to open.");
@@ -254,7 +254,7 @@ void FileOperations::newPipeline(const ExplorerEntry& parentEntry) {
     const QString folder = parentEntry.location();
     if (folder.isEmpty()) return;
     if (const auto name = askName("New pipeline", "Pipeline name:", folder, ".conf"))
-        workspace_.documentTabs()->target()->controller()->newPlan(std::make_unique<ProjectConfTarget>(QDir(folder).filePath(*name)));
+        workspace_.documentTabs()->target()->controller()->newPlan(services_.projectTarget(QDir(folder).filePath(*name)));
 }
 
 void FileOperations::newFolder(const ExplorerEntry& parentEntry) {

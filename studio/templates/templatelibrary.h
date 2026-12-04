@@ -31,7 +31,10 @@ class TemplateLibrary : public TemplateStore {
     Q_OBJECT
 public:
     // Reads the folder now; its components are described with what the catalog knows of their factories.
-    explicit TemplateLibrary(ITemplateCatalog& catalog, QObject* parent = nullptr);
+    TemplateLibrary(ITemplateCatalog& catalog, QString directory, QString projectsRegistryFile,
+                    QObject* parent = nullptr);
+    void setPaths(const QString& directory, const QString& projectsRegistryFile);
+    QString directory() const override { return directory_; }
 
     static ComponentRef ref(const QString& name) { return {kKind, name}; }
     QString file(const QString& name) const;
@@ -75,6 +78,8 @@ private:
     void describe();  // asks the catalog for the factories its templates use that it has not described yet
 
     ITemplateCatalog& catalog_;
+    QString directory_;
+    QString projectsRegistryFile_;
     std::vector<gps::Graph> plans_;
 };
 

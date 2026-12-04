@@ -7,11 +7,12 @@ class QCheckBox;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
+class Settings;
 
 class OnboardingDialog final : public QDialog {
     Q_OBJECT
 public:
-    explicit OnboardingDialog(QWidget* parent = nullptr);
+    explicit OnboardingDialog(Settings& settings, QWidget* parent = nullptr);
 
 private:
     QWidget* buildStepPage(const QString& badge, const QString& title, const QString& summary,
@@ -20,6 +21,7 @@ private:
     void completeTour();
     void skipTour();
 
+    Settings& settings_;
     QStackedWidget* stack_ = nullptr;
     QLabel* stepDotsLabel_ = nullptr;
     QLabel* stepLabel_ = nullptr;

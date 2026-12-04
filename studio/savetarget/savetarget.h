@@ -23,7 +23,7 @@ public:
     virtual QString libraryTemplate() const { return QString(); }  // the library template it is, "" for anything else
     virtual QString runBlockedReason() const { return QString(); } // why it cannot run on its own, "" when it can
     virtual QString saveAsBlockedReason() const { return QString(); }  // why Save as (a conf elsewhere) is off, "" when on
-    virtual QStringList templateFolders() const;             // where its template references are read from
+    virtual QStringList templateFolders() const { return {}; }  // where its template references are read from
     virtual void opened() {}                                 // the document read it: its own side effects (a project is remembered)
     virtual SaveResult write(const gps::Graph& plan) = 0;    // the plan as the document holds it
 

@@ -78,15 +78,15 @@
 #include "versionhistory.h"
 #include "windowchrome.h"
 
-MainWindow::MainWindow(AppServices& services, DocumentSessions& sessions, QWidget* parent)
-    : MainWindow(services, &sessions, nullptr, parent) {}
+MainWindow::MainWindow(AppServices& services, DocumentSessions& sessions, Settings& settings, bool testMode, QWidget* parent)
+    : MainWindow(services, &sessions, nullptr, settings, testMode, parent) {}
 
 MainWindow::MainWindow(AppServices& services, Controller* controller, QWidget* parent)
-    : MainWindow(services, nullptr, controller, parent) {}
+    : MainWindow(services, nullptr, controller, services.settings(), true, parent) {}
 
-MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Controller* first, QWidget* parent)
-    : QMainWindow(parent), services_(services), ownedSessions_(sessions ? nullptr : std::make_unique<DocumentSessions>(services)),
-      saveFlow_(new SaveFlow(*this, *this, this)), registry_(new DocumentRegistry(this)), files_(new FileOperations(services_, *this, *this, this)),
+MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Controller* first, Settings& settings, bool testMode, QWidget* parent)
+    : QMainWindow(parent), services_(services), settings_(settings), ownedSessions_(sessions ? nullptr : std::make_unique<DocumentSessions>(services)),
+      saveFlow_(new SaveFlow(services_, *this, *this, this)), registry_(new DocumentRegistry(this)), files_(new FileOperations(services_, *this, *this, this)),
       tabs_(new DocumentTabs(services_, sessions ? *sessions : *ownedSessions_, this)), commands_(new CommandSet(this)),
       menus_(new ContextMenus(*commands_, this)) {
     setObjectName("mainWindow");
@@ -146,7 +146,7 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     // window shows nothing of it.
     mcpBridge_ = new McpBridgeServer(services_.agents(), services_.mcpAudit(),
                                      [this]() -> McpDocument* { return front() ? front()->controller() : nullptr; }, this);
-    if (!qEnvironmentVariableIsSet("GPS_TEST_MODE")) mcpBridge_->start();
+    if (!testMode) mcpBridge_->start();
     // The views left of the canvas, one at a time from the rail: the open project's files, and the custom plugins.
     explorer_ = new Explorer("Explorer", ExplorerSource::project(services_, this), *files_, this);
     panels_->add(explorer_, "Explorer", 0, Qt::LeftDockWidgetArea);
@@ -200,8 +200,8 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
         }
     }
 
-    restoreGeometry(Settings::windowGeometry());
-    restoreState(Settings::windowState());
+    restoreGeometry(services_.settings().windowGeometry());
+    restoreState(services_.settings().windowState());
     built_ = true;
     connect(&services_.view(), &ViewPreferences::changed, this, &MainWindow::scheduleRefresh);
     Theme::onChanged(this, [this] { refreshState(); });
@@ -210,8 +210,7 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
     connect(&services_.environment(), &EnvironmentService::checked, this, &MainWindow::onEnvironment);
     services_.environment().check();
     activate(front());
-    if (!Settings::onboardingCompleted() && QGuiApplication::platformName() != "offscreen" &&
-        !qEnvironmentVariableIsSet("GPS_TEST_MODE")) {
+    if (!services_.settings().onboardingCompleted() && QGuiApplication::platformName() != "offscreen" && !testMode) {
         QTimer::singleShot(0, this, &MainWindow::showWelcomeTour);
     }
 }
@@ -273,7 +272,7 @@ void MainWindow::buildCommands() {
         {C::New, "actionNew", "&New", {QKeySequence::New}, [this] { if (!front()->pristine()) newDocument(); }, environment},
         {C::NewProject, "actionNewProject", "New &project…", {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N)}, [this] { files_->newProject(); }},
         {C::Open, "actionOpen", "&Open…", {QKeySequence::Open}, [this] {
-             if (const QString path = PipelineFileDialog::choose(this, false, Settings::lastDir()); !path.isEmpty()) openFile(path);
+             if (const QString path = PipelineFileDialog::choose(this, false, settings_.lastDir()); !path.isEmpty()) openFile(path);
          }, environment},
         {C::Save, "actionSave", "&Save", {QKeySequence::Save}, [this] { saveFlow_->save(front()); }, edit},
         {C::SaveAs, "actionSaveAs", "Save &as…", {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)}, [this] { saveFlow_->saveAs(front()); }, [this] {
@@ -318,9 +317,9 @@ void MainWindow::buildCommands() {
         {C::Fit, "actionFit", "Zoom to &fit", {QKeySequence(Qt::CTRL | Qt::Key_0)}, [this] { view()->fitAll(); }},
         {C::Arrange, "actionArrange", "Arrange &pipeline", {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_L)}, [this] { controller()->niceAlign(); }, withPlan},
         // The view preferences are the process's: the menu sets them once, every tab follows.
-        {C::LightTheme, "actionLightTheme", "&Light theme", {}, [] {
+        {C::LightTheme, "actionLightTheme", "&Light theme", {}, [this] {
              const bool light = Theme::mode() != Theme::Mode::Light;
-             Settings::setLightTheme(light);
+             services_.settings().setLightTheme(light);
              Theme::setMode(*qApp, light ? Theme::Mode::Light : Theme::Mode::Dark);
          }},
         {C::AutoAlignment, "actionAutoAlignment", "&Auto alignment", {}, [this] {
@@ -409,7 +408,7 @@ void MainWindow::buildMenus() {
     recent->setObjectName("menuRecent");
     connect(recent, &QMenu::aboutToShow, this, [this, recent] {
         recent->clear();
-        const QStringList files = Settings::recentFiles();
+        const QStringList files = services_.settings().recentFiles();
         for (const QString& path : files) recent->addAction(QFileInfo(path).fileName(), this, [this, path] { openFile(path); })->setToolTip(path);
         if (files.isEmpty()) recent->addAction("No recent files")->setEnabled(false);
     });
@@ -556,8 +555,8 @@ bool MainWindow::closeDocument(Document* d) {
 void MainWindow::restoreSession() { tabs_->restoreSession(); }
 
 void MainWindow::openFile(const QString& path) {
-    Settings::addRecent(path);
-    tabs_->open(std::make_unique<ProjectConfTarget>(path));
+    services_.settings().addRecent(path);
+    tabs_->open(services_.projectTarget(path));
 }
 
 // From a list in the drawer or the Explorer: the drawer's list has done its part.
@@ -747,7 +746,7 @@ void MainWindow::importLaunch() {
 void MainWindow::exportSharedLibrary() {
     if (controller()->plan().empty() || controller()->busy()) return;
     const QString defaultName = ModuleName::sanitize(front()->title());
-    ExportDialog dialog(defaultName, Settings::lastDir(), this);
+    ExportDialog dialog(defaultName, services_.settings().lastDir(), this);
     if (dialog.exec() != QDialog::Accepted) return;
     const QString outDir = dialog.outputDir();
     const QString moduleName = dialog.moduleName();
@@ -762,7 +761,7 @@ void MainWindow::exportSharedLibrary() {
     notify({NoticeSeverity::Info, "Exporting shared library", "Building lib" + opts.moduleName + ".so…", false});
 
     QPointer<MainWindow> self(this);
-    PipelineCompiler::compileAsync(
+    services_.exporter().compileAsync(
         plan, opts, this,
         [self, name = opts.moduleName](const QString& line) {
             if (self) self->services_.diagnosticLog().info(LogChannel::PluginBuild, name, line);
@@ -797,7 +796,7 @@ void MainWindow::focusSearch() {
 }
 
 void MainWindow::showWelcomeTour() {
-    OnboardingDialog dialog(this);
+    OnboardingDialog dialog(services_.settings(), this);
     dialog.exec();
 }
 
@@ -816,6 +815,6 @@ void MainWindow::closeEvent(QCloseEvent* event) {
         d->backup()->flush();
     }
     tabs_->saveSession();
-    Settings::setWindow(saveGeometry(), saveState());
+    services_.settings().setWindow(saveGeometry(), saveState());
     event->accept();
 }

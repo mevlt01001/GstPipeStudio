@@ -7,10 +7,12 @@
 
 #include "layoutgraph.h"
 
+class Settings;
+
 class ViewPreferences : public QObject {
     Q_OBJECT
 public:
-    explicit ViewPreferences(QObject* parent = nullptr);
+    explicit ViewPreferences(Settings& settings, QObject* parent = nullptr);
 
     layout::Routing routing() const { return routing_; }  // the next nice alignment routes links this way
     void setRouting(layout::Routing routing);
@@ -23,6 +25,7 @@ signals:
     void changed();
 
 private:
+    Settings& settings_;
     layout::Routing routing_;
     bool autoAlign_;
     bool connectedMove_ = false;

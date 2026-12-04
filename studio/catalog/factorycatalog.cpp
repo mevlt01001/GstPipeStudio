@@ -18,7 +18,8 @@ Callback whileAlive(QObject* context, Callback done) {
 }  // namespace
 
 HelperClient* FactoryCatalog::ask(const QStringList& args, std::function<void(const HelperResult&)> done) {
-    return HelperClient::run(this, "gps-inspect", args, 30000, [this](const QString& line) { emit logLine(line); }, std::move(done));
+    return HelperClient::run(this, helpers_, "gps-inspect", args, 30000, [this](const QString& line) { emit logLine(line); },
+                             std::move(done));
 }
 
 void FactoryCatalog::load() { reloadList(); }

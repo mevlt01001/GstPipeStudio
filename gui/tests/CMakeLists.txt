@@ -10,7 +10,8 @@ function(gps_gui_test name)
     # capslabel is a part of linkitem: the tests that check it link it directly.
     target_link_libraries(${name} PRIVATE gps_gui gps_gui_document_canvas_link_capslabel Qt6::Test)
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_compile_definitions(${name} PRIVATE GPS_SHOT_DIR="${GPS_SHOT_DIR}")
+    target_compile_definitions(${name} PRIVATE GPS_SHOT_DIR="${GPS_SHOT_DIR}"
+        GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
     add_test(NAME gui.${name} COMMAND ${name})
     set_tests_properties(gui.${name} PROPERTIES LABELS gui TIMEOUT 300
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_FAKE_DIR};QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu")
@@ -42,7 +43,8 @@ if(TARGET gps-monitor)
     add_executable(demo_capture demo_capture.cpp)
     target_link_libraries(demo_capture PRIVATE gps_gui Qt6::Test)
     target_include_directories(demo_capture PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_compile_definitions(demo_capture PRIVATE GPS_SHOT_DIR="${GPS_SHOT_DIR}")
+    target_compile_definitions(demo_capture PRIVATE GPS_SHOT_DIR="${GPS_SHOT_DIR}"
+        GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
     add_dependencies(demo_capture gps-inspect gps-update gps-monitor)
 endif()
 

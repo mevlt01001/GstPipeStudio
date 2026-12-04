@@ -9,27 +9,26 @@
 #include <QUuid>
 #include <algorithm>
 
-#include "apppaths.h"
 #include "files.h"
 
-namespace {
-QString fileOf(const QString& id, const char* suffix) { return QDir(AppPaths::backups()).filePath(id + suffix); }
+BackupService::BackupService(QString directory) : directory_(std::move(directory)), instance_(newId()) {}
 
-QJsonObject aboutOf(const QString& id) {
+BackupService::~BackupService() = default;
+
+QString BackupService::fileOf(const QString& id, const char* suffix) const {
+    return directory_.isEmpty() ? QString() : QDir(directory_).filePath(id + suffix);
+}
+
+QJsonObject BackupService::aboutOf(const QString& id) const {
     QFile about(fileOf(id, ".json"));
     return about.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(about.readAll()).object() : QJsonObject();
 }
 
-bool writeAbout(const QString& id, const QJsonObject& about) {
+bool BackupService::writeAbout(const QString& id, const QJsonObject& about) const {
     return gps::files::writeAtomic(fileOf(id, ".json").toStdString(), QJsonDocument(about).toJson().toStdString());
 }
-}  // namespace
 
-BackupService::BackupService() : instance_(newId()) {}
-
-BackupService::~BackupService() = default;
-
-QString BackupService::contentOf(const QString& id) { return id.isEmpty() ? QString() : fileOf(id, ".conf"); }
+QString BackupService::contentOf(const QString& id) const { return id.isEmpty() ? QString() : fileOf(id, ".conf"); }
 
 bool BackupService::write(const Backup& backup, const QByteArray& content) const {
     own();
@@ -55,7 +54,8 @@ std::optional<Backup> BackupService::find(const QString& id) const {
 QList<Backup> BackupService::list() const {
     QList<Backup> all;
     // In the order their content was written: counting the starts rewrites only what a backup is of.
-    const QFileInfoList files = QDir(AppPaths::backups()).entryInfoList({"*.conf"}, QDir::Files, QDir::Time | QDir::Reversed);
+    const QFileInfoList files =
+        directory_.isEmpty() ? QFileInfoList{} : QDir(directory_).entryInfoList({"*.conf"}, QDir::Files, QDir::Time | QDir::Reversed);
     for (const QFileInfo& file : files) {
         if (const std::optional<Backup> b = find(file.completeBaseName())) all << *b;
     }
@@ -83,8 +83,8 @@ bool BackupService::foreign(const Backup& b) const {
 }
 
 void BackupService::own() const {
-    const QString folder = AppPaths::backups();
-    if (lock_ && lockedIn_ == folder) return;
+    const QString folder = directory_;
+    if (folder.isEmpty() || (lock_ && lockedIn_ == folder)) return;
     QDir().mkpath(folder);
     lock_ = std::make_unique<QLockFile>(fileOf(instance_, ".lock"));
     lock_->tryLock(0);

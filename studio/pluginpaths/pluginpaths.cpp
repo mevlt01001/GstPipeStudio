@@ -1,13 +1,15 @@
 #include "pluginpaths.h"
 
-#include "apppaths.h"
 #include <QDir>
 
-QString PluginPaths::root() { return AppPaths::plugins(); }
-QString PluginPaths::binaries() { return QDir(root()).filePath(".bin"); }
+QString PluginPaths::binaries(const QString& pluginsDir) {
+    return pluginsDir.isEmpty() ? QString() : QDir(pluginsDir).filePath(".bin");
+}
 
-QString PluginPaths::searchPath(const QProcessEnvironment& environment) {
-    const QDir directory(binaries());
+QString PluginPaths::searchPath(const QString& pluginsDir, const QProcessEnvironment& environment) {
+    const QString binDir = binaries(pluginsDir);
+    if (binDir.isEmpty()) return {};
+    const QDir directory(binDir);
     if (directory.entryList({"libgst*.so"}, QDir::Files).isEmpty()) return {};
     QStringList paths{directory.absolutePath()};
     // GStreamer uses the unversioned variable only when the versioned one is unset.

@@ -27,7 +27,10 @@ class PluginLibrary : public PluginStore {
     Q_OBJECT
 public:
     // Call changed() when the registry has loaded: the plugins' availability shows then.
-    PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, QObject* parent = nullptr);
+    PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, const HelperPaths& helpers, QString directory,
+                  QObject* parent = nullptr);
+    void setDirectory(const QString& directory);
+    void setHelpers(const HelperPaths& helpers) { helpers_ = helpers; }
 
     QString kind() const override { return "plugin"; }
     QString title() const override { return "Plugins"; }
@@ -86,7 +89,9 @@ private:
                        const IPluginBuilder::Done& done);
     IPluginRegistry& registry_;
     IPluginBuilder& builder_;
+    HelperPaths helpers_;
     QString root_;
+    QString lastLoadedRoot_;
     QMap<QString, Entry> entries_;
     QSet<QString> building_;
 };

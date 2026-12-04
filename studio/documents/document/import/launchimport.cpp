@@ -5,10 +5,11 @@
 #include "helperclient.h"
 #include "wire.h"
 
-bool LaunchImport::start(QObject* context, const QString& description, const QString& path,
+bool LaunchImport::start(QObject* context, const HelperPaths& helpers, const QString& description, const QString& path,
                          std::function<void(const QString&)> log, std::function<void(const LaunchImport&)> done) {
-    if (findHelper("gps-import").isEmpty()) return false;
-    HelperClient::run(context, "gps-import", {"--output", path, "--probe-ms", "1000", description.trimmed()}, 13000, std::move(log),
+    if (helpers.helper("gps-import").isEmpty()) return false;
+    HelperClient::run(context, helpers, "gps-import", {"--output", path, "--probe-ms", "1000", description.trimmed()},
+                      13000, std::move(log),
                       [path, done = std::move(done)](const HelperResult& result) {
         LaunchImport out;
         gps::ImportReply reply;

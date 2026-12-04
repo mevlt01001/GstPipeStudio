@@ -165,7 +165,7 @@ QString Controller::launchCommand() const {
     if (target_->projectConf().isEmpty()) return QString();
     QFileInfo file(target_->projectConf());
     QString text = "GPS_PIPELINE_PATH=" + shellQuote(file.absolutePath()) + " gst-launch-1.0 " + shellQuote(file.completeBaseName());
-    const QString pluginPath = PluginPaths::searchPath(QProcessEnvironment::systemEnvironment());
+    const QString pluginPath = PluginPaths::searchPath(context_.helpers().pluginsDir, QProcessEnvironment::systemEnvironment());
     if (!pluginPath.isEmpty()) text.prepend("GST_PLUGIN_PATH_1_0=" + shellQuote(pluginPath) + " ");
     for (const gps::ExposedParam& p : plan().exposed) text += " " + fromStd(p.name) + "=VALUE";
     return text;
@@ -669,6 +669,7 @@ void Controller::load(const QString& source, std::shared_ptr<SaveTarget> target,
     std::string error;
     std::vector<std::string> libraries;
     for (const QString& folder : (target ? target : target_)->templateFolders()) libraries.push_back(toStd(folder));
+    if (const QString libDir = context_.library().directory(); !libDir.isEmpty()) libraries.push_back(toStd(libDir));
     if (!gps::conf::load(toStd(source), loaded.get(), &error, libraries)) {
         report(NoticeSeverity::Error, "Unable to open file", fromStd(error), true);
         return;
@@ -710,7 +711,7 @@ void Controller::load(const QString& source, std::shared_ptr<SaveTarget> target,
 
 bool Controller::runImportLaunch(const QString& description, std::function<void(const QString& path)> onReady) {
     if (busy() || description.trimmed().isEmpty()) return false;
-    const bool started = LaunchImport::start(this, description, tmp_.filePath("import.conf"), logger(),
+    const bool started = LaunchImport::start(this, context_.helpers(), description, tmp_.filePath("import.conf"), logger(),
                                              [this, onReady = std::move(onReady)](const LaunchImport& imported) {
         opening_ = false;
         if (!imported.ok) {
@@ -746,6 +747,7 @@ bool Controller::addLaunch(const QString& description, double targetX, double ta
         std::string error;
         std::vector<std::string> libraries;
         for (const QString& folder : target_->templateFolders()) libraries.push_back(toStd(folder));
+        if (const QString libDir = context_.library().directory(); !libDir.isEmpty()) libraries.push_back(toStd(libDir));
         if (!gps::conf::load(toStd(path), imported.get(), &error, libraries)) {
             report(NoticeSeverity::Error, "Unable to import pipeline", fromStd(error), true);
             emit changed();

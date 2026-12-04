@@ -6,6 +6,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QJsonObject>
 #include <QLockFile>
 #include <QList>
 #include <QString>
@@ -21,15 +22,18 @@
 // running one writes alone (it does not reopen, count or drop them). One whose application is gone is anyone's.
 class BackupService : public BackupStore {
 public:
-    BackupService();
+    explicit BackupService(QString directory = {});
     ~BackupService();
+
+    const QString& directory() const { return directory_; }
+    void setDirectory(const QString& directory) { directory_ = directory; }
 
     // A backup the session does not name is counted at every start that offers it, and its tab writing it again starts
     // the count anew: one that no tab took up in this many starts cannot be loaded, and it goes. One the session names
     // is never counted: its tab comes back even when it could not load it (GStreamer not ready, say).
     static constexpr int kStartsKept = 3;
 
-    static QString contentOf(const QString& id);  // the .conf of the backup, "" for no id
+    QString contentOf(const QString& id) const;  // the .conf of the backup, "" for no id
 
     bool write(const Backup& backup, const QByteArray& content) const override;  // the content first, then what it is
     void remove(const QString& id) const override;
@@ -48,7 +52,11 @@ private:
     bool foreign(const Backup& backup) const;  // another running application writes it
     void own() const;  // this application's lock in the backups folder now in use
 
+    QString directory_;
     QString instance_;                        // this application's name in its backups and its lock
     mutable std::unique_ptr<QLockFile> lock_;
     mutable QString lockedIn_;                // the folder lock_ is in (tests move the folders)
+    QString fileOf(const QString& id, const char* suffix) const;
+    QJsonObject aboutOf(const QString& id) const;
+    bool writeAbout(const QString& id, const QJsonObject& about) const;
 };

@@ -21,7 +21,8 @@ namespace {
 QString safe(const QString& name) { return QString::fromStdString(gps::files::safeName(name.trimmed().toStdString())); }
 }  // namespace
 
-NewProjectDialog::NewProjectDialog(QWidget* parent, const QStringList& open) : QDialog(parent), location_(Settings::projectsLocation()), open_(open) {
+NewProjectDialog::NewProjectDialog(Settings& settings, QWidget* parent, const QStringList& open)
+    : QDialog(parent), settings_(settings), location_(settings.projectsLocation()), open_(open) {
     setObjectName("newProjectDialog");
     setWindowTitle("New project");
     auto* root = new QVBoxLayout(this);
@@ -55,7 +56,7 @@ NewProjectDialog::NewProjectDialog(QWidget* parent, const QStringList& open) : Q
         const QString dir = QFileDialog::getExistingDirectory(this, "Where new projects go", location_);
         if (dir.isEmpty()) return;
         location_ = dir;
-        Settings::setProjectsLocation(dir);
+        settings_.setProjectsLocation(dir);
         check();
     });
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
@@ -78,7 +79,7 @@ void NewProjectDialog::check() {
     findChild<QPushButton*>("createProject")->setEnabled(!name.isEmpty() && !taken);
 }
 
-QString NewProjectDialog::ask(QWidget* parent, const QStringList& open) {
-    NewProjectDialog dialog(parent, open);
+QString NewProjectDialog::ask(Settings& settings, QWidget* parent, const QStringList& open) {
+    NewProjectDialog dialog(settings, parent, open);
     return dialog.exec() == QDialog::Accepted ? dialog.confPath() : QString();
 }

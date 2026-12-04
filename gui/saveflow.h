@@ -8,6 +8,7 @@
 #include <QObject>
 #include <memory>
 
+class AppServices;
 class Document;
 class Notifier;
 class Workspace;
@@ -17,7 +18,7 @@ struct SaveResult;
 class SaveFlow : public QObject {
     Q_OBJECT
 public:
-    SaveFlow(Workspace& workspace, Notifier& notifier, QObject* parent = nullptr);
+    SaveFlow(AppServices& services, Workspace& workspace, Notifier& notifier, QObject* parent = nullptr);
 
     bool save(Document* document);
     bool saveAs(Document* document, const QString& path = QString());  // "" asks for the file
@@ -35,6 +36,7 @@ private:
     bool overwrite(Document* document) const;  // its file changed on disk: true when the user overwrites it
     bool report(Document* document, const SaveResult& result) const;  // false, said in the status bar and the Log
 
+    AppServices& services_;
     Workspace& workspace_;
     Notifier& notifier_;
 };

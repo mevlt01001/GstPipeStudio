@@ -11,6 +11,7 @@
 
 #include "buildinfo.h"
 #include "gstpipestudio.h"
+#include "processenv.h"
 #include "theme.h"
 #include "settings.h"
 
@@ -82,10 +83,12 @@ int main(int argc, char** argv) {
     parser.addVersionOption();
     parser.addPositionalArgument("pipeline", "Pipeline .conf file", "[pipeline]");
     parser.process(app);
-    Theme::apply(app, Settings::lightTheme() ? Theme::Mode::Light : Theme::Mode::Dark);
+    Settings settings = gps::makeDiskSettings();
+    Theme::apply(app, settings.lightTheme() ? Theme::Mode::Light : Theme::Mode::Dark);
 
     try {
-        GstPipeStudio studio;
+        GstPipeStudio studio(gps::readStudioConfig(GPS_ELEMENT_SDK_BUILD_DIR), settings,
+                             qEnvironmentVariableIsSet("GPS_TEST_MODE"));
         gErrorSink = [&studio](const QString& title, const QString& detail) { studio.reportError(title, detail); };
         const int code = studio.run(app, parser.positionalArguments().value(0));
         gErrorSink = {};

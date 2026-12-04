@@ -80,14 +80,15 @@ private slots:
         qputenv("GPS_BIN_DIR", qgetenv("GPS_REAL_BIN_DIR"));
         qputenv("GPS_USER_DIR", dir.path().toUtf8());
         qputenv("GST_REGISTRY", dir.filePath("registry.bin").toUtf8());
-        AppServices local;
+        AppServices local(makeTestConfig(dir.path(), qEnvironmentVariable("GPS_REAL_BIN_DIR")), testSettings());
         Controller opened(local);
         auto& catalog = local.catalog();
         catalog.load();
         QTRY_VERIFY_WITH_TIMEOUT(catalog.loaded(), 30000);
         QVERIFY(!catalog.entry("simplethreshold"));
-        QVERIFY(QDir().mkpath(PluginPaths::binaries()));
-        QVERIFY(QFile::copy(module, QDir(PluginPaths::binaries()).filePath("libgstsimplethreshold.so")));
+        const QString bins = PluginPaths::binaries(local.paths().plugins);
+        QVERIFY(QDir().mkpath(bins));
+        QVERIFY(QFile::copy(module, QDir(bins).filePath("libgstsimplethreshold.so")));
 
         QSignalSpy reloaded(&catalog, &FactoryCatalog::factoryReloaded);
         catalog.reloadFactory("simplethreshold");
@@ -588,10 +589,14 @@ private slots:
         need(*c, "videotestsrc");  // cached before the helpers disappear
         struct Restore {
             QByteArray old = qgetenv("GPS_BIN_DIR");
-            ~Restore() { qputenv("GPS_BIN_DIR", old); }
+            ~Restore() {
+                qputenv("GPS_BIN_DIR", old);
+                useBinDir(QString::fromUtf8(old));
+            }
         } restore;
         qputenv("GPS_BIN_DIR", "/nonexistent-dir");
-        FactoryCatalog lonely;
+        useBinDir("/nonexistent-dir");
+        FactoryCatalog lonely(makeHelperPaths("/nonexistent-dir"));
         QSignalSpy notices(&lonely, &FactoryCatalog::notice);
         lonely.load();
         QVERIFY(waitFor([&] { return notices.count() > 0; }));
@@ -605,7 +610,7 @@ private slots:
 
     // The catalog serves every tab: a tab closed while its question is on its way is not called back.
     void aClosedTabIsNotCalledBack() {
-        FactoryCatalog catalog;  // its own, so nothing is cached yet
+        FactoryCatalog catalog(services().helpers());  // its own, so nothing is cached yet
         auto* closed = new QObject;
         bool late = false, answered = false;
         catalog.fetchInfo("videotestsrc", closed, [&](const ElementInfo*) { late = true; });
@@ -754,7 +759,7 @@ private slots:
         const QString project = ProjectFile::pathForConf(conf);
         QVERIFY(QFile::exists(project));
         QCOMPARE(ProjectFile::load(project).confs(), QStringList{"demo.conf"});
-        QVERIFY(ProjectRegistry::projects().contains(QFileInfo(project).absoluteFilePath()));
+        QVERIFY(ProjectRegistry::projects(services().paths().projectsRegistry()).contains(QFileInfo(project).absoluteFilePath()));
 
         // An earlier version comes back as an unsaved change to the same file.
         c->restoreVersion(VersionHistory::versions(conf).front().path);
@@ -901,15 +906,15 @@ private slots:
         QVERIFY(saved(saveAs(*c, dir.filePath("uses.conf"))));
         const QString project = ProjectFile::pathForConf(dir.filePath("uses.conf"));
         QCOMPARE(ProjectFile::load(project).templates().value("Tail"), 1);
-        QCOMPARE(ProjectRegistry::usingTemplate("Tail"), QStringList{QFileInfo(project).absoluteFilePath()});
-        QVERIFY(ProjectRegistry::usingTemplate("Other").isEmpty());
+        QCOMPARE(ProjectRegistry::usingTemplate(services().paths().projectsRegistry(), "Tail"), QStringList{QFileInfo(project).absoluteFilePath()});
+        QVERIFY(ProjectRegistry::usingTemplate(services().paths().projectsRegistry(), "Other").isEmpty());
         // The conf imports the template like a module; the folder keeps the content it uses.
         QFile conf(dir.filePath("uses.conf"));
         QVERIFY(conf.open(QIODevice::ReadOnly));
         const QString saved = QString::fromUtf8(conf.readAll());
         QVERIFY(saved.contains("template=Tail") && !saved.contains("factory=fakesink"));
         QVERIFY(QFile::exists(dir.filePath("templates/Tail.conf")));
-        c->open(std::make_unique<ProjectConfTarget>(dir.filePath("uses.conf")));
+        c->open(servicesOf(*c).projectTarget(dir.filePath("uses.conf")));
         QVERIFY(settle(*c));
         QCOMPARE(c->plan().instances.size(), size_t(1));
         QCOMPARE(c->outline().membersOf(fromStd(c->plan().instances.front().id)).size(), 2);
@@ -1017,7 +1022,7 @@ private slots:
         QTemporaryDir state;
         useUserDir(state.path());
         TemplateLibrary& library = servicesOf(*c).library();
-        const QDir folder(AppPaths::templates());
+        const QDir folder(services().paths().templates);
         gps::Graph one;
         one.addElement("videotestsrc");
         QString clean, error;
@@ -1138,7 +1143,7 @@ private slots:
 
         // A file saved before the change: opening it offers the newer version.
         QSignalSpy outdated(c.get(), &Controller::templatesOutdated);
-        c->open(std::make_unique<ProjectConfTarget>(dir.filePath("old.conf")));
+        c->open(servicesOf(*c).projectTarget(dir.filePath("old.conf")));
         QVERIFY(outdated.wait(10000));
         QCOMPARE(outdated[0][0].toStringList().size(), 2);
         QVERIFY(settle(*c));

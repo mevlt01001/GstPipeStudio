@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "catalog.h"
+#include "helperclient.h"
 #include "pluginstore.h"
 
 class QObject;
@@ -33,11 +34,14 @@ public:
 class CMakePluginBuilder final : public IPluginBuilder {
 public:
     struct Options {
+        QString cmake, pkgConfig, cxx, ninja;
         QString sdkOverride, sdkBuildDirectory;
+        HelperPaths helpers;
     };
 
     explicit CMakePluginBuilder(Options options);
     void build(const PluginBuildRequest& request, QObject* context, Output output, Done done) override;
+    void setHelpers(const HelperPaths& helpers) { options_.helpers = helpers; }
 
 private:
     QString sdkDirectory() const;
@@ -47,7 +51,7 @@ private:
 namespace PluginModules {
 
 using ProbeDone = std::function<void(std::vector<gps::FactoryEntry>, const QString&)>;
-void inspect(const QString& module, QObject* context, ProbeDone done);
+void inspect(const QString& module, const HelperPaths& helpers, QObject* context, ProbeDone done);
 bool publish(const QString& source, const QString& destination, QString* error);
 
 }  // namespace PluginModules

@@ -96,7 +96,7 @@ Document* DocumentTabs::open(std::unique_ptr<SaveTarget> wanted, const QString& 
     Document* d = target();
     d->opening(wanted->title());
     if (!backup.isEmpty()) d->backup()->continueFrom(backup);
-    d->controller()->open(std::move(wanted), BackupService::contentOf(backup));
+    d->controller()->open(std::move(wanted), services_.backups().contentOf(backup));
     refresh(d);
     return d;
 }
@@ -153,7 +153,7 @@ void DocumentTabs::saveSession() const {
         session.tabs << tab->key;
         session.backups << tab->id;
     }
-    Settings::setSession(session);
+    services_.settings().setSession(session);
 }
 
 // What the session remembers of a tab: its target with the backup it writes, or the backup it holds and could not
@@ -167,7 +167,7 @@ std::optional<Backup> DocumentTabs::sessionTab(const Document* d) {
 }
 
 void DocumentTabs::restoreSession() {
-    const Settings::Session session = Settings::session();
+    const Settings::Session session = services_.settings().session();
     QList<Document*> opened;
     for (const Backup& tab : services_.backups().reopen(session)) opened << reopen(tab);
     if (session.front >= 0 && session.front < opened.size() && opened[session.front]) activate(opened[session.front]);

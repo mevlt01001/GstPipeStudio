@@ -12,6 +12,7 @@
 #include "componentprovider.h"
 #include "documenttiming.h"
 #include "elementcatalog.h"
+#include "helperclient.h"
 #include "layoutgraph.h"
 #include "supportreport.h"
 #include "templatestore.h"
@@ -22,6 +23,7 @@ public:
     using QObject::QObject;
 
     virtual const DocumentTiming& timing() const = 0;
+    virtual const HelperPaths& helpers() const = 0;
     virtual ElementCatalog& catalog() = 0;
     virtual TemplateStore& library() = 0;
     // Everything that can be placed besides a single element.

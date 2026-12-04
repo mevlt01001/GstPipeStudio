@@ -3,78 +3,72 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <QSettings>
+#include <utility>
 
 namespace {
 constexpr int kRecentKept = 10;
 }  // namespace
 
-namespace Settings {
+Settings::Settings(Data initial, Persist persist) : data_(std::move(initial)), persist_(std::move(persist)) {}
 
-QString projectsLocation() {
-    return QSettings().value("projects/location", QDir::home().filePath("workspace/GstPipeStudio")).toString();
+QString Settings::projectsLocation() const {
+    if (!data_.projectsLocation.isEmpty()) return data_.projectsLocation;
+    return data_.defaultProjectsLocation.isEmpty() ? QDir::home().filePath("workspace/GstPipeStudio")
+                                                   : data_.defaultProjectsLocation;
 }
 
-void setProjectsLocation(const QString& folder) {
-    if (folder.isEmpty()) QSettings().remove("projects/location");
-    else QSettings().setValue("projects/location", folder);
+void Settings::setProjectsLocation(const QString& folder) {
+    data_.projectsLocation = folder;
+    save();
 }
 
-QStringList recentFiles() { return QSettings().value("recentFiles").toStringList(); }
-
-QString lastDir() { return QSettings().value("lastDir").toString(); }
-
-void addRecent(const QString& path) {
-    QStringList files = recentFiles();
+void Settings::addRecent(const QString& path) {
     const QString file = QFileInfo(path).absoluteFilePath();
-    files.removeAll(file);
-    files.prepend(file);
-    QSettings settings;
-    settings.setValue("recentFiles", files.mid(0, kRecentKept));
-    settings.setValue("lastDir", QFileInfo(path).absolutePath());
+    data_.recentFiles.removeAll(file);
+    data_.recentFiles.prepend(file);
+    data_.recentFiles = data_.recentFiles.mid(0, kRecentKept);
+    data_.lastDir = QFileInfo(path).absolutePath();
+    save();
 }
 
-Session session() {
-    QSettings settings;
-    return {settings.value("session/tabs").toStringList(), settings.value("session/backups").toStringList(),
-            settings.value("session/front").toInt()};
+void Settings::setSession(const Session& session) {
+    data_.session = session;
+    save();
 }
 
-void setSession(const Session& session) {
-    QSettings settings;
-    settings.setValue("session/tabs", session.tabs);
-    settings.setValue("session/backups", session.backups);
-    settings.setValue("session/front", session.front);
+void Settings::setWindow(const QByteArray& geometry, const QByteArray& state) {
+    data_.windowGeometry = geometry;
+    data_.windowState = state;
+    save();
 }
 
-QByteArray windowGeometry() { return QSettings().value("window/geometry").toByteArray(); }
-
-QByteArray windowState() { return QSettings().value("window/state").toByteArray(); }
-
-void setWindow(const QByteArray& geometry, const QByteArray& state) {
-    QSettings settings;
-    settings.setValue("window/geometry", geometry);
-    settings.setValue("window/state", state);
+void Settings::setLinkRouting(layout::Routing routing) {
+    data_.linkRouting = routing;
+    save();
 }
 
-layout::Routing linkRouting() {
-    return QSettings().value("view/linkStyle").toString() == "rightAngles" ? layout::Routing::RightAngles : layout::Routing::Curves;
+void Settings::setLightTheme(bool on) {
+    data_.lightTheme = on;
+    save();
 }
 
-void setLinkRouting(layout::Routing routing) {
-    QSettings().setValue("view/linkStyle", routing == layout::Routing::RightAngles ? "rightAngles" : "curves");
+void Settings::setAutoAlign(bool on) {
+    data_.autoAlign = on;
+    save();
 }
 
-bool lightTheme() { return QSettings().value("view/lightTheme", false).toBool(); }
+void Settings::setOnboardingCompleted(bool done) {
+    data_.onboardingCompleted = done;
+    save();
+}
 
-void setLightTheme(bool on) { QSettings().setValue("view/lightTheme", on); }
+void Settings::clear() {
+    const QString defaultProj = data_.defaultProjectsLocation;
+    data_ = Data{};
+    data_.defaultProjectsLocation = defaultProj;
+    save();
+}
 
-bool autoAlign() { return QSettings().value("view/autoAlign", false).toBool(); }
-
-void setAutoAlign(bool on) { QSettings().setValue("view/autoAlign", on); }
-
-bool onboardingCompleted() { return QSettings().value("app/onboardingCompleted", false).toBool(); }
-
-void setOnboardingCompleted(bool done) { QSettings().setValue("app/onboardingCompleted", done); }
-
-}  // namespace Settings
+void Settings::save() {
+    if (persist_) persist_(data_);
+}

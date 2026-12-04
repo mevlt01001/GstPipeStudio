@@ -81,7 +81,7 @@ private slots:
         QCOMPARE(title, QString("Problem for <user> on <host> in ~"));
         // The real machine: whatever the environment reports as home, user and host is hidden too.
         SupportInfo real;
-        EnvironmentService().describe(real);
+        EnvironmentService(HelperPaths{}, qEnvironmentVariable("USER")).describe(real);
         QVERIFY(!real.os.isEmpty() && !real.qt.isEmpty() && !real.arch.isEmpty());
         real.action = "opened " + real.home + "/x.conf";
         QVERIFY(!SupportReport::body(real).contains(real.home + "/x.conf") || real.home.size() <= 1);

@@ -7,6 +7,8 @@
 #include <QStringList>
 #include <functional>
 
+struct HelperPaths;
+
 struct LaunchImport {
     bool ok = false;
     QString path;      // the .conf written, when ok
@@ -16,6 +18,6 @@ struct LaunchImport {
 
     // Runs gps-import for description into path; done gets the answer on context's thread. log gets the helper's
     // stderr lines. False, and nothing runs, when gps-import is not installed.
-    static bool start(QObject* context, const QString& description, const QString& path,
+    static bool start(QObject* context, const HelperPaths& helpers, const QString& description, const QString& path,
                       std::function<void(const QString&)> log, std::function<void(const LaunchImport&)> done);
 };

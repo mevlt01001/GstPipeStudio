@@ -174,7 +174,8 @@ private slots:
         opts.version = "0.2.0";
         opts.description = "Unit test exported pipeline";
 
-        const PipelineExportResult res = PipelineCompiler::compile(g, opts);
+        ExportToolchain tools{QStandardPaths::findExecutable("cmake"), QStandardPaths::findExecutable("ninja"), {}};
+        const PipelineExportResult res = PipelineCompiler::compile(g, opts, tools);
         QVERIFY2(res.ok, qPrintable(res.error + "\n" + res.output));
         QVERIFY(QFileInfo::exists(res.soPath));
         QVERIFY(QFileInfo::exists(res.integrationDocPath));
@@ -377,7 +378,10 @@ private slots:
 
         QTemporaryDir auditDir;
         QVERIFY(auditDir.isValid());
-        AppServices services;
+        StudioConfig cfg;
+        cfg.paths = AppPaths::under(auditDir.path(), auditDir.path());
+        Settings settings;
+        AppServices services(cfg, settings);
         McpAuditLogger audit(auditDir.path());
         McpServerCore server(services.agents(), audit, /*headless=*/true);
 

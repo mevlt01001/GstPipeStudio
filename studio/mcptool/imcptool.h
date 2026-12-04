@@ -16,6 +16,7 @@
 #include "runtime.h"
 
 class QObject;
+struct HelperPaths;
 
 // The document an agent's request works on.
 class McpDocument {
@@ -42,6 +43,7 @@ struct McpServices {
     ElementCatalog& catalog;
     PluginStore& plugins;
     const IPipelineExporter& exporter;
+    const HelperPaths& helpers;
 };
 
 struct McpToolContext {

@@ -2,33 +2,34 @@
 #include "apppaths.h"
 
 #include <QDir>
-#include <QStandardPaths>
 
-namespace {
-
-QString folder(QStandardPaths::StandardLocation location, const char* overrideName) {
-    const QString root = qEnvironmentVariable("GPS_USER_DIR");
-    const QString path = root.isEmpty() ? QStandardPaths::writableLocation(location) : QDir(root).filePath(overrideName);
-    QDir().mkpath(path);
-    return path;
+AppPaths AppPaths::under(const QString& rootDir, const QString& auditOverride) {
+    const QDir root(rootDir);
+    AppPaths out;
+    out.state = root.filePath("state");
+    out.plugins = root.filePath("plugins");
+    out.templates = QDir(root.filePath("data")).filePath("templates");
+    out.backups = QDir(out.state).filePath("backups");
+    out.mcpAudit = auditOverride.isEmpty() ? QDir(out.state).filePath("mcp") : auditOverride;
+    out.ensureCreated();
+    return out;
 }
 
-QString below(const QString& base, const char* name) {
-    const QString path = QDir(base).filePath(name);
-    QDir().mkpath(path);
-    return path;
+AppPaths AppPaths::fromBases(const QString& stateBase, const QString& dataBase, const QString& auditOverride) {
+    AppPaths out;
+    out.state = stateBase;
+    out.plugins = QDir(dataBase).filePath("plugins");
+    out.templates = QDir(dataBase).filePath("templates");
+    out.backups = QDir(out.state).filePath("backups");
+    out.mcpAudit = auditOverride.isEmpty() ? QDir(out.state).filePath("mcp") : auditOverride;
+    out.ensureCreated();
+    return out;
 }
 
-}  // namespace
-
-namespace AppPaths {
-
-QString state() { return folder(QStandardPaths::StateLocation, "state"); }
-QString plugins() {
-    const QString root = qEnvironmentVariable("GPS_USER_DIR");
-    return QDir(root.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : root).filePath("plugins");
+void AppPaths::ensureCreated() const {
+    if (!state.isEmpty()) QDir().mkpath(state);
+    if (!templates.isEmpty()) QDir().mkpath(templates);
+    if (!backups.isEmpty()) QDir().mkpath(backups);
 }
-QString templates() { return below(folder(QStandardPaths::AppDataLocation, "data"), "templates"); }
-QString backups() { return below(state(), "backups"); }
 
-}  // namespace AppPaths
+QString AppPaths::projectsRegistry() const { return QDir(state).filePath("projects"); }

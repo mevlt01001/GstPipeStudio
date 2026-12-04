@@ -19,7 +19,8 @@ QString driverVersion() {
 
 }  // namespace
 
-EnvironmentService::EnvironmentService(QObject* parent) : QObject(parent) {
+EnvironmentService::EnvironmentService(const HelperPaths& helpers, QString userName, QObject* parent)
+    : QObject(parent), check_(helpers, this), userName_(std::move(userName)) {
     connect(&check_, &StartupCheck::finished, this, &EnvironmentService::checked);
 }
 
@@ -32,7 +33,7 @@ void EnvironmentService::describe(SupportInfo& info) const {
     info.qt = qVersion();
     info.driver = driverVersion();
     info.home = QDir::homePath();
-    info.user = qEnvironmentVariable("USER", qEnvironmentVariable("LOGNAME"));
+    info.user = userName_;
     info.host = QSysInfo::machineHostName();
     const StartupResult& env = result();
     if (env.state == StartupResult::Ready || env.state == StartupResult::TooOld) info.gstreamer = env.version;

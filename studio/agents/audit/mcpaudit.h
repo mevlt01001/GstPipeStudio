@@ -29,7 +29,7 @@ struct McpAuditEntry {
 class McpAuditLogger : public QObject {
     Q_OBJECT
 public:
-    explicit McpAuditLogger(QString dirOverride = {}, QObject* parent = nullptr);
+    explicit McpAuditLogger(QString directory, QObject* parent = nullptr);
 
     QString directory() const { return dir_; }
     QString jsonlPath() const;

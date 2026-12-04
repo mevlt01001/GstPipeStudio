@@ -55,7 +55,8 @@ void HelperExecutionBackend::execute(const gps::ExecutionPlan& plan, Completion 
     });
     constexpr int exitGraceMs = 2000;
     const int watchdogMs = std::min(timeoutMs_, std::numeric_limits<int>::max() - exitGraceMs) + exitGraceMs;
-    client->start(findHelper("gps-update"), {path, "--timeout-ms", QString::number(timeoutMs_)}, watchdogMs);
+    client->start(helpers_.helper("gps-update"), {path, "--timeout-ms", QString::number(timeoutMs_)}, watchdogMs, {},
+                  helpers_.pluginsDir);
 }
 void HelperExecutionBackend::cancel() {
     if (pending_) {

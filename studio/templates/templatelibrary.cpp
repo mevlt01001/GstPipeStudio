@@ -8,25 +8,37 @@
 #include <algorithm>
 #include <utility>
 
-#include "apppaths.h"
 #include "contract.h"
 #include "projectfile.h"
 #include "savetarget.h"
 #include "templates.h"
 #include "versionhistory.h"
 
-TemplateLibrary::TemplateLibrary(ITemplateCatalog& catalog, QObject* parent) : TemplateStore(parent), catalog_(catalog) {
+TemplateLibrary::TemplateLibrary(ITemplateCatalog& catalog, QString directory, QString projectsRegistryFile,
+                                 QObject* parent)
+    : TemplateStore(parent), catalog_(catalog), directory_(std::move(directory)),
+      projectsRegistryFile_(std::move(projectsRegistryFile)) {
+    reload();
+}
+
+void TemplateLibrary::setPaths(const QString& directory, const QString& projectsRegistryFile) {
+    directory_ = directory;
+    projectsRegistryFile_ = projectsRegistryFile;
     reload();
 }
 
 // Use the same canonical name for discovery, writes and project references.
 QString TemplateLibrary::file(const QString& name) const {
-    return QDir(AppPaths::templates()).filePath(fromStd(gps::templates::fileName(toStd(name))));
+    return QDir(directory_).filePath(fromStd(gps::templates::fileName(toStd(name))));
 }
 
 void TemplateLibrary::reload() {
     plans_.clear();
-    const QDir folder(AppPaths::templates());
+    if (directory_.isEmpty()) {
+        emit changed();
+        return;
+    }
+    const QDir folder(directory_);
     for (const QString& name : folder.entryList({"*.conf"}, QDir::Files, QDir::Name)) {
         const QString path = folder.filePath(name);
         gps::Graph plan;
@@ -121,7 +133,9 @@ int TemplateLibrary::nextRevision(const QString& name, int base) const {
     return std::max(revision(name), base) + 1;
 }
 
-QStringList TemplateLibrary::projectsUsing(const QString& name) const { return ProjectRegistry::usingTemplate(name); }
+QStringList TemplateLibrary::projectsUsing(const QString& name) const {
+    return ProjectRegistry::usingTemplate(projectsRegistryFile_, name);
+}
 
 bool TemplateLibrary::acceptName(const QString& wanted, QString* clean, QString* error, const QString& except) const {
     *clean = wanted.trimmed();
@@ -210,7 +224,7 @@ bool TemplateLibrary::exportTo(const QString& name, const QString& file, QString
 QString TemplateLibrary::importFrom(const QString& file, QString* error) {
     gps::Graph t;
     std::string failure;
-    if (!gps::conf::load(toStd(file), &t, &failure, {toStd(AppPaths::templates())}) || t.elements.empty()) {
+    if (!gps::conf::load(toStd(file), &t, &failure, {toStd(directory_)}) || t.elements.empty()) {
         if (error) *error = "Not a template: " + (failure.empty() ? QString("it holds no elements") : fromStd(failure));
         return QString();
     }

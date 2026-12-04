@@ -443,6 +443,7 @@ private slots:
 
     void init() {
         qputenv("GPS_BIN_DIR", goodBin);
+        useBinDir(QString::fromUtf8(goodBin));
         c = makeController();
         c->setUpdateTimeoutMs(10000);
         QVERIFY(servicesOf(*c).catalog().loaded());
@@ -453,6 +454,7 @@ private slots:
         w.reset();
         c.reset();
         qputenv("GPS_BIN_DIR", goodBin);
+        useBinDir(QString::fromUtf8(goodBin));
     }
 
     void cleanupTestCase() {
@@ -1041,6 +1043,7 @@ private slots:
         QString dir = helperDirWith("gps-update", "#!/bin/sh\nkill -SEGV $$\n");
         QVERIFY(!dir.isEmpty());
         qputenv("GPS_BIN_DIR", dir.toUtf8());
+        useBinDir(dir);
 
         QVERIFY(need(*c, "videoconvert"));
         QVERIFY(c->addAfter(src, "src", "videoconvert", "sink", {}));
@@ -1058,6 +1061,7 @@ private slots:
 
         // alive and well: the real helper comes back and Validate (F5) heals the state
         qputenv("GPS_BIN_DIR", goodBin);
+        useBinDir(QString::fromUtf8(goodBin));
         QVERIFY(w->findChild<QAction*>("actionUpdate")->isEnabled());
         timed("Validate (F5) after the crash", [&] { w->findChild<QAction*>("actionUpdate")->trigger(); });
         idle();
@@ -1071,6 +1075,7 @@ private slots:
         QVERIFY(!src.isEmpty());
         QString dir = helperDirWith("gps-update", "#!/bin/sh\nexec sleep 1000\n");
         qputenv("GPS_BIN_DIR", dir.toUtf8());
+        useBinDir(dir);
         c->setUpdateTimeoutMs(500);
         QVERIFY(need(*c, "videoconvert"));
         QElapsedTimer clock;
@@ -1104,6 +1109,7 @@ private slots:
 
         // gps-run dies by SIGSEGV
         qputenv("GPS_BIN_DIR", helperDirWith("gps-run", "#!/bin/sh\nkill -SEGV $$\n").toUtf8());
+        useBinDir(QString::fromUtf8(qgetenv("GPS_BIN_DIR")));
         QSignalSpy ended(c.get(), &Controller::runFinished);
         QVERIFY(c->run());
         QVERIFY(waitFor([&] { return ended.count() == 1; }, 15000));
@@ -1113,6 +1119,7 @@ private slots:
 
         // gps-update prints no JSON
         qputenv("GPS_BIN_DIR", helperDirWith("gps-update", "#!/bin/sh\necho 'this is not json'\nexit 0\n").toUtf8());
+        useBinDir(QString::fromUtf8(qgetenv("GPS_BIN_DIR")));
         QVERIFY(c->refresh());
         QVERIFY(waitFor([&] { return !c->busy(); }, 15000));
         QCOMPARE(fromStd(c->result().status), QString("stopped"));
@@ -1121,6 +1128,7 @@ private slots:
 
         // the real tools again: everything works
         qputenv("GPS_BIN_DIR", goodBin);
+        useBinDir(QString::fromUtf8(goodBin));
         QVERIFY(c->refresh());
         QVERIFY(waitFor([&] { return !c->busy(); }, 15000));
         QVERIFY(c->canRun());

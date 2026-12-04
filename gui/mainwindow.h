@@ -38,6 +38,7 @@ class QTabBar;
 class QToolButton;
 class Panels;
 class SaveFlow;
+class Settings;
 class SetupPage;
 class UpdatePanel;
 class ValidationIndicator;
@@ -45,7 +46,7 @@ class ValidationIndicator;
 class MainWindow : public QMainWindow, public Workspace, public Notifier {
     Q_OBJECT
 public:
-    MainWindow(AppServices& services, DocumentSessions& sessions, QWidget* parent = nullptr);
+    MainWindow(AppServices& services, DocumentSessions& sessions, Settings& settings, bool testMode = false, QWidget* parent = nullptr);
     // A caller can lend the first controller (made with these services) to inspect a window over an existing document.
     MainWindow(AppServices& services, Controller* controller, QWidget* parent = nullptr);
     ~MainWindow() override;
@@ -98,7 +99,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;  // hot exit: asks nothing, every tab comes back on the next start
 
 private:
-    MainWindow(AppServices& services, DocumentSessions* sessions, Controller* first, QWidget* parent);
+    MainWindow(AppServices& services, DocumentSessions* sessions, Controller* first, Settings& settings, bool testMode, QWidget* parent);
     Controller* controller() const;  // the front document's
     void buildCommands();
     void buildMenus();
@@ -134,6 +135,7 @@ private:
     QString copyTitle() const;  // the template copy a context menu is about, as the user reads it
 
     AppServices& services_;
+    Settings& settings_;
     std::unique_ptr<DocumentSessions> ownedSessions_;
     SaveFlow* saveFlow_;      // every save the user asks for, and every question about unsaved changes
     DocumentRegistry* registry_;

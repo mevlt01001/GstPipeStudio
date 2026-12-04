@@ -7,6 +7,7 @@
 #include <QString>
 
 #include "catalog.h"
+#include "helperclient.h"
 
 // The oldest GStreamer the app supports: the one place to change it.
 struct GstVersion {
@@ -30,7 +31,8 @@ struct StartupResult {
 class StartupCheck : public QObject {
     Q_OBJECT
 public:
-    explicit StartupCheck(QObject* parent = nullptr);
+    explicit StartupCheck(const HelperPaths& helpers, QObject* parent = nullptr);
+    void setHelpers(const HelperPaths& helpers) { helpers_ = helpers; }
 
     void start();  // asynchronous; finished() comes once, for the last start
     const StartupResult& result() const { return result_; }
@@ -43,6 +45,7 @@ private:
     void askSystemTool();
     void done(const StartupResult& result);
 
+    HelperPaths helpers_;
     StartupResult result_;
     int run_ = 0;  // which start the answers on their way belong to
 };

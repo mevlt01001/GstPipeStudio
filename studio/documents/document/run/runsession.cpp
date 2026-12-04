@@ -9,8 +9,9 @@ namespace {
 constexpr int kMonitorKillMs = 2000;
 }
 
-RunSession::RunSession(QObject* parent)
+RunSession::RunSession(const HelperPaths& helpers, QObject* parent)
     : QObject(parent),
+      helpers_(helpers),
       run_{"gps-run", "run.conf", "Running…", "Run finished: ", 0, {}, [this](const QString& status) { emit runFinished(status); }},
       monitor_{"gps-monitor", "monitor.conf", {}, "Monitor finished: ", kMonitorKillMs,
                [this](const QString& line) { sample(line); }, {}} {}
@@ -39,7 +40,7 @@ bool RunSession::start(Channel& channel, const gps::Graph& plan) {
     if (!channel.startMessage.isEmpty()) emit logLine(channel.startMessage);
     auto log = [this](const QString& line) { emit logLine(line); };
     auto done = [this, &channel](const HelperResult& result) { finished(channel, result); };
-    channel.process = HelperClient::run(this, channel.helper, {file}, 0, log, done, channel.onLine);
+    channel.process = HelperClient::run(this, helpers_, channel.helper, {file}, 0, log, done, channel.onLine);
     emit changed();
     return true;
 }

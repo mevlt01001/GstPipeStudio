@@ -1,7 +1,6 @@
 #include "pluginlibrary.h"
 
 #include "contract.h"
-#include "pluginpaths.h"
 #include "pluginscaffolder.h"
 
 #include <QCryptographicHash>
@@ -63,8 +62,14 @@ QString buildKey(const QString& root, const QString& id) { return QDir(root).fil
 
 }  // namespace
 
-PluginLibrary::PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, QObject* parent)
-    : PluginStore(parent), registry_(registry), builder_(builder) {
+PluginLibrary::PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, const HelperPaths& helpers,
+                             QString directory, QObject* parent)
+    : PluginStore(parent), registry_(registry), builder_(builder), helpers_(helpers), root_(std::move(directory)) {
+    reload();
+}
+
+void PluginLibrary::setDirectory(const QString& directory) {
+    root_ = directory;
     reload();
 }
 
@@ -200,9 +205,9 @@ QString PluginLibrary::newIdError(const QString& id) const {
 }
 
 void PluginLibrary::reload() {
-    const auto oldRoot = root_;
+    const auto oldRoot = lastLoadedRoot_;
     const auto previous = entries_;
-    root_ = PluginPaths::root();
+    lastLoadedRoot_ = root_;
     entries_.clear();
     const QDir folder(root_);
     for (const auto& name : folder.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Name)) {
@@ -482,7 +487,7 @@ void PluginLibrary::importModule(const QString& path, QObject* context, std::fun
         done({}, "Choose a GStreamer module named libgst<name>.so.");
         return;
     }
-    PluginModules::inspect(path, this, [this, root = root_, path, module, guard = QPointer<QObject>(context), done = std::move(done)]
+    PluginModules::inspect(path, helpers_, this, [this, root = root_, path, module, guard = QPointer<QObject>(context), done = std::move(done)]
                            (const std::vector<gps::FactoryEntry>& entries, const QString& probeError) {
         if (!guard) return;
         if (root_ != root) return done({}, "The plugin library changed during import.");

@@ -102,7 +102,7 @@ QList<ExplorerAction> ExplorerSource::rowActions(const ExplorerEntry& e) const {
 }
 
 QList<ExplorerSource*> ExplorerSource::project(AppServices& services, QObject* parent) {
-    return {new ProjectSection(services.library(), parent)};
+    return {new ProjectSection(services.library(), services.settings(), services.paths().projectsRegistry(), parent)};
 }
 
 // The providers that make their components here (the template library makes its own from a selection on the canvas,
@@ -117,7 +117,10 @@ QList<ExplorerSource*> ExplorerSource::plugins(AppServices& services, QObject* p
 
 // ---- ProjectSection
 
-ProjectSection::ProjectSection(const TemplateLibrary& library, QObject* parent) : ExplorerSource(parent), library_(library) {}
+ProjectSection::ProjectSection(const TemplateLibrary& library, const Settings& settings, QString projectsRegistryFile,
+                               QObject* parent)
+    : ExplorerSource(parent), library_(library), settings_(settings),
+      projectsRegistryFile_(std::move(projectsRegistryFile)) {}
 
 QString ProjectSection::pipelineOf(const QString& folder) {
     const QDir dir(folder);
@@ -169,8 +172,8 @@ QList<ExplorerEntry> ProjectSection::entries(const EditorState& editor) const {
 
 QList<ExplorerEntry> ProjectSection::suggestions(const EditorState&) const {
     QStringList folders;
-    for (const QString& manifest : ProjectRegistry::projects()) folders << QFileInfo(manifest).absolutePath();
-    for (const QFileInfo& dir : QDir(Settings::projectsLocation()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time))
+    for (const QString& manifest : ProjectRegistry::projects(projectsRegistryFile_)) folders << QFileInfo(manifest).absolutePath();
+    for (const QFileInfo& dir : QDir(settings_.projectsLocation()).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time))
         folders << dir.absoluteFilePath();
     folders.removeDuplicates();
     QList<ExplorerEntry> out;
@@ -186,7 +189,7 @@ QList<ExplorerEntry> ProjectSection::suggestions(const EditorState&) const {
 
 QStringList ProjectSection::watched(const EditorState& editor) const {
     const QString folder = location(editor);
-    if (folder.isEmpty()) return {Settings::projectsLocation()};  // its suggestions
+    if (folder.isEmpty()) return {settings_.projectsLocation()};  // its suggestions
     QStringList dirs{folder, QDir(folder).filePath("templates")};
     for (const QFileInfo& sub : QDir(folder).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) dirs << sub.absoluteFilePath();
     dirs.removeDuplicates();

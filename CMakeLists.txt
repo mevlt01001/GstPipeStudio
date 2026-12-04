@@ -91,7 +91,9 @@ endif()
 if(TARGET gps_application)
     find_package(Qt6 REQUIRED COMPONENTS Gui Network)
     add_executable(gps-mcp gps-mcp.cpp)
+    target_include_directories(gps-mcp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(gps-mcp PRIVATE gps_application)
+    target_compile_definitions(gps-mcp PRIVATE GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
     install(TARGETS gps-mcp RUNTIME DESTINATION ${GPS_PRIVATE_DIR}/bin)
     add_custom_target(install-mcp-clients
         COMMAND $<TARGET_FILE:gps-mcp> --install-client all
@@ -107,6 +109,7 @@ if(TARGET gps_gui)
     add_executable(gstpipestudio main.cpp gstpipestudio.cpp)
     target_include_directories(gstpipestudio PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(gstpipestudio PRIVATE gps_gui)
+    target_compile_definitions(gstpipestudio PRIVATE GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
     install(TARGETS gstpipestudio RUNTIME DESTINATION ${GPS_PRIVATE_DIR}/bin)
 
     # The .deb carries its own Qt: the libraries and the plugins (xcb for a window, offscreen for tests) of the Qt it was built with,
