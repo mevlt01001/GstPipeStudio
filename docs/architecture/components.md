@@ -155,11 +155,10 @@ gps  (the repository root: its gates are the programs)
     ├── 4.5 notifications                        non-blocking floating toast notifications anchored at the bottom-right of MainWindow
     ├── 4.6 explorer                             a view of the window, as IDEs have it: a header (its name and its buttons: New pipeline, New folder, Refresh, Collapse all), a filter and one tree of sections (ExplorerSource), each row an ExplorerEntry drawn by ExplorerLook
     │   ├── 4.6.1 base
-    │   │   ├── 4.6.1.1 contracts                Protocol Classes: iexplorersource
-    │   │   ├── 4.6.1.2 entry                    one row of the Explorer: what it is, which section it is in, the file or component it stands for and its state
-    │   │   ├── 4.6.1.3 source                   a section of the Explorer
-    │   │   ├── 4.6.1.4 operations               what the Explorer asks to be done with a row: open it, its menu, rename (with the reason a name is refused), delete, and any other action of its menu
-    │   │   └── 4.6.1.5 look                     how an Explorer entry looks, chosen in this one place from its kind and state: its text, icon, font, colour and tooltip, and the words of the menu actions it offers
+    │   │   ├── 4.6.1.1 entry                    one row of the Explorer: what it is, which section it is in, the file or component it stands for and its state
+    │   │   ├── 4.6.1.2 source                   a section of the Explorer
+    │   │   ├── 4.6.1.3 operations               what the Explorer asks to be done with a row: open it, its menu, rename (with the reason a name is refused), delete, and any other action of its menu
+    │   │   └── 4.6.1.4 look                     how an Explorer entry looks, chosen in this one place from its kind and state: its text, icon, font, colour and tooltip, and the words of the menu actions it offers
     │   └── 4.6.2 rename                         a row of the Explorer renamed in place (F2): every keystroke checked, the reason a name is refused shown, and Enter refused until the name can be; the rename itself runs once the editor has closed
     └── 4.7 document                             one open document, a tab of the window: its Controller, its canvas with the drawer, its flows and the pages it shows in the panels (Log, Validation, Live metrics, Properties, Caps) and in the status bar
         ├── 4.7.1 base

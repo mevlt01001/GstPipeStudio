@@ -43,7 +43,6 @@ Section 7 below is preserved as an evidence log for candidate polymorphic famili
 | `gst_engine` | owner (top) | `IExecutionBackend` in process | – | used by `apps/cli` | – |
 | `importer` | owner (top) | gps-import | – | used by `apps/cli` | – |
 | foundation | – | – | `gstcompat`, `nativepad`, `inspector`, `gst_element_creator`, `builder` | shared, or used by `apps/gst_plugin` | M (out of `gst/`, `builder/`, `run/`) |
-| `contracts` | level | `IFactoryInspector`, `IPipelineImporter` | – | – | **R** each has one implementation and no caller uses the interface |
 
 ## 5. app
 
@@ -73,7 +72,6 @@ Section 7 below is preserved as an evidence log for candidate polymorphic famili
 | `documenttabs` | owner | the tabs | `tabclosebutton` | only user | M |
 | `theme` | owner | the colour scheme | `wheelguard` | only user | M |
 | foundation | – | – | `icons`, `prompt`, `pipelinefiledialog`, `newprojectdialog`, `canvashost`, `paditem`, `headerbutton`, `elementitem`, `linkitem`, `templatepeek`, `drawer`, `panels`, `logpanel`, `commandset`, `diskchange`, `workspace`, `documentregistry`, `explorerentry`, `explorerlook`, `exploreroperations` | each has several users | M |
-| `contracts` | level | `IExplorerSource` | – | – | – |
 
 The two open questions of the first scan, "asking the user" and the canvas items, are answered in section 7 (H, I).
 
