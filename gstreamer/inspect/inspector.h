@@ -10,29 +10,6 @@
 #include "catalog.h"
 
 namespace gps {
-namespace engine {
-
-// Pure Lakos Protocol Class for querying element factories and caps from the media engine.
-class IFactoryInspector {
-public:
-    virtual ~IFactoryInspector() = default;
-    virtual std::vector<FactoryEntry> listFactories() const = 0;
-    virtual bool inspectPluginFile(const std::string& path, std::vector<FactoryEntry>* out, std::string* error) const = 0;
-    virtual bool inspect(const std::string& factory, ElementInfo* out, std::string* error) const = 0;
-    virtual bool compatibleFactories(const std::string& capsText, std::vector<std::string>* out, std::string* error) const = 0;
-    virtual bool parseCaps(const std::string& text, std::string* normalized, std::vector<StructureInfo>* out, std::string* error) const = 0;
-};
-
-}  // namespace engine
-
-class GstFactoryInspector final : public engine::IFactoryInspector {
-public:
-    std::vector<FactoryEntry> listFactories() const override;
-    bool inspectPluginFile(const std::string& path, std::vector<FactoryEntry>* out, std::string* error) const override;
-    bool inspect(const std::string& factory, ElementInfo* out, std::string* error) const override;
-    bool compatibleFactories(const std::string& capsText, std::vector<std::string>* out, std::string* error) const override;
-    bool parseCaps(const std::string& text, std::string* normalized, std::vector<StructureInfo>* out, std::string* error) const override;
-};
 
 // ---- the questions
 std::vector<FactoryEntry> listFactories();

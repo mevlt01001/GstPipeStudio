@@ -202,25 +202,4 @@ VersionInfo versionInfo(const std::vector<FactoryEntry>& entries) {
     return v;
 }
 
-std::vector<FactoryEntry> GstFactoryInspector::listFactories() const {
-    return gps::listFactories();
-}
-
-bool GstFactoryInspector::inspectPluginFile(const std::string& path, std::vector<FactoryEntry>* out, std::string* error) const {
-    return gps::inspectPluginFile(path, out, error);
-}
-
-bool GstFactoryInspector::inspect(const std::string& factory, ElementInfo* out, std::string* error) const {
-    return gps::inspect(factory, out, error);
-}
-
-bool GstFactoryInspector::compatibleFactories(const std::string& capsText, std::vector<std::string>* out, std::string* error) const {
-    return gps::compatibleFactories(capsText, out, error);
-}
-
-bool GstFactoryInspector::parseCaps(const std::string& text, std::string* normalized, std::vector<StructureInfo>* out,
-                                      std::string* error) const {
-    return gps::parseCaps(text, normalized, out, error);
-}
-
 }  // namespace gps
