@@ -18,19 +18,28 @@ inline void runDocumentContextContract(DocumentContext& ctx) {
     (void)ctx.helpers().binDir;
     (void)ctx.backups().find(QStringLiteral("__nonexistent__"));
 
-    // 2. Catalog & component providers slice (used by Controller, Flows).
-    // Contract (studio/documents/document/documentcontext.h:27-31):
-    // Provides ElementCatalog&, TemplateStore&, non-empty providers(), and provider(kind) lookup.
+    // 2. Catalog & component faces slice (used by Controller, Flows).
+    // Contract (studio/documents/document/documentcontext.h:26-34):
+    // Provides ElementCatalog&, TemplateStore&, componentCatalogs()/Libraries(), and componentDocuments(kind).
     (void)ctx.catalog().loaded();
     QCOMPARE(ctx.library().plan(QStringLiteral("__missing_template__")), nullptr);
     (void)ctx.library().directory();
-    const QList<ComponentProvider*> provs = ctx.providers();
-    QVERIFY(!provs.isEmpty());
-    for (ComponentProvider* p : provs) {
-        QVERIFY(p != nullptr);
-        QCOMPARE(ctx.provider(p->kind()), p);
+    const QList<ComponentCatalog*> catalogs = ctx.componentCatalogs();
+    QVERIFY(!catalogs.isEmpty());
+    for (ComponentCatalog* cat : catalogs) {
+        QVERIFY(cat != nullptr);
+        QCOMPARE(ctx.componentCatalog(cat->kind()), cat);
     }
-    QCOMPARE(ctx.provider(QStringLiteral("__missing_provider__")), nullptr);
+    QCOMPARE(ctx.componentCatalog(QStringLiteral("__missing_provider__")), nullptr);
+    const QList<IComponentLibrary*> libraries = ctx.componentLibraries();
+    QVERIFY(!libraries.isEmpty());
+    for (IComponentLibrary* lib : libraries) {
+        QVERIFY(lib != nullptr);
+        QCOMPARE(ctx.componentLibrary(lib->kind()), lib);
+    }
+    QCOMPARE(ctx.componentLibrary(QStringLiteral("__missing_provider__")), nullptr);
+    QVERIFY(ctx.componentDocuments(QStringLiteral("template")) != nullptr);
+    QCOMPARE(ctx.componentDocuments(QStringLiteral("plugin")), nullptr);
 
     // 3. View preferences slice (used by CanvasScene, Controller).
     // Contract (studio/documents/document/documentcontext.h:35-37):

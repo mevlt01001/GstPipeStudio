@@ -52,7 +52,6 @@ public:
     TemplateLibrary& library() override { return library_; }
     PluginLibrary& plugins() { return plugins_; }
     // Everything that can be placed besides a single element, one section each in the picker and the Explorer.
-    QList<ComponentProvider*> providers() override { return {&library_, &plugins_}; }
     QList<ComponentCatalog*> componentCatalogs() override { return {&library_, &plugins_}; }
     QList<IComponentLibrary*> componentLibraries() override { return {&library_, &plugins_}; }
     IComponentDocuments* componentDocuments(const QString& kind) override {

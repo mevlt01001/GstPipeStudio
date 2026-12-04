@@ -234,7 +234,7 @@ QPointF Controller::spotAfter(const gps::Element& from) { return {from.x + metri
 // worked out on the draft it is placed in. After a pad it moves down off any box there, as an added element does.
 QStringList Controller::land(const ComponentRef& component, const QPointF& at, const std::optional<gps::PadRef>& after,
                              const std::function<void()>& retry) {
-    const ComponentProvider* provider = context_.provider(component.provider);
+    const ComponentCatalog* provider = context_.componentCatalog(component.provider);
     if (!provider) return {};
     if (const auto why = provider->placementError(component.id); !why.isEmpty()) {
         report(NoticeSeverity::Warning, "Unable to insert component", why, false);

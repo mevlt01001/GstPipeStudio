@@ -10,7 +10,6 @@
 
 #include "backupstore.h"
 #include "componentcatalog.h"
-#include "componentprovider.h"
 #include "documenttiming.h"
 #include "elementcatalog.h"
 #include "helperclient.h"
@@ -30,8 +29,6 @@ public:
     virtual ElementCatalog& catalog() = 0;
     virtual TemplateStore& library() = 0;
     // Everything that can be placed besides a single element.
-    virtual QList<ComponentProvider*> providers() = 0;
-    ComponentProvider* provider(const QString& kind) { return providerOf(providers(), kind); }
     virtual QList<ComponentCatalog*> componentCatalogs() = 0;
     ComponentCatalog* componentCatalog(const QString& kind) { return providerOf(componentCatalogs(), kind); }
     virtual QList<IComponentLibrary*> componentLibraries() = 0;

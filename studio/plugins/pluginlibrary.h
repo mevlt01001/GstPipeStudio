@@ -4,7 +4,8 @@
 #include <QMap>
 #include <QSet>
 
-#include "componentprovider.h"
+#include "componentcatalog.h"
+#include "icomponentlibrary.h"
 #include "pluginstore.h"
 #include "pluginspec.h"
 #include "plugintoolchain.h"
@@ -23,7 +24,7 @@ public:
 
 enum class PluginBuildState { Untested, Building, Built, Outdated, Failed };
 
-class PluginLibrary : public ComponentProvider, public IComponentLibrary, public PluginStore {
+class PluginLibrary : public ComponentCatalog, public IComponentLibrary, public PluginStore {
     Q_OBJECT
 public:
     // Call changed() when the registry has loaded: the plugins' availability shows then.
@@ -68,6 +69,7 @@ public:
     void buildPlugin(const QString& id, QObject* context, IPluginBuilder::Done done) override;
 
 signals:
+    void renamed(const QString& from, const QString& to);
     void buildOutputLine(const QString& id, const QString& line);
     void notice(const QString& message);
 

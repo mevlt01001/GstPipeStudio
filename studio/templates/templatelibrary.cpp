@@ -16,17 +16,17 @@
 
 TemplateLibrary::TemplateLibrary(ITemplateCatalog& catalog, QString directory, QString projectsRegistryFile,
                                  QObject* parent)
-    : ComponentProvider(parent), catalog_(catalog), directory_(std::move(directory)),
+    : ComponentCatalog(parent), catalog_(catalog), directory_(std::move(directory)),
       projectsRegistryFile_(std::move(projectsRegistryFile)) {
     reload();
 }
 
 void TemplateLibrary::onChanged(QObject* context, std::function<void()> callback) {
-    connect(this, &ComponentProvider::changed, context, std::move(callback));
+    connect(this, &ComponentCatalog::changed, context, std::move(callback));
 }
 
 void TemplateLibrary::onRenamed(QObject* context, std::function<void(const QString&, const QString&)> callback) {
-    connect(this, &ComponentProvider::renamed, context, std::move(callback));
+    connect(this, &TemplateLibrary::renamed, context, std::move(callback));
 }
 
 void TemplateLibrary::setPaths(const QString& directory, const QString& projectsRegistryFile) {

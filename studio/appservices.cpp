@@ -61,8 +61,8 @@ std::unique_ptr<SaveTarget> AppServices::targetFor(const QString& sessionKey) {
     const QString kind = SaveTarget::kindOf(sessionKey), value = SaveTarget::valueOf(sessionKey);
     if (kind == UntitledTarget::kKind && value.toInt() > 0) return std::make_unique<UntitledTarget>(value.toInt());
     if (kind == ProjectConfTarget::kKind && !value.isEmpty()) return projectTarget(value);
-    if (auto* found = provider(kind); found && !value.isEmpty())
-        return found->documentTarget(value, ComponentProvider::DocumentAccess::Restore);
+    if (auto* found = componentDocuments(kind); found && !value.isEmpty())
+        return found->documentTarget(value, IComponentDocuments::DocumentAccess::Restore);
     return nullptr;
 }
 

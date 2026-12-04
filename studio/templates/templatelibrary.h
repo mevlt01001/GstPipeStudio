@@ -9,7 +9,9 @@
 #include <functional>
 #include <vector>
 
-#include "componentprovider.h"
+#include "componentcatalog.h"
+#include "icomponentdocuments.h"
+#include "icomponentlibrary.h"
 #include "templatestore.h"
 #include "graph.h"
 #include "saveresult.h"
@@ -28,7 +30,7 @@ public:
     virtual void describe(const QStringList& factories) = 0;
 };
 
-class TemplateLibrary : public ComponentProvider, public IComponentDocuments, public IComponentLibrary, public TemplateStore {
+class TemplateLibrary : public ComponentCatalog, public IComponentDocuments, public IComponentLibrary, public TemplateStore {
     Q_OBJECT
 public:
     // Reads the folder now; its components are described with what the catalog knows of their factories.
@@ -75,6 +77,9 @@ public:
     bool exportTo(const QString& name, const QString& file, QString* error) const override;
     QString importFrom(const QString& file, QString* error) override;  // the name it got, "" when refused
     void reload() override;  // reads the folder again
+
+signals:
+    void renamed(const QString& from, const QString& to);
 
 private:
     QString holder(const QString& name, const QString& except) const;  // the other template with this name or file, "" if none
