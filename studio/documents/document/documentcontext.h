@@ -9,10 +9,13 @@
 #include <QString>
 
 #include "backupstore.h"
+#include "componentcatalog.h"
 #include "componentprovider.h"
 #include "documenttiming.h"
 #include "elementcatalog.h"
 #include "helperclient.h"
+#include "icomponentdocuments.h"
+#include "icomponentlibrary.h"
 #include "layoutgraph.h"
 #include "supportreport.h"
 #include "templatestore.h"
@@ -29,6 +32,11 @@ public:
     // Everything that can be placed besides a single element.
     virtual QList<ComponentProvider*> providers() = 0;
     ComponentProvider* provider(const QString& kind) { return providerOf(providers(), kind); }
+    virtual QList<ComponentCatalog*> componentCatalogs() = 0;
+    ComponentCatalog* componentCatalog(const QString& kind) { return providerOf(componentCatalogs(), kind); }
+    virtual QList<IComponentLibrary*> componentLibraries() = 0;
+    IComponentLibrary* componentLibrary(const QString& kind) { return providerOf(componentLibraries(), kind); }
+    virtual IComponentDocuments* componentDocuments(const QString& kind) = 0;
     virtual BackupStore& backups() = 0;
 
     // ---- how the user wants the canvas laid out (View)

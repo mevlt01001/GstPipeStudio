@@ -84,6 +84,10 @@ QList<PluginSummary> PluginLibrary::listPlugins() const {
     return out;
 }
 
+void PluginLibrary::onRenamed(QObject* context, std::function<void(const QString&, const QString&)> callback) {
+    connect(this, &ComponentProvider::renamed, context, std::move(callback));
+}
+
 std::optional<PluginSpec> PluginLibrary::spec(const QString& id) const {
     if (const auto* entry = find(id)) return entry->spec;
     return std::nullopt;

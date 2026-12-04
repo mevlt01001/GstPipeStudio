@@ -1,0 +1,1 @@
+gps_component(gps_studio_componentcatalog QT DEPS gps_pipeline_nodes gps_pipeline_graph Qt6::Core)

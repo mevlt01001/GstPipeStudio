@@ -28,7 +28,7 @@ public:
     virtual void describe(const QStringList& factories) = 0;
 };
 
-class TemplateLibrary : public ComponentProvider, public TemplateStore {
+class TemplateLibrary : public ComponentProvider, public IComponentDocuments, public IComponentLibrary, public TemplateStore {
     Q_OBJECT
 public:
     // Reads the folder now; its components are described with what the catalog knows of their factories.
@@ -41,6 +41,7 @@ public:
     QString file(const QString& name) const;
 
     // ---- as a component provider
+    using DocumentAccess = IComponentDocuments::DocumentAccess;
     static constexpr const char* kKind = "template";
     QString kind() const override { return kKind; }
     QString title() const override { return "Templates"; }

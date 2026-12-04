@@ -1,0 +1,1 @@
+gps_component(gps_studio_componentdocuments DEPS gps_studio_savetarget Qt6::Core)

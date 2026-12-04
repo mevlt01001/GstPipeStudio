@@ -53,6 +53,11 @@ public:
     PluginLibrary& plugins() { return plugins_; }
     // Everything that can be placed besides a single element, one section each in the picker and the Explorer.
     QList<ComponentProvider*> providers() override { return {&library_, &plugins_}; }
+    QList<ComponentCatalog*> componentCatalogs() override { return {&library_, &plugins_}; }
+    QList<IComponentLibrary*> componentLibraries() override { return {&library_, &plugins_}; }
+    IComponentDocuments* componentDocuments(const QString& kind) override {
+        return kind == library_.kind() ? &library_ : nullptr;
+    }
     std::unique_ptr<ProjectConfTarget> projectTarget(const QString& confPath);
     // The target a session key ("<kind>:<value>") names, a provider's too; null when the kind is unknown.
     std::unique_ptr<SaveTarget> targetFor(const QString& sessionKey);

@@ -23,7 +23,7 @@ public:
 
 enum class PluginBuildState { Untested, Building, Built, Outdated, Failed };
 
-class PluginLibrary : public ComponentProvider, public PluginStore {
+class PluginLibrary : public ComponentProvider, public IComponentLibrary, public PluginStore {
     Q_OBJECT
 public:
     // Call changed() when the registry has loaded: the plugins' availability shows then.
@@ -50,6 +50,7 @@ public:
     QString importFrom(const QString& path, QString* error) override;
     void importModule(const QString& path, QObject* context, std::function<void(const QString&, const QString&)> done);
     void reload() override;
+    void onRenamed(QObject* context, std::function<void(const QString& from, const QString& to)> callback) override;
 
     QList<PluginSummary> listPlugins() const override;
     std::optional<PluginSpec> spec(const QString& id) const;
