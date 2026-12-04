@@ -36,4 +36,13 @@ if(TARGET gps_application)
     add_test(NAME contract.component_provider COMMAND componentprovider_contract_test)
     set_tests_properties(contract.component_provider PROPERTIES LABELS "contract;application" TIMEOUT 60)
     gps_test_covers(contract.component_provider gps_studio_componentprovider gps_studio_templates gps_studio_plugins)
+
+    add_executable(mcptool_contract_test mcptool_contract_test.cpp)
+    target_link_libraries(mcptool_contract_test PRIVATE gps_application Qt6::Test)
+    target_include_directories(mcptool_contract_test PRIVATE ${GPS_ROOT}/studio/mcptool/tests)
+    add_test(NAME contract.mcp_tool COMMAND mcptool_contract_test)
+    set_tests_properties(contract.mcp_tool PROPERTIES LABELS "contract;application" TIMEOUT 60
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
+    gps_test_covers(contract.mcp_tool gps_studio_mcptool gps_studio_agents_tools gps_studio_agents_tools_catalog
+        gps_studio_agents_tools_pipeline gps_studio_agents_tools_plugins gps_studio_agents_tools_export)
 endif()
