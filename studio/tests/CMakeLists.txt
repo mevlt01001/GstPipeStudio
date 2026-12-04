@@ -52,4 +52,12 @@ if(TARGET gps_application)
     add_test(NAME contract.action COMMAND action_contract_test)
     set_tests_properties(contract.action PROPERTIES LABELS "contract;unit;application" TIMEOUT 60)
     gps_test_covers(contract.action gps_pipeline_pipeline gps_studio_documents_document_actions)
+
+    add_executable(documentcontext_contract_test documentcontext_contract_test.cpp)
+    target_link_libraries(documentcontext_contract_test PRIVATE gps_application Qt6::Test)
+    target_include_directories(documentcontext_contract_test PRIVATE ${GPS_ROOT}/studio/documents/document/tests)
+    add_test(NAME contract.document_context COMMAND documentcontext_contract_test)
+    set_tests_properties(contract.document_context PROPERTIES LABELS "contract;application" TIMEOUT 60
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
+    gps_test_covers(contract.document_context gps_studio gps_studio_documents_document)
 endif()
