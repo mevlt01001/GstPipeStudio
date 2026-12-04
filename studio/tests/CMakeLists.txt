@@ -60,4 +60,12 @@ if(TARGET gps_application)
     set_tests_properties(contract.document_context PROPERTIES LABELS "contract;application" TIMEOUT 60
         ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
     gps_test_covers(contract.document_context gps_studio gps_studio_documents_document)
+
+    add_executable(mcpdocument_contract_test mcpdocument_contract_test.cpp)
+    target_link_libraries(mcpdocument_contract_test PRIVATE gps_application Qt6::Test)
+    target_include_directories(mcpdocument_contract_test PRIVATE ${GPS_ROOT}/studio/mcptool/tests)
+    add_test(NAME contract.mcp_document COMMAND mcpdocument_contract_test)
+    set_tests_properties(contract.mcp_document PROPERTIES LABELS "contract;application" TIMEOUT 60
+        ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_ROOT}/gui/tests/fake")
+    gps_test_covers(contract.mcp_document gps_studio_mcptool gps_studio_documents_document)
 endif()
