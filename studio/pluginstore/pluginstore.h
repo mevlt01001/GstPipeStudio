@@ -1,15 +1,19 @@
-// pluginstore.h – the custom element plugins as an AI agent's tools ask them: each one's state, files and published
-// module, making one from a specification, saving its source and building it. It is a component provider, so the
-// plugins are its components. The studio's plugin library answers it; the tools know only this.
+// pluginstore.h – protocol for managing custom element plugins from agent tools.
 #pragma once
 
 #include <QList>
-#include <QObject>
 #include <QString>
 #include <functional>
 
-#include "componentprovider.h"
 #include "pluginspec.h"
+
+class QObject;
+
+struct PluginSummary {
+    QString id;
+    QString title;
+    QString description;
+};
 
 // One compiler message of a build.
 struct BuildDiagnostic {
@@ -24,10 +28,11 @@ struct PluginBuildResult {
     QList<BuildDiagnostic> diagnostics;
 };
 
-class PluginStore : public ComponentProvider {
+class PluginStore {
 public:
-    explicit PluginStore(QObject* parent = nullptr) : ComponentProvider(parent) {}
+    virtual ~PluginStore() = default;
 
+    virtual QList<PluginSummary> listPlugins() const = 0;
     virtual QString directory(const QString& id) const = 0;
     virtual QString sourcePath(const QString& id) const = 0;
     virtual QString publishedModule(const QString& id) const = 0;  // the built module GStreamer loads, "" before a build

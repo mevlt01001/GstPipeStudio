@@ -64,7 +64,7 @@ QString buildKey(const QString& root, const QString& id) { return QDir(root).fil
 
 PluginLibrary::PluginLibrary(IPluginRegistry& registry, IPluginBuilder& builder, const HelperPaths& helpers,
                              QString directory, QObject* parent)
-    : PluginStore(parent), registry_(registry), builder_(builder), helpers_(helpers), root_(std::move(directory)) {
+    : ComponentProvider(parent), registry_(registry), builder_(builder), helpers_(helpers), root_(std::move(directory)) {
     reload();
 }
 
@@ -76,6 +76,12 @@ void PluginLibrary::setDirectory(const QString& directory) {
 const PluginLibrary::Entry* PluginLibrary::find(const QString& id) const {
     const auto entry = entries_.constFind(id);
     return entry == entries_.constEnd() ? nullptr : &entry.value();
+}
+
+QList<PluginSummary> PluginLibrary::listPlugins() const {
+    QList<PluginSummary> out;
+    for (const ComponentInfo& info : components()) out.append({info.ref.id, info.title, info.description});
+    return out;
 }
 
 std::optional<PluginSpec> PluginLibrary::spec(const QString& id) const {

@@ -19,8 +19,8 @@ QJsonObject ListCustomPluginsTool::inputSchema() const { return makeSchema({}); 
 
 QJsonObject ListCustomPluginsTool::execute(McpToolContext& ctx, const QJsonObject& /*args*/, bool* /*isError*/) const {
     QJsonArray plugins;
-    for (const auto& info : ctx.services.plugins.components()) {
-        const QString id = info.ref.id;
+    for (const auto& info : ctx.services.plugins.listPlugins()) {
+        const QString id = info.id;
         plugins.append(QJsonObject{
             {"id", id},
             {"title", info.title},
