@@ -31,8 +31,8 @@ class SharedLibPipelineExporter final : public IPipelineExporter {
 public:
     explicit SharedLibPipelineExporter(ExportToolchain tools = {}) : tools_(std::move(tools)) {}
 
-    QString exporterId() const override;
-    QString validateName(const QString& name) const override;
+    QString exporterId() const;
+    QString validateName(const QString& name) const;
     PipelineExportResult exportGraph(const gps::Graph& graph, const PipelineExportOptions& opts) const override;
     void compileAsync(const gps::Graph& graph, const PipelineExportOptions& opts, QObject* context,
                       PipelineCompiler::OutputFn output, PipelineCompiler::DoneFn done) const;

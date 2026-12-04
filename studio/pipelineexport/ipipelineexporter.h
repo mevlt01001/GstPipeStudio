@@ -1,4 +1,4 @@
-// ipipelineexporter.h – Lakos Protocol Class for pipeline export backends (zero data members, zero QtWidgets/GStreamer).
+// ipipelineexporter.h – protocol for exporting an authored pipeline graph into a distributable artifact.
 #pragma once
 
 #include <QString>
@@ -30,7 +30,5 @@ class IPipelineExporter {
 public:
     virtual ~IPipelineExporter() = default;
 
-    virtual QString exporterId() const = 0;
-    virtual QString validateName(const QString& name) const = 0;
     virtual PipelineExportResult exportGraph(const gps::Graph& graph, const PipelineExportOptions& opts) const = 0;
 };

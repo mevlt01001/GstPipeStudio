@@ -419,9 +419,9 @@ private slots:
         SharedLibPipelineExporter concrete;
         IPipelineExporter* exporter = &concrete;
 
-        QCOMPARE(exporter->exporterId(), QString("shared_lib"));
-        QVERIFY(!exporter->validateName("123bad").isEmpty());
-        QVERIFY(exporter->validateName("valid_mod").isEmpty());
+        QCOMPARE(concrete.exporterId(), QString("shared_lib"));
+        QVERIFY(!concrete.validateName("123bad").isEmpty());
+        QVERIFY(concrete.validateName("valid_mod").isEmpty());
 
         gps::Graph g;
         PipelineExportOptions opts;
