@@ -24,6 +24,14 @@ gps_gui_test(ux_test)
 gps_gui_test(support_test)
 gps_gui_test(layout_test)
 gps_gui_test(real_tools_test)  # needs the real helpers: it gets their folder from this build
+
+add_executable(explorersource_contract_test explorersource_contract_test.cpp)
+target_link_libraries(explorersource_contract_test PRIVATE gps_gui Qt6::Test)
+target_include_directories(explorersource_contract_test PRIVATE ${GPS_ROOT}/gui/explorer/base/source/tests)
+add_test(NAME contract.explorer_source COMMAND explorersource_contract_test)
+set_tests_properties(contract.explorer_source PROPERTIES LABELS "contract;gui" TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_FAKE_DIR}")
+gps_test_covers(contract.explorer_source gps_gui_explorer_base_source)
 if(TARGET gps-update AND TARGET gps-inspect AND TARGET gps-run AND TARGET gps-import)
     add_dependencies(real_tools_test gps-update gps-inspect gps-run gps-import)
     set_property(TEST gui.real_tools_test APPEND PROPERTY ENVIRONMENT "GPS_REAL_BIN_DIR=$<TARGET_FILE_DIR:gps-update>")
