@@ -1,10 +1,12 @@
-// componentprovider_contract_test.cpp – runs the ComponentProvider contract against TemplateLibrary and PluginLibrary.
+// componentprovider_contract_test.cpp – runs ComponentCatalog, IComponentDocuments, and IComponentLibrary contracts.
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
 
-#include "componentprovidercontract.h"
+#include "componentcatalogcontract.h"
+#include "componentdocumentscontract.h"
+#include "componentlibrarycontract.h"
 #include "pluginlibrary.h"
 #include "templatelibrary.h"
 
@@ -54,14 +56,47 @@ public:
 
 class ComponentProviderContractTest : public QObject {
     Q_OBJECT
+private:
+    static std::unique_ptr<TemplateLibrary> makeTemplateLibrary(ITemplateCatalog& catalog, const QTemporaryDir& dir) {
+        auto lib = std::make_unique<TemplateLibrary>(catalog, dir.filePath("templates"), dir.filePath("projects.json"));
+        gps::Graph g;
+        const std::string src = g.addSource("videotestsrc");
+        g.addAfter(src, "src", "fakesink", "sink");
+        const SaveResult res = lib->save("SampleTemplate", g);
+        if (!res.ok) qWarning() << res.error;
+        return lib;
+    }
+
+    static std::unique_ptr<PluginLibrary> makePluginLibrary(StubPluginRegistry& reg, IPluginBuilder& builder,
+                                                            const QTemporaryDir& dir) {
+        auto lib = std::make_unique<PluginLibrary>(reg, builder, HelperPaths{}, dir.filePath("plugins"));
+        PluginSpec spec;
+        spec.id = "contract_plugin";
+        spec.longName = "Contract Plugin";
+        spec.description = "Contract test plugin";
+        spec.ports = {
+            {"sink", PluginDirection::Sink, PluginPresence::Always, PluginCaps::VideoRaw, "RGBA"},
+            {"src", PluginDirection::Src, PluginPresence::Always, PluginCaps::VideoRaw, "RGBA"},
+        };
+        QString err;
+        if (!lib->createPlugin(spec, &err)) qWarning() << err;
+        reg.setAvailable(true);
+        const QString binDir = dir.filePath("plugins/.bin");
+        QDir().mkpath(binDir);
+        QFile mod(binDir + "/" + lib->moduleFileName("contract_plugin"));
+        if (mod.open(QIODevice::WriteOnly)) mod.write("stub");
+        lib->reload();
+        return lib;
+    }
+
 private slots:
-    void testProviders_data() {
+    void testCatalogs_data() {
         QTest::addColumn<QString>("kind");
         QTest::newRow("TemplateLibrary") << QString("template");
         QTest::newRow("PluginLibrary") << QString("plugin");
     }
 
-    void testProviders() {
+    void testCatalogs() {
         QFETCH(QString, kind);
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -70,49 +105,58 @@ private slots:
         StubPluginRegistry pluginReg("contract_plugin");
         StubPluginBuilder pluginBuilder;
 
-        contract::ComponentProviderCase c;
+        contract::ComponentCatalogCase c;
+        c.name = kind;
+        if (kind == "template") {
+            c.existingId = "SampleTemplate";
+            c.make = [&] { return makeTemplateLibrary(tmplCatalog, dir); };
+        } else {
+            c.existingId = "contract_plugin";
+            c.make = [&] { return makePluginLibrary(pluginReg, pluginBuilder, dir); };
+        }
+        contract::runComponentCatalogContract(c);
+    }
+
+    void testDocuments() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        StubTemplateCatalog tmplCatalog;
+
+        contract::ComponentDocumentsCase c;
+        c.name = "TemplateLibrary";
+        c.existingId = "SampleTemplate";
+        c.make = [&] { return makeTemplateLibrary(tmplCatalog, dir); };
+        contract::runComponentDocumentsContract(c);
+    }
+
+    void testLibraries_data() {
+        QTest::addColumn<QString>("kind");
+        QTest::newRow("TemplateLibrary") << QString("template");
+        QTest::newRow("PluginLibrary") << QString("plugin");
+    }
+
+    void testLibraries() {
+        QFETCH(QString, kind);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        StubTemplateCatalog tmplCatalog;
+        StubPluginRegistry pluginReg("contract_plugin");
+        StubPluginBuilder pluginBuilder;
+
+        contract::ComponentLibraryCase c;
         c.name = kind;
         if (kind == "template") {
             c.existingId = "SampleTemplate";
             c.renameTarget = "RenamedTemplate";
-            c.make = [&] {
-                auto lib = std::make_unique<TemplateLibrary>(tmplCatalog, dir.filePath("templates"),
-                                                             dir.filePath("projects.json"));
-                gps::Graph g;
-                const std::string src = g.addSource("videotestsrc");
-                g.addAfter(src, "src", "fakesink", "sink");
-                const SaveResult res = lib->save("SampleTemplate", g);
-                if (!res.ok) qWarning() << res.error;
-                return lib;
-            };
+            c.make = [&] { return makeTemplateLibrary(tmplCatalog, dir); };
         } else {
             c.existingId = "contract_plugin";
             c.renameTarget = "Contract Plugin Renamed";
-            c.expectNullDocumentTarget = true;
             c.expectRenameNoSignal = true;
-            c.make = [&] {
-                auto lib = std::make_unique<PluginLibrary>(pluginReg, pluginBuilder, HelperPaths{},
-                                                           dir.filePath("plugins"));
-                PluginSpec spec;
-                spec.id = "contract_plugin";
-                spec.longName = "Contract Plugin";
-                spec.description = "Contract test plugin";
-                spec.ports = {
-                    {"sink", PluginDirection::Sink, PluginPresence::Always, PluginCaps::VideoRaw, "RGBA"},
-                    {"src", PluginDirection::Src, PluginPresence::Always, PluginCaps::VideoRaw, "RGBA"},
-                };
-                QString err;
-                if (!lib->createPlugin(spec, &err)) qWarning() << err;
-                pluginReg.setAvailable(true);
-                const QString binDir = dir.filePath("plugins/.bin");
-                QDir().mkpath(binDir);
-                QFile mod(binDir + "/" + lib->moduleFileName("contract_plugin"));
-                if (mod.open(QIODevice::WriteOnly)) mod.write("stub");
-                lib->reload();
-                return lib;
-            };
+            c.make = [&] { return makePluginLibrary(pluginReg, pluginBuilder, dir); };
         }
-        contract::runComponentProviderContract(c);
+        contract::runComponentLibraryContract(c);
     }
 };
 

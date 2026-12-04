@@ -32,10 +32,15 @@ if(TARGET gps_application)
 
     add_executable(componentprovider_contract_test componentprovider_contract_test.cpp)
     target_link_libraries(componentprovider_contract_test PRIVATE gps_application Qt6::Test)
-    target_include_directories(componentprovider_contract_test PRIVATE ${GPS_ROOT}/studio/componentprovider/tests)
+    target_include_directories(componentprovider_contract_test PRIVATE
+        ${GPS_ROOT}/studio/componentcatalog/tests
+        ${GPS_ROOT}/studio/componentdocuments/tests
+        ${GPS_ROOT}/studio/componentlibrary/tests)
     add_test(NAME contract.component_provider COMMAND componentprovider_contract_test)
     set_tests_properties(contract.component_provider PROPERTIES LABELS "contract;application" TIMEOUT 60)
-    gps_test_covers(contract.component_provider gps_studio_componentprovider gps_studio_templates gps_studio_plugins)
+    gps_test_covers(contract.component_provider
+        gps_studio_componentcatalog gps_studio_componentdocuments gps_studio_componentlibrary
+        gps_studio_templates gps_studio_plugins)
 
     add_executable(mcptool_contract_test mcptool_contract_test.cpp)
     target_link_libraries(mcptool_contract_test PRIVATE gps_application Qt6::Test)
