@@ -32,6 +32,16 @@ add_test(NAME contract.explorer_source COMMAND explorersource_contract_test)
 set_tests_properties(contract.explorer_source PROPERTIES LABELS "contract;gui" TIMEOUT 60
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_FAKE_DIR}")
 gps_test_covers(contract.explorer_source gps_gui_explorer_base_source)
+
+add_executable(drawerpage_contract_test drawerpage_contract_test.cpp)
+target_link_libraries(drawerpage_contract_test PRIVATE gps_gui Qt6::Test)
+target_include_directories(drawerpage_contract_test PRIVATE ${GPS_ROOT}/gui/document/drawer/base/frame/tests)
+add_test(NAME contract.drawer_page COMMAND drawerpage_contract_test)
+set_tests_properties(contract.drawer_page PROPERTIES LABELS "contract;gui" TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_FAKE_DIR}")
+gps_test_covers(contract.drawer_page gps_gui_document_drawer_base_frame gps_gui_document_drawer_caps
+    gps_gui_document_drawer_newtemplate gps_gui_document_drawer_picker gps_gui_document_drawer_properties
+    gps_gui_document_drawer_templateparams)
 if(TARGET gps-update AND TARGET gps-inspect AND TARGET gps-run AND TARGET gps-import)
     add_dependencies(real_tools_test gps-update gps-inspect gps-run gps-import)
     set_property(TEST gui.real_tools_test APPEND PROPERTY ENVIRONMENT "GPS_REAL_BIN_DIR=$<TARGET_FILE_DIR:gps-update>")
