@@ -1,4 +1,4 @@
-// templatestore.h – protocol for querying, saving, observing templates on behalf of canvas template copies.
+// templatestore.h – saved templates as canvas template copies read or update them, answered by the studio's template library.
 #pragma once
 
 #include <QString>

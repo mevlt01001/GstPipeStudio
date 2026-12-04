@@ -1,4 +1,4 @@
-// pluginstore.h – protocol for managing custom element plugins from agent tools.
+// pluginstore.h – custom element plugins as agent tools manage them, answered by the studio's plugin library.
 #pragma once
 
 #include <QList>
