@@ -1,4 +1,2 @@
 # Current architecture violations still to fix (scripts/check_architecture.py). Only ever shrinks.
-header job: gstpipestudio.h
-header job: studio/agents/registry/extension_registry.h
 header job: studio/agents/registry/imodule.h

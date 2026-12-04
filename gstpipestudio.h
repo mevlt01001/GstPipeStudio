@@ -1,3 +1,4 @@
+// gstpipestudio.h – the desktop application: owns the shared services, the open document sessions and the main window.
 #pragma once
 
 #include "appservices.h"

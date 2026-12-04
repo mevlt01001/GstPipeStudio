@@ -122,7 +122,7 @@ gps  (the repository root: its gates are the programs)
 │   │   │   └── 3.32.1.12 import                 a gst-launch description read into a .conf file by gps-import, in the background: the file, or why not, and the warnings it gave
 │   │   └── 3.32.2 backup                        the hot-exit backup of one document
 │   └── 3.33 agents                              QLocalServer bridge hosted by MainWindow so external gps-mcp processes drive the live front document
-│       ├── 3.33.1 registry
+│       ├── 3.33.1 registry                      insertion-ordered collection of polymorphic extensions indexed by identifier
 │       ├── 3.33.2 mcphelpers                    Shared inline JSON/serialization helpers for IMcpTool implementations
 │       ├── 3.33.3 audit                         process-safe persistent audit log for every MCP request and response, with live file watching
 │       ├── 3.33.4 tools                         Registers built-in IMcpTool implementations into an ExtensionRegistry

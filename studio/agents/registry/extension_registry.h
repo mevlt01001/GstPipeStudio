@@ -1,3 +1,4 @@
+// extension_registry.h – insertion-ordered collection of polymorphic extensions indexed by identifier.
 #pragma once
 
 #include <cstddef>
