@@ -22,4 +22,4 @@ TTY=(); [[ -t 0 ]] && TTY=(-it)
 docker run --rm "${TTY[@]}" "${GPU[@]}" --user "$(id -u):$(id -g)" \
     --env HOME=/tmp/home --env QT_QPA_PLATFORM=offscreen --env GPS_DS_CACHE="/workspace/$BUILD/ds-cache" \
     --volume "$DIR:/workspace" --workdir /workspace --entrypoint bash "$IMAGE" \
-    -c 'mkdir -p "$HOME" && eval "$1"' _ "${*:-$DEFAULT}"
+    -c 'mkdir -p "$HOME/.local/share" && eval "$1"' _ "${*:-$DEFAULT}"
