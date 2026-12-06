@@ -1,0 +1,286 @@
+# GstPipeStudio v3 — Modül Rehberi (Parnas yöntemiyle)
+
+> Durum: TASLAK, 2. tur. Henüz kod yok. Bu belge v3'ün sıfırdan nasıl kurulacağını anlatır.
+> Yöntem: Parnas 1972 (sır saklama), 1979 (uses ilişkisi, alt kümeler), 1985 (A-7E modül rehberi),
+> 1986 (rehberi "akılcı tasarlanmış gibi" güncel tutmak).
+> Kanıt: `docs/v3/evidence/` (v2 envanteri, Neon incelemesi, Hydrogen doğrulaması). Karar kaydı: bölüm 11.
+
+## 0. Tek ölçüt
+
+Modülerliğin ölçüsü klasör derinliği ya da satır sayısı değildir. Ölçü şu sorudur:
+
+> **"Bu karar değişirse kaç modüle dokunurum?"** Doğru cevap: **bir**.
+
+Her modül, değişmesi muhtemel **bir tasarım kararını** (sırrını) saklar; arayüzü o sırrı ele vermez.
+Modül bir **iş paketidir**, bir sınıf değil: küçük ama aynı nedenle değişen kararlar tek modülde durur
+(Neon #11). Klasör yapısı bu rehberin ağacını kopyalar ve en son belirlenir.
+
+---
+
+## 1. Voltran: program ailesi
+
+v3 tek bir program değil, birlikte de ayrı ayrı da çalışan bir program ailesidir (Parnas 1976).
+
+| Aslan | Programlar | Ne yapar | Qt? |
+|---|---|---|---|
+| 1. Motor | `libgps-engine` + `gps-run`, `gps-validate`, `gps-inspect`, `gps-monitor`, `gps-import`, `gps-engine-worker`, `gstgpsconf` | Parametreli bir pipeline'ı doğrular, çalıştırır, izler; kayıt bilgisini verir; `gst-launch` metnini içe alır; `.conf`'u derlemeden GStreamer elemanı olarak sunar | Hayır |
+| 2. Eleman atölyesi | `libgps-forge` + `gps-element`, `sdk.element` | Özel eleman tanımından kod üretir, derler, yalıtılmış süreçte doğrular, kurar | Hayır |
+| 3. Paketleyici | `libgps-ship` + `gps-ship`, `sdk.runtime` | Pipeline'ı başka programların yükleyebileceği `.so` / GstBin eklentisine çevirir | Hayır |
+| 4. Stüdyo çekirdeği | `libgps-studio` | Belge, düzenleme kuralları, şablonlar, proje, geçmiş, komutlar (ekransız) | Hayır (zamanlayıcıyı yüz verir) |
+| 5. Yüzler | `gstpipestudio` (GUI), `gps-mcp` (yapay zekâ) | Aynı komutları iki farklı yüzden sunar | GUI: Qt Widgets |
+
+**Kullanışlı alt kümeler** (Parnas 1979): yalnız Motor (robotta `.conf` çalıştırmak) · Motor + Atölye (GUI'siz
+eleman geliştirmek) · Motor + Paketleyici (CI'da paketlemek) · Motor + Stüdyo + MCP (ekransız yapay zekâ) · hepsi.
+
+---
+
+## 2. Değişmesi muhtemel kararlar (sırlar)
+
+Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri gösterir (Hydrogen doğruladı).
+
+### 2.1 Platform (dış dünya)
+| # | Karar | v3 sahibi | v2'de |
+|---|---|---|---|
+| C1 | GStreamer/GLib C API kullanım kuralları: sürüm farkları (1.16/1.20/…), referans sayımı, `GError` | `gst.base` | `gstcompat.h`, `capstext`, `gstgpsconf`, `session`, `builder`, `modulebin` |
+| C2 | Özellik ve caps metni ↔ tipli değer; GType adları; aralık kontrolü; `GParamSpec` kopyalama | `gst.value` | `nativeinfo`, `capstext`, GUI `propertyeditor` + `capsfieldeditor`, `pluginspec`, `gstgpsconf` + `moduleplugin` (`cloneSpec`) |
+| C3 | Canlı bir GStreamer pipeline'ı: elemanları kurmak, request/sometimes pad'ler, `pad-added` ile akış sırasında bağlamak, caps filtresi, durum geçişleri, bus, EOS, kapatma, probe'lar, hatayı plan elemanına bağlamak, boş pad'lere geçici uç ya da ghost pad | `gst.pipeline` | `builder`, `session`, `telemetry`, `importer` (bus), `moduleabi` + `moduleplugin` + `modulebin` (üretilen kopya), `common.h` |
+| C4 | Kayıt sorgusu; fabrika/pad şablonu/özellik bilgisi; kaynak/çıkış rolü; pad bellek özellikleri ve eklenti meta verisi (genel olarak) | `gst.registry` | `inspector`, `nativeinfo`, `nodes` (`role`), `pluginspec`, `pluginlibrary`, `gst_element_creator`, GUI `pickerpage` |
+| C5 | `gst-launch` metnini normalleştirme ve yapısını çıkarma | `gst.parse` | `launchtext`, `importer` |
+| C6 | Alt süreç yönetimi: hangi işin hangi süreçte çalıştığı, yalıtılmış kayıt (`GST_REGISTRY_1_0`, `LD_BIND_NOW`), iptal ve öldürme kademesi, çerçeveleme | `engine.supervisor` | `helperclient`, `common.h`, `executionbackend`, `plugintoolchain`, `gst_engine` |
+| C7 | Motor mesajlarının kodlaması (JSON satırları) | `wire` | `wire` + MCP araçlarında elle yeniden serileştirme |
+| C8 | Dosya ve klasör yerleri (kullanıcı verisi, eklentiler, SDK, yardımcı programlar) | `os.places` | `processenv`, `apppaths`, `pluginpaths`, `helperclient` |
+| C9 | Atomik yazma, çöp kutusu, geçici dosya | `os.files` | `pipeline/files` + dağınık `QSaveFile` / `moveToTrash` |
+| C10 | Kullanıcı tercihlerinin saklanma biçimi | `os.settings` | `Settings`, `processenv` |
+| C11 | Derleme sistemi ve derleyici (CMake, Ninja, hata satırı biçimi) | `os.toolchain` | `plugintoolchain`, `modulebuild`, `pipelinecompiler` |
+| C12 | DeepStream kurulum yeri, kütüphaneleri, NVMM yüzey yardımcıları, sürücü kontrolü | `nvidia` | SDK CMake, `deepstream.h`, `environmentservice`, `startupcheck` |
+| C13 | Yerleşim motoru (elkjs/QuickJS) | `layoutengine` | `layout/elk` |
+| C14 | MCP taşıması (stdio JSON-RPC) | `ai.transport` | `mcpservercore` |
+| C15 | Yapay zekâ istemcilerinin kayıt dosyaları (Claude, Codex, Antigravity…) | `ai.clients` | `mcpclientinstaller` |
+| C16 | GUI ile `gps-mcp` arasındaki canlı köprü (yerel soket) | `ai.bridge` | `mcpbridge`, `mcpservercore` |
+| C17 | Qt Widgets'a dokunan her şey | `qtui` | `gui/*` |
+
+### 2.2 Davranış (gereksinimler)
+| # | Karar | v3 sahibi | v2'de |
+|---|---|---|---|
+| C18 | "Geçerli" ne demek ve ne kadar beklenir (geçici uç şekli, yerleşme ve canlı tolerans süreleri, çalıştırmada durdur → EOS süresi) | `engine.policy` | `session`, `builder`, `documenttiming`, MCP araçları |
+| C19 | Ne ölçülür (gecikme, kayıp, yaş) ve örnekleme aralığı | `engine.metrics` | `telemetry`, `session` |
+| C20 | `.conf` metin sözdizimi (şablon referanslarını ham kayıt olarak taşır, açmaz) | `doc.conffile` | yazıcı `graph`'ta, okuyucu `conf`'ta |
+| C21 | Proje dosyası formatı | `doc.projectfile` | `projectfile`, `conf` |
+| C22 | Şablon kuralları: parametreler (caps alanları dahil), revizyon, parmak izi | `doc.templates` | `templates`, `graph`, `templatelibrary`, `templateinstances`, kanvas (`isTemplate` dalları) |
+| C23 | Belgeden çalıştırılacak `Plan`'ı çıkarma: şablonları açma, **şablon** parametrelerini uygulama (çalışma anı değerlerini `gst.pipeline` uygular), kaynaktan ulaşılabilen alt grafik, konumları atma | `doc.planning` | `pipeline::executed`, `executionKey`, `conf::read`, `trackedSubplan`, `pipelinecompiler` |
+| C24 | Düzenleme kuralları (src-pad algoritması, zincirleme silme, kuyruk ekleme) | `doc.editrules` | `graph`, `pipeline`, `nodes` |
+| C25 | Kaydetme, sıcak çıkış yedeği ve sürüm geçmişi politikası | `doc.savepolicy` | `savetarget`, `backup`, `backupservice`, `versionhistory`, `documenttiming` |
+| C26 | Doğrulamanın ne zaman isteneceği (bekleme, eskiyi iptal) | `doc.validationschedule` | `validationsession`, `executioncoordinator` |
+| C27 | Şablon kütüphanesi ve fabrika kataloğu önbelleği (nerede, nasıl tazelenir) | `doc.library` | `templatelibrary`, `factorycatalog` |
+| C28 | Özel eleman tanım formatı ve kuralları | `forge.spec` | `pluginspec`, sihirbaz, `agent_plugin` metni |
+| C29 | Eleman türleri kümesi (filtre, kaynak, çıkış…) | `forge.archetypes` | `archetypes.h`, `pluginspec`, iskelet, sihirbaz |
+| C30 | Üretilen kodun şekli (işaretli bölgeler) | `forge.codegen` | `pluginscaffolder` |
+| C31 | Eklenti deposu: klasör düzeni, derleme parmak izi, ikili `.so` içe alma, kayıt tazeleme (mtime) | `forge.store` | `pluginlibrary`, `plugintoolchain` |
+| C32 | Paket hedefleri ve paketin içi (sınır portları, pad şablonları, `appsrc`/`fakesink` uçları, gömülü eklentiler, entegrasyon belgesi) | `ship.package` | `export/*` |
+| C33 | Runtime ABI sürümü ve fonksiyon tablosu | `sdk.runtime` | `abi.h`, `sdk/runtime/src/pipeline.cpp`, üretilen kod |
+| C34 | Stüdyo komutları ve argüman kuralları | `commands` | GUI `commandset` + `contextmenus`, MCP araçları |
+| C35 | MCP denetim kaydının biçimi ve yeri | `ai.audit` | `mcpaudit` |
+| C36 | Başlangıç ortam kontrolü ve destek raporu | `doc.environment` | `startupcheck`, `environmentservice`, `supportreport` |
+| C37 | Ekranlar ve görünüm (kutu ölçüleri, yönlendirme tercihleri dahil) | `ui.*` | `gui/*`, `canvasmetrics`, `viewpreferences` |
+
+### 2.3 Yazılım kararları
+| # | Karar | v3 sahibi | v2'de |
+|---|---|---|---|
+| C38 | Grafiğin bellekteki gösterimi | `model.graph` | `graph` (alanların hepsi public) |
+| C39 | Motorun girdisi `Plan`'ın gösterimi | `model.plan` | `ExecutionPlan`, `Graph` |
+| C40 | Pad kimliği: src pad örneği (şablon + sıra) ve sink request şablonu ayrımı | `model.padkey` | `pads`, `graph`, `names`, `nativepad`, `importer` |
+| C41 | Caps seçiminin soyut gösterimi (GType adı içermez) | `model.caps` | `capstext`, `templates`, `nativeinfo`, GUI |
+| C42 | Geri alma (undo) gösterimi | `model.history` | `pipeline` |
+| C43 | JSON okuma/yazma | `json` | `pipeline/wire/json` |
+| C44 | Kutu yerleşimi geometrisi | `geometry` | `boxplacement` |
+| C45 | Süreç içi çalıştırma döngüsü: iş parçacığı, bus yoklama aralığı, gözlemci kuyruğunun boyu | `engine.local` | `gstreamer/session.cpp` döngüleri |
+
+## 3. Değişmeyeceğini varsaydığımız şeyler
+
+Bunlardan biri değişirse rehberin kendisi değişir.
+- Pipeline bir GStreamer grafiğidir: elemanlar fabrikadan yaratılır, özelliklerle ayarlanır, pad'lerden bağlanır.
+- Çalışma anında değişen parametre = bir elemanın bir özelliği. Caps alanı parametreleri yalnız şablon açılırken uygulanır.
+- Hedef platform Linux; dil C++17.
+- **Kullanıcı ya da üretici elemanına göre dallanma yoktur.** Motor yalnız GStreamer'ın temel tesisat elemanlarını
+  adıyla bilir (`queue`, `typefind`, `fakesink`, `capsfilter`, `appsrc`). NVIDIA gibi ayrımlar, kayıttaki genel
+  bilgilerden (pad bellek özellikleri, eklenti adı/paketi/sınıfı) arayüzde süzülerek yapılır.
+
+---
+
+## 4. Modül hiyerarşisi (A-7E)
+
+**Kural:** yalnız yapraklarda kod vardır; ara düğümler gruplamadır. Bir yaprağın değişkenleri (her komut, her
+eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayrı modül değildir (Neon #11).
+
+### 1. Platformu saklayanlar
+- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5)
+- `engine.supervisor` (C6) · `wire` (C7)
+- `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11)
+- `nvidia` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
+
+### 2. Davranışı saklayanlar
+- **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.local` (aynı süreçte uygulama)
+- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
+- **Atölye:** `forge.spec` (C28), `forge.archetypes` (C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
+- **Paketleyici:** `ship.package` (C32)
+- **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (her MCP aracı bir komutun adaptörü), `ui.*` (C37)
+
+### 3. Yazılım kararlarını saklayanlar
+- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `json` (C43) · `geometry` (C44)
+
+### 4. Dışarıya verilen kütüphaneler
+- `sdk.element` — özel eleman yazarlarının bağlandığı kütüphane (v2'deki hâli iyi; korunur).
+- `sdk.runtime` (C33) — paketlenmiş pipeline'ı yükleyen kütüphane.
+
+---
+
+## 5. Kilit arayüzler (taslak)
+
+Hiçbirinde GStreamer, Qt ya da JSON tipi görünmez.
+
+```cpp
+// model.plan – a runnable pipeline. No positions, no template instances, no unresolved parameters.
+struct Plan {
+    struct Element { std::string name, factory; std::map<std::string, std::string> props;
+                     std::map<std::string, int> requestSrc; };   // Request src pads to create before linking
+    struct Link    { SrcPadKey src; SinkPadKey sink; std::string caps;
+                     std::map<std::string, std::string> sinkPadProps; };
+    struct Param   { std::string name, element, property; };     // run-time parameters: element properties only
+    std::vector<Element> elements; std::vector<Link> links; std::vector<Param> params;
+};
+
+// engine.api – what the engine does. engine.local implements it in this process; engine.supervisor in child processes.
+class Engine {
+public:
+    virtual ~Engine() = default;
+    virtual FactoryList  factories() = 0;
+    virtual FactoryInfo  factory(const std::string& name) = 0;
+    virtual FactoryList  compatible(const CapsChoice& caps) = 0;
+    virtual FactoryList  pluginFile(const std::string& path) = 0;   // loaded in an isolated registry
+    virtual Report       validate(const Plan&, const CancelToken&) = 0;
+    virtual RunHandle    run(const Plan&, const ParamValues&, const RunOptions&, std::shared_ptr<RunObserver>) = 0;
+    virtual ImportResult import(const std::string& launchText, const ImportOptions&) = 0;  // plan, native names, warnings
+};
+// RunObserver is called from a bounded queue, never from GStreamer's threads; it must not block or throw.
+```
+
+`Engine`'in iki gerçek uygulaması olduğu için soyut sınıftır. **Yalıtım bir garantidir, sözleşmenin parçası
+değildir:** `engine.local` aynı sonuçları verir ama takılan bir elemanı öldüremez; bu yüzden onu yalnız kendisi
+zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `engine.supervisor` kullanır.
+
+`forge.workshop` tek uygulamalı bir **somut** sınıftır (sanal metot yok): `create(spec)`, `updateSpec(id, spec)`,
+`build(id, BuildObserver&)`, `install(id)`; dosya ve derleme çıktıları opak eklenti kimliğinin arkasında kalır.
+
+---
+
+## 6. Uses hiyerarşisi
+
+"A, B'yi kullanır" = "A'nın doğruluğu B'nin doğru çalışmasına bağlıdır"; "çağırır" ile aynı şey değildir.
+Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
+
+```text
+L0  json · geometry · model.padkey · model.caps · gst.base · os.files · os.places · os.settings · nvidia · qtui
+L1  model.plan · model.graph · gst.value · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
+L2  engine.api · gst.pipeline · gst.registry · doc.conffile · model.history · forge.archetypes · layoutengine · sdk.element
+L3  wire · gst.parse · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
+L4  engine.local · engine.supervisor · doc.planning · doc.library · forge.store
+L5  doc.savepolicy · doc.validationschedule · doc.environment · forge.workshop · ship.package
+L6  doc.session
+L7  commands
+L8  ai.tools · ai.bridge · ui.*
+L9  kapılar: gps-run/validate/inspect/monitor/import · gps-engine-worker · gstgpsconf · gps-element · gps-ship · gps-mcp · gstpipestudio
+```
+
+Önemli bağlar:
+- `engine.supervisor` → `wire`, `engine.api`, `os.places` (alt süreçte `gps-engine-worker` çalıştırır; işçi `engine.local`'i kullanır).
+- `doc.*` ve `forge.workshop` motoru yalnız **arayüzden** (`engine.api`, L2) kullanır; hangi uygulamanın verileceğine kapı karar verir.
+- `doc.conffile` şablonları açmaz (ham kayıt); `doc.templates` parmak izi için `doc.conffile`'ı kullanır; `doc.planning` ikisini kullanır. v2'deki `conf ↔ templates` döngüsü böylece yok.
+- `gst.pipeline` politikayı kullanmaz: süreleri ve geçici uç kararını `engine.local` `engine.policy`'den okuyup ona seçenek olarak verir. Politika saf kuraldır (sayılar + `Report`'tan karar).
+- `gst.parse` → `gst.pipeline` (sometimes pad'leri görmek için pipeline'ı oynatır).
+- `ship.package` → `doc.planning`, `os.toolchain`, `gst.registry`; paket motorun Qt'siz çekirdeğini **statik** bağlar, kurma kodu üretmez.
+- Motor CLI'ları `.conf` okumak için `doc.conffile` + `doc.templates` + `doc.planning` kullanır; bu yüzden `doc.*` Qt'sizdir.
+
+Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama iş kuralı içermez.
+
+---
+
+## 7. Süreç yapısı (çalışırken orkestrasyon)
+
+`engine.supervisor` üç süreç ömrünü bilir; v2'de bu bilgi beş ayrı yere dağılmıştı:
+
+| İş | Süreç | Neden |
+|---|---|---|
+| Yeni eklenti dosyasını yoklamak (`pluginFile`) | Her seferinde **yeni** `exec` edilen işçi, boş kayıtla (`GST_REGISTRY_1_0=<geçici>`, `LD_BIND_NOW=1`) | Kayıt süreç başına tektir; yüklenen eklenti geri alınamaz. `gst_init` sonrası `fork` güvenli değildir |
+| Doğrulama | Bir seferde bir işçi; yenisi gelince eskisi `SIGTERM` → `SIGKILL` | Takılan bir akış iş parçacığı `NULL` durumunda kilitlenebilir; tek kesin çare süreci öldürmek |
+| Kayıt sorguları | Uzun ömürlü bir işçi | Hız |
+| Çalıştırma / izleme | Uzun ömürlü işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer |
+
+- Derleme alt süreçleri `os.toolchain`'dedir.
+- MCP ayrı süreçtir; GUI açıksa `ai.bridge` ile canlı belgeye bağlanır, değilse kendi ekransız oturumunu açar.
+- Hepsini **program kapısı** kurar ve bağlar; hiçbir modül kardeşini kendisi bulmaz.
+
+---
+
+## 8. v2'den dersler (ölçülmüş durum → v3 karşılığı)
+
+| v2 | v3 |
+|---|---|
+| Dışa aktarma, kurma algoritmasını üretilen C++ içinde yeniden yazıyor | Paket `gst.pipeline`'ı statik bağlar; kurma sırrının tek sahibi kalır. Paket yalnız sınır portlarını, pad şablonlarını ve ABI yapıştırıcısını üretir |
+| GType adları ve özellik türleri GUI'de ayrıca kodlanmış | GType yalnız `gst.value`'da; GUI soyut tür görür |
+| Kaynak/çıkış rolü dört yerde hesaplanıyor | `gst.registry` bir kez hesaplar |
+| "nv" öneki hem motor hem GUI'de (üreticiye göre dallanma) | Önek kuralı yok; kayıt genel bilgileri verir, arayüz süzer |
+| MCP araçları motor JSON'unu elle yeniden serileştiriyor | MCP aracı `commands`'ın adaptörü; kodlama yalnız `wire`'da |
+| Zaman aşımı sabitleri onlarca yerde | Süreler `engine.policy`, `doc.validationschedule`, `engine.supervisor`'da |
+| Atölye ve paketleyici Qt Gui + Network istiyor | `forge` ve `ship` Qt'siz |
+| `.conf` yazıcısı ve okuyucusu ayrı; `conf ↔ templates` döngüsü | `doc.conffile` tek modül, döngü yok |
+| Kod tutan üst klasörler alt modülleri dışarı itti | Yalnız yapraklarda kod |
+| Ürün belgesi diskte olmayan klasörleri anlatıyor | Rehber kodla aynı commit'te güncellenir ve denetlenir |
+
+---
+
+## 9. Kurulum sırası (her adım kullanılabilir bir alt küme)
+
+Her adımda: **arayüz → sözleşme testi → uygulama.**
+
+1. **Motor çekirdeği:** `json`, `model.padkey`, `model.caps`, `model.plan`, `model.graph`, `gst.base`, `gst.value`, `gst.pipeline`, `engine.policy`, `engine.api` (yalnız `run`), `engine.local`, `wire` (yalnız `RunResult`), `doc.conffile`, `doc.planning` (şablonsuz) → `gps-run pipeline.conf x=y`, v2 sözleşmesiyle. *İlk aslan.* Ayrıntı: `step1-engine-core.md`.
+2. **Yalıtım, doğrulama, kayıt, şablonlar:** `os.files`, `os.places`, `gst.registry`, `wire` (tamamı), `engine.supervisor`, `gps-engine-worker`, `doc.templates` → `gps-inspect`, `gps-validate`, `gstgpsconf`; CLI'lar şablonlu `.conf`'ları da çalıştırır.
+3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse` → `gps-monitor`, `gps-import`.
+4. **Eleman atölyesi:** `sdk.element`, `nvidia`, `os.toolchain`, `forge.*` → `gps-element new|build|install`.
+5. **Paketleyici:** `ship.package`, `sdk.runtime` → `gps-ship`.
+6. **Stüdyo çekirdeği + MCP:** `doc.*`, `model.history`, `commands`, `ai.*` (köprü hariç) → ekransız `gps-mcp`.
+7. **GUI:** `qtui`, `ui.*`, `layoutengine`, `ai.bridge` → `gstpipestudio`.
+
+---
+
+## 10. v3 çalışma kuralları
+
+1. Her modül başlığında: iş cümlesi + **sakladığı sır** + bu rehberdeki C numarası. Sözleşme modülleri (`engine.api`) yalnız arayüz taşır ve bundan muaftır.
+2. Arayüz koddan önce yazılır; her soyut arayüzün sözleşme testi vardır (`engine.local` ve `engine.supervisor` aynı testten geçer).
+3. Bir sırrı bilen ikinci modül mekanik olarak yakalanır: GType adları yalnız `gst.value`'da, `GST_REGISTRY_1_0` yalnız `engine.supervisor`'da, zaman aşımı sabitleri yalnız sahiplerinde, JSON anahtarları yalnız `wire`'da.
+4. Rehber ile kod aynı commit'te değişir.
+5. Kapılar kurulum dışında iş kuralı içermez.
+
+---
+
+## 11. Karar kaydı (2. tur)
+
+Neon (Parnas incelemesi) ve Hydrogen (v2 doğrulaması) bulgularının hangisinin nasıl işlendiği:
+
+| Bulgu | Karar |
+|---|---|
+| Neon #1 süreç yalıtımı GStreamer gerçekleriyle çelişiyor | **Kabul.** `engine.supervisor` üç süreç ömrüyle; `gst.registry`'den çatallama çıkarıldı; yalıtım garanti olarak tanımlandı |
+| Neon #2 `assemble/drive/probe` akış adımına göre bölme | **Kabul.** Aynı canlı veri yapısını (bin, pad tablosu, kilit, bus) paylaşıyorlar → tek `gst.pipeline` |
+| Neon #3 `Plan`'de `requestSrc` yok; caps parametreleri sınırda yanlış | **Kabul.** `requestSrc` eklendi; parametre değerleri `doc.planning`'de uygulanır; çalışma anı parametresi yalnız eleman özelliği |
+| Neon #4 paket için pad şablonları, sink ghost pad'leri, `appsrc`/`fakesink`, statik bağlama | **Kabul.** `ship.package` (C32) bunları sahiplenir; `gst.pipeline` hem sink hem src boş pad'leri ghost'lar |
+| Neon #5 döngü ve seviye hataları | **Kabul.** `conffile` ham sözdizimi; seviyeler yeniden hesaplandı; SDK'lar ve köprü DAG'a eklendi |
+| Neon #6 kurulum sırası | **Kabul.** Yalıtım ve şablonlar 2. adıma, `gstgpsconf` 2. adıma, `sdk.element` 4. adıma |
+| Neon #7 çift sahipli sırlar | **Kabul.** Her sır tek satır; her yaprağa C numarası |
+| Neon #8 eksik sırlar | **Kabul.** Köprü, sürüm geçmişi, eklenti deposu, katalog önbelleği, ortam kontrolü eklendi |
+| Neon #9 arayüzlerde iptal, içe alma sonucu, gözlemci ömrü; `Workshop` sanal olmamalı | **Kabul.** |
+| Neon #10 `memory:NVMM` tek başına yetmez; temel tesisat adları kaçınılmaz | **Kabul.** §3 daraltıldı; kayıt hem bellek özelliklerini hem eklenti meta verisini verir |
+| Neon #11 her değişken ayrı modül olmasın; küçük modüller birleşsin | **Kabul.** Değişkenler modül içinde dosya; `policy.run` + `policy.validation` → `engine.policy`; entegrasyon belgesi `ship.package`'a |
+| Neon #11 "doğrulama zamanlaması yalnız GUI'nin işi" | **Ret.** MCP de belgeyi düzenleyip doğrulama istiyor; iki yüz ortak kullandığı için `doc`'ta kalır |
+| Neon #12 gözlemci çağrılarının koşulları | **Kabul.** Sınırlı kuyruk; engellemez, istisna atmaz |
+| Hydrogen düzeltmeleri (C5/C8/C23/C27/C31, rol 4 yerde, ata kuralı ayrıntısı) ve eksik 10 yer | **Kabul.** "v2'de" sütunları güncellendi |
+
+Adım 1 tanımından geri gelen değişiklikler (C45, `RunOptions`, C23 paylaşımı, sözleşme modülü muafiyeti, 1. adım listesi): `step1-engine-core.md` §13.
