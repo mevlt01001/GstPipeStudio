@@ -81,7 +81,6 @@ layout::Node CanvasLayout::tree(const QStringList& elements) const {
         const QString box = outline.boxOf(name);
         const QStringList path = outline.framesAround(name);
         if (placed.contains(box)) continue;
-        const bool instance = box != name;
         if (!chosen.isEmpty()) {
             const QStringList inside = outline.membersOf(box);
             if (std::none_of(inside.begin(), inside.end(), [&](const QString& m) { return chosen.contains(m); })) continue;

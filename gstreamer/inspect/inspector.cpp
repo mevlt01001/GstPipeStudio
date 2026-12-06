@@ -4,6 +4,7 @@
 #include "nativeinfo.h"
 #include "nativepad.h"
 
+#include <gst/gst.h>
 #include <algorithm>
 
 namespace gps {

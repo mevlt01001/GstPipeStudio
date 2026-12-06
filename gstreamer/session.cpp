@@ -1,4 +1,5 @@
 #include "session.h"
+#include "builder.h"
 #include "gstcompat.h"
 #include "telemetry.h"
 

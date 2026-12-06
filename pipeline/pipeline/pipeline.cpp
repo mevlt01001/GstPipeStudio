@@ -1,5 +1,4 @@
 #include "pipeline.h"
-#include "templates.h"
 #include <algorithm>
 #include <set>
 #include <stdexcept>

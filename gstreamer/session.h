@@ -6,11 +6,12 @@
 #include <map>
 #include <string>
 
-#include "builder.h"
 #include "graph.h"
 #include "runtime.h"
 
 namespace gps {
+
+using LogFn = std::function<void(const std::string& line)>;
 
 struct UpdateOptions {
     int timeoutMs = 10000;

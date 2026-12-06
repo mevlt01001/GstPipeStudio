@@ -1,1 +1,1 @@
-gps_component(gps_pipeline_pipeline DEPS gps_pipeline_graph gps_pipeline_runtime gps_pipeline_templates)
+gps_component(gps_pipeline_pipeline DEPS gps_pipeline_graph gps_pipeline_runtime)

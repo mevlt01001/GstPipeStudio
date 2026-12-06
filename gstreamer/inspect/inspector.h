@@ -5,8 +5,6 @@
 #include <string>
 #include <vector>
 
-#include <gst/gst.h>
-
 #include "catalog.h"
 
 namespace gps {
