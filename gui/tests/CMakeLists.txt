@@ -4,6 +4,11 @@ set(CMAKE_AUTOMOC ON)
 
 set(GPS_FAKE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/fake)
 set(GPS_SHOT_DIR ${CMAKE_BINARY_DIR}/report/screenshots)
+# The tests' own temp and XDG data folders, side by side: what they move to the trash lands in their own trash, never
+# the user's (Qt trashes a file only within its own file system, so the two must share one).
+set(GPS_TEST_HOME ${CMAKE_BINARY_DIR}/test-home)
+file(MAKE_DIRECTORY ${GPS_TEST_HOME}/tmp ${GPS_TEST_HOME}/data)
+set(GPS_TEST_HOME_ENV "TMPDIR=${GPS_TEST_HOME}/tmp;XDG_DATA_HOME=${GPS_TEST_HOME}/data")
 
 function(gps_gui_test name)
     add_executable(${name} ${name}.cpp)
@@ -14,7 +19,7 @@ function(gps_gui_test name)
         GPS_ELEMENT_SDK_BUILD_DIR="${GPS_ELEMENT_SDK_BUILD_DIR}")
     add_test(NAME gui.${name} COMMAND ${name})
     set_tests_properties(gui.${name} PROPERTIES LABELS gui TIMEOUT 300
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_FAKE_DIR};QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu")
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;PYTHONDONTWRITEBYTECODE=1;GPS_BIN_DIR=${GPS_FAKE_DIR};QT_QPA_FONTDIR=/usr/share/fonts/truetype/dejavu;${GPS_TEST_HOME_ENV}")
 endfunction()
 
 gps_gui_test(controller_test)

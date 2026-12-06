@@ -1328,9 +1328,8 @@ private slots:
 
     // Del moves to the trash after a confirm, which warns when the file is open with unsaved changes.
     void deleteMovesToTheTrashAfterAConfirm() {
-        QTemporaryDir root, library, data;
+        QTemporaryDir root, library;  // the trash is the test run's own: gps_gui_test sets TMPDIR and XDG_DATA_HOME
         useUserDir(library.path());
-        qputenv("XDG_DATA_HOME", data.path().toUtf8());  // the trash of this test
         MainWindow w(servicesOf(*c), c.get());
         w.show();
         QVERIFY(!addSource(*c, "videotestsrc").isEmpty());
@@ -1363,7 +1362,6 @@ private slots:
         QTest::keyClick(tree, Qt::Key_Delete);
         QVERIFY(asked.contains("Open with unsaved changes: door.conf"));
         QVERIFY(QFile::exists(door));
-        qunsetenv("XDG_DATA_HOME");
         useUserDir({});
     }
 
