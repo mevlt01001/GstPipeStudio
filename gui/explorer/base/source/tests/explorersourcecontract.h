@@ -12,7 +12,6 @@ namespace contract {
 struct ExplorerSourceCase {
     QString name;
     EditorState activeEditor;
-    bool expectLocationSideEffect = false;
     std::function<std::unique_ptr<ExplorerSource>()> make;
 };
 
@@ -70,10 +69,6 @@ inline void runExplorerSourceContract(const ExplorerSourceCase& c) {
         auto fresh = c.make();
         (void)fresh->location(c.activeEditor);
         const QString afterEmpty = fresh->location(EditorState{});
-        if (c.expectLocationSideEffect) {
-            QEXPECT_FAIL("", "audit §3.2: ProjectSection::location mutates mutable folder_ inside const method",
-                         Continue);
-        }
         QVERIFY(afterEmpty.isEmpty());
     }
 }

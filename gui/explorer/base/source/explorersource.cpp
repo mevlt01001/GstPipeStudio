@@ -134,7 +134,7 @@ QString ProjectSection::pipelineOf(const QString& folder) {
     return confs.isEmpty() ? QString() : dir.filePath(confs.first());
 }
 
-QString ProjectSection::location(const EditorState& editor) const {
+void ProjectSection::observe(const EditorState& editor) {
     if (const QString front = folderOf(editor.projectConf); !front.isEmpty()) folder_ = front;
     // The project's folder went away with no tab of it open: nothing to show.
     if (!folder_.isEmpty() && !QFileInfo(folder_).isDir()) {
@@ -142,7 +142,16 @@ QString ProjectSection::location(const EditorState& editor) const {
         for (const QString& open : editor.openFiles()) held = held || folderOf(open) == folder_;
         if (!held) folder_.clear();
     }
-    return folder_;
+}
+
+QString ProjectSection::location(const EditorState& editor) const {
+    if (const QString front = folderOf(editor.projectConf); !front.isEmpty()) return front;
+    if (folder_.isEmpty()) return {};
+    if (QFileInfo(folder_).isDir()) return folder_;
+    for (const QString& open : editor.openFiles()) {
+        if (folderOf(open) == folder_) return folder_;
+    }
+    return {};
 }
 
 QString ProjectSection::label(const EditorState& editor) const {

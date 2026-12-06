@@ -238,6 +238,7 @@ void Explorer::present(const EditorState& editor) {
     const bool context = editor.projectConf != editor_.projectConf || editor.openFiles() != editor_.openFiles();
     const bool moved = editor.front != editor_.front;
     editor_ = editor;
+    for (const Section& s : std::as_const(sections_)) s.source->observe(editor_);
     if (context) refresh();
     for (const Section& s : std::as_const(sections_)) decorate(s.header);
     showHeader();
@@ -247,6 +248,7 @@ void Explorer::present(const EditorState& editor) {
 void Explorer::refreshSoon() { settle_.start(); }
 
 void Explorer::refresh() {
+    for (Section& s : sections_) s.source->observe(editor_);
     for (Section& s : sections_) reload(s);
     rewatch();
     showHeader();

@@ -37,6 +37,7 @@ public:
     virtual QStringList watched(const EditorState&) const { return {}; }  // folders whose changes it shows
     virtual QList<ExplorerAction> quickActions() const { return {}; }  // the buttons of its header
     virtual void refresh() {}  // Refresh: reads again what it does not watch
+    virtual void observe(const EditorState&) {}  // updates any tracked editor state before const queries
     virtual QString location(const EditorState&) const { return QString(); }  // the folder its header stands for
     // Nothing to show until the user opens something: the view offers idleActions and suggestions instead of rows.
     virtual bool idle(const EditorState&) const { return false; }
@@ -73,6 +74,7 @@ public:
     QString emptyHint() const override { return "This project folder is empty"; }
     QStringList watched(const EditorState& editor) const override;
     QList<ExplorerAction> quickActions() const override;
+    void observe(const EditorState& editor) override;
     QString location(const EditorState& editor) const override;
     bool idle(const EditorState& editor) const override { return location(editor).isEmpty(); }
     QList<ExplorerAction> idleActions() const override { return {ExplorerAction::OpenProject, ExplorerAction::NewProject}; }
@@ -89,7 +91,7 @@ private:
     const TemplateLibrary& library_;
     const Settings& settings_;
     QString projectsRegistryFile_;
-    mutable QString folder_;  // the project shown: the front tab's, kept while the front tab has none
+    QString folder_;  // the project shown: the front tab's, kept while the front tab has none
 };
 
 // A component provider's components: the template library, the plugins.

@@ -51,7 +51,6 @@ private slots:
             f.close();
 
             c.activeEditor.projectConf = confPath;
-            c.expectLocationSideEffect = true;
             c.make = [&] {
                 return std::make_unique<ProjectSection>(library, settings, dir.filePath("projects.json"), nullptr);
             };
