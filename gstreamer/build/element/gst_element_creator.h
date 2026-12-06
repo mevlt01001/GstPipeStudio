@@ -9,10 +9,9 @@
 #include <gst/gst.h>
 
 #include "graph.h"
+#include "logfn.h"
 
 namespace gps {
-
-using LogFn = std::function<void(const std::string& line)>;
 
 class GstElementCreator {
 public:

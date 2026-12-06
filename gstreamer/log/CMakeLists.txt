@@ -1,0 +1,1 @@
+gps_component(gps_gstreamer_log)

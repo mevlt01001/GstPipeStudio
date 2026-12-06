@@ -14,11 +14,10 @@
 #include <gst/gst.h>
 
 #include "graph.h"
+#include "logfn.h"
 #include "runtime.h"
 
 namespace gps {
-
-using LogFn = std::function<void(const std::string& line)>;
 
 struct BuildOptions {
     bool temporaryEnds = false;                  // update(): free src pads get queue ! typefind ! fakesink
