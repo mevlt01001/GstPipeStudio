@@ -524,6 +524,48 @@ def check_app_state(files: list[pathlib.Path], violations: list[str]) -> None:
                 violations.append(hit)
 
 
+def check_resource_ownership(
+    files: list[pathlib.Path],
+    uses: dict[str, set[str]],
+    violations: list[str],
+) -> None:
+    qt_res_re = re.compile(r"\bqt_add_resources\(\s*\S+\s+(\w+)")
+    init_res_re = re.compile(r"\bQ_INIT_RESOURCE\(\s*(\w+)\s*\)")
+    owners: dict[str, str] = {}
+    for cmake in ROOT.rglob("CMakeLists.txt"):
+        rel = cmake.relative_to(ROOT)
+        if any(part.startswith("build") or part in (".git", "external", "tests") for part in rel.parts):
+            continue
+        mod = module_of(rel)
+        for m in qt_res_re.finditer(cmake.read_text(encoding="utf-8", errors="replace")):
+            owners[m.group(1)] = mod
+
+    def reaches(start: str) -> set[str]:
+        seen: set[str] = set()
+        stack = [start]
+        while stack:
+            cur = stack.pop()
+            for nxt in uses.get(cur, ()):
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        return seen
+
+    for path in files:
+        cleaned = strip_comments_and_strings(path.read_text(encoding="utf-8", errors="replace"))
+        for m in init_res_re.finditer(cleaned):
+            res = m.group(1)
+            owner = owners.get(res)
+            if not owner:
+                continue
+            rel = path.relative_to(ROOT)
+            caller = module_of(rel)
+            if caller != owner and owner not in reaches(caller):
+                violations.append(
+                    f"resource-order: {rel} initializes resource '{res}' owned by '{owner}' without dependency"
+                )
+
+
 def main() -> int:
     files = tree_files()
     comp_graph, comp_module = component_graph()
@@ -554,6 +596,7 @@ def main() -> int:
     check_header_jobs(files, violations)
     check_member_homes(files, violations)
     check_app_state(files, violations)
+    check_resource_ownership(files, uses, violations)
 
     now = sorted(set(violations))
     if "--write-baseline" in sys.argv or "--write-baselines" in sys.argv:
