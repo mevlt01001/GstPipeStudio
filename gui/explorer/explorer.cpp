@@ -233,12 +233,31 @@ void Explorer::reread(ExplorerSource* source) {
     refresh();
 }
 
-void Explorer::present(const EditorState& editor) {
+EditorState Explorer::resolveProject(EditorState editor) {
+    if (!editor.projectConf.isEmpty()) lastProjectConf_ = editor.projectConf;
+    else editor.projectConf = lastProjectConf_;
+    if (!editor.projectConf.isEmpty()) {
+        const QString folder = QFileInfo(editor.projectConf).absolutePath();
+        if (!QFileInfo(folder).isDir()) {
+            const QStringList open = editor.openFiles();
+            const bool held = std::any_of(open.begin(), open.end(), [&](const QString& path) {
+                return QFileInfo(path).absolutePath() == folder;
+            });
+            if (!held) {
+                lastProjectConf_.clear();
+                editor.projectConf.clear();
+            }
+        }
+    }
+    return editor;
+}
+
+void Explorer::present(const EditorState& incoming) {
+    const EditorState editor = resolveProject(incoming);
     if (editor == editor_) return;  // the window tells after every change; most change nothing here
     const bool context = editor.projectConf != editor_.projectConf || editor.openFiles() != editor_.openFiles();
     const bool moved = editor.front != editor_.front;
     editor_ = editor;
-    for (const Section& s : std::as_const(sections_)) s.source->observe(editor_);
     if (context) refresh();
     for (const Section& s : std::as_const(sections_)) decorate(s.header);
     showHeader();
@@ -248,7 +267,7 @@ void Explorer::present(const EditorState& editor) {
 void Explorer::refreshSoon() { settle_.start(); }
 
 void Explorer::refresh() {
-    for (Section& s : sections_) s.source->observe(editor_);
+    editor_ = resolveProject(editor_);
     for (Section& s : sections_) reload(s);
     rewatch();
     showHeader();
