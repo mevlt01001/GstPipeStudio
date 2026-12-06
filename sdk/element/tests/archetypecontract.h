@@ -65,11 +65,9 @@ inline void verifyLifecycleAndDataflow(const char* pipelineName, GstElement* src
     gst_object_unref(pipe);
 }
 
-// Contract (sdk/element/include/gps_elem/archetypes.h:339-340,447-448):
+// Contract (sdk/element/include/gps_elem/archetypes.h:339-342,449-452):
 // A VideoFilterElement/AudioFilterElement whose isInPlace() returns false without overriding
-// filterOutOfPlace() should fail (not silently return GST_FLOW_OK with uninitialized output).
-// Today archetypes.h returns GST_FLOW_OK by default — tracked as an explicit XFAIL check so fixing
-// it triggers an XPASS failure and forces removal of the expectation.
+// filterOutOfPlace() fails with GST_FLOW_NOT_SUPPORTED (surfaces as GST_MESSAGE_ERROR on the bus).
 inline void verifyUnimplementedFilterModeTrap(const char* name, GstElement* srcElem, GstElement* filtElem,
                                               GstElement* sinkElem,
                                               const std::function<void(GstElement* src)>& pushOne) {
@@ -80,12 +78,7 @@ inline void verifyUnimplementedFilterModeTrap(const char* name, GstElement* srcE
     TEST_CHECK(gst_element_set_state(pipe, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
     pushOne(srcElem);
     const GstMessageType terminal = waitForBusTerminal(pipe);
-    // Known LSP trap (audit §3.2): terminal is GST_MESSAGE_EOS instead of GST_MESSAGE_ERROR.
-    if (terminal == GST_MESSAGE_ERROR) {
-        std::fprintf(stderr, "XPASS %s: unimplemented filterOutOfPlace now fails as expected; remove XFAIL!\n", name);
-        std::abort();
-    }
-    TEST_EQ(terminal, GST_MESSAGE_EOS);
+    TEST_EQ(terminal, GST_MESSAGE_ERROR);
     gst_element_set_state(pipe, GST_STATE_NULL);
     gst_object_unref(pipe);
 }

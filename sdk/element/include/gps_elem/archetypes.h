@@ -337,7 +337,9 @@ public:
     }
 
     virtual GstFlowReturn filterInPlace(VideoFrame& /*frame*/) { return GST_FLOW_OK; }
-    virtual GstFlowReturn filterOutOfPlace(const VideoFrame& /*inFrame*/, VideoFrame& /*outFrame*/) { return GST_FLOW_OK; }
+    virtual GstFlowReturn filterOutOfPlace(const VideoFrame& /*inFrame*/, VideoFrame& /*outFrame*/) {
+        return GST_FLOW_NOT_SUPPORTED;
+    }
 
 protected:
     std::optional<VideoInfo> m_inInfo;
@@ -445,7 +447,9 @@ public:
     }
 
     virtual GstFlowReturn filterInPlace(AudioFrame& /*frame*/) { return GST_FLOW_OK; }
-    virtual GstFlowReturn filterOutOfPlace(const AudioFrame& /*inFrame*/, AudioFrame& /*outFrame*/) { return GST_FLOW_OK; }
+    virtual GstFlowReturn filterOutOfPlace(const AudioFrame& /*inFrame*/, AudioFrame& /*outFrame*/) {
+        return GST_FLOW_NOT_SUPPORTED;
+    }
 
 protected:
     std::optional<AudioInfo> m_inInfo;
