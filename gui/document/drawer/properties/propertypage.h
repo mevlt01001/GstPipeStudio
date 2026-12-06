@@ -35,6 +35,7 @@ public:
     QString sinkPad() const;  // "" when there was nothing to choose
 
     void focusFirst() override;
+    void focusSearch() override;
 
 signals:
     void confirmed();  // the accept button or Enter

@@ -14,7 +14,6 @@ namespace contract {
 
 struct DrawerPageCase {
     QString name;
-    bool expectFocusSearchIgnored = false;
     std::function<std::unique_ptr<DrawerPage>()> make;
 };
 
@@ -46,10 +45,6 @@ inline void runDrawerPageContract(const DrawerPageCase& c) {
             QCoreApplication::processEvents();
             page->focusSearch();
             QCoreApplication::processEvents();
-            if (c.expectFocusSearchIgnored) {
-                QEXPECT_FAIL("", "audit §3.2: PropertyPage has search_ QLineEdit but does not override focusSearch()",
-                             Continue);
-            }
             QVERIFY(search->hasFocus());
         }
     }

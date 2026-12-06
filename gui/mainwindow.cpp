@@ -794,7 +794,7 @@ void MainWindow::addLaunch() {
 // The drawer's search when it is open, else the Properties tab's first field.
 void MainWindow::focusSearch() {
     if (drawer()->isOpen()) drawer()->focusSearch();
-    else if (flows()->propertyPage()) flows()->propertyPage()->focusFirst();
+    else if (flows()->propertyPage()) flows()->propertyPage()->focusSearch();
 }
 
 void MainWindow::showWelcomeTour() {

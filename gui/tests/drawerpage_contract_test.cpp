@@ -47,7 +47,6 @@ private slots:
                 return std::make_unique<PickerPage>(data);
             };
         } else if (kind == "property") {
-            c.expectFocusSearchIgnored = true;
             c.make = [] {
                 PropertyPageInput in;
                 in.info.entry.factory = "videotestsrc";

@@ -189,6 +189,11 @@ PropertyPage::PropertyPage(const PropertyPageInput& input, QWidget* parent) : Dr
 
 void PropertyPage::focusFirst() { search_->setFocus(); }
 
+void PropertyPage::focusSearch() {
+    search_->setFocus();
+    search_->selectAll();
+}
+
 QString PropertyPage::sinkPad() const { return sinkPads_ ? sinkPads_->currentText() : QString(); }
 
 void PropertyPage::filter(const QString& text) {
