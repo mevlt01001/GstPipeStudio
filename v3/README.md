@@ -1,0 +1,15 @@
+# GstPipeStudio v3
+
+Built from scratch by Parnas' criteria: one module = one secret. The design is `docs/v3/module-guide.md`; each step has
+its own document (`docs/v3/step1-engine-core.md`). v3 builds apart from v2 while it grows.
+
+```sh
+cmake -S v3 -B build-v3 && cmake --build build-v3 -j4 && (cd build-v3 && ctest -j4 --output-on-failure)
+python3 v3/scripts/check_uses.py v3 --levels   # the uses structure, also run by ctest
+```
+
+Rules: code lives only in leaf modules (`model/padkey`, `gst/pipeline`, ...); inner folders group them. A module
+includes only its own headers and those of its `DEPS`; GStreamer headers stay inside `gst.*`. Gates (`gates/*`) wire
+modules and hold no rule.
+
+Step 1 (done): `gps-run plan.conf name=value` with v2's contract — v2's `tests/cli/cli_run_test.py` is its acceptance test.

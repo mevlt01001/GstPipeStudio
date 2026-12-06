@@ -1,0 +1,46 @@
+// planning_test.cpp – which part of a document runs.
+#include "doc/planning/planning.h"
+#include "testing/check.h"
+
+using namespace gps;
+using gps::testing::contains;
+
+namespace {
+
+model::Graph document() {
+    model::Graph g;
+    g.setHeader({"demo", true, 3, 2});
+    g.add(model::Graph::Element{"src", "videotestsrc", "t1", {{"num-buffers", "3"}}, {}, {{"sink_%u", 2}}});
+    g.add(model::Graph::Element{"out", "fakesink", "", {}, {}, {}});
+    g.add(model::Graph::Link{{"src", "src"}, {"out", "sink"}, "video/x-raw", {}});
+    g.add(model::Graph::Expose{"frames", "src", "num-buffers"});
+    g.add(model::Graph::Template{"t1", {{"template", "Source"}, {"revision", "1"}}});
+    return g;
+}
+
+}  // namespace
+
+int main() {
+    // Presentation goes, the rest stays as it is; a copy whose members are present is bookkeeping only.
+    auto r = doc::planOf(document());
+    CHECK(std::holds_alternative<model::Plan>(r));
+    const model::Plan p = std::get<model::Plan>(r);
+    CHECK_EQ(p.elements.size(), size_t(2));
+    CHECK_EQ(p.elements[0].props.at("num-buffers"), std::string("3"));
+    CHECK(p.links[0].src == (model::SrcPadKey{"src", "src"}));
+    CHECK_EQ(p.links[0].caps, std::string("video/x-raw"));
+    CHECK(p.params[0] == (model::Plan::Param{"frames", "src", "num-buffers"}));
+
+    // A template copy with no members is a reference: not in step 1.
+    model::Graph ref = document();
+    ref.add(model::Graph::Template{"t2", {{"template", "Blur"}}});
+    auto refused = doc::planOf(ref);
+    CHECK(std::holds_alternative<model::PlanError>(refused) && contains(std::get<model::PlanError>(refused).message, "template Blur"));
+
+    // The structure rules are applied.
+    model::Graph cyc = document();
+    cyc.add(model::Graph::Link{{"out", "src"}, {"src", "sink"}, "", {}});
+    auto bad = doc::planOf(cyc);
+    CHECK(std::holds_alternative<model::PlanError>(bad) && contains(std::get<model::PlanError>(bad).message, "cycle"));
+    return gps::testing::finish("planning_test");
+}

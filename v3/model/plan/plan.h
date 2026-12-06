@@ -1,0 +1,55 @@
+// plan.h – what the engine runs: elements, links and run-time parameters, as plain values.
+// Secret (C39): the representation of the engine's input and its structural rules. A Plan holds no pointer and no
+// GStreamer type; it is copied and compared like a value.
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "model/padkey/padkey.h"
+
+namespace gps::model {
+
+struct Plan {
+    struct Element {
+        std::string name, factory;
+        std::map<std::string, std::string> props;   // property -> text
+        std::map<std::string, int> requestSrc;      // Request src template -> how many pads to ask for before linking
+        bool operator==(const Element& o) const { return name == o.name && factory == o.factory && props == o.props && requestSrc == o.requestSrc; }
+    };
+    struct Link {
+        SrcPadKey src;
+        SinkPadKey sink;
+        std::string caps;                                // "" = no filter
+        std::map<std::string, std::string> sinkPadProps; // written on the sink pad before linking
+        bool operator==(const Link& o) const { return src == o.src && sink == o.sink && caps == o.caps && sinkPadProps == o.sinkPadProps; }
+    };
+    struct Param {  // a run-time parameter: a name for one element property
+        std::string name, element, property;
+        bool operator==(const Param& o) const { return name == o.name && element == o.element && property == o.property; }
+    };
+
+    std::vector<Element> elements;
+    std::vector<Link> links;
+    std::vector<Param> params;
+
+    const Element* find(const std::string& name) const;
+    const Param* param(const std::string& name) const;
+    bool operator==(const Plan& o) const { return elements == o.elements && links == o.links && params == o.params; }
+};
+
+using ParamValues = std::map<std::string, std::string>;  // parameter name -> text
+
+struct PlanError {
+    std::string message;
+};
+
+// The structure rules, without GStreamer: unique valid names, non-empty factories and pads, links between existing
+// elements, one link per src pad and per Always sink pad, no cycle, unique parameter names on existing elements.
+std::optional<PlanError> check(const Plan& plan);
+// Names a value for a parameter the plan does not have. Whether the value fits is gst.value's to say.
+std::optional<PlanError> checkValues(const Plan& plan, const ParamValues& values);
+
+}  // namespace gps::model

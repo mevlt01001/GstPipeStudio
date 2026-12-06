@@ -1,0 +1,29 @@
+# GstPipeStudio v3 – built apart from v2 while it grows (docs/v3/module-guide.md, step 1: docs/v3/step1-engine-core.md).
+cmake_minimum_required(VERSION 3.16)
+project(GstPipeStudioV3 CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+add_compile_options(-Wall -Wextra)
+
+set(GPS_V3_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+get_filename_component(GPS_REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/.. ABSOLUTE)
+include(cmake/module.cmake)
+enable_testing()
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.20 gstreamer-base-1.0>=1.20)
+
+add_library(gps_testing INTERFACE)
+target_include_directories(gps_testing INTERFACE ${GPS_V3_ROOT})
+
+# Leaves only; inner folders group them. Order follows the uses levels.
+foreach(m json model/padkey model/plan model/graph gst/base gst/value gst/pipeline
+          engine/api engine/policy engine/local doc/conffile doc/planning wire gates/gps-run)
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
+        add_subdirectory(${m})
+    endif()
+endforeach()
+
+add_test(NAME architecture.uses COMMAND python3 ${GPS_V3_ROOT}/scripts/check_uses.py ${GPS_V3_ROOT})
+set_tests_properties(architecture.uses PROPERTIES LABELS architecture)
