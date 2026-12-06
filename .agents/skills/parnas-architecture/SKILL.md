@@ -1,42 +1,38 @@
 ---
 name: parnas-architecture
-description: Applies David Parnas's information-hiding, three-structure, program-family, and anti-aging methodology to decompose, audit, and refactor GstPipeStudio modules and community extension seams. Use when designing new subsystems, auditing modularity, removing dead or speculative abstractions, or planning multi-phase architectural cleanup.
+description: Applies David Parnas's information-hiding, A-7E secret taxonomy, uses-relation, program-family, and anti-aging methodology to decompose and evaluate software modules. Use when designing new subsystems, evaluating modular boundaries, or planning structural refactoring.
 ---
 
 # Parnas Architecture
 
-Apply David Parnas's 1972–1994 engineering discipline to keep GstPipeStudio's modules small, secret-hiding, contract-tested, and open to community extension without structural aging.
+Apply David Parnas's modularization theory (1972–1994) when deciding **what belongs inside a module** and **how to judge structural health**.
 
-This skill complements [component-tree](../component-tree/SKILL.md) (folder placement and CMake `DEPS` recipes), [architecture-audit](../architecture-audit/SKILL.md) (mechanical fitness checks), and [add-feature-module](../add-feature-module/SKILL.md) (new feature gates).
+For repository-specific folder placement, CMake `DEPS`, and verification commands, follow [component-tree](../component-tree/SKILL.md) and [architecture-audit](../architecture-audit/SKILL.md) rather than duplicating those rules here.
 
-## Core Criteria
+## Parnas Principles (with Source Papers)
 
-1. **One Secret per Module (1972):** Decompose by *likely-to-change design decisions* (data representation, external protocol, hardware/library quirk, UI flow), never by flowchart execution order. If a header's first-line job (`// name.h – <job>.`) needs "and", split the module.
-2. **Three Distinct Structures (1974):**
-   - **Module structure ("what is part of what"):** folder tree only (`pipeline/`, `gstreamer/`, `studio/`, `gui/`, `sdk/`).
-   - **Uses structure ("who needs whom"):** acyclic CMake `DEPS` DAG (`level = 1 + max(used)`). Never use a folder ancestor or a higher-level module.
-   - **Process/runtime structure:** threads, signals, callbacks, and IPC wired by the owner—never inferred from folder nesting.
-3. **A-7E Secret Taxonomy (1985):** Classify every module into one primary category—see [principles.md](references/principles.md):
-   - *Hardware / Platform-Hiding* (GStreamer, POSIX files, QuickJS/ELK, Qt theme/windowing)
-   - *Behavior-Hiding* (requirements-driven document flows, Explorer, MCP tools, drawer pages)
-   - *Software-Decision* (internal graph model, layout algorithms, wire JSON, box placement)
-4. **Program Families & Subsets (1976 / 1979):** Keep useful minimal subsets buildable independently (`pipeline;gstreamer` Qt-free engine CLI + plugin; headless `studio` MCP/export without `gui`).
-5. **Fake a Rational Design Process & Resist Aging (1986 / 1994):** Keep [modules.md](../../../docs/architecture/modules.md) and [components.md](../../../docs/architecture/components.md) synchronized with disk reality, lock behavior behind `ctest -L contract`, and eliminate bypasses, `dynamic_cast` probes, and header leaks before they calcify.
+1. **Decomposition by Secret, Not Flowchart (Parnas, 1972 — *Criteria To Be Used in Decomposing Systems into Modules*):**
+   - Decompose a system around *design decisions that are likely to change* (a data representation, an external device/API quirk, a file format, a policy), never around execution steps ("step 1, step 2").
+   - Every module hides one secret behind an interface that reveals nothing about how that secret is implemented.
+2. **A-7E Three-Axis Secret Taxonomy (Parnas, Clements & Weiss, 1985 — *The Modular Structure of Complex Systems*):**
+   - **Hardware / Platform-Hiding:** Secrets about physical devices, OS/POSIX facilities, or third-party runtimes.
+   - **Behavior-Hiding:** Secrets derived directly from external requirements—what the user sees and commands.
+   - **Software-Decision:** Internal algorithms, representations, and heuristics chosen by developers, independent of hardware or external requirements.
+   - See [principles.md](references/principles.md) for the full paper-to-principle mapping.
+3. **Precise Definition of `uses` vs `calls` (Parnas, 1974; 1979):**
+   - Program *A* **uses** program *B* if and only if *A* requires the presence of a correct implementation of *B* to satisfy *A*'s own specification.
+   - `uses` is not synonymous with `calls`: *A* can call *B* without using it (e.g., an optional error callback), and *A* can use *B* without calling it (e.g., relying on *B* to populate shared state or initialize a resource).
+4. **Program Families, Extension, and Contraction (Parnas, 1976; 1979):**
+   - Design a common core plus minimal increments so useful subsets can be built and shipped without carrying unwanted features.
+   - Contracting a feature should touch only the modules that hide that feature's secret, never core data models or unrelated layers.
+5. **Module Guide & Faking a Rational Design Process (Parnas & Clements, 1986):**
+   - Real design happens iteratively, but documentation—the Module Guide (tree of secrets) and Abstract Interfaces—must be kept current as if the system had been derived cleanly from requirements.
+6. **Two Causes of Software Aging (Parnas, 1994):**
+   - **Lack of movement:** Failing to adapt to changing user needs and environments.
+   - **Ignorant surgery:** Making quick patches without understanding the original modular boundaries, causing structural decay and leaked secrets.
 
-## Community Extension Seams
+## Local Repository Conventions
 
-Keep open extension points narrow (`<= 8` pure virtual methods, zero data members, `I...` prefix for pure C++ interfaces) and backed by a `tests/*contract.h` suite:
-- **Pipeline / Engine:** `gps::IExecutionBackend`, `gps::IAction`, `sdk/element` archetypes (`SourceElement`, `SinkElement`, `TransformElement`, `VideoFilterElement`, `AudioFilterElement`).
-- **Studio / Agent:** `IMcpTool` (`ExtensionRegistry`), `IPipelineExporter`, `ComponentCatalog`, `IComponentLibrary`, `IComponentDocuments`, `SaveTarget`.
-- **GUI:** `DrawerPage`, `ExplorerSource`, canvas host protocols (`PadHost`, `LinkHost`, `DragHost`, `BoxHost`, `FrameHost`).
-
-## Workflow
-
-1. **Measure first:** Inventory callers (`git grep -n`), CMake `DEPS`, and computed levels (`python3 scripts/check_architecture.py --levels`).
-2. **Protect with contracts:** Ensure every abstraction being changed has a contract suite (`ctest -L contract`) before touching production code. See [refactoring-playbook.md](references/refactoring-playbook.md).
-3. **Refactor in small commits:** Use Strangler Fig when splitting wide faces, keep pure `git mv` separate from logic edits, and avoid `Co-Authored-By` or AI trailers.
-4. **Verify mechanically after each phase:**
-   ```sh
-   python3 scripts/check_agents_governance.py && python3 scripts/check_architecture.py
-   docker/dev.sh deepstream 'cmake -U GPS_DIRS -S . -B build-docker-deepstream && cmake --build build-docker-deepstream -j4 && cd build-docker-deepstream && ctest -j4 --output-on-failure && ctest -L contract --output-on-failure'
-   ```
+Repo-specific enforcement rules live in their owning files—do not redefine them here:
+- Folder placement, CMake `DEPS`/`PARTS`, `<= 8` pure virtuals (`I...` prefix), and Qt/GStreamer boundaries: [component-tree](../component-tree/SKILL.md) and [oop-architecture.md](../../rules/oop-architecture.md).
+- Diagnostic playbook for evaluating changes: [refactoring-playbook.md](references/refactoring-playbook.md).
