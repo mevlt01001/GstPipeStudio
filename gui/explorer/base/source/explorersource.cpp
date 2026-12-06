@@ -134,10 +134,15 @@ QString ProjectSection::pipelineOf(const QString& folder) {
     return confs.isEmpty() ? QString() : dir.filePath(confs.first());
 }
 
+void ProjectSection::editorChanged(const EditorState& editor) {
+    if (const QString front = folderOf(editor.projectConf); !front.isEmpty()) noted_ = front;
+}
+
 QString ProjectSection::location(const EditorState& editor) const {
-    const QString folder = folderOf(editor.projectConf);
-    if (folder.isEmpty()) return {};
-    if (QFileInfo(folder).isDir()) return folder;
+    const QString front = folderOf(editor.projectConf);
+    const QString folder = front.isEmpty() ? noted_ : front;
+    if (folder.isEmpty() || QFileInfo(folder).isDir()) return folder;
+    // The folder went away: still shown while a tab holds one of its files.
     for (const QString& open : editor.openFiles()) {
         if (folderOf(open) == folder) return folder;
     }

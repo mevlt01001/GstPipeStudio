@@ -32,6 +32,13 @@ set_tests_properties(gui.brand_test PROPERTIES LABELS gui TIMEOUT 60
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 gps_test_covers(gui.brand_test gps_gui_base_brand)
 
+add_executable(projectsection_test projectsection_test.cpp)
+target_link_libraries(projectsection_test PRIVATE gps_gui Qt6::Test)
+add_test(NAME gui.projectsection_test COMMAND projectsection_test)
+set_tests_properties(gui.projectsection_test PROPERTIES LABELS gui TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+gps_test_covers(gui.projectsection_test gps_gui_explorer_base_source gps_gui_explorer)
+
 add_executable(explorersource_contract_test explorersource_contract_test.cpp)
 target_link_libraries(explorersource_contract_test PRIVATE gps_gui Qt6::Test)
 target_include_directories(explorersource_contract_test PRIVATE ${GPS_ROOT}/gui/explorer/base/source/tests)

@@ -62,9 +62,9 @@ inline void runExplorerSourceContract(const ExplorerSourceCase& c) {
         }
     }
 
-    // 6. const location(editor) does not leak state from a previous EditorState into an empty EditorState.
-    // Contract (gui/explorer/base/source/explorersource.h:39, explorersource.cpp:136-145):
-    // A const query method should depend only on its EditorState argument without mutating hidden state.
+    // 6. Queries keep no state: what a section remembers comes only from editorChanged().
+    // Contract (gui/explorer/base/source/explorersource.h, editorChanged and location):
+    // a section never told anything answers location() from its argument alone.
     {
         auto fresh = c.make();
         (void)fresh->location(c.activeEditor);

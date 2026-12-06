@@ -72,7 +72,6 @@ private:
     void showMenu(const QPoint& at);
     void startRename(const QString& entryId);
     Section* sectionOf(const QTreeWidgetItem* item);
-    EditorState resolveProject(EditorState editor);
     ExplorerEntry sourceEntry(const QTreeWidgetItem* item) const;  // as its section made it
     QList<ExplorerAction> actionsOf(const QTreeWidgetItem* item);  // what its section offers for it
 
@@ -88,5 +87,4 @@ private:
     QFileSystemWatcher watcher_;
     QTimer settle_;
     EditorState editor_;
-    QString lastProjectConf_;
 };
