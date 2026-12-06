@@ -1,6 +1,6 @@
 #include "aboutdialog.h"
+#include "brand.h"
 #include "buildinfo.h"
-#include "icons.h"
 #include <QApplication>
 #include <QClipboard>
 #include <QDialogButtonBox>
@@ -17,8 +17,7 @@ AboutDialog::AboutDialog(const QString& runtime, QWidget* parent) : QDialog(pare
     layout->setSpacing(16);
     auto* logo = new QLabel(this);
     logo->setAlignment(Qt::AlignCenter);
-    Icons::initResources();
-    auto* movie = new QMovie(":/brand/animation.gif", QByteArray(), this);
+    auto* movie = new QMovie(Brand::animationPath(), QByteArray(), this);
     movie->jumpToFrame(0);
     movie->setScaledSize(movie->frameRect().size().scaled(QSize(480, 180), Qt::KeepAspectRatio));
     logo->setMovie(movie);

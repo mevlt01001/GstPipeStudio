@@ -25,6 +25,13 @@ gps_gui_test(support_test)
 gps_gui_test(layout_test)
 gps_gui_test(real_tools_test)  # needs the real helpers: it gets their folder from this build
 
+add_executable(brand_test brand_test.cpp)
+target_link_libraries(brand_test PRIVATE gps_gui_base_brand Qt6::Test)
+add_test(NAME gui.brand_test COMMAND brand_test)
+set_tests_properties(gui.brand_test PROPERTIES LABELS gui TIMEOUT 60
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+gps_test_covers(gui.brand_test gps_gui_base_brand)
+
 add_executable(explorersource_contract_test explorersource_contract_test.cpp)
 target_link_libraries(explorersource_contract_test PRIVATE gps_gui Qt6::Test)
 target_include_directories(explorersource_contract_test PRIVATE ${GPS_ROOT}/gui/explorer/base/source/tests)

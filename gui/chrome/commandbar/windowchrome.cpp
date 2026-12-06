@@ -12,6 +12,7 @@
 #include <QToolButton>
 #include <QWindow>
 
+#include "brand.h"
 #include "theme.h"
 
 namespace {
@@ -39,7 +40,7 @@ WindowChrome::WindowChrome(QMainWindow* window, QMenuBar* menu, const CommandBar
     row->setSpacing(6);
 
     auto* logo = new QLabel(this);
-    logo->setPixmap(QIcon(":/brand/gstpipestudio.png").pixmap(22, 22));
+    logo->setPixmap(Brand::logo(22));
     logo->setFixedSize(24, 24);
     logo->setAlignment(Qt::AlignCenter);
     row->addWidget(logo);
