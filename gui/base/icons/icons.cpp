@@ -7,6 +7,11 @@
 
 #include "theme.h"
 
+static void initBrandResources() {
+    Q_INIT_RESOURCE(branding);
+    Q_INIT_RESOURCE(appicon);
+}
+
 namespace Icons {
 
 namespace {
@@ -284,7 +289,16 @@ void drawStroke(QPainter& p, Name name, const QColor& c) {
 
 }  // namespace
 
+void initResources() {
+    static const bool done = ([] {
+        initBrandResources();
+        return true;
+    })();
+    (void)done;
+}
+
 QIcon icon(Name name, const QColor& color, int px) {
+    initResources();
     const QColor tint = color.isValid() ? color : Theme::text();
     const int dpr = 2;
     QPixmap pm(px * dpr, px * dpr);

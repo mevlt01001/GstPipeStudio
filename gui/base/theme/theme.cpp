@@ -370,8 +370,6 @@ QFrame#separator { background: @line@; max-height: 1px; }
 }
 
 void Theme::apply(QApplication& app, Mode mode) {
-    Q_INIT_RESOURCE(branding);
-    Q_INIT_RESOURCE(appicon);
     WheelGuard::install(app);
     app.setStyle("Fusion");
     app.setFont(uiFont(10));

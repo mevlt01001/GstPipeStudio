@@ -48,6 +48,7 @@ enum class Name {
     CollapseAll,  // a box with a minus: every folder shut
 };
 
+void initResources();
 QIcon icon(Name name, const QColor& color = QColor(), int px = 16);
 
 inline QIcon folder(const QColor& c = QColor(), int px = 16) { return icon(Name::Folder, c, px); }

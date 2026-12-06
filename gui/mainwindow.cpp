@@ -3,6 +3,7 @@
 #include "projecttarget.h"
 
 #include "diskflow.h"
+#include "icons.h"
 #include "templateflow.h"
 #include "launchtext.h"
 
@@ -91,6 +92,7 @@ MainWindow::MainWindow(AppServices& services, DocumentSessions* sessions, Contro
       menus_(new ContextMenus(*commands_, this)) {
     setObjectName("mainWindow");
     setWindowFlag(Qt::FramelessWindowHint);
+    Icons::initResources();
     setWindowIcon(QIcon(":/brand/gstpipestudio.png"));
     setMinimumSize(960, 600);
     resize(1360, 860);
