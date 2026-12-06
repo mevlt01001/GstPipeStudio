@@ -47,12 +47,13 @@ gps  (the repository root: its gates are the programs)
 │   └── 1.12 wire                                the JSON the helper programs print and the GUI reads (SPEC 7)
 │       └── 1.12.1 json                          the smallest JSON writer and reader that do the job
 ├── 2 gstreamer
-│   ├── 2.1 terms                                GLib text as std::string, and the two GStreamer calls that appeared in 1.20; older GStreamer (1.16 and up) gets the old equivalents
-│   ├── 2.2 inspect                              what the GStreamer registry knows about elements, as the plain structs of catalog.h (SPEC 7, gps-inspect)
-│   ├── 2.3 import                               a gst-launch description read into a Graph: parsed by GStreamer, then its elements, properties and linked pads (gps-import)
-│   ├── 2.4 build                                builds a Graph natively into a GstBin, and the two things done with it: update() (SPEC 5: temporary ends, read every caps) and run() (SPEC 6: the real thing)
-│   │   └── 2.4.1 element                        one GStreamer element as the builder needs it: made from its Element, a property written from text after checking it against the property's spec, a Request pad asked by template name, its factory's traits
-│   └── 2.5 telemetry                            live samples from a running pipeline's pads (processing time, drop rate, age, queue level), never changing a buffer or the graph
+│   ├── 2.1 log                                  callback signature for engine diagnostic log lines
+│   ├── 2.2 terms                                GLib text as std::string, and the two GStreamer calls that appeared in 1.20; older GStreamer (1.16 and up) gets the old equivalents
+│   ├── 2.3 inspect                              what the GStreamer registry knows about elements, as the plain structs of catalog.h (SPEC 7, gps-inspect)
+│   ├── 2.4 import                               a gst-launch description read into a Graph: parsed by GStreamer, then its elements, properties and linked pads (gps-import)
+│   ├── 2.5 build                                builds a Graph natively into a GstBin, and the two things done with it: update() (SPEC 5: temporary ends, read every caps) and run() (SPEC 6: the real thing)
+│   │   └── 2.5.1 element                        one GStreamer element as the builder needs it: made from its Element, a property written from text after checking it against the property's spec, a Request pad asked by template name, its factory's traits
+│   └── 2.6 telemetry                            live samples from a running pipeline's pads (processing time, drop rate, age, queue level), never changing a buffer or the graph
 ├── 3 studio
 │   ├── 3.1 apppaths                             the per-user folder layout passed down from the process owner: state, plugins, templates, backups, and MCP audit directory
 │   ├── 3.2 buildinfo                            what this build is: its version, revision and channel, and the window title and settings name they make
@@ -137,10 +138,11 @@ gps  (the repository root: its gates are the programs)
     ├── 4.1 base
     │   ├── 4.1.1 theme                          the active desktop colour scheme and its shared widget and canvas roles
     │   │   └── 4.1.1.1 wheelguard               the mouse wheel never edits a value control: it scrolls the form around it
-    │   ├── 4.1.2 icons                          DPI-aware vector stroke icons tinted to the active Theme palette
-    │   ├── 4.1.3 prompt                         the one way the application asks the user something or tells of a failure
-    │   ├── 4.1.4 diskchange                     why a tab's file changed on disk: another program wrote it, or the template library wrote a newer revision of the template the tab edits (another tab saved it)
-    │   └── 4.1.5 docks                          the window's panels as dock widgets: Log, Validation, Live metrics, Properties and Caps under the canvas, the Explorer left of it
+    │   ├── 4.1.2 brand                          application brand artwork with self-initializing embedded resources
+    │   ├── 4.1.3 icons                          DPI-aware vector stroke icons tinted to the active Theme palette
+    │   ├── 4.1.4 prompt                         the one way the application asks the user something or tells of a failure
+    │   ├── 4.1.5 diskchange                     why a tab's file changed on disk: another program wrote it, or the template library wrote a newer revision of the template the tab edits (another tab saved it)
+    │   └── 4.1.6 docks                          the window's panels as dock widgets: Log, Validation, Live metrics, Properties and Caps under the canvas, the Explorer left of it
     ├── 4.2 chrome
     │   ├── 4.2.1 commandbar                     the window's 48px command bar: the logo, the menus (File, Edit, View, Pipeline, Help) one click away, the Ctrl+K palette trigger, Undo/Redo, Export .so, Validate, Run, the theme switch and the window buttons
     │   ├── 4.2.2 activityrail                   the 48px rail at the window's left edge: the views (Explorer, Plugins), each lit while it is open, the Add element and Add template pickers, and Preferences & Help
