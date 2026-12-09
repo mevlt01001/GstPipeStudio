@@ -23,7 +23,7 @@ v3 tek bir program değil, birlikte de ayrı ayrı da çalışan bir program ail
 
 | Aslan | Programlar | Ne yapar | Qt? |
 |---|---|---|---|
-| 1. Motor | `libgps-engine` + `gps-run`, `gps-validate`, `gps-inspect`, `gps-monitor`, `gps-import`, `gps-engine-worker`, `gstgpsconf` | Parametreli bir pipeline'ı doğrular, çalıştırır, izler; kayıt bilgisini verir; `gst-launch` metnini içe alır; `.conf`'u derlemeden GStreamer elemanı olarak sunar | Hayır |
+| 1. Motor | `libgps-engine` + `gps-run`, `gps-update`, `gps-inspect`, `gps-monitor`, `gps-import`, `gps-engine-worker`, `gstgpsconf` | Parametreli bir pipeline'ı doğrular, çalıştırır, izler; kayıt bilgisini verir; `gst-launch` metnini içe alır; `.conf`'u derlemeden GStreamer elemanı olarak sunar | Hayır |
 | 2. Eleman atölyesi | `libgps-forge` + `gps-element`, `sdk.element` | Özel eleman tanımından kod üretir, derler, yalıtılmış süreçte doğrular, kurar | Hayır |
 | 3. Paketleyici | `libgps-ship` + `gps-ship`, `sdk.runtime` | Pipeline'ı başka programların yükleyebileceği `.so` / GstBin eklentisine çevirir | Hayır |
 | 4. Stüdyo çekirdeği | `libgps-studio` | Belge, düzenleme kuralları, şablonlar, proje, geçmiş, komutlar (ekransız) | Hayır (zamanlayıcıyı yüz verir) |
@@ -52,7 +52,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C9 | Atomik yazma, çöp kutusu, geçici dosya | `os.files` | `pipeline/files` + dağınık `QSaveFile` / `moveToTrash` |
 | C10 | Kullanıcı tercihlerinin saklanma biçimi | `os.settings` | `Settings`, `processenv` |
 | C11 | Derleme sistemi ve derleyici (CMake, Ninja, hata satırı biçimi) | `os.toolchain` | `plugintoolchain`, `modulebuild`, `pipelinecompiler` |
-| C12 | DeepStream kurulum yeri, kütüphaneleri, NVMM yüzey yardımcıları, sürücü kontrolü | `nvidia` | SDK CMake, `deepstream.h`, `environmentservice`, `startupcheck` |
+| C12 | DeepStream kurulum yeri, kütüphaneleri, NVMM yüzey yardımcıları, sürücü kontrolü; ayrıca görüntü rozeti kuralı (`nv`/`deepstream` öneki) | `nvidia.*` (rozet: `nvidia.badge`, 2. adım; SDK: 4. adım) | SDK CMake, `deepstream.h`, `environmentservice`, `startupcheck` |
 | C13 | Yerleşim motoru (elkjs/QuickJS) | `layoutengine` | `layout/elk` |
 | C14 | MCP taşıması (stdio JSON-RPC) | `ai.transport` | `mcpservercore` |
 | C15 | Yapay zekâ istemcilerinin kayıt dosyaları (Claude, Codex, Antigravity…) | `ai.clients` | `mcpclientinstaller` |
@@ -94,6 +94,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C43 | JSON okuma/yazma | `json` | `pipeline/wire/json` |
 | C44 | Kutu yerleşimi geometrisi | `geometry` | `boxplacement` |
 | C45 | Süreç içi çalıştırma döngüsü: iş parçacığı, bus yoklama aralığı, gözlemci kuyruğunun boyu | `engine.local` | `gstreamer/session.cpp` döngüleri |
+| C46 | Fabrika bilgisinin değer gösterimi (giriş, pad şablonu, özellik bilgisi) | `model.catalog` | `inspector` yapıları, GUI katalog modeli |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -103,7 +104,8 @@ Bunlardan biri değişirse rehberin kendisi değişir.
 - Hedef platform Linux; dil C++17.
 - **Kullanıcı ya da üretici elemanına göre dallanma yoktur.** Motor yalnız GStreamer'ın temel tesisat elemanlarını
   adıyla bilir (`queue`, `typefind`, `fakesink`, `capsfilter`, `appsrc`). NVIDIA gibi ayrımlar, kayıttaki genel
-  bilgilerden (pad bellek özellikleri, eklenti adı/paketi/sınıfı) arayüzde süzülerek yapılır.
+  bilgilerden (pad bellek özellikleri, eklenti adı/paketi/sınıfı) arayüzde süzülerek yapılır. Tek istisna v2'nin
+  `gps-inspect` sözleşmesindeki görüntü rozetidir (`nvidia`): kuralı yalnız `nvidia.badge` bilir, hiçbir davranış ona dallanmaz.
 
 ---
 
@@ -116,7 +118,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5)
 - `engine.supervisor` (C6) · `wire` (C7)
 - `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11)
-- `nvidia` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
+- `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
 
 ### 2. Davranışı saklayanlar
 - **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.local` (aynı süreçte uygulama)
@@ -149,22 +151,31 @@ struct Plan {
     std::vector<Element> elements; std::vector<Link> links; std::vector<Param> params;
 };
 
-// engine.api – what the engine does. engine.local implements it in this process; engine.supervisor in child processes.
-class Engine {
+// engine.api – what the engine does, as two faces (ISP; step2-isolation-validation.md §1).
+// engine.local implements it in this process; engine.supervisor in child processes.
+class Catalog {                                       // registry questions
 public:
-    virtual ~Engine() = default;
-    virtual FactoryList  factories() = 0;
-    virtual FactoryInfo  factory(const std::string& name) = 0;
-    virtual FactoryList  compatible(const CapsChoice& caps) = 0;
-    virtual FactoryList  pluginFile(const std::string& path) = 0;   // loaded in an isolated registry
-    virtual Report       validate(const Plan&, const CancelToken&) = 0;
-    virtual RunHandle    run(const Plan&, const ParamValues&, const RunOptions&, std::shared_ptr<RunObserver>) = 0;
-    virtual ImportResult import(const std::string& launchText, const ImportOptions&) = 0;  // plan, native names, warnings
+    virtual ~Catalog() = default;
+    virtual EngineInfo  version() = 0;
+    virtual FactoryList factories() = 0;
+    virtual std::variant<FactoryInfo, std::string> factory(const std::string& name) = 0;
+    virtual std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) = 0;
+    virtual CapsResult  caps(const std::string& text) = 0;
+    virtual std::variant<FactoryList, std::string> pluginFile(const std::string& path) = 0;  // isolated registry
+    virtual void        refresh() = 0;                // step 4: plugins changed on disk
 };
+class Runner {                                        // pipeline work
+public:
+    virtual ~Runner() = default;
+    virtual Report       validate(const Plan&, const ValidateOptions&, const CancelToken&) = 0;
+    virtual RunHandle    run(const Plan&, const ParamValues&, const RunOptions&, std::shared_ptr<RunObserver>) = 0;
+    virtual ImportResult import(const std::string& launchText, const ImportOptions&) = 0;  // step 3
+};
+class Engine : public Catalog, public Runner {};
 // RunObserver is called from a bounded queue, never from GStreamer's threads; it must not block or throw.
 ```
 
-`Engine`'in iki gerçek uygulaması olduğu için soyut sınıftır. **Yalıtım bir garantidir, sözleşmenin parçası
+`Catalog` ve `Runner`'ın iki gerçek uygulaması olduğu için soyut sınıflardır. **Yalıtım bir garantidir, sözleşmenin parçası
 değildir:** `engine.local` aynı sonuçları verir ama takılan bir elemanı öldüremez; bu yüzden onu yalnız kendisi
 zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `engine.supervisor` kullanır.
 
@@ -179,20 +190,20 @@ zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · model.padkey · model.caps · gst.base · os.files · os.places · os.settings · nvidia · qtui
-L1  model.plan · model.graph · gst.value · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
-L2  engine.api · gst.pipeline · gst.registry · doc.conffile · model.history · forge.archetypes · layoutengine · sdk.element
-L3  wire · gst.parse · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
-L4  engine.local · engine.supervisor · doc.planning · doc.library · forge.store
+L0  json · geometry · model.padkey · model.caps · gst.base · os.files · os.places · os.settings · nvidia.badge · qtui
+L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
+L2  engine.api · gst.value · doc.conffile · model.history · forge.archetypes · layoutengine · sdk.element
+L3  wire · gst.pipeline · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
+L4  engine.local · engine.supervisor · doc.planning · gst.parse · doc.library · forge.store
 L5  doc.savepolicy · doc.validationschedule · doc.environment · forge.workshop · ship.package
 L6  doc.session
 L7  commands
 L8  ai.tools · ai.bridge · ui.*
-L9  kapılar: gps-run/validate/inspect/monitor/import · gps-engine-worker · gstgpsconf · gps-element · gps-ship · gps-mcp · gstpipestudio
+L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstgpsconf · gps-element · gps-ship · gps-mcp · gstpipestudio
 ```
 
 Önemli bağlar:
-- `engine.supervisor` → `wire`, `engine.api`, `os.places` (alt süreçte `gps-engine-worker` çalıştırır; işçi `engine.local`'i kullanır).
+- `engine.supervisor` → `wire`, `engine.api`, `engine.policy`, `os.files` (yollar kapıdan gelir; alt süreçte `gps-engine-worker` çalıştırır; işçi `engine.local`'i kullanır).
 - `doc.*` ve `forge.workshop` motoru yalnız **arayüzden** (`engine.api`, L2) kullanır; hangi uygulamanın verileceğine kapı karar verir.
 - `doc.conffile` şablonları açmaz (ham kayıt); `doc.templates` parmak izi için `doc.conffile`'ı kullanır; `doc.planning` ikisini kullanır. v2'deki `conf ↔ templates` döngüsü böylece yok.
 - `gst.pipeline` politikayı kullanmaz: süreleri ve geçici uç kararını `engine.local` `engine.policy`'den okuyup ona seçenek olarak verir. Politika saf kuraldır (sayılar + `Report`'tan karar).
@@ -206,14 +217,14 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 
 ## 7. Süreç yapısı (çalışırken orkestrasyon)
 
-`engine.supervisor` üç süreç ömrünü bilir; v2'de bu bilgi beş ayrı yere dağılmıştı:
+`engine.supervisor` dört süreç ömrünü bilir; v2'de bu bilgi beş ayrı yere dağılmıştı:
 
 | İş | Süreç | Neden |
 |---|---|---|
 | Yeni eklenti dosyasını yoklamak (`pluginFile`) | Her seferinde **yeni** `exec` edilen işçi, boş kayıtla (`GST_REGISTRY_1_0=<geçici>`, `LD_BIND_NOW=1`) | Kayıt süreç başına tektir; yüklenen eklenti geri alınamaz. `gst_init` sonrası `fork` güvenli değildir |
 | Doğrulama | Bir seferde bir işçi; yenisi gelince eskisi `SIGTERM` → `SIGKILL` | Takılan bir akış iş parçacığı `NULL` durumunda kilitlenebilir; tek kesin çare süreci öldürmek |
 | Kayıt sorguları | Uzun ömürlü bir işçi | Hız |
-| Çalıştırma / izleme | Uzun ömürlü işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer |
+| Çalıştırma / izleme | Her `RunHandle` için ayrı işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer; bir çalıştırma diğerini çökertemez |
 
 - Derleme alt süreçleri `os.toolchain`'dedir.
 - MCP ayrı süreçtir; GUI açıksa `ai.bridge` ile canlı belgeye bağlanır, değilse kendi ekransız oturumunu açar.
@@ -228,7 +239,7 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 | Dışa aktarma, kurma algoritmasını üretilen C++ içinde yeniden yazıyor | Paket `gst.pipeline`'ı statik bağlar; kurma sırrının tek sahibi kalır. Paket yalnız sınır portlarını, pad şablonlarını ve ABI yapıştırıcısını üretir |
 | GType adları ve özellik türleri GUI'de ayrıca kodlanmış | GType yalnız `gst.value`'da; GUI soyut tür görür |
 | Kaynak/çıkış rolü dört yerde hesaplanıyor | `gst.registry` bir kez hesaplar |
-| "nv" öneki hem motor hem GUI'de (üreticiye göre dallanma) | Önek kuralı yok; kayıt genel bilgileri verir, arayüz süzer |
+| "nv" öneki hem motor hem GUI'de (üreticiye göre dallanma) | Davranışta önek kuralı yok. Tek istisna görüntü rozeti: kuralın tek sahibi `nvidia.badge` (L0, saf), `gst.registry` onu `FactoryEntry::nvidia`'ya yazar (v2 `gps-inspect` sözleşmesi) |
 | MCP araçları motor JSON'unu elle yeniden serileştiriyor | MCP aracı `commands`'ın adaptörü; kodlama yalnız `wire`'da |
 | Zaman aşımı sabitleri onlarca yerde | Süreler `engine.policy`, `doc.validationschedule`, `engine.supervisor`'da |
 | Atölye ve paketleyici Qt Gui + Network istiyor | `forge` ve `ship` Qt'siz |
@@ -243,7 +254,7 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 Her adımda: **arayüz → sözleşme testi → uygulama.**
 
 1. **Motor çekirdeği:** `json`, `model.padkey`, `model.caps`, `model.plan`, `model.graph`, `gst.base`, `gst.value`, `gst.pipeline`, `engine.policy`, `engine.api` (yalnız `run`), `engine.local`, `wire` (yalnız `RunResult`), `doc.conffile`, `doc.planning` (şablonsuz) → `gps-run pipeline.conf x=y`, v2 sözleşmesiyle. *İlk aslan.* Ayrıntı: `step1-engine-core.md`.
-2. **Yalıtım, doğrulama, kayıt, şablonlar:** `os.files`, `os.places`, `gst.registry`, `wire` (tamamı), `engine.supervisor`, `gps-engine-worker`, `doc.templates` → `gps-inspect`, `gps-validate`, `gstgpsconf`; CLI'lar şablonlu `.conf`'ları da çalıştırır.
+2. **Yalıtım, doğrulama, kayıt, şablonlar:** `model.catalog`, `nvidia.badge`, `os.files`, `gst.registry`, `wire` (tamamı), `engine.supervisor`, `gps-engine-worker`, `doc.templates` → `gps-update`, `gps-inspect`, `gstgpsconf`; CLI'lar şablonlu `.conf`'ları da çalıştırır. Alt adımlar 2a–2e; ayrıntı: `step2-isolation-validation.md`. (`os.places` 6. adıma kalır.)
 3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse` → `gps-monitor`, `gps-import`.
 4. **Eleman atölyesi:** `sdk.element`, `nvidia`, `os.toolchain`, `forge.*` → `gps-element new|build|install`.
 5. **Paketleyici:** `ship.package`, `sdk.runtime` → `gps-ship`.
@@ -284,3 +295,5 @@ Neon (Parnas incelemesi) ve Hydrogen (v2 doğrulaması) bulgularının hangisini
 | Hydrogen düzeltmeleri (C5/C8/C23/C27/C31, rol 4 yerde, ata kuralı ayrıntısı) ve eksik 10 yer | **Kabul.** "v2'de" sütunları güncellendi |
 
 Adım 1 tanımından geri gelen değişiklikler (C45, `RunOptions`, C23 paylaşımı, sözleşme modülü muafiyeti, 1. adım listesi): `step1-engine-core.md` §13.
+
+Adım 2 tanımından geri gelen değişiklikler (`Catalog`/`Runner`, C46, `nvidia.badge`, dördüncü süreç ömrü, `os.places`'in 6. adıma kalması, `gps-update` adı, seviye kayması): `step2-isolation-validation.md` §10–§11.

@@ -1,0 +1,86 @@
+### A. Validation (`gps::update`, `Builder` temporary ends, `gps-update`)
+
+- **Algorithm (`gstreamer/session.cpp:47-184`):**
+  - Builds a `GstPipeline` `"gps-update"` via `Builder` with `BuildOptions::temporaryEnds = true` (`session.cpp:50-55`).
+  - Temporary ends (`gstreamer/build/builder.cpp:204-205,299-333`): every unlinked or link-refused src pad gets a `GstBin` `"temp_<element>_<pad>"` containing `queue ! typefind ! fakesink` with a ghost `sink` pad, linked to the src pad and state-synced.
+  - If `!builder.build()` fails: `status = "error"`, `errorElement = f.element`, `message = f.message` (`session.cpp:56-60`).
+  - Otherwise sets `GST_STATE_PAUSED` (`GST_STATE_CHANGE_NO_PREROLL` sets `livePipeline = true`); if not `FAILURE`, sets `GST_STATE_PLAYING` (`session.cpp:64-72`).
+  - Bus poll loop (`session.cpp:77-162`, `kPollMs = 20` ms at `session.cpp:8`, `gst_bus_timed_pop_filtered` on `ERROR|WARNING|EOS|ASYNC_DONE`):
+    - Timeout: `nowMs() - begin > options.timeoutMs` (default `10000` ms, `session.h:16`) → `status = "timeout"`, `message = "timed out: no buffer arrived within <N> ms"` (`session.cpp:78-82`).
+    - Stop requested: `options.shouldStop()` → `status = "error"`, `message = "stopped before the pipeline settled, because the tool was asked to stop"` (`session.cpp:83-87`).
+    - Async build failure: `builder.failed()` → `status = "error"`, `errorElement = f.element`, `message = f.message` (`session.cpp:88-94`).
+    - Missing pad: `!builder.missing().empty()` → `status = "pad-missing"` (`session.cpp:95-98`).
+    - Unknown data grace: `unknownSince > 0 && nowMs() - unknownSince > kUnknownGraceMs` (`500` ms, `session.cpp:9`) `&& builder.endsHaveCaps()` → break (`status` remains `"ok"`, `session.cpp:101-104`).
+    - Live pipeline grace (`livePipeline && refused.empty() && missing.empty() && !failed()`, `session.cpp:105-115`):
+      - `elapsed >= kLiveCapsGraceMs` (`400.0` ms, `session.cpp:75`) `&& builder.allLinkedPadsHaveCaps()` → break (`"ok"`).
+      - `elapsed >= kLiveIdleGraceMs` (`1500.0` ms, `session.cpp:76`) `&& builder.allPlannedLinksConnected() && !builder.hasUnqueuedMultiSinkFanout()` → break (`"ok"`).
+    - Bus `ASYNC_DONE` (src == pipeline) or `EOS` → `settled = true` (`"ok"`, `session.cpp:121-130`).
+    - Bus `WARNING` → logged only (`session.cpp:131-139`).
+    - Bus `ERROR` → if `builder.markUnknownData(src)` (matches a temporary end's `typefind`, `builder.cpp:489-498`), sets `unknownSince = nowMs()`; else `status = "error"`, `errorElement = planElementOf(src, bin)`, `message = errorText(error, debug)`, `settled = true` (`session.cpp:140-157`).
+  - Post-loop (`session.cpp:164-179`): if `status == "ok"`, calls `builder.checkMissing()`, switching to `"pad-missing"` if non-empty. Refused links (`builder.cpp:255-261,276-287`) do not set `"error"` by themselves; if `status == "timeout"` and `!refused.empty()`, appends `"; refused link: " + refused.front()` (`session.cpp:177`). If `status == "pad-missing"`, sets `message = "the plan needs pad " + missing.front() + ", but the element never created it"` (`session.cpp:175`). If `!result.ok() && !errorElement.empty()`, prepends `{errorElement, {}, message, true}` to `diagnostics` (`session.cpp:172-174`).
+- **Caps reading (`builder.cpp:500-549`, before `GST_STATE_NULL` at `session.cpp:178-179`):**
+  - Src pads: `gst_pad_get_current_caps` from `ends_[info.end].fakesink`'s `sink` pad when `temporaryEnd`, else `info.pad`; `gst_pad_get_allowed_caps(info.pad)` → `allowed` and `allowedStructures = structuresOf(allowed)`.
+  - Sink pads: `gst_pad_get_current_caps(pad)` → `caps`.
+- **`UpdateResult` fields (`pipeline/runtime/runtime.h:10-50`) & JSON (`pipeline/wire/wire.cpp:22-24,66-80`):**
+  - `UpdateResult`: `status` (`"ok"|"error"|"timeout"|"pad-missing"`), `message`, `errorElement`, `ms`, `pads` (`PadReport[]`), `missing` (`string[]`), `refused` (`string[]`), `diagnostics` (`ElementDiagnostic[]`), plus computed JSON-only `complete` (`runtime.cpp:3-9`: `status=="ok" && !pads.empty() && missing.empty() && refused.empty()` and no src pad with `temporaryEnd` or `unknownData`).
+  - `PadReport`: `element`, `pad`, `identity`, `template` (`templateName`), `presence` (`"always"|"sometimes"|"request"`), `isSrc`, `linked`, `temporaryEnd`, `unknownData`, `caps`, `allowed`, `allowedStructures` (`StructureInfo[]`).
+  - `ElementDiagnostic`: `element`, `pad`, `message`, `isError`.
+- **`gps-update` CLI (`gps-update.cpp:8-31`, `common.h:44-100`):**
+  - Flags: `<plan.conf> [--timeout-ms N]` (`N` in `1..86400000`, `runtime.h:8`, `common.h:82-100`). `SIGINT`/`SIGTERM` set `g_stopRequested` and `alarm(2)` (`common.h:50-58`).
+  - Exit codes: `0` on validation result or conf-load failure (`UpdateResult` JSON on stdout, `gps-update.cpp:18-30`); `2` on `gst_init_check` failure (`gps-update.cpp:10`) or usage/flag error (`ErrorReply` JSON + stderr, `common.h:63-67`).
+- **`engine.policy` vs `gst.pipeline` split:**
+  - `engine.policy` (pure rules): timeouts/grace constants (`10000`, `kMaxTimeoutMs`, `kPollMs=20`, `kUnknownGraceMs=500`, `kLiveCapsGraceMs=400`, `kLiveIdleGraceMs=1500`), `hasUnqueuedMultiSinkFanout()` (`builder.cpp:459-487`, pure `Graph` topology), verdict/priority rules (`build` fail > `timeout` > `shouldStop` > `builder.failed` > `pad-missing` > `unknown+endsHaveCaps` > live grace > `ASYNC_DONE`/`EOS`), `UpdateResult::complete()`, message formatting.
+  - `gst.pipeline` (GStreamer mechanics): `GstPipeline`/`Builder`, `queue ! typefind ! fakesink` temporary ends, `PAUSED`/`PLAYING`/`NO_PREROLL`, bus polling, `markUnknownData(typefind)`, `endsHaveCaps`, `allLinkedPadsHaveCaps`, `allPlannedLinksConnected` (checks `GST_PAD_SOMETIMES` templates), `checkMissing`, `whyRefused`, `current_caps`/`allowed_caps` reading, `GST_STATE_NULL` teardown.
+
+### B. Registry Queries (`gps-inspect`, `inspector`, `nativeinfo`, `catalog`)
+
+- **Queries & JSON shapes (`gps-inspect.cpp:22-54`, `inspector.h:13-22`, `pipeline/wire/wire.cpp:22-64`):**
+  - `version` → `VersionInfo`: `{"gstreamer":{"version","major","minor","micro"},"nvidia":{"present","elements"},"plugins":{"count","elements"}}` (`inspector.cpp:189-204`).
+  - `list` → `FactoryList`: `{"elements":[FactoryEntry...]}` sorted by `factory` (`inspector.cpp:85-92`).
+  - `element <factory>` → `ElementInfo` (flat `FactoryEntry` fields + `"description"`, `"author"`, `"padTemplates"`, `"properties"`) or `ErrorReply{"error":...}` (`inspector.cpp:113-140`, `wire.cpp:51-55`).
+  - `plugin-file <module>` → `FactoryList` (`{"elements":[FactoryEntry...]}`) or `ErrorReply` (`inspector.cpp:94-111`).
+  - `compatible [--caps <caps>]` → `CompatibleFactories`: `{"factories":[string...]}` (rank desc, then name asc; empty caps = all factories with a sink template) or `ErrorReply` (`inspector.cpp:142-175`).
+  - `caps <caps>` → `CapsResult`: `{"ok","error","text","structures":[StructureInfo...]}` (`inspector.cpp:177-187`).
+- **Computed fields:**
+  - Role & flags (`inspector.cpp:31-59`, `catalog.h:24`): `isSource = !hasSink`, `isSink = hasSink && !hasSrc`, `isFilter() = !isSource && !isSink`; `has{Always,Sometimes,Request}{Src,Sink}`; `nvidia = startsWith(plugin|factory, "nv"|"deepstream")`.
+  - Pad templates (`inspector.cpp:61-81`): `name`, `direction` (`"src"|"sink"`), `presence` (`"always"|"sometimes"|"request"`), `caps` string, `structures`, `padProperties` (via template `gtype`, excluding `GObject`/`GstObject`/`GstPad` base properties, sorted by name).
+  - Properties (`inspector.cpp:17-27`, `nativeinfo.cpp:71-169`): excludes `GObject`/`GstObject`/`GstPad` base properties, sorted by name; `kind` (`boolean|int|uint|int64|uint64|float|double|string|enum|flags|fraction|caps|object|boxed|pointer|other`), `min`/`max`/`default` (shortest round-trip float/double, `num/den` fraction, enum nick, `+`-joined flag nicks or `"0"`), `enumValues` (`nick,name,value`), flags (`readable,writable,construct,constructOnly,deprecated,mutableReady,mutablePaused,mutablePlaying`).
+  - Caps structures (`nativeinfo.cpp:32-67,171-193`): `ANY`/`EMPTY`/null → empty; else `media`, `features` (`"ANY"` or non-system-memory features), `fields` (`name`, `type`, `kind`: `"fixed"|"list"|"range"`, `values`, with range step appended if `!= 1` for `gint`/`gint64`).
+  - Plugin metadata (`inspector.cpp:34-38,130-131,189-204`): `plugin`, `rank`, `klass`, `longName`, `description`, `author`; `gst_version()`, plugin count, element count, nvidia count.
+  - `pipeline/catalog/catalog.cpp:29-63`: `sinkTemplates()`, `srcTemplates()`, `padTemplate()`, `sinkTemplatesFor()`, `definitionOf()`, `defaultRequestSrc()`, `defaultRequestSink()`.
+- **`gps-inspect` CLI & exit codes (`gps-inspect.cpp:56-87`):**
+  - Usage: `gps-inspect version | list | element <factory> | plugin-file <module> | compatible [--caps <caps>] | caps <caps>`.
+  - Exit `0`: command executed (including `element`/`plugin-file`/`compatible` `ErrorReply` or `caps` `ok:false`).
+  - Exit `1`: `version` when `gst_init_check` fails (`ErrorReply` JSON, `gps-inspect.cpp:70-75`).
+  - Exit `2`: `gst_init_check` failure on non-`version` commands (no JSON, `gps-inspect.cpp:73`), or unknown command/bad arity (`usageError` → `ErrorReply` JSON + stderr, `gps-inspect.cpp:78-83`).
+
+### C. v2 Tests & Untested Behaviours
+
+- **A (Validation):**
+  - `gstreamer/tests/update_test.cpp:12-36`: simple chain caps/pads/complete.
+  - `gstreamer/tests/update_test.cpp:37-70`: demux `Sometimes` pads, temporary ends, linking `Sometimes` pads.
+  - `gstreamer/tests/update_test.cpp:71-127`: `tee` `requestSrc`, `compositor` request sinks + caps + sink pad properties.
+  - `gstreamer/tests/update_test.cpp:128-150`: free second `Always` sink (non-waiting vs waiting timeout).
+  - `gstreamer/tests/update_test.cpp:151-178`: `unknownData` alone, beside healthy branch, known file not unknown.
+  - `gstreamer/tests/update_test.cpp:179-211`: wrong file location (`error`), missing `Sometimes` / `Always` pad (`pad-missing`).
+  - `gstreamer/tests/update_test.cpp:212-262`: refused link (caps mismatch, incompatible pads, waiting sink timeout, bad caps text, request sink release).
+  - `gstreamer/tests/update_test.cpp:263-285`: `tee` unqueued fanout timeout vs queued fanout ok.
+  - `gstreamer/tests/update_test.cpp:286-339`: unknown factory, repeated `update()` state isolation, live source `ok`, `UpdateResult` JSON keys.
+  - `gstreamer/tests/temporary_end_test.cpp:36-80`: missing `queue`/`typefind`/`fakesink` releases temporary-end objects without leaks.
+  - `gstreamer/tests/property_test.cpp:42-127`: element and sink-pad property validation errors and defaults.
+  - `gstreamer/tests/nvidia_test.cpp:23-60`: `nvstreammux` request-pad numbering and `memory:NVMM` `allowedStructures`.
+  - `tests/cli/cli_update_test.py:32-175`: `gps-update` JSON schema, `complete`, `error`/`pad-missing`/`refused`/`unknownData`, `--timeout-ms`, `SIGTERM` <2 s, malformed/missing conf exit `0`, usage exit `2`, `GST_DEBUG` on stderr.
+  - `pipeline/tests/json_test.cpp:90-108`: `UpdateResult` JSON round-trip and `complete` field.
+- **B (Registry queries):**
+  - `gstreamer/tests/inspector_test.cpp:41-69`: `listFactories()` count, sort, role/request/nvidia flags.
+  - `gstreamer/tests/inspector_test.cpp:70-160`: `inspect()` properties, pad templates, `padProperties`, `structures`, `memory:NVMM`, unknown factory.
+  - `gstreamer/tests/inspector_test.cpp:161-188`: `compatibleFactories()` with/without caps, rank+name ordering, bad caps.
+  - `gstreamer/tests/inspector_test.cpp:189-217`: `parseCaps()` normalization, features, list/range/step/fraction/string fields, invalid/empty caps.
+  - `gstreamer/tests/inspector_test.cpp:218-235`: `FactoryList`/`CapsResult`/`VersionInfo` JSON.
+  - `tests/cli/cli_inspect_test.py:52-169`: `gps-inspect list`, `version`, `element`, `compatible`, `caps`, usage exit `2`, `GST_DEBUG` on stderr.
+  - `pipeline/tests/plan_test.cpp:50-55`: `defaultRequestSrc()` helper.
+- **Untested behaviours:**
+  - `gps-inspect plugin-file` and `inspectPluginFile()` (`inspector.cpp:94-111`, `gps-inspect.cpp:35-40`).
+  - `kLiveIdleGraceMs` (`1500` ms) live-pipeline fallback when `allLinkedPadsHaveCaps()` is false (`session.cpp:111-114`).
+  - `gps-inspect` `gst_init_check` failure paths (exit `1` for `version`, exit `2` for others, `gps-inspect.cpp:70-76`).
+  - `catalog.cpp` helpers `ElementInfo::sinkTemplatesFor()` and `definitionOf()` (`catalog.cpp:39-60`).
