@@ -1,4 +1,4 @@
-// local.h – the engine in this process: validates a Plan on GStreamer here, and runs one on a thread of its own.
+// local.h – the engine in this process: answers the registry's questions, validates a Plan, runs one on a thread.
 // Secret (C45): the run and validation loops: threads, how often they look at the bus, how many log lines they hold.
 // gst_init must have been called. Step 2's engine.supervisor puts this same engine in a child process.
 #pragma once
@@ -9,6 +9,12 @@ namespace gps::engine {
 
 class LocalEngine : public Engine {
 public:
+    model::VersionInfo version() override;
+    std::vector<model::FactoryEntry> factories() override;
+    std::variant<model::FactoryInfo, std::string> factory(const std::string& name) override;
+    std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) override;
+    std::variant<model::ParsedCaps, std::string> caps(const std::string& text) override;
+    std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) override;  // in this process
     Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) override;
     RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                   std::shared_ptr<RunObserver> observer) override;

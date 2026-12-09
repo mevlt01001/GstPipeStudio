@@ -13,7 +13,7 @@ using namespace gps;
 using gps::testing::contains;
 using model::Plan;
 using Status = engine::Report::Status;
-using Presence = engine::PadReport::Presence;
+using Presence = model::PadPresence;
 
 namespace {
 

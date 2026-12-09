@@ -20,8 +20,8 @@ add_library(gps_testing INTERFACE)
 target_include_directories(gps_testing INTERFACE ${GPS_V3_ROOT})
 
 # Leaves only; inner folders group them. Order follows the uses levels.
-foreach(m json os/cli os/files model/padkey model/caps model/plan model/graph gst/base gst/value gst/pipeline
-          engine/api engine/policy engine/local doc/conffile doc/planning wire gates/gps-run gates/gps-update)
+foreach(m json os/cli os/files nvidia/badge model/padkey model/caps model/catalog model/plan model/graph gst/base gst/value gst/pipeline gst/registry
+          engine/api engine/policy engine/local doc/conffile doc/planning wire gates/gps-run gates/gps-update gates/gps-inspect)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
         add_subdirectory(${m})
     endif()

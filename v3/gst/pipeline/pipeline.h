@@ -55,9 +55,8 @@ struct BusEvent {
 };
 
 struct PadState {
-    enum class Presence { Always, Sometimes, Request };
     std::string element, pad, identity, templateName;  // identity: padText() of a src pad; a sink's name, or its template if Request
-    Presence presence = Presence::Always;
+    model::PadPresence presence = model::PadPresence::Always;
     bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
     std::string caps, allowed;
     std::vector<model::CapsStructure> allowedStructures;

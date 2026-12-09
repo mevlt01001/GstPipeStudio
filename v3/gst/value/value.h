@@ -10,6 +10,8 @@
 #include <gst/gst.h>
 
 #include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
 
 namespace gps::gst {
 
@@ -17,6 +19,11 @@ namespace gps::gst {
 // label is the name shown for the property: "src.num-buffers", or "mix.sink_%u::xpos" for a pad property.
 std::optional<std::string> setProperty(GObject* object, const std::string& property, const std::string& text,
                                        const std::string& label);
+
+model::PadPresence presenceOf(GstPadPresence presence);
+
+// A property spec as plain values: kind, type name, range, default, enum and flag values, flags.
+model::PropertyInfo describe(GParamSpec* spec);
 
 // Each structure of caps with its features and fields; empty for nullptr, ANY and EMPTY caps.
 std::vector<model::CapsStructure> structures(const GstCaps* caps);

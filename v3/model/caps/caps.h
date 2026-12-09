@@ -21,4 +21,10 @@ struct CapsStructure {
     std::vector<CapsField> fields;
 };
 
+// Caps text as GStreamer reads it back, and its structures.
+struct ParsedCaps {
+    std::string text;  // normalized: "video/x-raw, width=(int)640"
+    std::vector<CapsStructure> structures;
+};
+
 }  // namespace gps::model

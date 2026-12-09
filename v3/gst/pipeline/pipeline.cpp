@@ -71,7 +71,7 @@ struct LivePipeline::Impl {
         SrcPadKey key;
         GstPad* pad = nullptr;
         std::string templateName;
-        PadState::Presence presence = PadState::Presence::Sometimes;
+        model::PadPresence presence = model::PadPresence::Sometimes;
         bool linked = false, unknownData = false;
         int end = -1;  // index into ends
     };
@@ -202,13 +202,13 @@ struct LivePipeline::Impl {
         const std::string elementName = GST_OBJECT_NAME(element);
         const std::string padName = GST_PAD_NAME(pad);
         std::string templateName = padName;
-        PadState::Presence presence = PadState::Presence::Sometimes;  // a pad without a template: Sometimes, named after itself
+        model::PadPresence presence = model::PadPresence::Sometimes;  // a pad without a template: Sometimes, named after itself
         if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
             templateName = GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl);
             presence = presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl));
             gst_object_unref(tmpl);
         }
-        const bool always = presence == PadState::Presence::Always;
+        const bool always = presence == model::PadPresence::Always;
         int& ordinal = seen[{elementName, templateName}];
         PadInfo info;
         info.key = model::srcKeyOf(elementName, padName, templateName, always, ordinal);
@@ -241,11 +241,6 @@ struct LivePipeline::Impl {
         }
         freePads.push_back(info.key);
         say("free src pad: " + model::displayName(info.key));
-    }
-
-    static PadState::Presence presenceOf(GstPadPresence p) {
-        return p == GST_PAD_ALWAYS ? PadState::Presence::Always
-             : p == GST_PAD_REQUEST ? PadState::Presence::Request : PadState::Presence::Sometimes;
     }
 
     // queue ! typefind ! fakesink in a bin of its own, behind a free src pad: it reads the pad's caps.
@@ -376,13 +371,13 @@ struct LivePipeline::Impl {
                 r.element = node.first;
                 r.pad = GST_PAD_NAME(pad);
                 r.templateName = r.pad;
-                r.presence = PadState::Presence::Sometimes;
+                r.presence = model::PadPresence::Sometimes;
                 if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
                     r.templateName = GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl);
                     r.presence = presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl));
                     gst_object_unref(tmpl);
                 }
-                r.identity = r.presence == PadState::Presence::Request ? r.templateName : r.pad;
+                r.identity = r.presence == model::PadPresence::Request ? r.templateName : r.pad;
                 r.linked = gst_pad_is_linked(pad);
                 GstCaps* caps = gst_pad_get_current_caps(pad);
                 r.caps = capsText(caps);

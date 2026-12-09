@@ -10,6 +10,8 @@
 
 #include "engine/policy/policy.h"
 #include "gst/pipeline/pipeline.h"
+#include "gst/registry/registry.h"
+#include "gst/value/caps.h"
 
 namespace gps::engine {
 namespace {
@@ -173,9 +175,7 @@ PadReport reportOf(const gst::PadState& p) {
     r.pad = p.pad;
     r.identity = p.identity;
     r.templateName = p.templateName;
-    r.presence = p.presence == gst::PadState::Presence::Always    ? PadReport::Presence::Always
-               : p.presence == gst::PadState::Presence::Request ? PadReport::Presence::Request
-                                                                : PadReport::Presence::Sometimes;
+    r.presence = p.presence;
     r.isSrc = p.isSrc;
     r.linked = p.linked;
     r.temporaryEnd = p.temporaryEnd;
@@ -303,6 +303,13 @@ Report LocalEngine::validate(const model::Plan& plan, const ValidateOptions& opt
     r.ms = since(begin);
     return r;
 }
+
+model::VersionInfo LocalEngine::version() { return gst::version(); }
+std::vector<model::FactoryEntry> LocalEngine::factories() { return gst::factories(); }
+std::variant<model::FactoryInfo, std::string> LocalEngine::factory(const std::string& name) { return gst::factory(name); }
+std::variant<std::vector<std::string>, std::string> LocalEngine::compatible(const std::string& caps) { return gst::compatible(caps); }
+std::variant<model::ParsedCaps, std::string> LocalEngine::caps(const std::string& text) { return gst::parseCaps(text); }
+std::variant<std::vector<model::FactoryEntry>, std::string> LocalEngine::pluginFile(const std::string& path) { return gst::pluginFile(path); }
 
 RunHandle LocalEngine::run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                            std::shared_ptr<RunObserver> observer) {

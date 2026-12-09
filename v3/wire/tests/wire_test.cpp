@@ -20,7 +20,7 @@ int main() {
     p.pad = "video_00";
     p.identity = "video_%u#0";
     p.templateName = "video_%u";
-    p.presence = engine::PadReport::Presence::Sometimes;
+    p.presence = model::PadPresence::Sometimes;
     p.isSrc = p.temporaryEnd = true;
     p.caps = "image/jpeg";
     p.allowedStructures = {{"image/jpeg", {"memory:NVMM"}, {{"width", "gint", "range", {"1", "8"}}}}};
@@ -36,5 +36,10 @@ int main() {
                          "\"type\":\"gint\",\"kind\":\"range\",\"values\":[\"1\",\"8\"]}]}]}],\"missing\":[\"dm.audio_%u#0\"],"
                          "\"refused\":[\"v.src -> k.sink: caps do not match\"],\"diagnostics\":[{\"element\":\"dm\",\"pad\":\"audio_%u#0\","
                          "\"message\":\"dm.audio_%u#0\",\"isError\":false}],\"complete\":false}"));
+
+    // gps-inspect's caps answer has one shape for both outcomes
+    CHECK_EQ(wire::toJson(std::variant<model::ParsedCaps, std::string>{std::string("bad")}),
+             std::string("{\"ok\":false,\"error\":\"bad\",\"text\":\"\",\"structures\":[]}"));
+    CHECK_EQ(wire::toJson(wire::CompatibleFactories{{"a", "b"}}), std::string("{\"factories\":[\"a\",\"b\"]}"));
     return gps::testing::finish("wire_test");
 }

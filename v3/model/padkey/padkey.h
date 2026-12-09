@@ -11,6 +11,9 @@
 
 namespace gps::model {
 
+// How a pad comes to exist; it decides how the pad is named (above).
+enum class PadPresence { Always, Sometimes, Request };
+
 struct SrcPadKey {
     std::string element;
     std::string templateName;  // the pad's own name when ordinal < 0 (an Always pad)

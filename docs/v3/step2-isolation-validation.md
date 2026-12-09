@@ -1,6 +1,6 @@
 # v3 Adım 2 — Doğrulama, kayıt, şablonlar, yalıtım, eklenti
 
-> Durum: 2a KODLANDI (§12); 2b–2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
+> Durum: 2a ve 2b KODLANDI (§12, §13); 2c–2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
 > 1. adım: `step1-engine-core.md` (kodu `v3/`).
 > Kanıt: `evidence/neon-step2-supervisor.md` (Neon), `evidence/hydrogen-step2-validation-registry.md`,
 > `evidence/hydrogen-step2-templates-gstgpsconf.md` (Hydrogen), `evidence/carbon-step2-review.md` (Carbon).
@@ -304,3 +304,19 @@ GStreamer ile ilgili her şey `gst.pipeline::BinHost`'tadır** (kapı `<gst/...>
 | `gst::LinkRefusal::atSink` | v2 tanılaması sink pad'i alınamayan bağlantıyı sink'e, GStreamer'ın reddettiğini src'ye yazar |
 | Seviyeler: `gst.value` L1, `gst.pipeline` L2 | `model.catalog` 2b'de gelince §2'deki beklenen seviyelere çıkarlar |
 | `pipeline_test`'in canlı EOS durumu yarım saniye bekler | `pollBus` artık `AsyncDone` döndürüyor; ASYNC_DONE, PLAYING'e geçişten önce gelir |
+
+## 13. 2b kodu ile tanım arasındaki farklar
+
+2b `v3/`'te: `gps-inspect`, v2'nin `cli_inspect_test.py`'si değişmeden geçiyor; v2 `inspector_test.cpp` durumları ve
+v2'de testsiz `plugin-file` (stok `coreelements` `.so`'su) `gst/registry/tests/registry_test.cpp`'de; 20/20 ctest;
+`check_uses.py` 22 modül, 0 sorun; seviyeler §2'deki beklenen tabloyla aynı.
+
+| Fark | Neden |
+|---|---|
+| `EngineInfo` yerine `model::VersionInfo` (`model.catalog`); `CapsResult` yerine `variant<model::ParsedCaps, string>` (`model.caps`) | ikisini de `gst.*` üretir ve `gst.*` `engine.api`'yi kullanamaz (§10 #12 ile aynı ilke); `caps()` da diğer `Catalog` yanıtları gibi "değer ya da neden" döner. v2'nin `{ok,error,text,structures}` biçimini `wire` yazar |
+| **Tek `model::PadPresence` (`model.padkey`)**; 2a'nın `PadReport::Presence` ve `PadState::Presence` kopyaları kalktı; `GstPadPresence → PadPresence` tek yerde (`gst.value::presenceOf`) | aynı üç değer üç yerde olacaktı (`PadTemplateInfo` üçüncüsüydü). Varlık biçimi pad adlandırmasının parçası (C40: Always adıyla, diğerleri şablon + sıra) |
+| `gst.value`'nun GStreamer'sız yüzü ayrı başlık: `gst/value/caps.h` (`parseCaps`) | `value.h` `<gst/gst.h>` içerir; `engine.local` yalnız `caps.h`'yi içerir |
+| `wire::FactoryList`, `wire::CompatibleFactories` `wire`'da | yalnız JSON'un sarmalayıcıları (`{"elements":..}`, `{"factories":..}`); motor düz liste döner |
+| `PadTemplateInfo::isSrc` (v2'de `direction` metni) | `PadReport::isSrc` ile aynı biçim; `"src"/"sink"` metnini `wire` yazar |
+| `PropertyInfo::kind` metin olarak kaldı | v2'nin soyut tür kümesi (16 değer); bir enum'un kullanıcısı (GUI düzenleyici) 7. adımda |
+| `pluginFile` sonucu ada göre sıralı | `factories()` ile aynı sıra; v2'de sırasızdı, test sıraya bakmıyor |

@@ -1,6 +1,8 @@
 // value.cpp – see value.h.
 #include "gst/value/value.h"
 
+#include "gst/value/caps.h"
+
 #include <cstdio>
 #include <cstdlib>
 
@@ -134,6 +136,11 @@ model::CapsField fieldOf(const char* name, const GValue* v) {
 
 }  // namespace
 
+model::PadPresence presenceOf(GstPadPresence p) {
+    return p == GST_PAD_ALWAYS ? model::PadPresence::Always
+         : p == GST_PAD_REQUEST ? model::PadPresence::Request : model::PadPresence::Sometimes;
+}
+
 std::vector<model::CapsStructure> structures(const GstCaps* caps) {
     std::vector<model::CapsStructure> out;
     if (!caps || gst_caps_is_any(caps) || gst_caps_is_empty(caps)) return out;
@@ -153,6 +160,95 @@ std::vector<model::CapsStructure> structures(const GstCaps* caps) {
         }
         out.push_back(std::move(info));
     }
+    return out;
+}
+
+model::PropertyInfo describe(GParamSpec* spec) {
+    model::PropertyInfo p;
+    auto text = [](const char* t) { return std::string(t ? t : ""); };
+    auto s = [](long long v) { return std::to_string(v); };
+    auto u = [](unsigned long long v) { return std::to_string(v); };
+    p.name = g_param_spec_get_name(spec);
+    p.nick = text(g_param_spec_get_nick(spec));
+    p.blurb = text(g_param_spec_get_blurb(spec));
+    p.typeName = g_type_name(spec->value_type);
+    p.readable = spec->flags & G_PARAM_READABLE;
+    p.writable = spec->flags & G_PARAM_WRITABLE;
+    p.construct = spec->flags & G_PARAM_CONSTRUCT;
+    p.constructOnly = spec->flags & G_PARAM_CONSTRUCT_ONLY;
+    p.deprecated = spec->flags & G_PARAM_DEPRECATED;
+    p.mutableReady = spec->flags & GST_PARAM_MUTABLE_READY;
+    p.mutablePaused = spec->flags & GST_PARAM_MUTABLE_PAUSED;
+    p.mutablePlaying = spec->flags & GST_PARAM_MUTABLE_PLAYING;
+    auto number = [&](const char* kind, std::string min, std::string max, std::string def) {
+        p.kind = kind;
+        p.min = std::move(min);
+        p.max = std::move(max);
+        p.defaultValue = std::move(def);
+    };
+#define GPS_NUMBER(TEST, CAST, KIND, CONV) \
+    else if (TEST(spec)) number(KIND, CONV(CAST(spec)->minimum), CONV(CAST(spec)->maximum), CONV(CAST(spec)->default_value));
+    if (G_IS_PARAM_SPEC_BOOLEAN(spec)) {
+        p.kind = "boolean";
+        p.defaultValue = G_PARAM_SPEC_BOOLEAN(spec)->default_value ? "true" : "false";
+    }
+    GPS_NUMBER(G_IS_PARAM_SPEC_INT, G_PARAM_SPEC_INT, "int", s)
+    GPS_NUMBER(G_IS_PARAM_SPEC_UINT, G_PARAM_SPEC_UINT, "uint", u)
+    GPS_NUMBER(G_IS_PARAM_SPEC_INT64, G_PARAM_SPEC_INT64, "int64", s)
+    GPS_NUMBER(G_IS_PARAM_SPEC_UINT64, G_PARAM_SPEC_UINT64, "uint64", u)
+    GPS_NUMBER(G_IS_PARAM_SPEC_LONG, G_PARAM_SPEC_LONG, "int64", s)
+    GPS_NUMBER(G_IS_PARAM_SPEC_ULONG, G_PARAM_SPEC_ULONG, "uint64", u)
+    GPS_NUMBER(G_IS_PARAM_SPEC_CHAR, G_PARAM_SPEC_CHAR, "int", s)
+    GPS_NUMBER(G_IS_PARAM_SPEC_UCHAR, G_PARAM_SPEC_UCHAR, "uint", u)
+    else if (G_IS_PARAM_SPEC_FLOAT(spec)) {
+        GParamSpecFloat* f = G_PARAM_SPEC_FLOAT(spec);
+        number("float", shortest(f->minimum, true), shortest(f->maximum, true), shortest(f->default_value, true));
+    } else if (G_IS_PARAM_SPEC_DOUBLE(spec)) {
+        GParamSpecDouble* d = G_PARAM_SPEC_DOUBLE(spec);
+        number("double", shortest(d->minimum, false), shortest(d->maximum, false), shortest(d->default_value, false));
+    } else if (G_IS_PARAM_SPEC_STRING(spec)) {
+        p.kind = "string";
+        p.defaultValue = text(G_PARAM_SPEC_STRING(spec)->default_value);
+    } else if (G_IS_PARAM_SPEC_ENUM(spec)) {
+        GParamSpecEnum* e = G_PARAM_SPEC_ENUM(spec);
+        p.kind = "enum";
+        for (guint i = 0; i < e->enum_class->n_values; ++i) {
+            const GEnumValue& v = e->enum_class->values[i];
+            p.enumValues.push_back({v.value_nick, v.value_name, s(v.value)});
+            if (v.value == e->default_value) p.defaultValue = v.value_nick;
+        }
+    } else if (G_IS_PARAM_SPEC_FLAGS(spec)) {
+        GParamSpecFlags* f = G_PARAM_SPEC_FLAGS(spec);
+        p.kind = "flags";
+        for (guint i = 0; i < f->flags_class->n_values; ++i) {
+            const GFlagsValue& v = f->flags_class->values[i];
+            p.enumValues.push_back({v.value_nick, v.value_name, u(v.value)});
+            if (v.value != 0 && (f->default_value & v.value) == v.value) p.defaultValue += (p.defaultValue.empty() ? "" : "+") + std::string(v.value_nick);
+        }
+        if (p.defaultValue.empty()) p.defaultValue = "0";
+    } else if (GST_IS_PARAM_SPEC_FRACTION(spec)) {
+        GstParamSpecFraction* f = GST_PARAM_SPEC_FRACTION(spec);
+        number("fraction", s(f->min_num) + "/" + s(f->min_den), s(f->max_num) + "/" + s(f->max_den), s(f->def_num) + "/" + s(f->def_den));
+    } else if (spec->value_type == GST_TYPE_CAPS) {
+        p.kind = "caps";
+    } else if (G_IS_PARAM_SPEC_OBJECT(spec)) {
+        p.kind = "object";
+    } else if (G_IS_PARAM_SPEC_BOXED(spec)) {
+        p.kind = "boxed";
+    } else if (G_IS_PARAM_SPEC_POINTER(spec)) {
+        p.kind = "pointer";
+    } else {
+        p.kind = "other";
+    }
+#undef GPS_NUMBER
+    return p;
+}
+
+std::variant<model::ParsedCaps, std::string> parseCaps(const std::string& text) {
+    GstCaps* caps = text.empty() ? nullptr : gst_caps_from_string(text.c_str());
+    if (!caps) return "the caps text cannot be read: '" + text + "'";
+    model::ParsedCaps out{take(gst_caps_to_string(caps)), structures(caps)};
+    gst_caps_unref(caps);
     return out;
 }
 

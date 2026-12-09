@@ -7,9 +7,11 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
@@ -82,9 +84,8 @@ private:
 };
 
 struct PadReport {
-    enum class Presence { Always, Sometimes, Request };
     std::string element, pad, identity, templateName;  // identity: SrcPadKey text, or the sink's name (its template if Request)
-    Presence presence = Presence::Always;
+    model::PadPresence presence = model::PadPresence::Always;
     bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
     std::string caps, allowed;                          // what flowed (a free pad: at its end), what it could carry
     std::vector<model::CapsStructure> allowedStructures;
@@ -122,6 +123,21 @@ public:
                           std::shared_ptr<RunObserver> observer) = 0;
 };
 
-class Engine : public Runner {};
+// ---- the registry's questions. Every answer that can fail carries why as a string.
+
+class Catalog {
+public:
+    virtual ~Catalog() = default;
+    virtual model::VersionInfo version() = 0;
+    virtual std::vector<model::FactoryEntry> factories() = 0;  // sorted by name
+    virtual std::variant<model::FactoryInfo, std::string> factory(const std::string& name) = 0;
+    // Factories whose sink accepts the caps, best rank first; "" = every factory with a sink template.
+    virtual std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) = 0;
+    virtual std::variant<model::ParsedCaps, std::string> caps(const std::string& text) = 0;
+    // The factories a plugin file registers, loaded where it cannot harm (engine.supervisor: a fresh process).
+    virtual std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) = 0;
+};
+
+class Engine : public Catalog, public Runner {};
 
 }  // namespace gps::engine

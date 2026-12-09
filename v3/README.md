@@ -14,4 +14,5 @@ modules and hold no rule.
 
 Step 1 (done): `gps-run plan.conf name=value` with v2's contract — v2's `tests/cli/cli_run_test.py` is its acceptance test.
 Step 2a (done): `gps-update plan.conf` validates with temporary ends — v2's `tests/cli/cli_update_test.py` passes unchanged.
+Step 2b (done): `gps-inspect version|list|element|plugin-file|compatible|caps` — v2's `tests/cli/cli_inspect_test.py` passes unchanged.
 All programs land in `build-v3/bin/`.

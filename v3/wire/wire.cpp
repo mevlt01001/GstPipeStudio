@@ -29,8 +29,8 @@ const char* statusOf(engine::Report::Status s) {
     return "error";
 }
 
-const char* presenceOf(engine::PadReport::Presence p) {
-    using P = engine::PadReport::Presence;
+const char* presenceOf(model::PadPresence p) {
+    using P = model::PadPresence;
     return p == P::Always ? "always" : p == P::Request ? "request" : "sometimes";
 }
 
@@ -61,7 +61,95 @@ void pad(json::Writer& w, const engine::PadReport& p) {
     w.end().end();
 }
 
+void entryKeys(json::Writer& w, const model::FactoryEntry& e) {
+    w.key("factory").string(e.factory).key("klass").string(e.klass).key("longName").string(e.longName).key("rank").integer(e.rank)
+        .key("plugin").string(e.plugin).key("isSource").boolean(e.isSource).key("isSink").boolean(e.isSink)
+        .key("hasAlwaysSrc").boolean(e.hasAlwaysSrc).key("hasAlwaysSink").boolean(e.hasAlwaysSink)
+        .key("hasSometimesSrc").boolean(e.hasSometimesSrc).key("hasSometimesSink").boolean(e.hasSometimesSink)
+        .key("hasRequestSrc").boolean(e.hasRequestSrc).key("hasRequestSink").boolean(e.hasRequestSink).key("nvidia").boolean(e.nvidia);
+}
+
+void property(json::Writer& w, const model::PropertyInfo& p) {
+    w.beginObject().key("name").string(p.name).key("nick").string(p.nick).key("blurb").string(p.blurb).key("kind").string(p.kind)
+        .key("typeName").string(p.typeName).key("default").string(p.defaultValue).key("min").string(p.min).key("max").string(p.max)
+        .key("enumValues").beginArray();
+    for (const model::EnumValue& v : p.enumValues) w.beginObject().key("nick").string(v.nick).key("name").string(v.name).key("value").string(v.value).end();
+    w.end().key("readable").boolean(p.readable).key("writable").boolean(p.writable).key("construct").boolean(p.construct)
+        .key("constructOnly").boolean(p.constructOnly).key("deprecated").boolean(p.deprecated).key("mutableReady").boolean(p.mutableReady)
+        .key("mutablePaused").boolean(p.mutablePaused).key("mutablePlaying").boolean(p.mutablePlaying).end();
+}
+
+void properties(json::Writer& w, const std::vector<model::PropertyInfo>& all) {
+    w.beginArray();
+    for (const model::PropertyInfo& p : all) property(w, p);
+    w.end();
+}
+
+void structureList(json::Writer& w, const std::vector<model::CapsStructure>& all) {
+    w.beginArray();
+    for (const model::CapsStructure& s : all) structure(w, s);
+    w.end();
+}
+
 }  // namespace
+
+std::string toJson(const model::VersionInfo& v) {
+    json::Writer w;
+    w.beginObject().key("gstreamer").beginObject().key("version").string(v.gstreamer.version).key("major").integer(v.gstreamer.major)
+        .key("minor").integer(v.gstreamer.minor).key("micro").integer(v.gstreamer.micro).end()
+        .key("nvidia").beginObject().key("present").boolean(v.nvidia.present).key("elements").integer(v.nvidia.elements).end()
+        .key("plugins").beginObject().key("count").integer(v.plugins.count).key("elements").integer(v.plugins.elements).end().end();
+    return w.str();
+}
+
+std::string toJson(const FactoryList& list) {
+    json::Writer w;
+    w.beginObject().key("elements").beginArray();
+    for (const model::FactoryEntry& e : list.elements) {
+        w.beginObject();
+        entryKeys(w, e);
+        w.end();
+    }
+    w.end().end();
+    return w.str();
+}
+
+std::string toJson(const model::FactoryInfo& info) {
+    json::Writer w;
+    w.beginObject();
+    entryKeys(w, info.entry);
+    w.key("description").string(info.description).key("author").string(info.author).key("padTemplates").beginArray();
+    for (const model::PadTemplateInfo& t : info.padTemplates) {
+        w.beginObject().key("name").string(t.name).key("direction").string(t.isSrc ? "src" : "sink")
+            .key("presence").string(presenceOf(t.presence)).key("caps").string(t.caps).key("structures");
+        structureList(w, t.structures);
+        w.key("padProperties");
+        properties(w, t.padProperties);
+        w.end();
+    }
+    w.end().key("properties");
+    properties(w, info.properties);
+    w.end();
+    return w.str();
+}
+
+std::string toJson(const CompatibleFactories& c) {
+    json::Writer w;
+    w.beginObject().key("factories");
+    strings(w, c.factories);
+    w.end();
+    return w.str();
+}
+
+std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
+    const auto* ok = std::get_if<model::ParsedCaps>(&caps);
+    json::Writer w;
+    w.beginObject().key("ok").boolean(ok != nullptr).key("error").string(ok ? "" : std::get<std::string>(caps))
+        .key("text").string(ok ? ok->text : "").key("structures");
+    structureList(w, ok ? ok->structures : std::vector<model::CapsStructure>{});
+    w.end();
+    return w.str();
+}
 
 std::string toJson(const engine::Report& r) {
     json::Writer w;
