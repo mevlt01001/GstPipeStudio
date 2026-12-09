@@ -1,4 +1,5 @@
 // files_test.cpp – readFile reads bytes whole and says when it cannot; names and paths; temporary folders.
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cstdio>
@@ -23,6 +24,13 @@ int main() {
     CHECK_EQ(gps::os::folderOf("/c.conf"), std::string("/"));
     CHECK((gps::os::pathList("a::b:") == std::vector<std::string>{"a", "b"}));
     CHECK(gps::os::pathList("").empty());
+    {
+        gps::os::TempFolder t("gps-v3-files");
+        for (const char* n : {"b.conf", "a.conf", ".conf", "notes.txt"}) std::fclose(std::fopen((t.path() + "/" + n).c_str(), "w"));
+        mkdir((t.path() + "/dir.conf").c_str(), 0700);
+        CHECK((gps::os::filesIn(t.path(), ".conf") == std::vector<std::string>{t.path() + "/a.conf", t.path() + "/b.conf"}));
+        CHECK(gps::os::filesIn(t.path() + "/missing", ".conf").empty());
+    }
     std::string made;
     {
         gps::os::TempFolder t("gps-v3-files");

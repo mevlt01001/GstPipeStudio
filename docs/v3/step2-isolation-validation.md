@@ -1,6 +1,6 @@
 # v3 Adım 2 — Doğrulama, kayıt, şablonlar, yalıtım, eklenti
 
-> Durum: 2a–2d KODLANDI (§12–§15); 2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
+> Durum: 2. adım KODLANDI (2a–2e, farklar §12–§16) (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
 > 1. adım: `step1-engine-core.md` (kodu `v3/`).
 > Kanıt: `evidence/neon-step2-supervisor.md` (Neon), `evidence/hydrogen-step2-validation-registry.md`,
 > `evidence/hydrogen-step2-templates-gstgpsconf.md` (Hydrogen), `evidence/carbon-step2-review.md` (Carbon).
@@ -364,4 +364,20 @@ yok, stdout'a basan eleman (`fakesink dump=true`). 23/23 ctest; v2 CLI testleri 
 | `wire` yeniden yazıldı: her tipin anahtarları **tek** `fields()` listesinde, yazıcı ve okuyucu aynı listeyi yürür (v2 tasarımı); çıktı bayt bayt aynı (`wire_test` tam JSON, v2 CLI testleri). İşçinin `RunResult`'u `element`'i de taşır (`RunEnd`); `gps-run`'ın JSON'u değişmedi | okuyucu gelince her anahtar iki yerde yazılacaktı |
 | `json` okuyucusu (v2'den), `os.files::TempFolder`, `os.cli::inputEnded` | işçi protokolü, eklenti dosyasının geçici kaydı, işçinin sahibini kaybetmesi |
 | Tanımdaki üç eklenti durumu (çözülmemiş sembollü `.so`, çöken `.so`'nun kayıt işçisine dokunmaması, denenen `.so`'nun sonraki `factories()`'e sızmaması) **4. adıma** | özel `.so` derlemek gerekiyor; o derlemenin sahibi Forge (4. adım). Sızmama 2d'de yapıyla güvencede: eklenti dosyası ayrı süreçte ve ayrı kayıtta yüklenir |
+
+## 16. 2e kodu ile tanım arasındaki farklar
+
+2e `v3/`'te: `build-v3/plugins/libgstgpsconf.so`; v2'nin `tests/plugin/plugin_test.py`'si değişmeden geçiyor (38 denetim);
+v2'de testsiz "şablon referanslı `.conf` eleman olarak" `cli_template_test.py`'ye eklendi (parametre kare sayısını
+belirliyor); `gst.value::cloneSpec` ve `os.files::filesIn` birim testli; 24/24 ctest; `check_uses.py` 26 modül, 0 sorun;
+kapı `gates.gstgpsconf` L5, `<gst/...>` içermiyor.
+
+| Fark | Neden |
+|---|---|
+| `gst/pipeline/inbin.h` (`InBin`): planı **başkasının sahip olduğu** bir bine kurar; `BinHost` onu kullanır. `LivePipeline`'ın kurucusu (`Impl`) ikisine de hizmet eder, bin kipinde durum, bus ve sökme binin kalır | kurma kuralları (pad'ler, istek pad'leri, `pad-added`, değerler) tek sahipte kalır; v2'de `Builder` `gps-run` ile eklentinin ortak parçasıydı |
+| `GST_PLUGIN_DEFINE` yerine `bin_host.h`'de `GPS_GST_PLUGIN(ad, açıklama, sürüm, init)` makrosu ve `PluginLoad{dependOnFiles, define, warn}` | `GST_PLUGIN_DEFINE` `<gst/gst.h>` ister; kapı GStreamer görmez (§7). Yükleyicinin aradığı `gst_plugin_<ad>_get_desc` adı yalnız `gst.pipeline`'da |
+| Bağımlılık değişkeni (`GPS_PIPELINE_PATH`, `.conf`) kapıdan `dependOnFiles` ile verilir | ortam değişkenlerini yalnız kapılar bilir (§10 #8) |
+| Kapı uzun adı (`Header::name`) için `.conf`'u `doc::readConf` ile bir kez daha okur; DEPS'e `model.graph` eklendi | `planOfConf` yalnız `Plan` döner ve iki CLI'ın sözleşmesidir; ad bir belge bilgisidir, `Plan`'a girmez |
+| Eklenti sürümü `"3.0"` | v2'nin `GPS_VERSION`'ı yok; sürümün sahibi paketleme adımı (5. adım) |
+| Bin oynarken bir `Sometimes` pad'in bağlanamaması yalnız hata ayıklama günlüğünde (`GST_DEBUG=gpsconf:5`) | v2 ile aynı; hata bus'a GStreamer'ın kendi mesajıyla düşer |
 

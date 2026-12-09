@@ -8,7 +8,7 @@ add_test(NAME gates.gps-run.cli_extra
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_extra_test.py $<TARGET_FILE:gps-run>)
 set_tests_properties(gates.gps-run.cli_run gates.gps-run.cli_extra PROPERTIES LABELS gates.gps-run TIMEOUT 180)
 
-# Step 2c: both tools on .conf files that reference templates (v2 left this untested).
+# Step 2c: both tools on .conf files that reference templates (v2 left this untested); 2e: the plugin too.
 add_test(NAME gates.gps-run.cli_template
-         COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_template_test.py ${CMAKE_BINARY_DIR}/bin)
+         COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_template_test.py ${CMAKE_BINARY_DIR}/bin ${CMAKE_BINARY_DIR}/plugins)
 set_tests_properties(gates.gps-run.cli_template PROPERTIES LABELS gates.gps-run TIMEOUT 120)

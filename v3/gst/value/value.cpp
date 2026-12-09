@@ -281,4 +281,26 @@ std::optional<std::string> setCapsField(std::string& text, const std::string& fi
     return why;
 }
 
+GParamSpec* cloneSpec(const std::string& name, const std::string& blurbPrefix, GParamSpec* t) {
+    const std::string blurb = blurbPrefix + (t && g_param_spec_get_blurb(t) ? g_param_spec_get_blurb(t) : "");
+    const char *n = name.c_str(), *b = blurb.c_str();
+    const char* nick = t ? g_param_spec_get_nick(t) : n;
+    auto flags = static_cast<GParamFlags>(G_PARAM_READWRITE | G_PARAM_STATIC_NAME | G_PARAM_STATIC_NICK);
+    if (!t || !(t->flags & G_PARAM_WRITABLE)) return g_param_spec_string(n, n, b, nullptr, flags);
+    flags = static_cast<GParamFlags>(flags | (t->flags & (GST_PARAM_MUTABLE_READY | GST_PARAM_MUTABLE_PAUSED | GST_PARAM_MUTABLE_PLAYING)));
+    switch (G_TYPE_FUNDAMENTAL(t->value_type)) {
+        case G_TYPE_BOOLEAN: return g_param_spec_boolean(n, nick, b, G_PARAM_SPEC_BOOLEAN(t)->default_value, flags);
+        case G_TYPE_INT: { auto* s = G_PARAM_SPEC_INT(t); return g_param_spec_int(n, nick, b, s->minimum, s->maximum, s->default_value, flags); }
+        case G_TYPE_UINT: { auto* s = G_PARAM_SPEC_UINT(t); return g_param_spec_uint(n, nick, b, s->minimum, s->maximum, s->default_value, flags); }
+        case G_TYPE_INT64: { auto* s = G_PARAM_SPEC_INT64(t); return g_param_spec_int64(n, nick, b, s->minimum, s->maximum, s->default_value, flags); }
+        case G_TYPE_UINT64: { auto* s = G_PARAM_SPEC_UINT64(t); return g_param_spec_uint64(n, nick, b, s->minimum, s->maximum, s->default_value, flags); }
+        case G_TYPE_FLOAT: { auto* s = G_PARAM_SPEC_FLOAT(t); return g_param_spec_float(n, nick, b, s->minimum, s->maximum, s->default_value, flags); }
+        case G_TYPE_DOUBLE: { auto* s = G_PARAM_SPEC_DOUBLE(t); return g_param_spec_double(n, nick, b, s->minimum, s->maximum, s->default_value, flags); }
+        case G_TYPE_STRING: return g_param_spec_string(n, nick, b, G_PARAM_SPEC_STRING(t)->default_value, flags);
+        case G_TYPE_ENUM: return g_param_spec_enum(n, nick, b, t->value_type, G_PARAM_SPEC_ENUM(t)->default_value, flags);
+        case G_TYPE_FLAGS: return g_param_spec_flags(n, nick, b, t->value_type, G_PARAM_SPEC_FLAGS(t)->default_value, flags);
+        default: return g_param_spec_string(n, nick, b, nullptr, flags);  // caps, fractions, objects ...: as text
+    }
+}
+
 }  // namespace gps::gst

@@ -1,9 +1,12 @@
 // files.cpp – see files.h.
 #include "os/files/files.h"
 
+#include <dirent.h>
 #include <ftw.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -43,6 +46,22 @@ std::vector<std::string> pathList(const std::string& text) {
         if (colon == std::string::npos) return out;
         start = colon + 1;
     }
+}
+
+std::vector<std::string> filesIn(const std::string& folder, const std::string& suffix) {
+    std::vector<std::string> out;
+    DIR* dir = opendir(folder.c_str());
+    if (!dir) return out;
+    while (const dirent* entry = readdir(dir)) {
+        const std::string name = entry->d_name;
+        if (name.size() <= suffix.size() || name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0) continue;
+        const std::string path = folder + "/" + name;
+        struct stat st {};
+        if (stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode)) out.push_back(path);
+    }
+    closedir(dir);
+    std::sort(out.begin(), out.end());
+    return out;
 }
 
 TempFolder::TempFolder(const std::string& prefix) {

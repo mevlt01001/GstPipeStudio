@@ -99,5 +99,19 @@ int main(int argc, char** argv) {
     CHECK(contains(c, "note=(string)\"a\\ b\""));
     std::string empty;
     CHECK(gps::gst::setCapsField(empty, "width", "1").has_value());
+    // cloneSpec: a .conf parameter as a property of its own, typed like its target (gstgpsconf)
+    {
+        GstElement* v = gst_element_factory_make("videotestsrc", nullptr);
+        GParamSpec* n = g_object_class_find_property(G_OBJECT_GET_CLASS(v), "num-buffers");
+        GParamSpec* c = gps::gst::cloneSpec("frames", "src.num-buffers: ", n);
+        CHECK(G_IS_PARAM_SPEC_INT(c) && G_PARAM_SPEC_INT(c)->minimum == -1 && G_PARAM_SPEC_INT(c)->default_value == -1);
+        CHECK(contains(g_param_spec_get_blurb(c), "src.num-buffers: "));
+        GParamSpec* e = gps::gst::cloneSpec("pattern", "", g_object_class_find_property(G_OBJECT_GET_CLASS(v), "pattern"));
+        CHECK(G_IS_PARAM_SPEC_ENUM(e));
+        GParamSpec* none = gps::gst::cloneSpec("x", "", nullptr);
+        CHECK(G_IS_PARAM_SPEC_STRING(none));
+        for (GParamSpec* p : {c, e, none}) g_param_spec_sink(p), g_param_spec_unref(p);
+        gst_object_unref(v);
+    }
     return gps::testing::finish("value_test");
 }

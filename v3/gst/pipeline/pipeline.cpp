@@ -8,6 +8,7 @@
 #include <set>
 
 #include "gst/base/gst.h"
+#include "gst/pipeline/inbin.h"
 #include "gst/value/value.h"
 
 namespace gps::gst {
@@ -84,7 +85,8 @@ struct LivePipeline::Impl {
     FreePadMode freePadMode = FreePadMode::Free;
     LogFn log;
     gint64 started = g_get_monotonic_time();
-    GstElement* pipeline = nullptr;
+    GstElement* pipeline = nullptr;  // what the elements are built in: our own pipeline, or a bin someone else owns
+    bool ownsPipeline = true;
     GstBus* bus = nullptr;
     bool stopped = false;
     bool live = false;
@@ -239,6 +241,10 @@ struct LivePipeline::Impl {
             attachEnd(stored);
             return;
         }
+        if (freePadMode == FreePadMode::GhostFreeSrc) {
+            ghost(stored);
+            return;
+        }
         freePads.push_back(info.key);
         say("free src pad: " + model::displayName(info.key));
     }
@@ -273,6 +279,17 @@ struct LivePipeline::Impl {
         }
         gst_element_sync_state_with_parent(bin);
         say("temporary end: " + name);
+    }
+
+    void ghost(const PadInfo& info) {
+        const std::string name = info.key.element + "_" + GST_PAD_NAME(info.pad);
+        GstPad* g = gst_ghost_pad_new(name.c_str(), info.pad);
+        gst_pad_set_active(g, TRUE);
+        if (!gst_element_add_pad(pipeline, g)) {
+            fail(info.key.element, "unable to add the ghost pad " + name);
+            return;
+        }
+        say("ghost pad: " + name);
     }
 
     // True when src is the typefind of a temporary end: that pad now carries unknown data.
@@ -484,7 +501,7 @@ struct LivePipeline::Impl {
             if (stopped) return;
             stopped = true;
         }
-        gst_element_set_state(pipeline, GST_STATE_NULL);
+        if (ownsPipeline) gst_element_set_state(pipeline, GST_STATE_NULL);
         std::lock_guard<std::recursive_mutex> lock(mutex);
         for (auto& node : nodes) g_signal_handlers_disconnect_by_data(node.second, this);
     }
@@ -499,7 +516,7 @@ struct LivePipeline::Impl {
             gst_object_unref(e.bin);
         }
         if (bus) gst_object_unref(bus);
-        if (pipeline) gst_object_unref(pipeline);
+        if (pipeline && ownsPipeline) gst_object_unref(pipeline);
     }
 };
 
@@ -515,6 +532,20 @@ LivePipeline::CreateResult LivePipeline::create(const model::Plan& plan, const O
 }
 
 LivePipeline::LivePipeline(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+std::variant<std::unique_ptr<InBin>, BuildError> InBin::build(_GstBin* bin, const model::Plan& plan, LogFn log) {
+    auto impl = std::make_unique<LivePipeline::Impl>();
+    impl->plan = plan;
+    impl->freePadMode = FreePadMode::GhostFreeSrc;
+    impl->log = std::move(log);
+    impl->pipeline = GST_ELEMENT(bin);
+    impl->ownsPipeline = false;
+    if (auto error = impl->build(Options{})) return *error;
+    return std::unique_ptr<InBin>(new InBin(std::move(impl)));
+}
+
+InBin::InBin(std::unique_ptr<LivePipeline::Impl> impl) : impl_(std::move(impl)) {}
+InBin::~InBin() = default;
 
 LivePipeline::~LivePipeline() = default;
 

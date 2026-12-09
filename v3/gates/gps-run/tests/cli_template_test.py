@@ -1,6 +1,7 @@
 """gps-run and gps-update on .conf files that reference templates (v2 never tested this,
 docs/v3/evidence/hydrogen-step2-templates-gstgpsconf.md C): the project's templates/ folder, GPS_TEMPLATE_PATH,
-a nested reference, parameters, a run-time parameter through a member, and the errors."""
+a nested reference, parameters, a run-time parameter through a member, and the errors. With a second argument (the
+plugin folder) also libgstgpsconf.so: a referencing .conf is an element too."""
 import json
 import os
 import shutil
@@ -76,6 +77,23 @@ def main():
         check(code == 0 and d.get("status") == "error" and "run.conf" in d.get("message", ""), f"update, no library: {d}")
         code, d = run(run_exe, plan, env={"GPS_TEMPLATE_PATH": "/nonexistent:" + lib})
         check((code, d.get("status")) == (0, "eos"), f"run with a nested library reference: {code} {d}")
+
+        # the plugin: the same reference, as an element of gst-launch-1.0
+        if len(sys.argv) > 2:
+            confs = os.path.join(base, "confs")
+            os.makedirs(os.path.join(confs, "templates"))
+            write(os.path.join(confs, "templates", "cam.conf"), CAM)
+            env = dict(os.environ, GST_PLUGIN_PATH=sys.argv[2], GPS_PIPELINE_PATH=confs, GPS_TEMPLATE_PATH="",
+                       GST_REGISTRY=os.path.join(base, "registry.bin"))
+            out = os.path.join(base, "framed.raw")
+            sizes = []
+            for frames in (1, 3):  # the reference's parameter decides how many frames the element makes
+                write(os.path.join(confs, "framed.conf"), project("cam", f"prop.frames={frames}\n").replace(
+                    "factory=fakesink\n", "factory=filesink\nprop.location=" + out + "\n"))
+                p = subprocess.run(["gst-launch-1.0", "-q", "framed"], capture_output=True, text=True, env=env, timeout=120)
+                check(p.returncode == 0, f"plugin element through a reference: {p.stderr[-200:]}")
+                sizes.append(os.path.getsize(out) if os.path.exists(out) else -1)
+            check(sizes[0] > 0 and sizes[1] == 3 * sizes[0], f"plugin element through a reference, frame counts: {sizes}")
 
         # problems: a value the field cannot take, a parameter the template does not have, a member it does not have
         for keys, words in (("prop.width=wide\n", "is not a gint"), ("prop.nope=1\n", "has no parameter nope")):

@@ -17,6 +17,10 @@ std::string folderOf(const std::string& path);
 // A search path "a:b::c" as its folders, empty parts left out (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> pathList(const std::string& text);
 
+// The files in folder whose names end with suffix and are longer than it, as full paths, sorted; none when the folder
+// cannot be read.
+std::vector<std::string> filesIn(const std::string& folder, const std::string& suffix);
+
 // A new empty folder in the system's temporary folder; it goes, with everything in it, when this object goes.
 class TempFolder {
 public:

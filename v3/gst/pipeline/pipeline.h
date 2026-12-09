@@ -1,7 +1,7 @@
 // pipeline.h – a live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free.
 // Secret (C3): building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters,
 // state changes, bus messages and whom they belong to, EOS, teardown.
-// Free src pads stay free (a run) or get a temporary end (a validation); ghost pads arrive with step 2e's BinHost.
+// Free src pads stay free (a run), get a temporary end (a validation) or become ghost pads of the bin (BinHost).
 #pragma once
 
 #include <map>
@@ -20,6 +20,7 @@ namespace gps::gst {
 enum class FreePadMode {
     Free,          // a free src pad stays free and is listed in Snapshot::freeSrcPads (a run refuses it)
     TemporaryEnd,  // a free or refused src pad gets queue ! typefind ! fakesink, which reads its caps (a validation)
+    GhostFreeSrc,  // a free or refused src pad becomes the bin's ghost pad "<element>_<pad>" (BinHost)
 };
 
 struct Options {
@@ -94,6 +95,7 @@ public:
     void stop();                                     // NULL; afterwards no handler runs; idempotent
 
 private:
+    friend class InBin;
     struct Impl;
     explicit LivePipeline(std::unique_ptr<Impl> impl);
     std::unique_ptr<Impl> impl_;

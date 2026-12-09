@@ -1,0 +1,27 @@
+// inbin.h – gst.pipeline's own part for BinHost: a plan built into a bin that someone else owns.
+// Free src pads become the bin's ghost pads; state, bus and teardown stay the bin's. No GStreamer header.
+#pragma once
+
+#include <memory>
+#include <variant>
+
+#include "gst/base/log.h"
+#include "gst/pipeline/pipeline.h"
+#include "model/plan/plan.h"
+
+struct _GstBin;
+
+namespace gps::gst {
+
+class InBin {
+public:
+    // The plan's elements in bin, their values written, the pads that exist now linked; later pads as they come.
+    static std::variant<std::unique_ptr<InBin>, BuildError> build(_GstBin* bin, const model::Plan& plan, LogFn log);
+    ~InBin();  // disconnects its pad handlers; the elements stay the bin's
+
+private:
+    explicit InBin(std::unique_ptr<LivePipeline::Impl> impl);
+    std::unique_ptr<LivePipeline::Impl> impl_;
+};
+
+}  // namespace gps::gst

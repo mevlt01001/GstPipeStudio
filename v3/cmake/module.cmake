@@ -54,3 +54,17 @@ function(gps_program name exe)
     add_executable(${exe} ${P_SOURCES})
     target_link_libraries(${exe} PRIVATE ${deps})
 endfunction()
+
+# gps_plugin(<dotted name> <library> SOURCES ... DEPS ...): a gate that is a GStreamer plugin, lib<library>.so in
+# ${CMAKE_BINARY_DIR}/plugins (a folder of its own, for GST_PLUGIN_PATH).
+function(gps_plugin name lib)
+    cmake_parse_arguments(P "" "" "SOURCES;DEPS" ${ARGN})
+    set(deps "")
+    foreach(d IN LISTS P_DEPS)
+        gps_target(dt ${d})
+        list(APPEND deps ${dt})
+    endforeach()
+    add_library(${lib} MODULE ${P_SOURCES})
+    target_link_libraries(${lib} PRIVATE ${deps})
+    set_target_properties(${lib} PROPERTIES PREFIX "lib" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins)
+endfunction()

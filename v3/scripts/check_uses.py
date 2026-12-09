@@ -14,7 +14,7 @@ import re
 import sys
 
 GST_FACES = {"gst/base/gst.h", "gst/value/value.h"}
-DECL = re.compile(r"gps_(?:module|program)\(\s*([\w.-]+)(.*?)\)", re.S)
+DECL = re.compile(r"gps_(?:module|program|plugin)\(\s*([\w.-]+)(.*?)\)", re.S)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
 
 

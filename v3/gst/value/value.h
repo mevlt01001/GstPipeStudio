@@ -25,6 +25,11 @@ model::PadPresence presenceOf(GstPadPresence presence);
 // A property spec as plain values: kind, type name, range, default, enum and flag values, flags.
 model::PropertyInfo describe(GParamSpec* spec);
 
+// A new property spec named name with the target's type, range, default and mutability (boolean, numbers, string,
+// enum, flags); anything else, a missing target or a read-only one becomes a string with no default.
+// blurb is put before the target's own blurb. v2 gstgpsconf.cpp cloneSpec.
+GParamSpec* cloneSpec(const std::string& name, const std::string& blurb, GParamSpec* target);
+
 // Each structure of caps with its features and fields; empty for nullptr, ANY and EMPTY caps.
 std::vector<model::CapsStructure> structures(const GstCaps* caps);
 

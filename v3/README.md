@@ -17,4 +17,5 @@ Step 2a (done): `gps-update plan.conf` validates with temporary ends — v2's `t
 Step 2b (done): `gps-inspect version|list|element|plugin-file|compatible|caps` — v2's `tests/cli/cli_inspect_test.py` passes unchanged.
 Step 2c (done): `gps-run` and `gps-update` open template references (`<conf folder>/templates/`, then `GPS_TEMPLATE_PATH`) — `gates/gps-run/tests/cli_template_test.py`.
 Step 2d (done): `engine.supervisor` runs the engine in `gps-engine-worker` child processes; one contract test (`engine/api/tests/contract.h`) passes on both engines.
+Step 2e (done): `build-v3/plugins/libgstgpsconf.so` makes every `.conf` in `GPS_PIPELINE_PATH` an element — v2's `tests/plugin/plugin_test.py` passes unchanged.
 All programs land in `build-v3/bin/`.
