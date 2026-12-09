@@ -1,5 +1,5 @@
-// files.h – reading files whole, and the names and paths files are found by.
-// Secret (C9): how files are read and named (atomic writing and temp folders join when a step needs them).
+// files.h – reading files whole, the names and paths files are found by, and temporary folders.
+// Secret (C9): how files are read, named and held for a while (atomic writing joins when a step needs it).
 #pragma once
 
 #include <optional>
@@ -16,5 +16,18 @@ std::string safeName(const std::string& name);
 std::string folderOf(const std::string& path);
 // A search path "a:b::c" as its folders, empty parts left out (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> pathList(const std::string& text);
+
+// A new empty folder in the system's temporary folder; it goes, with everything in it, when this object goes.
+class TempFolder {
+public:
+    explicit TempFolder(const std::string& prefix);  // "gps-plugin" -> /tmp/gps-plugin-XXXXXX
+    ~TempFolder();
+    TempFolder(const TempFolder&) = delete;
+    TempFolder& operator=(const TempFolder&) = delete;
+    const std::string& path() const { return path_; }  // "" when it could not be made
+
+private:
+    std::string path_;
+};
 
 }  // namespace gps::os

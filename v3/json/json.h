@@ -1,9 +1,11 @@
-// json.h – writes JSON text; no dependency, the output is always valid UTF-8.
-// Secret (C43): JSON syntax and escaping. Which keys a message has is wire's.
-// Step 1 writes only; the reader arrives when a step needs one.
+// json.h – writes and reads JSON text; no dependency, the output is always valid UTF-8.
+// Secret (C43): JSON syntax and escaping. Which keys a message has is wire's. The reader joined in step 2d (the
+// engine worker's protocol); carried over from v2 pipeline/wire/json.
 #pragma once
 
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace gps::json {
@@ -31,5 +33,23 @@ private:
 
 // The text as the inside of a JSON string literal; invalid UTF-8 becomes U+FFFD.
 std::string escape(const std::string& text);
+
+// One parsed JSON value. A number keeps its text as written as well.
+struct Value {
+    enum class Type { Null, Bool, Number, String, Array, Object };
+    Type type = Type::Null;
+    bool boolean = false;
+    double number = 0;
+    std::string text;                                    // String; a Number as written
+    std::vector<Value> items;                            // Array
+    std::vector<std::pair<std::string, Value>> members;  // Object, in the order written
+
+    const Value* find(const std::string& key) const;     // nullptr when the object has no such member
+};
+
+// nullopt when the text is not exactly one JSON value (at most 64 levels deep).
+std::optional<Value> parse(const std::string& text);
+// A JSON number read the same way whatever the process locale is; 0 when the text is no number.
+double number(const std::string& text);
 
 }  // namespace gps::json

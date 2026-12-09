@@ -1,0 +1,166 @@
+// supervisor_test.cpp – the engine contract on engine.supervisor, then what only isolation gives: a crashing or hung
+// worker, a superseded validation, a plugin file's own registry, a missing worker program, a plugin's stdout.
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <thread>
+
+#include <gst/gst.h>
+
+#include "engine/api/tests/contract.h"
+#include "engine/supervisor/supervisor.h"
+#include "os/files/files.h"
+
+using namespace gps;
+using contract::Collect;
+using contract::el;
+using contract::ln;
+using End = engine::RunResult::End;
+using Status = engine::Report::Status;
+using gps::testing::contains;
+
+namespace {
+
+double msSince(std::chrono::steady_clock::time_point t) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count();
+}
+
+std::string script(const std::string& folder, const std::string& name, const std::string& body) {
+    const std::string path = folder + "/" + name;
+    std::ofstream(path) << "#!/bin/sh\n" << body;
+    chmod(path.c_str(), 0755);
+    return path;
+}
+
+model::Plan open() {
+    model::Plan p;
+    p.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}})};
+    return p;
+}
+
+engine::RunResult runOn(engine::Engine& e, const model::Plan& p, Collect& seen, long stopAfterMs = -1) {
+    auto observer = std::shared_ptr<Collect>(&seen, [](Collect*) {});
+    auto handle = e.run(p, {}, {}, observer);
+    if (stopAfterMs >= 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(stopAfterMs));
+        handle.stop();
+    }
+    return handle.wait();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    gst_init(&argc, &argv);  // this process only looks up a stock plugin's file
+    const char* workerPath = std::getenv("GPS_ENGINE_WORKER");
+    CHECK(workerPath != nullptr);
+    if (!workerPath) return gps::testing::finish("supervisor_test");
+    os::TempFolder tmp("gps-v3-supervisor");
+    engine::CancelToken never;
+
+    engine::SupervisorEngine e({workerPath});
+    contract::engineContract(e, tmp.path());
+
+    std::puts("-- a worker that crashes: every call says so, the next call starts a new worker");
+    {
+        engine::SupervisorEngine c({script(tmp.path(), "crash.sh", "read line\necho '{\"log\":\"one\"}'\nkill -SEGV $$\n")});
+        auto r = c.validate(open(), {}, never);
+        CHECK(r.status == Status::Error && contains(r.message, "the engine worker crashed (signal 11)"));
+        auto f = c.factory("tee");
+        CHECK(std::holds_alternative<std::string>(f) && contains(std::get<std::string>(f), "signal 11"));
+        CHECK(std::holds_alternative<std::string>(c.factory("tee")));
+        Collect seen;
+        auto run = runOn(c, open(), seen);
+        CHECK(run.end == End::Error && contains(run.message, "signal 11") && seen.done);
+        CHECK(seen.lines.size() == 1 && seen.lines[0] == "one");  // what it said before it died is heard
+    }
+
+    std::puts("-- a worker that ignores SIGTERM is killed");
+    {
+        engine::SupervisorEngine h({script(tmp.path(), "hung.sh", "trap '' TERM\nread line\nexec sleep 30\n")});
+        engine::CancelToken cancel;
+        std::thread asker([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            cancel.cancel();
+        });
+        auto begin = std::chrono::steady_clock::now();
+        auto r = h.validate(open(), {}, cancel);
+        const double took = msSince(begin);
+        asker.join();
+        CHECK(r.status == Status::Error && contains(r.message, "stopped answering"));
+        CHECK(took >= 1900 && took < 4500);
+        Collect seen;
+        begin = std::chrono::steady_clock::now();
+        auto run = runOn(h, open(), seen, 100);
+        CHECK(run.end == End::Interrupted && contains(run.message, "stopped answering") && msSince(begin) < 4500);
+    }
+
+    std::puts("-- a new validation supersedes the running one");
+    {
+        engine::Report first;
+        std::thread older([&] { first = e.validate(contract::live(), {5000, {}}, never); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const auto begin = std::chrono::steady_clock::now();
+        auto second = e.validate(open(), {}, never);
+        older.join();
+        CHECK(second.status == Status::Ok);
+        CHECK(first.status == Status::Error && contains(first.message, "asked to stop"));
+        CHECK(msSince(begin) < 2000);
+    }
+
+    std::puts("-- a plugin file is loaded in a worker of its own with an empty registry");
+    {
+        engine::SupervisorEngine p({script(tmp.path(), "env.sh",
+                                           "read line\nprintf '{\"error\":\"%s|%s|%s|%s\"}\\n' \"$GST_REGISTRY_1_0\" \"$LD_BIND_NOW\" "
+                                           "\"${GST_PLUGIN_PATH_1_0-unset}\" \"${GST_PLUGIN_PATH-unset}\"\n")});
+        auto r = p.pluginFile("/x.so");
+        CHECK(std::holds_alternative<std::string>(r));
+        const std::string seen = std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
+        const size_t bar = seen.find('|');
+        const std::string registry = seen.substr(0, bar);
+        CHECK(contains(registry, "gps-plugin-file-") && contains(registry, "/registry.bin"));
+        CHECK_EQ(seen.substr(bar), std::string("|1||"));
+        CHECK(access(os::folderOf(registry).c_str(), F_OK) != 0);  // its folder went with the call
+    }
+    GstPlugin* core = gst_registry_find_plugin(gst_registry_get(), "coreelements");
+    if (core && gst_plugin_get_filename(core)) {
+        auto listed = e.pluginFile(gst_plugin_get_filename(core));
+        bool tee = false;
+        if (auto* all = std::get_if<std::vector<model::FactoryEntry>>(&listed))
+            for (const auto& f : *all) tee |= f.factory == "tee";
+        CHECK(tee);
+        auto wrong = e.pluginFile(tmp.path() + "/crash.sh");
+        CHECK(std::holds_alternative<std::string>(wrong));
+    }
+    if (core) gst_object_unref(core);
+
+    std::puts("-- no worker program: every call says so at once");
+    {
+        engine::SupervisorEngine m({"/nonexistent/gps-engine-worker"});
+        const auto begin = std::chrono::steady_clock::now();
+        auto r = m.validate(open(), {}, never);
+        CHECK(r.status == Status::Error && contains(r.message, "could not start"));
+        CHECK(m.factories().empty());
+        Collect seen;
+        auto run = runOn(m, open(), seen);
+        CHECK(run.end == End::Error && contains(run.message, "could not start") && seen.done);
+        CHECK(msSince(begin) < 1000);
+    }
+
+    std::puts("-- what a plugin prints to stdout is a log line, not a broken answer");
+    {
+        model::Plan p;
+        p.elements = {el("v", "videotestsrc", {{"num-buffers", "2"}}), el("k", "fakesink", {{"dump", "true"}})};
+        p.links = {ln("v", "src", "k", "sink", "video/x-raw, width=(int)8, height=(int)8")};
+        Collect seen;
+        auto run = runOn(e, p, seen);
+        bool dumped = false;
+        for (const std::string& l : seen.lines) dumped |= contains(l, "00000000");
+        CHECK(run.end == End::Eos && dumped);
+    }
+    return gps::testing::finish("supervisor_test");
+}

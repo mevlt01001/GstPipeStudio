@@ -2,6 +2,7 @@
 #include "json/json.h"
 
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <locale>
 #include <sstream>
@@ -132,6 +133,185 @@ Writer& Writer::null() {
     beforeValue();
     out_ += "null";
     return *this;
+}
+
+// ---- reading
+
+double number(const std::string& text) {
+    std::istringstream in(text);
+    in.imbue(std::locale::classic());  // a Qt program runs with the user's locale
+    double value = 0;
+    in >> value;
+    return in.fail() ? 0 : value;
+}
+
+const Value* Value::find(const std::string& key) const {
+    for (const auto& member : members) {
+        if (member.first == key) return &member.second;
+    }
+    return nullptr;
+}
+
+namespace {
+
+class Parser {
+public:
+    explicit Parser(const std::string& text) : text_(text) {}
+
+    bool document(Value* out) {
+        if (!value(out, 0)) return false;
+        space();
+        return at_ == text_.size();
+    }
+
+private:
+    static constexpr int kMaxDepth = 64;
+
+    void space() {
+        while (at_ < text_.size() && std::strchr(" \t\r\n", text_[at_])) ++at_;
+    }
+    bool take(char c) {
+        space();
+        if (at_ >= text_.size() || text_[at_] != c) return false;
+        ++at_;
+        return true;
+    }
+    bool word(const char* w) {
+        size_t n = std::strlen(w);
+        if (text_.compare(at_, n, w) != 0) return false;
+        at_ += n;
+        return true;
+    }
+
+    bool value(Value* out, int depth) {
+        if (depth > kMaxDepth) return false;
+        space();
+        if (at_ >= text_.size()) return false;
+        char c = text_[at_];
+        if (c == '{') return object(out, depth);
+        if (c == '[') return array(out, depth);
+        if (c == '"') {
+            out->type = Value::Type::String;
+            return string(&out->text);
+        }
+        if (word("true")) { out->type = Value::Type::Bool; out->boolean = true; return true; }
+        if (word("false")) { out->type = Value::Type::Bool; return true; }
+        if (word("null")) { out->type = Value::Type::Null; return true; }
+        return number(out);
+    }
+
+    bool object(Value* out, int depth) {
+        out->type = Value::Type::Object;
+        ++at_;
+        if (take('}')) return true;
+        do {
+            std::pair<std::string, Value> member;
+            space();
+            if (!string(&member.first) || !take(':') || !value(&member.second, depth + 1)) return false;
+            out->members.push_back(std::move(member));
+        } while (take(','));
+        return take('}');
+    }
+
+    bool array(Value* out, int depth) {
+        out->type = Value::Type::Array;
+        ++at_;
+        if (take(']')) return true;
+        do {
+            out->items.emplace_back();
+            if (!value(&out->items.back(), depth + 1)) return false;
+        } while (take(','));
+        return take(']');
+    }
+
+    bool number(Value* out) {
+        size_t start = at_;
+        while (at_ < text_.size() && std::strchr("+-0123456789.eE", text_[at_])) ++at_;
+        if (at_ == start) return false;
+        out->type = Value::Type::Number;
+        out->text = text_.substr(start, at_ - start);
+        out->number = gps::json::number(out->text);
+        return true;
+    }
+
+    bool hex4(unsigned* out) {
+        if (at_ + 4 > text_.size()) return false;
+        *out = 0;
+        for (int i = 0; i < 4; ++i) {
+            char c = text_[at_++];
+            *out <<= 4;
+            if (c >= '0' && c <= '9') *out |= c - '0';
+            else if (c >= 'a' && c <= 'f') *out |= c - 'a' + 10;
+            else if (c >= 'A' && c <= 'F') *out |= c - 'A' + 10;
+            else return false;
+        }
+        return true;
+    }
+
+    static void utf8(unsigned cp, std::string* out) {
+        if (cp < 0x80) {
+            *out += static_cast<char>(cp);
+        } else if (cp < 0x800) {
+            *out += static_cast<char>(0xC0 | (cp >> 6));
+            *out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else if (cp < 0x10000) {
+            *out += static_cast<char>(0xE0 | (cp >> 12));
+            *out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            *out += static_cast<char>(0x80 | (cp & 0x3F));
+        } else {
+            *out += static_cast<char>(0xF0 | (cp >> 18));
+            *out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+            *out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+            *out += static_cast<char>(0x80 | (cp & 0x3F));
+        }
+    }
+
+    bool string(std::string* out) {
+        if (at_ >= text_.size() || text_[at_] != '"') return false;
+        ++at_;
+        while (at_ < text_.size()) {
+            char c = text_[at_++];
+            if (c == '"') return true;
+            if (c != '\\') {
+                *out += c;
+                continue;
+            }
+            if (at_ >= text_.size()) return false;
+            char e = text_[at_++];
+            switch (e) {
+                case '"': case '\\': case '/': *out += e; break;
+                case 'b': *out += '\b'; break;
+                case 'f': *out += '\f'; break;
+                case 'n': *out += '\n'; break;
+                case 'r': *out += '\r'; break;
+                case 't': *out += '\t'; break;
+                case 'u': {
+                    unsigned cp;
+                    if (!hex4(&cp)) return false;
+                    if (cp >= 0xD800 && cp <= 0xDBFF) {  // a surrogate pair
+                        unsigned low;
+                        if (!word("\\u") || !hex4(&low) || low < 0xDC00 || low > 0xDFFF) return false;
+                        cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                    }
+                    utf8(cp, out);
+                    break;
+                }
+                default: return false;
+            }
+        }
+        return false;
+    }
+
+    const std::string& text_;
+    size_t at_ = 0;
+};
+
+}  // namespace
+
+std::optional<Value> parse(const std::string& text) {
+    Value out;
+    if (!Parser(text).document(&out)) return std::nullopt;
+    return out;
 }
 
 }  // namespace gps::json

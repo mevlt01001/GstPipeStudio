@@ -1,4 +1,4 @@
-// wire_test.cpp – v2's JSON shape of RunResult, ErrorReply and UpdateResult (Report).
+// wire_test.cpp – v2's JSON shape of RunResult, ErrorReply and UpdateResult (Report); the worker protocol read back.
 #include "testing/check.h"
 #include "wire/wire.h"
 
@@ -41,5 +41,32 @@ int main() {
     CHECK_EQ(wire::toJson(std::variant<model::ParsedCaps, std::string>{std::string("bad")}),
              std::string("{\"ok\":false,\"error\":\"bad\",\"text\":\"\",\"structures\":[]}"));
     CHECK_EQ(wire::toJson(wire::CompatibleFactories{{"a", "b"}}), std::string("{\"factories\":[\"a\",\"b\"]}"));
+    // the worker protocol: what is written reads back the same
+    wire::Request q;
+    q.op = wire::Request::Op::Run;
+    q.plan.elements = {{"t", "tee", {{"allow-not-linked", "true"}}, {{"src_%u", 2}}}, {"k", "fakesink", {}, {}}};
+    q.plan.links = {{{"t", "src_%u", 1}, {"k", "sink"}, "video/x-raw, width=(int)8", {{"xpos", "3"}}}};
+    q.plan.params = {{"n", "t", "name"}};
+    q.values = {{"n", "x\ny"}};
+    q.timeoutMs = 700;
+    auto back = wire::requestOf(wire::toJson(q));
+    CHECK(back && back->op == q.op && back->plan == q.plan && back->values == q.values && back->timeoutMs == 700);
+    CHECK(!wire::requestOf("{\"op\":\"fly\"}") && !wire::requestOf("{}") && !wire::requestOf("not json"));
+
+    auto frame = wire::Frame::of(wire::resultLine(r));
+    engine::Report r2;
+    CHECK(frame && frame->kind() == wire::Frame::Kind::Result && frame->read(r2));
+    CHECK_EQ(wire::toJson(r2), wire::toJson(r));
+    CHECK(r2.refused.size() == 1 && r2.refused[0].reason == "caps do not match" && (r2.refused[0].sink == model::SinkPadKey{"k", "sink"}));
+    CHECK(r2.missing.size() == 1 && (r2.missing[0] == model::SrcPadKey{"dm", "audio_%u", 0}));
+
+    frame = wire::Frame::of(wire::resultLine(engine::RunResult{End::Error, "m", "src", 4}));
+    engine::RunResult rr;
+    CHECK(frame && frame->read(rr) && rr.end == End::Error && rr.element == "src" && rr.message == "m" && rr.ms == 4);
+    frame = wire::Frame::of(wire::logLine("PLAYING"));
+    CHECK(frame && frame->kind() == wire::Frame::Kind::Log && frame->text() == "PLAYING" && !frame->read(rr));
+    frame = wire::Frame::of(wire::errorLine("no such element"));
+    CHECK(frame && frame->kind() == wire::Frame::Kind::Error && frame->text() == "no such element");
+    CHECK(!wire::Frame::of("{\"other\":1}"));
     return gps::testing::finish("wire_test");
 }

@@ -1,0 +1,45 @@
+// supervisor.h – the engine in child processes: what the engine does, where a crash or a hang cannot reach the caller.
+// Secret (C6): worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL
+// escalation. Four lifetimes (docs/v3/module-guide.md §7, step2-isolation-validation.md §6):
+//   - registry questions: one long-lived worker, one question at a time, started again after a crash;
+//   - pluginFile: a fresh worker each time, with an empty temporary registry and no plugin path;
+//   - validate: one worker, used again after a clean answer; cancelled, superseded, timed out or crashed -> ended;
+//   - run: a worker of its own per RunHandle.
+// A crash, a hang or a cancel is no new status: an error with its own message.
+#pragma once
+
+#include <memory>
+#include <string>
+
+#include "engine/api/api.h"
+
+namespace gps::engine {
+
+struct SupervisorOptions {
+    std::string workerPath;  // the gps-engine-worker program; the gate finds it, this module never searches
+};
+
+class SupervisorEngine final : public Engine {
+public:
+    explicit SupervisorEngine(SupervisorOptions options);
+    ~SupervisorEngine() override;  // ends its idle workers; a RunHandle ends its own
+    SupervisorEngine(const SupervisorEngine&) = delete;
+    SupervisorEngine& operator=(const SupervisorEngine&) = delete;
+
+    // version() and factories() are empty when no worker could answer.
+    model::VersionInfo version() override;
+    std::vector<model::FactoryEntry> factories() override;
+    std::variant<model::FactoryInfo, std::string> factory(const std::string& name) override;
+    std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) override;
+    std::variant<model::ParsedCaps, std::string> caps(const std::string& text) override;
+    std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) override;
+    Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) override;
+    RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
+                  std::shared_ptr<RunObserver> observer) override;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace gps::engine

@@ -1,6 +1,7 @@
 // cli.cpp – see cli.h.
 #include "os/cli/cli.h"
 
+#include <poll.h>
 #include <signal.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -48,5 +49,10 @@ void catchStopSignals(long forceEndMs) {
 }
 
 bool stopRequested() { return g_stop != 0; }
+
+bool inputEnded() {
+    pollfd in{0, POLLIN | POLLRDHUP, 0};
+    return poll(&in, 1, 0) == 1 && (in.revents & (POLLHUP | POLLRDHUP | POLLERR)) != 0;
+}
 
 }  // namespace gps::os

@@ -1,4 +1,4 @@
-// json_test.cpp – JSON text: nesting, escaping, numbers.
+// json_test.cpp – JSON text: nesting, escaping, numbers; reading back.
 #include "json/json.h"
 #include "testing/check.h"
 
@@ -8,5 +8,13 @@ int main() {
     w.boolean(true).null().number(1.0 / 0.0).end().end();
     CHECK_EQ(w.str(), std::string("{\"a\":\"x\\\"y\\n\",\"n\":1.5,\"i\":-3,\"list\":[true,null,null]}"));
     CHECK_EQ(gps::json::escape(std::string("\x01") + "ç\xff"), std::string("\\u0001ç\xEF\xBF\xBD"));
+    auto v = gps::json::parse(w.str());
+    CHECK(v && v->type == gps::json::Value::Type::Object && v->find("a")->text == "x\"y\n" && v->find("i")->number == -3);
+    CHECK(v && v->find("list")->items.size() == 3 && v->find("list")->items[1].type == gps::json::Value::Type::Null);
+    CHECK(!v->find("missing"));
+    auto u = gps::json::parse("\"\\u00e7\\ud83d\\ude00\"");
+    CHECK(u && u->text == "ç\xF0\x9F\x98\x80");
+    CHECK(!gps::json::parse("{\"a\":1,}") && !gps::json::parse("[1] 2") && !gps::json::parse(""));
+    CHECK(!gps::json::parse(std::string(100, '[') + std::string(100, ']')));
     return gps::testing::finish("json_test");
 }

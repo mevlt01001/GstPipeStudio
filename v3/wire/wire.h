@@ -1,8 +1,11 @@
-// wire.h – the engine's answers as JSON lines, the form other programs read.
+// wire.h – the engine's answers as JSON lines, the form other programs read, and the engine worker's protocol.
 // Secret (C7): which keys and values a message has. v2's RunResult, ErrorReply, UpdateResult (Report) and the
-// gps-inspect answers, unchanged.
+// gps-inspect answers, unchanged; since step 2d the requests and replies between engine.supervisor and
+// gps-engine-worker (one JSON object per line, docs/v3/step2-isolation-validation.md §6).
 #pragma once
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -10,6 +13,10 @@
 #include "engine/api/api.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
+
+namespace gps::json {
+struct Value;
+}
 
 namespace gps::wire {
 
@@ -36,5 +43,38 @@ std::string toJson(const model::FactoryInfo& info); // the entry's keys flat, th
 std::string toJson(const CompatibleFactories& c);   // {"factories":[..]}
 // {"ok","error","text","structures"}: error "" when ok; text and structures empty when not.
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps);
+
+// ---- the engine worker's protocol. One request per line in; any number of log lines, then one result or one error
+// line out. A worker answers one request at a time; stopping and cancelling are SIGTERM (engine.supervisor).
+struct Request {
+    enum class Op { Version, Factories, Factory, Compatible, Caps, PluginFile, Validate, Run };
+    Op op = Op::Version;
+    std::string text;           // factory: its name; compatible, caps: caps text; pluginFile: the file
+    model::Plan plan;           // validate, run
+    long timeoutMs = 0;         // validate, run
+    model::ParamValues values;  // run
+};
+std::string toJson(const Request& request);
+std::optional<Request> requestOf(const std::string& line);  // nullopt: not a request
+
+std::string logLine(const std::string& text);  // {"log":..}
+std::string errorLine(const std::string& why); // {"error":..}: the answer's "why not", or a request it cannot read
+// {"result":..}: Report, RunResult (with its element), VersionInfo, FactoryList, FactoryInfo, CompatibleFactories, ParsedCaps
+template <class T> std::string resultLine(const T& result);
+
+// One line from a worker.
+class Frame {
+public:
+    enum class Kind { Log, Error, Result };
+    static std::optional<Frame> of(const std::string& line);  // nullopt: not a frame
+    Kind kind() const { return kind_; }
+    const std::string& text() const { return text_; }       // the log line or the error
+    template <class T> bool read(T& out) const;              // a result line's value, the types resultLine writes
+
+private:
+    Kind kind_ = Kind::Error;
+    std::string text_;
+    std::shared_ptr<const json::Value> result_;
+};
 
 }  // namespace gps::wire

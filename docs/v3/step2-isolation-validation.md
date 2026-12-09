@@ -1,6 +1,6 @@
 # v3 Adım 2 — Doğrulama, kayıt, şablonlar, yalıtım, eklenti
 
-> Durum: 2a, 2b ve 2c KODLANDI (§12, §13, §14); 2d–2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
+> Durum: 2a–2d KODLANDI (§12–§15); 2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
 > 1. adım: `step1-engine-core.md` (kodu `v3/`).
 > Kanıt: `evidence/neon-step2-supervisor.md` (Neon), `evidence/hydrogen-step2-validation-registry.md`,
 > `evidence/hydrogen-step2-templates-gstgpsconf.md` (Hydrogen), `evidence/carbon-step2-review.md` (Carbon).
@@ -340,4 +340,28 @@ v2'de testsiz `plugin-file` (stok `coreelements` `.so`'su) `gst/registry/tests/r
 | Döngü hata: `template loop: it contains itself` | v2 sonsuz özyinelemeye giriyordu |
 | Hata metinlerinde v2'nin `line 0: ` öneki yok; bağlantı hatası pad'leriyle: `link cam#1.zz.src -> k.sink names a member …` | `line 0` satır bilgisi taşımıyordu; pad, hangi ucun yanlış olduğunu söyler. v2 testleri bu metinleri sınamıyor |
 | Yerleştirilen elemanlar belgenin `next` sayacından ad alır (kullanılmış adlar atlanır); iç içe referansın üyeleri, şablon açıldığında aldıkları adlarla anılır (`capsfilter_1.src`) | v2 ile aynı (`newName`, `placeReference` → `local`); `cli_template_test.py` bunu sınar |
+
+## 15. 2d kodu ile tanım arasındaki farklar
+
+2d `v3/`'te: `engine.supervisor` (L4; Qt'siz, GStreamer'sız) ve `gps-engine-worker`. Motor sözleşmesi
+`engine/api/tests/contract.h`'de (1. adımın 15 çalıştırma durumu + katalog + doğrulama: geçici uç, hata, zaman aşımı,
+iptal < 500 ms); `local_test` ve `supervisor_test` aynı dosyayı koşar. Yalıtım durumları: çöken işçi (doğrulama,
+soru, ölmeden önceki günlük satırıyla çalıştırma), `SIGTERM`'i yok sayan işçi (1900–4500 ms'de öldürülür), yenisinin
+eskisini durdurması, eklenti dosyasının ortamı ve geçici kaydın silinmesi, stok `coreelements` `.so`'su, işçi programı
+yok, stdout'a basan eleman (`fakesink dump=true`). 23/23 ctest; v2 CLI testleri değişmeden geçiyor; `check_uses.py`
+25 modül, 0 sorun; test sonrası artık süreç ve geçici klasör yok.
+
+| Fark | Neden |
+|---|---|
+| İstek kimliği, `cancel`/`stop`/`shutdown` işlemleri **yok**: işçi aynı anda tek isteğe yanıt verir; durdurma ve iptal `SIGTERM` (işçi işini bitirip kapanır, bir daha kullanılmaz), kapanma stdin'in sonu | durdurulan işçi yeniden kullanılmadığı için geç gelen bir yanıt başka isteğe karışamaz; kimlik ve üç işlem korunacak bir şey korumuyordu. Doğrulama iptalinde v2'nin iptal metnini yine işçinin `LocalEngine`'i yazar |
+| `prctl(PR_SET_PDEATHSIG)` **yok**; işçi meşgulken stdin'in kapandığını izler (`os::inputEnded`, çalıştırma ve doğrulama döngülerinde), boştayken `getline` biter | PDEATHSIG süreci değil **çatallayan iş parçacığını** izler: kısa ömürlü bir iş parçacığından (bir çalıştırmanın kendi iş parçacığı, bir MCP isteği) başlatılan işçi o iş parçacığı bitince öldürülürdü |
+| `CancelToken` değişmedi (`onCancel` yok); denetçi onu her `kPollSliceMs` = 20 ms'de bir okur | aynı döngü saati ve işçinin çıktısını da okuyor; geri çağırım ikinci bir uyanma yolu olurdu |
+| `SupervisorOptions` yalnız `workerPath` | `pluginDirs` (4. adım, Forge), `gstArgs`, `validateTimeoutMs` (çağrı başına `ValidateOptions`'ta), `workerLog`'un 2d'de kullanıcısı yok. İşçinin stderr'i çağrının günlüğüne gider (`ValidateOptions::log`, `RunObserver::log`); kayıt soruları onu atar |
+| `kKillAfterTermMs = policy::kStopForceKillMs + 500` (2500; tanımda 2000) | işçi kendini `kStopForceKillMs`'de bitirir (`os.cli`); denetçinin `SIGKILL`'i ondan sonra gelir, olağan bir durdurma yarıda kesilmez |
+| `version()` ve `factories()` hiçbir işçi yanıt veremezse boş döner | arayüz bu ikisinde "neden" taşımıyor; tek kullanıcıları `gps-inspect` `LocalEngine` kullanır. GUI 7. adımda bağlanınca arayüz `variant`'a geçebilir |
+| Kayıt işçisi için "`EPIPE`'ta bir kez yeniden dene" yok; her sorudan önce işçinin yaşadığına bakılır, ölüyse yenisi başlar; soru sırasında çökme yanıtın kendisidir (hata), sonraki soru yeni işçiyle | aynı güvence, iki yol yerine tek yol |
+| Çalıştırmada çökme `End::Error`; durdurulduktan sonra öldürülmesi gereken işçi `End::Interrupted` ("stopped answering") | durdurma istenmişti; sonuç "kesildi", nasıl kesildiğini mesaj söyler (§10 #14) |
+| `wire` yeniden yazıldı: her tipin anahtarları **tek** `fields()` listesinde, yazıcı ve okuyucu aynı listeyi yürür (v2 tasarımı); çıktı bayt bayt aynı (`wire_test` tam JSON, v2 CLI testleri). İşçinin `RunResult`'u `element`'i de taşır (`RunEnd`); `gps-run`'ın JSON'u değişmedi | okuyucu gelince her anahtar iki yerde yazılacaktı |
+| `json` okuyucusu (v2'den), `os.files::TempFolder`, `os.cli::inputEnded` | işçi protokolü, eklenti dosyasının geçici kaydı, işçinin sahibini kaybetmesi |
+| Tanımdaki üç eklenti durumu (çözülmemiş sembollü `.so`, çöken `.so`'nun kayıt işçisine dokunmaması, denenen `.so`'nun sonraki `factories()`'e sızmaması) **4. adıma** | özel `.so` derlemek gerekiyor; o derlemenin sahibi Forge (4. adım). Sızmama 2d'de yapıyla güvencede: eklenti dosyası ayrı süreçte ve ayrı kayıtta yüklenir |
 
