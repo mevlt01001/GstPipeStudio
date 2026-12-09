@@ -1,6 +1,6 @@
 # v3 Adım 2 — Doğrulama, kayıt, şablonlar, yalıtım, eklenti
 
-> Durum: KODLANMAYA HAZIR (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
+> Durum: 2a KODLANDI (§12); 2b–2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
 > 1. adım: `step1-engine-core.md` (kodu `v3/`).
 > Kanıt: `evidence/neon-step2-supervisor.md` (Neon), `evidence/hydrogen-step2-validation-registry.md`,
 > `evidence/hydrogen-step2-templates-gstgpsconf.md` (Hydrogen), `evidence/carbon-step2-review.md` (Carbon).
@@ -285,3 +285,22 @@ GStreamer ile ilgili her şey `gst.pipeline::BinHost`'tadır** (kapı `<gst/...>
 | 12 | `plugin_test` uyumu (bağımlılık, uzun ad, `instance_init`, canlı özellik) | **Kabul.** §7 |
 | 13 | 2a 2b'nin tiplerine muhtaç | **Kabul.** 2a yalnız `Runner` (§1, §4) |
 | 14 | `refresh()` | **Kabul, 4. adıma ertelendi**: kullanıcısı (Forge) orada, test edilebilir hali orada (§10 #13) |
+
+## 12. 2a kodu ile tanım arasındaki farklar
+
+2a `v3/`'te: `gps-update`, v2'nin `cli_update_test.py`'si değişmeden geçiyor; v2 `update_test.cpp`'nin 14 durumu
+`engine/local/tests/validate_test.cpp`'de; 17/17 ctest; `check_uses.py` 18 modül, 0 sorun.
+
+| Fark | Neden |
+|---|---|
+| **`os.cli` (yeni, L0, C47):** `JsonOut` (fd 1 → stderr, tek JSON satırı gerçek stdout'a) ve `catchStopSignals(forceEndMs)`/`stopRequested()` | `gps-run` ile `gps-update` aynı süreç tesisatını kopyalayacaktı (DRY). Zorla bitiş süresi `engine.policy`'den kapı üzerinden gelir; `os.cli` yukarıyı kullanmaz |
+| `policy::timeoutFromText` | `--timeout-ms` metninin kuralı ve hata metni iki kapıda tekrarlanacaktı; kural politikaya, kapı yalnız çağırır |
+| `os.files` 2c'den önce, yalnız `readFile` ile | iki kapının ortak dosya okuması; 2c atomik yazma, `safeName`, geçici klasörü ekler |
+| `doc::planOfConf(text)` ve `doc.planning` → `doc.conffile` 2a'da | iki kapı aynı "oku + planla" adımlarını tekrarlıyordu; bu bağ 2c'de zaten geliyordu |
+| `model.caps` 2a'da yalnız `CapsField` + `CapsStructure` | `CapsChoice`'ın kullanıcısı (GUI düzenleme) yok; kullanılmayan kod taşınmaz |
+| `engine.local` 2a'da `gst.value`'yu kullanmaz | `parseCaps` 2b'nin `Catalog::caps`'iyle gelir |
+| `CancelToken(also)`: isteğe bağlı bir yoklama işlevi | CLI'da iptal bir sinyal bayrağıdır; işlev `os::stopRequested`. GUI/denetçi `cancel()` çağırır |
+| `gst::BusEvent::text` (öğesiz metin) | v2 `gps-update`'in `message`'ı eleman öneki taşımaz (`"not-linked"`), `gps-run`'ınki taşır |
+| `gst::LinkRefusal::atSink` | v2 tanılaması sink pad'i alınamayan bağlantıyı sink'e, GStreamer'ın reddettiğini src'ye yazar |
+| Seviyeler: `gst.value` L1, `gst.pipeline` L2 | `model.catalog` 2b'de gelince §2'deki beklenen seviyelere çıkarlar |
+| `pipeline_test`'in canlı EOS durumu yarım saniye bekler | `pollBus` artık `AsyncDone` döndürüyor; ASYNC_DONE, PLAYING'e geçişten önce gelir |

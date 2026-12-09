@@ -1,1 +1,1 @@
-gps_module(engine.api DEPS model.plan)
+gps_module(engine.api DEPS model.plan model.padkey model.caps)

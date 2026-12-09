@@ -5,6 +5,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 add_compile_options(-Wall -Wextra)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)                      # step 2e links the modules into a plugin .so
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)   # one folder: v2's CLI tests start sibling tools
 
 set(GPS_V3_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 get_filename_component(GPS_REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/.. ABSOLUTE)
@@ -18,8 +20,8 @@ add_library(gps_testing INTERFACE)
 target_include_directories(gps_testing INTERFACE ${GPS_V3_ROOT})
 
 # Leaves only; inner folders group them. Order follows the uses levels.
-foreach(m json model/padkey model/plan model/graph gst/base gst/value gst/pipeline
-          engine/api engine/policy engine/local doc/conffile doc/planning wire gates/gps-run)
+foreach(m json os/cli os/files model/padkey model/caps model/plan model/graph gst/base gst/value gst/pipeline
+          engine/api engine/policy engine/local doc/conffile doc/planning wire gates/gps-run gates/gps-update)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
         add_subdirectory(${m})
     endif()

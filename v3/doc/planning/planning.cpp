@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "doc/conffile/conffile.h"
+
 namespace gps::doc {
 
 std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph) {
@@ -23,6 +25,14 @@ std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph) {
     for (const auto& x : graph.exposed()) plan.params.push_back({x.name, x.element, x.property});
     if (auto error = model::check(plan)) return *error;
     return plan;
+}
+
+std::variant<model::Plan, std::string> planOfConf(std::string_view confText) {
+    auto read = readConf(confText);
+    if (auto* e = std::get_if<ConfError>(&read)) return e->text();
+    auto planned = planOf(std::get<model::Graph>(read));
+    if (auto* e = std::get_if<model::PlanError>(&planned)) return e->message;
+    return std::get<model::Plan>(std::move(planned));
 }
 
 }  // namespace gps::doc

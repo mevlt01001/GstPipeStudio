@@ -1,10 +1,13 @@
-// policy.h – how long things may take and what a run that met a problem ends as.
-// Secret (C18): the numbers and the verdicts. No GStreamer; every waiting time of a run lives here and only here.
+// policy.h – how long things may take, when a validation has seen enough, and what a run that met a problem ends as.
+// Secret (C18): the numbers and the verdicts. No GStreamer; every waiting time of a run or validation lives here only.
 #pragma once
 
 #include <optional>
+#include <string>
+#include <variant>
 
 #include "engine/api/api.h"
+#include "model/plan/plan.h"
 
 namespace gps::engine::policy {
 
@@ -15,9 +18,40 @@ static_assert(kStopForceKillMs > kEosWaitMs, "the forced end must leave EOS its 
 
 // A run time limit a user may give: 1 ms to one day.
 bool timeoutInRange(long ms);
+// The --timeout-ms text read as such a limit, or why it is not one.
+std::variant<long, std::string> timeoutFromText(const std::string& text);
 
 // What a run that met these ends as, nullopt while it met none. A planned pad that never came is the cause of what
 // follows it (a not-linked error, a free pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
 std::optional<RunResult::End> verdict(bool padMissing, bool padFree);
+
+// ---- validation (v2 gstreamer/session.cpp update())
+
+constexpr long kDefaultValidateTimeoutMs = 10'000;
+constexpr long kUnknownGraceMs = 500;     // a dead end (unknown data) never prerolls; the others get this long after it
+constexpr long kLiveCapsGraceMs = 400;    // a live pipeline with all caps negotiated is done after this
+constexpr long kLiveIdleGraceMs = 1500;   // a live pipeline waiting for input, all links made, is done after this
+
+// What the validation loop knows at one look; everything is measured from the start.
+struct Settling {
+    double elapsedMs = 0;
+    bool live = false;                      // no preroll: ASYNC_DONE will not come
+    std::optional<double> unknownAtMs;      // when the last temporary end met unknown data
+    bool endsHaveCaps = false, allLinkedPadsHaveCaps = false, allPlannedLinksConnected = false;
+    bool refused = false;                   // a link was refused
+    bool fanout = false;                    // unqueuedMultiSinkFanout(plan)
+};
+
+enum class Settled { No, UnknownDataGrace, LiveCaps, LiveIdle };
+
+// Whether the validation has seen enough without ASYNC_DONE or EOS, and why. Pad problems are decided before.
+Settled settled(const Settling& s);
+
+// One element feeds two or more sinks without a queue on the way: GStreamer cannot preroll that (tee ! sink, sink).
+// "queue" is core plumbing, named like the temporary end's elements.
+bool unqueuedMultiSinkFanout(const model::Plan& plan);
+
+// The plan could run as it is: validated ok, pads reported, nothing missing or refused, no src pad left open.
+bool complete(const Report& report);
 
 }  // namespace gps::engine::policy

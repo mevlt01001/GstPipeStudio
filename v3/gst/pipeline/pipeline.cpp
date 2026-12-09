@@ -16,6 +16,13 @@ namespace {
 using model::SinkPadKey;
 using model::SrcPadKey;
 
+// The temporary end of a free src pad names its three factories and two pads: core plumbing, the one exception to
+// "the engine knows no element by name" (docs/v3/module-guide.md §3).
+const char* const kQueueFactory = "queue";
+const char* const kTypefindFactory = "typefind";
+const char* const kFakesinkFactory = "fakesink";
+const char* const kEndSinkPad = "sink";  // of the queue and of the fakesink
+
 std::string capsText(const GstCaps* caps) { return caps ? take(gst_caps_to_string(caps)) : ""; }
 
 std::string cut(const std::string& text, size_t length = 160) { return text.size() <= length ? text : text.substr(0, length) + "..."; }
@@ -63,20 +70,29 @@ struct LivePipeline::Impl {
     struct PadInfo {
         SrcPadKey key;
         GstPad* pad = nullptr;
-        bool linked = false;
+        std::string templateName;
+        PadState::Presence presence = PadState::Presence::Sometimes;
+        bool linked = false, unknownData = false;
+        int end = -1;  // index into ends
+    };
+    struct End {
+        GstElement *bin = nullptr, *typefind = nullptr, *fakesink = nullptr;  // each holds a reference
     };
     enum class Link { Done, Refused, Failed };
 
     model::Plan plan;
+    FreePadMode freePadMode = FreePadMode::Free;
     LogFn log;
     gint64 started = g_get_monotonic_time();
     GstElement* pipeline = nullptr;
     GstBus* bus = nullptr;
     bool stopped = false;
+    bool live = false;
 
     mutable std::recursive_mutex mutex;
     std::vector<std::pair<std::string, GstElement*>> nodes;  // plan order; each holds a reference
     std::deque<PadInfo> pads;                                // deque: a nested pad-added must not move a PadInfo in use
+    std::vector<End> ends;
     std::set<GstPad*> handled;
     std::map<std::pair<std::string, std::string>, int> seen;  // (element, template) -> pads so far
     std::set<SrcPadKey> arrived;
@@ -186,14 +202,19 @@ struct LivePipeline::Impl {
         const std::string elementName = GST_OBJECT_NAME(element);
         const std::string padName = GST_PAD_NAME(pad);
         std::string templateName = padName;
-        bool always = false;  // a pad without a template counts as a Sometimes pad named after itself
+        PadState::Presence presence = PadState::Presence::Sometimes;  // a pad without a template: Sometimes, named after itself
         if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
             templateName = GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl);
-            always = GST_PAD_TEMPLATE_PRESENCE(tmpl) == GST_PAD_ALWAYS;
+            presence = presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl));
             gst_object_unref(tmpl);
         }
+        const bool always = presence == PadState::Presence::Always;
         int& ordinal = seen[{elementName, templateName}];
-        PadInfo info{model::srcKeyOf(elementName, padName, templateName, always, ordinal), GST_PAD(gst_object_ref(pad)), false};
+        PadInfo info;
+        info.key = model::srcKeyOf(elementName, padName, templateName, always, ordinal);
+        info.pad = GST_PAD(gst_object_ref(pad));
+        info.templateName = templateName;
+        info.presence = presence;
         if (!always) ++ordinal;
         arrived.insert(info.key);
         pads.push_back(info);
@@ -212,9 +233,165 @@ struct LivePipeline::Impl {
                 return;
             }
             if (result == Link::Failed) return;  // fail() told why
+            // refused: the pad stays free, so it is treated like any other free pad
+        }
+        if (freePadMode == FreePadMode::TemporaryEnd) {
+            attachEnd(stored);
+            return;
         }
         freePads.push_back(info.key);
         say("free src pad: " + model::displayName(info.key));
+    }
+
+    static PadState::Presence presenceOf(GstPadPresence p) {
+        return p == GST_PAD_ALWAYS ? PadState::Presence::Always
+             : p == GST_PAD_REQUEST ? PadState::Presence::Request : PadState::Presence::Sometimes;
+    }
+
+    // queue ! typefind ! fakesink in a bin of its own, behind a free src pad: it reads the pad's caps.
+    void attachEnd(PadInfo& info) {
+        const std::string name = "temp_" + info.key.element + "_" + GST_PAD_NAME(info.pad);
+        GstElement* bin = gst_bin_new(name.c_str());
+        GstElement* queue = gst_element_factory_make(kQueueFactory, nullptr);
+        GstElement* typefind = gst_element_factory_make(kTypefindFactory, nullptr);
+        GstElement* fakesink = gst_element_factory_make(kFakesinkFactory, nullptr);
+        if (!queue || !typefind || !fakesink) {
+            for (GstElement* e : {queue, typefind, fakesink}) {
+                if (e) gst_object_unref(e);
+            }
+            gst_object_unref(bin);
+            fail(info.key.element, "unable to build a temporary end: queue, typefind or fakesink is missing");
+            return;
+        }
+        gst_bin_add_many(GST_BIN(bin), queue, typefind, fakesink, nullptr);
+        gst_element_link_many(queue, typefind, fakesink, nullptr);
+        GstPad* inner = gst_element_get_static_pad(queue, kEndSinkPad);
+        GstPad* ghost = gst_ghost_pad_new(kEndSinkPad, inner);
+        gst_element_add_pad(bin, ghost);
+        gst_object_unref(inner);
+        ends.push_back({GST_ELEMENT(gst_object_ref(bin)), GST_ELEMENT(gst_object_ref(typefind)), GST_ELEMENT(gst_object_ref(fakesink))});
+        info.end = static_cast<int>(ends.size()) - 1;
+        gst_bin_add(GST_BIN(pipeline), bin);
+        if (GST_PAD_LINK_FAILED(gst_pad_link(info.pad, ghost))) {
+            fail(info.key.element, "unable to link a temporary end to " + info.key.element + "." + GST_PAD_NAME(info.pad));
+            return;
+        }
+        gst_element_sync_state_with_parent(bin);
+        say("temporary end: " + name);
+    }
+
+    // True when src is the typefind of a temporary end: that pad now carries unknown data.
+    bool markUnknownData(GstObject* src) {
+        std::lock_guard<std::recursive_mutex> lock(mutex);
+        for (PadInfo& p : pads) {
+            if (p.end < 0 || GST_OBJECT(ends[p.end].typefind) != src) continue;
+            p.unknownData = true;
+            say("unknown data: " + model::displayName(p.key));
+            return true;
+        }
+        return false;
+    }
+
+    static bool hasCaps(GstPad* pad) {
+        GstCaps* caps = gst_pad_get_current_caps(pad);
+        if (caps) gst_caps_unref(caps);
+        return caps != nullptr;
+    }
+
+    bool endsHaveCaps() const {
+        for (const PadInfo& p : pads) {
+            if (p.end < 0 || p.unknownData) continue;
+            GstPad* sink = gst_element_get_static_pad(ends[p.end].fakesink, kEndSinkPad);
+            const bool has = hasCaps(sink);
+            gst_object_unref(sink);
+            if (!has) return false;
+        }
+        return true;
+    }
+
+    bool allPlannedLinksConnected() const {
+        for (const model::Plan::Link& l : plan.links) {
+            if (std::none_of(pads.begin(), pads.end(), [&](const PadInfo& p) { return p.key == l.src && p.linked; })) return false;
+        }
+        for (const auto& node : nodes) {  // an element with Sometimes src pads has made at least one
+            GstElementFactory* factory = gst_element_get_factory(node.second);
+            if (!factory) continue;
+            bool sometimes = false;
+            for (const GList* t = gst_element_factory_get_static_pad_templates(factory); t && !sometimes; t = t->next) {
+                const auto* tmpl = static_cast<const GstStaticPadTemplate*>(t->data);
+                sometimes = tmpl->direction == GST_PAD_SRC && tmpl->presence == GST_PAD_SOMETIMES;
+            }
+            if (sometimes && std::none_of(pads.begin(), pads.end(), [&](const PadInfo& p) { return p.key.element == node.first; })) return false;
+        }
+        return true;
+    }
+
+    bool allLinkedPadsHaveCaps() const {
+        if (pads.empty() || !allPlannedLinksConnected() || !endsHaveCaps()) return false;
+        for (const PadInfo& p : pads) {
+            if (!p.linked) continue;
+            if (!hasCaps(p.pad)) return false;
+            if (GstPad* peer = gst_pad_get_peer(p.pad)) {
+                const bool has = hasCaps(peer);
+                gst_object_unref(peer);
+                if (!has) return false;
+            }
+        }
+        return true;
+    }
+
+    std::vector<PadState> padStates() const {
+        std::lock_guard<std::recursive_mutex> lock(mutex);
+        std::vector<PadState> out;
+        for (const auto& node : nodes) {
+            for (const PadInfo& info : pads) {
+                if (info.key.element != node.first) continue;
+                PadState r;
+                r.element = info.key.element;
+                r.pad = GST_PAD_NAME(info.pad);
+                r.identity = model::padText(info.key);
+                r.templateName = info.templateName;
+                r.presence = info.presence;
+                r.isSrc = true;
+                r.linked = info.linked;
+                r.temporaryEnd = info.end >= 0;
+                r.unknownData = info.unknownData;
+                GstPad* readFrom = info.end >= 0 ? gst_element_get_static_pad(ends[info.end].fakesink, kEndSinkPad) : info.pad;
+                GstCaps* caps = gst_pad_get_current_caps(readFrom);  // a free pad has no caps of its own, its end has
+                r.caps = capsText(caps);
+                if (caps) gst_caps_unref(caps);
+                if (readFrom != info.pad) gst_object_unref(readFrom);
+                GstCaps* allowed = gst_pad_get_allowed_caps(info.pad);
+                r.allowed = capsText(allowed);
+                r.allowedStructures = structures(allowed);
+                if (allowed) gst_caps_unref(allowed);
+                out.push_back(std::move(r));
+            }
+            std::vector<GstPad*> sinks;
+            GST_OBJECT_LOCK(node.second);
+            for (GList* l = GST_ELEMENT_CAST(node.second)->sinkpads; l; l = l->next) sinks.push_back(GST_PAD(gst_object_ref(l->data)));
+            GST_OBJECT_UNLOCK(node.second);
+            for (GstPad* pad : sinks) {
+                PadState r;
+                r.element = node.first;
+                r.pad = GST_PAD_NAME(pad);
+                r.templateName = r.pad;
+                r.presence = PadState::Presence::Sometimes;
+                if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
+                    r.templateName = GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl);
+                    r.presence = presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl));
+                    gst_object_unref(tmpl);
+                }
+                r.identity = r.presence == PadState::Presence::Request ? r.templateName : r.pad;
+                r.linked = gst_pad_is_linked(pad);
+                GstCaps* caps = gst_pad_get_current_caps(pad);
+                r.caps = capsText(caps);
+                if (caps) gst_caps_unref(caps);
+                out.push_back(std::move(r));
+                gst_object_unref(pad);
+            }
+        }
+        return out;
     }
 
     Link link(PadInfo& info, const model::Plan::Link& l) {
@@ -224,8 +401,8 @@ struct LivePipeline::Impl {
             fail(info.key.element, label + ": the target element does not exist");
             return Link::Failed;
         }
-        auto refuse = [&](const std::string& reason) {
-            refused.push_back({info.key, l.sink, reason});
+        auto refuse = [&](const std::string& reason, bool atSink = false) {
+            refused.push_back({info.key, l.sink, reason, atSink});
             say("refused: " + label + ": " + reason);
             return Link::Refused;
         };
@@ -235,7 +412,7 @@ struct LivePipeline::Impl {
         const bool requested = tmpl && GST_PAD_TEMPLATE_PRESENCE(tmpl) == GST_PAD_REQUEST;
         GstPad* sinkPad = requested ? requestPadOrNumbered(sinkElement, l.sink.name, [this](const std::string& s) { say(s); })
                                     : gst_element_get_static_pad(sinkElement, l.sink.name.c_str());
-        if (!sinkPad) return refuse(requested ? "unable to request the sink pad" : "the sink pad does not exist");
+        if (!sinkPad) return refuse(requested ? "unable to request the sink pad" : "the sink pad does not exist", true);
 
         for (const auto& kv : l.sinkPadProps) {  // before linking: the pad's values can matter for negotiation
             if (auto bad = setProperty(G_OBJECT(sinkPad), kv.first, kv.second, model::displayName(l.sink) + "::" + kv.first)) {
@@ -321,6 +498,11 @@ struct LivePipeline::Impl {
         if (pipeline) stop();
         for (auto& node : nodes) gst_object_unref(node.second);
         for (PadInfo& p : pads) gst_object_unref(p.pad);
+        for (End& e : ends) {
+            gst_object_unref(e.fakesink);
+            gst_object_unref(e.typefind);
+            gst_object_unref(e.bin);
+        }
         if (bus) gst_object_unref(bus);
         if (pipeline) gst_object_unref(pipeline);
     }
@@ -329,6 +511,7 @@ struct LivePipeline::Impl {
 LivePipeline::CreateResult LivePipeline::create(const model::Plan& plan, const Options& options, LogFn log) {
     auto impl = std::make_unique<Impl>();
     impl->plan = plan;
+    impl->freePadMode = options.freePads;
     impl->log = std::move(log);
     impl->pipeline = gst_pipeline_new("gps-pipeline");
     impl->bus = gst_element_get_bus(impl->pipeline);
@@ -345,11 +528,33 @@ bool LivePipeline::play() {
     return gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE;
 }
 
+void LivePipeline::start() {
+    const GstStateChangeReturn paused = gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED);
+    impl_->live = paused == GST_STATE_CHANGE_NO_PREROLL;
+    if (paused == GST_STATE_CHANGE_FAILURE) {
+        impl_->say("PAUSED was refused, waiting for the bus message");
+        return;
+    }
+    impl_->say(impl_->live ? "PLAYING (live)" : "PLAYING");
+    if (gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE)
+        impl_->say("PLAYING was refused, waiting for the bus message");
+}
+
+bool LivePipeline::isLive() const { return impl_->live; }
+
 std::optional<BusEvent> LivePipeline::pollBus(int timeoutMs) {
-    const auto types = static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS);
+    const auto types = static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS | GST_MESSAGE_ASYNC_DONE);
     GstMessage* msg = gst_bus_timed_pop_filtered(impl_->bus, static_cast<GstClockTime>(timeoutMs) * GST_MSECOND, types);
     if (!msg) return std::nullopt;
-    BusEvent event{BusEvent::Kind::Eos, "", ""};
+    BusEvent event{BusEvent::Kind::Eos, "", "", ""};
+    if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ASYNC_DONE) {
+        const bool own = GST_MESSAGE_SRC(msg) == GST_OBJECT(impl_->pipeline);  // a child's preroll says nothing yet
+        gst_message_unref(msg);
+        if (!own) return std::nullopt;
+        impl_->say("bus: ASYNC_DONE");
+        event.kind = BusEvent::Kind::AsyncDone;
+        return event;
+    }
     if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_EOS) {
         impl_->say("bus: EOS");
     } else {
@@ -360,8 +565,10 @@ std::optional<BusEvent> LivePipeline::pollBus(int timeoutMs) {
         else gst_message_parse_warning(msg, &error, &debug);
         event.kind = isError ? BusEvent::Kind::Error : BusEvent::Kind::Warning;
         event.element = impl_->planElementOf(GST_MESSAGE_SRC(msg));
-        event.message = event.element + ": " + errorText(error, debug);
+        event.text = errorText(error, debug);
+        event.message = event.element + ": " + event.text;
         impl_->say(std::string("bus: ") + (isError ? "ERROR " : "WARNING ") + event.message);
+        if (isError && impl_->markUnknownData(GST_MESSAGE_SRC(msg))) event.kind = BusEvent::Kind::UnknownData;
         g_clear_error(&error);
         g_free(debug);
     }
@@ -385,6 +592,13 @@ Snapshot LivePipeline::snapshot() const {
     std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
     return Snapshot{impl_->failure, impl_->missing, impl_->freePads, impl_->refused};
 }
+
+Readiness LivePipeline::readiness() const {
+    std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
+    return Readiness{impl_->endsHaveCaps(), impl_->allLinkedPadsHaveCaps(), impl_->allPlannedLinksConnected()};
+}
+
+std::vector<PadState> LivePipeline::pads() const { return impl_->padStates(); }
 
 void LivePipeline::stop() { impl_->stop(); }
 

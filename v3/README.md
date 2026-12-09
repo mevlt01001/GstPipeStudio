@@ -1,7 +1,7 @@
 # GstPipeStudio v3
 
 Built from scratch by Parnas' criteria: one module = one secret. The design is `docs/v3/module-guide.md`; each step has
-its own document (`docs/v3/step1-engine-core.md`). v3 builds apart from v2 while it grows.
+its own document (`docs/v3/step1-engine-core.md`, `docs/v3/step2-isolation-validation.md`). v3 builds apart from v2 while it grows.
 
 ```sh
 cmake -S v3 -B build-v3 && cmake --build build-v3 -j4 && (cd build-v3 && ctest -j4 --output-on-failure)
@@ -13,3 +13,5 @@ includes only its own headers and those of its `DEPS`; GStreamer headers stay in
 modules and hold no rule.
 
 Step 1 (done): `gps-run plan.conf name=value` with v2's contract — v2's `tests/cli/cli_run_test.py` is its acceptance test.
+Step 2a (done): `gps-update plan.conf` validates with temporary ends — v2's `tests/cli/cli_update_test.py` passes unchanged.
+All programs land in `build-v3/bin/`.

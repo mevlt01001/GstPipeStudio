@@ -1,7 +1,7 @@
 // pipeline.h – a live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free.
 // Secret (C3): building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters,
 // state changes, bus messages and whom they belong to, EOS, teardown.
-// Step 1: free pads stay free (no temporary ends, no ghost pads; docs/v3/step1-gst-pipeline.md marks the rest).
+// Free src pads stay free (a run) or get a temporary end (a validation); ghost pads arrive with step 2e's BinHost.
 #pragma once
 
 #include <map>
@@ -11,13 +11,20 @@
 #include <vector>
 
 #include "gst/base/log.h"
+#include "model/caps/caps.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
 namespace gps::gst {
 
+enum class FreePadMode {
+    Free,          // a free src pad stays free and is listed in Snapshot::freeSrcPads (a run refuses it)
+    TemporaryEnd,  // a free or refused src pad gets queue ! typefind ! fakesink, which reads its caps (a validation)
+};
+
 struct Options {
     model::ParamValues paramValues;  // run-time parameter -> text, written over the plan's own values
+    FreePadMode freePads = FreePadMode::Free;
 };
 
 struct BuildError {
@@ -29,6 +36,7 @@ struct LinkRefusal {
     model::SrcPadKey src;
     model::SinkPadKey sink;
     std::string reason;
+    bool atSink = false;  // the sink pad could not be had at all; otherwise GStreamer refused the pair
 };
 
 struct Snapshot {
@@ -39,10 +47,26 @@ struct Snapshot {
 };
 
 struct BusEvent {
-    enum class Kind { Eos, Warning, Error };
-    Kind kind;
+    enum class Kind { Eos, Warning, Error, AsyncDone, UnknownData };  // AsyncDone: the pipeline's own, prerolled
+    Kind kind;                                                        // UnknownData: a temporary end could not type its data
     std::string element;  // the plan element the message came from, even when a child inside it spoke
+    std::string text;     // GStreamer's words
     std::string message;  // "<element>: <text>"
+};
+
+struct PadState {
+    enum class Presence { Always, Sometimes, Request };
+    std::string element, pad, identity, templateName;  // identity: padText() of a src pad; a sink's name, or its template if Request
+    Presence presence = Presence::Always;
+    bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
+    std::string caps, allowed;
+    std::vector<model::CapsStructure> allowedStructures;
+};
+
+struct Readiness {
+    bool endsHaveCaps = false;              // every temporary end that is not a dead end has seen a buffer's caps
+    bool allLinkedPadsHaveCaps = false;     // and both sides of every link have negotiated caps
+    bool allPlannedLinksConnected = false;  // every planned link exists, every Sometimes-src element made a pad
 };
 
 class LivePipeline {
@@ -60,10 +84,14 @@ public:
     LivePipeline& operator=(const LivePipeline&) = delete;
 
     bool play();                                     // false when GStreamer refused at once; the bus tells why
+    void start();                                    // PAUSED, then PLAYING; a validation's start (see isLive)
+    bool isLive() const;                             // start() found a live pipeline (no preroll)
     std::optional<BusEvent> pollBus(int timeoutMs);  // nullopt when nothing came in time
     bool sendEos();                                  // false, sending nothing, while the pipeline is still starting
     void checkMissing();                             // planned pads still absent now count as missing
     Snapshot snapshot() const;                       // safe from any thread
+    Readiness readiness() const;                     // safe from any thread
+    std::vector<PadState> pads() const;              // every pad in plan order, src before sink; read it before stop()
     void stop();                                     // NULL; afterwards no handler runs; idempotent
 
 private:

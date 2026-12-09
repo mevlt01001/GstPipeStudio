@@ -4,6 +4,8 @@
 // gst.pipeline applies run-time values; template parameters and template references arrive in step 2.
 #pragma once
 
+#include <string>
+#include <string_view>
 #include <variant>
 
 #include "model/graph/graph.h"
@@ -12,5 +14,7 @@
 namespace gps::doc {
 
 std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph);
+// A .conf text read (doc.conffile) and planned; the string says why not ("line 3: ..." or the plan's problem).
+std::variant<model::Plan, std::string> planOfConf(std::string_view confText);
 
 }  // namespace gps::doc

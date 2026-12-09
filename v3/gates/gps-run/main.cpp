@@ -3,24 +3,18 @@
 // One JSON line on stdout; logs on stderr. Exit: 0 eos, 1 error/timeout/interrupted/bad file, 2 usage, 3 refused.
 // SIGINT and SIGTERM end the run with EOS so files are finished; it is cut off after engine.policy's forced end.
 // A gate: it reads arguments, wires the modules and turns their answer into an exit code; it holds no rule.
-#include <signal.h>
-#include <sys/time.h>
-#include <unistd.h>
-
 #include <atomic>
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
-#include <fstream>
-#include <sstream>
 #include <thread>
 #include <variant>
 
-#include "doc/conffile/conffile.h"
 #include "doc/planning/planning.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "gst/base/init.h"
+#include "os/cli/cli.h"
+#include "os/files/files.h"
 #include "wire/wire.h"
 
 namespace {
@@ -29,48 +23,17 @@ using namespace gps;
 
 const char* const kUsage = "gps-run <plan.conf> [name=value ...] [--timeout-ms N]";
 
-// Plugins sometimes print to stdout. After this, fd 1 is stderr, and only json() reaches the real stdout.
-class Output {
-public:
-    Output() {
-        std::fflush(stdout);
-        saved_ = dup(1);
-        dup2(2, 1);
-    }
-    void json(const std::string& text) {
-        const std::string line = text + "\n";
-        for (size_t done = 0; done < line.size();) {
-            const ssize_t n = write(saved_, line.data() + done, line.size() - done);
-            if (n <= 0) break;
-            done += static_cast<size_t>(n);
-        }
-    }
-
-private:
-    int saved_ = 1;
-};
-
-volatile sig_atomic_t g_stop = 0;
-
-void onStop(int) {
-    g_stop = 1;
-    itimerval cut{};
-    cut.it_value.tv_sec = engine::policy::kStopForceKillMs / 1000;
-    cut.it_value.tv_usec = (engine::policy::kStopForceKillMs % 1000) * 1000;
-    setitimer(ITIMER_REAL, &cut, nullptr);  // SIGALRM's default action ends the process
-}
-
 void logLine(const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }
 
-int usage(Output& out, const std::string& message) {
+int usage(os::JsonOut& out, const std::string& message) {
     logLine(message);
-    out.json(wire::toJson(wire::ErrorReply{message}));
+    out.line(wire::toJson(wire::ErrorReply{message}));
     return 2;
 }
 
-int failed(Output& out, const std::string& message) {
+int failed(os::JsonOut& out, const std::string& message) {
     logLine(message);
-    out.json(wire::toJson(engine::RunResult{engine::RunResult::End::Error, message, "", 0}));
+    out.line(wire::toJson(engine::RunResult{engine::RunResult::End::Error, message, "", 0}));
     return 1;
 }
 
@@ -83,7 +46,7 @@ struct Stderr : engine::RunObserver {
 }  // namespace
 
 int main(int argc, char** argv) {
-    Output out;
+    os::JsonOut out;
     std::string why;
     if (!gst::init(&argc, &argv, &why)) {
         logLine("GStreamer cannot start: " + why);
@@ -99,12 +62,9 @@ int main(int argc, char** argv) {
         const std::string& a = args[i];
         if (a == "--timeout-ms") {
             if (i + 1 >= args.size()) return usage(out, "--timeout-ms needs a number of milliseconds");
-            char* end = nullptr;
-            const long ms = std::strtol(args[i + 1].c_str(), &end, 10);
-            if (*end != '\0' || !engine::policy::timeoutInRange(ms))
-                return usage(out, "--timeout-ms: '" + args[i + 1] + "' is not valid, use a whole number from 1 to " +
-                                      std::to_string(engine::policy::kMaxTimeoutMs));
-            options.timeoutMs = ms;
+            const auto ms = engine::policy::timeoutFromText(args[i + 1]);
+            if (auto* why = std::get_if<std::string>(&ms)) return usage(out, *why);
+            options.timeoutMs = std::get<long>(ms);
             ++i;
         } else if (const size_t eq = a.find('='); eq != std::string::npos && eq > 0 && a.rfind("--", 0) != 0) {
             values[a.substr(0, eq)] = a.substr(eq + 1);
@@ -117,35 +77,28 @@ int main(int argc, char** argv) {
     if (path.empty()) return usage(out, kUsage);
 
     // The document, its plan, its parameters.
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return failed(out, path + ": cannot read " + path);
-    std::stringstream text;
-    text << file.rdbuf();
-    auto read = doc::readConf(text.str());
-    if (auto* e = std::get_if<doc::ConfError>(&read)) return failed(out, path + ": " + e->text());
-    auto planned = doc::planOf(std::get<model::Graph>(read));
-    if (auto* e = std::get_if<model::PlanError>(&planned)) return failed(out, path + ": " + e->message);
+    const auto text = os::readFile(path);
+    if (!text) return failed(out, path + ": cannot read " + path);
+    auto planned = doc::planOfConf(*text);
+    if (auto* why = std::get_if<std::string>(&planned)) return failed(out, path + ": " + *why);
     const model::Plan& plan = std::get<model::Plan>(planned);
     if (auto e = model::checkValues(plan, values)) return usage(out, e->message);
 
     // The run.
-    struct sigaction action {};
-    action.sa_handler = onStop;
-    sigaction(SIGINT, &action, nullptr);
-    sigaction(SIGTERM, &action, nullptr);
+    os::catchStopSignals(engine::policy::kStopForceKillMs);
     engine::LocalEngine engine;
     auto observer = std::make_shared<Stderr>();
     engine::RunHandle handle = engine.run(plan, values, options, observer);
     bool asked = false;
     while (!observer->done) {
-        if (g_stop && !asked) {
+        if (os::stopRequested() && !asked) {
             handle.stop();
             asked = true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
     const engine::RunResult result = handle.wait();
-    out.json(wire::toJson(result));
+    out.line(wire::toJson(result));
     using End = engine::RunResult::End;
     return result.end == End::Eos ? 0 : result.end == End::Refused ? 3 : 1;
 }

@@ -67,5 +67,24 @@ int main(int argc, char** argv) {
     g_object_get(e, "num-buffers", &n, nullptr);
     CHECK_EQ(n, 7);
     gst_object_unref(e);
+    // Caps as values (v2 nativeinfo): fixed, list, range; features; ANY and nullptr give nothing.
+    GstCaps* caps = gst_caps_from_string(
+        "video/x-raw(memory:NVMM), format=(string){ NV12, RGBA }, width=(int)[ 1, 4096 ], framerate=(fraction)30/1; audio/x-raw");
+    const auto s = gps::gst::structures(caps);
+    gst_caps_unref(caps);
+    CHECK_EQ(s.size(), size_t(2));
+    if (s.size() == 2) {
+        CHECK_EQ(s[0].media, std::string("video/x-raw"));
+        CHECK(s[0].features == std::vector<std::string>{"memory:NVMM"});
+        CHECK_EQ(s[0].fields.size(), size_t(3));
+        CHECK(s[0].fields[0].kind == "list" && s[0].fields[0].type == "gchararray" && s[0].fields[0].values == std::vector<std::string>({"NV12", "RGBA"}));
+        CHECK(s[0].fields[1].kind == "range" && s[0].fields[1].type == "gint" && s[0].fields[1].values == std::vector<std::string>({"1", "4096"}));
+        CHECK(s[0].fields[2].kind == "fixed" && s[0].fields[2].type == "GstFraction" && s[0].fields[2].values == std::vector<std::string>{"30/1"});
+        CHECK(s[1].features.empty() && s[1].fields.empty());
+    }
+    GstCaps* any = gst_caps_new_any();
+    CHECK(gps::gst::structures(any).empty());
+    gst_caps_unref(any);
+    CHECK(gps::gst::structures(nullptr).empty());
     return gps::testing::finish("value_test");
 }

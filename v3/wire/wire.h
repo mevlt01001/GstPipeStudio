@@ -1,5 +1,5 @@
 // wire.h – the engine's answers as JSON lines, the form other programs read.
-// Secret (C7): which keys and values a message has. Step 1: v2's RunResult and ErrorReply, unchanged.
+// Secret (C7): which keys and values a message has. v2's RunResult, ErrorReply and UpdateResult (Report), unchanged.
 #pragma once
 
 #include <string>
@@ -14,5 +14,8 @@ struct ErrorReply {
 
 std::string toJson(const engine::RunResult& result);  // {"status":"eos|error|timeout|interrupted|refused","message":..,"ms":..}
 std::string toJson(const ErrorReply& reply);          // {"error":..}
+// {"status":"ok|error|timeout|pad-missing","message","errorElement","ms","pads":[..],"missing":["e.pad"],
+//  "refused":["src -> sink: reason"],"diagnostics":[..],"complete"}
+std::string toJson(const engine::Report& report);
 
 }  // namespace gps::wire

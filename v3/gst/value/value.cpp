@@ -86,4 +86,74 @@ std::optional<std::string> setProperty(GObject* object, const std::string& prope
     return std::nullopt;
 }
 
+namespace {
+
+std::string valueText(const GValue* v) {
+    if (G_VALUE_HOLDS_STRING(v)) {
+        const char* text = g_value_get_string(v);
+        return text ? text : "";
+    }
+    return take(gst_value_serialize(v));
+}
+
+std::string typeName(const GValue* v) { return g_type_name(G_VALUE_TYPE(v)); }
+
+// One caps field: a fixed value, a list or a range (v2 gstreamer/terms/nativeinfo.cpp fieldOf).
+model::CapsField fieldOf(const char* name, const GValue* v) {
+    model::CapsField f;
+    f.name = name;
+    auto range = [&](const char* type, std::vector<std::string> values) {
+        f.kind = "range";
+        f.type = type;
+        f.values = std::move(values);
+    };
+    if (GST_VALUE_HOLDS_LIST(v)) {
+        f.kind = "list";
+        for (guint i = 0; i < gst_value_list_get_size(v); ++i) {
+            const GValue* item = gst_value_list_get_value(v, i);
+            if (i == 0) f.type = typeName(item);
+            f.values.push_back(valueText(item));
+        }
+    } else if (GST_VALUE_HOLDS_INT_RANGE(v)) {
+        range("gint", {std::to_string(gst_value_get_int_range_min(v)), std::to_string(gst_value_get_int_range_max(v))});
+        if (gst_value_get_int_range_step(v) != 1) f.values.push_back(std::to_string(gst_value_get_int_range_step(v)));
+    } else if (GST_VALUE_HOLDS_INT64_RANGE(v)) {
+        range("gint64", {std::to_string(gst_value_get_int64_range_min(v)), std::to_string(gst_value_get_int64_range_max(v))});
+        if (gst_value_get_int64_range_step(v) != 1) f.values.push_back(std::to_string(gst_value_get_int64_range_step(v)));
+    } else if (GST_VALUE_HOLDS_DOUBLE_RANGE(v)) {
+        range("gdouble", {shortest(gst_value_get_double_range_min(v), false), shortest(gst_value_get_double_range_max(v), false)});
+    } else if (GST_VALUE_HOLDS_FRACTION_RANGE(v)) {
+        range("GstFraction", {valueText(gst_value_get_fraction_range_min(v)), valueText(gst_value_get_fraction_range_max(v))});
+    } else {
+        f.kind = "fixed";
+        f.type = typeName(v);
+        f.values = {valueText(v)};
+    }
+    return f;
+}
+
+}  // namespace
+
+std::vector<model::CapsStructure> structures(const GstCaps* caps) {
+    std::vector<model::CapsStructure> out;
+    if (!caps || gst_caps_is_any(caps) || gst_caps_is_empty(caps)) return out;
+    for (guint i = 0; i < gst_caps_get_size(caps); ++i) {
+        const GstStructure* s = gst_caps_get_structure(caps, i);
+        model::CapsStructure info;
+        info.media = gst_structure_get_name(s);
+        GstCapsFeatures* features = gst_caps_get_features(caps, i);
+        if (features && gst_caps_features_is_any(features)) {
+            info.features.push_back("ANY");
+        } else if (features && !gst_caps_features_is_equal(features, GST_CAPS_FEATURES_MEMORY_SYSTEM_MEMORY)) {
+            for (guint k = 0; k < gst_caps_features_get_size(features); ++k) info.features.push_back(gst_caps_features_get_nth(features, k));
+        }
+        for (gint k = 0; k < gst_structure_n_fields(s); ++k) {
+            const char* name = gst_structure_nth_field_name(s, k);
+            info.fields.push_back(fieldOf(name, gst_structure_get_value(s, name)));
+        }
+        out.push_back(std::move(info));
+    }
+    return out;
+}
+
 }  // namespace gps::gst

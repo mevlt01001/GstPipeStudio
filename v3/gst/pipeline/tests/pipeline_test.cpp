@@ -213,8 +213,7 @@ int main(int argc, char** argv) {
         CHECK(lp);
         if (lp) {
             lp->play();
-            for (int i = 0; i < 20 && !lp->pollBus(25); ++i) {
-            }
+            for (int i = 0; i < 20; ++i) lp->pollBus(25);  // half a second to start; ASYNC_DONE comes before PLAYING
             CHECK(lp->sendEos());
             bool eos = false;
             for (int i = 0; i < 40 && !eos; ++i) {

@@ -1,0 +1,52 @@
+// cli.cpp – see cli.h.
+#include "os/cli/cli.h"
+
+#include <signal.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+#include <cstdio>
+
+namespace gps::os {
+namespace {
+
+volatile sig_atomic_t g_stop = 0;
+long g_forceEndMs = 0;
+
+void onStop(int) {
+    if (g_stop) return;
+    g_stop = 1;
+    itimerval cut{};
+    cut.it_value.tv_sec = g_forceEndMs / 1000;
+    cut.it_value.tv_usec = (g_forceEndMs % 1000) * 1000;
+    setitimer(ITIMER_REAL, &cut, nullptr);
+}
+
+}  // namespace
+
+JsonOut::JsonOut() {
+    std::fflush(stdout);
+    saved_ = dup(1);
+    dup2(2, 1);
+}
+
+void JsonOut::line(const std::string& json) {
+    const std::string text = json + "\n";
+    for (size_t done = 0; done < text.size();) {
+        const ssize_t n = write(saved_, text.data() + done, text.size() - done);
+        if (n <= 0) break;
+        done += static_cast<size_t>(n);
+    }
+}
+
+void catchStopSignals(long forceEndMs) {
+    g_forceEndMs = forceEndMs;
+    struct sigaction action {};
+    action.sa_handler = onStop;
+    sigaction(SIGINT, &action, nullptr);
+    sigaction(SIGTERM, &action, nullptr);
+}
+
+bool stopRequested() { return g_stop != 0; }
+
+}  // namespace gps::os

@@ -1,12 +1,16 @@
 // api.h – what every engine offers, wherever it runs (in this process or in a child process).
-// A contract module: it hides no secret, it is the face engine.local (and in step 2 engine.supervisor) implement.
-// Step 1 holds run(); factories, factory, compatible, pluginFile, validate and import arrive with their types in
-// steps 2-3 (docs/v3/module-guide.md §5).
+// A contract module: it hides no secret, it is the face engine.local (and in step 2d engine.supervisor) implement.
+// Runner (validate, run) since step 2a; Catalog joins in 2b, import in step 3 (docs/v3/step2-isolation-validation.md §1).
 #pragma once
 
+#include <atomic>
+#include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
+#include "model/caps/caps.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
 namespace gps::engine {
@@ -58,11 +62,66 @@ private:
     std::unique_ptr<RunControl> control_;
 };
 
-class Engine {
+// ---- validation: the plan played once with a temporary end on every free src pad, every pad and its caps reported.
+
+struct ValidateOptions {
+    long timeoutMs = 0;                            // 0: engine.policy's default
+    std::function<void(const std::string&)> log;   // called on the validating thread; may be empty
+};
+
+// Asked from another thread (or, with `also`, from a signal flag); a validation that sees it ends at once.
+class CancelToken {
 public:
-    virtual ~Engine() = default;
+    explicit CancelToken(std::function<bool()> also = {}) : also_(std::move(also)) {}
+    void cancel() { asked_ = true; }
+    bool cancelled() const { return asked_ || (also_ && also_()); }
+
+private:
+    std::atomic<bool> asked_{false};
+    std::function<bool()> also_;
+};
+
+struct PadReport {
+    enum class Presence { Always, Sometimes, Request };
+    std::string element, pad, identity, templateName;  // identity: SrcPadKey text, or the sink's name (its template if Request)
+    Presence presence = Presence::Always;
+    bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
+    std::string caps, allowed;                          // what flowed (a free pad: at its end), what it could carry
+    std::vector<model::CapsStructure> allowedStructures;
+};
+
+struct LinkRefusal {
+    model::SrcPadKey src;
+    model::SinkPadKey sink;
+    std::string reason;
+};
+
+struct Diagnostic {
+    std::string element, pad, message;
+    bool isError = true;
+};
+
+struct Report {
+    enum class Status { Ok, Error, Timeout, PadMissing };
+    Status status = Status::Ok;
+    std::string message, errorElement;
+    double ms = 0;
+    std::vector<PadReport> pads;
+    std::vector<model::SrcPadKey> missing;  // planned src pads GStreamer never made
+    std::vector<LinkRefusal> refused;
+    std::vector<Diagnostic> diagnostics;
+    bool complete = false;  // engine.policy::complete(): nothing left open, the plan could run as it is
+};
+
+class Runner {
+public:
+    virtual ~Runner() = default;
+    // Blocks until the plan settled, failed, timed out or was cancelled; never throws.
+    virtual Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) = 0;
     virtual RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                           std::shared_ptr<RunObserver> observer) = 0;
 };
+
+class Engine : public Runner {};
 
 }  // namespace gps::engine
