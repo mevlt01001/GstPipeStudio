@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 
 namespace gps::model {
 
@@ -41,6 +42,8 @@ SrcPadKey srcKeyOf(const std::string& element, const std::string& padName, const
 
 // "dm.audio_%u#0", "mix.sink_%u": how a pad is named in messages.
 std::string displayName(const SrcPadKey& key);
+// "member.pad" -> {"member", "pad"}: how a link or expose names a member inside a template reference.
+std::optional<std::pair<std::string, std::string>> splitMember(const std::string& text);
 std::string displayName(const SinkPadKey& key);
 
 // True when the name holds a template slot (%u, %d, %s).

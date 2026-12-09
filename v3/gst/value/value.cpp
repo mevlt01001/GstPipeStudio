@@ -252,4 +252,33 @@ std::variant<model::ParsedCaps, std::string> parseCaps(const std::string& text) 
     return out;
 }
 
+std::optional<std::string> setCapsField(std::string& text, const std::string& field, const std::string& value) {
+    GstCaps* caps = text.empty() ? nullptr : gst_caps_from_string(text.c_str());
+    if (!caps || gst_caps_get_size(caps) == 0) {
+        if (caps) gst_caps_unref(caps);
+        return "the caps '" + text + "' have no structure to hold field " + field;
+    }
+    caps = gst_caps_make_writable(caps);
+    GstStructure* s = gst_caps_get_structure(caps, 0);
+    std::optional<std::string> why;
+    if (value.empty()) {
+        gst_structure_remove_field(s, field.c_str());
+    } else {
+        const GValue* old = gst_structure_get_value(s, field.c_str());
+        const GType type = old && !GST_VALUE_HOLDS_LIST(old) && !GST_VALUE_HOLDS_INT_RANGE(old) ? G_VALUE_TYPE(old) : G_TYPE_STRING;
+        GValue v = G_VALUE_INIT;
+        g_value_init(&v, type);
+        if (type == G_TYPE_STRING) {
+            g_value_set_string(&v, value.c_str());
+        } else if (!gst_value_deserialize(&v, value.c_str())) {
+            why = "caps field " + field + ": '" + value + "' is not a " + g_type_name(type);
+        }
+        if (!why) gst_structure_take_value(s, field.c_str(), &v);
+        else g_value_unset(&v);
+    }
+    if (!why) text = take(gst_caps_to_string(caps));
+    gst_caps_unref(caps);
+    return why;
+}
+
 }  // namespace gps::gst

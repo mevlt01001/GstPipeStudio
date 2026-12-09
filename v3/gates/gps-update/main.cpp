@@ -4,6 +4,7 @@
 // Exit 2: usage, or GStreamer cannot start. SIGINT and SIGTERM cancel the validation (status error).
 // A gate: it reads arguments, wires the modules and prints their answer; it holds no rule.
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <variant>
 #include <vector>
@@ -70,7 +71,8 @@ int main(int argc, char** argv) {
 
     const auto text = os::readFile(path);
     if (!text) return failed(out, path + ": cannot read " + path);
-    auto planned = doc::planOfConf(*text);
+    const char* library = std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read here, passed down
+    auto planned = doc::planOfConf(*text, os::folderOf(path), os::pathList(library ? library : ""));
     if (auto* bad = std::get_if<std::string>(&planned)) return failed(out, path + ": " + *bad);
 
     os::catchStopSignals(engine::policy::kStopForceKillMs);

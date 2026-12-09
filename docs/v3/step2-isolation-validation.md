@@ -1,6 +1,6 @@
 # v3 Adım 2 — Doğrulama, kayıt, şablonlar, yalıtım, eklenti
 
-> Durum: 2a ve 2b KODLANDI (§12, §13); 2c–2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
+> Durum: 2a, 2b ve 2c KODLANDI (§12, §13, §14); 2d–2e kodlanmaya hazır (Carbon: READY-WITH-FIXES, 14 bulgu işlendi — §11). Rehber: `module-guide.md`;
 > 1. adım: `step1-engine-core.md` (kodu `v3/`).
 > Kanıt: `evidence/neon-step2-supervisor.md` (Neon), `evidence/hydrogen-step2-validation-registry.md`,
 > `evidence/hydrogen-step2-templates-gstgpsconf.md` (Hydrogen), `evidence/carbon-step2-review.md` (Carbon).
@@ -320,3 +320,24 @@ v2'de testsiz `plugin-file` (stok `coreelements` `.so`'su) `gst/registry/tests/r
 | `PadTemplateInfo::isSrc` (v2'de `direction` metni) | `PadReport::isSrc` ile aynı biçim; `"src"/"sink"` metnini `wire` yazar |
 | `PropertyInfo::kind` metin olarak kaldı | v2'nin soyut tür kümesi (16 değer); bir enum'un kullanıcısı (GUI düzenleyici) 7. adımda |
 | `pluginFile` sonucu ada göre sıralı | `factories()` ile aynı sıra; v2'de sırasızdı, test sıraya bakmıyor |
+
+## 14. 2c kodu ile tanım arasındaki farklar
+
+2c `v3/`'te: `gps-run` ve `gps-update` referanslı `.conf`'u açıyor; yeni `gates/gps-run/tests/cli_template_test.py`
+(proje `templates/` klasörü, `GPS_TEMPLATE_PATH`, iç içe referans, özellik ve caps-alanı parametresi, üye üzerinden
+çalışma parametresi, hatalar) ve `doc/templates/tests/templates_test.cpp`; v2'nin CLI testleri değişmeden geçiyor;
+22/22 ctest; `check_uses.py` 23 modül, 0 sorun; `doc.templates` L3, `doc.planning` L4.
+
+| Fark | Neden |
+|---|---|
+| `TemplateSource`: `(name) → açılmış model::Graph \| neden` (conf metni değil); `doc.templates::expand(doc, source)` + `fileSource(folder, libraries)`; `doc.planning` yalnız ikisini çağırır | şablon dosyasının kendi referansları **kendi klasöründen** aranır ve döngü açılış zincirinde yakalanır: ikisi de "dosya nerede" sırrıdır (C22), `doc.planning`'e sızmaz |
+| `doc::planOfConf(text, folder, libraries)` | arama sırasının ilk klasörü conf'un klasörü; ortam değişkenini kapı okur (§5), `os::folderOf` + `os::pathList` ile verir |
+| `os.files`: `safeName`, `folderOf`, `pathList`; **atomik yazma ve geçici klasör yok** | 2c'de kullanıcıları yok: yazma 6. adımın (düzenleme), geçici klasör 2d'nin (`pluginFile` işçisi). Kullanıcısız işlev eklenmez |
+| `model.padkey::splitMember("üye.pad")` | bağlantı ve `expose` uçlarının "üye.pad" biçimi pad adlandırmasının parçası (C40); `doc.templates` tek kullanıcısı |
+| `doc.templates` `model.caps`'i kullanmıyor | caps alanını yalnız `gst.value::setCapsField` yazar; düz yapı gerekmedi |
+| `setCapsField` metni GStreamer'ın normalleştirdiği biçimde yazar; var olan alan türünü korur, yeni alan `string`; türe uymayan değer hata (`caps field width: 'wide' is not a gint`) | v2 `CapsChoice` metni kendi yazıyordu (kaçışlar ve tür adları ikinci kez kodlanmıştı); v2 yanlış değeri sessizce yazıp çalıştırmada patlıyordu. `doc.templates` bu yüzden `gst_init` ister (başlıkta yazılı) |
+| Şablonda olmayan `prop.<param>` hata: `template cam: it has no parameter nope` | v2 sessizce yok sayıyordu; yazım hatası çalışan ama yanlış pipeline'a dönüşüyordu. v2 testleri bunu sınamıyor |
+| Döngü hata: `template loop: it contains itself` | v2 sonsuz özyinelemeye giriyordu |
+| Hata metinlerinde v2'nin `line 0: ` öneki yok; bağlantı hatası pad'leriyle: `link cam#1.zz.src -> k.sink names a member …` | `line 0` satır bilgisi taşımıyordu; pad, hangi ucun yanlış olduğunu söyler. v2 testleri bu metinleri sınamıyor |
+| Yerleştirilen elemanlar belgenin `next` sayacından ad alır (kullanılmış adlar atlanır); iç içe referansın üyeleri, şablon açıldığında aldıkları adlarla anılır (`capsfilter_1.src`) | v2 ile aynı (`newName`, `placeReference` → `local`); `cli_template_test.py` bunu sınar |
+

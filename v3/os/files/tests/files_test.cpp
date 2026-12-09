@@ -1,4 +1,4 @@
-// files_test.cpp – readFile reads bytes whole and says when it cannot.
+// files_test.cpp – readFile reads bytes whole and says when it cannot; names and paths.
 #include <cstdio>
 #include <cstdlib>
 #include <unistd.h>
@@ -16,5 +16,11 @@ int main() {
     CHECK(gps::os::readFile(path) == bytes);
     std::remove(path);
     CHECK(!gps::os::readFile(path));
+    CHECK_EQ(gps::os::safeName("my cam/1:a.b-c_d"), std::string("my_cam_1_a.b-c_d"));
+    CHECK_EQ(gps::os::folderOf("a/b/c.conf"), std::string("a/b"));
+    CHECK_EQ(gps::os::folderOf("c.conf"), std::string("."));
+    CHECK_EQ(gps::os::folderOf("/c.conf"), std::string("/"));
+    CHECK((gps::os::pathList("a::b:") == std::vector<std::string>{"a", "b"}));
+    CHECK(gps::os::pathList("").empty());
     return gps::testing::finish("files_test");
 }

@@ -33,5 +33,8 @@ int main() {
     CHECK_EQ(expandSlot("sink_%u", 3), std::string("sink_3"));
     CHECK_EQ(expandSlot("src_%d", 0), std::string("src_0"));
     CHECK_EQ(expandSlot("sink", 1), std::string(""));
+    CHECK((gps::model::splitMember("q.src_%u") == std::make_pair(std::string("q"), std::string("src_%u"))));
+    CHECK((gps::model::splitMember("dec.caps.width") == std::make_pair(std::string("dec"), std::string("caps.width"))));
+    CHECK(!gps::model::splitMember("src") && !gps::model::splitMember(".src") && !gps::model::splitMember("q."));
     return gps::testing::finish("padkey_test");
 }

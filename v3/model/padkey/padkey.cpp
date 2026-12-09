@@ -29,6 +29,12 @@ std::string displayName(const SrcPadKey& key) { return key.element + "." + padTe
 
 std::string displayName(const SinkPadKey& key) { return key.element + "." + key.name; }
 
+std::optional<std::pair<std::string, std::string>> splitMember(const std::string& text) {
+    const size_t dot = text.find('.');
+    if (dot == std::string::npos || dot == 0 || dot + 1 == text.size()) return std::nullopt;
+    return std::make_pair(text.substr(0, dot), text.substr(dot + 1));
+}
+
 bool isTemplateName(const std::string& padName) { return padName.find('%') != std::string::npos; }
 
 std::string expandSlot(const std::string& templateName, unsigned number) {

@@ -31,7 +31,7 @@ int main() {
     CHECK_EQ(p.links[0].caps, std::string("video/x-raw"));
     CHECK(p.params[0] == (model::Plan::Param{"frames", "src", "num-buffers"}));
 
-    // A template copy with no members is a reference: not in step 1.
+    // A template copy with no members is a reference: planOf refuses it until doc.templates opened it.
     model::Graph ref = document();
     ref.add(model::Graph::Template{"t2", {{"template", "Blur"}}});
     auto refused = doc::planOf(ref);

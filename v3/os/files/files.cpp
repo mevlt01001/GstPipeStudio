@@ -15,4 +15,29 @@ std::optional<std::string> readFile(const std::string& path) {
     return text.str();
 }
 
+std::string safeName(const std::string& name) {
+    std::string out = name;
+    for (char& c : out) {
+        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
+        if (!ok) c = '_';
+    }
+    return out;
+}
+
+std::string folderOf(const std::string& path) {
+    const size_t slash = path.find_last_of('/');
+    return slash == std::string::npos ? "." : slash == 0 ? "/" : path.substr(0, slash);
+}
+
+std::vector<std::string> pathList(const std::string& text) {
+    std::vector<std::string> out;
+    for (size_t start = 0;;) {
+        const size_t colon = text.find(':', start);
+        const std::string part = text.substr(start, colon - start);
+        if (!part.empty()) out.push_back(part);
+        if (colon == std::string::npos) return out;
+        start = colon + 1;
+    }
+}
+
 }  // namespace gps::os

@@ -6,6 +6,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <thread>
 #include <variant>
 
@@ -79,7 +80,8 @@ int main(int argc, char** argv) {
     // The document, its plan, its parameters.
     const auto text = os::readFile(path);
     if (!text) return failed(out, path + ": cannot read " + path);
-    auto planned = doc::planOfConf(*text);
+    const char* library = std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read here, passed down
+    auto planned = doc::planOfConf(*text, os::folderOf(path), os::pathList(library ? library : ""));
     if (auto* why = std::get_if<std::string>(&planned)) return failed(out, path + ": " + *why);
     const model::Plan& plan = std::get<model::Plan>(planned);
     if (auto e = model::checkValues(plan, values)) return usage(out, e->message);

@@ -1,4 +1,5 @@
 // value_test.cpp – v2's 16 refused and 8 accepted values (gstreamer/tests/property_test.cpp), on bare elements.
+#include "gst/value/caps.h"
 #include "gst/value/value.h"
 #include "testing/check.h"
 
@@ -86,5 +87,17 @@ int main(int argc, char** argv) {
     CHECK(gps::gst::structures(any).empty());
     gst_caps_unref(any);
     CHECK(gps::gst::structures(nullptr).empty());
+    // setCapsField: a template's caps-field parameter (v2 templates.cpp setParam)
+    std::string c = "video/x-raw, width=(int)320, format=(string)I420";
+    CHECK(!gps::gst::setCapsField(c, "width", "640"));
+    CHECK_EQ(c, std::string("video/x-raw, width=(int)640, format=(string)I420"));
+    CHECK(gps::gst::setCapsField(c, "width", "wide").has_value());
+    CHECK_EQ(c, std::string("video/x-raw, width=(int)640, format=(string)I420"));  // untouched
+    CHECK(!gps::gst::setCapsField(c, "format", ""));
+    CHECK_EQ(c, std::string("video/x-raw, width=(int)640"));
+    CHECK(!gps::gst::setCapsField(c, "note", "a b"));
+    CHECK(contains(c, "note=(string)\"a\\ b\""));
+    std::string empty;
+    CHECK(gps::gst::setCapsField(empty, "width", "1").has_value());
     return gps::testing::finish("value_test");
 }
