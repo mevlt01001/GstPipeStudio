@@ -111,6 +111,9 @@ int main(int argc, char** argv) {
     CHECK(std::holds_alternative<std::string>(loop) && contains(std::get<std::string>(loop), "contains itself"));
     auto missing = source("nothing");
     CHECK(std::holds_alternative<std::string>(missing) && contains(std::get<std::string>(missing), "not found in " + project + "/templates, " + lib));
+    auto unsaved = doc::fileSource("", {lib});  // the libraries only, not /templates
+    CHECK(std::holds_alternative<Graph>(unsaved("cam")) && std::get<std::string>(unsaved("nothing")) == "not found in " + lib);
+    CHECK(contains(std::get<std::string>(doc::fileSource("", {})("cam")), "not found, the document is not saved"));
     std::system(("rm -rf " + std::string(base)).c_str());
     return gps::testing::finish("templates_test");
 }

@@ -39,6 +39,10 @@ int main() {
     CHECK_EQ(expandSlot("sink_%u", 3), std::string("sink_3"));
     CHECK_EQ(expandSlot("src_%d", 0), std::string("src_0"));
     CHECK_EQ(expandSlot("sink", 1), std::string(""));
+    using gps::model::fitsTemplate;
+    CHECK(fitsTemplate("sink_3", "sink_%u") && fitsTemplate("src_12", "src_%d") && fitsTemplate("src_a1", "src_%s"));
+    CHECK(fitsTemplate("recv_rtp_src_0_77_96", "recv_rtp_src_%u_%u_%u") && fitsTemplate("sink", "sink"));
+    for (const char* other : {"sink_", "sink_x", "sink_3x", "src_3", "sink", "xsink_3"}) CHECK(!fitsTemplate(other, "sink_%u"));
     CHECK((gps::model::splitMember("q.src_%u") == std::make_pair(std::string("q"), std::string("src_%u"))));
     CHECK((gps::model::splitMember("dec.caps.width") == std::make_pair(std::string("dec"), std::string("caps.width"))));
     CHECK(!gps::model::splitMember("src") && !gps::model::splitMember(".src") && !gps::model::splitMember("q."));

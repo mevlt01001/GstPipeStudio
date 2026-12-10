@@ -1,4 +1,4 @@
-// graph_test.cpp – the names new elements get.
+// graph_test.cpp – the names new elements get; which template copies are references.
 #include "model/graph/graph.h"
 #include "testing/check.h"
 
@@ -19,5 +19,15 @@ int main() {
 
     CHECK_EQ(suffixOf("avidemux_12"), 12);
     for (const char* none : {"avidemux", "a_", "a_1x", "a_123456789"}) CHECK_EQ(suffixOf(none), -1);
+
+    Graph copies;
+    copies.add(Graph::Element{"q_0", "queue", "in#1", {}, {}, {}});
+    copies.add(Graph::Template{"in#1", {{"template", "in"}, {"parent", "out#1"}}});
+    copies.add(Graph::Template{"out#1", {{"template", "out"}}});
+    copies.add(Graph::Template{"cam#1", {{"template", "cam"}}});
+    CHECK(copies.holds("in#1") && copies.holds("out#1") && !copies.holds("cam#1"));
+    for (const auto& t : copies.templates()) CHECK_EQ(copies.isReference(t), t.id == "cam#1");
+    copies.elements().clear();
+    CHECK(!copies.holds("in#1") && !copies.isReference(copies.templates()[0]));  // inside another: never a reference
     return gps::testing::finish("graph_test");
 }

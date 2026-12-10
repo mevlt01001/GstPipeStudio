@@ -42,5 +42,20 @@ int main() {
     cyc.add(model::Graph::Link{{"out", "src"}, {"src", "sink"}, "", {}});
     auto bad = doc::planOf(cyc);
     CHECK(std::holds_alternative<model::PlanError>(bad) && contains(std::get<model::PlanError>(bad).message, "cycle"));
+
+    // An unsaved document has no folder: references are looked for in the libraries only.
+    auto open = doc::planOfDocument(ref, "", {"/nowhere"});
+    CHECK(std::holds_alternative<std::string>(open) && contains(std::get<std::string>(open), "template Blur: not found in /nowhere"));
+    CHECK(std::holds_alternative<model::Plan>(doc::planOfDocument(document(), "", {})));
+
+    // What a source leads to: the rest goes, with its links and parameters.
+    model::Graph loose = document();
+    loose.add(model::Graph::Element{"mix", "compositor", "", {}, {}, {}});
+    loose.add(model::Graph::Element{"far", "fakesink", "", {}, {}, {}});
+    loose.add(model::Graph::Link{{"mix", "src"}, {"far", "sink"}, "", {}});
+    loose.add(model::Graph::Expose{"drop", "far", "sync"});
+    const auto isSource = [](const std::string& factory) { return factory == "videotestsrc"; };
+    CHECK(doc::reached(std::get<model::Plan>(doc::planOf(loose)), isSource) == p);
+    CHECK(doc::reached(p, [](const std::string&) { return false; }) == model::Plan{});
     return gps::testing::finish("planning_test");
 }

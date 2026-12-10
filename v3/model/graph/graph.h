@@ -1,6 +1,6 @@
 // graph.h – a pipeline document as it is held in memory.
-// Secret (C38): the representation of the document. Step 1 holds what a .conf file carries (positions are not kept,
-// v2 decision); editing operations arrive with doc.editrules in step 6.
+// Secret (C38): the representation of the document: what a .conf file carries (positions are not kept, v2 decision).
+// How it may be edited is doc.editrules'.
 #pragma once
 
 #include <map>
@@ -35,7 +35,7 @@ public:
     struct Expose {  // a run-time parameter
         std::string name, element, property;
     };
-    struct Template {  // a template copy, kept as written; step 2 gives it meaning
+    struct Template {  // a template copy, kept as written
         std::string id;
         std::vector<std::pair<std::string, std::string>> keys;
         const std::string* get(const std::string& key) const;
@@ -47,12 +47,21 @@ public:
     const std::vector<Expose>& exposed() const { return exposed_; }
     const std::vector<Template>& templates() const { return templates_; }
     const Element* find(const std::string& name) const;
+    bool holds(const std::string& copy) const;       // elements, or other copies
+    bool isReference(const Template& copy) const;    // it holds nothing: its content is in its template's file, not here
 
     void setHeader(const Header& header) { header_ = header; }
     void add(const Element& e) { elements_.push_back(e); }
     void add(const Link& l) { links_.push_back(l); }
     void add(const Expose& x) { exposed_.push_back(x); }
     void add(const Template& t) { templates_.push_back(t); }
+
+    // To change in place.
+    std::vector<Element>& elements() { return elements_; }
+    std::vector<Link>& links() { return links_; }
+    std::vector<Expose>& exposed() { return exposed_; }
+    std::vector<Template>& templates() { return templates_; }
+    Element* find(const std::string& name) { return const_cast<Element*>(std::as_const(*this).find(name)); }
 
 private:
     Header header_;

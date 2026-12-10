@@ -18,16 +18,6 @@ using model::Graph;
 
 const char* const kTemplatesFolder = "templates";
 
-bool isReference(const Graph& doc, const Graph::Template& t) {
-    if (t.get("parent")) return false;
-    const bool holds = std::any_of(doc.elements().begin(), doc.elements().end(), [&](const auto& e) { return e.group == t.id; }) ||
-                       std::any_of(doc.templates().begin(), doc.templates().end(), [&](const auto& o) {
-                           const std::string* parent = o.get("parent");
-                           return parent && *parent == t.id;
-                       });
-    return !holds;
-}
-
 struct Placed {
     std::vector<Graph::Element> elements;
     std::vector<Graph::Link> links;
@@ -109,7 +99,7 @@ std::variant<Graph, std::string> expand(const Graph& doc, const TemplateSource& 
     std::map<std::string, Placed> placed;  // reference id -> what it became
     std::vector<Graph::Template> kept;
     for (const auto& t : doc.templates()) {
-        if (!isReference(doc, t)) {
+        if (!doc.isReference(t)) {
             kept.push_back(t);
             continue;
         }
@@ -162,7 +152,8 @@ TemplateSource fileSourceIn(const std::string& folder, const std::vector<std::st
                             std::shared_ptr<std::vector<std::string>> opening) {
     return [=](const std::string& name) -> std::variant<Graph, std::string> {
         if (std::find(opening->begin(), opening->end(), name) != opening->end()) return std::string("it contains itself");
-        std::vector<std::string> folders{folder + "/" + kTemplatesFolder};
+        std::vector<std::string> folders;
+        if (!folder.empty()) folders.push_back(folder + "/" + kTemplatesFolder);
         folders.insert(folders.end(), libraries.begin(), libraries.end());
         for (const std::string& dir : folders) {
             const std::string path = dir + "/" + os::safeName(name) + ".conf";
@@ -177,7 +168,7 @@ TemplateSource fileSourceIn(const std::string& folder, const std::vector<std::st
         }
         std::string looked;
         for (const std::string& dir : folders) looked += (looked.empty() ? "" : ", ") + dir;
-        return "not found in " + looked;
+        return "not found" + (looked.empty() ? ", the document is not saved and there is no library" : " in " + looked);
     };
 }
 

@@ -43,6 +43,19 @@ std::string openName(const std::string& element, const std::string& padName) { r
 
 bool isTemplateName(const std::string& padName) { return padName.find('%') != std::string::npos; }
 
+bool fitsTemplate(const std::string& padName, const std::string& templateName) {
+    const size_t slot = templateName.find('%');
+    if (slot == std::string::npos || slot + 1 >= templateName.size()) return padName == templateName;
+    if (padName.compare(0, slot, templateName, 0, slot) != 0) return false;
+    const bool number = templateName[slot + 1] != 's';
+    const std::string rest = templateName.substr(slot + 2);
+    for (size_t end = slot; end < padName.size();) {  // one character more in the slot each time
+        if (number && !std::isdigit(static_cast<unsigned char>(padName[end]))) return false;
+        if (fitsTemplate(padName.substr(++end), rest)) return true;
+    }
+    return false;
+}
+
 std::string expandSlot(const std::string& templateName, unsigned number) {
     size_t slot = templateName.find("%u");
     if (slot == std::string::npos) slot = templateName.find("%d");

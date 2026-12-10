@@ -1,6 +1,6 @@
 # v3 Adım 6 — Stüdyo çekirdeği ve MCP
 
-> Durum: tanım. Kod yok. Carbon incelemesi işlendi (§11).
+> Durum: 6a bitti (§3 yazılan koda göredir). 6b ve 6c tanım. Carbon incelemesi işlendi (§11).
 > Rehber: `module-guide.md` §1 (4. ve 5. aslan), §2 (C8, C14, C15, C24, C35), §6, §9'daki 6. adım satırı.
 > Önceki adım: `step5-packager.md`. v2 kaynakları: `studio/agents/`, `studio/mcptool/`, `gps-mcp.cpp`, `processenv.h`,
 > `studio/apppaths/`, `pipeline/graph/`, `agent_plugin/gstpipestudio/`, `tests/cli/cli_mcp_test.py`.
@@ -92,7 +92,8 @@ aşağıdakilerin tek kullanıcısı GUI'dir:
 
 | Modül | Sır | Seviye | Doğrudan kullandıkları | Alt adım |
 |---|---|---|---|---|
-| `model.graph` (büyür) | C38 | L1 | değişmez | 6a |
+| `model.padkey` (büyür) | C40; bir pad adının bir şablona uyup uymadığı (`fitsTemplate`) | L0 | — | 6a |
+| `model.graph` (büyür) | C38; yerinde değiştirme, hangi şablon kaydının referans olduğu | L1 | değişmez | 6a |
 | `doc.editrules` (yeni) | C24: bir belgenin nasıl düzenlendiği; hangi pad'in seçildiği; bir eleman gidince neyin gittiği | L3 | engine.api, model.catalog, model.graph, model.padkey | 6a |
 | `doc.templates` (büyür) | C22; klasörü olmayan (kaydedilmemiş) bir belgede `/templates`'e bakmaz | L3 | değişmez | 6a |
 | `doc.planning` (büyür) | C23; `planOfDocument`, `reached` | L4 | değişmez | 6a |
@@ -127,10 +128,10 @@ Yeni modüllerin ad alanları: `gps::doc`, `gps::ai`, `gps::os`.
 ### 3.1 `model.graph`
 
 ```cpp
+std::vector<Element>& elements();  …  std::vector<Template>& templates();   // to change in place
 Element* find(const std::string& name);
-Link* linkFrom(const SrcPadKey& src);           // nullptr: the pad is free
-Expose* exposeNamed(const std::string& name);
-std::vector<Link>& links();  std::vector<Template>& templates();  …   // doc.editrules changes them in place
+bool holds(const std::string& copy) const;
+bool isReference(const Template& copy) const;   // was written twice, in doc.templates and doc.planning
 ```
 
 Ne silinince ardından neyin gideceği `doc.editrules`'undur; `model.graph` kural bilmez.
@@ -225,7 +226,8 @@ public:
   olmadığını `Session` katalogdan öğrenir, kayıtta olmayan fabrika kaynak sayılır (hatası görünsün). Dışarıda kalan varsa `complete` yanlıştır. Çalıştırma, kaydetme
   ve paketleme bütün belgeyi alır.
 - `edit` değişikliği bir kopyada yapar; gerçekten değişen belge doğrulamayı geçersiz kılar. `cancel` ile yarım kalan doğrulama saklanmaz.
-- `open`: kaydedilmemiş **ve boş olmayan** bir belgenin üstüne açmaz. Okunamayan dosya eski belgeyi bozmaz.
+- Hiçbir eleman kaynak değilse motora sorulmaz (boş planda 10 sn bekler, ölçüldü): durum `ok`, tam değil, iletisi nedenini söyler.
+- `open`: göreli yol reddedilir; kaydedilmemiş **ve boş olmayan** bir belgenin üstüne açmaz. Okunamayan dosya eski belgeyi bozmaz.
 - `save`: göreli yol reddedilir (sunucunun çalışma klasörünü istemci seçer, kullanıcı bilmez). Bu oturumun açmadığı ya da kaydetmediği var olan bir dosyanın
   üstüne yalnız `overwrite` ile yazar. Başlıktaki `complete`, son doğrulama hâlâ geçerli ve tamsa 1 olur (v2'nin kuralı).
 - `plan()`: yeni `doc::planOfDocument(graph, folder, libraries)`; `planOfConf` da onu kullanır. Klasör `path()`'inki; kaydedilmemişse yalnız kütüphaneler.

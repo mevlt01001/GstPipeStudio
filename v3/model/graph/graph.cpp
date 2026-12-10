@@ -1,6 +1,7 @@
 // graph.cpp – see graph.h.
 #include "model/graph/graph.h"
 
+#include <algorithm>
 #include <cctype>
 
 namespace gps::model {
@@ -18,6 +19,16 @@ const Graph::Element* Graph::find(const std::string& name) const {
     }
     return nullptr;
 }
+
+bool Graph::holds(const std::string& copy) const {
+    return std::any_of(elements_.begin(), elements_.end(), [&](const Element& e) { return e.group == copy; }) ||
+           std::any_of(templates_.begin(), templates_.end(), [&](const Template& t) {
+               const std::string* parent = t.get("parent");
+               return parent && *parent == copy;
+           });
+}
+
+bool Graph::isReference(const Template& copy) const { return !copy.get("parent") && !holds(copy.id); }
 
 ElementNames::ElementNames(const Graph& doc) : next_(doc.header().next) {
     for (const Graph::Element& e : doc.elements()) used_.insert(e.name);

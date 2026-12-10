@@ -4,6 +4,7 @@
 // template references are opened by doc.templates before planning.
 #pragma once
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -16,11 +17,18 @@ namespace gps::doc {
 
 // A graph whose template references are still closed is refused (see planOfConf).
 std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph);
-// A .conf text read (doc.conffile), its references opened (doc.templates: <folder>/templates/, then the libraries)
-// and planned; the string says why not ("line 3: ...", "template cam: not found in ...", the plan's problem).
+// A document, its references opened (doc.templates: <folder>/templates/, then the libraries) and planned; the string says
+// why not ("template cam: not found in ...", the plan's problem).
+std::variant<model::Plan, std::string> planOfDocument(const model::Graph& graph, const std::string& folder,
+                                                      const std::vector<std::string>& libraries);
+// The same from a .conf text ("line 3: ...").
 std::variant<model::Plan, std::string> planOfConf(std::string_view confText, const std::string& folder,
                                                   const std::vector<std::string>& libraries);
 // planOfConf for a file, whose own folder holds its templates/; "cannot read <path>" when it cannot be read.
 std::variant<model::Plan, std::string> planOfFile(const std::string& path, const std::vector<std::string>& libraries);
+
+// The part of a plan that a source leads to: what is worth playing while the document is being edited. An element nothing
+// reaches yet never gets a buffer, and the whole plan would wait for it.
+model::Plan reached(const model::Plan& plan, const std::function<bool(const std::string& factory)>& isSource);
 
 }  // namespace gps::doc

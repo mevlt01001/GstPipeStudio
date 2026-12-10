@@ -1,7 +1,7 @@
 // templates.h – opens the template references of a document: each becomes its template's content, placed.
 // Secret (C22): what a reference is and how it is placed (new element names, parameter values, the links and exposes
 // that name "<copy>" and "<member>.<pad>"), the caps-field parameter forms, where template files are looked for.
-// Writing references, fingerprints and sync are step 6's (editing). Caps-field parameters are written by gst.value,
+// Writing references, fingerprints and sync come with the GUI (step 7). Caps-field parameters are written by gst.value,
 // so gst_init must have been called.
 #pragma once
 
@@ -23,7 +23,8 @@ using TemplateSource = std::function<std::variant<model::Graph, std::string>(con
 // "element.<srcpad>.caps.<field>" (that pad's link); "" removes. Errors read "template <name>: <why>".
 std::variant<model::Graph, std::string> expand(const model::Graph& doc, const TemplateSource& source);
 
-// Template files: <folder>/templates/<safe name>.conf, then each library folder in order. A template file's own
+// Template files: <folder>/templates/<safe name>.conf, then each library folder in order; folder "": the document is in
+// no file yet, the libraries only. A template file's own
 // references are looked for the same way from its own folder. A template that contains itself is an error.
 TemplateSource fileSource(const std::string& folder, const std::vector<std::string>& libraries);
 

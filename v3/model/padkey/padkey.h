@@ -53,6 +53,8 @@ std::string openName(const std::string& element, const std::string& padName);
 
 // True when the name holds a template slot (%u, %d, %s).
 bool isTemplateName(const std::string& padName);
+// True when the pad's name is one the template gives: "sink_3" and "sink_%u". %u and %d stand for a number, %s for any text.
+bool fitsTemplate(const std::string& padName, const std::string& templateName);
 // "sink_%u", 3 -> "sink_3"; "" when the name has no %u or %d slot.
 std::string expandSlot(const std::string& templateName, unsigned number);
 

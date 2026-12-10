@@ -26,7 +26,7 @@ add_subdirectory(${GPS_REPO_ROOT}/sdk/element sdk)  # in <build>/sdk, beside bin
 
 # Leaves only; inner folders group them. Order follows the uses levels.
 foreach(m json cppliteral os/cli os/files os/process os/toolchain nvidia/badge forge/spec forge/codegen forge/store model/padkey model/caps model/catalog model/plan model/graph model/meter gst/base gst/value gst/pipeline gst/parse gst/registry
-          engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/planning wire ship/manifest ship/module ship/package forge/workshop gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-element gates/gps-ship gates/gps-engine-worker gates/gstgpsconf)
+          engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/planning doc/editrules doc/session wire ship/manifest ship/module ship/package forge/workshop gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-element gates/gps-ship gates/gps-engine-worker gates/gstgpsconf)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
         add_subdirectory(${m})
     endif()
