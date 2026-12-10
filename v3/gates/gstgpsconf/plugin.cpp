@@ -44,7 +44,8 @@ void load(gst::PluginLoad& plugin) {
             continue;
         }
         const std::string longName = std::get<model::Graph>(doc::readConf(*text)).header().name;  // read once already
-        if (auto why = plugin.define({name, longName, file, std::get<model::Plan>(planned)})) plugin.warn(file + " skipped: " + *why);
+        auto why = plugin.define({name, "GstGpsConf_" + name, longName, "GstPipeStudio pipeline from " + file, std::get<model::Plan>(planned), {}});
+        if (why) plugin.warn(file + " skipped: " + *why);
     }
 }
 

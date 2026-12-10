@@ -8,6 +8,7 @@
 #include <set>
 
 #include "gst/base/gst.h"
+#include "gst/pipeline/frames.h"
 #include "gst/pipeline/inbin.h"
 #include "gst/pipeline/meter.h"
 #include "gst/value/value.h"
@@ -46,6 +47,15 @@ std::string whyRefused(GstPad* src, GstPad* sink, const GstCaps* filter) {
     gst_caps_unref(a);
     gst_caps_unref(b);
     return why.empty() ? "GStreamer refused the link" : why;
+}
+
+// The element's pads of one direction now; each is a reference of the caller's.
+std::vector<GstPad*> padsOf(GstElement* element, GList* GstElement::*direction) {
+    std::vector<GstPad*> out;
+    GST_OBJECT_LOCK(element);
+    for (GList* l = element->*direction; l; l = l->next) out.push_back(GST_PAD(gst_object_ref(l->data)));
+    GST_OBJECT_UNLOCK(element);
+    return out;
 }
 
 // A Request pad by its template; elements that refuse the bare template (nvstreammux) get sink_0, sink_1, ...
@@ -91,7 +101,8 @@ struct LivePipeline::Impl {
     GstBus* bus = nullptr;
     bool stopped = false;
     bool live = false;
-    std::unique_ptr<Meter> meter;  // only with Options::meter
+    std::unique_ptr<Meter> meter;    // only with Options::meter
+    std::unique_ptr<Frames> frames;  // the host ports
 
     mutable std::recursive_mutex mutex;
     std::vector<std::pair<std::string, GstElement*>> nodes;  // plan order; each holds a reference
@@ -124,7 +135,19 @@ struct LivePipeline::Impl {
         return nullptr;
     }
 
+    std::optional<BuildError> writeParam(const std::string& name, const std::string& text) const {
+        const model::Plan::Param* p = plan.param(name);
+        if (!p) return BuildError{"", "unknown parameter: " + name};
+        GstElement* element = byName(p->element);
+        if (!element) return BuildError{p->element, "parameter '" + name + "': the plan has no element " + p->element};
+        if (auto bad = setProperty(G_OBJECT(element), p->property, text, p->element + "." + p->property)) return BuildError{p->element, *bad};
+        say("parameter: " + name + " -> " + p->element + "." + p->property + " = " + text);
+        return std::nullopt;
+    }
+
     std::optional<BuildError> build(const Options& options) {
+        frames = std::make_unique<Frames>(options.hostPorts, plan);
+
         // 1. Every element first: a link target must exist before the first pad is handled.
         for (const model::Plan::Element& pe : plan.elements) {
             GstElementFactory* known = gst_element_factory_find(pe.factory.c_str());
@@ -146,18 +169,13 @@ struct LivePipeline::Impl {
 
         // 2. Run-time parameters are written over the plan's own values.
         for (const auto& value : options.paramValues) {
-            const model::Plan::Param* p = plan.param(value.first);
-            if (!p) return BuildError{"", "unknown parameter: " + value.first};
-            GstElement* element = byName(p->element);
-            if (!element) return BuildError{p->element, "parameter '" + value.first + "': the plan has no element " + p->element};
-            if (auto bad = setProperty(G_OBJECT(element), p->property, value.second, p->element + "." + p->property)) return BuildError{p->element, *bad};
-            say("parameter: " + value.first + " -> " + p->element + "." + p->property + " = " + value.second);
+            if (auto error = writeParam(value.first, value.second)) return error;
         }
 
         // 3. One handler serves every kind of src pad.
         if (options.meter) meter = std::make_unique<Meter>(pipeline);
         for (auto& node : nodes) {
-            if (meter) meter->watch(node.first, node.second);
+            if (meter && !frames->owns(node.first)) meter->watch(node.first, node.second);
             g_signal_connect(node.second, "pad-added", G_CALLBACK(onPadAdded), this);
             g_signal_connect(node.second, "no-more-pads", G_CALLBACK(onNoMorePads), this);
         }
@@ -165,11 +183,7 @@ struct LivePipeline::Impl {
         // 4. The pads that exist now: Always ones in the element's own order (creation order, measured on 1.20),
         // then the Request ones the plan asks for.
         for (auto& node : nodes) {
-            std::vector<GstPad*> existing;
-            GST_OBJECT_LOCK(node.second);
-            for (GList* l = GST_ELEMENT_CAST(node.second)->srcpads; l; l = l->next) existing.push_back(GST_PAD(gst_object_ref(l->data)));
-            GST_OBJECT_UNLOCK(node.second);
-            for (GstPad* pad : existing) {
+            for (GstPad* pad : padsOf(node.second, &GstElement::srcpads)) {
                 onSrcPad(node.second, pad);
                 gst_object_unref(pad);
             }
@@ -186,6 +200,8 @@ struct LivePipeline::Impl {
                 }
             }
         }
+        if (freePadMode == FreePadMode::GhostFree) ghostFreeSinks();
+        frames->attach([this](const std::string& name) { return byName(name); });
         checkNamed();
         std::lock_guard<std::recursive_mutex> lock(mutex);
         return failure;
@@ -243,8 +259,8 @@ struct LivePipeline::Impl {
             attachEnd(stored);
             return;
         }
-        if (freePadMode == FreePadMode::GhostFreeSrc) {
-            ghost(stored);
+        if (freePadMode == FreePadMode::GhostFree) {
+            ghost(elementName, stored.pad);
             return;
         }
         freePads.push_back(info.key);
@@ -283,15 +299,29 @@ struct LivePipeline::Impl {
         say("temporary end: " + name);
     }
 
-    void ghost(const PadInfo& info) {
-        const std::string name = info.key.element + "_" + GST_PAD_NAME(info.pad);
-        GstPad* g = gst_ghost_pad_new(name.c_str(), info.pad);
+    void ghost(const std::string& element, GstPad* pad) {
+        const std::string name = model::openName(element, GST_PAD_NAME(pad));
+        // The bin's class may have announced it (BinDefinition::pads).
+        GstPadTemplate* announced = gst_element_class_get_pad_template(GST_ELEMENT_GET_CLASS(pipeline), name.c_str());
+        GstPad* g = announced ? gst_ghost_pad_new_from_template(name.c_str(), pad, announced) : gst_ghost_pad_new(name.c_str(), pad);
         gst_pad_set_active(g, TRUE);
         if (!gst_element_add_pad(pipeline, g)) {
-            fail(info.key.element, "unable to add the ghost pad " + name);
+            fail(element, "unable to add the ghost pad " + name);
             return;
         }
         say("ghost pad: " + name);
+    }
+
+    // The Always sink pads no planned link goes to. One whose link waits for a Sometimes pad is not free.
+    void ghostFreeSinks() {
+        for (const auto& node : nodes) {
+            for (GstPad* pad : padsOf(node.second, &GstElement::sinkpads)) {
+                const SinkPadKey key{node.first, GST_PAD_NAME(pad)};
+                const bool planned = std::any_of(plan.links.begin(), plan.links.end(), [&](const model::Plan::Link& l) { return l.sink == key; });
+                if (!planned && padOrigin(pad).presence == model::PadPresence::Always) ghost(node.first, pad);
+                gst_object_unref(pad);
+            }
+        }
     }
 
     // True when src is the typefind of a temporary end: that pad now carries unknown data.
@@ -381,11 +411,7 @@ struct LivePipeline::Impl {
                 if (allowed) gst_caps_unref(allowed);
                 out.push_back(std::move(r));
             }
-            std::vector<GstPad*> sinks;
-            GST_OBJECT_LOCK(node.second);
-            for (GList* l = GST_ELEMENT_CAST(node.second)->sinkpads; l; l = l->next) sinks.push_back(GST_PAD(gst_object_ref(l->data)));
-            GST_OBJECT_UNLOCK(node.second);
-            for (GstPad* pad : sinks) {
+            for (GstPad* pad : padsOf(node.second, &GstElement::sinkpads)) {
                 PadState r;
                 r.element = node.first;
                 r.pad = GST_PAD_NAME(pad);
@@ -506,7 +532,8 @@ struct LivePipeline::Impl {
 
     ~Impl() {
         if (pipeline) stop();
-        meter.reset();  // after NULL: no streaming thread is inside a probe any more
+        meter.reset();  // after NULL: no streaming thread is inside a probe or a frame callback any more
+        frames.reset();
         for (auto& node : nodes) gst_object_unref(node.second);
         for (PadInfo& p : pads) gst_object_unref(p.pad);
         for (End& e : ends) {
@@ -535,7 +562,7 @@ LivePipeline::LivePipeline(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) 
 std::variant<std::unique_ptr<InBin>, BuildError> InBin::build(_GstBin* bin, const model::Plan& plan, LogFn log) {
     auto impl = std::make_unique<LivePipeline::Impl>();
     impl->plan = plan;
-    impl->freePadMode = FreePadMode::GhostFreeSrc;
+    impl->freePadMode = FreePadMode::GhostFree;
     impl->log = std::move(log);
     impl->pipeline = GST_ELEMENT(bin);
     impl->ownsPipeline = false;
@@ -553,6 +580,11 @@ bool LivePipeline::play() {
     const GstStateChangeReturn change = gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING);
     if (impl_->meter && change == GST_STATE_CHANGE_NO_PREROLL) impl_->meter->live();
     return change != GST_STATE_CHANGE_FAILURE;
+}
+
+bool LivePipeline::pause() {
+    impl_->say("PAUSED");
+    return gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED) != GST_STATE_CHANGE_FAILURE;
 }
 
 void LivePipeline::start() {
@@ -610,6 +642,7 @@ std::optional<BusEvent> LivePipeline::pollBus(int timeoutMs) {
 }
 
 bool LivePipeline::sendEos() {
+    impl_->frames->end();  // in any state: an end is only one more thing in their queue
     // Still waiting for the first buffer: there is nothing to finish, and EOS into a stalled pipeline can block.
     if (gst_element_get_state(impl_->pipeline, nullptr, nullptr, 0) == GST_STATE_CHANGE_ASYNC) {
         impl_->say("not sending EOS: the pipeline has not started");
@@ -634,6 +667,21 @@ Readiness LivePipeline::readiness() const {
 std::vector<PadState> LivePipeline::pads() const { return impl_->padStates(); }
 
 std::vector<model::MeterReading> LivePipeline::readMeter() { return impl_->meter ? impl_->meter->read() : std::vector<model::MeterReading>{}; }
+
+std::optional<std::string> LivePipeline::setParam(const std::string& name, const std::string& text) {
+    if (auto error = impl_->writeParam(name, text)) return error->message;
+    return std::nullopt;
+}
+
+std::optional<std::string> LivePipeline::param(const std::string& name) const {
+    const model::Plan::Param* p = impl_->plan.param(name);
+    GstElement* element = p ? impl_->byName(p->element) : nullptr;
+    return element ? propertyText(G_OBJECT(element), p->property) : std::nullopt;
+}
+
+std::optional<std::string> LivePipeline::push(const std::string& sinkPort, const Frame& frame) { return impl_->frames->push(sinkPort, frame); }
+
+void LivePipeline::onFrame(const std::string& srcPort, FrameFn fn) { impl_->frames->onFrame(srcPort, std::move(fn)); }
 
 void LivePipeline::stop() { impl_->stop(); }
 

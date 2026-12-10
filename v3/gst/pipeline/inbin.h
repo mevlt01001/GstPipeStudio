@@ -1,5 +1,5 @@
 // inbin.h – gst.pipeline's own part for BinHost: a plan built into a bin that someone else owns.
-// Free src pads become the bin's ghost pads; state, bus and teardown stay the bin's. No GStreamer header.
+// Free pads become the bin's ghost pads; state, bus and teardown stay the bin's. No GStreamer header.
 #pragma once
 
 #include <memory>

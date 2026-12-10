@@ -190,6 +190,12 @@ std::map<std::string, std::string> changed(GObject* object, GObject* fresh, bool
 
 }  // namespace
 
+std::optional<std::string> propertyText(GObject* object, const std::string& property) {
+    GParamSpec* spec = g_object_class_find_property(G_OBJECT_GET_CLASS(object), property.c_str());
+    if (!spec || !(spec->flags & G_PARAM_READABLE)) return std::nullopt;
+    return Read(object, spec).text;
+}
+
 std::map<std::string, std::string> changedProperties(GstElement* element, GstElement* fresh, std::vector<std::string>& warnings) {
     std::vector<std::string> noText;
     auto out = changed(G_OBJECT(element), reinterpret_cast<GObject*>(fresh), true, noText);

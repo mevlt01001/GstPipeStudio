@@ -1,6 +1,6 @@
 # v3 Adım 5 — Paketleyici
 
-> Durum: TANIM (henüz kod yok). Carbon incelemesi işlendi (§11).
+> Durum: 5a bitti (§12). 5b ve 5c henüz kod değil. Carbon incelemesi işlendi (§11).
 > Rehber: `module-guide.md` §1 (3. aslan), §2 (C32, C33), §6, §9'daki 5. adım satırı. Önceki adım: `step4-element-workshop.md`.
 > v2 kaynakları: `studio/export/`, `studio/pipelineexport/`, `sdk/runtime/`, `studio/agents/tools/export/`,
 > `studio/tests/application_test.cpp` (152–218, 418–432).
@@ -413,3 +413,14 @@ Tam metin: `evidence/carbon-step5-review.md`. Karar: READY-WITH-FIXES, 12 bulgu.
 | 10 | Eski `plugins/*.so` kalır; `gpsconf` elemanı taşınmaz | İkincisi kabul (§5.1). Birincisi **hayır**: kullanıcının klasöründe dosya silmeyiz (§10) |
 | 11 | Belge içi çelişkiler | Kabul |
 | 12 | Eksik testler | Kabul; kit 5b'den 5c'ye, onu ilk kullanan adıma alındı |
+
+## 12. 5a'da tanımdan farklı olanlar
+
+| Ne | Neden |
+|---|---|
+| `engine.verdict`'in yüzünde `missingText` de var | Doğrulama aynı cümleyi kullanıyor; cümlenin sahibi tek kalsın |
+| `video/x-raw` gibi alansız bir caps "kesin" sayılır | GStreamer'ın tanımı bu (`gst_caps_is_fixed`). Zararı yok: eksik bilgi ilk karede hata olarak söylenir |
+| `scanPlugins`'in kendi testi var (`scan_test`) | Paketten önce tek başına denenebiliyor |
+
+Sınama: 45/45 test. Kod 26 yerden kasten bozuldu, 25'i yakalandı; kalan biri davranışı değiştirmiyor (aynı caps'i her karede
+yeniden yazmak).

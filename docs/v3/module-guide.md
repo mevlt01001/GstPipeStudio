@@ -100,6 +100,8 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C48 | İçe alınan pipeline'ın belgeye çevrilmesi: caps filtresinin bağa katlanması, belge başlığı | `doc.importing` | `importer` |
 | C49 | Bir elemandan geçenlerin ham sayaçlarının gösterimi | `model.meter` | `telemetry` |
 | C50 | Bir alt süreç nasıl bulunur, başlatılır, beklenir ve bitirilir | `os.process` | `helperclient`, `plugintoolchain` (`QProcess`) |
+| C51 | Ev sahibi programla kare alışverişi: uçların kurulması (`appsrc`, `fakesink`), tamponun doldurulması ve okunması | `gst.pipeline` (`frames`) | `export/`'un ürettiği kod (`moduleabi`) |
+| C54 | Canlı bir pipeline'ın durumunun çalıştırma için anlamı: neyin çalıştırmayı bitirdiği, ne olarak ve hangi sözlerle | `engine.verdict` | `gstreamer/session.cpp` `run()`, `export/` (`waitForEos`) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -126,7 +128,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
 
 ### 2. Davranışı saklayanlar
-- **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.local` (aynı süreçte uygulama)
+- **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.verdict` (C54), `engine.local` (aynı süreçte uygulama)
 - **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
 - **Atölye:** `forge.spec` (C28, C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32)
@@ -200,8 +202,8 @@ L0  json · geometry · model.padkey · model.caps · model.meter · gst.base ·
 L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.workshop
-L4  engine.local · engine.supervisor · doc.planning · doc.library
-L5  doc.savepolicy · doc.validationschedule · doc.environment · ship.package
+L4  engine.verdict · engine.supervisor · doc.planning · doc.library
+L5  engine.local · doc.savepolicy · doc.validationschedule · doc.environment · ship.package
 L6  doc.session
 L7  commands
 L8  ai.tools · ai.bridge · ui.*
@@ -214,6 +216,7 @@ L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstg
 - `doc.conffile` şablonları açmaz (ham kayıt); `doc.templates` parmak izi için `doc.conffile`'ı kullanır; `doc.planning` ikisini kullanır. v2'deki `conf ↔ templates` döngüsü böylece yok.
 - `gst.pipeline` ham sayar (`model.meter`), `engine.metrics` (C19) onlardan rapor edilen sayıları çıkarır; ikisi birbirini kullanmaz.
 - `gst.pipeline` politikayı kullanmaz: süreleri ve geçici uç kararını `engine.local` `engine.policy`'den okuyup ona seçenek olarak verir. Politika saf kuraldır (sayılar + `Report`'tan karar).
+- `engine.verdict` hem `engine.local`'a hem (5b'de) `ship.module`'e hizmet eder: çalışan bir pipeline'a ikisi aynı hükmü verir. `engine.policy`'de değildir, çünkü o GStreamer'ı bilmez.
 - `gst.parse` `gst.pipeline`'ı kullanmaz: yoklamada ayrıştırıcının kurduğu pipeline'ın kendisi oynatılır. İkisi pad'leri aynı iki kuralla adlandırır (`gst.value::padOrigin`, `model.padkey`).
 - `ship.package` → `doc.planning`, `os.toolchain`, `gst.registry`; paket motorun Qt'siz çekirdeğini **statik** bağlar, kurma kodu üretmez.
 - Motor CLI'ları `.conf` okumak için `doc.conffile` + `doc.templates` + `doc.planning` kullanır; bu yüzden `doc.*` Qt'sizdir.

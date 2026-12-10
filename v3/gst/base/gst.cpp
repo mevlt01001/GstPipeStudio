@@ -13,6 +13,8 @@ bool init(int* argc, char*** argv, std::string* error) {
     return false;
 }
 
+void scanPlugins(const std::string& folder) { gst_registry_scan_path(gst_registry_get(), folder.c_str()); }
+
 std::string take(gchar* text) {
     std::string out = text ? text : "";
     g_free(text);

@@ -48,6 +48,9 @@ std::string displayName(const SrcPadKey& key);
 std::optional<std::pair<std::string, std::string>> splitMember(const std::string& text);
 std::string displayName(const SinkPadKey& key);
 
+// What an unlinked pad is called outside its pipeline: a bin's ghost pad, a package's port. "conv_src".
+std::string openName(const std::string& element, const std::string& padName);
+
 // True when the name holds a template slot (%u, %d, %s).
 bool isTemplateName(const std::string& padName);
 // "sink_%u", 3 -> "sink_3"; "" when the name has no %u or %d slot.

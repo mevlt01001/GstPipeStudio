@@ -33,6 +33,8 @@ int main() {
     CHECK((SinkPadKey{"mix", "sink_%u"}.isRequestTemplate()));
     CHECK(!(SinkPadKey{"mux", "audio"}.isRequestTemplate()));
 
+    CHECK_EQ(gps::model::openName("conv", "src_0"), std::string("conv_src_0"));
+
     // Template slots.
     CHECK_EQ(expandSlot("sink_%u", 3), std::string("sink_3"));
     CHECK_EQ(expandSlot("src_%d", 0), std::string("src_0"));

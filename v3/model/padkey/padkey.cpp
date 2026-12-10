@@ -39,6 +39,8 @@ std::optional<std::pair<std::string, std::string>> splitMember(const std::string
     return std::make_pair(text.substr(0, dot), text.substr(dot + 1));
 }
 
+std::string openName(const std::string& element, const std::string& padName) { return element + "_" + padName; }
+
 bool isTemplateName(const std::string& padName) { return padName.find('%') != std::string::npos; }
 
 std::string expandSlot(const std::string& templateName, unsigned number) {

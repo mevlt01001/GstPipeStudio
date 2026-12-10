@@ -10,6 +10,7 @@
 
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
+#include "engine/verdict/verdict.h"
 #include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
 #include "gst/registry/registry.h"
@@ -57,27 +58,6 @@ private:
     size_t dropped_ = 0;
 };
 
-std::string missingText(const model::SrcPadKey& pad) {
-    return "the plan needs pad " + model::displayName(pad) + ", but the element never created it";
-}
-
-// The problem a snapshot holds, if any: a pad handler's failure, a missing pad, a free pad.
-std::optional<RunResult> problemOf(const gst::Snapshot& s, bool started) {
-    if (s.failure) return RunResult{End::Error, s.failure->message, s.failure->element, 0};
-    const auto end = policy::verdict(!s.missingPads.empty(), !s.freeSrcPads.empty());
-    if (!end) return std::nullopt;
-    if (*end == End::Error) return RunResult{End::Error, missingText(s.missingPads.front()), s.missingPads.front().element, 0};
-    const model::SrcPadKey& pad = s.freeSrcPads.front();
-    for (const gst::LinkRefusal& r : s.refusedLinks) {
-        if (r.src == pad)
-            return RunResult{End::Refused, "link " + model::displayName(r.src) + " -> " + model::displayName(r.sink) + " was refused: " + r.reason, pad.element, 0};
-    }
-    return RunResult{End::Refused,
-                     started ? "a src pad appeared while running and the plan does not link it: " + model::displayName(pad)
-                             : "the plan is not complete, src pad " + model::displayName(pad) + " has no link",
-                     pad.element, 0};
-}
-
 class LocalRun : public RunControl {
 public:
     LocalRun(model::Plan plan, model::ParamValues values, RunOptions options, std::shared_ptr<RunObserver> observer)
@@ -123,7 +103,7 @@ private:
         pipe.play();
         std::optional<End> stopping;  // Interrupted or Timeout once EOS has been sent
         Clock::time_point stopSince;
-        for (bool done = false; !done;) {
+        for (;;) {
             lines_.drainTo(*observer_);
             if (options_.measure && since(lastSample) >= metrics::kSampleEveryMs) sample();
             if (auto problem = problemOf(pipe.snapshot(), true)) {
@@ -147,16 +127,11 @@ private:
                 break;
             }
             const auto event = pipe.pollBus(kBusPollMs);
-            if (!event) continue;
-            if (event->kind == gst::BusEvent::Kind::Eos) {
-                result.end = stopping ? *stopping : End::Eos;
-                done = true;
-            } else if (event->kind == gst::BusEvent::Kind::Error) {
-                const auto missing = pipe.snapshot().missingPads;  // a pad that never came usually ends in not-linked
-                result = missing.empty() ? RunResult{End::Error, event->message, event->element, 0}
-                                         : RunResult{End::Error, missingText(missing.front()), missing.front().element, 0};
-                done = true;
-            }
+            const auto end = event ? endOf(*event, pipe.snapshot()) : std::nullopt;
+            if (!end) continue;
+            result = *end;
+            if (result.end == End::Eos && stopping) result.end = *stopping;
+            break;
         }
         if (options_.measure) sample();  // what the last interval held
         if (result.end == End::Eos || result.end == End::Interrupted || result.end == End::Timeout) {

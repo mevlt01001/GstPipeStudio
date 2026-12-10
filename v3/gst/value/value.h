@@ -21,6 +21,9 @@ namespace gps::gst {
 std::optional<std::string> setProperty(GObject* object, const std::string& property, const std::string& text,
                                        const std::string& label);
 
+// The property's value now as text setProperty takes back; nullopt when there is no such property to read.
+std::optional<std::string> propertyText(GObject* object, const std::string& property);
+
 model::PadPresence presenceOf(GstPadPresence presence);
 
 // The template a pad came from; a pad without one counts as a Sometimes pad named after itself.

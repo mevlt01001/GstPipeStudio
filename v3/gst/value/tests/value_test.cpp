@@ -113,5 +113,19 @@ int main(int argc, char** argv) {
         for (GParamSpec* p : {c, e, none}) g_param_spec_sink(p), g_param_spec_unref(p);
         gst_object_unref(v);
     }
+    // A property's value now, as text that can be written back.
+    {
+        GstElement* v = gst_element_factory_make("videotestsrc", "v");
+        CHECK_EQ(gps::gst::propertyText(G_OBJECT(v), "pattern").value_or("?"), std::string("smpte"));
+        CHECK_EQ(gps::gst::propertyText(G_OBJECT(v), "num-buffers").value_or("?"), std::string("-1"));
+        CHECK_EQ(gps::gst::propertyText(G_OBJECT(v), "name").value_or("?"), std::string("v"));
+        CHECK(!gps::gst::propertyText(G_OBJECT(v), "nope"));
+        gst_object_unref(v);
+        GstElement* k = gst_element_factory_make("identity", nullptr);
+        const std::string error = "error-after";
+        CHECK(!gps::gst::setProperty(G_OBJECT(k), error, "7", error));
+        CHECK_EQ(gps::gst::propertyText(G_OBJECT(k), error).value_or("?"), std::string("7"));
+        gst_object_unref(k);
+    }
     return gps::testing::finish("value_test");
 }

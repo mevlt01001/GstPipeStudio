@@ -131,7 +131,14 @@ void classInit(gpointer g_class, gpointer data) {
     object->finalize = finalizeHost;
     GST_ELEMENT_CLASS(g_class)->change_state = changeState;
     gst_element_class_set_metadata(GST_ELEMENT_CLASS(g_class), d->bin.longName.c_str(), "Generic/Bin",
-                                   ("GstPipeStudio pipeline from " + d->bin.source).c_str(), "GstPipeStudio");
+                                   d->bin.description.c_str(), "GstPipeStudio");
+    for (const BinDefinition::PadTemplate& p : d->bin.pads) {
+        GstCaps* caps = gst_caps_from_string(p.caps.c_str());
+        if (!caps) caps = gst_caps_new_any();
+        gst_element_class_add_pad_template(GST_ELEMENT_CLASS(g_class),
+                                           gst_pad_template_new(p.name.c_str(), p.isSrc ? GST_PAD_SRC : GST_PAD_SINK, GST_PAD_ALWAYS, caps));
+        gst_caps_unref(caps);
+    }
     guint id = 1;
     for (const model::Plan::Param& p : d->bin.plan.params) {
         if (!validPropertyName(p.name) || g_object_class_find_property(object, p.name.c_str())) {
@@ -170,7 +177,7 @@ void PluginLoad::dependOnFiles(const std::string& pathVariable, const std::strin
 }
 
 std::optional<std::string> PluginLoad::define(const BinDefinition& definition) {
-    std::string type = "GstGpsConf_" + definition.name;
+    std::string type = definition.type;
     for (char& c : type) {
         if (!g_ascii_isalnum(c) && c != '_' && c != '-') c = '_';
     }
