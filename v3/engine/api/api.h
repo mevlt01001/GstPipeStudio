@@ -1,6 +1,6 @@
 // api.h – what every engine offers, wherever it runs (in this process or in a child process).
 // A contract module: it hides no secret, it is the face engine.local (and in step 2d engine.supervisor) implement.
-// Runner (validate, run) since step 2a; Catalog joins in 2b, import in step 3 (docs/v3/step2-isolation-validation.md §1).
+// Catalog answers the registry's questions, Runner works on pipelines (docs/v3/step2-isolation-validation.md §1).
 #pragma once
 
 #include <atomic>
@@ -151,6 +151,9 @@ public:
     virtual Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) = 0;
     virtual RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                           std::shared_ptr<RunObserver> observer) = 0;
+    // A gst-launch description as a plan that model::check accepts; the string says why it is none. probeMs > 0 plays it
+    // for that long (engine.policy gives the range), so that links of pads that come while playing are found.
+    virtual std::variant<model::Imported, std::string> import(const std::string& launchText, long probeMs) = 0;
 };
 
 // ---- the registry's questions. Every answer that can fail carries why as a string.

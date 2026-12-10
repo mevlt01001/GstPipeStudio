@@ -301,12 +301,46 @@ inline void metricsCases(engine::Engine& e) {
     }
 }
 
+// Step 3: a description imported; the plan it gives is one the same engine accepts.
+inline void importCases(engine::Engine& e) {
+    std::puts("-- import");
+    auto imported = [&](const std::string& text, long probeMs) {
+        auto r = e.import(text, probeMs);
+        if (auto* why = std::get_if<std::string>(&r)) std::printf("   %s -> %s\n", text.c_str(), why->c_str());
+        CHECK(std::holds_alternative<model::Imported>(r));
+        return std::holds_alternative<model::Imported>(r) ? std::get<model::Imported>(r) : model::Imported{};
+    };
+    auto why = [&](const std::string& text, long probeMs) {
+        auto r = e.import(text, probeMs);
+        return std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
+    };
+    for (const char* text : {"videotestsrc is-live=true ! queue name=cam.0 ! fakesink sync=false",
+                             "videotestsrc is-live=true ! tee name=t t. ! queue ! fakesink sync=false t. ! queue ! fakesink sync=false",
+                             "videotestsrc num-buffers=30 ! jpegenc ! decodebin ! fakesink sync=false",
+                             "audiotestsrc num-buffers=5 ! audioconvert ! alawenc ! flvmux name=mux ! fakesink sync=false"}) {
+        const auto r = e.validate(imported(text, 2000).plan, {5000, {}}, engine::CancelToken{});
+        if (!r.complete) std::printf("   %s: %s\n", text, r.message.c_str());
+        CHECK(r.status == engine::Report::Status::Ok && r.complete);
+    }
+    std::string mixer = "compositor name=mix ! fakesink sync=false";
+    for (int i = 0; i < 6; ++i) mixer += " videotestsrc num-buffers=3 pattern=" + std::to_string(i) + " ! mix.sink_" + std::to_string(i);
+    const auto mixed = imported(mixer, 0);
+    CHECK(mixed.plan.elements.size() == 8 && mixed.plan.links.size() == 7 && mixed.next == 8 && mixed.requestSink.size() == 1);
+    for (size_t i = 0; i < 6 && i < mixed.plan.links.size(); ++i)
+        CHECK(mixed.plan.links[i].src.element == "videotestsrc_" + std::to_string(i) && mixed.plan.links[i].sink.name == "sink_%u");
+    CHECK(run(e, mixed.plan, {}, 10000).end == End::Eos);
+    CHECK(contains(why("no_such_element_xyz ! fakesink", 0), "no_such_element_xyz"));
+    CHECK(contains(why("queue name=q ! identity ! q.", 0), "cycle"));
+    for (long bad : {-1L, 10001L}) CHECK(contains(why("videotestsrc ! fakesink", bad), "probe time must be"));
+}
+
 // Everything; the caller finishes with gps::testing::finish.
 inline void engineContract(engine::Engine& e, const std::string& tmp) {
     runCases(e, tmp);
     catalogCases(e);
     validateCases(e);
     metricsCases(e);
+    importCases(e);
 }
 
 }  // namespace gps::contract

@@ -67,6 +67,7 @@ std::string reply(engine::Engine& engine, const wire::Request& q, Out& out) {
             return wire::resultLine(engine.validate(q.plan, options, cancel));
         }
         case Op::Run: return run(engine, q, out);
+        case Op::Import: return answer(engine.import(q.text, q.timeoutMs), same);
     }
     return wire::errorLine("unknown request");
 }

@@ -35,6 +35,10 @@ int main() {
     for (const char* bad : {"", "0", "-5", "x", "10x", "86400001"})
         CHECK(gps::testing::contains(std::get<std::string>(policy::timeoutFromText(bad)), "is not valid, use a whole number from 1 to 86400000"));
 
+    CHECK(!policy::checkProbe(0) && !policy::checkProbe(10000) && policy::checkProbe(-1) && policy::checkProbe(10001));
+    CHECK(std::get<long>(policy::probeFromText("0")) == 0 && std::get<long>(policy::probeFromText("500")) == 500);
+    for (const char* bad : {"", "-1", "10001", "x", "5x"}) CHECK_EQ(std::get<std::string>(policy::probeFromText(bad)), std::string("--probe-ms must be 0–10000"));
+
     // settled(): the table v2 session.cpp ran inline, the live idle branch included (v2 never tested it).
     policy::Settling s;
     CHECK(policy::settled(s) == S::No);

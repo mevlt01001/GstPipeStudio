@@ -21,7 +21,7 @@ namespace gps::engine::supervised {
 constexpr long kPollSliceMs = 20;                                    // how often a wait looks at stop and the clock
 constexpr long kKillAfterTermMs = policy::kStopForceKillMs + 500;   // a worker ends itself by then; a hung one is killed
 constexpr long kWatchdogGraceMs = 2000;                              // a validation's watchdog: its timeout and this
-constexpr long kQueryTimeoutMs = 30000;                              // the registry's questions, plugin files included
+constexpr long kQueryTimeoutMs = 30000;                              // the registry's questions, plugin files included; an import besides its probe
 
 using Env = std::vector<std::pair<std::string, std::string>>;  // variables set over the inherited environment
 

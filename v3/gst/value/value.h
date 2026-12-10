@@ -3,6 +3,7 @@
 // (volume=5 ignored, -5 on an unsigned turned into 4294967291, "" turned into 0).
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,6 +22,17 @@ std::optional<std::string> setProperty(GObject* object, const std::string& prope
                                        const std::string& label);
 
 model::PadPresence presenceOf(GstPadPresence presence);
+
+// The template a pad came from; a pad without one counts as a Sometimes pad named after itself.
+struct PadOrigin {
+    std::string templateName;
+    model::PadPresence presence;
+};
+PadOrigin padOrigin(GstPad* pad);
+
+// What somebody wrote on the element: its properties that differ from their defaults and can be written again, as
+// text. One whose value has no text joins warnings.
+std::map<std::string, std::string> changedProperties(GstElement* element, std::vector<std::string>& warnings);
 
 // A property spec as plain values: kind, type name, range, default, enum and flag values, flags.
 model::PropertyInfo describe(GParamSpec* spec);

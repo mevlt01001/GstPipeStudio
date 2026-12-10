@@ -42,16 +42,6 @@ bool validName(const std::string& name) {
     });
 }
 
-// The number a name ends with, "avidemux_12" -> 12, or -1: new names continue after the highest one.
-int suffixOf(const std::string& name) {
-    const size_t u = name.rfind('_');
-    if (u == std::string::npos || u + 1 >= name.size() || name.size() - u > 9) return -1;
-    for (size_t i = u + 1; i < name.size(); ++i) {
-        if (!std::isdigit(static_cast<unsigned char>(name[i]))) return -1;
-    }
-    return std::stoi(name.substr(u + 1));
-}
-
 int count(const std::string& text) { return std::max(0, std::atoi(text.c_str())); }
 
 bool startsWith(const std::string& text, const char* prefix) { return text.rfind(prefix, 0) == 0; }
@@ -129,7 +119,7 @@ std::variant<Graph, ConfError> readConf(std::string_view text) {
                 else if (startsWith(kv.first, "requestsink.")) e.requestSink[kv.first.substr(12)] = count(kv.second);
             }
             graph.add(e);
-            header.next = std::max(header.next, suffixOf(e.name) + 1);
+            header.next = std::max(header.next, model::suffixOf(e.name) + 1);
         } else if (s.kind == "link") {
             const std::string *src = s.get("src"), *srcPad = s.get("srcpad"), *sink = s.get("sink"), *sinkPad = s.get("sinkpad");
             if (!src || !srcPad || !sink || !sinkPad) return ConfError{s.line, "link needs src, srcpad, sink and sinkpad"};

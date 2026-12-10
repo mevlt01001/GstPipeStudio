@@ -211,13 +211,7 @@ struct LivePipeline::Impl {
 
         const std::string elementName = GST_OBJECT_NAME(element);
         const std::string padName = GST_PAD_NAME(pad);
-        std::string templateName = padName;
-        model::PadPresence presence = model::PadPresence::Sometimes;  // a pad without a template: Sometimes, named after itself
-        if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
-            templateName = GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl);
-            presence = presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl));
-            gst_object_unref(tmpl);
-        }
+        const auto [templateName, presence] = padOrigin(pad);
         const bool always = presence == model::PadPresence::Always;
         int& ordinal = seen[{elementName, templateName}];
         PadInfo info;
@@ -395,14 +389,10 @@ struct LivePipeline::Impl {
                 PadState r;
                 r.element = node.first;
                 r.pad = GST_PAD_NAME(pad);
-                r.templateName = r.pad;
-                r.presence = model::PadPresence::Sometimes;
-                if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
-                    r.templateName = GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl);
-                    r.presence = presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl));
-                    gst_object_unref(tmpl);
-                }
-                r.identity = r.presence == model::PadPresence::Request ? r.templateName : r.pad;
+                const PadOrigin origin = padOrigin(pad);
+                r.templateName = origin.templateName;
+                r.presence = origin.presence;
+                r.identity = model::sinkKeyOf(r.element, r.pad, r.templateName, r.presence).name;
                 r.linked = gst_pad_is_linked(pad);
                 GstCaps* caps = gst_pad_get_current_caps(pad);
                 r.caps = capsText(caps);

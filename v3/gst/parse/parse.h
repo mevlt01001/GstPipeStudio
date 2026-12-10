@@ -1,0 +1,17 @@
+// parse.h – a pipeline description (gst-launch) as a plan.
+// Secret (C5b): how GStreamer's parser builds a description, and how what it built is read back. gst_init must have been
+// called. Does not decide whether the plan is sound: model::check does.
+#pragma once
+
+#include <string>
+#include <variant>
+
+#include "model/plan/plan.h"
+
+namespace gps::gst {
+
+// probeMs > 0 plays a pipeline with Sometimes pads for at most that long, so that the links they bring are there; what
+// goes wrong then is a warning. The string says why the description is no pipeline.
+std::variant<model::Imported, std::string> parseLaunch(const std::string& text, long probeMs);
+
+}  // namespace gps::gst

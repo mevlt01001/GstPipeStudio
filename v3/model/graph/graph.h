@@ -4,6 +4,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -60,5 +61,19 @@ private:
     std::vector<Expose> exposed_;
     std::vector<Template> templates_;
 };
+
+// New element names: the factory with '_' for every other character, '_' and the document's next number.
+class ElementNames {
+public:
+    explicit ElementNames(const Graph& doc = {});  // none of the document's own names
+    std::string fresh(const std::string& factory);
+    int next() const { return next_; }  // Header::next, after the names given so far
+
+private:
+    int next_;
+    std::set<std::string> used_;
+};
+// The number such a name ends with, "avidemux_12" -> 12, or -1.
+int suffixOf(const std::string& name);
 
 }  // namespace gps::model

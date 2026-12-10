@@ -2,17 +2,45 @@
 #include "os/files/files.h"
 
 #include <dirent.h>
+#include <fcntl.h>
 #include <ftw.h>
 #include <sys/stat.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <filesystem>
 #include <fstream>
+#include <random>
 #include <sstream>
+#include <system_error>
 
 namespace gps::os {
+namespace {
+
+// Every byte, and on the disk: a power loss after the rename finds the whole file.
+bool writeAll(int fd, const std::string& bytes) {
+    for (size_t done = 0; done < bytes.size();) {
+        const ssize_t n = ::write(fd, bytes.data() + done, bytes.size() - done);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) return false;
+        done += static_cast<size_t>(n);
+    }
+    return ::fsync(fd) == 0;
+}
+
+void syncFolder(const std::string& folder) {
+    const int fd = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) return;
+    ::fsync(fd);
+    ::close(fd);
+}
+
+}  // namespace
 
 std::optional<std::string> readFile(const std::string& path) {
     std::ifstream file(path, std::ios::binary);
@@ -21,6 +49,36 @@ std::optional<std::string> readFile(const std::string& path) {
     text << file.rdbuf();
     if (file.bad()) return std::nullopt;
     return text.str();
+}
+
+std::optional<std::string> writeFileAtomic(const std::string& path, const std::string& bytes) {
+    namespace fs = std::filesystem;
+    auto failed = [&](const std::string& why) { return std::optional<std::string>("cannot write " + path + ": " + why); };
+    std::error_code ec;
+    std::string target = path;
+    if (fs::exists(path, ec)) target = fs::canonical(path, ec).string();
+    if (ec && ec != std::errc::no_such_file_or_directory) return failed(ec.message());
+    const std::string folder = folderOf(target);
+    ec.clear();
+    fs::create_directories(folder, ec);
+    if (ec) return failed(ec.message());
+
+    // Beside the target: a rename replaces it in one step only within one file system.
+    const std::string temporary = target + ".tmp" + std::to_string(std::random_device{}());
+    struct stat old {};
+    const bool existed = ::stat(target.c_str(), &old) == 0;
+    const int fd = ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    if (fd < 0) return failed(std::strerror(errno));
+    bool ok = (!existed || ::fchmod(fd, old.st_mode & 07777) == 0) && writeAll(fd, bytes);
+    int reason = ok ? 0 : errno;
+    if (::close(fd) != 0 && ok) ok = false, reason = errno;
+    if (ok && std::rename(temporary.c_str(), target.c_str()) != 0) ok = false, reason = errno;
+    if (!ok) {
+        std::remove(temporary.c_str());
+        return failed(std::strerror(reason));
+    }
+    syncFolder(folder);
+    return std::nullopt;
 }
 
 std::string safeName(const std::string& name) {

@@ -19,4 +19,5 @@ Step 2c (done): `gps-run` and `gps-update` open template references (`<conf fold
 Step 2d (done): `engine.supervisor` runs the engine in `gps-engine-worker` child processes; one contract test (`engine/api/tests/contract.h`) passes on both engines.
 Step 2e (done): `build-v3/plugins/libgstgpsconf.so` makes every `.conf` in `GPS_PIPELINE_PATH` an element — v2's `tests/plugin/plugin_test.py` passes unchanged.
 Step 3a (done): `gps-monitor plan.conf` prints a JSON sample every 250 ms — v2's `tests/cli/cli_monitor_test.py` passes unchanged.
+Step 3b (done): `gps-import --output plan.conf "a ! b"` writes a gst-launch description as a `.conf` — v2's `tests/cli/cli_import_test.py` passes unchanged.
 All programs land in `build-v3/bin/`.

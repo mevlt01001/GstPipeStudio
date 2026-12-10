@@ -77,6 +77,8 @@ int main(int argc, char** argv) {
         auto run = runOn(c, open(), seen);
         CHECK(run.end == End::Error && contains(run.message, "signal 11") && seen.done);
         CHECK(seen.lines.size() == 1 && seen.lines[0] == "one");  // what it said before it died is heard
+        auto i = c.import("videotestsrc ! fakesink", 0);
+        CHECK(std::holds_alternative<std::string>(i) && contains(std::get<std::string>(i), "signal 11"));
         engine::SupervisorEngine m({script(tmp.path(), "sample.sh", "read line\necho '{\"sample\":{\"elapsedMs\":5,\"elements\":[{\"element\":\"v\","
                                                                     "\"outputBuffers\":3,\"ageMs\":null}]}}'\nkill -SEGV $$\n")});
         Collect measured;

@@ -1,6 +1,6 @@
 // wire.h – the engine's answers as JSON lines, the form other programs read, and the engine worker's protocol.
 // Secret (C7): which keys and values a message has. v2's RunResult, ErrorReply, UpdateResult (Report) and the
-// gps-inspect answers, unchanged; since step 2d the requests and replies between engine.supervisor and
+// gps-inspect and gps-import answers, unchanged; since step 2d the requests and replies between engine.supervisor and
 // gps-engine-worker (one JSON object per line, docs/v3/step2-isolation-validation.md §6).
 #pragma once
 
@@ -13,6 +13,7 @@
 #include "engine/api/api.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
 
 namespace gps::json {
 struct Value;
@@ -46,14 +47,23 @@ std::string toJson(const CompatibleFactories& c);   // {"factories":[..]}
 // {"ok","error","text","structures"}: error "" when ok; text and structures empty when not.
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps);
 
+// ---- gps-import
+struct ImportReply {
+    std::string status, message;  // "ok" and "", or "error" and why; the rest is then empty
+    std::string nativeName;
+    int elements = 0, links = 0;  // of the document that was written
+    std::vector<std::string> warnings;
+};
+std::string toJson(const ImportReply& reply);  // {"status","message","nativeName","elements","links","warnings"}
+
 // ---- the engine worker's protocol. One request per line in; any number of log and sample lines, then one
 // result or one error line out. A worker answers one request at a time; stopping and cancelling are SIGTERM (engine.supervisor).
 struct Request {
-    enum class Op { Version, Factories, Factory, Compatible, Caps, PluginFile, Validate, Run };
+    enum class Op { Version, Factories, Factory, Compatible, Caps, PluginFile, Validate, Run, Import };
     Op op = Op::Version;
-    std::string text;           // factory: its name; compatible, caps: caps text; pluginFile: the file
+    std::string text;           // factory: its name; compatible, caps: caps text; pluginFile: the file; import: the description
     model::Plan plan;           // validate, run
-    long timeoutMs = 0;         // validate, run
+    long timeoutMs = 0;         // validate, run; import: its probe
     model::ParamValues values;  // run
     bool measure = false;       // run: with sample lines
 };
@@ -63,7 +73,7 @@ std::optional<Request> requestOf(const std::string& line);  // nullopt: not a re
 std::string logLine(const std::string& text);  // {"log":..}
 std::string sampleLine(const engine::MetricsSample& sample);  // {"sample":..}
 std::string errorLine(const std::string& why); // {"error":..}: the answer's "why not", or a request it cannot read
-// {"result":..}: Report, RunResult (with its element), VersionInfo, FactoryList, FactoryInfo, CompatibleFactories, ParsedCaps
+// {"result":..}: Report, RunResult (with its element), VersionInfo, FactoryList, FactoryInfo, CompatibleFactories, ParsedCaps, Imported
 template <class T> std::string resultLine(const T& result);
 
 // One line from a worker.

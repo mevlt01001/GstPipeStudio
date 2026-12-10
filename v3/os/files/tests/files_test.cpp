@@ -31,6 +31,25 @@ int main() {
         CHECK((gps::os::filesIn(t.path(), ".conf") == std::vector<std::string>{t.path() + "/a.conf", t.path() + "/b.conf"}));
         CHECK(gps::os::filesIn(t.path() + "/missing", ".conf").empty());
     }
+    {
+        gps::os::TempFolder t("gps-v3-files");
+        const std::string file = t.path() + "/new/deep/a.conf", link = t.path() + "/link.conf";
+        CHECK(!gps::os::writeFileAtomic(file, std::string("one\0two", 7)));  // the folders are made
+        CHECK(gps::os::readFile(file) == std::string("one\0two", 7));
+        chmod(file.c_str(), 0640);
+        CHECK(symlink(file.c_str(), link.c_str()) == 0);
+        CHECK(!gps::os::writeFileAtomic(link, "through"));  // what the link points at is replaced, the link stays
+        CHECK(gps::os::readFile(file) == std::string("through"));
+        struct stat s {};
+        CHECK(lstat(link.c_str(), &s) == 0 && S_ISLNK(s.st_mode));
+        CHECK(stat(file.c_str(), &s) == 0 && (s.st_mode & 0777) == 0640);
+        CHECK_EQ(gps::os::filesIn(t.path() + "/new/deep", "").size(), size_t(1));  // no temporary file is left
+        for (const std::string& bad : {t.path() + "/link.conf/x.conf", t.path() + "/new"}) {  // a file as folder; a folder
+            const auto why = gps::os::writeFileAtomic(bad, "x");
+            CHECK(why && why->rfind("cannot write " + bad + ": ", 0) == 0);
+        }
+        CHECK_EQ(gps::os::filesIn(t.path(), "").size(), size_t(1));  // only what the link shows
+    }
     std::string made;
     {
         gps::os::TempFolder t("gps-v3-files");

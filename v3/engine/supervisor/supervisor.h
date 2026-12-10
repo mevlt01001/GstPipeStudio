@@ -1,8 +1,9 @@
 // supervisor.h – the engine in child processes: what the engine does, where a crash or a hang cannot reach the caller.
 // Secret (C6): worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL
-// escalation. Four lifetimes (docs/v3/module-guide.md §7, step2-isolation-validation.md §6):
+// escalation. Five lifetimes (docs/v3/module-guide.md §7, step2-isolation-validation.md §6):
 //   - registry questions: one long-lived worker, one question at a time, started again after a crash;
 //   - pluginFile: a fresh worker each time, with an empty temporary registry and no plugin path;
+//   - import: a fresh worker each time;
 //   - validate: one worker, used again after a clean answer; cancelled, superseded, timed out or crashed -> ended;
 //   - run: a worker of its own per RunHandle.
 // A crash, a hang or a cancel is no new status: an error with its own message.
@@ -36,6 +37,7 @@ public:
     Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) override;
     RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                   std::shared_ptr<RunObserver> observer) override;
+    std::variant<model::Imported, std::string> import(const std::string& launchText, long probeMs) override;
 
 private:
     struct Impl;

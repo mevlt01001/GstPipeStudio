@@ -10,6 +10,7 @@
 
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
+#include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
 #include "gst/registry/registry.h"
 #include "gst/value/caps.h"
@@ -322,6 +323,15 @@ std::variant<std::vector<model::FactoryEntry>, std::string> LocalEngine::pluginF
 RunHandle LocalEngine::run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                            std::shared_ptr<RunObserver> observer) {
     return RunHandle(std::make_unique<LocalRun>(plan, values, options, std::move(observer)));
+}
+
+std::variant<model::Imported, std::string> LocalEngine::import(const std::string& launchText, long probeMs) {
+    if (auto why = policy::checkProbe(probeMs)) return *why;
+    auto imported = gst::parseLaunch(launchText, probeMs);
+    if (const auto* it = std::get_if<model::Imported>(&imported)) {
+        if (auto e = model::check(it->plan)) return e->message;
+    }
+    return imported;
 }
 
 }  // namespace gps::engine

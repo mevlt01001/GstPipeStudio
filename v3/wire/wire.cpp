@@ -37,7 +37,7 @@ const OpNames& names(Request::Op) {
     using O = Request::Op;
     static const OpNames n{{O::Version, "version"},       {O::Factories, "factories"}, {O::Factory, "factory"},
                            {O::Compatible, "compatible"}, {O::Caps, "caps"},           {O::PluginFile, "pluginFile"},
-                           {O::Validate, "validate"},     {O::Run, "run"}};
+                           {O::Validate, "validate"},     {O::Run, "run"},       {O::Import, "import"}};
     return n;
 }
 
@@ -120,6 +120,13 @@ template <class V> void fields(V& v, model::Plan::Element& e) { v("name", e.name
 template <class V> void fields(V& v, model::Plan::Link& l) { v("src", l.src); v("sink", l.sink); v("caps", l.caps); v("sinkPadProps", l.sinkPadProps); }
 template <class V> void fields(V& v, model::Plan::Param& p) { v("name", p.name); v("element", p.element); v("property", p.property); }
 template <class V> void fields(V& v, model::Plan& p) { v("elements", p.elements); v("links", p.links); v("params", p.params); }
+template <class V> void fields(V& v, model::Imported& i) {
+    v("nativeName", i.nativeName); v("plan", i.plan); v("requestSink", i.requestSink); v("next", i.next); v("warnings", i.warnings);
+}
+template <class V> void fields(V& v, ImportReply& r) {
+    v("status", r.status); v("message", r.message); v("nativeName", r.nativeName);
+    v("elements", r.elements); v("links", r.links); v("warnings", r.warnings);
+}
 template <class V> void fields(V& v, Request& r) {
     v("op", r.op); v("text", r.text); v("plan", r.plan); v("timeoutMs", r.timeoutMs); v("values", r.values);
     v("measure", r.measure);
@@ -276,6 +283,7 @@ std::string toJson(const model::VersionInfo& v) { return written(v); }
 std::string toJson(const FactoryList& list) { return written(list); }
 std::string toJson(const model::FactoryInfo& info) { return written(info); }
 std::string toJson(const CompatibleFactories& c) { return written(c); }
+std::string toJson(const ImportReply& reply) { return written(reply); }
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
     CapsAnswer a;
     if (const auto* ok = std::get_if<model::ParsedCaps>(&caps)) {
@@ -371,6 +379,7 @@ GPS_RESULT(FactoryList)
 GPS_RESULT(model::FactoryInfo)
 GPS_RESULT(CompatibleFactories)
 GPS_RESULT(model::ParsedCaps)
+GPS_RESULT(model::Imported)
 #undef GPS_RESULT
 template bool Frame::read<engine::MetricsSample>(engine::MetricsSample&) const;
 

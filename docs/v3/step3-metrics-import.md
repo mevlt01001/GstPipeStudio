@@ -1,6 +1,6 @@
 # v3 Adım 3 — İzleme ve içe alma
 
-> Durum: 3a KODLANDI (farklar §10), 3b TANIM. Carbon: READY-WITH-FIXES; 13 bulgunun hepsi işlendi (§9).
+> Durum: KODLANDI (farklar: 3a §10, 3b §11). Carbon: READY-WITH-FIXES; 13 bulgunun hepsi işlendi (§9).
 > Rehber: `module-guide.md` §1, §6 ve §9'daki 3. adım satırı. Önceki adımlar: `step1-engine-core.md`,
 > `step2-isolation-validation.md` (kodları `v3/` altında). Kanıt: `evidence/carbon-step3-review.md`.
 > v2 kaynakları: `gps-monitor.cpp`, `gstreamer/telemetry/`, `gstreamer/session.cpp` (çalıştırma döngüsü), `gps-import.cpp`,
@@ -550,6 +550,13 @@ Yazma hatasında yanıt `status:"error"` olur, ileti `writeFileAtomic`'inkidir v
    metni ayrıştırmıyor, yalnız gösteriyor.
 4. **QoS testi:** `meter_test` (4) gerçek bir zamanlamaya dayanıyor. Bu yüzden eşiği gevşek: 2 s içinde en az bir QoS
    sayısı görülmesi yeterli.
+5. **İçe almanın sessiz kayıpları (v2 ile aynı; ölçüldü):**
+   - `fakesink sync=true` kaybolur. GStreamer'ın bildirdiği varsayılan `true`'dur, elemanın gerçek başlangıç değeri
+     ise `false`; değer "varsayılan" sayılıp yazılmaz ve pipeline senkronsuz çalışır. Aynı nedenle, kimsenin yazmadığı
+     değerler belgeye girer (`audiotestsrc blocksize`, `mp4mux faststart-file=/tmp/qtmux-…`). Çözüm: değeri
+     bildirilen varsayılanla değil, aynı fabrikadan yeni yaratılmış bir elemanınkiyle karşılaştırmak.
+   - Sink pad değerleri kaybolur (`compositor sink_0::xpos=100`). Belge ve plan bunları taşıyabilir (`sinkPadProps`);
+     yalnız okunmuyorlar.
 
 ## 9. Carbon incelemesinin işlenişi
 
@@ -588,3 +595,22 @@ Yazma hatasında yanıt `status:"error"` olur, ileti `writeFileAtomic`'inkidir v
 **Doğrulama:** 28/28 test; `check_uses` 29 modül, 0 sorun; ölçüm testleri 10 kez art arda geçti; `meter_test`, `local_test` ve
 `gps-monitor` AddressSanitizer altında temiz. Kurulu v2 `gps-monitor` ile yan yana (`examples/monitoring/01`, `03`): aynı
 örnek sayısı, aynı buffer ve QoS sayıları, yaş ve işlem süreleri 1 ms içinde.
+
+## 11. 3b kodu ile tanım arasındaki farklar
+
+1. **Tek değer tipi (§4.2–§4.4):** `gst.parse`'ın `Parsed`'ı, motorun `Imported`'ı ve `graphOf`'un dört argümanı aynı beş
+   alandı. Hepsi `model::Imported` oldu (`model.plan`); kopyalama kalmadı.
+2. **`ImportOptions` yok:** tek alanı vardı; `import(text, probeMs)` yeter.
+3. **`changedProperties` `id` almaz (§2):** özellikler yoklamadan önce, yani belge adları verilmeden önce okunur. Uyarı,
+   v2'deki gibi GStreamer adını yazar.
+4. **`gst::textOf` yok:** `gst.value`'nun içindeki `valueText` caps'i de tanıdı; dışarıdan isteyen yok.
+5. **`supervisor` `askFresh`:** `pluginFile` ve `import` aynı "tek soruluk işçi" işlevini kullanır.
+6. **Parantezli bin (`a ! ( b ) ! c`) artık hatadır.** v2'nin hata cümlesi hiç çalışmıyordu (bu bin'in bir fabrikası
+   vardır: `bin`); içindekiler sessizce kayboluyor, yerine boş bir `bin` elemanı yazılıyordu. Bütün açıklamayı saran
+   parantez (`( a ! b )`) ise v2'deki gibi içeriğiyle alınır.
+7. **Kendisi bir bin olan tek eleman** (`decodebin`, `playbin`) kendisi olarak alınır. v2 onun iç elemanlarını alıyordu.
+8. **`--probe-ms ""`** bir sayı değildir, reddedilir (v2 0 sayıyordu).
+
+**Doğrulama:** 34/34 test; `check_uses` 33 modül, 0 sorun; içe alma testleri 8 kez art arda geçti; `parse_test`, `local_test` ve
+`files_test` AddressSanitizer altında temiz. Kurulu v2 `gps-import` ile 21 açıklama karşılaştırıldı (çıkış kodu, yanıt satırı,
+yazılan dosya): 19'u bayt bayt aynı. İki fark: `mp4mux`'un rastgele geçici dosya yolu (§8/5) ve döngü iletisi (§8/3).

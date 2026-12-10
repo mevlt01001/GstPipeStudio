@@ -15,12 +15,18 @@ constexpr long kEosWaitMs = 1500;        // after a stop request EOS gets this l
 constexpr long kStopForceKillMs = 2000;  // a program asked to stop ends by then even if GStreamer hangs (> kEosWaitMs)
 constexpr long kStopPollMs = 20;         // how often a program looks whether it was asked to stop
 constexpr long kMaxTimeoutMs = 86'400'000;
+constexpr long kMaxProbeMs = 10'000;     // how long an import may play what it imports
 static_assert(kStopForceKillMs > kEosWaitMs, "the forced end must leave EOS its time");
 
 // A run time limit a user may give: 1 ms to one day.
 bool timeoutInRange(long ms);
 // The --timeout-ms text read as such a limit, or why it is not one.
 std::variant<long, std::string> timeoutFromText(const std::string& text);
+
+// How long an import may play: 0 (not at all) to kMaxProbeMs; why not, or nullopt.
+std::optional<std::string> checkProbe(long ms);
+// The --probe-ms text read as such a time, or why it is not one.
+std::variant<long, std::string> probeFromText(const std::string& text);
 
 // What a run that met these ends as, nullopt while it met none. A planned pad that never came is the cause of what
 // follows it (a not-linked error, a free pad), so it wins; a run has no temporary ends, so a free src pad refuses it.

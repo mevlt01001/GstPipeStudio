@@ -25,6 +25,10 @@ SrcPadKey srcKeyOf(const std::string& element, const std::string& padName, const
     return always ? SrcPadKey{element, padName, -1} : SrcPadKey{element, templateName, ordinal};
 }
 
+SinkPadKey sinkKeyOf(const std::string& element, const std::string& padName, const std::string& templateName, PadPresence presence) {
+    return {element, presence == PadPresence::Request ? templateName : padName};
+}
+
 std::string displayName(const SrcPadKey& key) { return key.element + "." + padText(key); }
 
 std::string displayName(const SinkPadKey& key) { return key.element + "." + key.name; }

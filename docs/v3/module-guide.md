@@ -45,7 +45,8 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C2 | Özellik ve caps metni ↔ tipli değer; GType adları; aralık kontrolü; `GParamSpec` kopyalama | `gst.value` | `nativeinfo`, `capstext`, GUI `propertyeditor` + `capsfieldeditor`, `pluginspec`, `gstgpsconf` + `moduleplugin` (`cloneSpec`) |
 | C3 | Canlı bir GStreamer pipeline'ı: elemanları kurmak, request/sometimes pad'ler, `pad-added` ile akış sırasında bağlamak, caps filtresi, durum geçişleri, bus, EOS, kapatma, probe'lar, hatayı plan elemanına bağlamak, boş pad'lere geçici uç ya da ghost pad | `gst.pipeline` | `builder`, `session`, `telemetry`, `importer` (bus), `moduleabi` + `moduleplugin` + `modulebin` (üretilen kopya), `common.h` |
 | C4 | Kayıt sorgusu; fabrika/pad şablonu/özellik bilgisi; kaynak/çıkış rolü; pad bellek özellikleri ve eklenti meta verisi (genel olarak) | `gst.registry` | `inspector`, `nativeinfo`, `nodes` (`role`), `pluginspec`, `pluginlibrary`, `gst_element_creator`, GUI `pickerpage` |
-| C5 | `gst-launch` metnini normalleştirme ve yapısını çıkarma | `gst.parse` | `launchtext`, `importer` |
+| C5a | Bir `gst-launch` komut satırının kabuğu: satır birleştirme, ortam atamaları, komut adı ve bayrakları | `doc.launchtext` | `launchtext` |
+| C5b | GStreamer ayrıştırıcısının bir açıklamayı nasıl kurduğu ve kurulanın nasıl geri okunduğu | `gst.parse` | `importer` |
 | C6 | Alt süreç yönetimi: hangi işin hangi süreçte çalıştığı, yalıtılmış kayıt (`GST_REGISTRY_1_0`, `LD_BIND_NOW`), iptal ve öldürme kademesi, çerçeveleme | `engine.supervisor` | `helperclient`, `common.h`, `executionbackend`, `plugintoolchain`, `gst_engine` |
 | C7 | Motor mesajlarının kodlaması (JSON satırları) | `wire` | `wire` + MCP araçlarında elle yeniden serileştirme |
 | C8 | Dosya ve klasör yerleri (kullanıcı verisi, eklentiler, SDK, yardımcı programlar) | `os.places` | `processenv`, `apppaths`, `pluginpaths`, `helperclient` |
@@ -96,7 +97,8 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C45 | Süreç içi çalıştırma döngüsü: iş parçacığı, bus yoklama aralığı, gözlemci kuyruğunun boyu | `engine.local` | `gstreamer/session.cpp` döngüleri |
 | C46 | Fabrika bilgisinin değer gösterimi (giriş, pad şablonu, özellik bilgisi) | `model.catalog` | `inspector` yapıları, GUI katalog modeli |
 | C47 | Bir komut satırı aracının süreç tesisatı: tek JSON satırı gerçek stdout'a, `SIGINT`/`SIGTERM` durdurma isteği ve zorla bitiş | `os.cli` | `common.h` (`Output`, `installStopHandler`) |
-| C49 | Bir elemandan geçenlerin ham sayaçlarının gösterimi (C48, 3b'nin `doc.importing`'ine ayrıldı) | `model.meter` | `telemetry` |
+| C48 | İçe alınan pipeline'ın belgeye çevrilmesi: caps filtresinin bağa katlanması, belge başlığı | `doc.importing` | `importer` |
+| C49 | Bir elemandan geçenlerin ham sayaçlarının gösterimi | `model.meter` | `telemetry` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -117,14 +119,14 @@ Bunlardan biri değişirse rehberin kendisi değişir.
 eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayrı modül değildir (Neon #11).
 
 ### 1. Platformu saklayanlar
-- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5)
+- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b)
 - `engine.supervisor` (C6) · `wire` (C7)
 - `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47)
 - `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
 
 ### 2. Davranışı saklayanlar
 - **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.local` (aynı süreçte uygulama)
-- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
+- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
 - **Atölye:** `forge.spec` (C28), `forge.archetypes` (C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32)
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (her MCP aracı bir komutun adaptörü), `ui.*` (C37)
@@ -171,7 +173,7 @@ public:
     virtual ~Runner() = default;
     virtual Report       validate(const Plan&, const ValidateOptions&, const CancelToken&) = 0;
     virtual RunHandle    run(const Plan&, const ParamValues&, const RunOptions&, std::shared_ptr<RunObserver>) = 0;  // RunOptions::measure: RunObserver::sample
-    virtual ImportResult import(const std::string& launchText, const ImportOptions&) = 0;  // step 3
+    virtual std::variant<Imported, std::string> import(const std::string& launchText, long probeMs) = 0;
 };
 class Engine : public Catalog, public Runner {};
 // RunObserver is called from a bounded queue, never from GStreamer's threads; it must not block or throw.
@@ -192,11 +194,11 @@ zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.places · os.settings · nvidia.badge · qtui
+L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
-L2  engine.api · gst.value · doc.conffile · model.history · forge.archetypes · layoutengine · sdk.element
-L3  wire · gst.pipeline · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
-L4  engine.local · engine.supervisor · doc.planning · gst.parse · doc.library · forge.store
+L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.archetypes · layoutengine · sdk.element
+L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
+L4  engine.local · engine.supervisor · doc.planning · doc.library · forge.store
 L5  doc.savepolicy · doc.validationschedule · doc.environment · forge.workshop · ship.package
 L6  doc.session
 L7  commands
@@ -210,7 +212,7 @@ L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstg
 - `doc.conffile` şablonları açmaz (ham kayıt); `doc.templates` parmak izi için `doc.conffile`'ı kullanır; `doc.planning` ikisini kullanır. v2'deki `conf ↔ templates` döngüsü böylece yok.
 - `gst.pipeline` ham sayar (`model.meter`), `engine.metrics` (C19) onlardan rapor edilen sayıları çıkarır; ikisi birbirini kullanmaz.
 - `gst.pipeline` politikayı kullanmaz: süreleri ve geçici uç kararını `engine.local` `engine.policy`'den okuyup ona seçenek olarak verir. Politika saf kuraldır (sayılar + `Report`'tan karar).
-- `gst.parse` → `gst.pipeline` (sometimes pad'leri görmek için pipeline'ı oynatır).
+- `gst.parse` `gst.pipeline`'ı kullanmaz: yoklamada ayrıştırıcının kurduğu pipeline'ın kendisi oynatılır. İkisi pad'leri aynı iki kuralla adlandırır (`gst.value::padOrigin`, `model.padkey`).
 - `ship.package` → `doc.planning`, `os.toolchain`, `gst.registry`; paket motorun Qt'siz çekirdeğini **statik** bağlar, kurma kodu üretmez.
 - Motor CLI'ları `.conf` okumak için `doc.conffile` + `doc.templates` + `doc.planning` kullanır; bu yüzden `doc.*` Qt'sizdir.
 
@@ -220,13 +222,14 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 
 ## 7. Süreç yapısı (çalışırken orkestrasyon)
 
-`engine.supervisor` dört süreç ömrünü bilir; v2'de bu bilgi beş ayrı yere dağılmıştı:
+`engine.supervisor` beş süreç ömrünü bilir; v2'de bu bilgi beş ayrı yere dağılmıştı:
 
 | İş | Süreç | Neden |
 |---|---|---|
 | Yeni eklenti dosyasını yoklamak (`pluginFile`) | Her seferinde **yeni** `exec` edilen işçi, boş kayıtla (`GST_REGISTRY_1_0=<geçici>`, `LD_BIND_NOW=1`) | Kayıt süreç başına tektir; yüklenen eklenti geri alınamaz. `gst_init` sonrası `fork` güvenli değildir |
 | Doğrulama | Bir seferde bir işçi; yenisi gelince eskisi `SIGTERM` → `SIGKILL` | Takılan bir akış iş parçacığı `NULL` durumunda kilitlenebilir; tek kesin çare süreci öldürmek |
 | Kayıt sorguları | Uzun ömürlü bir işçi | Hız |
+| İçe alma (`import`) | Her seferinde yeni bir işçi | Yabancı bir açıklamanın yüklediği eklenti çökebilir ya da kilitlenebilir; içe almalar seyrek |
 | Çalıştırma / izleme | Her `RunHandle` için ayrı işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer; bir çalıştırma diğerini çökertemez |
 
 - Derleme alt süreçleri `os.toolchain`'dedir.
@@ -258,7 +261,7 @@ Her adımda: **arayüz → sözleşme testi → uygulama.**
 
 1. **Motor çekirdeği:** `json`, `model.padkey`, `model.caps`, `model.plan`, `model.graph`, `gst.base`, `gst.value`, `gst.pipeline`, `engine.policy`, `engine.api` (yalnız `run`), `engine.local`, `wire` (yalnız `RunResult`), `doc.conffile`, `doc.planning` (şablonsuz) → `gps-run pipeline.conf x=y`, v2 sözleşmesiyle. *İlk aslan.* Ayrıntı: `step1-engine-core.md`.
 2. **Yalıtım, doğrulama, kayıt, şablonlar:** `model.catalog`, `nvidia.badge`, `os.files`, `gst.registry`, `wire` (tamamı), `engine.supervisor`, `gps-engine-worker`, `doc.templates` → `gps-update`, `gps-inspect`, `gstgpsconf`; CLI'lar şablonlu `.conf`'ları da çalıştırır. Alt adımlar 2a–2e; ayrıntı: `step2-isolation-validation.md`. (`os.places` 6. adıma kalır.)
-3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse` → `gps-monitor`, `gps-import`.
+3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse`, `doc.launchtext`, `doc.importing` → `gps-monitor`, `gps-import`. Ayrıntı: `step3-metrics-import.md`.
 4. **Eleman atölyesi:** `sdk.element`, `nvidia`, `os.toolchain`, `forge.*` → `gps-element new|build|install`.
 5. **Paketleyici:** `ship.package`, `sdk.runtime` → `gps-ship`.
 6. **Stüdyo çekirdeği + MCP:** `doc.*`, `model.history`, `commands`, `ai.*` (köprü hariç) → ekransız `gps-mcp`.

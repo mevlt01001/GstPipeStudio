@@ -1,5 +1,5 @@
-// files.h – reading files whole, the names and paths files are found by, and temporary folders.
-// Secret (C9): how files are read, named and held for a while (atomic writing joins when a step needs it).
+// files.h – reading and writing files whole, the names and paths files are found by, and temporary folders.
+// Secret (C9): how files are read, written, named and held for a while.
 #pragma once
 
 #include <optional>
@@ -10,6 +10,10 @@ namespace gps::os {
 
 // The file's bytes; nullopt when it cannot be read (missing, a folder, no permission).
 std::optional<std::string> readFile(const std::string& path);
+// Writes the file in one step: a reader, a crash or a power loss finds the old bytes or the new ones, never a part.
+// Makes the folders it needs; writes through a symbolic link; an existing file keeps its mode. nullopt when written,
+// otherwise "cannot write <path>: <why>".
+std::optional<std::string> writeFileAtomic(const std::string& path, const std::string& bytes);
 // A name made safe for a file name: every character outside [A-Za-z0-9_.-] becomes '_'.
 std::string safeName(const std::string& name);
 // The folder a path is in: "a/b.conf" -> "a", "b.conf" -> ".".

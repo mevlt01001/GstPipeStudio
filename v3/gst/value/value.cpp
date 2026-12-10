@@ -90,10 +90,15 @@ std::optional<std::string> setProperty(GObject* object, const std::string& prope
 
 namespace {
 
+// A value as text a reader of that type takes back; strings and caps without GStreamer's quoting.
 std::string valueText(const GValue* v) {
     if (G_VALUE_HOLDS_STRING(v)) {
         const char* text = g_value_get_string(v);
         return text ? text : "";
+    }
+    if (GST_VALUE_HOLDS_CAPS(v)) {
+        const GstCaps* caps = gst_value_get_caps(v);
+        return caps ? take(gst_caps_to_string(caps)) : "";
     }
     return take(gst_value_serialize(v));
 }
@@ -139,6 +144,38 @@ model::CapsField fieldOf(const char* name, const GValue* v) {
 model::PadPresence presenceOf(GstPadPresence p) {
     return p == GST_PAD_ALWAYS ? model::PadPresence::Always
          : p == GST_PAD_REQUEST ? model::PadPresence::Request : model::PadPresence::Sometimes;
+}
+
+PadOrigin padOrigin(GstPad* pad) {
+    PadOrigin origin{GST_PAD_NAME(pad), model::PadPresence::Sometimes};
+    if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
+        origin = {GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl), presenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl))};
+        gst_object_unref(tmpl);
+    }
+    return origin;
+}
+
+std::map<std::string, std::string> changedProperties(GstElement* element, std::vector<std::string>& warnings) {
+    std::map<std::string, std::string> out;
+    guint count = 0;
+    GParamSpec** specs = g_object_class_list_properties(G_OBJECT_GET_CLASS(element), &count);
+    for (guint i = 0; i < count; ++i) {
+        GParamSpec* spec = specs[i];
+        if ((spec->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE || (spec->flags & G_PARAM_CONSTRUCT_ONLY) || spec->owner_type == GST_TYPE_OBJECT)
+            continue;
+        GValue value = G_VALUE_INIT;
+        g_value_init(&value, spec->value_type);
+        g_object_get_property(G_OBJECT(element), spec->name, &value);
+        if (!g_param_value_defaults(spec, &value)) {
+            const std::string text = valueText(&value);
+            if (text.empty() && !G_VALUE_HOLDS_STRING(&value))
+                warnings.push_back(std::string(GST_OBJECT_NAME(element)) + "." + spec->name + " could not be serialized");
+            else out[spec->name] = text;
+        }
+        g_value_unset(&value);
+    }
+    g_free(specs);
+    return out;
 }
 
 std::vector<model::CapsStructure> structures(const GstCaps* caps) {

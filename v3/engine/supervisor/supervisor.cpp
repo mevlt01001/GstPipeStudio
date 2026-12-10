@@ -28,6 +28,13 @@ template <class T> std::variant<T, std::string> answerOf(const Answer& a) {
     return out;
 }
 
+// One question to a worker that lives only for it.
+template <class T> std::variant<T, std::string> askFresh(const std::string& workerPath, const supervised::Env& env, const wire::Request& q, long watchdogMs) {
+    auto started = Worker::start(workerPath, env);
+    if (auto* why = std::get_if<std::string>(&started)) return *why;
+    return answerOf<T>(std::get<std::unique_ptr<Worker>>(started)->ask(q, {}, {}, watchdogMs));
+}
+
 wire::Request request(wire::Request::Op op, const std::string& text = "") {
     wire::Request q;
     q.op = op;
@@ -139,10 +146,7 @@ std::variant<std::vector<model::FactoryEntry>, std::string> SupervisorEngine::pl
     // every symbol bound at load (a missing one fails now, not when an element is made).
     const supervised::Env env{{"GST_REGISTRY_1_0", folder.path() + "/registry.bin"}, {"LD_BIND_NOW", "1"},
                               {"GST_PLUGIN_PATH_1_0", ""}, {"GST_PLUGIN_PATH", ""}};
-    auto started = Worker::start(impl_->options.workerPath, env);
-    if (auto* why = std::get_if<std::string>(&started)) return *why;
-    auto r = answerOf<wire::FactoryList>(std::get<std::unique_ptr<Worker>>(started)->ask(request(wire::Request::Op::PluginFile, path), {}, {},
-                                                                                          supervised::kQueryTimeoutMs));
+    auto r = askFresh<wire::FactoryList>(impl_->options.workerPath, env, request(wire::Request::Op::PluginFile, path), supervised::kQueryTimeoutMs);
     if (auto* why = std::get_if<std::string>(&r)) return *why;
     return std::get<wire::FactoryList>(r).elements;
 }
@@ -186,6 +190,13 @@ RunHandle SupervisorEngine::run(const model::Plan& plan, const model::ParamValue
     // its caller (stop).
     const long watchdogMs = options.timeoutMs > 0 ? options.timeoutMs + policy::kStopForceKillMs + supervised::kWatchdogGraceMs : 0;
     return RunHandle(std::make_unique<SupervisedRun>(impl_->options.workerPath, q, watchdogMs, std::move(observer)));
+}
+
+std::variant<model::Imported, std::string> SupervisorEngine::import(const std::string& launchText, long probeMs) {
+    if (auto why = policy::checkProbe(probeMs)) return *why;  // before the watchdog counts on it
+    wire::Request q = request(wire::Request::Op::Import, launchText);
+    q.timeoutMs = probeMs;
+    return askFresh<model::Imported>(impl_->options.workerPath, {}, q, probeMs + supervised::kQueryTimeoutMs);
 }
 
 }  // namespace gps::engine

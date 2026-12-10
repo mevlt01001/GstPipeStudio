@@ -39,6 +39,8 @@ std::string padText(const SrcPadKey& key);
 std::optional<SrcPadKey> srcFromText(const std::string& element, const std::string& text);
 // The key of the pad that arrives as number `ordinal` of `templateName`; an Always pad keeps its name.
 SrcPadKey srcKeyOf(const std::string& element, const std::string& padName, const std::string& templateName, bool always, int ordinal);
+// The key of a sink pad: a Request pad is its template, any other its own name.
+SinkPadKey sinkKeyOf(const std::string& element, const std::string& padName, const std::string& templateName, PadPresence presence);
 
 // "dm.audio_%u#0", "mix.sink_%u": how a pad is named in messages.
 std::string displayName(const SrcPadKey& key);

@@ -9,6 +9,26 @@ int main() {
     CHECK_EQ(gps::wire::toJson(gps::engine::RunResult{End::Refused, "a \"b\"", "a", 1}),
              std::string("{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1}"));
     CHECK_EQ(gps::wire::toJson(gps::wire::ErrorReply{"bad"}), std::string("{\"error\":\"bad\"}"));
+    {  // gps-import's answer, v2's keys in v2's order; the worker's answer and request read back
+        CHECK_EQ(gps::wire::toJson(gps::wire::ImportReply{"ok", "", "pipeline0", 2, 1, {"w"}}),
+                 std::string("{\"status\":\"ok\",\"message\":\"\",\"nativeName\":\"pipeline0\",\"elements\":2,\"links\":1,\"warnings\":[\"w\"]}"));
+        gps::model::Imported in, back;
+        in.nativeName = "pipeline0";
+        in.plan.elements = {{"d_0", "decodebin", {{"p", "a \"b\""}}, {{"src_%u", 2}}}};
+        in.plan.links = {{{"d_0", "src_%u", 1}, {"m_1", "sink_%u"}, "", {}}};
+        in.requestSink["m_1"]["sink_%u"] = 3;
+        in.next = 2;
+        in.warnings = {"w"};
+        const auto frame = gps::wire::Frame::of(gps::wire::resultLine(in));
+        CHECK(frame && frame->read(back));
+        CHECK(back.nativeName == in.nativeName && back.plan == in.plan && back.requestSink == in.requestSink && back.next == 2 && back.warnings == in.warnings);
+        gps::wire::Request q;
+        q.op = gps::wire::Request::Op::Import;
+        q.text = "videotestsrc ! fakesink";
+        q.timeoutMs = 500;
+        const auto read = gps::wire::requestOf(gps::wire::toJson(q));
+        CHECK(read && read->op == q.op && read->text == q.text && read->timeoutMs == 500);
+    }
     {  // gps-monitor's line, v2's keys in v2's order; the worker's sample line read back
         gps::engine::ElementMetrics m;
         m.element = "q";

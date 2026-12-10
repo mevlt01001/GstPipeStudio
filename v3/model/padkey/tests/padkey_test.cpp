@@ -21,6 +21,10 @@ int main() {
     CHECK(srcKeyOf("d", "video_0", "video_%u", false, 0) == (SrcPadKey{"d", "video_%u", 0}));
     CHECK(srcKeyOf("v", "src", "src", true, 7) == (SrcPadKey{"v", "src", -1}));
 
+    // A sink pad: a Request one by its template, any other by its name.
+    CHECK(sinkKeyOf("mix", "sink_3", "sink_%u", PadPresence::Request) == (SinkPadKey{"mix", "sink_%u"}));
+    CHECK(sinkKeyOf("d", "sink_3", "sink_%u", PadPresence::Sometimes) == (SinkPadKey{"d", "sink_3"}));
+
     // Display names.
     CHECK_EQ(displayName(SrcPadKey{"dm", "audio_%u", 0}), std::string("dm.audio_%u#0"));
     CHECK_EQ(displayName(SinkPadKey{"mix", "sink_%u"}), std::string("mix.sink_%u"));

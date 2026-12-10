@@ -42,6 +42,15 @@ struct Plan {
 
 using ParamValues = std::map<std::string, std::string>;  // parameter name -> text
 
+// A pipeline description read back from GStreamer: a plan named like a document, and what a document keeps besides.
+struct Imported {
+    std::string nativeName;  // what GStreamer called the pipeline
+    Plan plan;               // elements in flow order
+    std::map<std::string, std::map<std::string, int>> requestSink;  // element -> Request sink template -> its pads
+    int next = 0;            // the number new element names continue from
+    std::vector<std::string> warnings;
+};
+
 struct PlanError {
     std::string message;
 };

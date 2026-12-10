@@ -3,11 +3,9 @@
 #include "doc/templates/templates.h"
 
 #include <algorithm>
-#include <cctype>
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 
 #include "doc/conffile/conffile.h"
 #include "gst/value/caps.h"
@@ -29,27 +27,6 @@ bool isReference(const Graph& doc, const Graph::Template& t) {
                        });
     return !holds;
 }
-
-// New element names as v2 made them: the factory, non-alphanumerics as '_', then the document's next number.
-class Names {
-public:
-    explicit Names(const Graph& doc) : next_(doc.header().next) {
-        for (const auto& e : doc.elements()) used_.insert(e.name);
-    }
-    std::string fresh(const std::string& factory) {
-        std::string base;
-        for (char c : factory) base += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
-        for (;;) {
-            std::string name = base + "_" + std::to_string(next_++);
-            if (used_.insert(name).second) return name;
-        }
-    }
-    int next() const { return next_; }
-
-private:
-    int next_;
-    std::set<std::string> used_;
-};
 
 struct Placed {
     std::vector<Graph::Element> elements;
@@ -98,7 +75,7 @@ std::optional<std::string> setParam(Placed& p, const Graph::Expose& param, const
     return "parameter " + param.name + ": its element " + param.element + " is not in the template";
 }
 
-std::variant<Placed, std::string> place(const Graph& tmpl, const Graph::Template& ref, Names& names) {
+std::variant<Placed, std::string> place(const Graph& tmpl, const Graph::Template& ref, model::ElementNames& names) {
     Placed p;
     for (const auto& e : tmpl.elements()) {
         Graph::Element copy = e;
@@ -128,7 +105,7 @@ std::variant<Placed, std::string> place(const Graph& tmpl, const Graph::Template
 }  // namespace
 
 std::variant<Graph, std::string> expand(const Graph& doc, const TemplateSource& source) {
-    Names names(doc);
+    model::ElementNames names(doc);
     std::map<std::string, Placed> placed;  // reference id -> what it became
     std::vector<Graph::Template> kept;
     for (const auto& t : doc.templates()) {

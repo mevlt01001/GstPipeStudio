@@ -16,6 +16,18 @@ std::variant<long, std::string> timeoutFromText(const std::string& text) {
     return ms;
 }
 
+std::optional<std::string> checkProbe(long ms) {
+    if (ms >= 0 && ms <= kMaxProbeMs) return std::nullopt;
+    return "probe time must be 0–" + std::to_string(kMaxProbeMs) + " ms";
+}
+
+std::variant<long, std::string> probeFromText(const std::string& text) {
+    char* end = nullptr;
+    const long ms = std::strtol(text.c_str(), &end, 10);
+    if (text.empty() || *end != '\0' || checkProbe(ms)) return "--probe-ms must be 0–" + std::to_string(kMaxProbeMs);
+    return ms;
+}
+
 std::optional<RunResult::End> verdict(bool padMissing, bool padFree) {
     if (padMissing) return RunResult::End::Error;
     if (padFree) return RunResult::End::Refused;
