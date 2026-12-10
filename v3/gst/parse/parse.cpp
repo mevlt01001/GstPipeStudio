@@ -114,8 +114,31 @@ std::vector<GstElement*> flowOrder(const Elements& byName) {
     return out;
 }
 
+// What an imported element or pad would be had nobody written on it: a new element of the same factory, and pads asked
+// of it under the same names. The plan's links ask for theirs in the same order, so what depends on it (a mixer pad's
+// zorder) compares equal too.
+class Fresh {
+public:
+    GstElement* element(GstElement* like) {
+        Held<GstElement>& made = made_[like];
+        GstElementFactory* factory = gst_element_get_factory(like);
+        if (!made && factory) {
+            if (GstElement* e = gst_element_factory_create(factory, nullptr)) made.reset(GST_ELEMENT(gst_object_ref_sink(e)));
+        }
+        return made.get();
+    }
+    Held<GstPad> pad(GstElement* owner, GstPad* like, model::PadPresence presence) {
+        GstElement* e = element(owner);
+        if (!e) return nullptr;
+        return Held<GstPad>(presence == model::PadPresence::Request ? requestPad(e, nameOf(like)) : gst_element_get_static_pad(e, nameOf(like).c_str()));
+    }
+
+private:
+    std::map<GstElement*, Held<GstElement>> made_;
+};
+
 // What the element's pads say: the links that leave it, and how many Request pads of each template it has.
-void readPads(GstElement* e, model::Plan::Element& made, const std::map<GstElement*, std::string>& names, model::Imported& out) {
+void readPads(GstElement* e, model::Plan::Element& made, const std::map<GstElement*, std::string>& names, Fresh& fresh, model::Imported& out) {
     using model::PadPresence;
     for (const auto& pad : sinkPads(e)) {
         const PadOrigin origin = padOrigin(pad.get());
@@ -135,8 +158,10 @@ void readPads(GstElement* e, model::Plan::Element& made, const std::map<GstEleme
             continue;
         }
         const PadOrigin sink = padOrigin(peer.pad.get());
+        const Held<GstPad> freshSink = fresh.pad(target->first, peer.pad.get(), sink.presence);
         out.plan.links.push_back({model::srcKeyOf(made.name, nameOf(pad.get()), origin.templateName, always, ordinal),
-                                  model::sinkKeyOf(target->second, nameOf(peer.pad.get()), sink.templateName, sink.presence), "", {}});
+                                  model::sinkKeyOf(target->second, nameOf(peer.pad.get()), sink.templateName, sink.presence), "",
+                                  changedProperties(peer.pad.get(), freshSink.get())});
     }
 }
 
@@ -158,8 +183,9 @@ std::variant<model::Imported, std::string> parseLaunch(const std::string& text, 
     model::Imported out;
     out.nativeName = nameOf(root.get());
     Elements elements = elementsOf(root.get());
+    Fresh fresh;
     std::map<GstElement*, std::map<std::string, std::string>> written;  // read before playing changes any
-    for (const auto& e : elements) written[e.get()] = changedProperties(e.get(), out.warnings);
+    for (const auto& e : elements) written[e.get()] = changedProperties(e.get(), fresh.element(e.get()), out.warnings);
     if (probeMs > 0 && std::any_of(elements.begin(), elements.end(), hasSometimesTemplate)) {
         probe(root.get(), probeMs, out.warnings);
         elements = elementsOf(root.get());
@@ -167,19 +193,19 @@ std::variant<model::Imported, std::string> parseLaunch(const std::string& text, 
 
     const std::vector<GstElement*> order = flowOrder(elements);
     std::map<GstElement*, std::string> names;
-    model::ElementNames fresh;
+    model::ElementNames newNames;
     for (GstElement* e : order) {
         GstElementFactory* factory = gst_element_get_factory(e);
         if (!factory || isPlainBin(e)) return "the description holds a bin, ( ... ); a pipeline document has only elements";
         model::Plan::Element made;
         made.factory = nameOf(factory);
-        made.name = names[e] = fresh.fresh(made.factory);
+        made.name = names[e] = newNames.fresh(made.factory);
         const auto known = written.find(e);
-        made.props = known != written.end() ? known->second : changedProperties(e, out.warnings);
+        made.props = known != written.end() ? known->second : changedProperties(e, fresh.element(e), out.warnings);
         out.plan.elements.push_back(std::move(made));
     }
-    for (size_t i = 0; i < order.size(); ++i) readPads(order[i], out.plan.elements[i], names, out);
-    out.next = fresh.next();
+    for (size_t i = 0; i < order.size(); ++i) readPads(order[i], out.plan.elements[i], names, fresh, out);
+    out.next = newNames.next();
     return out;
 }
 

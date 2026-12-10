@@ -43,6 +43,14 @@ def main():
         code, d = tool("gps-run", out, "--timeout-ms", "20000")
         check(code == 0 and d["status"] == "eos", f"gps-run: {code} {d}")
 
+        # a mixer pad's place and a sink's sync are written into the document, and gps-run takes them
+        code, d = tool("gps-import", "--output", out, "videotestsrc num-buffers=3 ! mix.sink_0 "
+                       "compositor name=mix sink_0::xpos=100 ! fakesink sync=true")
+        conf = open(out).read()
+        check("\npadprop.xpos=100\n" in conf and "\nprop.sync=true\n" in conf, f"values: {conf}")
+        code, d = tool("gps-run", out, "--timeout-ms", "20000")
+        check(code == 0 and d["status"] == "eos", f"gps-run: {code} {d}")
+
         # what a probe meets is a warning, the document is still written
         out = os.path.join(tmp, "w.conf")
         code, d = tool("gps-import", "--output", out, "--probe-ms", "1000", "filesrc location=/nonexistent/x ! decodebin ! fakesink")

@@ -30,9 +30,12 @@ struct PadOrigin {
 };
 PadOrigin padOrigin(GstPad* pad);
 
-// What somebody wrote on the element: its properties that differ from their defaults and can be written again, as
-// text. One whose value has no text joins warnings.
-std::map<std::string, std::string> changedProperties(GstElement* element, std::vector<std::string>& warnings);
+// What somebody wrote on an element or a pad, as text: the properties that can be written again and differ from those
+// of fresh, one just made the same way (null when it cannot be made). The declared default alone does not tell:
+// fakesink declares sync=true and starts with false. An element's values that differ from that default count too; one
+// without text joins warnings.
+std::map<std::string, std::string> changedProperties(GstElement* element, GstElement* fresh, std::vector<std::string>& warnings);
+std::map<std::string, std::string> changedProperties(GstPad* pad, GstPad* fresh);
 
 // A property spec as plain values: kind, type name, range, default, enum and flag values, flags.
 model::PropertyInfo describe(GParamSpec* spec);

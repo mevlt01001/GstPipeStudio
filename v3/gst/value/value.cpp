@@ -90,16 +90,15 @@ std::optional<std::string> setProperty(GObject* object, const std::string& prope
 
 namespace {
 
-// A value as text a reader of that type takes back; strings and caps without GStreamer's quoting.
+// A value as text a reader of that type takes back, "" when there is none (an object, a null); strings and caps without
+// GStreamer's quoting.
 std::string valueText(const GValue* v) {
     if (G_VALUE_HOLDS_STRING(v)) {
         const char* text = g_value_get_string(v);
         return text ? text : "";
     }
-    if (GST_VALUE_HOLDS_CAPS(v)) {
-        const GstCaps* caps = gst_value_get_caps(v);
-        return caps ? take(gst_caps_to_string(caps)) : "";
-    }
+    if (G_VALUE_HOLDS_OBJECT(v) || (G_VALUE_HOLDS_BOXED(v) && !g_value_get_boxed(v))) return "";
+    if (GST_VALUE_HOLDS_CAPS(v)) return take(gst_caps_to_string(gst_value_get_caps(v)));
     return take(gst_value_serialize(v));
 }
 
@@ -155,27 +154,52 @@ PadOrigin padOrigin(GstPad* pad) {
     return origin;
 }
 
-std::map<std::string, std::string> changedProperties(GstElement* element, std::vector<std::string>& warnings) {
+namespace {
+
+struct Read {  // a property's value
+    Read(GObject* object, GParamSpec* spec) {
+        g_value_init(&value, spec->value_type);
+        g_object_get_property(object, spec->name, &value);
+        text = valueText(&value);
+    }
+    ~Read() { g_value_unset(&value); }
+    Read(const Read&) = delete;
+    Read& operator=(const Read&) = delete;
+    GValue value = G_VALUE_INIT;
+    std::string text;
+};
+
+// declared: a value that differs from its declared default counts as changed too. noText: the changed ones without text.
+std::map<std::string, std::string> changed(GObject* object, GObject* fresh, bool declared, std::vector<std::string>& noText) {
     std::map<std::string, std::string> out;
     guint count = 0;
-    GParamSpec** specs = g_object_class_list_properties(G_OBJECT_GET_CLASS(element), &count);
+    GParamSpec** specs = g_object_class_list_properties(G_OBJECT_GET_CLASS(object), &count);
     for (guint i = 0; i < count; ++i) {
         GParamSpec* spec = specs[i];
         if ((spec->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE || (spec->flags & G_PARAM_CONSTRUCT_ONLY) || spec->owner_type == GST_TYPE_OBJECT)
             continue;
-        GValue value = G_VALUE_INIT;
-        g_value_init(&value, spec->value_type);
-        g_object_get_property(G_OBJECT(element), spec->name, &value);
-        if (!g_param_value_defaults(spec, &value)) {
-            const std::string text = valueText(&value);
-            if (text.empty() && !G_VALUE_HOLDS_STRING(&value))
-                warnings.push_back(std::string(GST_OBJECT_NAME(element)) + "." + spec->name + " could not be serialized");
-            else out[spec->name] = text;
-        }
-        g_value_unset(&value);
+        const Read now(object, spec);
+        const bool differs = (declared && !g_param_value_defaults(spec, &now.value)) || (fresh && now.text != Read(fresh, spec).text);
+        if (!differs) continue;
+        if (now.text.empty() && !G_VALUE_HOLDS_STRING(&now.value)) noText.push_back(spec->name);
+        else out[spec->name] = now.text;
     }
     g_free(specs);
     return out;
+}
+
+}  // namespace
+
+std::map<std::string, std::string> changedProperties(GstElement* element, GstElement* fresh, std::vector<std::string>& warnings) {
+    std::vector<std::string> noText;
+    auto out = changed(G_OBJECT(element), reinterpret_cast<GObject*>(fresh), true, noText);
+    for (const std::string& name : noText) warnings.push_back(std::string(GST_OBJECT_NAME(element)) + "." + name + " could not be serialized");
+    return out;
+}
+
+std::map<std::string, std::string> changedProperties(GstPad* pad, GstPad* fresh) {
+    std::vector<std::string> noText;  // a pad's template and the like: nobody's writing
+    return changed(G_OBJECT(pad), reinterpret_cast<GObject*>(fresh), !fresh, noText);
 }
 
 std::vector<model::CapsStructure> structures(const GstCaps* caps) {

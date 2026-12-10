@@ -32,6 +32,12 @@ const model::Plan::Element& only(const model::Plan& plan, const std::string& fac
     return found ? *found : none;
 }
 
+std::string prop(const model::Plan& plan, const std::string& factory, const std::string& name) {
+    const auto& props = only(plan, factory).props;
+    const auto found = props.find(name);
+    return found == props.end() ? "(not written)" : found->second;
+}
+
 std::string linkText(const model::Plan::Link& l) { return model::displayName(l.src) + " -> " + model::displayName(l.sink); }
 
 }  // namespace
@@ -69,6 +75,25 @@ int main(int argc, char** argv) {
     p = parsed("audiotestsrc ! alawenc ! flvmux ! fakesink");
     CHECK(p.requestSink.empty());  // "audio" is no template: its link names it
     CHECK_EQ(linkText(p.plan.links[1]), std::string("alawenc_1.src -> flvmux_2.audio"));
+    for (const auto& l : p.plan.links) CHECK(l.sinkPadProps.empty());  // nobody wrote on a pad
+
+    std::puts("-- what was written is kept: against a misleading default, and on the mixer's pads");
+    p = parsed("videotestsrc ! fakesink sync=true");
+    CHECK_EQ(prop(p.plan, "fakesink", "sync"), std::string("true"));
+    p = parsed("videotestsrc ! fakesink sync=false");  // its declared default is true: a reader of the document must not guess
+    CHECK_EQ(prop(p.plan, "fakesink", "sync"), std::string("false"));
+    p = parsed("compositor name=mix sink_1::xpos=100 sink_1::alpha=0.5 ! fakesink videotestsrc ! mix.sink_0 videotestsrc ! mix.sink_1");
+    CHECK(p.plan.links.size() == 3 && p.warnings.empty());
+    if (p.plan.links.size() == 3) {
+        CHECK(p.plan.links[0].sinkPadProps.empty() && p.plan.links[2].sinkPadProps.empty());  // the pads' own zorder is not noise
+        CHECK((p.plan.links[1].sinkPadProps == std::map<std::string, std::string>{{"alpha", "0.5"}, {"xpos", "100"}}));
+    }
+    // sink_1 was made first, below sink_0; the plan makes them the other way round and so must say it
+    p = parsed("compositor name=mix ! fakesink videotestsrc name=b ! mix.sink_1 videotestsrc name=a ! mix.sink_0");
+    if (p.plan.links.size() == 3) {
+        const auto below = p.plan.links[1].sinkPadProps, above = p.plan.links[0].sinkPadProps;
+        CHECK(above.count("zorder") && above.at("zorder") == "2" && below.count("zorder") && below.at("zorder") == "1");
+    }
 
     std::puts("-- a probe brings decodebin's link; without one it is not there");
     const std::string decode = "videotestsrc num-buffers=30 ! jpegenc ! decodebin ! fakesink";

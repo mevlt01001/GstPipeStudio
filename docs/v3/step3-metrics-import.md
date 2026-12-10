@@ -550,13 +550,9 @@ Yazma hatasında yanıt `status:"error"` olur, ileti `writeFileAtomic`'inkidir v
    metni ayrıştırmıyor, yalnız gösteriyor.
 4. **QoS testi:** `meter_test` (4) gerçek bir zamanlamaya dayanıyor. Bu yüzden eşiği gevşek: 2 s içinde en az bir QoS
    sayısı görülmesi yeterli.
-5. **İçe almanın sessiz kayıpları (v2 ile aynı; ölçüldü):**
-   - `fakesink sync=true` kaybolur. GStreamer'ın bildirdiği varsayılan `true`'dur, elemanın gerçek başlangıç değeri
-     ise `false`; değer "varsayılan" sayılıp yazılmaz ve pipeline senkronsuz çalışır. Aynı nedenle, kimsenin yazmadığı
-     değerler belgeye girer (`audiotestsrc blocksize`, `mp4mux faststart-file=/tmp/qtmux-…`). Çözüm: değeri
-     bildirilen varsayılanla değil, aynı fabrikadan yeni yaratılmış bir elemanınkiyle karşılaştırmak.
-   - Sink pad değerleri kaybolur (`compositor sink_0::xpos=100`). Belge ve plan bunları taşıyabilir (`sinkPadProps`);
-     yalnız okunmuyorlar.
+5. **İçe almada kalanlar:** src pad'lerine ve bağsız sink pad'lerine yazılan değerler alınmaz; plan ve belge bunları
+   taşımıyor. Elemanın kendi ürettiği değerler de belgeye girer (`audiotestsrc blocksize`,
+   `mp4mux faststart-file=/tmp/qtmux-…`): kimin yazdığı GStreamer'dan öğrenilemez, fazladan yazmak kaybetmekten iyidir.
 
 ## 9. Carbon incelemesinin işlenişi
 
@@ -613,4 +609,23 @@ Yazma hatasında yanıt `status:"error"` olur, ileti `writeFileAtomic`'inkidir v
 
 **Doğrulama:** 34/34 test; `check_uses` 33 modül, 0 sorun; içe alma testleri 8 kez art arda geçti; `parse_test`, `local_test` ve
 `files_test` AddressSanitizer altında temiz. Kurulu v2 `gps-import` ile 21 açıklama karşılaştırıldı (çıkış kodu, yanıt satırı,
-yazılan dosya): 19'u bayt bayt aynı. İki fark: `mp4mux`'un rastgele geçici dosya yolu (§8/5) ve döngü iletisi (§8/3).
+yazılan dosya): 19'u bayt bayt aynı. İki fark: `mp4mux`'un rastgele geçici dosya yolu (§8/5) ve döngü iletisi (§8/3). (§12'den sonra 18'i.)
+
+## 12. İçe almanın sessiz kayıpları (3b'den sonra düzeltildi)
+
+v2'de üç değer kullanıcıya hiçbir şey söylenmeden kayboluyordu; v3 artık üçünü de belgeye yazar:
+
+| Açıklama | v2'de | Neden | v3'te |
+|---|---|---|---|
+| `fakesink sync=true` | Kaybolur, pipeline senkronsuz çalışır | Bildirilen varsayılan `true`, elemanın gerçek başlangıcı `false` | `prop.sync=true` |
+| `compositor sink_0::xpos=100` | Kaybolur, mikser yerleşimi bozulur | Pad değerleri okunmuyordu | `padprop.xpos=100` |
+| `… ! mix.sink_1 … ! mix.sink_0` | Katman sırası ters döner | `zorder`, pad'lerin istenme sırasından gelir | `padprop.zorder` |
+
+- **Kural (`gst.value::changedProperties`):** bir değer, aynı yoldan yeni yaratılmış bir elemanınkinden ya da pad'inkinden
+  farklıysa yazılır. Eleman için bildirilen varsayılandan farklı olması da yeter (v2'nin kuralı); böylece
+  `fakesink sync=false` de belgede açıkça durur.
+- **Karşılaştırma örneği (`gst.parse`'taki `Fresh`):** yeni pad'ler, planın bağlarının isteyeceği sırayla istenir. Bu
+  yüzden sıradan bir mikserin `zorder`'ları belgeye girmez, yalnız yeniden kurulunca değişecek olanlar girer.
+- Nesne tipli değerlerin metni yoktur. v2 bunları geri okunamayan bir metin olarak yazıyordu; v3 uyarı verir.
+
+**Doğrulama:** 34/34 test. §11'deki 21 açıklamanın 18'i v2 ile bayt bayt aynı; yeni fark, beklenen `padprop.xpos=100`.
