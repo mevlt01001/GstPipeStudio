@@ -278,8 +278,8 @@ Her adımda: **arayüz → sözleşme testi → uygulama.**
 3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse`, `doc.launchtext`, `doc.importing` → `gps-monitor`, `gps-import`. Ayrıntı: `step3-metrics-import.md`.
 4. **Eleman atölyesi:** `sdk.element`, `os.toolchain`, `forge.*` → `gps-element new|update|list|build|install|import`. Alt adımlar 4a–4c; ayrıntı: `step4-element-workshop.md`.
 5. **Paketleyici:** `engine.verdict`, `ship.manifest`, `ship.module`, `ship.package`, `sdk.runtime` → `gps-ship`. Alt adımlar 5a–5c; ayrıntı: `step5-packager.md`.
-6. **Stüdyo çekirdeği + MCP:** `doc.*`, `model.history`, `commands`, `ai.*` (köprü hariç) → ekransız `gps-mcp`.
-7. **GUI:** `qtui`, `ui.*`, `layoutengine`, `ai.bridge` → `gstpipestudio`.
+6. **Stüdyo çekirdeği + MCP:** `doc.editrules`, `doc.session`, `os.places`, `ai.*` (köprü hariç) → ekransız `gps-mcp`. Alt adımlar 6a–6c; ayrıntı: `step6-studio-mcp.md`.
+7. **GUI:** kalan `doc.*` (`projectfile`, `savepolicy`, `validationschedule`, `library`, `environment`), `model.history`, `commands`, `qtui`, `ui.*`, `layoutengine`, `ai.bridge` → `gstpipestudio`.
 
 ---
 
