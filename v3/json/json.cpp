@@ -56,6 +56,39 @@ std::string escape(const std::string& text) {
     return out;
 }
 
+std::string indented(const std::string& json) {
+    std::string out;
+    size_t depth = 0;
+    bool text = false;  // inside a string
+    auto line = [&] { out += '\n' + std::string(4 * depth, ' '); };
+    for (size_t i = 0; i < json.size(); ++i) {
+        const char c = json[i];
+        if (text) {
+            out += c;
+            if (c == '\\' && i + 1 < json.size()) out += json[++i];
+            text = c != '"';
+        } else if (c == '"') {
+            out += c;
+            text = true;
+        } else if (c == '{' || c == '[') {
+            out += c;
+            if (i + 1 < json.size() && (json[i + 1] == '}' || json[i + 1] == ']')) out += json[++i];
+            else ++depth, line();
+        } else if (c == '}' || c == ']') {
+            --depth, line();
+            out += c;
+        } else if (c == ',') {
+            out += c;
+            line();
+        } else if (c == ':') {
+            out += ": ";
+        } else {
+            out += c;
+        }
+    }
+    return out + '\n';
+}
+
 void Writer::beforeValue() {
     if (afterKey_) {
         afterKey_ = false;

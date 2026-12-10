@@ -1,6 +1,6 @@
 # v3 Adım 4 — Eleman atölyesi
 
-> Durum: 4a KODLANDI (2026-12-10, notlar §11); 4b ve 4c kodlanmadı. Carbon: READY-WITH-FIXES; 11 bulgunun hepsi işlendi (§10).
+> Durum: 4a ve 4b KODLANDI (2026-12-10, notlar §11); 4c kodlanmadı. Carbon: READY-WITH-FIXES; 11 bulgunun hepsi işlendi (§10).
 > Rehber: `module-guide.md` §1, §5, §6 ve §9'daki 4. adım satırı. Önceki adımlar: `step1-engine-core.md`,
 > `step2-isolation-validation.md` (§10 #13: `refresh()` tasarımı), `step3-metrics-import.md`.
 > Kanıt: `evidence/carbon-step4-review.md`.
@@ -80,13 +80,15 @@ Kullanıcının v2'de yazdığı eklentiler v3'te açılır. Alanların adları,
 - **`extraPkgConfig`, `extraFindPackages`:** `[a-zA-Z0-9_][a-zA-Z0-9_.+-]*`. Bu kural önemlidir: adlar olduğu gibi
   `CMakeLists.txt`'ye yazılır, serbest metin oraya komut sokabilirdi.
 
-**v3'ün iki sıkılaştırması.** Nedeni: v2'nin kendi `custom-element-sdk/SKILL.md` örneği v2'de açılmıyor. `schema`
+**v3'ün üç sıkılaştırması.** Nedeni: v2'nin kendi `custom-element-sdk/SKILL.md` örneği v2'de açılmıyor. `schema`
 alanı yok (v2 reddediyor); özellikte de `default` yerine `defaultValue` yazıyor (v2 sessizce yok sayıyor, kullanıcının
 değeri 0 oluyor).
 1. Bilinmeyen bir anahtar (kökte, portta ya da özellikte) hatadır: `unknown key in the element definition: defaultValue`.
    `binaryOnly` ve `module` tanımın değil deponun anahtarlarıdır (§1.2). Onları `forge.store` ayırır; `new`'e verilen bir
    tanımda görülürse hatadır.
-2. `schema` hiç yoksa 1 sayılır. Varsa ve 1 değilse v2'deki gibi hatadır.
+2. Yanlış türde bir değer hatadır: `"default" in the element definition must be a string.` (v2 `"default": 5` yazılınca da
+   sessizce 0 alıyordu.)
+3. `schema` hiç yoksa 1 sayılır. Varsa ve 1 değilse v2'deki gibi hatadır.
 
 ### 1.2 Depo düzeni (değişmeden)
 
@@ -316,6 +318,13 @@ std::string capsText(const Port& port);
 std::string category(const Spec& spec);                             // klass, or Source | Sink | Filter by the ports
 struct Range { std::variant<std::int64_t, std::uint64_t, double> value, min, max; };
 std::optional<Range> rangeOf(const Property& property);             // a number's default and limits, empty ones filled in
+std::optional<bool> boolOf(const std::string& text);
+std::optional<double> floatOf(const std::string& text);
+bool has(const Spec& spec, Direction direction);
+template <class E> const std::vector<std::string>& names();         // an enumeration's options as plugin.json writes them; nameOf(e)
+std::string sourceFile(const std::string& id);     // "<id>.cpp"
+std::string moduleName(const std::string& id);     // "gst<id>"
+std::string moduleFile(const std::string& id);     // "libgst<id>.so"
 ```
 
 - Kuralların sırası v2'deki gibidir; iletiler de aynıdır.
@@ -331,10 +340,8 @@ std::optional<Range> rangeOf(const Property& property);             // a number'
 struct Files { std::string source, cmake; };
 Files generate(const Spec& spec);
 std::variant<Files, std::string> regenerate(const Spec& spec, const Files& now);  // only the marked regions change
-std::string sourceFile(const std::string& id);     // "<id>.cpp"
-std::string moduleFile(const std::string& id);     // "libgst<id>.so": what its CMake file makes
-constexpr const char* kSdkPackage = "GpsElementSdk";        // what its CMake file finds
-const std::vector<std::string>& pkgConfigPackages();        // what it and the SDK need
+constexpr const char* kCMakeFile = "CMakeLists.txt";
+…  // 4c: what its CMake file needs (the SDK package, the pkg-config packages)
 ```
 
 - Her eleman türünün kodu bir dosyadır (`videofilter.cpp`, `audiofilter.cpp`, `transform.cpp`, `source.cpp`, `sink.cpp`,
@@ -355,6 +362,7 @@ struct Entry {
     Spec spec;
     std::string folder, source, module;       // source "" when binaryOnly; module: the file name in .bin
     bool binaryOnly = false;
+    // 4c:
     State state = State::NeedsBuild;
     Installed installed = Installed::No;
     std::string error;                        // of the last build
@@ -368,7 +376,8 @@ public:
     std::vector<Entry> list() const;                                  // read from the disk each time
     std::optional<Entry> find(const std::string& id) const;
     std::optional<std::string> add(const Spec& spec, const FileTexts& files);                          // why not
-    std::optional<std::string> replace(const std::string& id, const Spec& spec, const FileTexts& files);
+    std::optional<std::string> text(const std::string& id, const std::string& file) const;             // of one of its files
+    std::optional<std::string> replace(const Spec& spec, const FileTexts& files);
     …  // 4c: §6.2
 };
 ```
@@ -382,10 +391,10 @@ public:
 ### 4.4 `forge.workshop`, ilk yarısı
 
 ```cpp
-struct WorkshopOptions { std::string root, sdk; };   // absolute paths; the gate finds them
+struct WorkshopOptions { std::string root, sdk; };   // 4c; absolute paths, the gate finds them
 class Workshop {
 public:
-    Workshop(engine::Catalog& catalog, WorkshopOptions options);
+    Workshop(engine::Catalog& catalog, const std::string& root);      // 4c: WorkshopOptions
     std::vector<Entry> list() const;
     std::variant<Entry, std::string> create(const Spec& spec);
     std::variant<Entry, std::string> update(const std::string& id, const Spec& spec);
@@ -627,6 +636,23 @@ kimlik `create`'teki gibi boş olmalı. `build/` ve gizli dosyalar kopyalanmaz. 
   açıyor.
 - Bozuk (sembolü eksik) test eklentisi eksik işlevi yalnız eleman oluşturulurken çağırır; böylece hatanın **yükleme** anında
   yakalandığı ölçülür.
+
+### 4b (2026-12-10)
+
+- 39/39 test geçti (yeni: `spec_test`, `codegen_test`, `store_test`, `cli_element`). Kod 16 yerde bilerek bozuldu; 16'sı da
+  yakalandı.
+- **v2 ile eşdeğerlik (bir kerelik ölçüm):** 26 geçerli tanım (altı tür, kuyruklar, iki koordinasyon, mailbox, Request ve
+  Sometimes portlar, sekiz özellik türünün sınırları, bağımlılıklar) ve bozularak yazılmış 36 tanım (biri geçerli çıktı) v2 `PluginScaffolder` (Docker, Qt
+  6.8.3) ile v3'e verildi. 35'inde hata iletisi aynı, kalanlarda `.cpp` ve `CMakeLists.txt` bayt bayt aynı. Tek fark: `-0`
+  yazılan bir `float` varsayılanı v2'de `0`, v3'te `-0` üretiyor; değer aynı.
+- Makinedeki iki gerçek v2 eklentisi (`gpscudafaceswap`, `gpsflowfaceswap`) v3'te açılıyor.
+- `<id>.cpp` ve `libgst<id>.so` adları `forge.codegen`'de değil `forge.spec`'te: depo da onları bilmek zorunda ve üreteci
+  tanımıyor.
+- `plugin.json` girintili yazılır (`json::indented`); kullanıcı onu elle de düzenliyor.
+- `os.files` büyüdü: `foldersIn`, `exists`, `absolutePath`, `TempFolder`'ın yeri ve `keepAs`'i.
+- `list` yanıtının `state`, `installed`, `error` alanları ve öteki yanıtların `module`, `factories`, `diagnostics` alanları 4c'de
+  gelir: bugün doğru söylenemezlerdi.
+- Okunamayan ya da geçersiz bir tanım dosyası çıkış 1'dir (iş yapılamadı); 2 yalnız yanlış komut satırıdır.
 
 ## 12. Bilinen sınırlar
 

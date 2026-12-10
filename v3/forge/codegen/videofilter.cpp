@@ -1,0 +1,19 @@
+// videofilter.cpp – an element that changes video frames in place; see archetype.h.
+#include "forge/codegen/archetype.h"
+
+namespace gps::forge::codegen {
+
+const ArchetypeCode videoFilter{
+    "VideoFilterElement",
+    [](const Spec&) -> std::string { return "    void configure() {}\n"; },
+    R"cpp(
+    GstFlowReturn filterInPlace(VideoFrame& frame) override {
+        (void)frame;  // Add per-frame processing here.
+        return GST_FLOW_OK;
+    }
+
+    bool onVideoConfigured(const VideoInfo&, const VideoInfo&) override { return isInPlace(); }
+)cpp",
+};
+
+}  // namespace gps::forge::codegen

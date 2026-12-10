@@ -33,6 +33,8 @@ private:
 
 // The text as the inside of a JSON string literal; invalid UTF-8 becomes U+FFFD.
 std::string escape(const std::string& text);
+// The same JSON for people to read and edit: a member or an item per line, four spaces deeper each level.
+std::string indented(const std::string& json);
 
 // One parsed JSON value. A number keeps its text as written as well.
 struct Value {

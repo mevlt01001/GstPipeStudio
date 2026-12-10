@@ -95,6 +95,18 @@ std::string folderOf(const std::string& path) {
     return slash == std::string::npos ? "." : slash == 0 ? "/" : path.substr(0, slash);
 }
 
+std::string absolutePath(const std::string& path) {
+    std::error_code ec;
+    std::string out = std::filesystem::absolute(path, ec).lexically_normal().string();
+    while (out.size() > 1 && out.back() == '/') out.pop_back();
+    return out;
+}
+
+bool exists(const std::string& path) {
+    struct stat st {};
+    return lstat(path.c_str(), &st) == 0;
+}
+
 std::vector<std::string> pathList(const std::string& text) {
     std::vector<std::string> out;
     for (size_t start = 0;;) {
@@ -122,10 +134,32 @@ std::vector<std::string> filesIn(const std::string& folder, const std::string& s
     return out;
 }
 
-TempFolder::TempFolder(const std::string& prefix) {
+std::vector<std::string> foldersIn(const std::string& folder) {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator entry(folder, ec), end; !ec && entry != end; entry.increment(ec)) {
+        const std::string name = entry->path().filename().string();
+        struct stat st {};
+        if (name[0] != '.' && lstat(entry->path().c_str(), &st) == 0 && S_ISDIR(st.st_mode)) out.push_back(folder + "/" + name);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+TempFolder::TempFolder(const std::string& prefix, const std::string& parent) {
     const char* tmp = std::getenv("TMPDIR");
-    std::string pattern = std::string(tmp && *tmp ? tmp : "/tmp") + "/" + prefix + "-XXXXXX";
+    std::error_code ec;
+    if (!parent.empty()) std::filesystem::create_directories(parent, ec);
+    std::string pattern = (!parent.empty() ? parent : std::string(tmp && *tmp ? tmp : "/tmp")) + "/" + prefix + "-XXXXXX";
     if (mkdtemp(pattern.data())) path_ = pattern;
+}
+
+std::optional<std::string> TempFolder::keepAs(const std::string& path) {
+    if (path_.empty()) return "cannot make " + path;
+    const int why = exists(path) ? EEXIST : std::rename(path_.c_str(), path.c_str()) != 0 ? errno : 0;
+    if (why != 0) return "cannot make " + path + ": " + std::strerror(why);
+    path_.clear();
+    return std::nullopt;
 }
 
 TempFolder::~TempFolder() {

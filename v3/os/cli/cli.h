@@ -1,5 +1,5 @@
 // cli.h – a command-line tool's process plumbing: its one JSON line on the real stdout, and its stop signals.
-// Secret (C47): file descriptors and signals. A plugin that prints to stdout cannot break the JSON line; SIGINT and
+// Secret (C47): file descriptors, signals and where the program is. A plugin that prints to stdout cannot break the JSON line; SIGINT and
 // SIGTERM become a stop request, and the process ends on its own a set time later even if GStreamer hangs.
 #pragma once
 
@@ -22,5 +22,7 @@ void catchStopSignals(long forceEndMs);
 bool stopRequested();
 // True when stdin's other end was closed: the process that feeds this one went away.
 bool inputEnded();
+// The folder this program is in, however it was started.
+std::string programFolder();
 
 }  // namespace gps::os

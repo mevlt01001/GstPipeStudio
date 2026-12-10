@@ -56,6 +56,22 @@ struct ImportReply {
 };
 std::string toJson(const ImportReply& reply);  // {"status","message","nativeName","elements","links","warnings"}
 
+// ---- gps-element
+struct ElementReply {
+    std::string status, message;     // "ok" and "", or "error" and why; the rest is then empty
+    std::string id, folder, source;  // new, update: the element, its folder, the file to write in
+};
+struct ElementList {
+    struct Row {
+        std::string id, longName;
+        bool binaryOnly = false;
+        std::string folder, source;
+    };
+    std::vector<Row> plugins;
+};
+std::string toJson(const ElementReply& reply);  // {"status","message","id","folder","source"}
+std::string toJson(const ElementList& list);    // {"plugins":[{"id",..}]}
+
 // ---- the engine worker's protocol. One request per line in; any number of log and sample lines, then one
 // result or one error line out. A worker answers one request at a time; stopping and cancelling are SIGTERM (engine.supervisor).
 struct Request {

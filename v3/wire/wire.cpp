@@ -127,6 +127,13 @@ template <class V> void fields(V& v, ImportReply& r) {
     v("status", r.status); v("message", r.message); v("nativeName", r.nativeName);
     v("elements", r.elements); v("links", r.links); v("warnings", r.warnings);
 }
+template <class V> void fields(V& v, ElementReply& r) {
+    v("status", r.status); v("message", r.message); v("id", r.id); v("folder", r.folder); v("source", r.source);
+}
+template <class V> void fields(V& v, ElementList::Row& r) {
+    v("id", r.id); v("longName", r.longName); v("binaryOnly", r.binaryOnly); v("folder", r.folder); v("source", r.source);
+}
+template <class V> void fields(V& v, ElementList& l) { v("plugins", l.plugins); }
 template <class V> void fields(V& v, Request& r) {
     v("op", r.op); v("text", r.text); v("plan", r.plan); v("timeoutMs", r.timeoutMs); v("values", r.values);
     v("measure", r.measure);
@@ -284,6 +291,8 @@ std::string toJson(const FactoryList& list) { return written(list); }
 std::string toJson(const model::FactoryInfo& info) { return written(info); }
 std::string toJson(const CompatibleFactories& c) { return written(c); }
 std::string toJson(const ImportReply& reply) { return written(reply); }
+std::string toJson(const ElementReply& reply) { return written(reply); }
+std::string toJson(const ElementList& list) { return written(list); }
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
     CapsAnswer a;
     if (const auto* ok = std::get_if<model::ParsedCaps>(&caps)) {

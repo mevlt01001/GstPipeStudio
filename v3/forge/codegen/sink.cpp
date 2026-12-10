@@ -1,0 +1,18 @@
+// sink.cpp – an element that consumes buffers; see archetype.h.
+#include "forge/codegen/archetype.h"
+#include "forge/codegen/literal.h"
+
+namespace gps::forge::codegen {
+
+const ArchetypeCode sink{
+    "SinkElement",
+    [](const Spec& spec) -> std::string { return "    void configure() { clockSync().setEnabled(" + std::string(boolean(spec.clockSync)) + "); }\n"; },
+    R"cpp(
+    GstFlowReturn consume(Buffer& buffer) override {
+        (void)buffer;  // Handle an incoming buffer here.
+        return GST_FLOW_OK;
+    }
+)cpp",
+};
+
+}  // namespace gps::forge::codegen

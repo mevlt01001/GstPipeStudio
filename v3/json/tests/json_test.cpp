@@ -16,5 +16,9 @@ int main() {
     CHECK(u && u->text == "ç\xF0\x9F\x98\x80");
     CHECK(!gps::json::parse("{\"a\":1,}") && !gps::json::parse("[1] 2") && !gps::json::parse(""));
     CHECK(!gps::json::parse(std::string(100, '[') + std::string(100, ']')));
+    const std::string compact = "{\"a\":\"x:{,\\\"}\",\"b\":[1,{\"c\":[]}],\"d\":{}}";
+    const std::string shown = gps::json::indented(compact);
+    CHECK_EQ(shown, std::string("{\n    \"a\": \"x:{,\\\"}\",\n    \"b\": [\n        1,\n        {\n            \"c\": []\n        }\n    ],\n    \"d\": {}\n}\n"));
+    CHECK(gps::json::parse(shown));
     return gps::testing::finish("json_test");
 }

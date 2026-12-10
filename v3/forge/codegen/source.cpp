@@ -1,0 +1,59 @@
+// source.cpp – an element that makes buffers; see archetype.h.
+#include "forge/codegen/archetype.h"
+#include "forge/codegen/literal.h"
+
+namespace gps::forge::codegen {
+namespace {
+
+// The caps a new source starts with, as far as its port allows them.
+const char* example(const Spec& spec) {
+    switch (spec.ports.front().caps) {
+        case Caps::VideoRaw: return "video/x-raw,width=64,height=64,framerate=30/1,format=(string){RGBA,GRAY8,BGRx,RGB,I420,NV12}";
+        case Caps::AudioRaw: return "audio/x-raw,rate=48000,channels=1,layout=interleaved,format=(string){F32LE,S16LE,S32LE,U8}";
+        default: return "application/octet-stream";
+    }
+}
+
+std::string options(const Spec& spec) {
+    std::string text = "    void configure() { setLiveSource(" + std::string(boolean(spec.live)) + "); }\n"
+        "    bool start() override {\n        index_ = 0;\n        auto* src = srcPort(\"src\");\n"
+        "        auto example = src->templateCaps().intersect(readCaps(" + quoted(example(spec)) + "));\n"
+        "        if (example.isEmpty()) example = src->templateCaps();\n"
+        "        example = example.fixate();\n"
+        "        if (!example.isFixed()) return false;\n"
+        "        src->setCaps(example);\n"
+        "        bytes_ = 16;\n"
+        "        if (auto info = VideoInfo::fromCaps(example)) bytes_ = info->size();\n"
+        "        if (auto info = AudioInfo::fromCaps(example)) bytes_ = 480 * info->bpf();\n"
+        "        return SourceElement::start();\n    }\n";
+    if (spec.uriProtocol.empty()) return text;
+    return text +
+        "    std::string currentUri() const override { return uri_; }\n"
+        "    bool setUri(const std::string& value, std::string& error) override {\n"
+        "        if (value.rfind(" + quoted(spec.uriProtocol + "://") + ", 0) != 0) {\n"
+        "            error = \"Invalid URI scheme\";\n            return false;\n        }\n"
+        "        uri_ = value;\n        return true;\n    }\n"
+        "    std::string uri_;\n";
+}
+
+}  // namespace
+
+const ArchetypeCode source{"SourceElement", options, R"cpp(
+    GstFlowReturn produce(SrcPort& src) override {
+        if (index_ == 3) return GST_FLOW_EOS;
+        Buffer buffer = Buffer::allocate(bytes_);
+        {
+            auto map = buffer.write();
+            if (!map.valid()) return GST_FLOW_ERROR;
+            std::memset(map.data(), 0, map.size());
+        }
+        buffer.setPts(index_++ * 33 * GST_MSECOND);
+        buffer.setDuration(33 * GST_MSECOND);
+        return src.push(std::move(buffer));
+    }
+
+    uint64_t index_ = 0;
+    size_t bytes_ = 16;
+)cpp"};
+
+}  // namespace gps::forge::codegen

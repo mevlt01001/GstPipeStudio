@@ -51,6 +51,13 @@ void catchStopSignals(long forceEndMs) {
 
 bool stopRequested() { return g_stop != 0; }
 
+std::string programFolder() {
+    char path[4096];
+    const ssize_t n = readlink("/proc/self/exe", path, sizeof path);  // argv[0] may be a name in PATH or a link
+    const std::string program(path, n > 0 ? static_cast<size_t>(n) : 0);
+    return program.substr(0, program.find_last_of('/'));
+}
+
 bool inputEnded() {
     pollfd in{0, POLLIN | POLLRDHUP, 0};
     return poll(&in, 1, 0) == 1 && (in.revents & (POLLHUP | POLLRDHUP | POLLERR)) != 0;

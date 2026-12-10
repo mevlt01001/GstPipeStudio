@@ -53,7 +53,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C9 | Atomik yazma, çöp kutusu, geçici dosya | `os.files` | `pipeline/files` + dağınık `QSaveFile` / `moveToTrash` |
 | C10 | Kullanıcı tercihlerinin saklanma biçimi | `os.settings` | `Settings`, `processenv` |
 | C11 | Derleme sistemi ve derleyici (CMake, Ninja, hata satırı biçimi) | `os.toolchain` | `plugintoolchain`, `modulebuild`, `pipelinecompiler` |
-| C12 | DeepStream kurulum yeri, kütüphaneleri, NVMM yüzey yardımcıları, sürücü kontrolü; ayrıca görüntü rozeti kuralı (`nv`/`deepstream` öneki) | `nvidia.*` (rozet: `nvidia.badge`, 2. adım; SDK: 4. adım) | SDK CMake, `deepstream.h`, `environmentservice`, `startupcheck` |
+| C12 | DeepStream kurulum yeri, kütüphaneleri, NVMM yüzey yardımcıları, sürücü kontrolü; ayrıca görüntü rozeti kuralı (`nv`/`deepstream` öneki) | `nvidia.*` (rozet: `nvidia.badge`, 2. adım; sürücü kontrolü: 6. adım); SDK kısmı `sdk.element`'te | SDK CMake, `deepstream.h`, `environmentservice`, `startupcheck` |
 | C13 | Yerleşim motoru (elkjs/QuickJS) | `layoutengine` | `layout/elk` |
 | C14 | MCP taşıması (stdio JSON-RPC) | `ai.transport` | `mcpservercore` |
 | C15 | Yapay zekâ istemcilerinin kayıt dosyaları (Claude, Codex, Antigravity…) | `ai.clients` | `mcpclientinstaller` |
@@ -74,7 +74,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C26 | Doğrulamanın ne zaman isteneceği (bekleme, eskiyi iptal) | `doc.validationschedule` | `validationsession`, `executioncoordinator` |
 | C27 | Şablon kütüphanesi ve fabrika kataloğu önbelleği (nerede, nasıl tazelenir) | `doc.library` | `templatelibrary`, `factorycatalog` |
 | C28 | Özel eleman tanım formatı ve kuralları | `forge.spec` | `pluginspec`, sihirbaz, `agent_plugin` metni |
-| C29 | Eleman türleri kümesi (filtre, kaynak, çıkış…) | `forge.archetypes` | `archetypes.h`, `pluginspec`, iskelet, sihirbaz |
+| C29 | Eleman türleri kümesi (filtre, kaynak, çıkış…) ve portlarından istedikleri | `forge.spec` (türlerin kodu: C30) | `archetypes.h`, `pluginspec`, iskelet, sihirbaz |
 | C30 | Üretilen kodun şekli (işaretli bölgeler) | `forge.codegen` | `pluginscaffolder` |
 | C31 | Eklenti deposu: klasör düzeni, derleme parmak izi, ikili `.so` içe alma, kayıt tazeleme (mtime) | `forge.store` | `pluginlibrary`, `plugintoolchain` |
 | C32 | Paket hedefleri ve paketin içi (sınır portları, pad şablonları, `appsrc`/`fakesink` uçları, gömülü eklentiler, entegrasyon belgesi) | `ship.package` | `export/*` |
@@ -128,7 +128,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 ### 2. Davranışı saklayanlar
 - **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.local` (aynı süreçte uygulama)
 - **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
-- **Atölye:** `forge.spec` (C28), `forge.archetypes` (C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
+- **Atölye:** `forge.spec` (C28, C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32)
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (her MCP aracı bir komutun adaptörü), `ui.*` (C37)
 
@@ -184,8 +184,8 @@ class Engine : public Catalog, public Runner {};
 değildir:** `engine.local` aynı sonuçları verir ama takılan bir elemanı öldüremez; bu yüzden onu yalnız kendisi
 zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `engine.supervisor` kullanır.
 
-`forge.workshop` tek uygulamalı bir **somut** sınıftır (sanal metot yok): `create(spec)`, `updateSpec(id, spec)`,
-`build(id, BuildObserver&)`, `install(id)`; dosya ve derleme çıktıları opak eklenti kimliğinin arkasında kalır.
+`forge.workshop` tek uygulamalı bir **somut** sınıftır (sanal metot yok): `list()`, `create(spec)`, `update(id, spec)`
+(4b); `build(id, …)`, `install(id)`, içe alma (4c); dosya ve derleme çıktıları opak eklenti kimliğinin arkasında kalır.
 
 ---
 
@@ -197,10 +197,10 @@ Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modülleri
 ```text
 L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
-L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.archetypes · layoutengine · sdk.element
-L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
-L4  engine.local · engine.supervisor · doc.planning · doc.library · forge.store
-L5  doc.savepolicy · doc.validationschedule · doc.environment · forge.workshop · ship.package
+L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
+L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.workshop
+L4  engine.local · engine.supervisor · doc.planning · doc.library
+L5  doc.savepolicy · doc.validationschedule · doc.environment · ship.package
 L6  doc.session
 L7  commands
 L8  ai.tools · ai.bridge · ui.*
@@ -263,7 +263,7 @@ Her adımda: **arayüz → sözleşme testi → uygulama.**
 1. **Motor çekirdeği:** `json`, `model.padkey`, `model.caps`, `model.plan`, `model.graph`, `gst.base`, `gst.value`, `gst.pipeline`, `engine.policy`, `engine.api` (yalnız `run`), `engine.local`, `wire` (yalnız `RunResult`), `doc.conffile`, `doc.planning` (şablonsuz) → `gps-run pipeline.conf x=y`, v2 sözleşmesiyle. *İlk aslan.* Ayrıntı: `step1-engine-core.md`.
 2. **Yalıtım, doğrulama, kayıt, şablonlar:** `model.catalog`, `nvidia.badge`, `os.files`, `gst.registry`, `wire` (tamamı), `engine.supervisor`, `gps-engine-worker`, `doc.templates` → `gps-update`, `gps-inspect`, `gstgpsconf`; CLI'lar şablonlu `.conf`'ları da çalıştırır. Alt adımlar 2a–2e; ayrıntı: `step2-isolation-validation.md`. (`os.places` 6. adıma kalır.)
 3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse`, `doc.launchtext`, `doc.importing` → `gps-monitor`, `gps-import`. Ayrıntı: `step3-metrics-import.md`.
-4. **Eleman atölyesi:** `sdk.element`, `nvidia`, `os.toolchain`, `forge.*` → `gps-element new|build|install`.
+4. **Eleman atölyesi:** `sdk.element`, `os.toolchain`, `forge.*` → `gps-element new|update|list|build|install|import`. Alt adımlar 4a–4c; ayrıntı: `step4-element-workshop.md`.
 5. **Paketleyici:** `ship.package`, `sdk.runtime` → `gps-ship`.
 6. **Stüdyo çekirdeği + MCP:** `doc.*`, `model.history`, `commands`, `ai.*` (köprü hariç) → ekransız `gps-mcp`.
 7. **GUI:** `qtui`, `ui.*`, `layoutengine`, `ai.bridge` → `gstpipestudio`.

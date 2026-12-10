@@ -18,21 +18,29 @@ std::optional<std::string> writeFileAtomic(const std::string& path, const std::s
 std::string safeName(const std::string& name);
 // The folder a path is in: "a/b.conf" -> "a", "b.conf" -> ".".
 std::string folderOf(const std::string& path);
+// The path from the root, without ".", ".." and a slash at the end; nothing needs to be there.
+std::string absolutePath(const std::string& path);
+bool exists(const std::string& path);  // anything at all, a broken symbolic link too
 // A search path "a:b::c" as its folders, empty parts left out (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> pathList(const std::string& text);
 
 // The files in folder whose names end with suffix and are longer than it, as full paths, sorted; none when the folder
 // cannot be read.
 std::vector<std::string> filesIn(const std::string& folder, const std::string& suffix);
+// The folders in folder, as full paths, sorted; hidden ones and symbolic links left out.
+std::vector<std::string> foldersIn(const std::string& folder);
 
-// A new empty folder in the system's temporary folder; it goes, with everything in it, when this object goes.
+// A new empty folder, in the system's temporary folder or in parent (made if it is not there); it goes, with everything
+// in it, when this object goes.
 class TempFolder {
 public:
-    explicit TempFolder(const std::string& prefix);  // "gps-plugin" -> /tmp/gps-plugin-XXXXXX
+    explicit TempFolder(const std::string& prefix, const std::string& parent = "");  // "gps-plugin" -> /tmp/gps-plugin-XXXXXX
     ~TempFolder();
     TempFolder(const TempFolder&) = delete;
     TempFolder& operator=(const TempFolder&) = delete;
     const std::string& path() const { return path_; }  // "" when it could not be made
+    // Renames it to path, where nothing may be, and it stays. nullopt when it did, otherwise why not.
+    std::optional<std::string> keepAs(const std::string& path);
 
 private:
     std::string path_;

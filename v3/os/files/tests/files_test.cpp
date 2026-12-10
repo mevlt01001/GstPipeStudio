@@ -60,5 +60,27 @@ int main() {
         if (f) std::fclose(f);
     }
     CHECK(!gps::os::readFile(made + "/inner.txt") && access(made.c_str(), F_OK) != 0);  // gone, with what was in it
+    {   // a folder made beside its place, then put there
+        gps::os::TempFolder t("gps-v3-files");
+        const std::string root = t.path() + "/not/yet", place = root + "/b";
+        std::string left;
+        {
+            gps::os::TempFolder made(".new", root), lost(".new", root);
+            CHECK(!made.path().empty() && gps::os::folderOf(made.path()) == root);
+            left = lost.path();
+            CHECK(!gps::os::writeFileAtomic(made.path() + "/f", "x"));
+            CHECK(!made.keepAs(place) && made.path().empty());
+            CHECK(lost.keepAs(place).value_or("") == "cannot make " + place + ": File exists");
+        }
+        CHECK(gps::os::readFile(place + "/f") == std::string("x") && !gps::os::exists(left));
+        CHECK(!gps::os::writeFileAtomic(root + "/a/f", "x") && !gps::os::writeFileAtomic(root + "/.hidden/f", "x"));
+        CHECK(symlink("b", (root + "/link").c_str()) == 0 && symlink("nothing", (root + "/broken").c_str()) == 0);
+        CHECK(gps::os::foldersIn(root) == std::vector<std::string>({root + "/a", root + "/b"}));
+        CHECK(gps::os::foldersIn(root + "/none").empty());
+        CHECK(gps::os::exists(root + "/broken") && !gps::os::exists(root + "/none"));
+    }
+    CHECK_EQ(gps::os::absolutePath("/a/./b/../c//"), std::string("/a/c"));
+    CHECK_EQ(gps::os::absolutePath("/"), std::string("/"));
+    CHECK(gps::os::absolutePath("x").size() > 2 && gps::os::absolutePath("x")[0] == '/');
     return gps::testing::finish("files_test");
 }

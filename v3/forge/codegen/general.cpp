@@ -1,0 +1,183 @@
+// general.cpp – an element of any ports: queues, mailboxes, pads made on request or later; see archetype.h.
+#include "forge/codegen/archetype.h"
+
+#include <algorithm>
+
+#include "forge/codegen/literal.h"
+
+namespace gps::forge::codegen {
+namespace {
+
+bool queuedInput(const Port& p) { return p.direction == Direction::Sink && p.input == Input::BoundedQueue; }
+
+// Coordinated queues: one task takes a buffer from each of them.
+std::string barrier(const Spec& spec) {
+    std::string ports;
+    for (const Port& p : spec.ports)
+        if (queuedInput(p)) ports += (ports.empty() ? "" : ", ") + ("sinkPort(" + quoted(p.name) + ")");
+    const std::string policy = spec.coordination == Coordination::PtsWindow
+        ? "PtsWindow{" + std::to_string(spec.toleranceMs) + " * GST_MSECOND}" : "AllQueuesReady{}";
+    return "    bool start() override {\n"
+           "        barrier_.setPorts({" + ports + "});\n"
+           "        barrier_.setPolicy(" + policy + ");\n" + R"cpp(        barrier_.resetUnblock();
+        driver_.setUnblockCallback([this] { barrier_.unblock(); });
+        return driver_.start(this, [this] {
+            std::vector<std::optional<Buffer>> batch;
+            const auto status = barrier_.acquire(batch);
+            if (status == BarrierStatus::Timeout) return;
+            if (status == BarrierStatus::Eos) endStream();
+            if (status != BarrierStatus::Ready || processBatch(batch) != GST_FLOW_OK) driver_.pause();
+        });
+    }
+
+    void unblock() override { driver_.unblock(); }
+
+    bool stop() override {
+        driver_.stop();
+        barrier_.setPorts({});
+        return true;
+    }
+
+    BarrierCoordinator barrier_;
+    TaskDriver driver_;
+)cpp";
+}
+
+// Queues on their own: a task for each.
+const char* const kDrivers = R"cpp(    bool start() override {
+        for (auto* input : allSinkPorts()) {
+            if (input->inputMode() != InputMode::BoundedQueue) continue;
+            auto driver = std::make_unique<TaskDriver>();
+            auto* worker = driver.get();
+            worker->setUnblockCallback([input] { input->unblock(); });
+            drivers_.push_back(std::move(driver));
+            if (!worker->start(this, [this, input, worker] {
+                auto buffer = input->pop();
+                if (!buffer) {
+                    if (input->isEos() && input->name() == primaryInput()) endStream();
+                    worker->pause();
+                    return;
+                }
+                if (process(input->name(), std::move(*buffer)) != GST_FLOW_OK) worker->pause();
+            })) {
+                stop();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void unblock() override {
+        for (const auto& driver : drivers_) driver->unblock();
+    }
+
+    bool stop() override {
+        for (const auto& driver : drivers_) driver->stop();
+        drivers_.clear();
+        return true;
+    }
+
+    std::vector<std::unique_ptr<TaskDriver>> drivers_;
+)cpp";
+
+std::string mailboxDefault(const Port& port) {
+    if (capsText(port) != "application/x-float") return "textBuffer(" + quoted(port.mailboxDefault) + ")";
+    return "Buffer::fromPod(static_cast<float>(" + number(static_cast<float>(floatOf(port.mailboxDefault).value_or(0))) + "))";
+}
+
+// open(): the pads that are not templates alone, the mailboxes' defaults, who hears the Direct inputs, which input the
+// outputs follow.
+std::string opened(const Spec& spec, const Port* primary) {
+    std::string text = "    bool open() override {\n";
+    for (const Port& port : spec.ports) {
+        const std::string name = quoted(port.name);
+        if (port.direction == Direction::Src && port.presence == Presence::Sometimes)
+            text += "        if (!srcPort(" + name + ")) addSometimesSrcPort(" + name + ", " + caps(port) + ", " + name + ");\n";
+        if (port.direction == Direction::Sink && port.presence == Presence::Always && port.input == Input::Mailbox && !port.mailboxDefault.empty())
+            text += "        sinkPort(" + name + ")->setDefault(" + mailboxDefault(port) + ");\n";
+    }
+    text += R"cpp(        for (auto* input : allSinkPorts()) {
+            if (input->inputMode() != InputMode::Direct) continue;
+            input->setDirectCallback([this, input](Buffer buffer) {
+                return process(input->name(), std::move(buffer));
+            });
+        }
+)cpp";
+    if (primary) text += "        for (auto* src : allSrcPorts()) linkInternal(*sinkPort(" + quoted(primary->name) + "), *src);\n";
+    return text + "        noMorePads();\n        return true;\n    }\n";
+}
+
+std::string options(const Spec& spec) {
+    const bool coordinated = spec.coordination != Coordination::Independent;
+    const auto found = std::find_if(spec.ports.begin(), spec.ports.end(), [&](const Port& p) {
+        return p.direction == Direction::Sink && p.presence == Presence::Always &&
+               (coordinated ? p.input == Input::BoundedQueue : p.input != Input::Mailbox);
+    });
+    const Port* primary = found == spec.ports.end() ? nullptr : &*found;
+    std::string text = "    void configure() { setSinkRole(" + std::string(boolean(!has(spec, Direction::Src))) + "); }\n" + opened(spec, primary);
+    if (coordinated) text += barrier(spec);
+    else if (std::any_of(spec.ports.begin(), spec.ports.end(), queuedInput)) text += kDrivers;
+    return text + "    static constexpr const char* primaryInput() { return " + quoted(primary ? primary->name : "") + "; }\n";
+}
+
+}  // namespace
+
+const ArchetypeCode general{"Element", options, R"cpp(
+    bool onSinkCaps(SinkPort& port, const Caps& input) override {
+        if (port.name() != primaryInput()) return true;
+        for (auto* src : allSrcPorts()) {
+            const auto output = input.intersect(src->templateCaps());
+            if (!output.isFixed()) return false;
+            src->setCaps(output);
+        }
+        return true;
+    }
+
+    bool onSinkEvent(SinkPort& port, GstEvent* event) override {
+        switch (GST_EVENT_TYPE(event)) {
+        case GST_EVENT_EOS:
+            if (port.name() == primaryInput() && port.inputMode() == InputMode::Direct) endStream();
+            gst_event_unref(event);
+            return true;
+        case GST_EVENT_SEGMENT:
+            if (port.name() == primaryInput()) {
+                GstSegment segment;
+                gst_event_copy_segment(event, &segment);
+                for (auto* src : allSrcPorts()) src->setSegment(segment);
+            }
+            gst_event_unref(event);
+            return true;
+        case GST_EVENT_CAPS:
+        case GST_EVENT_STREAM_START:
+            gst_event_unref(event);
+            return true;
+        default:
+            return Element::onSinkEvent(port, event);
+        }
+    }
+
+    GstFlowReturn process(const std::string& input, Buffer buffer) {
+        // Read a mailbox input with sinkPort("name")->latest() when you need its latest value.
+        if (input != primaryInput()) return GST_FLOW_OK;
+        if (isSinkRole()) commitPreroll();
+        GstFlowReturn result = GST_FLOW_OK;
+        for (auto* src : allSrcPorts()) {
+            if (gst_pad_is_linked(src->pad())) result = src->push(buffer);
+            if (result != GST_FLOW_OK) return result;
+        }
+        return result;
+    }
+
+    GstFlowReturn processBatch(std::vector<std::optional<Buffer>>& batch) {
+        // Coordinated inputs arrive in port declaration order. The starter forwards the first buffer.
+        if (batch.empty() || !batch.front()) return GST_FLOW_OK;
+        return process(primaryInput(), std::move(*batch.front()));
+    }
+
+    void endStream() {
+        if (isSinkRole()) postOrDeferEos();
+        for (auto* src : allSrcPorts()) src->pushEos();
+    }
+)cpp"};
+
+}  // namespace gps::forge::codegen
