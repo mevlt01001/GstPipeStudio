@@ -169,6 +169,7 @@ public:
     virtual std::variant<model::ParsedCaps, std::string> caps(const std::string& text) = 0;
     // The factories a plugin file registers, loaded where it cannot harm (engine.supervisor: a fresh process).
     virtual std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) = 0;
+    virtual void refresh() = 0;  // plugins changed on disk: the answers and the plans from now on know them
 };
 
 class Engine : public Catalog, public Runner {};

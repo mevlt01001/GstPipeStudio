@@ -99,6 +99,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C47 | Bir komut satırı aracının süreç tesisatı: tek JSON satırı gerçek stdout'a, `SIGINT`/`SIGTERM` durdurma isteği ve zorla bitiş | `os.cli` | `common.h` (`Output`, `installStopHandler`) |
 | C48 | İçe alınan pipeline'ın belgeye çevrilmesi: caps filtresinin bağa katlanması, belge başlığı | `doc.importing` | `importer` |
 | C49 | Bir elemandan geçenlerin ham sayaçlarının gösterimi | `model.meter` | `telemetry` |
+| C50 | Bir alt süreç nasıl bulunur, başlatılır, beklenir ve bitirilir | `os.process` | `helperclient`, `plugintoolchain` (`QProcess`) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -121,7 +122,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 ### 1. Platformu saklayanlar
 - `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b)
 - `engine.supervisor` (C6) · `wire` (C7)
-- `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47)
+- `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47) · `os.process` (C50)
 - `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
 
 ### 2. Davranışı saklayanlar
@@ -194,7 +195,7 @@ zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
+L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.archetypes · layoutengine · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
@@ -207,7 +208,7 @@ L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstg
 ```
 
 Önemli bağlar:
-- `engine.supervisor` → `wire`, `engine.api`, `engine.policy`, `os.files` (yollar kapıdan gelir; alt süreçte `gps-engine-worker` çalıştırır; işçi `engine.local`'i kullanır).
+- `engine.supervisor` → `wire`, `engine.api`, `engine.policy`, `os.files`, `os.process` (yollar kapıdan gelir; alt süreçte `gps-engine-worker` çalıştırır; işçi `engine.local`'i kullanır).
 - `doc.*` ve `forge.workshop` motoru yalnız **arayüzden** (`engine.api`, L2) kullanır; hangi uygulamanın verileceğine kapı karar verir.
 - `doc.conffile` şablonları açmaz (ham kayıt); `doc.templates` parmak izi için `doc.conffile`'ı kullanır; `doc.planning` ikisini kullanır. v2'deki `conf ↔ templates` döngüsü böylece yok.
 - `gst.pipeline` ham sayar (`model.meter`), `engine.metrics` (C19) onlardan rapor edilen sayıları çıkarır; ikisi birbirini kullanmaz.

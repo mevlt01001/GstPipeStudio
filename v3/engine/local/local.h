@@ -15,6 +15,7 @@ public:
     std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) override;
     std::variant<model::ParsedCaps, std::string> caps(const std::string& text) override;
     std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) override;  // in this process
+    void refresh() override;  // a plugin already loaded stays as it was: engine.supervisor sees its new file, this one cannot
     Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) override;
     RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                   std::shared_ptr<RunObserver> observer) override;

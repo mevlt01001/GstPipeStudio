@@ -3,12 +3,14 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <future>
 #include <mutex>
 
 #include "engine/policy/policy.h"
 #include "engine/supervisor/worker.h"
 #include "os/files/files.h"
+#include "os/process/process.h"
 #include "wire/wire.h"
 
 namespace gps::engine {
@@ -29,10 +31,23 @@ template <class T> std::variant<T, std::string> answerOf(const Answer& a) {
 }
 
 // One question to a worker that lives only for it.
-template <class T> std::variant<T, std::string> askFresh(const std::string& workerPath, const supervised::Env& env, const wire::Request& q, long watchdogMs) {
+template <class T> std::variant<T, std::string> askFresh(const std::string& workerPath, const os::Env& env, const wire::Request& q, long watchdogMs) {
     auto started = Worker::start(workerPath, env);
     if (auto* why = std::get_if<std::string>(&started)) return *why;
     return answerOf<T>(std::get<std::unique_ptr<Worker>>(started)->ask(q, {}, {}, watchdogMs));
+}
+
+// Every worker's environment but pluginFile's: these plugin folders before the inherited ones. GStreamer does not look at
+// GST_PLUGIN_PATH when GST_PLUGIN_PATH_1_0 is set, even to nothing.
+os::Env searching(const std::vector<std::string>& pluginDirs) {
+    if (pluginDirs.empty()) return {};
+    const char* inherited = std::getenv("GST_PLUGIN_PATH_1_0");
+    if (!inherited) inherited = std::getenv("GST_PLUGIN_PATH");
+    std::string path;
+    auto add = [&](const std::string& folder) { path += (path.empty() ? "" : ":") + folder; };
+    for (const std::string& folder : pluginDirs) add(folder);
+    for (const std::string& folder : os::pathList(inherited ? inherited : "")) add(folder);
+    return {{"GST_PLUGIN_PATH_1_0", path}};
 }
 
 wire::Request request(wire::Request::Op op, const std::string& text = "") {
@@ -54,9 +69,9 @@ Report failed(const std::string& why, Clock::time_point begin) {
 // One run in a worker of its own, on a thread of its own: the observer hears it there.
 class SupervisedRun : public RunControl {
 public:
-    SupervisedRun(const std::string& workerPath, wire::Request q, long watchdogMs, std::shared_ptr<RunObserver> observer)
-        : ended_(std::async(std::launch::async, [this, workerPath, q, watchdogMs, observer] {
-              RunResult result = play(workerPath, q, watchdogMs, *observer);
+    SupervisedRun(const std::string& workerPath, const os::Env& env, wire::Request q, long watchdogMs, std::shared_ptr<RunObserver> observer)
+        : ended_(std::async(std::launch::async, [this, workerPath, env, q, watchdogMs, observer] {
+              RunResult result = play(workerPath, env, q, watchdogMs, *observer);
               observer->finished(result);
               return result;
           })) {}
@@ -66,10 +81,10 @@ public:
     RunResult wait() override { return ended_.get(); }
 
 private:
-    RunResult play(const std::string& workerPath, const wire::Request& q, long watchdogMs, RunObserver& observer) {
+    RunResult play(const std::string& workerPath, const os::Env& env, const wire::Request& q, long watchdogMs, RunObserver& observer) {
         const Clock::time_point begin = Clock::now();
         RunResult r;
-        auto started = Worker::start(workerPath, {});
+        auto started = Worker::start(workerPath, env);
         if (auto* why = std::get_if<std::string>(&started)) {
             r.message = *why;
             return r;
@@ -92,17 +107,19 @@ private:
 
 struct SupervisorEngine::Impl {
     SupervisorOptions options;
+    os::Env env;  // every worker's but pluginFile's
     std::mutex registryMutex;
     std::unique_ptr<Worker> registry;
     std::mutex validateMutex;
     std::unique_ptr<Worker> idleValidator;
     std::shared_ptr<std::atomic<bool>> validating;  // the running validation's "superseded" flag
+    long refreshed = 0;                             // how many times: a validator from before the last one is not kept
 
     template <class T> std::variant<T, std::string> query(const wire::Request& q) {
         std::lock_guard<std::mutex> lock(registryMutex);
         if (!registry || !registry->alive()) {
             registry.reset();
-            auto started = Worker::start(options.workerPath, {});
+            auto started = Worker::start(options.workerPath, env);
             if (auto* why = std::get_if<std::string>(&started)) return *why;
             registry = std::move(std::get<std::unique_ptr<Worker>>(started));
         }
@@ -112,7 +129,10 @@ struct SupervisorEngine::Impl {
     }
 };
 
-SupervisorEngine::SupervisorEngine(SupervisorOptions options) : impl_(std::make_unique<Impl>()) { impl_->options = std::move(options); }
+SupervisorEngine::SupervisorEngine(SupervisorOptions options) : impl_(std::make_unique<Impl>()) {
+    impl_->options = std::move(options);
+    impl_->env = searching(impl_->options.pluginDirs);
+}
 SupervisorEngine::~SupervisorEngine() = default;
 
 model::VersionInfo SupervisorEngine::version() {
@@ -144,26 +164,39 @@ std::variant<std::vector<model::FactoryEntry>, std::string> SupervisorEngine::pl
     if (folder.path().empty()) return std::string("cannot make a temporary folder for the plugin's registry");
     // Its own empty registry (the user's is not touched), no plugin path (an installed copy cannot shadow the file),
     // every symbol bound at load (a missing one fails now, not when an element is made).
-    const supervised::Env env{{"GST_REGISTRY_1_0", folder.path() + "/registry.bin"}, {"LD_BIND_NOW", "1"},
+    const os::Env env{{"GST_REGISTRY_1_0", folder.path() + "/registry.bin"}, {"LD_BIND_NOW", "1"},
                               {"GST_PLUGIN_PATH_1_0", ""}, {"GST_PLUGIN_PATH", ""}};
     auto r = askFresh<wire::FactoryList>(impl_->options.workerPath, env, request(wire::Request::Op::PluginFile, path), supervised::kQueryTimeoutMs);
     if (auto* why = std::get_if<std::string>(&r)) return *why;
     return std::get<wire::FactoryList>(r).elements;
 }
 
+void SupervisorEngine::refresh() {
+    std::unique_ptr<Worker> registry, validator;  // they end after the locks: that may take a while
+    {
+        std::lock_guard<std::mutex> lock(impl_->registryMutex);
+        registry = std::move(impl_->registry);
+    }
+    std::lock_guard<std::mutex> lock(impl_->validateMutex);
+    validator = std::move(impl_->idleValidator);
+    ++impl_->refreshed;
+}
+
 Report SupervisorEngine::validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) {
     const Clock::time_point begin = Clock::now();
     auto superseded = std::make_shared<std::atomic<bool>>(false);
     std::unique_ptr<Worker> worker;
+    long refreshed = 0;
     {
         std::lock_guard<std::mutex> lock(impl_->validateMutex);
         if (impl_->validating) *impl_->validating = true;  // the one before ends now; its caller hears it was stopped
         impl_->validating = superseded;
         worker = std::move(impl_->idleValidator);
+        refreshed = impl_->refreshed;
     }
     if (worker && !worker->alive()) worker.reset();
     if (!worker) {
-        auto started = Worker::start(impl_->options.workerPath, {});
+        auto started = Worker::start(impl_->options.workerPath, impl_->env);
         if (auto* why = std::get_if<std::string>(&started)) return failed(*why, begin);
         worker = std::move(std::get<std::unique_ptr<Worker>>(started));
     }
@@ -175,7 +208,8 @@ Report SupervisorEngine::validate(const model::Plan& plan, const ValidateOptions
     if (impl_->validating == superseded) impl_->validating.reset();
     auto r = answerOf<Report>(a);
     if (auto* why = std::get_if<std::string>(&r)) return failed(*why, begin);
-    if (!a.stopped && !impl_->idleValidator) impl_->idleValidator = std::move(worker);  // clean: kept for the next one
+    const bool current = impl_->refreshed == refreshed;
+    if (!a.stopped && current && !impl_->idleValidator) impl_->idleValidator = std::move(worker);  // clean: kept for the next one
     return std::get<Report>(r);
 }
 
@@ -189,14 +223,14 @@ RunHandle SupervisorEngine::run(const model::Plan& plan, const model::ParamValue
     // A run with a timeout ends by itself; the watchdog catches a worker that does not. A run without one is watched by
     // its caller (stop).
     const long watchdogMs = options.timeoutMs > 0 ? options.timeoutMs + policy::kStopForceKillMs + supervised::kWatchdogGraceMs : 0;
-    return RunHandle(std::make_unique<SupervisedRun>(impl_->options.workerPath, q, watchdogMs, std::move(observer)));
+    return RunHandle(std::make_unique<SupervisedRun>(impl_->options.workerPath, impl_->env, q, watchdogMs, std::move(observer)));
 }
 
 std::variant<model::Imported, std::string> SupervisorEngine::import(const std::string& launchText, long probeMs) {
     if (auto why = policy::checkProbe(probeMs)) return *why;  // before the watchdog counts on it
     wire::Request q = request(wire::Request::Op::Import, launchText);
     q.timeoutMs = probeMs;
-    return askFresh<model::Imported>(impl_->options.workerPath, {}, q, probeMs + supervised::kQueryTimeoutMs);
+    return askFresh<model::Imported>(impl_->options.workerPath, impl_->env, q, probeMs + supervised::kQueryTimeoutMs);
 }
 
 }  // namespace gps::engine

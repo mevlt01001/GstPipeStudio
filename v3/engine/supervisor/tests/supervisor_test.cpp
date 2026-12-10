@@ -1,11 +1,13 @@
 // supervisor_test.cpp – the engine contract on engine.supervisor, then what only isolation gives: a crashing or hung
-// worker, a superseded validation, a plugin file's own registry, a missing worker program, a plugin's stdout.
+// worker, a superseded validation, a plugin file's own registry, plugin folders of its own, a refresh while a validation
+// runs, a missing worker program, a plugin's stdout.
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <thread>
 
@@ -55,11 +57,12 @@ engine::RunResult runOn(engine::Engine& e, const model::Plan& p, Collect& seen, 
 }  // namespace
 
 int main(int argc, char** argv) {
-    gst_init(&argc, &argv);  // this process only looks up a stock plugin's file
     const char* workerPath = std::getenv("GPS_ENGINE_WORKER");
     CHECK(workerPath != nullptr);
     if (!workerPath) return gps::testing::finish("supervisor_test");
     os::TempFolder tmp("gps-v3-supervisor");
+    contract::prepare(tmp.path());
+    gst_init(&argc, &argv);  // this process only looks up a stock plugin's file
     engine::CancelToken never;
 
     engine::SupervisorEngine e({workerPath});
@@ -146,6 +149,51 @@ int main(int argc, char** argv) {
         CHECK(std::holds_alternative<std::string>(wrong));
     }
     if (core) gst_object_unref(core);
+
+    std::puts("-- a plugin file that is sound, misses a symbol, crashes: the registry's worker never notices");
+    {
+        const std::string starts = tmp.path() + "/starts";
+        engine::SupervisorEngine p({script(tmp.path(), "counted.sh", "echo >> " + starts + "\nexec " + workerPath + "\n")});
+        auto started = [&] { return contract::fileSize(starts); };
+        CHECK(!p.factories().empty());
+        CHECK_EQ(started(), 1L);
+        auto file = p.pluginFile(contract::testPlugin("unresolved"));
+        CHECK(std::holds_alternative<std::string>(file) && contains(std::get<std::string>(file), "gps_symbol_nobody_has"));
+        file = p.pluginFile(contract::testPlugin("crash"));
+        CHECK(std::holds_alternative<std::string>(file) && contains(std::get<std::string>(file), "crashed (signal 6)"));
+        CHECK_EQ(started(), 3L);
+        CHECK(!p.factories().empty());
+        CHECK_EQ(started(), 3L);  // the worker it started with answers
+    }
+
+    std::puts("-- plugin folders of its own; a validation that runs across a refresh leaves no old worker behind");
+    {
+        const std::string own = tmp.path() + "/own";
+        std::filesystem::create_directories(own);
+        setenv("GST_PLUGIN_PATH_1_0", "", 1);
+        engine::SupervisorEngine p({workerPath, {own}});
+        model::Plan plan;
+        plan.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}}), el("x", "gpstestsound"), el("k", "fakesink")};
+        plan.links = {ln("v", "src", "x", "sink"), ln("x", "src", "k", "sink")};
+        CHECK(!contract::lists(p, "gpstestsound"));
+        auto file = p.pluginFile(contract::testPlugin("sound"));
+        auto* found = std::get_if<std::vector<model::FactoryEntry>>(&file);
+        CHECK(found && found->size() == 1 && (*found)[0].factory == "gpstestsound");
+        CHECK(!contract::lists(p, "gpstestsound"));  // it stayed in its own worker
+        engine::Report old;
+        std::thread running([&] { old = p.validate(contract::live(), {1000, {}}, never); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));  // its worker has the old registry
+        contract::drop(contract::testPlugin("sound"), own);
+        p.refresh();
+        running.join();
+        CHECK(old.status == Status::Timeout);
+        CHECK(p.validate(plan, {}, never).status == Status::Ok);
+        CHECK(contract::lists(p, "gpstestsound"));
+        Collect seen;
+        CHECK(runOn(p, plan, seen).end == End::Eos);
+        CHECK(std::holds_alternative<model::Imported>(p.import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0)));
+        contract::prepare(tmp.path());
+    }
 
     std::puts("-- no worker program: every call says so at once");
     {

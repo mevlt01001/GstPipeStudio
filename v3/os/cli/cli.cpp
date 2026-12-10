@@ -1,6 +1,7 @@
 // cli.cpp – see cli.h.
 #include "os/cli/cli.h"
 
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/time.h>
@@ -27,7 +28,7 @@ void onStop(int) {
 
 JsonOut::JsonOut() {
     std::fflush(stdout);
-    saved_ = dup(1);
+    saved_ = fcntl(1, F_DUPFD_CLOEXEC, 3);  // ours alone: a child that held it would keep our reader waiting
     dup2(2, 1);
 }
 

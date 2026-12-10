@@ -1,19 +1,16 @@
 // worker.h – one gps-engine-worker child process; engine.supervisor's own part, not its face.
-// Started with fork + execve (the environment is built before the fork), talked to over a socket on its stdin and
-// stdout (wire), its stderr read as log lines. SIGTERM asks it to end what it does; SIGKILL follows when it does not.
+// Talked to over a socket on its stdin and stdout (wire), its stderr read as log lines. SIGTERM asks it to end what it
+// does; SIGKILL follows when it does not. How a process is started and reaped is os.process's.
 #pragma once
-
-#include <sys/types.h>
 
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 #include <variant>
-#include <vector>
 
 #include "engine/policy/policy.h"
+#include "os/process/process.h"
 #include "wire/wire.h"
 
 namespace gps::engine::supervised {
@@ -23,8 +20,6 @@ constexpr long kKillAfterTermMs = policy::kStopForceKillMs + 500;   // a worker 
 constexpr long kWatchdogGraceMs = 2000;                              // a validation's watchdog: its timeout and this
 constexpr long kQueryTimeoutMs = 30000;                              // the registry's questions, plugin files included; an import besides its probe
 
-using Env = std::vector<std::pair<std::string, std::string>>;  // variables set over the inherited environment
-
 struct Answer {
     std::optional<wire::Frame> frame;  // the result or error line; empty when the worker gave none
     std::string failure;               // why there is no frame
@@ -33,7 +28,7 @@ struct Answer {
 
 class Worker {
 public:
-    static std::variant<std::unique_ptr<Worker>, std::string> start(const std::string& path, const Env& env);
+    static std::variant<std::unique_ptr<Worker>, std::string> start(const std::string& path, const os::Env& env);
     ~Worker();  // its input closed, then SIGTERM, then SIGKILL after kKillAfterTermMs; always reaped
     Worker(const Worker&) = delete;
     Worker& operator=(const Worker&) = delete;
@@ -47,16 +42,13 @@ public:
                const std::function<void(const MetricsSample&)>& sample = {});
 
 private:
-    Worker(pid_t pid, int io, int err) : pid_(pid), io_(io), err_(err) {}
+    Worker(std::unique_ptr<os::Process> process, int io, int err) : process_(std::move(process)), io_(io), err_(err) {}
     bool send(const std::string& text);
-    bool waitExit(long ms);  // reaps; true when it has ended
-    std::string deathText();
+    void kill();
 
-    pid_t pid_;
+    std::unique_ptr<os::Process> process_;
     int io_, err_;
-    int status_ = 0;
-    bool reaped_ = false;
-    std::string out_, errText_;  // bytes read but not yet a whole line
+    os::Lines out_, said_;  // its stdout, its stderr
 };
 
 }  // namespace gps::engine::supervised

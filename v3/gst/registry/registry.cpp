@@ -158,6 +158,8 @@ std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std
     return out;
 }
 
+void refresh() { gst_update_registry(); }
+
 model::VersionInfo version() {
     guint major, minor, micro, nano;
     gst_version(&major, &minor, &micro, &nano);

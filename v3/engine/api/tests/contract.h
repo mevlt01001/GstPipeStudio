@@ -1,6 +1,6 @@
 // contract.h – the engine contract: the cases every Engine passes, wherever it runs (docs/v3/step1-engine-core.md §12,
 // step2-isolation-validation.md §8). engine.local and engine.supervisor run it on their own engine.
-// An engine in this process (LocalEngine) needs gst_init first; tmp is a folder the cases may write files in.
+// A test calls prepare() before gst_init and before it makes an engine; tmp is a folder the cases may write files in.
 #pragma once
 
 #include <sys/stat.h>
@@ -8,6 +8,8 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <thread>
 
@@ -31,6 +33,30 @@ struct Collect : engine::RunObserver {
     }
     void finished(const engine::RunResult&) override { done = true; }
 };
+
+// A registry file and a plugin folder of the test's own, in tmp: the user's are not touched.
+inline void prepare(const std::string& tmp) {
+    std::filesystem::create_directories(tmp + "/plugins");
+    setenv("GST_REGISTRY_1_0", (tmp + "/registry.bin").c_str(), 1);
+    setenv("GST_PLUGIN_PATH_1_0", (tmp + "/plugins").c_str(), 1);
+}
+
+// A plugin of testing/ ("sound"), as its file.
+inline std::string testPlugin(const std::string& name) {
+    const char* folder = std::getenv("GPS_TEST_PLUGINS");
+    CHECK(folder != nullptr);
+    return std::string(folder ? folder : "") + "/libgpstest" + name + ".so";
+}
+
+inline void drop(const std::string& file, const std::string& folder) {
+    std::filesystem::copy_file(file, folder + "/" + std::filesystem::path(file).filename().string());
+}
+
+inline bool lists(engine::Catalog& catalog, const std::string& factory) {
+    for (const auto& f : catalog.factories())
+        if (f.factory == factory) return true;
+    return false;
+}
 
 inline Plan::Element el(const std::string& name, const std::string& factory, std::map<std::string, std::string> props = {},
                  std::map<std::string, int> requestSrc = {}) {
@@ -334,6 +360,22 @@ inline void importCases(engine::Engine& e) {
     for (long bad : {-1L, 10001L}) CHECK(contains(why("videotestsrc ! fakesink", bad), "probe time must be"));
 }
 
+// Step 4: a plugin dropped in a searched folder is known after refresh().
+inline void refreshCases(engine::Engine& e, const std::string& tmp) {
+    std::puts("-- refresh");
+    Plan p;
+    p.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}}), el("x", "gpstestsound"), el("k", "fakesink")};
+    p.links = {ln("v", "src", "x", "sink"), ln("x", "src", "k", "sink")};
+    CHECK(!lists(e, "gpstestsound"));
+    CHECK(e.validate(p, {}, engine::CancelToken{}).errorElement == "x");
+    drop(testPlugin("sound"), tmp + "/plugins");
+    e.refresh();
+    CHECK(lists(e, "gpstestsound"));
+    CHECK(std::holds_alternative<model::FactoryInfo>(e.factory("gpstestsound")));
+    CHECK(e.validate(p, {}, engine::CancelToken{}).status == engine::Report::Status::Ok);
+    CHECK(run(e, p).end == End::Eos);
+}
+
 // Everything; the caller finishes with gps::testing::finish.
 inline void engineContract(engine::Engine& e, const std::string& tmp) {
     runCases(e, tmp);
@@ -341,6 +383,7 @@ inline void engineContract(engine::Engine& e, const std::string& tmp) {
     validateCases(e);
     metricsCases(e);
     importCases(e);
+    refreshCases(e, tmp);
 }
 
 }  // namespace gps::contract

@@ -1,0 +1,63 @@
+// process.h – one child process: found, started, waited for, ended.
+// Secret (C50): fork and execve, the child's environment and file descriptors, how a program that cannot start says so,
+// reaping. What is said to a child and when it must end is its user's (engine.supervisor, os.toolchain).
+#pragma once
+
+#include <sys/types.h>
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace gps::os {
+
+using Env = std::vector<std::pair<std::string, std::string>>;  // variables set over the inherited environment
+
+struct Launch {
+    std::vector<std::string> argv;    // argv[0]: the program's path
+    Env env;
+    int in = -1, out = -1, err = -1;  // what the child gets as fd 0, 1 and 2; -1 = /dev/null. They stay the caller's to close
+    bool ownGroup = false;            // a process group of its own: signal() and the destructor reach its children too
+};
+
+class Process {
+public:
+    // Returns once the program runs; the string says why it could not.
+    static std::variant<std::unique_ptr<Process>, std::string> start(const Launch& launch);
+    ~Process();  // ends it with SIGKILL if it still runs; always reaped
+    Process(const Process&) = delete;
+    Process& operator=(const Process&) = delete;
+
+    bool waitExit(long ms);  // true: it has ended; waits at most ms, -1 = as long as it takes
+    void signal(int number);  // nothing once it has ended
+    // How it ended: "crashed (signal 11)", "exited unexpectedly (code 1)". After waitExit() said true.
+    std::string exitText() const;
+    int exitCode() const;  // -1 when a signal ended it
+
+private:
+    Process(pid_t pid, bool ownGroup) : pid_(pid), ownGroup_(ownGroup) {}
+
+    pid_t pid_;
+    bool ownGroup_;
+    int status_ = 0;
+    bool reaped_ = false;
+};
+
+// The program's path by its name in PATH, "" when there is none.
+std::string findProgram(const std::string& name);
+
+// Whole lines out of a non-blocking file descriptor.
+class Lines {
+public:
+    bool read(int fd);                  // takes what there is now; false at the end of the input
+    std::optional<std::string> next();  // the next whole line, without its newline
+    std::string rest();                 // takes the last line that had no newline
+
+private:
+    std::string text_;
+};
+
+}  // namespace gps::os

@@ -319,6 +319,7 @@ std::variant<model::FactoryInfo, std::string> LocalEngine::factory(const std::st
 std::variant<std::vector<std::string>, std::string> LocalEngine::compatible(const std::string& caps) { return gst::compatible(caps); }
 std::variant<model::ParsedCaps, std::string> LocalEngine::caps(const std::string& text) { return gst::parseCaps(text); }
 std::variant<std::vector<model::FactoryEntry>, std::string> LocalEngine::pluginFile(const std::string& path) { return gst::pluginFile(path); }
+void LocalEngine::refresh() { gst::refresh(); }
 
 RunHandle LocalEngine::run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
                            std::shared_ptr<RunObserver> observer) {

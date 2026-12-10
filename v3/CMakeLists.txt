@@ -18,9 +18,10 @@ pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.20 gstreamer-bas
 
 add_library(gps_testing INTERFACE)
 target_include_directories(gps_testing INTERFACE ${GPS_V3_ROOT})
+add_subdirectory(testing)
 
 # Leaves only; inner folders group them. Order follows the uses levels.
-foreach(m json os/cli os/files nvidia/badge model/padkey model/caps model/catalog model/plan model/graph model/meter gst/base gst/value gst/pipeline gst/parse gst/registry
+foreach(m json os/cli os/files os/process nvidia/badge model/padkey model/caps model/catalog model/plan model/graph model/meter gst/base gst/value gst/pipeline gst/parse gst/registry
           engine/api engine/policy engine/metrics engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/planning wire gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-engine-worker gates/gstgpsconf)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
         add_subdirectory(${m})

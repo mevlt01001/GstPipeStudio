@@ -1,6 +1,6 @@
 # v3 Adım 4 — Eleman atölyesi
 
-> Durum: TANIM HAZIR, kodlanmadı. Carbon: READY-WITH-FIXES; 11 bulgunun hepsi işlendi (§10).
+> Durum: 4a KODLANDI (2026-12-10, notlar §11); 4b ve 4c kodlanmadı. Carbon: READY-WITH-FIXES; 11 bulgunun hepsi işlendi (§10).
 > Rehber: `module-guide.md` §1, §5, §6 ve §9'daki 4. adım satırı. Önceki adımlar: `step1-engine-core.md`,
 > `step2-isolation-validation.md` (§10 #13: `refresh()` tasarımı), `step3-metrics-import.md`.
 > Kanıt: `evidence/carbon-step4-review.md`.
@@ -251,7 +251,7 @@ verilir.
 
 ### 3.4 Testler (4a)
 
-Bir test eklentisi kaynağı (`v3/testing/plugin.cpp`, çıplak GStreamer; fabrikası `identity`'den türer), derleme tanımıyla üç
+Bir test eklentisi kaynağı (`v3/testing/plugin.cpp`, çıplak GStreamer; fabrikası geçirgen bir `GstBaseTransform`), derleme tanımıyla üç
 modül olur: sağlam, çözülmemiş sembollü, `plugin_init`'te çöken. İki motor testi de kullandığı için `v3/testing/`'de durur ve
 `v3/CMakeLists.txt`'de onlardan önce eklenir.
 
@@ -618,7 +618,15 @@ kimlik `create`'teki gibi boş olmalı. `build/` ve gizli dosyalar kopyalanmaz. 
 
 ## 11. Kodlama notları
 
-(Kodlama sırasında doldurulacak.)
+### 4a (2026-12-10)
+
+- 35/35 test geçti (yeni: `process_test`). Testlerin hata yakaladığı, kod bilerek bozularak sınandı: eski doğrulama işçisini
+  saklamak, kayıt işçisini emekliye ayırmamak, `run`'a `pluginDirs` vermemek, stdout'u sızdırmak, grubu öldürmemek yakalandı.
+- `Launch` fd'leri zaten çoğalttığı için fd 3 sınırı (§3.1) bugün tek başına bir hatayı önlemiyor; emniyet olarak kaldı.
+- `supervisor_test` 13 sn'den 21 sn'ye çıktı: testler artık kendi boş kayıt önbelleğiyle başlıyor ve iki `refresh()` yeni işçi
+  açıyor.
+- Bozuk (sembolü eksik) test eklentisi eksik işlevi yalnız eleman oluşturulurken çağırır; böylece hatanın **yükleme** anında
+  yakalandığı ölçülür.
 
 ## 12. Bilinen sınırlar
 
