@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 
@@ -20,7 +21,8 @@ using Why = std::optional<std::string>;  // why not; nullopt: it was done
 using Values = std::map<std::string, std::string>;
 
 // The two ends of a link, as a person names them. A pad is an Always pad's name, a template ("src_%u", the first free
-// one of it), a numbered one of it ("src_%u#1"), or "": the only one the element can offer.
+// one of it), a numbered one of it ("src_%u#1"), or "": the only one the
+// element can offer that fits the other end.
 struct Ends {
     std::string src, srcPad, sink, sinkPad;
 };
@@ -49,8 +51,11 @@ private:
         model::SrcPadKey key;
         bool request = false;  // asked for, not found
     };
-    std::variant<SrcEnd, std::string> freeSrc(const std::string& element, const std::string& pad);
-    std::variant<model::SinkPadKey, std::string> freeSink(const std::string& element, const std::string& pad);
+    using Pads = std::vector<model::PadTemplateInfo>;
+    Pads padsOf(const std::string& element, bool src, const std::string& pad) const;  // pad "": all; none when they are not known
+    // others: what the link may go on to at its other end.
+    std::variant<SrcEnd, std::string> freeSrc(const std::string& element, const std::string& pad, const Pads& others);
+    std::variant<model::SinkPadKey, std::string> freeSink(const std::string& element, const std::string& pad, const Pads& others);
 
     model::Graph& graph_;
     engine::Catalog& catalog_;

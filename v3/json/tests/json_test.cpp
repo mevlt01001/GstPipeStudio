@@ -20,5 +20,8 @@ int main() {
     const std::string shown = gps::json::indented(compact);
     CHECK_EQ(shown, std::string("{\n    \"a\": \"x:{,\\\"}\",\n    \"b\": [\n        1,\n        {\n            \"c\": []\n        }\n    ],\n    \"d\": {}\n}\n"));
     CHECK(gps::json::parse(shown));
+    const std::string written = "{\"z\":[1.50,12345678901234567890,-1e3],\"a\":{\"t\":\"x\\n\",\"n\":null,\"b\":[true,{},[]]}}";
+    CHECK_EQ(std::string(gps::json::Writer().value(*gps::json::parse(written)).str()), written);
+    CHECK_EQ(std::string(gps::json::Writer().beginArray().raw("{\"a\":1}").raw("2").end().str()), std::string("[{\"a\":1},2]"));
     return gps::testing::finish("json_test");
 }

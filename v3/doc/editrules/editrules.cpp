@@ -5,6 +5,7 @@
 #include <functional>
 #include <set>
 
+#include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
 
 namespace gps::doc {
@@ -145,9 +146,9 @@ std::variant<SrcPadKey, std::string> linkedSrc(const Graph& g, const std::string
 
 // ---- which pad a new link goes to
 
-// The template a pad's name means; "" lets it choose among those that are free.
+// The template a pad's name means; "" lets it choose among those that are free and fit one of the others.
 std::variant<Template, std::string> choose(const std::string& element, const std::vector<Template>& pads, bool src, const std::string& pad,
-                                           const std::function<bool(const Template&)>& isFree) {
+                                           const std::function<bool(const Template&)>& isFree, const std::vector<Template>& others) {
     const std::string side = src ? " src pad" : " sink pad";
     if (pads.empty()) return element + " has no" + side;
     if (!pad.empty()) {
@@ -168,8 +169,13 @@ std::variant<Template, std::string> choose(const std::string& element, const std
     can.erase(std::remove_if(can.begin(), can.end(), [&](const Template& t) { return !isFree(t); }), can.end());
     if (can.size() == 1) return can[0];
     if (can.empty()) return element + " has no free" + side;
+    std::vector<Template> fit;
+    for (const Template& t : can) {
+        if (std::any_of(others.begin(), others.end(), [&](const Template& o) { return model::mayMeet(t.structures, o.structures); })) fit.push_back(t);
+    }
+    if (fit.size() == 1) return fit[0];
     std::vector<std::string> names;
-    for (const Template& t : can) names.push_back(t.name);
+    for (const Template& t : fit.empty() ? can : fit) names.push_back(t.name);
     return element + " has several" + side + "s, name one: " + joined(names);
 }
 
@@ -305,7 +311,15 @@ Why Editor::expose(const std::string& name, const std::string& element, const st
 
 // ---- links
 
-std::variant<Editor::SrcEnd, std::string> Editor::freeSrc(const std::string& element, const std::string& pad) {
+Editor::Pads Editor::padsOf(const std::string& element, bool src, const std::string& pad) const {
+    const auto node = nodeOf(graph_, catalog_, element);
+    if (!node || !node->padsKnown()) return {};
+    Pads all = node->pads(src);
+    if (!pad.empty()) all.erase(std::remove_if(all.begin(), all.end(), [&](const Template& t) { return t.name != pad; }), all.end());
+    return all;
+}
+
+std::variant<Editor::SrcEnd, std::string> Editor::freeSrc(const std::string& element, const std::string& pad, const Pads& others) {
     const auto node = nodeOf(graph_, catalog_, element);
     if (!node) return noElement(element);
     SrcPadKey key{element, "", -1};
@@ -315,7 +329,7 @@ std::variant<Editor::SrcEnd, std::string> Editor::freeSrc(const std::string& ele
         if (auto why = asWritten(*node, element, pad, "pad")) return *why;
     } else {
         auto chosen = choose(element, node->pads(true), true, key.templateName,
-                             [&](const Template& t) { return t.presence != PadPresence::Always || !linked(graph_, SrcPadKey{element, t.name, -1}); });
+                             [&](const Template& t) { return t.presence != PadPresence::Always || !linked(graph_, SrcPadKey{element, t.name, -1}); }, others);
         if (auto* why = std::get_if<std::string>(&chosen)) return *why;
         const Template& t = std::get<Template>(chosen);
         key.templateName = t.name;
@@ -336,14 +350,14 @@ std::variant<Editor::SrcEnd, std::string> Editor::freeSrc(const std::string& ele
     return SrcEnd{key, request};
 }
 
-std::variant<SinkPadKey, std::string> Editor::freeSink(const std::string& element, const std::string& pad) {
+std::variant<SinkPadKey, std::string> Editor::freeSink(const std::string& element, const std::string& pad, const Pads& others) {
     const auto node = nodeOf(graph_, catalog_, element);
     if (!node) return noElement(element);
     SinkPadKey key{element, pad};
     if (!node->padsKnown()) {
         if (auto why = asWritten(*node, element, pad, "pad")) return *why;
     } else {
-        auto chosen = choose(element, node->pads(false), false, pad, [&](const Template& t) { return !linked(graph_, SinkPadKey{element, t.name}); });
+        auto chosen = choose(element, node->pads(false), false, pad, [&](const Template& t) { return !linked(graph_, SinkPadKey{element, t.name}); }, others);
         if (auto* why = std::get_if<std::string>(&chosen)) return *why;
         key.name = std::get<Template>(chosen).name;
     }
@@ -352,9 +366,9 @@ std::variant<SinkPadKey, std::string> Editor::freeSink(const std::string& elemen
 }
 
 Why Editor::connect(const Ends& ends, const std::string& caps) {
-    const auto src = freeSrc(ends.src, ends.srcPad);
+    const auto src = freeSrc(ends.src, ends.srcPad, padsOf(ends.sink, false, ends.sinkPad));
     if (auto* why = std::get_if<std::string>(&src)) return *why;
-    const auto sink = freeSink(ends.sink, ends.sinkPad);
+    const auto sink = freeSink(ends.sink, ends.sinkPad, padsOf(ends.src, true, std::get<SrcEnd>(src).key.templateName));
     if (auto* why = std::get_if<std::string>(&sink)) return *why;
     if (leadsTo(graph_, ends.sink, ends.src)) return ouroboros(ends.src, ends.sink);
 

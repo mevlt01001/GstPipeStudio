@@ -111,6 +111,12 @@ int main() {
         gps::os::remove(root + "/none");
         CHECK(!gps::os::exists(root + "/link") && !gps::os::exists(root + "/a") && gps::os::exists(place + "/f"));
     }
+    {
+        gps::os::TempFolder t("gps-files-make");
+        CHECK(!gps::os::makeFolder(t.path() + "/a/b") && gps::os::isFolder(t.path() + "/a/b") && !gps::os::makeFolder(t.path() + "/a/b"));
+        gps::os::writeFileAtomic(t.path() + "/f", "x");
+        CHECK(gps::os::makeFolder(t.path() + "/f/g").value_or("").rfind("cannot make " + t.path() + "/f/g: ", 0) == 0);
+    }
     CHECK_EQ(gps::os::absolutePath("/a/./b/../c//"), std::string("/a/c"));
     CHECK_EQ(gps::os::absolutePath("/"), std::string("/"));
     CHECK(gps::os::absolutePath("x").size() > 2 && gps::os::absolutePath("x")[0] == '/');

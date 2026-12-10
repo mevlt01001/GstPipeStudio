@@ -4,6 +4,7 @@
 // gps-engine-worker (one JSON object per line, docs/v3/step2-isolation-validation.md §6).
 #pragma once
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,6 +14,7 @@
 #include "engine/api/api.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
+#include "model/graph/graph.h"
 #include "model/plan/plan.h"
 
 namespace gps::json {
@@ -93,6 +95,36 @@ struct ShipReply {
 };
 // {"status","message","name","library","guide","example","params":[{..,"default"}],"ports":[{"name","direction":"sink|src",..}],"diagnostics"}
 std::string toJson(const ShipReply& reply);
+
+// ---- gps-mcp
+// {"name","elements":[{"name","factory","group","props","requestSrc"}],"links":[{"srcElement","srcPad","sinkElement",
+//  "sinkPad","caps","sinkPadProps"}],"exposed":[{"name","element","property"}],"templates":[{"id","template"}]}
+std::string toJson(const model::Graph& graph);
+struct FoundElements {
+    std::vector<model::FactoryEntry> elements;
+    int total = 0;  // how many there are; elements may hold fewer
+};
+std::string toJson(const FoundElements& found);  // {"elements":[..],"total"}
+struct Validation {
+    engine::Report report;
+    std::vector<std::string> left;  // what was not played
+};
+// The report's keys, then "left"; made to be short: of a link that works only {"element","pad","caps"} of its src pad,
+// of any other pad no structures, and no text longer than a few lines.
+std::string toJson(const Validation& validation);
+struct Probe {
+    engine::RunResult result;
+    std::vector<engine::ElementMetrics> elements;
+};
+std::string toJson(const Probe& probe);  // {"status","message","ms","elements":[..]}
+struct Media {  // what is in a media file
+    std::string path;
+    std::uint64_t bytes = 0;
+    engine::RunResult result;  // of reading it
+    struct Stream { std::string caps; std::uint64_t buffers = 0; };
+    std::vector<Stream> streams;
+};
+std::string toJson(const Media& media);  // {"path","bytes","status","message","ms","streams":[{"caps","buffers"}]}
 
 // ---- the engine worker's protocol. One request per line in; any number of log and sample lines, then one
 // result or one error line out. A worker answers one request at a time; stopping and cancelling are SIGTERM (engine.supervisor).

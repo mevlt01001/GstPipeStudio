@@ -22,6 +22,8 @@ std::string folderOf(const std::string& path);
 std::string absolutePath(const std::string& path);
 bool exists(const std::string& path);  // anything at all, a broken symbolic link too
 bool isFolder(const std::string& path);
+// Makes the folder and those it is in. nullopt when it is there, otherwise "cannot make <path>: <why>".
+std::optional<std::string> makeFolder(const std::string& path);
 // The file's bytes and mode at another path, written as writeFileAtomic writes: who has the old file open goes on
 // reading it. nullopt when copied, otherwise "cannot copy <from>: <why>".
 std::optional<std::string> copyFile(const std::string& from, const std::string& to);

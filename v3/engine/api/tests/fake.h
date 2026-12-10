@@ -13,6 +13,8 @@ namespace gps::testing {
 struct FakeEngine : engine::Engine {
     std::map<std::string, model::FactoryInfo> known;
     std::function<engine::Report(const model::Plan&, const engine::CancelToken&)> onValidate;
+    std::function<engine::RunHandle(const model::Plan&, const engine::RunOptions&, std::shared_ptr<engine::RunObserver>)> onRun;
+    std::function<std::variant<model::Imported, std::string>(const std::string&)> onImport;
 
     // pads: "sink|<src_%u?"; '<' a src pad, '?' at the end Request, '~' Sometimes, else Always. properties: "-name" read-only.
     void knows(const std::string& factory, const std::string& pads, const std::vector<std::string>& properties = {}) {
@@ -50,17 +52,23 @@ struct FakeEngine : engine::Engine {
         return onValidate ? onValidate(plan, cancel) : engine::Report{};
     }
 
+    std::vector<model::FactoryEntry> factories() override {
+        std::vector<model::FactoryEntry> out;
+        for (const auto& [name, info] : known) out.push_back(info.entry);
+        return out;
+    }
+    engine::RunHandle run(const model::Plan& plan, const model::ParamValues&, const engine::RunOptions& options,
+                          std::shared_ptr<engine::RunObserver> observer) override {
+        return onRun ? onRun(plan, options, std::move(observer)) : engine::RunHandle(nullptr);
+    }
+    std::variant<model::Imported, std::string> import(const std::string& text, long) override { return onImport ? onImport(text) : "fake"; }
+
     // Not asked by any of them.
     model::VersionInfo version() override { return {}; }
-    std::vector<model::FactoryEntry> factories() override { return {}; }
     std::variant<std::vector<std::string>, std::string> compatible(const std::string&) override { return std::string("fake"); }
     std::variant<model::ParsedCaps, std::string> caps(const std::string&) override { return std::string("fake"); }
     std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string&) override { return std::string("fake"); }
     void refresh() override {}
-    engine::RunHandle run(const model::Plan&, const model::ParamValues&, const engine::RunOptions&, std::shared_ptr<engine::RunObserver>) override {
-        return engine::RunHandle(nullptr);
-    }
-    std::variant<model::Imported, std::string> import(const std::string&, long) override { return std::string("fake"); }
 };
 
 }  // namespace gps::testing

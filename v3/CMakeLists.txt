@@ -1,6 +1,6 @@
 # GstPipeStudio v3 – built apart from v2 while it grows (docs/v3/module-guide.md, step 1: docs/v3/step1-engine-core.md).
 cmake_minimum_required(VERSION 3.16)
-project(GstPipeStudioV3 CXX)
+project(GstPipeStudioV3 VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -25,8 +25,8 @@ add_subdirectory(${GPS_REPO_ROOT}/sdk/runtime runtime)
 add_subdirectory(${GPS_REPO_ROOT}/sdk/element sdk)  # in <build>/sdk, beside bin: where gps-element looks for it
 
 # Leaves only; inner folders group them. Order follows the uses levels.
-foreach(m json cppliteral os/cli os/files os/process os/toolchain nvidia/badge forge/spec forge/codegen forge/store model/padkey model/caps model/catalog model/plan model/graph model/meter gst/base gst/value gst/pipeline gst/parse gst/registry
-          engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/planning doc/editrules doc/session wire ship/manifest ship/module ship/package forge/workshop gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-element gates/gps-ship gates/gps-engine-worker gates/gstgpsconf)
+foreach(m json cppliteral os/cli os/files os/process os/places os/toolchain nvidia/badge forge/spec forge/codegen forge/store model/padkey model/caps model/catalog model/plan model/graph model/meter gst/base gst/value gst/pipeline gst/parse gst/registry
+          engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/planning doc/editrules doc/session wire ai/transport ai/audit ai/tools ship/manifest ship/module ship/package forge/workshop gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-element gates/gps-ship gates/gps-mcp gates/gps-engine-worker gates/gstgpsconf)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
         add_subdirectory(${m})
     endif()

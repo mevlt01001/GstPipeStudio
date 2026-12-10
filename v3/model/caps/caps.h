@@ -3,6 +3,7 @@
 // type is opaque text that only gst.value writes and reads.
 #pragma once
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -26,5 +27,15 @@ struct ParsedCaps {
     std::string text;  // normalized: "video/x-raw, width=(int)640"
     std::vector<CapsStructure> structures;
 };
+
+// False when nothing can be what both lists describe, told by the media types and features alone; an empty list is anything.
+inline bool mayMeet(const std::vector<CapsStructure>& a, const std::vector<CapsStructure>& b) {
+    const auto meet = [](const CapsStructure& x, const CapsStructure& y) {
+        const auto any = [](const CapsStructure& s) { return s.features == std::vector<std::string>{"ANY"}; };
+        return x.media == y.media && (any(x) || any(y) || x.features == y.features);
+    };
+    return a.empty() || b.empty() ||
+           std::any_of(a.begin(), a.end(), [&](const auto& x) { return std::any_of(b.begin(), b.end(), [&](const auto& y) { return meet(x, y); }); });
+}
 
 }  // namespace gps::model

@@ -86,6 +86,31 @@ void pads() {
     refused(e.connect({"compositor", "", "flvmux", ""}, ""), "flvmux has no free sink pad");
     refused(e.connect({"compositor", "", "overlay", ""}, ""), "overlay has several sink pads, name one: video_sink, text_sink");
 
+    std::puts("-- several pads: the one that fits the other end");
+    const auto carries = [](const std::string& factory, size_t pad, const std::string& media, const std::string& feature = "") {
+        g_engine.known.at(factory).padTemplates[pad].structures = {{media, feature.empty() ? std::vector<std::string>{} : std::vector<std::string>{feature}, {}}};
+    };
+    g_engine.knows("mux", "audio_%u?|video_%u?|gpu_%u?|<src");
+    carries("mux", 0, "audio/x-raw");
+    carries("mux", 1, "video/x-h264");
+    carries("mux", 2, "video/x-h264", "memory:NVMM");
+    g_engine.knows("parse", "sink|<src");
+    carries("parse", 1, "video/x-h264");
+    g_engine.knows("split", "sink|<audio_%u~|<video_%u~");
+    carries("split", 1, "audio/x-raw");
+    carries("split", 2, "video/x-raw");
+    g_engine.knows("view", "sink");
+    carries("view", 0, "video/x-raw");
+    g_engine.knows("any", "<src");
+    g = with({"parse", "mux", "split", "view", "any", "odd"});
+    g_engine.knows("odd", "<src");
+    carries("odd", 0, "text/x-raw");
+    ok(e.connect({"parse", "", "mux", ""}, ""));
+    ok(e.connect({"split", "", "view", ""}, ""));
+    CHECK_EQ(links(g), std::string("parse.src>mux.video_%u split.video_%u#0>view.sink"));
+    refused(e.connect({"any", "", "mux", ""}, ""), "mux has several sink pads, name one: audio_%u, video_%u, gpu_%u");  // it may carry anything
+    refused(e.connect({"odd", "", "mux", ""}, ""), "mux has several sink pads, name one: audio_%u, video_%u, gpu_%u");
+
     std::puts("-- pads nobody knows; references");
     g = with({"gone", "conf", "v1", "v2"});
     g.add(Graph::Template{"cam#1", {{"template", "cam"}}});

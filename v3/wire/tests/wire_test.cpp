@@ -45,6 +45,23 @@ int main() {
         CHECK_EQ(gps::wire::toJson(back), gps::wire::toJson(s));
     }
 
+    {  // gps-mcp: a document as it is shown
+        gps::model::Graph g;
+        g.add(gps::model::Graph::Element{"t", "tee", "", {{"p", "1"}}, {{"src_%u", 1}}, {{"unused", 1}}});
+        g.add(gps::model::Graph::Link{{"t", "src_%u", 0}, {"m", "sink_%u"}, "video/x-raw", {{"xpos", "5"}}});
+        g.add(gps::model::Graph::Expose{"x", "t", "p"});
+        g.add(gps::model::Graph::Template{"cam#1", {{"template", "cam"}, {"prop.a", "b"}}});
+        CHECK_EQ(gps::wire::toJson(g),
+                 std::string("{\"name\":\"pipeline\",\"elements\":[{\"name\":\"t\",\"factory\":\"tee\",\"group\":\"\",\"props\":{\"p\":\"1\"},\"requestSrc\":{\"src_%u\":1}}],"
+                             "\"links\":[{\"srcElement\":\"t\",\"srcPad\":\"src_%u#0\",\"sinkElement\":\"m\",\"sinkPad\":\"sink_%u\",\"caps\":\"video/x-raw\","
+                             "\"sinkPadProps\":{\"xpos\":\"5\"}}],\"exposed\":[{\"name\":\"x\",\"element\":\"t\",\"property\":\"p\"}],"
+                             "\"templates\":[{\"id\":\"cam#1\",\"template\":\"cam\"}]}"));
+        CHECK_EQ(gps::wire::toJson(gps::wire::Probe{{End::Interrupted, "", "", 5}, {}}),
+                 std::string("{\"status\":\"interrupted\",\"message\":\"\",\"ms\":5,\"elements\":[]}"));
+        CHECK(gps::testing::contains(gps::wire::toJson(gps::wire::Validation{{}, {"k"}}), "\"complete\":false,\"left\":[\"k\"]}"));
+        CHECK_EQ(gps::wire::toJson(gps::wire::FoundElements{{}, 3}), std::string("{\"elements\":[],\"total\":3}"));
+    }
+
     using namespace gps;
     engine::Report r;
     r.status = engine::Report::Status::PadMissing;
@@ -71,6 +88,18 @@ int main() {
                          "\"type\":\"gint\",\"kind\":\"range\",\"values\":[\"1\",\"8\"]}]}]}],\"missing\":[\"dm.audio_%u#0\"],"
                          "\"refused\":[\"v.src -> k.sink: caps do not match\"],\"diagnostics\":[{\"element\":\"dm\",\"pad\":\"audio_%u#0\","
                          "\"message\":\"dm.audio_%u#0\",\"isError\":false}],\"complete\":false}"));
+    {  // the short form: a link that works is one line, an open pad says what it could be
+        engine::PadReport src = p, sink = p;
+        src.linked = sink.linked = true;
+        src.temporaryEnd = sink.temporaryEnd = sink.isSrc = false;
+        src.pad = "good";
+        sink.pad = "taken";
+        engine::PadReport open = p;
+        open.allowed = std::string(599, 'x') + "ğğ";
+        const std::string text = wire::toJson(wire::Validation{{engine::Report::Status::Ok, "", "", 0, {src, sink, open}, {}, {}, {}, true}, {}});
+        CHECK(testing::contains(text, "\"pads\":[{\"element\":\"dm\",\"pad\":\"good\",\"caps\":\"image/jpeg\"},{\"element\":\"dm\",\"pad\":\"video_00\",\"identity\":"));
+        CHECK(testing::contains(text, std::string(599, 'x') + "…\",\"caps\"") && !testing::contains(text, "taken") && !testing::contains(text, "allowedStructures"));
+    }
 
     // gps-inspect's caps answer has one shape for both outcomes
     CHECK_EQ(wire::toJson(std::variant<model::ParsedCaps, std::string>{std::string("bad")}),

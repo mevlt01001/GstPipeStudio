@@ -49,7 +49,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C5b | GStreamer ayrıştırıcısının bir açıklamayı nasıl kurduğu ve kurulanın nasıl geri okunduğu | `gst.parse` | `importer` |
 | C6 | Alt süreç yönetimi: hangi işin hangi süreçte çalıştığı, yalıtılmış kayıt (`GST_REGISTRY_1_0`, `LD_BIND_NOW`), iptal ve öldürme kademesi, çerçeveleme | `engine.supervisor` | `helperclient`, `common.h`, `executionbackend`, `plugintoolchain`, `gst_engine` |
 | C7 | Motor mesajlarının kodlaması (JSON satırları) | `wire` | `wire` + MCP araçlarında elle yeniden serileştirme |
-| C8 | Dosya ve klasör yerleri (kullanıcı verisi, eklentiler, SDK, yardımcı programlar) | `os.places` | `processenv`, `apppaths`, `pluginpaths`, `helperclient` |
+| C8 | Dosya ve klasör yerleri (kullanıcı verisi, eklentiler, SDK, yardımcı programlar); ortamı okur, bu yüzden yalnız kapılar çağırır | `os.places` | `processenv`, `apppaths`, `pluginpaths`, `helperclient` |
 | C9 | Atomik yazma, çöp kutusu, geçici dosya | `os.files` | `pipeline/files` + dağınık `QSaveFile` / `moveToTrash` |
 | C10 | Kullanıcı tercihlerinin saklanma biçimi | `os.settings` | `Settings`, `processenv` |
 | C11 | Derleme sistemi ve derleyici (CMake, Ninja, hata satırı biçimi) | `os.toolchain` | `plugintoolchain`, `modulebuild`, `pipelinecompiler` |
@@ -105,6 +105,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C53 | Paketin çalışan içi: runtime ABI çağrıları canlı bir pipeline'ı nasıl sürer (iş parçacıkları, kilitler, durdurup yeniden başlatma) ve aynı pipeline nasıl eleman olur | `ship.module` | `export/`'un ürettiği kod (`moduleabi`, `gstplugin`) |
 | C54 | Canlı bir pipeline'ın durumunun çalıştırma için anlamı: neyin çalıştırmayı bitirdiği, ne olarak ve hangi sözlerle | `engine.verdict` | `gstreamer/session.cpp` `run()`, `export/` (`waitForEos`) |
 | C55 | Bir metnin C++ kodunda nasıl yazıldığı | `cppliteral` | `cescape`, `pluginscaffolder` |
+| C56 | Yapay zekâya ne sunulduğu: araçlar ve argümanları, kaynaklar, istemler, kılavuz, MCP sürümleri | `ai.tools` | `mcpservercore`, `studio/agents/tools/` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -135,7 +136,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
 - **Atölye:** `forge.spec` (C28, C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32), `ship.manifest` (C52), `ship.module` (C53)
-- **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (her MCP aracı bir komutun adaptörü), `ui.*` (C37)
+- **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (C56), `ui.*` (C37)
 
 ### 3. Yazılım kararlarını saklayanlar
 - `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44) · `cppliteral` (C55)
@@ -204,15 +205,15 @@ süreçte yüklenene kadar çıktı klasörüne dokunmaz.
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
-L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
+L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
+L1  model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.workshop
 L4  engine.verdict · engine.supervisor · doc.planning · doc.library · ship.package
-L5  engine.local · doc.savepolicy · doc.validationschedule · doc.environment · ship.module
-L6  doc.session
-L7  commands
-L8  ai.tools · ai.bridge · ui.*
+L5  engine.local · doc.session · doc.savepolicy · doc.validationschedule · doc.environment · ship.module
+L6  ai.tools · commands
+L7  ai.bridge
+L8  ui.*
 L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstgpsconf · gps-element · gps-ship · gps-mcp · gstpipestudio
 ```
 

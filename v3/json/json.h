@@ -10,6 +10,8 @@
 
 namespace gps::json {
 
+struct Value;
+
 class Writer {
 public:
     Writer& beginObject();
@@ -21,6 +23,8 @@ public:
     Writer& integer(long long value);
     Writer& boolean(bool value);
     Writer& null();
+    Writer& value(const Value& value);      // as it was read: a number as written, members in their order
+    Writer& raw(const std::string& json);   // JSON text written elsewhere
     const std::string& str() const { return out_; }
 
 private:

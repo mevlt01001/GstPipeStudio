@@ -81,10 +81,11 @@ template <class V> void fields(V& v, engine::PadReport& p) {
     v("unknownData", p.unknownData); v("caps", p.caps); v("allowed", p.allowed); v("allowedStructures", p.allowedStructures);
 }
 template <class V> void fields(V& v, engine::Diagnostic& d) { v("element", d.element); v("pad", d.pad); v("message", d.message); v("isError", d.isError); }
-template <class V> void fields(V& v, Report& r) {
+template <class V, class Pads> void fields(V& v, Report& r, Pads& pads) {
     v("status", r.status); v("message", r.message); v("errorElement", r.errorElement); v("ms", r.ms);
-    v("pads", r.pads); v("missing", r.missing); v("refused", r.refused); v("diagnostics", r.diagnostics); v("complete", r.complete);
+    v("pads", pads); v("missing", r.missing); v("refused", r.refused); v("diagnostics", r.diagnostics); v("complete", r.complete);
 }
+template <class V> void fields(V& v, Report& r) { fields(v, r, r.pads); }
 
 template <class V> void fields(V& v, model::FactoryEntry& e) {
     v("factory", e.factory); v("klass", e.klass); v("longName", e.longName); v("rank", e.rank); v("plugin", e.plugin);
@@ -149,6 +150,56 @@ template <class V> void fields(V& v, ShipReply& r) {
     v("status", r.status); v("message", r.message); v("name", r.name); v("library", r.library); v("guide", r.guide); v("example", r.example);
     v("params", r.params); v("ports", r.ports); v("diagnostics", r.diagnostics);
 }
+
+// A document's link names its ends apart: what a person gives to change it.
+template <class V> void fields(V& v, model::Graph::Element& e) {
+    v("name", e.name); v("factory", e.factory); v("group", e.group); v("props", e.props); v("requestSrc", e.requestSrc);
+}
+template <class V> void fields(V& v, model::Graph::Link& l) {
+    v("srcElement", l.src.element); v("srcPad", model::padText(l.src)); v("sinkElement", l.sink.element); v("sinkPad", l.sink.name);
+    v("caps", l.caps); v("sinkPadProps", l.sinkPadProps);
+}
+template <class V> void fields(V& v, model::Graph::Expose& x) { v("name", x.name); v("element", x.element); v("property", x.property); }
+template <class V> void fields(V& v, model::Graph::Template& t) {
+    const std::string* name = t.get("template");
+    v("id", t.id); v("template", name ? *name : std::string());
+}
+template <class V> void fields(V& v, model::Graph& g) {
+    v("name", g.header().name); v("elements", g.elements()); v("links", g.links()); v("exposed", g.exposed()); v("templates", g.templates());
+}
+template <class V> void fields(V& v, FoundElements& f) { v("elements", f.elements); v("total", f.total); }
+constexpr size_t kBrief = 600;
+std::string brief(const std::string& text) {
+    if (text.size() <= kBrief) return text;
+    size_t end = kBrief;
+    while ((text[end] & 0xC0) == 0x80) --end;  // not inside a character
+    return text.substr(0, end) + "…";
+}
+bool works(const engine::PadReport& p) { return p.linked && !p.temporaryEnd && !p.unknownData && !p.caps.empty(); }
+struct BriefPad {
+    engine::PadReport pad;
+};
+template <class V> void fields(V& v, BriefPad& b) {
+    const engine::PadReport& p = b.pad;
+    v("element", p.element); v("pad", p.pad);
+    if (!works(p)) {
+        v("identity", p.identity); v("isSrc", p.isSrc); v("linked", p.linked); v("temporaryEnd", p.temporaryEnd);
+        v("unknownData", p.unknownData); v("allowed", brief(p.allowed));
+    }
+    v("caps", brief(p.caps));
+}
+template <class V> void fields(V& v, Validation& a) {
+    std::vector<BriefPad> pads;
+    for (const engine::PadReport& p : a.report.pads) {
+        if (p.isSrc || !works(p)) pads.push_back({p});  // the sink pad of a link that works has the src pad's caps
+    }
+    fields(v, a.report, pads);
+    v("left", a.left);
+}
+template <class V> void fields(V& v, Media::Stream& s) { v("caps", brief(s.caps)); v("buffers", s.buffers); }
+template <class V> void fields(V& v, Media& m) { v("path", m.path); v("bytes", m.bytes); fields(v, m.result); v("streams", m.streams); }
+template <class V> void fields(V& v, Probe& p) { fields(v, p.result); v("elements", p.elements); }
+
 template <class V> void fields(V& v, Request& r) {
     v("op", r.op); v("text", r.text); v("plan", r.plan); v("timeoutMs", r.timeoutMs); v("values", r.values);
     v("measure", r.measure);
@@ -309,6 +360,11 @@ std::string toJson(const ImportReply& reply) { return written(reply); }
 std::string toJson(const ElementReply& reply) { return written(reply); }
 std::string toJson(const ElementList& list) { return written(list); }
 std::string toJson(const ShipReply& reply) { return written(reply); }
+std::string toJson(const model::Graph& graph) { return written(graph); }
+std::string toJson(const FoundElements& found) { return written(found); }
+std::string toJson(const Validation& validation) { return written(validation); }
+std::string toJson(const Probe& probe) { return written(probe); }
+std::string toJson(const Media& media) { return written(media); }
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
     CapsAnswer a;
     if (const auto* ok = std::get_if<model::ParsedCaps>(&caps)) {

@@ -117,6 +117,12 @@ bool isFolder(const std::string& path) {
     return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+std::optional<std::string> makeFolder(const std::string& path) {
+    std::error_code ec;
+    std::filesystem::create_directories(path, ec);
+    return ec ? std::optional<std::string>("cannot make " + path + ": " + ec.message()) : std::nullopt;
+}
+
 std::optional<std::string> copyFile(const std::string& from, const std::string& to) {
     struct stat st {};
     std::optional<std::string> why;

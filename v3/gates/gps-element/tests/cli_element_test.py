@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-USAGE = ("gps-element --plugins <folder> new <definition.json> | update <id> <definition.json> | list"
+USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
          " | build <id> | install <id> | import <folder or .so>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
@@ -209,7 +209,7 @@ def main():
     program = os.path.join(sys.argv[1], "gps-element")
     tmp = tempfile.mkdtemp(prefix="gps-v3-element-")
     root = os.path.join(tmp, "plugins")
-    env = {**os.environ, "GST_REGISTRY_1_0": os.path.join(tmp, "registry.bin")}
+    env = {**os.environ, "GST_REGISTRY_1_0": os.path.join(tmp, "registry.bin"), "GPS_USER_DIR": tmp}
 
     def run(*args, program=program):
         p = subprocess.run([program, *args], capture_output=True, text=True, errors="replace", timeout=60, env=env, cwd=tmp)
@@ -278,11 +278,12 @@ def main():
                 {"id": "my_el", "longName": "Element my_el", "binaryOnly": False, "folder": folder, "source": source, **unbuilt}]
         check(tool("list") == (0, {"plugins": rows}), f"list: {tool('list')}")
         check(run("--plugins", "plugins/../plugins/", "list") == (0, {"plugins": rows}), "a relative folder")
+        check(run("list") == (0, {"plugins": rows}), "the user's own folder")
         refused("This plugin has no editable specification.", "update", "bin_el", written("bin.json", definition("bin_el")))
 
         # usage
-        for args in ([], ["list"], ["--plugins", root], ["--plugins", root, "what"], ["--plugins", root, "new"], ["--plugins", root, "update", "my_el"],
-                     ["--plugins", root, "list", "extra"], ["--plugins", root, "build"], ["--plugins", root, "install"], ["--plugins", root, "import", "a", "b"], ["--plugins", root, "--what", "list"], ["list", "--plugins"]):
+        for args in ([], ["list", "extra"], ["--plugins", root], ["--plugins", root, "what"], ["--plugins", root, "new"], ["--plugins", root, "update", "my_el"],
+                     ["--plugins", root, "list", "extra"], ["--plugins", root, "build"], ["--plugins", root, "install"], ["--plugins", root, "import", "a", "b"], ["--plugins", root, "--what", "list"], ["list", "--plugins"], ["--plugins", "", "list"]):
             check(run(*args) == (2, {"error": USAGE}), f"usage: {args}")
 
         # started through a link it still finds the worker; without the worker no name can be judged

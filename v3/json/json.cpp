@@ -168,6 +168,31 @@ Writer& Writer::null() {
     return *this;
 }
 
+Writer& Writer::raw(const std::string& json) {
+    beforeValue();
+    out_ += json;
+    return *this;
+}
+
+Writer& Writer::value(const Value& value) {
+    using Type = Value::Type;
+    switch (value.type) {
+        case Type::Null: return null();
+        case Type::Bool: return boolean(value.boolean);
+        case Type::Number: return raw(value.text);
+        case Type::String: return string(value.text);
+        case Type::Array:
+            beginArray();
+            for (const Value& item : value.items) this->value(item);
+            return end();
+        case Type::Object:
+            beginObject();
+            for (const auto& member : value.members) key(member.first).value(member.second);
+            return end();
+    }
+    return *this;
+}
+
 // ---- reading
 
 double number(const std::string& text) {

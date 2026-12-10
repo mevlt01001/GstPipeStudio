@@ -1,11 +1,11 @@
 // main.cpp – gps-element: makes and changes custom GStreamer elements (docs/v3/step4-element-workshop.md §5).
-//   gps-element --plugins <folder> new <definition.json> | update <id> <definition.json> | list
+//   gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list
 //                                | build <id> | install <id> | import <folder or .so>
+// --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0 done, 1 not done, 2 usage.
 // SIGINT and SIGTERM stop a build.
 // A gate: it reads arguments, wires the modules and turns their answer into an exit code; it holds no rule.
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 #include <variant>
 #include <vector>
@@ -16,6 +16,7 @@
 #include "forge/workshop/workshop.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/places/places.h"
 #include "os/toolchain/toolchain.h"
 #include "wire/wire.h"
 
@@ -23,7 +24,7 @@ namespace {
 
 using namespace gps;
 
-const char* const kUsage = "gps-element --plugins <folder> new <definition.json> | update <id> <definition.json> | list"
+const char* const kUsage = "gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
     " | build <id> | install <id> | import <folder or .so>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on stdout.
 constexpr long kForceEndMs = 5000;
@@ -112,7 +113,8 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
 
 Reply answer(const Words& arguments) {
     Words words;
-    std::string root;
+    const os::Places places = os::places();
+    std::string root = places.plugins;
     for (size_t i = 0; i < arguments.size(); ++i) {
         if (arguments[i] == "--plugins" && i + 1 < arguments.size()) root = arguments[++i];
         else if (arguments[i].rfind("--", 0) == 0) return usage();
@@ -120,9 +122,8 @@ Reply answer(const Words& arguments) {
     }
     if (root.empty()) return usage();
     root = os::absolutePath(root);  // it goes into GStreamer's plugin path, which a relative one would spoil
-    engine::SupervisorEngine engine({os::programFolder() + "/gps-engine-worker", {forge::binaries(root)}});
-    const char* sdk = std::getenv("GPS_ELEMENT_SDK_DIR");
-    forge::Workshop workshop(engine, {root, sdk && *sdk ? os::absolutePath(sdk) : os::programFolder() + "/../sdk"});
+    engine::SupervisorEngine engine({places.worker, {forge::binaries(root)}});
+    forge::Workshop workshop(engine, {root, places.elementSdk});
     return answer(workshop, words);
 }
 

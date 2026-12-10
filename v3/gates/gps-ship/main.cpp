@@ -5,7 +5,6 @@
 // SIGINT and SIGTERM stop it; the folder is then as it was.
 // A gate: it reads arguments, wires the modules and turns their answer into an exit code; it holds no rule.
 #include <cstdio>
-#include <cstdlib>
 #include <map>
 #include <string>
 #include <variant>
@@ -17,6 +16,7 @@
 #include "gst/base/init.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/places/places.h"
 #include "ship/package/package.h"
 #include "wire/wire.h"
 
@@ -36,12 +36,6 @@ struct Reply {
 Reply usage() {
     std::fprintf(stderr, "%s\n", kUsage);
     return {2, wire::toJson(wire::ErrorReply{kUsage})};
-}
-
-// The process's own settings: read here, passed down.
-std::string environment(const char* name) {
-    const char* value = std::getenv(name);
-    return value ? value : "";
 }
 
 Reply replyTo(const ship::Outcome& outcome) {
@@ -73,11 +67,12 @@ Reply answer(const std::vector<std::string>& arguments) {
     }
     if (words.size() != 3) return usage();
 
-    auto planned = doc::planOfFile(words[0], os::pathList(environment("GPS_TEMPLATE_PATH")));
+    const os::Places own = os::places();
+    auto planned = doc::planOfFile(words[0], own.templatePath);
     if (auto* why = std::get_if<std::string>(&planned)) return replyTo({std::nullopt, words[0] + ": " + *why, {}});
     ship::Order order{words[1], options["--version"], options["--description"], std::move(std::get<model::Plan>(planned)), {}};
 
-    engine::SupervisorOptions engineOptions{os::programFolder() + "/gps-engine-worker"};
+    engine::SupervisorOptions engineOptions{own.worker};
     if (!options["--plugins"].empty()) {
         const std::string root = os::absolutePath(options["--plugins"]);
         engineOptions.pluginDirs = {forge::binaries(root)};
@@ -85,9 +80,7 @@ Reply answer(const std::vector<std::string>& arguments) {
             if (e.installed != forge::Installed::No) order.modules[e.spec.id] = forge::binaries(root) + "/" + e.module;
         }
     }
-    const std::string kit = environment("GPS_PACKAGE_KIT_DIR");
-    const ship::Places places{kit.empty() ? os::programFolder() + "/../kit" : os::absolutePath(kit),
-                              os::absolutePath(words[2])};
+    const ship::Places places{own.packageKit, os::absolutePath(words[2])};
     os::catchStopSignals(kForceEndMs);
     engine::SupervisorEngine engine(engineOptions);
     return replyTo(ship::package(engine, order, places, [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }, os::stopRequested));

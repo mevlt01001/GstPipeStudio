@@ -1,6 +1,6 @@
 # v3 Adım 6 — Stüdyo çekirdeği ve MCP
 
-> Durum: 6a bitti (§3 yazılan koda göredir). 6b ve 6c tanım. Carbon incelemesi işlendi (§11).
+> Durum: 6a ve 6b bitti (§3 ve §4 yazılan koda göredir). 6c tanım. Carbon incelemesi işlendi (§11).
 > Rehber: `module-guide.md` §1 (4. ve 5. aslan), §2 (C8, C14, C15, C24, C35), §6, §9'daki 6. adım satırı.
 > Önceki adım: `step5-packager.md`. v2 kaynakları: `studio/agents/`, `studio/mcptool/`, `gps-mcp.cpp`, `processenv.h`,
 > `studio/apppaths/`, `pipeline/graph/`, `agent_plugin/gstpipestudio/`, `tests/cli/cli_mcp_test.py`.
@@ -167,7 +167,7 @@ public:
 
 | Verilen | src | sink |
 |---|---|---|
-| `""` (argüman yok) | Tek Always pad; o yoksa tek şablon, aşağıdaki kurallarla. Birden çoksa hata: `demux has several src pads: audio_%u, video_%u` | Aynı; yalnız boş olanlar sayılır |
+| `""` (argüman yok) | Tek Always pad; o yoksa tek şablon, aşağıdaki kurallarla. Birden çoksa karşı ucun caps'ine uyan tek şablon (`h264parse → mp4mux`: `video_%u`); öyle biri yoksa hata: `demux has several src pads, name one: audio_%u, video_%u` | Aynı; yalnız boş olanlar sayılır |
 | Always pad'in adı | o; doluysa hata | o; doluysa hata |
 | Sometimes ya da Request şablonunun adı (`src_%u`, `wavparse`'ın `src`'si) | bağlantısı olmayan ilk sıra: `src_%u#k`. Request ise `requestSrc` en az `k+1` olur | `%`'li şablon: kendisi (her bağlantı kendi pad'ini ister). `%`'siz (`flvmux`'un `video`'su): o; doluysa hata |
 | `src_%u#k` | tam o sıra. Request'te `k` istenmiş pad sayısını geçemez: arada boş pad kalırdı | hata |
@@ -250,7 +250,7 @@ public:
 }
 ```
 
-İçi: `tools.cpp` (çizelge, argüman denetimi), `pipeline.cpp`, `catalog.cpp`, 6c'de `workshop.cpp`, `package.cpp`; `manual.cpp` (kılavuz, kaynaklar,
+İçi: `table.h` (iç yüz), `tools.cpp` (çizelge, argüman denetimi), `pipeline.cpp`, `catalog.cpp`, 6c'de `workshop.cpp`, `package.cpp`; `manual.cpp` (kılavuz, kaynaklar,
 istemler); `server.cpp` (yöntemler). İç yüzü, çizelgenin satırıdır:
 
 ```cpp
@@ -258,8 +258,8 @@ struct Argument {
     enum class Type { Text, Number, Flag, Object, Operations };
     std::string name;
     Type type;
+    std::string help;                    // "": accepted, but nobody is told about it (x, y, alias)
     bool required = false, nullable = false;
-    std::string help;
     std::vector<std::string> oneOf;      // Text: the only values
 };
 struct Tool { std::string name, help; std::vector<Argument> arguments; bool changes; /* the document or files */ … };
@@ -267,17 +267,18 @@ struct Tool { std::string name, help; std::vector<Argument> arguments; bool chan
 
 Çizelge iki tanedir: araçlar ve `edit_pipeline`'ın işlemleri. Her çağrı önce çizelgeye bakar: bilinmeyen, eksik ya da türü yanlış argüman hatadır
 (`edit_pipeline: op[2] connect: unknown field "source"; it takes src, sink, srcPad, sinkPad, caps`). Metin beklenen yerde sayı ve `true`/`false` de kabul
-edilir (özellik değerleri). Gönderilmemiş `arguments` boş nesnedir.
+edilir (özellik değerleri). `null`, ona anlam veren `value` ve `properties` dışında, argüman hiç verilmemiş sayılır. Gönderilmemiş `arguments` boş nesnedir.
 
 | Araç | Yanıt |
 |---|---|
 | `get_studio_manual` | kılavuz |
 | `get_pipeline_state` | `{"graph", "path", "modified", "validation"}` |
-| `edit_pipeline` | `{"ok":true,"created":[…],"graph":…}`. `clear` adı ve numarayı da sıfırlar (v2, ölçüldü), dosya yolunu bırakır |
-| `validate_pipeline` | `Report`, artı `"left":[…]`. Boş belge: v2'nin `{"status":"empty",…}`'i |
-| `probe_pipeline_metrics` | `{"status","message","ms","elements"}`; `elements` son örnek. v2'nin bütün örnekleri tutan `samples`'ı gider: 15 sn'de 60 kat metin |
+| `edit_pipeline` | `{"ok":true,"created":[…],"graph":…}`, içe almanın söyleyeceği varsa `"warnings"` da. `created` yalnız grup bittiğinde hâlâ duran elemanlardır. `clear` adı ve numarayı da sıfırlar (v2, ölçüldü), dosya yolunu bırakır |
+| `validate_pipeline` | `Report`, artı `"left":[…]`; `pads` kısadır: çalışan bir bağın yalnız src pad'i ve akan caps'i, açık bir pad'in her şeyi, 600 karakteri aşan metin kesik (84 KB → 6 KB, §12). Boş belge: v2'nin `{"status":"empty",…}`'i |
+| `probe_pipeline_metrics` | `{"status","message","ms","elements"}`; `elements`'in süreleri son **tam** örnekten (çeyrek saniye): en sonuncusu ondan artan dilimdir, çoğu kez boştur (ölçüldü); sayıları (tampon, QoS) baştan beri toplamdır. En çok 60 sn. v2'nin bütün örnekleri tutan `samples`'ı gider: 15 sn'de 60 kat metin |
 | `open_pipeline` `path` · `save_pipeline` `path`?, `overwrite`? | `{"path","modified","graph"}` · `{"path"}` |
-| `search_elements` | `{"elements":[FactoryEntry],"total"}`; `limit` 1–200 |
+| `inspect_media` `path` | `{"path","bytes","status","message","ms","streams":[{"caps","buffers"}]}`: `filesrc ! parsebin` doğrulanır, çıkan akışlar 10 sn'ye kadar okunup sayılır |
+| `search_elements` | `{"elements":[FactoryEntry],"total"}`; `limit` 1–200. Harf ve rakam dışındakiler aramada sayılmaz (`h264`, "H.264"ü bulur) |
 | `inspect_element` | `FactoryInfo` |
 
 `graph` (`wire::toJson(Graph)`): `name`; `elements:[{name,factory,group,props,requestSrc}]`; `links:[{srcElement,srcPad,sinkElement,sinkPad,caps,sinkPadProps}]`;
@@ -288,7 +289,8 @@ edilir (özellik değerleri). Gönderilmemiş `arguments` boş nesnedir.
 - `validate_pipeline` başarısız bir pipeline'da da `isError: false` döner: araç işini yapmıştır, hükmü `status` söyler (v2'deki gibi). Plan
   çıkarılamıyorsa (`template cam: not found`) `isError: true`.
 - **`tools/list`:** `edit_pipeline`'ın şeması bütün alanları açıklamalarıyla, isteğe bağlı olarak sayar; işlem başına ayrı şema (`oneOf`) yazılmaz, çünkü her
-  istemci onu anlamaz. `changes` olmayan araç `annotations.readOnlyHint: true` alır.
+  istemci onu anlamaz. `changes` olmayan araç `annotations.readOnlyHint: true` alır. `validate_pipeline` ve `probe_pipeline_metrics` almaz: pipeline'ı oynatırlar, `filesink` dosyasına yazar; istemci onları sormadan çalıştırmamalıdır.
+- **Yalnız var olan duyurulur:** 6b'de iki kaynak (`driver-manual`, `active-pipeline`) ve bir istem (`architect_pipeline`) vardır; ötekiler ve kılavuzdaki yerleri, anlattıkları araçlarla 6c'de gelir.
 - **Sürümler:** `2024-11-05`, `2025-03-26`, `2025-06-18`; tanınmayan istenirse sonuncusu. **Bilinmeyen araç:** v2'deki gibi `isError: true`.
 - **Kılavuz:** v2'nin metni, v3'e göre düzeltilmiş. §4'teki araç ve işlem çizelgeleri çizelgelerden üretilir. v2 testinin aradığı iki cümle durur.
 - `gps://workspace/active-pipeline` `get_pipeline_state` ile, `gps://workspace/custom-plugins` `list_custom_plugins` ile aynı metindir.
@@ -334,9 +336,9 @@ fazladır. `responseJson` yanıtın içeriğidir (`id` zarfı olmadan).
 
 ```cpp
 struct Places {                          // absolute
-    std::string worker, elementSdk, packageKit, agentPlugin;  // of this program
-    std::string plugins, templates, mcpAudit, home;           // the user's
-    std::vector<std::string> templatePath;                    // GPS_TEMPLATE_PATH
+    std::string worker, elementSdk, packageKit;  // of this program; 6c: agentPlugin
+    std::string plugins, templates, mcpAudit;    // the user's; 6c: home
+    std::vector<std::string> templatePath;       // GPS_TEMPLATE_PATH
 };
 Places places();  // only a gate calls it
 ```
@@ -399,11 +401,11 @@ kopyalar (`<programlar>/../agent_plugin/gstpipestudio`). Kopyası çıkarılmaz;
 | `session_test` | aç–düzenle–kaydet–aç: aynı belge; referanslı bir `.conf` açılıp kaydedilince referans durur; eski doğrulama görünmez; üstüne yazmama; ulaşılamayan eleman |
 | `transport_test` | sıra, iptal (sıradaki, çalışan, tutmayan), `ping` iş sürerken, `id` türleri, §4.2'nin hata kodları, girdinin sonu, açık girdide `stop` |
 | `audit_test` | iki süreç aynı anda yazar: `seq` tekrarsız; klasör yokken; dosya 0600 |
-| `tools_test` | her araç ve işlem: bilinmeyen, eksik, yanlış türde argüman; grubun ortasında hata; 5 kaynak, 3 istem; kılavuz her aracı ve işlemi anar; kılavuzdaki örnekler gerçekten çalışır |
+| `tools_test` | her araç ve işlem: bilinmeyen, eksik, yanlış türde argüman; grubun ortasında hata; kaynaklar, istemler (6c sonunda 5 ve 3); kılavuz her aracı ve işlemi anar; kılavuzdaki örnekler gerçekten çalışır |
 | `places_test` | `GPS_USER_DIR`, XDG değişkenleri, ikisi de yok |
 | `clients_test` | v2 durumları; `all`; başka anahtarlar ve sayılar bit bit durur; bozuk JSON'a dokunulmaz; TOML'da `env` kalır |
-| `cli_mcp_test.py` | v2'ninki, §1.1'deki tek farkla |
-| `cli_mcp_pipeline_test.py` | `tee` ile iki dal kurup doğrulama **tam**, bir dalı söküp yine **tam**; `add_gst_launch` grup içinde ve başarısızken; §1.2 #1, #3, #5; kaydet → `gps-run` çalıştırır (kod 0); iptal edilen yoklama; `--audit-dir`'siz |
+| `cli_mcp_test.py` | v2'ninin 1–7. bölümleri, v3'ün sözleşmesiyle (v2'nin dosyası konum da aradığı için olduğu gibi çalıştırılamaz): `gates/gps-mcp/tests`; denetim kaydının yerleri ve programın seçenekleri. 8. bölüm ve `export_pipeline_so` 6c'de |
+| `cli_mcp_pipeline_test.py` | `tee` ile iki dal kurup doğrulama **tam**, bir dalı söküp yine **tam**; `add_gst_launch` grup içinde ve başarısızken; §1.2 #1, #3, #5; kaydet → `gps-run` çalıştırır (kod 0); iptal edilen yoklama; girdinin sonu ve `SIGTERM`, geride süreç kalmadan |
 | `cli_mcp_build_test.py` | iskelet → kodu oku → kod → derle (önce bozuk: ileti nedenini söyler) → `add_element` → doğrula; paketle; `generate_host_integration_prompt`; iptal edilen derleme |
 
 Testler gerçek kullanıcı klasörüne dokunmaz: `GPS_USER_DIR` ve `--home` geçici klasördür.
@@ -436,7 +438,7 @@ Testler gerçek kullanıcı klasörüne dokunmaz: `GPS_USER_DIR` ve `--home` ge�
 
 - `2025-03-26` sürümünün toplu ileti dizileri (`[{…},{…}]`) desteklenmez (v2'deki gibi); bilinen istemciler yollamaz.
 - `inspect_element` uzundur (`videotestsrc` 15 KB, `x264enc` 19 KB): hepsi özellik açıklamasıdır (v2'deki gibi).
-- Bir bağlantının sink pad özellikleri (`compositor`'da `xpos`) MCP'den ayarlanamaz (v2'deki gibi).
+- Bir bağlantının sink pad özellikleri (`compositor`'da `xpos`) yalnız `add_gst_launch` ile yazılabilir (`sink_0::xpos=640`).
 - Kaydetmek `.conf`'taki açıklama satırlarını siler (v2'deki gibi).
 - Claude Code açıkken `~/.claude.json`'u o da yazar; iki yazma çakışırsa biri kaybolabilir (v2'deki gibi).
 - Denetim kaydı kendiliğinden küçülmez (v2'deki gibi).
@@ -462,3 +464,22 @@ Tam metin: `evidence/carbon-step6-review.md`. Karar: READY-WITH-FIXES, 14 bulgu.
 | 12 | Adı anılmayan v2 sözleşmeleri; ulaşılamayan eleman doğrulamayı zaman aşımına düşürür | Kabul, ikincisi ölçüldü (§1.1, §3.3, §4.1) |
 | 13 | Eksik testler | Kabul (§6) |
 | 14 | `commands`, `forge.replies`, `ship.replies` gereksiz | Kabul: üç modül eksildi (§2.1) |
+
+## 12. Gerçek modellerle deneme (2026-12-11)
+
+Hiçbir şey bilmeyen bir model yalnız `gps-mcp` ile doğru pipeline kurabiliyor mu? Claude Haiku 5.5 ve Sonnet 5.5, altı gerçekçi iş
+(test videosu; kayıt + RTP yayını; WebM'e çevirme; 2×2 mozaik; bozuk `.conf`'u onarma; DeepStream'de beş kamerada yüz takibi).
+Kaydedilen her `.conf` ayrıca `gps-run` ile çalıştırıldı, çıkan dosyaya bakıldı. 12'de 12 çalıştı; 11'i tam doğru. Bulunanlar:
+
+| Bulgu | Düzeltme |
+|---|---|
+| Sometimes pad'lerin bağlandığı Request sink pad'lerinin numarası her çalıştırmada değişiyordu (`nvstreammux`: kameraların yeri) | `gst.pipeline` bu pad'leri baştan, bağların sırasıyla ister |
+| `validate_pipeline` 62–84 KB; istemci modele vermiyor, model "doğrulayamadım" diyor | Kısa `pads` (§4.1) |
+| Ölçümün tampon sayıları son çeyrek saniyeninki; model "video çok kısa" sanıyor | Toplam sayılır (§4.1) |
+| Ağır pipeline durdurulurken "stopped answering" | `kStopForceKillMs` 2000 → 6000 |
+| `mp4mux`'a bağlarken "has several sink pads" | Karşı uca uyan seçilir (§3.2) |
+| Model çıkan dosyaya bakamıyor | `inspect_media`; yoklama 60 sn'ye kadar |
+| İçe alınan `nvv4l2h264enc` motoru çökertiyor (boş `constqp` geri yazılıyor) | `gst.value::changedProperties`; `step3-metrics-import.md` §12 |
+
+Düzeltmelerden sonra etkilenen işler yinelendi: hepsi doğru, modeller sonucu kendileri doğruladı. **Açık:** içinde DeepStream olan bir
+`add_gst_launch` yoklaması takılırsa 31 sn sonra "stopped answering" ile reddedilir; model o zaman elemanları tek tek ekliyor.

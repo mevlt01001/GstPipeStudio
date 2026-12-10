@@ -1,0 +1,30 @@
+// audit.h – the record of what AI clients asked and what they were told.
+// Secret (C35): the file (mcp_audit.jsonl, a JSON object a line), its keys, and how several programs write it at once.
+#pragma once
+
+#include <optional>
+#include <string>
+
+namespace gps::ai {
+
+struct Entry {
+    std::string clientName, clientVersion;
+    std::string mode;               // whose document it was about: "headless", this program's own
+    std::string method, target;     // "tools/call" and the tool; "resources/read" and the uri
+    std::string request, response;  // JSON
+    double ms = 0;
+    bool ok = true;
+    std::string error;
+};
+
+class AuditLog {
+public:
+    explicit AuditLog(std::string folder) : folder_(std::move(folder)) {}
+    // Adds it, under the next number, with the time and this process. nullopt, or why it could not.
+    std::optional<std::string> record(const Entry& entry);
+
+private:
+    std::string folder_;
+};
+
+}  // namespace gps::ai
