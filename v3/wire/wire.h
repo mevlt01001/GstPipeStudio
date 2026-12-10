@@ -56,18 +56,18 @@ struct ImportReply {
 };
 std::string toJson(const ImportReply& reply);  // {"status","message","nativeName","elements","links","warnings"}
 
-// ---- gps-element
+// ---- gps-element, gps-ship
+struct BuildDiagnostic {  // what the compiler said about a place in a file
+    std::string file;
+    int line = 0, column = 0;
+    std::string severity, message;
+};
 struct ElementReply {
     std::string status, message;     // "ok" and "", or "error" and why; the rest is then empty
     std::string id, folder, source;  // new, update, the import of a folder: the element, its folder, the file to write in
     std::string module;              // build, install, the import of a module: the module's file
     std::vector<std::string> factories;  // install, the import of a module: what can be used now
-    struct Diagnostic {
-        std::string file;
-        int line = 0, column = 0;
-        std::string severity, message;
-    };
-    std::vector<Diagnostic> diagnostics;  // build: what the compiler said, also when it went well
+    std::vector<BuildDiagnostic> diagnostics;  // build, also when it went well
 };
 struct ElementList {
     struct Row {
@@ -81,6 +81,18 @@ struct ElementList {
 };
 std::string toJson(const ElementReply& reply);  // {"status","message","id","folder","source","module","factories","diagnostics"}
 std::string toJson(const ElementList& list);    // {"plugins":[{"id",..}]}
+
+struct ShipReply {
+    std::string status, message;  // "ok" and "", or "error" and why; the rest is then empty, but for diagnostics
+    std::string name, library, guide, example;  // of the package: its files
+    struct Param { std::string name, element, property, type, defaultValue; };  // type: string|bool|int64|double
+    struct Port { std::string name, element, pad, caps; bool isSrc = false; };
+    std::vector<Param> params;
+    std::vector<Port> ports;
+    std::vector<BuildDiagnostic> diagnostics;
+};
+// {"status","message","name","library","guide","example","params":[{..,"default"}],"ports":[{"name","direction":"sink|src",..}],"diagnostics"}
+std::string toJson(const ShipReply& reply);
 
 // ---- the engine worker's protocol. One request per line in; any number of log and sample lines, then one
 // result or one error line out. A worker answers one request at a time; stopping and cancelling are SIGTERM (engine.supervisor).

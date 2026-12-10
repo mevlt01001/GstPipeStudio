@@ -20,4 +20,6 @@ Step 2d (done): `engine.supervisor` runs the engine in `gps-engine-worker` child
 Step 2e (done): `build-v3/plugins/libgstgpsconf.so` makes every `.conf` in `GPS_PIPELINE_PATH` an element — v2's `tests/plugin/plugin_test.py` passes unchanged.
 Step 3a (done): `gps-monitor plan.conf` prints a JSON sample every 250 ms — v2's `tests/cli/cli_monitor_test.py` passes unchanged.
 Step 3b (done): `gps-import --output plan.conf "a ! b"` writes a gst-launch description as a `.conf` — v2's `tests/cli/cli_import_test.py` passes unchanged.
+Step 4 (done): `gps-element` makes, builds, installs and imports custom elements — `docs/v3/step4-element-workshop.md`.
+Step 5 (done): `gps-ship plan.conf name folder` makes a pipeline a shared library for other programs — `docs/v3/step5-packager.md`.
 All programs land in `build-v3/bin/`.

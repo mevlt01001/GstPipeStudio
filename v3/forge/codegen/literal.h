@@ -4,11 +4,12 @@
 #include <string>
 #include <vector>
 
+#include "cppliteral/cppliteral.h"
 #include "forge/spec/spec.h"
 
 namespace gps::forge::codegen {
 
-std::string quoted(const std::string& text);     // "text" as a C++ string literal, any bytes
+inline std::string quoted(const std::string& text) { return cppLiteral(text); }
 const char* boolean(bool value);
 std::string number(float value);
 std::string caps(const Port& port);              // readCaps("...")

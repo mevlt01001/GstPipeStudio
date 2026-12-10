@@ -28,6 +28,9 @@ struct BuildResult {
     std::vector<Diagnostic> diagnostics;
 };
 
+// What a user without them installs, as a shell line.
+extern const char* const kInstallTools;
+
 // Blocks until it is built, failed or stopped. line hears each line as it comes; stop is asked all the while, and true
 // ends the build with everything it started. Both may be empty.
 BuildResult build(const CMakeBuild& what, const std::function<void(const std::string&)>& line, const std::function<bool()>& stop);

@@ -78,6 +78,7 @@ int main() {
         CHECK(gps::os::foldersIn(root) == std::vector<std::string>({root + "/a", root + "/b"}));
         CHECK(gps::os::foldersIn(root + "/none").empty());
         CHECK(gps::os::exists(root + "/broken") && !gps::os::exists(root + "/none"));
+        CHECK_EQ(gps::os::absolutePath(""), std::string());
         CHECK(gps::os::isFolder(root) && gps::os::isFolder(root + "/link") && !gps::os::isFolder(place + "/f") && !gps::os::isFolder(root + "/none"));
 
         // what is in it, copying and removing
@@ -93,6 +94,15 @@ int main() {
         chmod((place + "/f").c_str(), 0750);
         struct stat s {};
         CHECK(!gps::os::copyFile(place + "/f", root + "/h") && stat((root + "/h").c_str(), &s) == 0 && (s.st_mode & 0777) == 0750);
+        {   // over a file somebody reads: that one is not changed, the new one has the mode of what was copied
+            std::FILE* old = std::fopen((place + "/f").c_str(), "r");
+            CHECK(!gps::os::writeFileAtomic(root + "/new", "new") && chmod((root + "/new").c_str(), 0640) == 0);
+            CHECK(!gps::os::copyFile(root + "/new", place + "/f") && gps::os::readFile(place + "/f") == std::string("new"));
+            CHECK(old && std::fgetc(old) == 'x' && std::fgetc(old) == EOF);
+            if (old) std::fclose(old);
+            CHECK(stat((place + "/f").c_str(), &s) == 0 && (s.st_mode & 0777) == 0640);
+            CHECK(!gps::os::readFile(root) && gps::os::copyFile(root, root + "/i").value_or("").rfind("cannot copy ", 0) == 0);  // a folder
+        }
         CHECK(gps::os::copyFile(root + "/none", root + "/i").value_or("").rfind("cannot copy " + root + "/none: ", 0) == 0);
         gps::os::setWrittenAt(place + "/f", 1234);
         CHECK(gps::os::writtenAt(place + "/f") == 1234 && gps::os::writtenAt(root + "/none") == 0);

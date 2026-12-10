@@ -127,7 +127,7 @@ template <class V> void fields(V& v, ImportReply& r) {
     v("status", r.status); v("message", r.message); v("nativeName", r.nativeName);
     v("elements", r.elements); v("links", r.links); v("warnings", r.warnings);
 }
-template <class V> void fields(V& v, ElementReply::Diagnostic& d) {
+template <class V> void fields(V& v, BuildDiagnostic& d) {
     v("file", d.file); v("line", d.line); v("column", d.column); v("severity", d.severity); v("message", d.message);
 }
 template <class V> void fields(V& v, ElementReply& r) {
@@ -139,6 +139,16 @@ template <class V> void fields(V& v, ElementList::Row& r) {
     v("folder", r.folder); v("source", r.source); v("error", r.error);
 }
 template <class V> void fields(V& v, ElementList& l) { v("plugins", l.plugins); }
+template <class V> void fields(V& v, ShipReply::Param& p) {
+    v("name", p.name); v("element", p.element); v("property", p.property); v("type", p.type); v("default", p.defaultValue);
+}
+template <class V> void fields(V& v, ShipReply::Port& p) {
+    v("name", p.name); v.flag("direction", p.isSrc, "src", "sink"); v("element", p.element); v("pad", p.pad); v("caps", p.caps);
+}
+template <class V> void fields(V& v, ShipReply& r) {
+    v("status", r.status); v("message", r.message); v("name", r.name); v("library", r.library); v("guide", r.guide); v("example", r.example);
+    v("params", r.params); v("ports", r.ports); v("diagnostics", r.diagnostics);
+}
 template <class V> void fields(V& v, Request& r) {
     v("op", r.op); v("text", r.text); v("plan", r.plan); v("timeoutMs", r.timeoutMs); v("values", r.values);
     v("measure", r.measure);
@@ -298,6 +308,7 @@ std::string toJson(const CompatibleFactories& c) { return written(c); }
 std::string toJson(const ImportReply& reply) { return written(reply); }
 std::string toJson(const ElementReply& reply) { return written(reply); }
 std::string toJson(const ElementList& list) { return written(list); }
+std::string toJson(const ShipReply& reply) { return written(reply); }
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
     CapsAnswer a;
     if (const auto* ok = std::get_if<model::ParsedCaps>(&caps)) {

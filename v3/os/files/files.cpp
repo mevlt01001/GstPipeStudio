@@ -16,7 +16,6 @@
 #include <filesystem>
 #include <fstream>
 #include <random>
-#include <sstream>
 #include <system_error>
 
 namespace gps::os {
@@ -40,45 +39,51 @@ void syncFolder(const std::string& folder) {
     ::close(fd);
 }
 
-}  // namespace
-
-std::optional<std::string> readFile(const std::string& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return std::nullopt;
-    std::stringstream text;
-    text << file.rdbuf();
-    if (file.bad()) return std::nullopt;
-    return text.str();
-}
-
-std::optional<std::string> writeFileAtomic(const std::string& path, const std::string& bytes) {
+// The file, replaced in one step; mode: nullopt = the old file's, a new one's from the umask. Why not.
+std::optional<std::string> replaceFile(const std::string& path, const std::string& bytes, std::optional<mode_t> mode) {
     namespace fs = std::filesystem;
-    auto failed = [&](const std::string& why) { return std::optional<std::string>("cannot write " + path + ": " + why); };
     std::error_code ec;
     std::string target = path;
     if (fs::exists(path, ec)) target = fs::canonical(path, ec).string();
-    if (ec && ec != std::errc::no_such_file_or_directory) return failed(ec.message());
+    if (ec && ec != std::errc::no_such_file_or_directory) return ec.message();
     const std::string folder = folderOf(target);
     ec.clear();
     fs::create_directories(folder, ec);
-    if (ec) return failed(ec.message());
+    if (ec) return ec.message();
 
     // Beside the target: a rename replaces it in one step only within one file system.
     const std::string temporary = target + ".tmp" + std::to_string(std::random_device{}());
     struct stat old {};
-    const bool existed = ::stat(target.c_str(), &old) == 0;
+    if (!mode && ::stat(target.c_str(), &old) == 0) mode = old.st_mode & 07777;
     const int fd = ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
-    if (fd < 0) return failed(std::strerror(errno));
-    bool ok = (!existed || ::fchmod(fd, old.st_mode & 07777) == 0) && writeAll(fd, bytes);
+    if (fd < 0) return std::strerror(errno);
+    bool ok = (!mode || ::fchmod(fd, *mode) == 0) && writeAll(fd, bytes);
     int reason = ok ? 0 : errno;
     if (::close(fd) != 0 && ok) ok = false, reason = errno;
     if (ok && std::rename(temporary.c_str(), target.c_str()) != 0) ok = false, reason = errno;
     if (!ok) {
         std::remove(temporary.c_str());
-        return failed(std::strerror(reason));
+        return std::strerror(reason);
     }
     syncFolder(folder);
     return std::nullopt;
+}
+
+}  // namespace
+
+std::optional<std::string> readFile(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return std::nullopt;
+    std::string text;
+    char part[65536];
+    while (file.read(part, sizeof part) || file.gcount() > 0) text.append(part, static_cast<size_t>(file.gcount()));
+    if (file.bad()) return std::nullopt;  // a folder too
+    return text;
+}
+
+std::optional<std::string> writeFileAtomic(const std::string& path, const std::string& bytes) {
+    const auto why = replaceFile(path, bytes, std::nullopt);
+    return why ? std::optional<std::string>("cannot write " + path + ": " + *why) : std::nullopt;
 }
 
 std::string safeName(const std::string& name) {
@@ -113,10 +118,12 @@ bool isFolder(const std::string& path) {
 }
 
 std::optional<std::string> copyFile(const std::string& from, const std::string& to) {
-    std::error_code ec;
-    std::filesystem::create_directories(folderOf(to), ec);
-    if (!ec) std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec);
-    return ec ? std::optional<std::string>("cannot copy " + from + ": " + ec.message()) : std::nullopt;
+    struct stat st {};
+    std::optional<std::string> why;
+    if (::stat(from.c_str(), &st) != 0) why = std::strerror(errno);
+    else if (const auto bytes = readFile(from)) why = replaceFile(to, *bytes, st.st_mode & 07777);
+    else why = "it cannot be read";
+    return why ? std::optional<std::string>("cannot copy " + from + ": " + *why) : std::nullopt;
 }
 
 void remove(const std::string& path) {

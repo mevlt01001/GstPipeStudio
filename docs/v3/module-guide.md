@@ -104,6 +104,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C52 | Paketin kendini anlattığı gömülü metin: adı, parametreleri, portları | `ship.manifest` | üretilen C++ tabloları (`moduleabi`) |
 | C53 | Paketin çalışan içi: runtime ABI çağrıları canlı bir pipeline'ı nasıl sürer (iş parçacıkları, kilitler, durdurup yeniden başlatma) ve aynı pipeline nasıl eleman olur | `ship.module` | `export/`'un ürettiği kod (`moduleabi`, `gstplugin`) |
 | C54 | Canlı bir pipeline'ın durumunun çalıştırma için anlamı: neyin çalıştırmayı bitirdiği, ne olarak ve hangi sözlerle | `engine.verdict` | `gstreamer/session.cpp` `run()`, `export/` (`waitForEos`) |
+| C55 | Bir metnin C++ kodunda nasıl yazıldığı | `cppliteral` | `cescape`, `pluginscaffolder` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -137,7 +138,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (her MCP aracı bir komutun adaptörü), `ui.*` (C37)
 
 ### 3. Yazılım kararlarını saklayanlar
-- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44)
+- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44) · `cppliteral` (C55)
 
 ### 4. Dışarıya verilen kütüphaneler
 - `sdk.element` — özel eleman yazarlarının bağlandığı kütüphane (v2'deki hâli iyi; korunur).
@@ -192,6 +193,9 @@ zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `
 `build(id, satır, dur)`, `install(id)`, `importFolder(klasör)`, `importModule(dosya)`. `build` bloklar ve bir modülü kurmaz;
 `install` yalnız doğrulanmış modülü kurar.
 
+`ship.package` tek bir **işlevdir**: `package(katalog, sipariş, yerler, satır, dur)`. Bloklar; her şey hazır olup kütüphane yalıtılmış bir
+süreçte yüklenene kadar çıktı klasörüne dokunmaz.
+
 ---
 
 ## 6. Uses hiyerarşisi
@@ -200,12 +204,12 @@ zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
+L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.places · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.workshop
-L4  engine.verdict · engine.supervisor · doc.planning · doc.library
-L5  engine.local · doc.savepolicy · doc.validationschedule · doc.environment · ship.package · ship.module
+L4  engine.verdict · engine.supervisor · doc.planning · doc.library · ship.package
+L5  engine.local · doc.savepolicy · doc.validationschedule · doc.environment · ship.module
 L6  doc.session
 L7  commands
 L8  ai.tools · ai.bridge · ui.*
@@ -221,7 +225,7 @@ L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstg
 - `engine.verdict` hem `engine.local`'a hem `ship.module`'e hizmet eder: çalışan bir pipeline'a ikisi aynı hükmü verir. `engine.policy`'de değildir, çünkü o GStreamer'ı bilmez.
 - `gst.parse` `gst.pipeline`'ı kullanmaz: yoklamada ayrıştırıcının kurduğu pipeline'ın kendisi oynatılır. İkisi pad'leri aynı iki kuralla adlandırır (`gst.value::padOrigin`, `model.padkey`).
 - `ship.module` ev sahibinin sürecinde yaşar: motoru kullanır, `ship.package`'ı tanımaz. Paketin planı `wire`'ın biçimiyle gömülür.
-- `ship.package` → `doc.planning`, `os.toolchain`, `gst.registry`; paket motorun Qt'siz çekirdeğini **statik** bağlar, kurma kodu üretmez.
+- `ship.package` → `engine.api` (katalog soruları), `os.toolchain`, `ship.manifest`, `wire`; belge bilmez (planı kapı çıkarır), GStreamer bilmez. Paket motorun Qt'siz çekirdeğini **statik** bağlar, kurma kodu üretmez. `ship.module`'ü kod olarak değil, **kit** (derlenmiş arşiv + `package.cmake`) olarak kullanır.
 - Motor CLI'ları `.conf` okumak için `doc.conffile` + `doc.templates` + `doc.planning` kullanır; bu yüzden `doc.*` Qt'sizdir.
 
 Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama iş kuralı içermez.
@@ -238,6 +242,8 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 | Doğrulama | Bir seferde bir işçi; yenisi gelince eskisi `SIGTERM` → `SIGKILL` | Takılan bir akış iş parçacığı `NULL` durumunda kilitlenebilir; tek kesin çare süreci öldürmek |
 | Kayıt sorguları | Uzun ömürlü bir işçi | Hız |
 | İçe alma (`import`) | Her seferinde yeni bir işçi | Yabancı bir açıklamanın yüklediği eklenti çökebilir ya da kilitlenebilir; içe almalar seyrek |
+| Paketi yoklamak | Yeni eklenti dosyası gibi (`pluginFile`) | Aynı neden |
+| Paketin çalışması | Ev sahibi programın kendi süreci; yalıtım yok | Ev sahibi bunu bilerek seçer |
 | Derleme (`cmake`, `pkg-config`) | Her komut için yeni bir süreç grubu (`os.toolchain`) | Durdurulunca `make` ve `g++` de bitmeli |
 | Çalıştırma / izleme | Her `RunHandle` için ayrı işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer; bir çalıştırma diğerini çökertemez |
 

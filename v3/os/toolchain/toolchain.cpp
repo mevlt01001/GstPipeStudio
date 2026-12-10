@@ -18,6 +18,10 @@
 #include "os/process/process.h"
 
 namespace gps::os {
+
+const char* const kInstallTools =
+    "sudo apt install build-essential cmake ninja-build pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev";
+
 namespace {
 
 using Clock = std::chrono::steady_clock;

@@ -10,14 +10,11 @@
 namespace gps::forge {
 namespace {
 
-const char* const kInstallTools =
-    "sudo apt install build-essential cmake ninja-build pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev";
-
 std::string failure(os::BuildResult::End end) {
     switch (end) {
         case os::BuildResult::End::Ok: return "";
-        case os::BuildResult::End::MissingTool: return std::string("Custom plugins need CMake, a C++ compiler and pkg-config.\n") + kInstallTools;
-        case os::BuildResult::End::MissingPackages: return std::string("The GStreamer development packages are missing.\n") + kInstallTools;
+        case os::BuildResult::End::MissingTool: return std::string("Custom plugins need CMake, a C++ compiler and pkg-config.\n") + os::kInstallTools;
+        case os::BuildResult::End::MissingPackages: return std::string("The GStreamer development packages are missing.\n") + os::kInstallTools;
         case os::BuildResult::End::ConfigureFailed: return "CMake configuration failed.";
         case os::BuildResult::End::CompileFailed: return "Plugin compilation failed.";
         case os::BuildResult::End::Stopped: return "The build was stopped.";

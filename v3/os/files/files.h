@@ -18,11 +18,12 @@ std::optional<std::string> writeFileAtomic(const std::string& path, const std::s
 std::string safeName(const std::string& name);
 // The folder a path is in: "a/b.conf" -> "a", "b.conf" -> ".".
 std::string folderOf(const std::string& path);
-// The path from the root, without ".", ".." and a slash at the end; nothing needs to be there.
+// The path from the root, without ".", ".." and a slash at the end; nothing needs to be there. "" stays "".
 std::string absolutePath(const std::string& path);
 bool exists(const std::string& path);  // anything at all, a broken symbolic link too
 bool isFolder(const std::string& path);
-// The file's bytes and mode at another path, whose folders are made. nullopt when copied, otherwise why not.
+// The file's bytes and mode at another path, written as writeFileAtomic writes: who has the old file open goes on
+// reading it. nullopt when copied, otherwise "cannot copy <from>: <why>".
 std::optional<std::string> copyFile(const std::string& from, const std::string& to);
 void remove(const std::string& path);  // a file, or a folder with everything in it; nothing when it is not there
 // When a file was last written, in whole seconds; 0 when there is none.

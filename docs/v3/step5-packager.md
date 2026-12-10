@@ -1,6 +1,6 @@
 # v3 Adım 5 — Paketleyici
 
-> Durum: 5a (§12) ve 5b (§13) bitti. 5c henüz kod değil. Carbon incelemesi işlendi (§11).
+> Durum: bitti (5a §12, 5b §13, 5c §14). Carbon incelemesi işlendi (§11).
 > Rehber: `module-guide.md` §1 (3. aslan), §2 (C32, C33), §6, §9'daki 5. adım satırı. Önceki adım: `step4-element-workshop.md`.
 > v2 kaynakları: `studio/export/`, `studio/pipelineexport/`, `sdk/runtime/`, `studio/agents/tools/export/`,
 > `studio/tests/application_test.cpp` (152–218, 418–432).
@@ -90,7 +90,8 @@ v2'de bunu yalnız GUI ve MCP yapıyordu; CLI'sı yoktu.
 | `wire` (büyür) | Tek başına `Plan` (5b); `gps-ship` yanıtı (5c) | L3 | değişmez | 5b, 5c |
 | `ship.manifest` (yeni, **C52**) | Paketin kendini anlattığı gömülü metin | L1 | json | 5b |
 | `ship.module` (yeni, **C53**) | Paketin çalışan içi: ABI çağrıları ↔ canlı pipeline; iki yüz | L5 | engine.api, engine.metrics, engine.verdict, gst.base, gst.pipeline, model.plan, ship.manifest | 5b |
-| `ship.package` (yeni, C32) | Paketleme: neler denetlenir, ne derlenir, çıktı klasöründe ne durur | L5 | engine.api, model.catalog, model.padkey, model.plan, os.files, os.toolchain, ship.manifest | 5c |
+| `ship.package` (yeni, C32) | Paketleme: neler denetlenir, ne derlenir, çıktı klasöründe ne durur | L4 | cppliteral, engine.api, model.catalog, model.padkey, model.plan, os.files, os.toolchain, ship.manifest, wire | 5c |
+| `cppliteral` (yeni, **C55**) | Bir metnin C++ kodunda nasıl yazıldığı (bugün `forge.codegen`'in içinde) | L0 | — | 5c |
 | `os.files` (büyür) | `copyFile` atomik olur | L0 | — | 5c |
 | `gates/gps-ship` (yeni) | Kapı | L6 | doc.planning, engine.supervisor, forge.spec, forge.store, gst.base, model.plan, os.cli, os.files, os.toolchain, ship.manifest, ship.package, wire | 5c |
 
@@ -436,3 +437,20 @@ yeniden yazmak).
 
 Sınama: 48/48 test. Kod 43 yerden kasten bozuldu; ilk turda 38'i yakalandı, kalan beşi için test yazıldı ve hepsi yakalanır oldu.
 Bellek denetleyicisi (ASan) bellek hatası bulmadı; iş parçacığı denetleyicisinin (TSan) kalan kayıtları GLib ve glibc'nin içindendir.
+
+## 14. 5c'de tanımdan farklı olanlar
+
+| Ne | Neden |
+|---|---|
+| Kit `ship.module`'ün klasöründe (`ship/module/kit/`) tanımlanır | Kit, `ship.module`'ün derlenmiş hâlidir; nasıl bağlanacağını o bilir. `ship.package` yalnız `package.cmake`'i ve `runtime/`'ı tanır |
+| CMake değişkeni `GPS_PACKAGE_KIT_DIR` (tanımda `GPS_PACKAGE_KIT`) | Ortam değişkeniyle aynı ad; `GPS_PACKAGE_KIT` kitin kendi içinde kullandığı addır |
+| Yeni küçük modül: `cppliteral` (C55) | Bir metni C++ dizgesi yapma kuralı `forge.codegen`'in içindeydi; ikinci kullanıcısı çıkınca tek sahibi oldu |
+| `ship.package` `wire`'ı da kullanır, L5 değil L4 | Planın gömülü biçimi `wire`'ın (§13) |
+| `package(catalog, order, places, …)`: kit ve çıktı klasörü tek `Places` içinde | İki yan yana metin parametresi karıştırılabilirdi |
+| `os.files` `readFile` bir klasörü artık okumaz | Başlığı öyle diyordu ama boş dosya sayıyordu; `copyFile` üstüne kurulunca ortaya çıktı |
+
+Sınama: 51/51 test (`cli_ship_test` gerçek derleyiciyle ≈ 26 sn). Kod 60 yerden kasten bozuldu: ilk turda 51'i yakalandı; yedisi
+için test yazıldı, biri gereksiz koddu ve silindi, biri yanlış yazılmış bir bozmaydı. Hepsi yakalanır oldu.
+
+Denenmeyen: DeepStream elemanları olan bir pipeline (`nvv4l2decoder` …). Bu makinede o eklentiler yok; paketleyici hangi
+elemanın eksik olduğunu söyleyip durur.
