@@ -107,6 +107,32 @@ bool exists(const std::string& path) {
     return lstat(path.c_str(), &st) == 0;
 }
 
+bool isFolder(const std::string& path) {
+    struct stat st {};
+    return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+std::optional<std::string> copyFile(const std::string& from, const std::string& to) {
+    std::error_code ec;
+    std::filesystem::create_directories(folderOf(to), ec);
+    if (!ec) std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec);
+    return ec ? std::optional<std::string>("cannot copy " + from + ": " + ec.message()) : std::nullopt;
+}
+
+void remove(const std::string& path) {
+    nftw(path.c_str(), [](const char* one, const struct stat*, int, FTW*) { return ::remove(one); }, 16, FTW_DEPTH | FTW_PHYS);
+}
+
+long writtenAt(const std::string& path) {
+    struct stat st {};
+    return stat(path.c_str(), &st) == 0 ? static_cast<long>(st.st_mtim.tv_sec) : 0;
+}
+
+void setWrittenAt(const std::string& path, long seconds) {
+    const timespec times[2] = {{0, UTIME_OMIT}, {seconds, 0}};
+    utimensat(AT_FDCWD, path.c_str(), times, 0);
+}
+
 std::vector<std::string> pathList(const std::string& text) {
     std::vector<std::string> out;
     for (size_t start = 0;;) {
@@ -146,6 +172,27 @@ std::vector<std::string> foldersIn(const std::string& folder) {
     return out;
 }
 
+std::optional<Tree> treeOf(const std::string& folder) {
+    namespace fs = std::filesystem;
+    Tree tree;
+    std::error_code ec;
+    for (fs::recursive_directory_iterator entry(folder, ec), end; !ec && entry != end; entry.increment(ec)) {
+        if (entry->path().filename().string()[0] == '.') {
+            entry.disable_recursion_pending();
+            continue;
+        }
+        struct stat st {};
+        if (lstat(entry->path().c_str(), &st) != 0) continue;
+        const std::string path = entry->path().lexically_relative(folder).string();
+        if (S_ISLNK(st.st_mode)) tree.links.push_back(path);
+        else if (S_ISREG(st.st_mode)) tree.files.push_back(path);
+    }
+    if (ec) return std::nullopt;
+    std::sort(tree.files.begin(), tree.files.end());
+    std::sort(tree.links.begin(), tree.links.end());
+    return tree;
+}
+
 TempFolder::TempFolder(const std::string& prefix, const std::string& parent) {
     const char* tmp = std::getenv("TMPDIR");
     std::error_code ec;
@@ -163,8 +210,7 @@ std::optional<std::string> TempFolder::keepAs(const std::string& path) {
 }
 
 TempFolder::~TempFolder() {
-    if (path_.empty()) return;
-    nftw(path_.c_str(), [](const char* path, const struct stat*, int, FTW*) { return ::remove(path); }, 16, FTW_DEPTH | FTW_PHYS);
+    if (!path_.empty()) remove(path_);
 }
 
 }  // namespace gps::os

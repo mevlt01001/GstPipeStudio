@@ -1,6 +1,6 @@
 # v3 Adım 4 — Eleman atölyesi
 
-> Durum: 4a ve 4b KODLANDI (2026-12-10, notlar §11); 4c kodlanmadı. Carbon: READY-WITH-FIXES; 11 bulgunun hepsi işlendi (§10).
+> Durum: 4a, 4b ve 4c KODLANDI (2026-12-10, notlar §11). Carbon: READY-WITH-FIXES; 11 bulgunun hepsi işlendi (§10).
 > Rehber: `module-guide.md` §1, §5, §6 ve §9'daki 4. adım satırı. Önceki adımlar: `step1-engine-core.md`,
 > `step2-isolation-validation.md` (§10 #13: `refresh()` tasarımı), `step3-metrics-import.md`.
 > Kanıt: `evidence/carbon-step4-review.md`.
@@ -472,7 +472,7 @@ struct CMakeBuild {
 };
 struct BuildResult {
     enum class End { Ok, MissingTool, MissingPackages, ConfigureFailed, CompileFailed, Stopped } end;
-    std::string message, output;
+    std::string output;
     std::vector<Diagnostic> diagnostics;
 };
 // Blocks. line hears each output line; stop is asked every 20 ms, true ends the build and its children.
@@ -499,9 +499,13 @@ struct Build {                                  // .build-status.json
 std::string fingerprint(const std::string& id) const;                      // "" when it cannot be read
 std::string buildFolder(const std::string& id) const;
 std::optional<std::string> record(const std::string& id, const Build& build);          // why not
-std::optional<std::string> publish(const std::string& id, const std::string& file);    // -> .bin, only the recorded module
-std::variant<Entry, std::string> addFolder(const std::string& folder);                 // a source folder, copied in
-std::optional<std::string> addModule(const std::string& file, const std::vector<Spec>& specs);  // all of them or none
+std::string builtModule(const std::string& id) const;                                  // the file a build makes
+std::string moduleHash(const std::string& id) const;                                   // of that file
+std::optional<std::string> publish(const std::string& id);                             // -> .bin, only the recorded module
+std::variant<Spec, std::string> definitionIn(const std::string& folder) const;         // of a folder of sources
+std::optional<std::string> addFolder(const Spec& spec, const std::string& folder);     // copied in
+std::optional<std::string> moduleProblem(const std::string& file) const;               // why it can be no module here
+std::optional<std::string> addModule(const std::vector<Spec>& specs, const std::string& file);  // all of them or none
 ```
 
 **Derleme kaydı iki özet tutar.** Parmak izi yalnız kaynağı söyler; `build/` ona girmez. Tek başına yetmez: birisi `build/`'de
@@ -653,6 +657,26 @@ kimlik `create`'teki gibi boş olmalı. `build/` ve gizli dosyalar kopyalanmaz. 
 - `list` yanıtının `state`, `installed`, `error` alanları ve öteki yanıtların `module`, `factories`, `diagnostics` alanları 4c'de
   gelir: bugün doğru söylenemezlerdi.
 - Okunamayan ya da geçersiz bir tanım dosyası çıkış 1'dir (iş yapılamadı); 2 yalnız yanlış komut satırıdır.
+
+### 4c (2026-12-10)
+
+- 41/41 test geçti (yeni: `toolchain_test`, `workshop_test`); `cli_element` yedi türü gerçekten derleyip kurup çalıştırdığı
+  için ≈ 55 sn sürüyor. Kod 25 yerde bilerek bozuldu; 25'i de yakalandı.
+- **Bir derleme başlayınca kurulu modül `old` olur**, derleme başarısız olsa ya da durdurulsa bile: kayıt baştan boşaltılır,
+  dolayısıyla kurulu dosyanın doğrulanan son modül olduğu artık söylenemez. Modül çalışmayı sürdürür.
+- v2'nin kaydında modül özeti yoktur: v2'de derlenmiş bir eklenti v3'te `outdated` (kaydı yoksa `needs-build`) ve kuruluysa
+  `old` görünür. Makinedeki iki gerçek eklentide görüldü; bir kez yeniden derlemek yeter.
+- `os.toolchain` `os.files`'ı da kullanır (`exists`); `BuildResult::message` yok: hangi aracın eksik olduğu çıktının satırında,
+  iletiyi `forge.workshop` yazar.
+- `pkg-config`'e `--print-errors` eklendi: eksik paketin adı günlükte görünür (v2 söylemiyordu).
+- Durdurma, çıktının kapanmasını bekler (en çok 2 sn), sonra gruba SIGKILL: böylece SIGTERM'i yok sayan bir torun da biter.
+  Normal bitişte beklenmez; arkada bırakılan bir süreç derlemeyi asılı tutmaz.
+- `publish` ve `addFolder` depoda kalan bilgiyle çalışır: dosya yolunu atölye vermez. `definitionIn` ayrıdır, çünkü kimliğin
+  GStreamer'da boş olduğuna kopyalamadan önce bakılır.
+- `os.files` büyüdü: `isFolder`, `copyFile`, `remove`, `writtenAt`/`setWrittenAt`, `treeOf`. `treeOf` bir alt klasörü
+  okuyamazsa boş döner; yarım bir klasör sessizce içe alınmaz.
+- SDK'nın CMake adı ve istediği paketler `forge.codegen`'de (`kSdkPackage`, `pkgConfigPackages`): üretilen `CMakeLists.txt` ile
+  aynı gizi paylaşıyorlar.
 
 ## 12. Bilinen sınırlar
 

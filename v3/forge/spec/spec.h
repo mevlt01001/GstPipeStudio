@@ -87,5 +87,6 @@ std::optional<Range> rangeOf(const Property& property);  // of a number; nullopt
 std::string sourceFile(const std::string& id);   // "<id>.cpp"
 std::string moduleName(const std::string& id);   // "gst<id>": what CMake calls it
 std::string moduleFile(const std::string& id);   // "libgst<id>.so"
+constexpr const char* kCMakeFile = "CMakeLists.txt";
 
 }  // namespace gps::forge

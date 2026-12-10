@@ -59,17 +59,27 @@ std::string toJson(const ImportReply& reply);  // {"status","message","nativeNam
 // ---- gps-element
 struct ElementReply {
     std::string status, message;     // "ok" and "", or "error" and why; the rest is then empty
-    std::string id, folder, source;  // new, update: the element, its folder, the file to write in
+    std::string id, folder, source;  // new, update, the import of a folder: the element, its folder, the file to write in
+    std::string module;              // build, install, the import of a module: the module's file
+    std::vector<std::string> factories;  // install, the import of a module: what can be used now
+    struct Diagnostic {
+        std::string file;
+        int line = 0, column = 0;
+        std::string severity, message;
+    };
+    std::vector<Diagnostic> diagnostics;  // build: what the compiler said, also when it went well
 };
 struct ElementList {
     struct Row {
         std::string id, longName;
+        std::string state;      // needs-build|built|outdated|failed
+        std::string installed;  // no|old|current
         bool binaryOnly = false;
-        std::string folder, source;
+        std::string folder, source, error;
     };
     std::vector<Row> plugins;
 };
-std::string toJson(const ElementReply& reply);  // {"status","message","id","folder","source"}
+std::string toJson(const ElementReply& reply);  // {"status","message","id","folder","source","module","factories","diagnostics"}
 std::string toJson(const ElementList& list);    // {"plugins":[{"id",..}]}
 
 // ---- the engine worker's protocol. One request per line in; any number of log and sample lines, then one

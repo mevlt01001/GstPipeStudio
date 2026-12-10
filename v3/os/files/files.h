@@ -21,6 +21,13 @@ std::string folderOf(const std::string& path);
 // The path from the root, without ".", ".." and a slash at the end; nothing needs to be there.
 std::string absolutePath(const std::string& path);
 bool exists(const std::string& path);  // anything at all, a broken symbolic link too
+bool isFolder(const std::string& path);
+// The file's bytes and mode at another path, whose folders are made. nullopt when copied, otherwise why not.
+std::optional<std::string> copyFile(const std::string& from, const std::string& to);
+void remove(const std::string& path);  // a file, or a folder with everything in it; nothing when it is not there
+// When a file was last written, in whole seconds; 0 when there is none.
+long writtenAt(const std::string& path);
+void setWrittenAt(const std::string& path, long seconds);
 // A search path "a:b::c" as its folders, empty parts left out (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> pathList(const std::string& text);
 
@@ -29,6 +36,12 @@ std::vector<std::string> pathList(const std::string& text);
 std::vector<std::string> filesIn(const std::string& folder, const std::string& suffix);
 // The folders in folder, as full paths, sorted; hidden ones and symbolic links left out.
 std::vector<std::string> foldersIn(const std::string& folder);
+// Everything in folder at any depth, as paths from it, sorted; hidden files and folders left out, links not followed.
+// nullopt when some of it cannot be read.
+struct Tree {
+    std::vector<std::string> files, links;
+};
+std::optional<Tree> treeOf(const std::string& folder);
 
 // A new empty folder, in the system's temporary folder or in parent (made if it is not there); it goes, with everything
 // in it, when this object goes.

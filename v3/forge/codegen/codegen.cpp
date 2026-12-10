@@ -173,19 +173,25 @@ std::string sourceOf(const Spec& spec) {
 std::string cmakeOf(const Spec& spec) {
     return "cmake_minimum_required(VERSION 3.16)\n"
            "project(" + spec.id + " LANGUAGES CXX)\n"
-           "find_package(GpsElementSdk CONFIG REQUIRED)\n"
+           "find_package(" + kSdkPackage + " CONFIG REQUIRED)\n"
            "add_library(custom_plugin MODULE " + sourceFile(spec.id) + ")\n"
            "set_target_properties(custom_plugin PROPERTIES OUTPUT_NAME " + moduleName(spec.id) + " CXX_EXTENSIONS OFF)\n"
            "target_compile_features(custom_plugin PRIVATE cxx_std_17)\n"
            "target_compile_options(custom_plugin PRIVATE -Wall -Wextra)\n"
            "target_link_options(custom_plugin PRIVATE -Wl,--no-undefined)\n"
-           "target_link_libraries(custom_plugin PRIVATE GpsElementSdk::Plugin)\n\n" +
+           "target_link_libraries(custom_plugin PRIVATE " + kSdkPackage + "::Plugin)\n\n" +
            kDependencies.whole(spec);
 }
 
 }  // namespace
 
 Files generate(const Spec& spec) { return {sourceOf(spec), cmakeOf(spec)}; }
+
+const std::vector<std::string>& pkgConfigPackages() {
+    static const std::vector<std::string> packages{"gstreamer-1.0", "gstreamer-base-1.0", "gstreamer-video-1.0", "gstreamer-audio-1.0",
+                                                   "gstreamer-allocators-1.0"};
+    return packages;
+}
 
 std::variant<Files, std::string> regenerate(const Spec& spec, const Files& now) {
     Files next = now;

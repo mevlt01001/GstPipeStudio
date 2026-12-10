@@ -1,0 +1,36 @@
+// toolchain.h – building a CMake project.
+// Secret (C11): which programs do it and with which arguments, how their output is read, how a build is stopped. What
+// is built is its user's (forge.workshop).
+#pragma once
+
+#include <functional>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace gps::os {
+
+struct Diagnostic {  // one thing the compiler said about a place in a file
+    std::string file, severity, message;  // severity: "fatal error", "error", "warning", "note"
+    int line = 0, column = 0;             // 0 = not told
+};
+
+struct CMakeBuild {
+    std::string source, build;                                   // absolute folders; build is made
+    std::vector<std::pair<std::string, std::string>> variables;  // CMake's -D
+    std::vector<std::string> packages;                           // pkg-config must know them
+};
+
+struct BuildResult {
+    enum class End { Ok, MissingTool, MissingPackages, ConfigureFailed, CompileFailed, Stopped };
+    End end = End::Ok;
+    std::string output;  // every line, the commands too
+    std::vector<Diagnostic> diagnostics;
+};
+
+// Blocks until it is built, failed or stopped. line hears each line as it comes; stop is asked all the while, and true
+// ends the build with everything it started. Both may be empty.
+BuildResult build(const CMakeBuild& what, const std::function<void(const std::string&)>& line, const std::function<bool()>& stop);
+std::vector<Diagnostic> diagnosticsOf(const std::string& output);
+
+}  // namespace gps::os

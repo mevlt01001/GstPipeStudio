@@ -1,6 +1,6 @@
 // plugin.cpp – a GStreamer plugin for the engine's tests: one passthrough element, named as the plugin.
-// Built as three modules: sound, with a symbol nobody has (GPS_TEST_UNRESOLVED), and one that crashes when it is loaded
-// (GPS_TEST_CRASH). GPS_TEST_NAME names the plugin and its factory.
+// Built as four modules: sound, with a symbol nobody has (GPS_TEST_UNRESOLVED), one that crashes when it is loaded
+// (GPS_TEST_CRASH), and one with a second factory (GPS_TEST_TWO). GPS_TEST_NAME names the plugin and its factory.
 #include <cstdlib>
 
 #include <gst/base/gstbasetransform.h>
@@ -33,6 +33,9 @@ void pass_init(Pass*) {
 gboolean init(GstPlugin* plugin) {
 #ifdef GPS_TEST_CRASH
     std::abort();
+#endif
+#ifdef GPS_TEST_TWO
+    if (!gst_element_register(plugin, G_STRINGIFY(GPS_TEST_NAME) "_more", GST_RANK_NONE, pass_get_type())) return FALSE;
 #endif
     return gst_element_register(plugin, G_STRINGIFY(GPS_TEST_NAME), GST_RANK_NONE, pass_get_type());
 }

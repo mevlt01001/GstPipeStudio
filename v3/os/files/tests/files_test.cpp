@@ -78,6 +78,28 @@ int main() {
         CHECK(gps::os::foldersIn(root) == std::vector<std::string>({root + "/a", root + "/b"}));
         CHECK(gps::os::foldersIn(root + "/none").empty());
         CHECK(gps::os::exists(root + "/broken") && !gps::os::exists(root + "/none"));
+        CHECK(gps::os::isFolder(root) && gps::os::isFolder(root + "/link") && !gps::os::isFolder(place + "/f") && !gps::os::isFolder(root + "/none"));
+
+        // what is in it, copying and removing
+        CHECK(!gps::os::copyFile(place + "/f", root + "/a/deep/g") && gps::os::readFile(root + "/a/deep/g") == std::string("x"));
+        const auto tree = gps::os::treeOf(root);
+        CHECK(tree && tree->files == std::vector<std::string>({"a/deep/g", "a/f", "b/f"}) && tree->links == std::vector<std::string>({"broken", "link"}));
+        CHECK(!gps::os::treeOf(root + "/none"));
+        if (geteuid() != 0) {  // half of it would be taken for all of it
+            chmod((root + "/a/deep").c_str(), 0);
+            CHECK(!gps::os::treeOf(root));
+            chmod((root + "/a/deep").c_str(), 0755);
+        }
+        chmod((place + "/f").c_str(), 0750);
+        struct stat s {};
+        CHECK(!gps::os::copyFile(place + "/f", root + "/h") && stat((root + "/h").c_str(), &s) == 0 && (s.st_mode & 0777) == 0750);
+        CHECK(gps::os::copyFile(root + "/none", root + "/i").value_or("").rfind("cannot copy " + root + "/none: ", 0) == 0);
+        gps::os::setWrittenAt(place + "/f", 1234);
+        CHECK(gps::os::writtenAt(place + "/f") == 1234 && gps::os::writtenAt(root + "/none") == 0);
+        gps::os::remove(root + "/link");  // the link, not what it points at
+        gps::os::remove(root + "/a");
+        gps::os::remove(root + "/none");
+        CHECK(!gps::os::exists(root + "/link") && !gps::os::exists(root + "/a") && gps::os::exists(place + "/f"));
     }
     CHECK_EQ(gps::os::absolutePath("/a/./b/../c//"), std::string("/a/c"));
     CHECK_EQ(gps::os::absolutePath("/"), std::string("/"));

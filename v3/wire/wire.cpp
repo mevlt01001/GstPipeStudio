@@ -127,11 +127,16 @@ template <class V> void fields(V& v, ImportReply& r) {
     v("status", r.status); v("message", r.message); v("nativeName", r.nativeName);
     v("elements", r.elements); v("links", r.links); v("warnings", r.warnings);
 }
+template <class V> void fields(V& v, ElementReply::Diagnostic& d) {
+    v("file", d.file); v("line", d.line); v("column", d.column); v("severity", d.severity); v("message", d.message);
+}
 template <class V> void fields(V& v, ElementReply& r) {
     v("status", r.status); v("message", r.message); v("id", r.id); v("folder", r.folder); v("source", r.source);
+    v("module", r.module); v("factories", r.factories); v("diagnostics", r.diagnostics);
 }
 template <class V> void fields(V& v, ElementList::Row& r) {
-    v("id", r.id); v("longName", r.longName); v("binaryOnly", r.binaryOnly); v("folder", r.folder); v("source", r.source);
+    v("id", r.id); v("longName", r.longName); v("state", r.state); v("installed", r.installed); v("binaryOnly", r.binaryOnly);
+    v("folder", r.folder); v("source", r.source); v("error", r.error);
 }
 template <class V> void fields(V& v, ElementList& l) { v("plugins", l.plugins); }
 template <class V> void fields(V& v, Request& r) {

@@ -184,8 +184,9 @@ class Engine : public Catalog, public Runner {};
 değildir:** `engine.local` aynı sonuçları verir ama takılan bir elemanı öldüremez; bu yüzden onu yalnız kendisi
 zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `engine.supervisor` kullanır.
 
-`forge.workshop` tek uygulamalı bir **somut** sınıftır (sanal metot yok): `list()`, `create(spec)`, `update(id, spec)`
-(4b); `build(id, …)`, `install(id)`, içe alma (4c); dosya ve derleme çıktıları opak eklenti kimliğinin arkasında kalır.
+`forge.workshop` tek uygulamalı bir **somut** sınıftır (sanal metot yok): `list()`, `create(spec)`, `update(id, spec)`,
+`build(id, satır, dur)`, `install(id)`, `importFolder(klasör)`, `importModule(dosya)`. `build` bloklar ve bir modülü kurmaz;
+`install` yalnız doğrulanmış modülü kurar.
 
 ---
 
@@ -223,7 +224,7 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 
 ## 7. Süreç yapısı (çalışırken orkestrasyon)
 
-`engine.supervisor` beş süreç ömrünü bilir; v2'de bu bilgi beş ayrı yere dağılmıştı:
+`engine.supervisor` beş süreç ömrünü bilir (derleme `os.toolchain`'indir); v2'de bu bilgi beş ayrı yere dağılmıştı:
 
 | İş | Süreç | Neden |
 |---|---|---|
@@ -231,9 +232,9 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 | Doğrulama | Bir seferde bir işçi; yenisi gelince eskisi `SIGTERM` → `SIGKILL` | Takılan bir akış iş parçacığı `NULL` durumunda kilitlenebilir; tek kesin çare süreci öldürmek |
 | Kayıt sorguları | Uzun ömürlü bir işçi | Hız |
 | İçe alma (`import`) | Her seferinde yeni bir işçi | Yabancı bir açıklamanın yüklediği eklenti çökebilir ya da kilitlenebilir; içe almalar seyrek |
+| Derleme (`cmake`, `pkg-config`) | Her komut için yeni bir süreç grubu (`os.toolchain`) | Durdurulunca `make` ve `g++` de bitmeli |
 | Çalıştırma / izleme | Her `RunHandle` için ayrı işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer; bir çalıştırma diğerini çökertemez |
 
-- Derleme alt süreçleri `os.toolchain`'dedir.
 - MCP ayrı süreçtir; GUI açıksa `ai.bridge` ile canlı belgeye bağlanır, değilse kendi ekransız oturumunu açar.
 - Hepsini **program kapısı** kurar ve bağlar; hiçbir modül kardeşini kendisi bulmaz.
 
