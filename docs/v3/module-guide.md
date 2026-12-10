@@ -96,6 +96,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C45 | Süreç içi çalıştırma döngüsü: iş parçacığı, bus yoklama aralığı, gözlemci kuyruğunun boyu | `engine.local` | `gstreamer/session.cpp` döngüleri |
 | C46 | Fabrika bilgisinin değer gösterimi (giriş, pad şablonu, özellik bilgisi) | `model.catalog` | `inspector` yapıları, GUI katalog modeli |
 | C47 | Bir komut satırı aracının süreç tesisatı: tek JSON satırı gerçek stdout'a, `SIGINT`/`SIGTERM` durdurma isteği ve zorla bitiş | `os.cli` | `common.h` (`Output`, `installStopHandler`) |
+| C49 | Bir elemandan geçenlerin ham sayaçlarının gösterimi (C48, 3b'nin `doc.importing`'ine ayrıldı) | `model.meter` | `telemetry` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -129,7 +130,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (her MCP aracı bir komutun adaptörü), `ui.*` (C37)
 
 ### 3. Yazılım kararlarını saklayanlar
-- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `json` (C43) · `geometry` (C44)
+- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44)
 
 ### 4. Dışarıya verilen kütüphaneler
 - `sdk.element` — özel eleman yazarlarının bağlandığı kütüphane (v2'deki hâli iyi; korunur).
@@ -169,7 +170,7 @@ class Runner {                                        // pipeline work
 public:
     virtual ~Runner() = default;
     virtual Report       validate(const Plan&, const ValidateOptions&, const CancelToken&) = 0;
-    virtual RunHandle    run(const Plan&, const ParamValues&, const RunOptions&, std::shared_ptr<RunObserver>) = 0;
+    virtual RunHandle    run(const Plan&, const ParamValues&, const RunOptions&, std::shared_ptr<RunObserver>) = 0;  // RunOptions::measure: RunObserver::sample
     virtual ImportResult import(const std::string& launchText, const ImportOptions&) = 0;  // step 3
 };
 class Engine : public Catalog, public Runner {};
@@ -191,7 +192,7 @@ zaten ayrı bir süreç olan CLI'lar ve testler kullanır. GUI, MCP ve atölye `
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · model.padkey · model.caps · gst.base · os.cli · os.files · os.places · os.settings · nvidia.badge · qtui
+L0  json · geometry · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.places · os.settings · nvidia.badge · qtui
 L1  model.plan · model.graph · model.catalog · os.toolchain · forge.spec · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · model.history · forge.archetypes · layoutengine · sdk.element
 L3  wire · gst.pipeline · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.codegen
@@ -207,6 +208,7 @@ L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstg
 - `engine.supervisor` → `wire`, `engine.api`, `engine.policy`, `os.files` (yollar kapıdan gelir; alt süreçte `gps-engine-worker` çalıştırır; işçi `engine.local`'i kullanır).
 - `doc.*` ve `forge.workshop` motoru yalnız **arayüzden** (`engine.api`, L2) kullanır; hangi uygulamanın verileceğine kapı karar verir.
 - `doc.conffile` şablonları açmaz (ham kayıt); `doc.templates` parmak izi için `doc.conffile`'ı kullanır; `doc.planning` ikisini kullanır. v2'deki `conf ↔ templates` döngüsü böylece yok.
+- `gst.pipeline` ham sayar (`model.meter`), `engine.metrics` (C19) onlardan rapor edilen sayıları çıkarır; ikisi birbirini kullanmaz.
 - `gst.pipeline` politikayı kullanmaz: süreleri ve geçici uç kararını `engine.local` `engine.policy`'den okuyup ona seçenek olarak verir. Politika saf kuraldır (sayılar + `Report`'tan karar).
 - `gst.parse` → `gst.pipeline` (sometimes pad'leri görmek için pipeline'ı oynatır).
 - `ship.package` → `doc.planning`, `os.toolchain`, `gst.registry`; paket motorun Qt'siz çekirdeğini **statik** bağlar, kurma kodu üretmez.

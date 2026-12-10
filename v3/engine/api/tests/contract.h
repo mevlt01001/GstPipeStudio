@@ -22,8 +22,13 @@ using model::Plan;
 
 struct Collect : engine::RunObserver {
     std::vector<std::string> lines;
-    bool done = false;
+    std::vector<engine::MetricsSample> samples;
+    bool done = false, late = false;  // late: a sample after the end
     void log(const std::string& line) override { lines.push_back(line); }
+    void sample(const engine::MetricsSample& s) override {
+        samples.push_back(s);
+        late = late || done;
+    }
     void finished(const engine::RunResult&) override { done = true; }
 };
 
@@ -247,11 +252,61 @@ inline void validateCases(engine::Engine& e) {
     if (!(took < 800)) std::printf("   cancel took %.0f ms\n", took);
 }
 
+// Step 3: samples of a run that is measured.
+inline void metricsCases(engine::Engine& e) {
+    std::puts("-- samples");
+    auto measured = [&](const Plan& plan, long timeoutMs, bool measure, Collect& seen) {
+        auto handle = e.run(plan, {}, {timeoutMs, measure}, std::shared_ptr<Collect>(&seen, [](Collect*) {}));
+        return handle.wait();
+    };
+    Plan ten;
+    ten.elements = {el("v", "videotestsrc", {{"num-buffers", "10"}}), el("i", "identity"), el("k", "fakesink")};
+    ten.links = {ln("v", "src", "i", "sink"), ln("i", "src", "k", "sink")};
+    {
+        Collect seen;
+        CHECK(measured(ten, 0, true, seen).end == End::Eos);
+        CHECK(!seen.samples.empty() && seen.done && !seen.late);
+        std::uint64_t out = 0, passed = 0;
+        for (const auto& s : seen.samples) {
+            CHECK(s.elements.size() == 3 && s.elements[0].element == "v" && s.elements[2].element == "k");
+            out += s.elements[0].outputBuffers;
+            passed += s.elements[1].inputBuffers;
+        }
+        CHECK(out == 10 && passed == 10);
+        CHECK(!seen.samples.empty() && seen.samples.back().elements[0].queueMs < 0);  // unknown stays unknown
+    }
+    {
+        Collect seen;
+        CHECK(measured(ten, 0, false, seen).end == End::Eos);
+        CHECK(seen.samples.empty());
+    }
+    {  // a live run: a sample every 250 ms and one at the end
+        Plan p = ten;
+        p.elements[0].props = {{"is-live", "true"}};
+        Collect seen;
+        CHECK(measured(p, 900, true, seen).end == End::Timeout);
+        CHECK(seen.samples.size() >= 3);
+        bool age = false;
+        for (const auto& s : seen.samples) age = age || s.elements[0].ageMs >= 0;
+        CHECK(age);
+        for (size_t i = 1; i < seen.samples.size(); ++i) CHECK(seen.samples[i].elapsedMs > seen.samples[i - 1].elapsedMs);
+    }
+    {  // refused while it runs: what was measured until then is still told
+        Plan p;
+        p.elements = {el("a", "audiotestsrc", {{"num-buffers", "5"}}), el("w", "wavenc"), el("d", "decodebin")};
+        p.links = {ln("a", "src", "w", "sink"), ln("w", "src", "d", "sink")};
+        Collect seen;
+        CHECK(measured(p, 5000, true, seen).end == End::Refused);
+        CHECK(!seen.samples.empty() && !seen.late);
+    }
+}
+
 // Everything; the caller finishes with gps::testing::finish.
 inline void engineContract(engine::Engine& e, const std::string& tmp) {
     runCases(e, tmp);
     catalogCases(e);
     validateCases(e);
+    metricsCases(e);
 }
 
 }  // namespace gps::contract

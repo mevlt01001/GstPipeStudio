@@ -4,6 +4,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -18,7 +19,8 @@
 namespace gps::engine {
 
 struct RunOptions {
-    long timeoutMs = 0;  // 0 = none; engine.policy gives the range
+    long timeoutMs = 0;    // 0 = none; engine.policy gives the range
+    bool measure = false;  // the observer hears samples too; false: nothing is measured, at no cost
 };
 
 struct RunResult {
@@ -29,11 +31,29 @@ struct RunResult {
     double ms = 0;         // how long the run took
 };
 
+// What went through one plan element since the sample before; a negative number is unknown.
+struct ElementMetrics {
+    std::string element;
+    double ageMs = -1;         // live pipelines: how late an outgoing buffer is against the clock, the mean
+    double queueMs = -1;       // the time a queue holds now
+    double processingMs = -1;  // from an input to the next output, the mean of the finished cycles
+    double pendingMs = -1;     // how long an input has waited for an output
+    std::uint64_t processingCycles = 0;
+    double dropRatePercent = -1;  // of the buffers QoS messages told about
+    std::uint64_t qosProcessed = 0, qosDropped = 0;
+    std::uint64_t inputBuffers = 0, outputBuffers = 0;
+};
+struct MetricsSample {
+    double elapsedMs = 0;  // since the run began
+    std::vector<ElementMetrics> elements;  // plan order
+};
+
 // Hears a run. Called on the engine's own thread, never at the same time from two threads; must not block or throw.
 class RunObserver {
 public:
     virtual ~RunObserver() = default;
     virtual void log(const std::string& line) = 0;
+    virtual void sample(const MetricsSample&) {}  // with RunOptions::measure; the last one comes before finished
     virtual void finished(const RunResult& result) = 0;
 };
 
@@ -41,8 +61,9 @@ public:
 class RunControl {
 public:
     virtual ~RunControl() = default;
-    virtual void stop() = 0;          // ask the run to end; it ends as Interrupted
-    virtual RunResult wait() = 0;     // blocks until the run has ended
+    virtual void stop() = 0;            // ask the run to end; it ends as Interrupted
+    virtual bool waitFor(long ms) = 0;  // true when the run has ended, waiting at most ms for it
+    virtual RunResult wait() = 0;       // blocks until the run has ended
 };
 
 // One run. Move-only; destroying it stops the run and waits for it.
@@ -59,6 +80,15 @@ public:
     }
     void stop() { control_->stop(); }
     RunResult wait() { return control_->wait(); }
+    // Waits, and stops the run the first time shouldStop() is true; it is asked every pollMs (engine.policy).
+    RunResult waitUntil(const std::function<bool()>& shouldStop, long pollMs) {
+        for (bool asked = false; !control_->waitFor(pollMs);) {
+            if (asked || !shouldStop()) continue;
+            control_->stop();
+            asked = true;
+        }
+        return control_->wait();
+    }
 
 private:
     std::unique_ptr<RunControl> control_;

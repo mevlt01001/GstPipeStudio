@@ -41,7 +41,8 @@ const OpNames& names(Request::Op) {
     return n;
 }
 
-// ---- the lists. v(key, member); v.flag(key, member, yes, no) for a bool written as one of two words.
+// ---- the lists. v(key, member); v.flag(key, member, yes, no) for a bool written as one of two words;
+// v.optional(key, member) for a number whose negative values mean "unknown" (null); v.constant(key, text) is only written.
 
 struct CapsAnswer {  // gps-inspect's one shape for both outcomes of caps()
     bool ok = false;
@@ -55,6 +56,19 @@ struct RunEnd {  // the worker's RunResult: gps-run's keys and the element
 template <class V> void fields(V& v, ErrorReply& r) { v("error", r.error); }
 template <class V> void fields(V& v, RunResult& r) { v("status", r.end); v("message", r.message); v("ms", r.ms); }
 template <class V> void fields(V& v, RunEnd& e) { fields(v, e.result); v("element", e.result.element); }
+
+template <class V> void fields(V& v, engine::ElementMetrics& m) {
+    v("element", m.element);
+    v.optional("ageMs", m.ageMs); v.optional("queueMs", m.queueMs);
+    v.optional("processingMs", m.processingMs); v.optional("pendingMs", m.pendingMs);
+    v("processingCycles", m.processingCycles); v.optional("dropRatePercent", m.dropRatePercent);
+    v("qosProcessed", m.qosProcessed); v("qosDropped", m.qosDropped);
+    v("inputBuffers", m.inputBuffers); v("outputBuffers", m.outputBuffers);
+}
+template <class V> void fields(V& v, engine::MetricsSample& s) {
+    v.constant("type", "sample");  // gps-monitor prints samples and, at the end, a RunResult
+    v("elapsedMs", s.elapsedMs); v("elements", s.elements);
+}
 
 template <class V> void fields(V& v, model::CapsField& f) { v("name", f.name); v("type", f.type); v("kind", f.kind); v("values", f.values); }
 template <class V> void fields(V& v, model::CapsStructure& s) { v("media", s.media); v("features", s.features); v("fields", s.fields); }
@@ -108,6 +122,7 @@ template <class V> void fields(V& v, model::Plan::Param& p) { v("name", p.name);
 template <class V> void fields(V& v, model::Plan& p) { v("elements", p.elements); v("links", p.links); v("params", p.params); }
 template <class V> void fields(V& v, Request& r) {
     v("op", r.op); v("text", r.text); v("plan", r.plan); v("timeoutMs", r.timeoutMs); v("values", r.values);
+    v("measure", r.measure);
 }
 
 // Pad keys travel as their display text, "dm.src_%u#0" and "mix.sink_%u"; a refusal as "src -> sink: reason".
@@ -124,11 +139,18 @@ public:
         value(member);
     }
     void flag(const char* key, bool member, const char* yes, const char* no) { w.key(key).string(member ? yes : no); }
+    void optional(const char* key, double member) {
+        w.key(key);
+        if (member < 0) w.null();
+        else w.number(member);
+    }
+    void constant(const char* key, const char* text) { w.key(key).string(text); }
 
     void value(const std::string& s) { w.string(s); }
     void value(bool b) { w.boolean(b); }
     void value(int i) { w.integer(i); }
     void value(long i) { w.integer(i); }
+    void value(std::uint64_t i) { w.integer(static_cast<long long>(i)); }
     void value(double d) { w.number(d); }
     void value(const model::SrcPadKey& k) { w.string(model::displayName(k)); }
     void value(const model::SinkPadKey& k) { w.string(model::displayName(k)); }
@@ -179,6 +201,8 @@ public:
     void flag(const char* key, bool& member, const char* yes, const char*) {
         if (const json::Value* v = object_.find(key)) member = v->text == yes;
     }
+    void optional(const char* key, double& member) { (*this)(key, member); }  // null is no number: the default stays
+    void constant(const char*, const char*) {}
 
     static void get(const json::Value& v, std::string& s) {
         if (v.type == json::Value::Type::String) s = v.text;
@@ -191,6 +215,9 @@ public:
     }
     static void get(const json::Value& v, long& i) {
         if (v.type == json::Value::Type::Number) i = static_cast<long>(v.number);
+    }
+    static void get(const json::Value& v, std::uint64_t& i) {
+        if (v.type == json::Value::Type::Number && v.number >= 0) i = static_cast<std::uint64_t>(v.number);
     }
     static void get(const json::Value& v, double& d) {
         if (v.type == json::Value::Type::Number) d = v.number;
@@ -243,6 +270,7 @@ private:
 
 std::string toJson(const engine::RunResult& result) { return written(result); }
 std::string toJson(const ErrorReply& reply) { return written(reply); }
+std::string toJson(const engine::MetricsSample& sample) { return written(sample); }
 std::string toJson(const engine::Report& report) { return written(report); }
 std::string toJson(const model::VersionInfo& v) { return written(v); }
 std::string toJson(const FactoryList& list) { return written(list); }
@@ -279,6 +307,14 @@ std::string logLine(const std::string& text) {
     return w.beginObject().key("log").string(text).end().str();
 }
 
+std::string sampleLine(const engine::MetricsSample& sample) {
+    Writer writer;
+    writer.w.beginObject();
+    writer("sample", sample);
+    writer.w.end();
+    return writer.w.str();
+}
+
 std::string errorLine(const std::string& why) {
     json::Writer w;
     return w.beginObject().key("error").string(why).end().str();
@@ -305,7 +341,10 @@ std::optional<Frame> Frame::of(const std::string& line) {
         f.text_ = error->text;
     } else if (const json::Value* result = v->find("result"); result && result->type == json::Value::Type::Object) {
         f.kind_ = Kind::Result;
-        f.result_ = std::make_shared<const json::Value>(*result);
+        f.value_ = std::make_shared<const json::Value>(*result);
+    } else if (const json::Value* sample = v->find("sample"); sample && sample->type == json::Value::Type::Object) {
+        f.kind_ = Kind::Sample;
+        f.value_ = std::make_shared<const json::Value>(*sample);
     } else {
         return std::nullopt;
     }
@@ -313,13 +352,13 @@ std::optional<Frame> Frame::of(const std::string& line) {
 }
 
 template <class T> bool Frame::read(T& out) const {
-    if (kind_ != Kind::Result || !result_) return false;
+    if (!value_) return false;
     if constexpr (std::is_same_v<T, RunResult>) {
         RunEnd e;
-        Reader::get(*result_, e);
+        Reader::get(*value_, e);
         out = e.result;
     } else {
-        Reader::get(*result_, out);
+        Reader::get(*value_, out);
     }
     return true;
 }
@@ -333,5 +372,6 @@ GPS_RESULT(model::FactoryInfo)
 GPS_RESULT(CompatibleFactories)
 GPS_RESULT(model::ParsedCaps)
 #undef GPS_RESULT
+template bool Frame::read<engine::MetricsSample>(engine::MetricsSample&) const;
 
 }  // namespace gps::wire

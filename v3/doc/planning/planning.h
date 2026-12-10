@@ -20,5 +20,7 @@ std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph);
 // and planned; the string says why not ("line 3: ...", "template cam: not found in ...", the plan's problem).
 std::variant<model::Plan, std::string> planOfConf(std::string_view confText, const std::string& folder,
                                                   const std::vector<std::string>& libraries);
+// planOfConf for a file, whose own folder holds its templates/; "cannot read <path>" when it cannot be read.
+std::variant<model::Plan, std::string> planOfFile(const std::string& path, const std::vector<std::string>& libraries);
 
 }  // namespace gps::doc

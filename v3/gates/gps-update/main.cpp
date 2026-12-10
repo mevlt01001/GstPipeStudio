@@ -69,10 +69,8 @@ int main(int argc, char** argv) {
     }
     if (path.empty()) return usage(out, kUsage);
 
-    const auto text = os::readFile(path);
-    if (!text) return failed(out, path + ": cannot read " + path);
     const char* library = std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read here, passed down
-    auto planned = doc::planOfConf(*text, os::folderOf(path), os::pathList(library ? library : ""));
+    auto planned = doc::planOfFile(path, os::pathList(library ? library : ""));
     if (auto* bad = std::get_if<std::string>(&planned)) return failed(out, path + ": " + *bad);
 
     os::catchStopSignals(engine::policy::kStopForceKillMs);

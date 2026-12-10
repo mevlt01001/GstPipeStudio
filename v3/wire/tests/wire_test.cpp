@@ -9,6 +9,21 @@ int main() {
     CHECK_EQ(gps::wire::toJson(gps::engine::RunResult{End::Refused, "a \"b\"", "a", 1}),
              std::string("{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1}"));
     CHECK_EQ(gps::wire::toJson(gps::wire::ErrorReply{"bad"}), std::string("{\"error\":\"bad\"}"));
+    {  // gps-monitor's line, v2's keys in v2's order; the worker's sample line read back
+        gps::engine::ElementMetrics m;
+        m.element = "q";
+        m.queueMs = 1.5;
+        m.inputBuffers = 7;
+        const gps::engine::MetricsSample s{250, {m}};
+        CHECK_EQ(gps::wire::toJson(s),
+                 std::string("{\"type\":\"sample\",\"elapsedMs\":250,\"elements\":[{\"element\":\"q\",\"ageMs\":null,\"queueMs\":1.5,\"processingMs\":null,"
+                             "\"pendingMs\":null,\"processingCycles\":0,\"dropRatePercent\":null,\"qosProcessed\":0,\"qosDropped\":0,"
+                             "\"inputBuffers\":7,\"outputBuffers\":0}]}"));
+        const auto frame = gps::wire::Frame::of(gps::wire::sampleLine(s));
+        gps::engine::MetricsSample back;
+        CHECK(frame && frame->kind() == gps::wire::Frame::Kind::Sample && frame->read(back));
+        CHECK_EQ(gps::wire::toJson(back), gps::wire::toJson(s));
+    }
 
     using namespace gps;
     engine::Report r;

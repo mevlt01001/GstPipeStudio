@@ -1,7 +1,7 @@
 # GstPipeStudio v3
 
 Built from scratch by Parnas' criteria: one module = one secret. The design is `docs/v3/module-guide.md`; each step has
-its own document (`docs/v3/step1-engine-core.md`, `docs/v3/step2-isolation-validation.md`). v3 builds apart from v2 while it grows.
+its own document (`docs/v3/step1-engine-core.md`, `docs/v3/step2-isolation-validation.md`, `docs/v3/step3-metrics-import.md`). v3 builds apart from v2 while it grows.
 
 ```sh
 cmake -S v3 -B build-v3 && cmake --build build-v3 -j4 && (cd build-v3 && ctest -j4 --output-on-failure)
@@ -18,4 +18,5 @@ Step 2b (done): `gps-inspect version|list|element|plugin-file|compatible|caps` �
 Step 2c (done): `gps-run` and `gps-update` open template references (`<conf folder>/templates/`, then `GPS_TEMPLATE_PATH`) — `gates/gps-run/tests/cli_template_test.py`.
 Step 2d (done): `engine.supervisor` runs the engine in `gps-engine-worker` child processes; one contract test (`engine/api/tests/contract.h`) passes on both engines.
 Step 2e (done): `build-v3/plugins/libgstgpsconf.so` makes every `.conf` in `GPS_PIPELINE_PATH` an element — v2's `tests/plugin/plugin_test.py` passes unchanged.
+Step 3a (done): `gps-monitor plan.conf` prints a JSON sample every 250 ms — v2's `tests/cli/cli_monitor_test.py` passes unchanged.
 All programs land in `build-v3/bin/`.

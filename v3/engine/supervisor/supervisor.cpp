@@ -3,8 +3,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <future>
 #include <mutex>
-#include <thread>
 
 #include "engine/policy/policy.h"
 #include "engine/supervisor/worker.h"
@@ -48,17 +48,15 @@ Report failed(const std::string& why, Clock::time_point begin) {
 class SupervisedRun : public RunControl {
 public:
     SupervisedRun(const std::string& workerPath, wire::Request q, long watchdogMs, std::shared_ptr<RunObserver> observer)
-        : thread_([this, workerPath, q, watchdogMs, observer] {
-              result_ = play(workerPath, q, watchdogMs, *observer);
-              observer->finished(result_);
-          }) {}
+        : ended_(std::async(std::launch::async, [this, workerPath, q, watchdogMs, observer] {
+              RunResult result = play(workerPath, q, watchdogMs, *observer);
+              observer->finished(result);
+              return result;
+          })) {}
     ~SupervisedRun() override { wait(); }
     void stop() override { stop_ = true; }
-    RunResult wait() override {
-        std::lock_guard<std::mutex> lock(joining_);
-        if (thread_.joinable()) thread_.join();
-        return result_;
-    }
+    bool waitFor(long ms) override { return ended_.wait_for(std::chrono::milliseconds(ms)) == std::future_status::ready; }
+    RunResult wait() override { return ended_.get(); }
 
 private:
     RunResult play(const std::string& workerPath, const wire::Request& q, long watchdogMs, RunObserver& observer) {
@@ -70,7 +68,8 @@ private:
             return r;
         }
         auto& worker = std::get<std::unique_ptr<Worker>>(started);
-        const Answer a = worker->ask(q, [&](const std::string& l) { observer.log(l); }, [this] { return stop_.load(); }, watchdogMs);
+        const Answer a = worker->ask(q, [&](const std::string& l) { observer.log(l); }, [this] { return stop_.load(); }, watchdogMs,
+                                     [&](const MetricsSample& s) { observer.sample(s); });
         if (a.frame && a.frame->kind() == wire::Frame::Kind::Result && a.frame->read(r)) return r;
         r.end = a.stopped ? RunResult::End::Interrupted : RunResult::End::Error;
         r.message = a.frame ? a.frame->text() : a.failure;
@@ -79,9 +78,7 @@ private:
     }
 
     std::atomic<bool> stop_{false};
-    RunResult result_;
-    std::mutex joining_;
-    std::thread thread_;  // last: it starts once the members above are made
+    std::shared_future<RunResult> ended_;  // last: its thread starts once the members above are made
 };
 
 }  // namespace
@@ -184,6 +181,7 @@ RunHandle SupervisorEngine::run(const model::Plan& plan, const model::ParamValue
     q.plan = plan;
     q.values = values;
     q.timeoutMs = options.timeoutMs;
+    q.measure = options.measure;
     // A run with a timeout ends by itself; the watchdog catches a worker that does not. A run without one is watched by
     // its caller (stop).
     const long watchdogMs = options.timeoutMs > 0 ? options.timeoutMs + policy::kStopForceKillMs + supervised::kWatchdogGraceMs : 0;

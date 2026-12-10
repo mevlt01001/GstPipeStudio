@@ -77,6 +77,13 @@ int main(int argc, char** argv) {
         auto run = runOn(c, open(), seen);
         CHECK(run.end == End::Error && contains(run.message, "signal 11") && seen.done);
         CHECK(seen.lines.size() == 1 && seen.lines[0] == "one");  // what it said before it died is heard
+        engine::SupervisorEngine m({script(tmp.path(), "sample.sh", "read line\necho '{\"sample\":{\"elapsedMs\":5,\"elements\":[{\"element\":\"v\","
+                                                                    "\"outputBuffers\":3,\"ageMs\":null}]}}'\nkill -SEGV $$\n")});
+        Collect measured;
+        run = runOn(m, open(), measured);
+        CHECK(run.end == End::Error && contains(run.message, "signal 11"));
+        CHECK(measured.samples.size() == 1 && measured.samples[0].elements.size() == 1 && measured.samples[0].elements[0].outputBuffers == 3 &&
+              measured.samples[0].elements[0].ageMs == -1);
     }
 
     std::puts("-- a worker that ignores SIGTERM is killed");

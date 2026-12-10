@@ -9,6 +9,7 @@
 
 #include "gst/base/gst.h"
 #include "gst/pipeline/inbin.h"
+#include "gst/pipeline/meter.h"
 #include "gst/value/value.h"
 
 namespace gps::gst {
@@ -90,6 +91,7 @@ struct LivePipeline::Impl {
     GstBus* bus = nullptr;
     bool stopped = false;
     bool live = false;
+    std::unique_ptr<Meter> meter;  // only with Options::meter
 
     mutable std::recursive_mutex mutex;
     std::vector<std::pair<std::string, GstElement*>> nodes;  // plan order; each holds a reference
@@ -153,7 +155,9 @@ struct LivePipeline::Impl {
         }
 
         // 3. One handler serves every kind of src pad.
+        if (options.meter) meter = std::make_unique<Meter>(pipeline);
         for (auto& node : nodes) {
+            if (meter) meter->watch(node.first, node.second);
             g_signal_connect(node.second, "pad-added", G_CALLBACK(onPadAdded), this);
             g_signal_connect(node.second, "no-more-pads", G_CALLBACK(onNoMorePads), this);
         }
@@ -187,7 +191,11 @@ struct LivePipeline::Impl {
         return failure;
     }
 
-    static void onPadAdded(GstElement* element, GstPad* pad, gpointer self) { static_cast<Impl*>(self)->onSrcPad(element, pad); }
+    static void onPadAdded(GstElement* element, GstPad* pad, gpointer self) {
+        Impl* impl = static_cast<Impl*>(self);
+        if (impl->meter) impl->meter->watchPad(GST_OBJECT_NAME(element), pad);  // before a link lets data through
+        impl->onSrcPad(element, pad);
+    }
 
     static void onNoMorePads(GstElement* element, gpointer self) {
         Impl* impl = static_cast<Impl*>(self);
@@ -508,6 +516,7 @@ struct LivePipeline::Impl {
 
     ~Impl() {
         if (pipeline) stop();
+        meter.reset();  // after NULL: no streaming thread is inside a probe any more
         for (auto& node : nodes) gst_object_unref(node.second);
         for (PadInfo& p : pads) gst_object_unref(p.pad);
         for (End& e : ends) {
@@ -551,7 +560,9 @@ LivePipeline::~LivePipeline() = default;
 
 bool LivePipeline::play() {
     impl_->say("PLAYING");
-    return gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE;
+    const GstStateChangeReturn change = gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING);
+    if (impl_->meter && change == GST_STATE_CHANGE_NO_PREROLL) impl_->meter->live();
+    return change != GST_STATE_CHANGE_FAILURE;
 }
 
 void LivePipeline::start() {
@@ -569,9 +580,15 @@ void LivePipeline::start() {
 bool LivePipeline::isLive() const { return impl_->live; }
 
 std::optional<BusEvent> LivePipeline::pollBus(int timeoutMs) {
-    const auto types = static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS | GST_MESSAGE_ASYNC_DONE);
+    const auto types = static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS | GST_MESSAGE_ASYNC_DONE |
+                                                   (impl_->meter ? GST_MESSAGE_QOS : 0));
     GstMessage* msg = gst_bus_timed_pop_filtered(impl_->bus, static_cast<GstClockTime>(timeoutMs) * GST_MSECOND, types);
     if (!msg) return std::nullopt;
+    if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_QOS) {  // back at once: a stream of these must not hold the caller up
+        impl_->meter->qos(impl_->planElementOf(GST_MESSAGE_SRC(msg)), msg);
+        gst_message_unref(msg);
+        return std::nullopt;
+    }
     BusEvent event{BusEvent::Kind::Eos, "", "", ""};
     if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ASYNC_DONE) {
         const bool own = GST_MESSAGE_SRC(msg) == GST_OBJECT(impl_->pipeline);  // a child's preroll says nothing yet
@@ -625,6 +642,8 @@ Readiness LivePipeline::readiness() const {
 }
 
 std::vector<PadState> LivePipeline::pads() const { return impl_->padStates(); }
+
+std::vector<model::MeterReading> LivePipeline::readMeter() { return impl_->meter ? impl_->meter->read() : std::vector<model::MeterReading>{}; }
 
 void LivePipeline::stop() { impl_->stop(); }
 

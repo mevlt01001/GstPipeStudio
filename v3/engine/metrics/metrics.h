@@ -1,0 +1,17 @@
+// metrics.h – what a run's samples say, and how often they come.
+// Secret (C19): the definition of every measured number. No GStreamer: gst.pipeline counts, this makes numbers of it.
+#pragma once
+
+#include <vector>
+
+#include "engine/api/api.h"
+#include "model/meter/meter.h"
+
+namespace gps::engine::metrics {
+
+constexpr long kSampleEveryMs = 250;
+
+// One sample out of the counts since the sample before.
+MetricsSample sampleOf(const std::vector<model::MeterReading>& readings, double elapsedMs);
+
+}  // namespace gps::engine::metrics

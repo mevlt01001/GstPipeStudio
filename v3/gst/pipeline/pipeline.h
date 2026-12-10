@@ -1,6 +1,6 @@
 // pipeline.h – a live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free.
 // Secret (C3): building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters,
-// state changes, bus messages and whom they belong to, EOS, teardown.
+// state changes, bus messages and whom they belong to, EOS, teardown, the pad probes that count what flows.
 // Free src pads stay free (a run), get a temporary end (a validation) or become ghost pads of the bin (BinHost).
 #pragma once
 
@@ -12,6 +12,7 @@
 
 #include "gst/base/log.h"
 #include "model/caps/caps.h"
+#include "model/meter/meter.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
@@ -26,6 +27,7 @@ enum class FreePadMode {
 struct Options {
     model::ParamValues paramValues;  // run-time parameter -> text, written over the plan's own values
     FreePadMode freePads = FreePadMode::Free;
+    bool meter = false;  // count what flows through every plan element, for readMeter()
 };
 
 struct BuildError {
@@ -92,6 +94,7 @@ public:
     Snapshot snapshot() const;                       // safe from any thread
     Readiness readiness() const;                     // safe from any thread
     std::vector<PadState> pads() const;              // every pad in plan order, src before sink; read it before stop()
+    std::vector<model::MeterReading> readMeter();    // since the last call, plan order; empty without Options::meter
     void stop();                                     // NULL; afterwards no handler runs; idempotent
 
 private:

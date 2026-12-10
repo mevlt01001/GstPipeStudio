@@ -151,7 +151,7 @@ bool Worker::send(const std::string& text) {
 }
 
 Answer Worker::ask(const wire::Request& request, const std::function<void(const std::string&)>& log,
-                   const std::function<bool()>& stop, long watchdogMs) {
+                   const std::function<bool()>& stop, long watchdogMs, const std::function<void(const MetricsSample&)>& sample) {
     auto say = [&](const std::string& line) {
         if (log) log(line);
     };
@@ -178,7 +178,12 @@ Answer Worker::ask(const wire::Request& request, const std::function<void(const 
         open = readSome(io_, out_);
         lines(out_, [&](const std::string& l) {
             auto frame = wire::Frame::of(l);
-            if (frame && frame->kind() == wire::Frame::Kind::Log) say(frame->text());
+            if (frame && frame->kind() == wire::Frame::Kind::Log) {
+                say(frame->text());
+            } else if (frame && frame->kind() == wire::Frame::Kind::Sample) {
+                MetricsSample s;
+                if (sample && frame->read(s)) sample(s);
+            }
             else if (frame) a.frame = std::move(frame);
             else say(l);
             return !a.frame;

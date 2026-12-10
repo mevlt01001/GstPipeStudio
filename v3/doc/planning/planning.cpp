@@ -5,6 +5,7 @@
 
 #include "doc/conffile/conffile.h"
 #include "doc/templates/templates.h"
+#include "os/files/files.h"
 
 namespace gps::doc {
 
@@ -37,6 +38,12 @@ std::variant<model::Plan, std::string> planOfConf(std::string_view confText, con
     auto planned = planOf(std::get<model::Graph>(opened));
     if (auto* e = std::get_if<model::PlanError>(&planned)) return e->message;
     return std::get<model::Plan>(std::move(planned));
+}
+
+std::variant<model::Plan, std::string> planOfFile(const std::string& path, const std::vector<std::string>& libraries) {
+    const auto text = os::readFile(path);
+    if (!text) return "cannot read " + path;
+    return planOfConf(*text, os::folderOf(path), libraries);
 }
 
 }  // namespace gps::doc

@@ -1,14 +1,11 @@
 // main.cpp – gps-engine-worker: the engine in a child process of engine.supervisor.
-// One request per line on stdin; for each, log lines and then one result or error line on stdout (wire). What a
+// One request per line on stdin; for each, log and sample lines and then one result or error line on stdout (wire). What a
 // plugin prints goes to stderr. SIGTERM cancels a validation or stops a run, and the worker ends (os.cli); the end
 // of stdin (the supervisor went away) does the same. A gate: it reads requests, asks the engine and writes its answers; it holds no rule.
-#include <atomic>
-#include <chrono>
 #include <iostream>
 #include <memory>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <variant>
 
 #include "engine/local/local.h"
@@ -45,22 +42,14 @@ bool ended() { return gps::os::stopRequested() || gps::os::inputEnded(); }
 struct Forward : engine::RunObserver {
     explicit Forward(Out& out) : out(out) {}
     Out& out;
-    std::atomic<bool> done{false};
     void log(const std::string& line) override { out.line(wire::logLine(line)); }
-    void finished(const engine::RunResult&) override { done = true; }
+    void sample(const engine::MetricsSample& s) override { out.line(wire::sampleLine(s)); }
+    void finished(const engine::RunResult&) override {}
 };
 
 std::string run(engine::Engine& engine, const wire::Request& q, Out& out) {
-    auto observer = std::make_shared<Forward>(out);
-    engine::RunHandle handle = engine.run(q.plan, q.values, {q.timeoutMs}, observer);
-    for (bool stopped = false; !observer->done;) {
-        if (ended() && !stopped) {
-            handle.stop();
-            stopped = true;
-        }
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    }
-    return wire::resultLine(handle.wait());
+    engine::RunHandle handle = engine.run(q.plan, q.values, {q.timeoutMs, q.measure}, std::make_shared<Forward>(out));
+    return wire::resultLine(handle.waitUntil(ended, engine::policy::kStopPollMs));
 }
 
 std::string reply(engine::Engine& engine, const wire::Request& q, Out& out) {

@@ -5,9 +5,10 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <future>
 #include <mutex>
-#include <thread>
 
+#include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
 #include "gst/pipeline/pipeline.h"
 #include "gst/registry/registry.h"
@@ -80,42 +81,50 @@ class LocalRun : public RunControl {
 public:
     LocalRun(model::Plan plan, model::ParamValues values, RunOptions options, std::shared_ptr<RunObserver> observer)
         : plan_(std::move(plan)), values_(std::move(values)), options_(options), observer_(std::move(observer)) {
-        thread_ = std::thread([this] { work(); });
+        ended_ = std::async(std::launch::async, [this] { return work(); });
     }
     ~LocalRun() override {
         stop();
         wait();
     }
     void stop() override { stopRequested_ = true; }
-    RunResult wait() override {
-        std::lock_guard<std::mutex> lock(joinMutex_);
-        if (thread_.joinable()) thread_.join();
-        return result_;
-    }
+    bool waitFor(long ms) override { return ended_.wait_for(std::chrono::milliseconds(ms)) == std::future_status::ready; }
+    RunResult wait() override { return ended_.get(); }
 
 private:
-    void work() {
+    RunResult work() {
         const Clock::time_point begin = Clock::now();
-        result_ = execute(begin);
-        result_.ms = since(begin);
+        RunResult result = execute(begin);
+        result.ms = since(begin);
         lines_.drainTo(*observer_);
-        observer_->finished(result_);
+        observer_->finished(result);
+        return result;
     }
 
     RunResult execute(Clock::time_point begin) {
         if (auto e = model::check(plan_)) return {End::Error, e->message, "", 0};
         if (auto e = model::checkValues(plan_, values_)) return {End::Error, e->message, "", 0};
-        auto created = gst::LivePipeline::create(plan_, gst::Options{values_}, [this](const std::string& l) { lines_.push(l); });
+        gst::Options gopts;
+        gopts.paramValues = values_;
+        gopts.meter = options_.measure;
+        auto created = gst::LivePipeline::create(plan_, gopts, [this](const std::string& l) { lines_.push(l); });
         if (created.error) return {End::Error, created.error->message, created.error->element, 0};
         gst::LivePipeline& pipe = *created.pipeline;
         if (auto problem = problemOf(pipe.snapshot(), false)) return *problem;
 
         RunResult result;
+        Clock::time_point lastSample = begin;
+        auto sample = [&] {
+            lastSample = Clock::now();
+            lines_.drainTo(*observer_);
+            observer_->sample(metrics::sampleOf(pipe.readMeter(), since(begin)));
+        };
         pipe.play();
         std::optional<End> stopping;  // Interrupted or Timeout once EOS has been sent
         Clock::time_point stopSince;
         for (bool done = false; !done;) {
             lines_.drainTo(*observer_);
+            if (options_.measure && since(lastSample) >= metrics::kSampleEveryMs) sample();
             if (auto problem = problemOf(pipe.snapshot(), true)) {
                 result = *problem;
                 break;
@@ -148,6 +157,7 @@ private:
                 done = true;
             }
         }
+        if (options_.measure) sample();  // what the last interval held
         if (result.end == End::Eos || result.end == End::Interrupted || result.end == End::Timeout) {
             pipe.checkMissing();  // it may have ended before the loop looked
             if (auto problem = problemOf(pipe.snapshot(), true)) result = *problem;
@@ -162,9 +172,7 @@ private:
     std::shared_ptr<RunObserver> observer_;
     std::atomic<bool> stopRequested_{false};
     LineQueue lines_;
-    RunResult result_;
-    std::mutex joinMutex_;
-    std::thread thread_;
+    std::shared_future<RunResult> ended_;
 };
 
 // ---- validation

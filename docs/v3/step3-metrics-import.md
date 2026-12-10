@@ -1,6 +1,6 @@
 # v3 Adım 3 — İzleme ve içe alma
 
-> Durum: TANIM (henüz kod yok). Carbon: READY-WITH-FIXES; 13 bulgunun hepsi işlendi (§9).
+> Durum: 3a KODLANDI (farklar §10), 3b TANIM. Carbon: READY-WITH-FIXES; 13 bulgunun hepsi işlendi (§9).
 > Rehber: `module-guide.md` §1, §6 ve §9'daki 3. adım satırı. Önceki adımlar: `step1-engine-core.md`,
 > `step2-isolation-validation.md` (kodları `v3/` altında). Kanıt: `evidence/carbon-step3-review.md`.
 > v2 kaynakları: `gps-monitor.cpp`, `gstreamer/telemetry/`, `gstreamer/session.cpp` (çalıştırma döngüsü), `gps-import.cpp`,
@@ -568,3 +568,23 @@ Yazma hatasında yanıt `status:"error"` olur, ileti `writeFileAtomic`'inkidir v
 | #11 `writeFileAtomic`, `planOfFile`, rehber, CMake | FIX | §3.6, §4.5, §6 |
 | #12 DRY artıkları (`padOrigin` iki kopya, işçi döngüsü, `suffixOf`) | NIT | §2, karar 12 |
 | #13 Kullanım metinleri, `looksLike` kuralları | NIT | §1.1, §1.2 |
+
+## 10. 3a kodu ile tanım arasındaki farklar
+
+1. **Sonda verisi ve `live` (§3.2):** ikisi de yeni `Meter` sınıfında (`gst/pipeline/meter.{h,cpp}`, modülün iç parçası).
+   `Impl::live` değişmedi. Onu doğrulama da kullanıyor (`isLive()`); canlı kaynak taramasını oraya eklemek
+   doğrulamanın bitiş kararını değiştirirdi.
+2. **`waitFor` (§3.1):** koşul değişkeni yerine iki motor da `std::async` + `std::shared_future` kullanır. İş parçacığı,
+   `join` kilidi ve sonuç alanı tek üyeye indi.
+3. **`Worker::ask` (§3.5):** `progress(const Frame&)` yerine mevcut `log`'un yanına isteğe bağlı bir `sample` geri çağrısı
+   geldi. Öteki çağıranlar değişmedi; `Frame::log` gerekmedi.
+4. **`wire` `constant` (§3.5):** yalnız yazılır. `type:"sample"` satırını v3'te geri okuyan yok; işçi `{"sample":…}` yazar.
+5. **`model.meter`'in sırrı C49** oldu (C48, `doc.importing`'in).
+6. **Sözleşmede dördüncü durum:** canlı bir çalışma 900 ms'de en az üç örnek verir, zamanları artar, en az birinde
+   `ageMs` bilinir.
+7. **Sayım sınırı (v2 ile aynı):** sondalar buffer **listelerini** saymaz; listeyle iten bir elemanın (ör. bazı RTP
+   paketleyiciler) `outputBuffers`'ı düşük görünebilir.
+
+**Doğrulama:** 28/28 test; `check_uses` 29 modül, 0 sorun; ölçüm testleri 10 kez art arda geçti; `meter_test`, `local_test` ve
+`gps-monitor` AddressSanitizer altında temiz. Kurulu v2 `gps-monitor` ile yan yana (`examples/monitoring/01`, `03`): aynı
+örnek sayısı, aynı buffer ve QoS sayıları, yaş ve işlem süreleri 1 ms içinde.
