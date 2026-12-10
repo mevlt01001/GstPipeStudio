@@ -179,8 +179,9 @@ std::map<std::string, std::string> changed(GObject* object, GObject* fresh, bool
         if ((spec->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE || (spec->flags & G_PARAM_CONSTRUCT_ONLY) || spec->owner_type == GST_TYPE_OBJECT)
             continue;
         const Read now(object, spec);
-        const bool differs = (declared && !g_param_value_defaults(spec, &now.value)) || (fresh && now.text != Read(fresh, spec).text);
-        if (!differs) continue;
+        const bool differs = fresh && now.text != Read(fresh, spec).text;
+        if (!differs && (!declared || g_param_value_defaults(spec, &now.value))) continue;
+        if (fresh && !differs && now.text.empty()) continue;  // empty from the start: nobody wrote it, and writing it can crash (nvv4l2h264enc's constqp)
         if (now.text.empty() && !G_VALUE_HOLDS_STRING(&now.value)) noText.push_back(spec->name);
         else out[spec->name] = now.text;
     }

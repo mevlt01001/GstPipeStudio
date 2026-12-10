@@ -14,6 +14,7 @@
 #include <gst/gst.h>
 
 #include "engine/api/tests/contract.h"
+#include "engine/policy/policy.h"
 #include "engine/supervisor/supervisor.h"
 #include "os/files/files.h"
 
@@ -104,11 +105,11 @@ int main(int argc, char** argv) {
         const double took = msSince(begin);
         asker.join();
         CHECK(r.status == Status::Error && contains(r.message, "stopped answering"));
-        CHECK(took >= 1900 && took < 4500);
+        CHECK(took >= engine::policy::kStopForceKillMs - 100 && took < engine::policy::kStopForceKillMs + 2500);
         Collect seen;
         begin = std::chrono::steady_clock::now();
         auto run = runOn(h, open(), seen, 100);
-        CHECK(run.end == End::Interrupted && contains(run.message, "stopped answering") && msSince(begin) < 4500);
+        CHECK(run.end == End::Interrupted && contains(run.message, "stopped answering") && msSince(begin) < engine::policy::kStopForceKillMs + 2500);
     }
 
     std::puts("-- a new validation supersedes the running one");

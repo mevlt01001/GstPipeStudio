@@ -224,6 +224,23 @@ int main(int argc, char** argv) {
         }
     }
 
+    // request_sinks_in_link_order: Sometimes pads that come late or early do not decide which sink pad they get
+    {
+        Plan p;
+        p.elements = {el("slow", "videotestsrc", {{"num-buffers", "3"}}), el("wait", "identity", {{"sleep-time", "300000"}}), el("d1", "decodebin"),
+                      el("fast", "videotestsrc", {{"num-buffers", "3"}}), el("d2", "decodebin"), el("mix", "compositor"), el("k", "fakesink")};
+        p.links = {ln("slow", "src", "wait", "sink", "video/x-raw,width=64,height=64"), ln("wait", "src", "d1", "sink"),
+                   ln("fast", "src", "d2", "sink", "video/x-raw,width=32,height=32"), ln("d1", "src_%u#0", "mix", "sink_%u"),
+                   ln("d2", "src_%u#0", "mix", "sink_%u"), ln("mix", "src", "k", "sink")};
+        auto pipe = make(p);
+        CHECK(pipe && playToEnd(*pipe) == "eos");
+        std::string widths;
+        for (const auto& pad : pipe->pads()) {
+            if (pad.element == "mix" && !pad.isSrc) widths += pad.pad + (contains(pad.caps, "width=(int)64") ? " slow " : " fast ");
+        }
+        CHECK_EQ(widths, std::string("sink_0 slow sink_1 fast "));
+    }
+
     // repeated_lifecycle_no_leaks: the same plan twice in one process gives the same result
     {
         Plan p;

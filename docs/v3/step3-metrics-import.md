@@ -623,7 +623,8 @@ v2'de üç değer kullanıcıya hiçbir şey söylenmeden kayboluyordu; v3 artı
 
 - **Kural (`gst.value::changedProperties`):** bir değer, aynı yoldan yeni yaratılmış bir elemanınkinden ya da pad'inkinden
   farklıysa yazılır. Eleman için bildirilen varsayılandan farklı olması da yeter (v2'nin kuralı); böylece
-  `fakesink sync=false` de belgede açıkça durur.
+  `fakesink sync=false` de belgede açıkça durur. Yeni elemanda da boş olan bir metin ise yazılmaz (6b'den sonra):
+  `nvv4l2h264enc`'in boş `constqp`'sini geri yazmak motoru çökertiyordu.
 - **Karşılaştırma örneği (`gst.parse`'taki `Fresh`):** yeni pad'ler, planın bağlarının isteyeceği sırayla istenir. Bu
   yüzden sıradan bir mikserin `zorder`'ları belgeye girmez, yalnız yeniden kurulunca değişecek olanlar girer.
 - Nesne tipli değerlerin metni yoktur. v2 bunları geri okunamayan bir metin olarak yazıyordu; v3 uyarı verir.

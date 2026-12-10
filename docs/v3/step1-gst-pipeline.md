@@ -158,6 +158,7 @@ private:
 3. **Reentrant `pad-added` & synchronous duplicate delivery on Request pads**: use `std::recursive_mutex`, `std::deque` for pointer-stable `PadInfo`, and a `padIndex_` dedup map: [builder.h], [builder.cpp].
 4. **Snapshot element pad lists under `GST_OBJECT_LOCK` with ref-before-unlock** (preserve creation order): [builder.cpp], [telemetry.cpp].
 5. **Request pad numbered fallback `0..63`** when bare template (`sink_%u`) is rejected (e.g., `nvstreammux`), skipping existing static pads: [gst_element_creator.cpp].
+5b. **Request sink pads whose link waits for a Sometimes pad are requested at build time, in link order**: those pads arrive in another order each run, and the sink pad's number can matter (`nvstreammux`). Since 2026-12-11.
 6. **Set sink pad properties before linking; release Request sink pads on refusal or property error**: [builder.cpp].
 7. **Sync child states after dynamic linking (`gst_bin_sync_children_states`) and temp-end attach (`gst_element_sync_state_with_parent`)** so dynamically inserted `capsfilter`/temp-end bins do not stay in `NULL`: [builder.cpp], [builder.cpp].
 8. **Temporary end (`queue ! typefind ! fakesink` in sub-bin with ghost sink)**: leak-free rollback if any factory is missing; read negotiated caps from `fakesink` sink pad, `allowedCaps` from src pad; `typefind` bus error marks `unknownData` (non-fatal): [builder.cpp], [builder.cpp], [session.cpp].

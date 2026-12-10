@@ -12,7 +12,7 @@
 namespace gps::engine::policy {
 
 constexpr long kEosWaitMs = 1500;        // after a stop request EOS gets this long to come back (v2 session.cpp:10)
-constexpr long kStopForceKillMs = 2000;  // a program asked to stop ends by then even if GStreamer hangs (> kEosWaitMs)
+constexpr long kStopForceKillMs = 6000;  // a program asked to stop ends by then even if GStreamer hangs: kEosWaitMs, then what a heavy pipeline takes to come down
 constexpr long kStopPollMs = 20;         // how often a program looks whether it was asked to stop
 constexpr long kMaxTimeoutMs = 86'400'000;
 constexpr long kMaxProbeMs = 10'000;     // how long an import may play what it imports

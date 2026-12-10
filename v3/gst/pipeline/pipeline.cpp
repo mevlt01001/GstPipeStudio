@@ -58,6 +58,11 @@ std::vector<GstPad*> padsOf(GstElement* element, GList* GstElement::*direction) 
     return out;
 }
 
+bool comes(GstPadPresence how, GstElement* element, const std::string& templateName) {
+    GstPadTemplate* t = element ? gst_element_class_get_pad_template(GST_ELEMENT_GET_CLASS(element), templateName.c_str()) : nullptr;
+    return t && GST_PAD_TEMPLATE_PRESENCE(t) == how;
+}
+
 // A Request pad by its template; elements that refuse the bare template (nvstreammux) get sink_0, sink_1, ...
 GstPad* requestPadOrNumbered(GstElement* element, const std::string& templateName, const LogFn& say) {
     if (GstPad* pad = requestPad(element, templateName)) return pad;
@@ -109,6 +114,7 @@ struct LivePipeline::Impl {
     std::deque<PadInfo> pads;                                // deque: a nested pad-added must not move a PadInfo in use
     std::vector<End> ends;
     std::set<GstPad*> handled;
+    std::map<const model::Plan::Link*, GstPad*> reserved;     // Request sink pads whose link waits for its src pad; each holds a reference
     std::map<std::pair<std::string, std::string>, int> seen;  // (element, template) -> pads so far
     std::set<SrcPadKey> arrived;
     std::vector<SrcPadKey> missing, freePads;
@@ -200,11 +206,23 @@ struct LivePipeline::Impl {
                 }
             }
         }
+        reserveSinks();
         if (freePadMode == FreePadMode::GhostFree) ghostFreeSinks();
         frames->attach([this](const std::string& name) { return byName(name); });
         checkNamed();
         std::lock_guard<std::recursive_mutex> lock(mutex);
         return failure;
+    }
+
+    // Sometimes pads come in another order each time, and a Request sink pad's number can matter (nvstreammux: the
+    // stream's): the pads they will be linked to are asked for now, in the links' order.
+    void reserveSinks() {
+        std::lock_guard<std::recursive_mutex> lock(mutex);
+        for (const model::Plan::Link& l : plan.links) {
+            GstElement* sink = byName(l.sink.element);
+            if (arrived.count(l.src) || !comes(GST_PAD_SOMETIMES, byName(l.src.element), l.src.templateName) || !comes(GST_PAD_REQUEST, sink, l.sink.name)) continue;
+            if (GstPad* pad = requestPadOrNumbered(sink, l.sink.name, [this](const std::string& s) { say(s); })) reserved[&l] = pad;
+        }
     }
 
     static void onPadAdded(GstElement* element, GstPad* pad, gpointer self) {
@@ -444,10 +462,11 @@ struct LivePipeline::Impl {
         };
 
         // A Request template asks for a new pad now; every other name must exist already.
-        GstPadTemplate* tmpl = gst_element_class_get_pad_template(GST_ELEMENT_GET_CLASS(sinkElement), l.sink.name.c_str());
-        const bool requested = tmpl && GST_PAD_TEMPLATE_PRESENCE(tmpl) == GST_PAD_REQUEST;
-        GstPad* sinkPad = requested ? requestPadOrNumbered(sinkElement, l.sink.name, [this](const std::string& s) { say(s); })
-                                    : gst_element_get_static_pad(sinkElement, l.sink.name.c_str());
+        const bool requested = comes(GST_PAD_REQUEST, sinkElement, l.sink.name);
+        GstPad* sinkPad = nullptr;
+        if (auto r = reserved.extract(&l)) sinkPad = r.mapped();
+        else sinkPad = requested ? requestPadOrNumbered(sinkElement, l.sink.name, [this](const std::string& s) { say(s); })
+                                 : gst_element_get_static_pad(sinkElement, l.sink.name.c_str());
         if (!sinkPad) return refuse(requested ? "unable to request the sink pad" : "the sink pad does not exist", true);
 
         for (const auto& kv : l.sinkPadProps) {  // before linking: the pad's values can matter for negotiation
@@ -536,6 +555,7 @@ struct LivePipeline::Impl {
         frames.reset();
         for (auto& node : nodes) gst_object_unref(node.second);
         for (PadInfo& p : pads) gst_object_unref(p.pad);
+        for (auto& r : reserved) gst_object_unref(r.second);
         for (End& e : ends) {
             gst_object_unref(e.fakesink);
             gst_object_unref(e.typefind);
