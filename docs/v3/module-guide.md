@@ -265,7 +265,7 @@ Her adımda: **arayüz → sözleşme testi → uygulama.**
 2. **Yalıtım, doğrulama, kayıt, şablonlar:** `model.catalog`, `nvidia.badge`, `os.files`, `gst.registry`, `wire` (tamamı), `engine.supervisor`, `gps-engine-worker`, `doc.templates` → `gps-update`, `gps-inspect`, `gstgpsconf`; CLI'lar şablonlu `.conf`'ları da çalıştırır. Alt adımlar 2a–2e; ayrıntı: `step2-isolation-validation.md`. (`os.places` 6. adıma kalır.)
 3. **İzleme ve içe alma:** `engine.metrics`, `gst.parse`, `doc.launchtext`, `doc.importing` → `gps-monitor`, `gps-import`. Ayrıntı: `step3-metrics-import.md`.
 4. **Eleman atölyesi:** `sdk.element`, `os.toolchain`, `forge.*` → `gps-element new|update|list|build|install|import`. Alt adımlar 4a–4c; ayrıntı: `step4-element-workshop.md`.
-5. **Paketleyici:** `ship.package`, `sdk.runtime` → `gps-ship`.
+5. **Paketleyici:** `engine.verdict`, `ship.manifest`, `ship.module`, `ship.package`, `sdk.runtime` → `gps-ship`. Alt adımlar 5a–5c; ayrıntı: `step5-packager.md`.
 6. **Stüdyo çekirdeği + MCP:** `doc.*`, `model.history`, `commands`, `ai.*` (köprü hariç) → ekransız `gps-mcp`.
 7. **GUI:** `qtui`, `ui.*`, `layoutengine`, `ai.bridge` → `gstpipestudio`.
 
