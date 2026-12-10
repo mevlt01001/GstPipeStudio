@@ -84,6 +84,9 @@ int main() {
     q.plan.params = {{"n", "t", "name"}};
     q.values = {{"n", "x\ny"}};
     q.timeoutMs = 700;
+    const auto plan = wire::planOf(wire::toJson(q.plan));
+    CHECK(plan && *plan == q.plan);
+    CHECK(!wire::planOf("[]") && !wire::planOf("not json"));
     auto back = wire::requestOf(wire::toJson(q));
     CHECK(back && back->op == q.op && back->plan == q.plan && back->values == q.values && back->timeoutMs == 700);
     CHECK(!wire::requestOf("{\"op\":\"fly\"}") && !wire::requestOf("{}") && !wire::requestOf("not json"));

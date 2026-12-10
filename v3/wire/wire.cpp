@@ -324,6 +324,16 @@ std::optional<Request> requestOf(const std::string& line) {
     return r;
 }
 
+std::string toJson(const model::Plan& plan) { return written(plan); }
+
+std::optional<model::Plan> planOf(const std::string& json) {
+    const auto v = json::parse(json);
+    if (!v || v->type != json::Value::Type::Object) return std::nullopt;
+    model::Plan plan;
+    Reader::get(*v, plan);
+    return plan;
+}
+
 std::string logLine(const std::string& text) {
     json::Writer w;
     return w.beginObject().key("log").string(text).end().str();

@@ -35,6 +35,9 @@ struct Host {
     std::string* error;  // why the plan could not be built; the element then refuses NULL -> READY
 };
 
+// GStreamer holds a lock while it loads a plugin: loading another one then would wait for itself for ever.
+thread_local bool t_loading = false;
+
 gpointer g_parentClass = nullptr;  // GstBin's class: the parent of every type made here
 
 Definition* definitionOf(GObject* object) { return reinterpret_cast<HostClass*>(G_OBJECT_GET_CLASS(object))->definition; }
@@ -48,11 +51,15 @@ bool validPropertyName(const std::string& name) {
     return true;
 }
 
-// The target element's property spec, or null. Loads the target's plugin.
+// The target element's property spec, or null. Loads the target's plugin if that is possible now.
 GParamSpec* targetSpec(const model::Plan& plan, const model::Plan::Param& param) {
     const model::Plan::Element* element = plan.find(param.element);
     GstElementFactory* factory = element ? gst_element_factory_find(element->factory.c_str()) : nullptr;
     if (!factory) return nullptr;
+    if (t_loading && !gst_element_factory_get_element_type(factory)) {  // not loaded yet
+        gst_object_unref(factory);
+        return nullptr;
+    }
     GstPluginFeature* loaded = gst_plugin_feature_load(GST_PLUGIN_FEATURE(factory));
     gst_object_unref(factory);
     if (!loaded) return nullptr;
@@ -155,6 +162,7 @@ void instanceInit(GTypeInstance* instance, gpointer g_class) {
     self->error = new std::string;
     self->built = nullptr;
     const Definition* d = static_cast<HostClass*>(g_class)->definition;
+    if (d->bin.prepare) d->bin.prepare();
     auto built = InBin::build(GST_BIN(self), d->bin.plan, [self](const std::string& line) { GST_DEBUG_OBJECT(self, "%s", line.c_str()); });
     if (auto* error = std::get_if<BuildError>(&built)) *self->error = error->message;
     else self->built = std::get<std::unique_ptr<InBin>>(built).release();
@@ -165,7 +173,9 @@ PluginInit g_init = nullptr;
 gboolean initPlugin(GstPlugin* plugin) {
     GST_DEBUG_CATEGORY_INIT(gps_bin_host, "gpsconf", 0, "GstPipeStudio plans as elements");
     PluginLoad load(plugin);
+    t_loading = true;
     if (g_init) g_init(load);
+    t_loading = false;
     return TRUE;
 }
 

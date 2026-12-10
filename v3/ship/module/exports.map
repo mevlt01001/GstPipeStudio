@@ -1,0 +1,8 @@
+/* All that a packaged pipeline shows: two packages made by different versions of us must not use each other's code. */
+{
+    global:
+        gps_pipeline_get_module_v1;
+        gst_plugin_*_get_desc;
+    local:
+        *;
+};

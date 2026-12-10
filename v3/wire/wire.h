@@ -96,6 +96,10 @@ struct Request {
 std::string toJson(const Request& request);
 std::optional<Request> requestOf(const std::string& line);  // nullopt: not a request
 
+// ---- a plan on its own, as the programs' own text (a packaged pipeline carries one)
+std::string toJson(const model::Plan& plan);
+std::optional<model::Plan> planOf(const std::string& json);  // nullopt: not an object
+
 std::string logLine(const std::string& text);  // {"log":..}
 std::string sampleLine(const engine::MetricsSample& sample);  // {"sample":..}
 std::string errorLine(const std::string& why); // {"error":..}: the answer's "why not", or a request it cannot read

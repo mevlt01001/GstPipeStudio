@@ -3,7 +3,7 @@
 // Secret (C3, BinHost): GObject classes and properties, the plugin's description and its file dependency. Each
 // element builds its children and ghost pads when it is made (so gst-inspect-1.0 sees them) and refuses NULL -> READY
 // with the reason when its plan could not be built. Its parameters are properties typed like their targets
-// (gst.value::cloneSpec) and still reach the inner element once it plays. Only plugins use it: the gstgpsconf gate and
+// (gst.value::cloneSpec; plain strings when the plugin is loaded by its file name) and still reach the inner element once it plays. Only plugins use it: the gstgpsconf gate and
 // packaged pipelines (step 1 decision 3).
 #pragma once
 
@@ -27,6 +27,7 @@ struct BinDefinition {
         std::string caps;
     };
     std::vector<PadTemplate> pads;  // for gst-inspect-1.0 and those who link it; may be left out
+    void (*prepare)() = nullptr;    // called before an element is built; a plugin's init must not load other plugins, this may
 };
 
 // What a plugin's init gets: where it defines its elements. Lives during the init call only.

@@ -1,6 +1,6 @@
 # v3 Adım 5 — Paketleyici
 
-> Durum: 5a bitti (§12). 5b ve 5c henüz kod değil. Carbon incelemesi işlendi (§11).
+> Durum: 5a (§12) ve 5b (§13) bitti. 5c henüz kod değil. Carbon incelemesi işlendi (§11).
 > Rehber: `module-guide.md` §1 (3. aslan), §2 (C32, C33), §6, §9'daki 5. adım satırı. Önceki adım: `step4-element-workshop.md`.
 > v2 kaynakları: `studio/export/`, `studio/pipelineexport/`, `sdk/runtime/`, `studio/agents/tools/export/`,
 > `studio/tests/application_test.cpp` (152–218, 418–432).
@@ -88,7 +88,7 @@ v2'de bunu yalnız GUI ve MCP yapıyordu; CLI'sı yoktu.
 | `engine.local` | Hükmü `engine.verdict`'ten alır | **L5** | + engine.verdict | 5a |
 | `gates/gstgpsconf` | `BinDefinition`'ın yeni alanları | L5 | değişmez | 5a |
 | `wire` (büyür) | Tek başına `Plan` (5b); `gps-ship` yanıtı (5c) | L3 | değişmez | 5b, 5c |
-| `ship.manifest` (yeni, **C52**) | Paketin kendini anlattığı gömülü metin | L4 | json, model.plan, wire | 5b |
+| `ship.manifest` (yeni, **C52**) | Paketin kendini anlattığı gömülü metin | L1 | json | 5b |
 | `ship.module` (yeni, **C53**) | Paketin çalışan içi: ABI çağrıları ↔ canlı pipeline; iki yüz | L5 | engine.api, engine.metrics, engine.verdict, gst.base, gst.pipeline, model.plan, ship.manifest | 5b |
 | `ship.package` (yeni, C32) | Paketleme: neler denetlenir, ne derlenir, çıktı klasöründe ne durur | L5 | engine.api, model.catalog, model.padkey, model.plan, os.files, os.toolchain, ship.manifest | 5c |
 | `os.files` (büyür) | `copyFile` atomik olur | L0 | — | 5c |
@@ -424,3 +424,15 @@ Tam metin: `evidence/carbon-step5-review.md`. Karar: READY-WITH-FIXES, 12 bulgu.
 
 Sınama: 45/45 test. Kod 26 yerden kasten bozuldu, 25'i yakalandı; kalan biri davranışı değiştirmiyor (aynı caps'i her karede
 yeniden yazmak).
+
+## 13. 5b'de tanımdan farklı olanlar
+
+| Ne | Neden |
+|---|---|
+| Plan manifest'te değil, yanında ikinci bir gömülü metin: `GPS_PACKAGED_PIPELINE(name, manifest, plan)`, `moduleFace(manifest, plan)` | Planın biçimi zaten `wire`'ın. Manifest onu taşımayınca `ship.manifest` yalnız `json`'u kullanır (L4 → L1) |
+| Eleman yüzü `plugins/`'i yüklenirken değil, **ilk eleman kurulurken** tanıtır (`BinDefinition::prepare`) | Yüklenirken denenince GStreamer **sonsuza dek kilitlendi**: yükleyicinin kilidi tutulurken ikinci bir eklenti yüklenemez. `gst-inspect` ve `gst-launch` ile ölçüldü |
+| `BinHost`, yüklenirken hedefi henüz yüklenmemiş bir parametreyi **düz metin** gösterir | Aynı kilit. Yalnız `--gst-plugin-load=<dosya>` ile görülür; klasörden (`GST_PLUGIN_PATH`) yüklenince tür ve aralık tamdır. Değer iki durumda da aynı yere yazılır |
+| `start`/`pause` reddedilince ileti için en çok 1 sn beklenir | Nedeni veri yolundan dinleyici okur; hemen dönülseydi yalnız `Failed to transition pipeline to PLAYING` görünürdü |
+
+Sınama: 48/48 test. Kod 43 yerden kasten bozuldu; ilk turda 38'i yakalandı, kalan beşi için test yazıldı ve hepsi yakalanır oldu.
+Bellek denetleyicisi (ASan) bellek hatası bulmadı; iş parçacığı denetleyicisinin (TSan) kalan kayıtları GLib ve glibc'nin içindendir.

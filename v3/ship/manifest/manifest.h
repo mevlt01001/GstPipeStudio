@@ -1,0 +1,35 @@
+// manifest.h – what a packaged pipeline says about itself: its name, its parameters, its open ports.
+// Secret (C52): the text it is embedded as. ship.package writes it into the module it builds; ship.module, inside that
+// module, reads it back.
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace gps::ship {
+
+struct Param {
+    enum class Type { String, Bool, Int64, Double };
+    std::string name, element, property, defaultValue;
+    Type type = Type::String;
+};
+
+struct Port {  // a pad of the pipeline's nothing inside is linked to; the host program uses it
+    std::string name, element, pad;
+    bool isSrc = false;  // the host takes frames from it; otherwise it gives them
+    std::string caps;    // what the pad's template accepts
+};
+
+struct Manifest {
+    std::string name, version, description;
+    std::vector<Param> params;
+    std::vector<Port> ports;
+};
+
+std::string toJson(const Manifest& manifest);
+std::optional<Manifest> manifestOf(const std::string& json);  // nullopt: not a manifest
+
+const char* nameOf(Param::Type type);  // "string", "bool", "int64", "double"
+
+}  // namespace gps::ship
