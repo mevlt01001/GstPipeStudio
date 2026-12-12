@@ -67,7 +67,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C19 | Ne ölçülür (gecikme, kayıp, yaş) ve örnekleme aralığı | `engine.metrics` | `telemetry`, `session` |
 | C20 | `.conf` metin sözdizimi (şablon referanslarını ham kayıt olarak taşır, açmaz) | `doc.conffile` | yazıcı `graph`'ta, okuyucu `conf`'ta |
 | C21 | Proje dosyası formatı | `doc.projectfile` | `projectfile`, `conf` |
-| C22 | Şablon kuralları: parametreler (caps alanları dahil), revizyon, parmak izi | `doc.templates` | `templates`, `graph`, `templatelibrary`, `templateinstances`, kanvas (`isTemplate` dalları) |
+| C22 | Şablon kuralları: parametreler (caps alanları dahil), revizyon, parmak izi, şablon dosyalarının yeri ve kütüphane | `doc.templates` | `templates`, `graph`, `templatelibrary`, `templateinstances`, kanvas (`isTemplate` dalları) |
 | C23 | Belgeden çalıştırılacak `Plan`'ı çıkarma: şablonları açma, **şablon** parametrelerini uygulama (çalışma anı değerlerini `gst.pipeline` uygular), kaynaktan ulaşılabilen alt grafik, konumları atma | `doc.planning` | `pipeline::executed`, `executionKey`, `conf::read`, `trackedSubplan`, `pipelinecompiler` |
 | C24 | Düzenleme kuralları (src-pad algoritması, zincirleme silme, kuyruk ekleme) | `doc.editrules` | `graph`, `pipeline`, `nodes` |
 | C25 | Kaydetme, sıcak çıkış yedeği ve sürüm geçmişi politikası | `doc.savepolicy` | `savetarget`, `backup`, `backupservice`, `versionhistory`, `documenttiming` |
@@ -208,8 +208,8 @@ Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modülleri
 L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
-L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · doc.editrules · forge.workshop
-L4  engine.verdict · engine.supervisor · doc.planning · doc.library · ship.package
+L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · forge.workshop
+L4  engine.verdict · engine.supervisor · doc.planning · doc.editrules · doc.library · ship.package
 L5  engine.local · doc.session · doc.savepolicy · doc.validationschedule · doc.environment · ship.module
 L6  ai.tools · commands
 L7  ai.bridge

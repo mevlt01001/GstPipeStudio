@@ -148,15 +148,24 @@ std::variant<Graph, std::string> expand(const Graph& doc, const TemplateSource& 
 
 namespace {
 
+// Where a template is, when it is in that folder.
+std::string fileOf(const std::string& folder, const std::string& name) { return folder + "/" + os::safeName(name) + ".conf"; }
+
+// The folders that are looked in, the first one first.
+std::vector<std::string> searched(const std::string& folder, const std::vector<std::string>& libraries) {
+    std::vector<std::string> out;
+    if (!folder.empty()) out.push_back(folder + "/" + kTemplatesFolder);
+    out.insert(out.end(), libraries.begin(), libraries.end());
+    return out;
+}
+
 TemplateSource fileSourceIn(const std::string& folder, const std::vector<std::string>& libraries,
                             std::shared_ptr<std::vector<std::string>> opening) {
     return [=](const std::string& name) -> std::variant<Graph, std::string> {
         if (std::find(opening->begin(), opening->end(), name) != opening->end()) return std::string("it contains itself");
-        std::vector<std::string> folders;
-        if (!folder.empty()) folders.push_back(folder + "/" + kTemplatesFolder);
-        folders.insert(folders.end(), libraries.begin(), libraries.end());
+        const std::vector<std::string> folders = searched(folder, libraries);
         for (const std::string& dir : folders) {
-            const std::string path = dir + "/" + os::safeName(name) + ".conf";
+            const std::string path = fileOf(dir, name);
             const auto text = os::readFile(path);
             if (!text) continue;
             auto read = readConf(*text);
@@ -176,6 +185,49 @@ TemplateSource fileSourceIn(const std::string& folder, const std::vector<std::st
 
 TemplateSource fileSource(const std::string& folder, const std::vector<std::string>& libraries) {
     return fileSourceIn(folder, libraries, std::make_shared<std::vector<std::string>>());
+}
+
+std::vector<TemplateFile> templateFiles(const std::string& folder, const std::vector<std::string>& libraries) {
+    std::map<std::string, TemplateFile> found;  // by file name: the one in the first folder is it
+    for (const std::string& dir : searched(folder, libraries)) {
+        for (const std::string& path : os::filesIn(dir, ".conf")) {
+            const auto read = readConf(os::readFile(path).value_or(""));
+            std::string name = path.substr(dir.size() + 1, path.size() - dir.size() - 1 - std::string(".conf").size());
+            if (auto* g = std::get_if<Graph>(&read); g && fileOf(dir, g->header().name) == path) name = g->header().name;
+            if (fileOf(dir, name) == path) found.emplace(fileOf("", name), TemplateFile{name, path});
+        }
+    }
+    std::vector<TemplateFile> out;
+    for (const auto& [file, f] : found) out.push_back(f);
+    return out;
+}
+
+std::optional<std::string> saveTemplate(const Graph& doc, const TemplateSource& source, const std::string& name, const std::string& library,
+                                        bool overwrite) {
+    if (name.empty()) return "the template has no name";
+    auto opened = expand(doc, source);
+    if (auto* why = std::get_if<std::string>(&opened)) return *why;
+    Graph& content = std::get<Graph>(opened);
+    if (content.elements().empty()) return "there is nothing in the document";
+    const std::string path = fileOf(library, name);
+    if (!overwrite && os::exists(path)) return "there is a template at " + path + " already";
+    Graph::Header header = content.header();
+    header.name = name;
+    content.setHeader(header);
+    return os::writeFileAtomic(path, writeConf(content));
+}
+
+std::optional<std::string> keepTemplates(const Graph& doc, const TemplateSource& source, const std::string& folder) {
+    const std::string to = folder + "/" + kTemplatesFolder;
+    for (const Graph::Template& t : doc.templates()) {
+        if (!doc.isReference(t)) continue;
+        const std::string& name = *t.get("template");
+        const auto content = source(name);
+        const std::string path = fileOf(to, name);
+        if (!std::holds_alternative<Graph>(content) || os::exists(path)) continue;
+        if (auto why = os::writeFileAtomic(path, writeConf(std::get<Graph>(content)))) return why;
+    }
+    return std::nullopt;
 }
 
 }  // namespace gps::doc

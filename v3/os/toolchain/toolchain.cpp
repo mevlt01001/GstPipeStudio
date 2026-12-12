@@ -29,6 +29,7 @@ using End = BuildResult::End;
 
 constexpr int kPollMs = 20;            // how often stop is asked
 constexpr long kKillAfterTermMs = 2000;
+constexpr int kTailLines = 20;         // of an output that is shown to say why
 const char* const kJobs = "4";         // compilers at a time: one may need a gigabyte
 
 struct Step {
@@ -164,6 +165,17 @@ std::vector<Diagnostic> diagnosticsOf(const std::string& output) {
         begin = end + 1;
     }
     return out;
+}
+
+std::string unexplained(const BuildResult& result) {
+    const auto& all = result.diagnostics;
+    if ((result.end != BuildResult::End::ConfigureFailed && result.end != BuildResult::End::CompileFailed) ||
+        std::any_of(all.begin(), all.end(), [](const Diagnostic& d) { return d.severity == "error" || d.severity == "fatal error"; }))
+        return "";
+    const std::string text = "\n" + result.output.substr(0, result.output.find_last_not_of('\n') + 1);
+    size_t at = text.size();
+    for (int lines = 0; at != 0 && lines < kTailLines; ++lines) at = text.rfind('\n', at - 1);
+    return text.substr(at);
 }
 
 BuildResult build(const CMakeBuild& what, const std::function<void(const std::string&)>& line, const std::function<bool()>& stop) {

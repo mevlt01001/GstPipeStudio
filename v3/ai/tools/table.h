@@ -15,7 +15,8 @@ namespace gps::ai {
 using Stop = std::function<bool()>;
 
 struct Argument {
-    enum class Type { Text, Number, Flag, Object, Operations };  // Text: a number, true and false are taken too
+    enum class Type { Text, Number, Flag, Object, Json, Operations };  // Text: a number, true and false are taken too; Object: texts by
+                                                                      // name; Json: any object, also as a text
     std::string name;
     Type type = Type::Text;
     std::string help = {};  // "": taken and ignored, or another name of one; nobody is told about it
@@ -66,9 +67,16 @@ std::string fieldsFor(const std::vector<Argument>& takes);  // for the manual: "
 
 Run getStudioManual, getPipelineState, editPipeline, validatePipeline, openPipeline, savePipeline,  // pipeline.cpp
     probePipelineMetrics, inspectMedia,  // playing.cpp
-    searchElements, inspectElement;                                                                                      // catalog.cpp
+    searchElements, inspectElement,      // catalog.cpp
+    listTemplates, inspectTemplate, saveTemplate,  // library.cpp
+    listCustomPlugins, scaffoldCustomPlugin, getCustomPluginCode, updateCustomPluginCode, buildCustomPlugin,  // workshop.cpp
+    exportPipelineSo, generateHostIntegrationPrompt;                                                          // package.cpp
 
 // ---- the manual, the resources and the prompts (manual.cpp)
+
+std::string elementGuide();  // guides.cpp
+std::string runtimeGuide();
+std::vector<std::string> guideTopics();  // what get_studio_manual takes
 
 std::string briefing();  // what a client needs from the start; the manual has the rest
 std::string resourceList();

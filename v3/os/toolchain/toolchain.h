@@ -35,5 +35,8 @@ extern const char* const kInstallTools;
 // ends the build with everything it started. Both may be empty.
 BuildResult build(const CMakeBuild& what, const std::function<void(const std::string&)>& line, const std::function<bool()>& stop);
 std::vector<Diagnostic> diagnosticsOf(const std::string& output);
+// The last lines of the output, after a newline, when the build failed and no diagnostic is an error: what CMake or the
+// linker said. Otherwise "".
+std::string unexplained(const BuildResult& result);
 
 }  // namespace gps::os

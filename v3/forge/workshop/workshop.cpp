@@ -10,7 +10,7 @@
 namespace gps::forge {
 namespace {
 
-std::string failure(os::BuildResult::End end) {
+std::string failureOf(os::BuildResult::End end) {
     switch (end) {
         case os::BuildResult::End::Ok: return "";
         case os::BuildResult::End::MissingTool: return std::string("Custom plugins need CMake, a C++ compiler and pkg-config.\n") + os::kInstallTools;
@@ -84,6 +84,23 @@ std::variant<Entry, std::string> Workshop::update(const std::string& id, const S
     return entry(id);
 }
 
+std::variant<Source, std::string> Workshop::source(const std::string& id) const {
+    const auto found = entry(id);
+    if (auto* why = std::get_if<std::string>(&found)) return *why;
+    const Entry& element = std::get<Entry>(found);
+    if (element.binaryOnly) return std::string("This plugin has no editable source.");
+    auto text = store_.text(id, sourceFile(id));
+    if (!text) return "cannot read " + element.source;
+    return Source{element.source, std::move(*text)};
+}
+
+std::variant<Entry, std::string> Workshop::setSource(const std::string& id, const std::string& text) {
+    const auto now = source(id);
+    if (auto* why = std::get_if<std::string>(&now)) return *why;
+    if (auto why = store_.setText(id, sourceFile(id), text)) return *why;
+    return entry(id);
+}
+
 std::optional<std::string> Workshop::verify(const std::string& id, const std::string& module) {
     const auto loaded = catalog_.pluginFile(module);
     if (auto* why = std::get_if<std::string>(&loaded)) return *why;
@@ -113,7 +130,7 @@ BuildReport Workshop::build(const std::string& id, const std::function<void(cons
 
     const auto made = os::build({element.folder, store_.buildFolder(id), {{std::string(kSdkPackage) + "_DIR", package}}, pkgConfigPackages()}, line, stop);
     report.diagnostics = made.diagnostics;
-    std::string why = failure(made.end);
+    std::string why = failureOf(made.end) + os::unexplained(made);
     if (made.end == os::BuildResult::End::Stopped) return failed(why);
     const std::string module = store_.moduleHash(id);  // before it is loaded: what is verified is what may be installed
     if (why.empty()) why = verify(id, store_.builtModule(id)).value_or("");
@@ -168,6 +185,53 @@ std::variant<Installation, std::string> Workshop::importModule(const std::string
         if (std::holds_alternative<std::string>(catalog_.factory(id))) unseen += (unseen.empty() ? "" : ", ") + id;
     if (!unseen.empty()) return "Unable to refresh imported factories: " + unseen;
     return made;
+}
+
+// ---- the answers
+
+wire::ElementReply failure(const std::string& why) {
+    wire::ElementReply reply;
+    reply.status = "error";
+    reply.message = why;
+    return reply;
+}
+
+wire::ElementReply replyTo(const std::variant<Entry, std::string>& answer) {
+    if (auto* why = std::get_if<std::string>(&answer)) return failure(*why);
+    const Entry& entry = std::get<Entry>(answer);
+    wire::ElementReply reply;
+    reply.status = "ok";
+    reply.id = entry.spec.id;
+    reply.folder = entry.folder;
+    reply.source = entry.source;
+    return reply;
+}
+
+wire::ElementReply replyTo(const std::variant<Installation, std::string>& answer, const std::string& id) {
+    if (auto* why = std::get_if<std::string>(&answer)) return failure(*why);
+    wire::ElementReply reply;
+    reply.status = "ok";
+    reply.id = id;
+    reply.module = std::get<Installation>(answer).module;
+    reply.factories = std::get<Installation>(answer).factories;
+    return reply;
+}
+
+wire::ElementReply replyTo(const BuildReport& report, const std::string& id) {
+    wire::ElementReply reply;
+    reply.status = report.ok ? "ok" : "error";
+    reply.message = report.message;
+    reply.id = id;
+    reply.module = report.module;
+    for (const os::Diagnostic& d : report.diagnostics) reply.diagnostics.push_back({d.file, d.line, d.column, d.severity, d.message});
+    return reply;
+}
+
+wire::ElementList listOf(const std::vector<Entry>& entries) {
+    wire::ElementList list;
+    for (const Entry& e : entries)
+        list.plugins.push_back({e.spec.id, e.spec.longName, name(e.state), name(e.installed), e.binaryOnly, e.folder, e.source, e.error});
+    return list;
 }
 
 }  // namespace gps::forge

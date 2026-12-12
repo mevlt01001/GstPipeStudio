@@ -32,6 +32,7 @@ bool Graph::isReference(const Template& copy) const { return !copy.get("parent")
 
 ElementNames::ElementNames(const Graph& doc) : next_(doc.header().next) {
     for (const Graph::Element& e : doc.elements()) used_.insert(e.name);
+    for (const Graph::Template& t : doc.templates()) used_.insert(t.id);  // a link names either
 }
 
 std::string ElementNames::fresh(const std::string& factory) {

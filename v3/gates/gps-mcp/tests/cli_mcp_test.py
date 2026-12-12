@@ -23,7 +23,8 @@ def main():
         m.send("notifications/initialized")  # no answer
         names = [t["name"] for t in m.ask("tools/list")["tools"]]
         for name in ("get_studio_manual", "get_pipeline_state", "edit_pipeline", "validate_pipeline", "probe_pipeline_metrics", "search_elements",
-                     "inspect_element"):
+                     "inspect_element", "inspect_media", "list_custom_plugins", "scaffold_custom_plugin", "get_custom_plugin_code", "update_custom_plugin_code",
+                     "build_custom_plugin", "export_pipeline_so", "generate_host_integration_prompt", "open_pipeline", "save_pipeline"):
             check(name in names, f"tools/list has {name}")
 
         ok, manual = m.call("get_studio_manual")
@@ -63,9 +64,36 @@ def main():
         for option in ("--help", "-h"):
             p = run(option)
             check(p.returncode == 0 and "--audit-dir" in p.stdout and not p.stderr, option)
-        for wrong in (["--what"], ["word"], ["--audit-dir"]):
+        for wrong in (["--what"], ["word"], ["--audit-dir"], ["--install-client", "nobody"], ["--client-status=yes", "x"]):
             p = run(*wrong)
             check(p.returncode == 2 and not p.stdout and "--audit-dir" in p.stderr, f"{wrong}")
+
+        # 8. AI clients, in a home folder of this test
+        home = os.path.join(folder, "home")
+        for_clients = lambda *args: run(*args, "--home", home)
+        said = lambda p: json.loads(p.stdout) if p.returncode == 0 else check(False, f"{p.args}: {p.returncode} {p.stderr}") or {}
+        check(said(for_clients("--install-client", "all")) == {"ok": True, "installed": [], "skipped": ["antigravity", "claude-desktop", "claude-code", "codex"]}, "none is here")
+        for id in ("codex", "antigravity"):
+            check(said(for_clients("--install-client", id)) == {"ok": True, "installed": [id], "skipped": []}, f"install {id}")
+        here = {c["id"]: c for c in said(for_clients("--client-status"))["clients"]}
+        check([(id, c["detected"], c["installed"]) for id, c in here.items()] == [("antigravity", True, True), ("claude-desktop", False, False),
+              ("claude-code", False, False), ("codex", True, True)], f"status: {here}")
+        config = os.path.join(home, ".gemini/config/mcp_config.json")
+        check(here["antigravity"]["configPath"] == config, "its file")
+        with open(config) as f:
+            check(json.load(f) == {"mcpServers": {"gstpipestudio": {"command": os.path.join(os.path.realpath(bin), "gps-mcp")}}}, "the program, with its full path")
+        skill = os.path.join(home, ".agents/skills/gstpipestudio-pipeline-architect/SKILL.md")
+        check(os.path.isfile(skill), "codex's skills")
+        check(said(for_clients("--uninstall-client=codex")) == {"ok": True, "removed": ["codex"]}, "uninstall")
+        check(not os.path.exists(os.path.dirname(skill)), "its skills are gone")
+        check(said(for_clients("--uninstall-client", "all")) == {"ok": True, "removed": ["antigravity"]}, "uninstall all")
+        said(for_clients("--install-client=claude-desktop", "--command=/x/gps-mcp"))
+        with open(os.path.join(home, ".config/Claude/claude_desktop_config.json")) as f:
+            check("/x/gps-mcp" in f.read(), "another program")
+        with open(os.path.join(home, ".claude.json"), "w") as f:
+            f.write("{broken")
+        p = for_clients("--install-client", "claude-code")
+        check(p.returncode == 1 and not p.stdout and "claude-code: " in p.stderr and "left as it is" in p.stderr, f"a broken file: {p.stderr}")
     finally:
         shutil.rmtree(folder)
     sys.exit(mcp.finish("cli_mcp_test"))

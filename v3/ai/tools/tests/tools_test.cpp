@@ -63,9 +63,10 @@ private:
 struct Client {
     Folder folder;
     testing::FakeEngine engine;
-    doc::Session session{engine, {}};
+    doc::Session session{engine, {folder.path() + "/templates"}};
     ai::AuditLog log{folder.path() + "/audit"};
-    ai::Server server{{session, engine}, log, "9.9"};
+    forge::Workshop workshop{engine, {folder.path() + "/plugins", folder.path() + "/sdk"}};
+    ai::Server server{{session, engine, workshop, folder.path() + "/kit"}, log, "9.9"};
 
     Client() {
         engine.knows("videotestsrc", "<src", {"pattern", "is-live"});
@@ -144,9 +145,12 @@ void protocol() {
     CHECK_EQ(std::string(c.result("resources/read", R"({"uri":"gps://workspace/active-pipeline"})").find("contents")->items[0].find("text")->text), c.tool("get_pipeline_state"));
     CHECK(c.ask("resources/read", R"({"uri":"gps://x"})").code == -32602 && c.ask("resources/read").code == -32602);
     for (const auto& p : prompts.find("prompts")->items) {
-        const auto one = c.result("prompts/get", "{\"name\":\"" + p.find("name")->text + "\",\"arguments\":{\"goal\":\"count cars\"}}");
-        CHECK(contains(one.find("messages")->items[0].find("content")->find("text")->text, "count cars"));
+        for (const auto& a : p.find("arguments")->items) {
+            const auto one = c.result("prompts/get", "{\"name\":\"" + p.find("name")->text + "\",\"arguments\":{\"" + a.find("name")->text + "\":\"count cars\"}}");
+            CHECK(contains(one.find("messages")->items[0].find("content")->find("text")->text, "count cars"));
+        }
     }
+    CHECK(resources.find("resources")->items.size() == 5 && prompts.find("prompts")->items.size() == 3);
     CHECK(c.ask("prompts/get", R"({"name":"x"})").code == -32602 && c.ask("prompts/get", R"({"name":"architect_pipeline"})").code == 0);
 
     std::puts("-- the list of tools");
@@ -154,18 +158,18 @@ void protocol() {
     for (const auto& t : list.find("tools")->items) {
         CHECK(t.find("inputSchema")->find("type")->text == "object" && t.find("inputSchema")->find("properties")->type == json::Value::Type::Object);
         const std::string& name = t.find("name")->text;
-        const bool reads = name == "get_studio_manual" || name == "get_pipeline_state" || name == "search_elements" || name == "inspect_element" ||
-                           name == "inspect_media";
+        const bool reads = name.rfind("get_", 0) == 0 || name.rfind("list_", 0) == 0 || name.rfind("inspect_", 0) == 0 || name == "search_elements" ||
+                           name == "generate_host_integration_prompt";
         CHECK_EQ(t.find("annotations") != nullptr, reads);
         if (name != "edit_pipeline") continue;
         const auto& fields = t.find("inputSchema")->find("properties")->find("operations")->find("items")->find("properties")->members;
-        CHECK_EQ(fields.size(), size_t{16});
+        CHECK_EQ(fields.size(), size_t{18});
         for (const auto& [field, schema] : fields) {
             CHECK(!schema.find("description")->text.empty());
             CHECK(field != "x" && field != "alias");
             if (field == "op") CHECK_EQ(schema.find("enum")->items.size(), ai::operations().size());
             if (field == "value") CHECK_EQ(schema.find("type")->items.size(), size_t{4});
-            if (field == "srcPad") CHECK(contains(schema.find("description")->text, "connect: ") && contains(schema.find("description")->text, "disconnect, set_link_caps: "));
+            if (field == "srcPad") CHECK(contains(schema.find("description")->text, "connect: ") && contains(schema.find("description")->text, "disconnect, set_link_caps, set_sink_pad_props: "));
         }
     }
 
@@ -336,6 +340,95 @@ void document() {
     CHECK_EQ(c.session.graph().elements().size(), size_t{1});
 }
 
+void elements() {
+    std::puts("-- a custom element: defined, read, written, not built without the tools");
+    Client c;
+    const std::string guide = c.tool("get_studio_manual", R"({"topic":"element-sdk"})");
+    const size_t from = guide.find("```json\n") + 8;
+    const std::string spec = guide.substr(from, guide.find("```", from) - from);  // the guide's own example
+    CHECK(contains(c.no("get_studio_manual", R"({"topic":"x"})"), "topic must be one of driver-manual, element-sdk, runtime-sdk"));
+    CHECK(contains(c.tool("get_studio_manual", R"({"topic":"runtime-sdk"})"), "Pipeline::open("));
+    CHECK_EQ(c.tool("list_custom_plugins"), std::string(R"({"plugins":[]})"));
+    const std::string made = c.tool("scaffold_custom_plugin", "{\"spec\":" + spec + "}"), folder = c.folder.path() + "/plugins/tint";
+    CHECK(contains(made, R"("status":"ok","message":"","id":"tint","folder":")" + folder + R"(","source":")" + folder + "/tint.cpp\""));
+    CHECK(contains(c.tool("list_custom_plugins"), R"({"id":"tint","longName":"Tint","state":"needs-build","installed":"no")"));
+    const auto code = json::parse(c.tool("get_custom_plugin_code", R"({"id":"tint"})"));
+    const std::string source = code->find("code")->text;
+    CHECK(code->find("path")->text == folder + "/tint.cpp" && contains(source, "GstFlowReturn filterInPlace(VideoFrame& frame)") && contains(source, "prop_amount_"));
+    CHECK(contains(guide, "prop_amount_") && contains(guide, "GstFlowReturn filterInPlace(VideoFrame& frame)"));
+
+    const std::string changed = "{\"id\":\"tint\",\"source\":\"" + json::escape(source + "// mine\n") + "\"}";
+    CHECK(contains(c.tool("update_custom_plugin_code", changed), R"("id":"tint")"));
+    std::string more = spec;
+    more.replace(more.find("\"amount\""), 8, "\"strength\"");
+    c.tool("scaffold_custom_plugin", "{\"spec\":\"" + json::escape(more) + "\"}");  // again, and as a text: the definition changes, the code stays
+    const std::string now = c.tool("get_custom_plugin_code", R"({"id":"tint"})");
+    CHECK(contains(now, "// mine") && contains(now, "prop_strength_") && !contains(now, "prop_amount_"));
+
+    CHECK_EQ(c.no("scaffold_custom_plugin", R"({"spec":{"id":"x","longName":"X","ports":[{"name":"sink"}],"properties":[{"name":"a","defaultValue":"1"}]}})"),
+             std::string("scaffold_custom_plugin: unknown key in the element definition: defaultValue"));
+    CHECK_EQ(c.no("scaffold_custom_plugin", R"({"spec":{"id":"tee","longName":"X","ports":[{"name":"sink"}]}})"),
+             std::string("scaffold_custom_plugin: The factory ID tee is already in use."));
+    CHECK_EQ(c.no("scaffold_custom_plugin", R"({"spec":"{"})"), std::string("scaffold_custom_plugin: The element definition is not valid JSON."));
+    CHECK_EQ(c.no("scaffold_custom_plugin", R"({"spec":[]})"), std::string("scaffold_custom_plugin: spec must be an object"));
+    for (const char* tool : {"get_custom_plugin_code", "update_custom_plugin_code", "build_custom_plugin"})
+        CHECK(contains(c.no(tool, std::string(R"({"id":"none")") + (tool[0] == 'u' ? R"(,"source":""})" : "}")), "There is no plugin none."));
+    CHECK(contains(c.no("build_custom_plugin", R"({"id":"tint"})"), "GpsElementSdkConfig.cmake was not found"));
+
+    std::puts("-- a package: what is asked before it is made");
+    CHECK_EQ(c.no("export_pipeline_so", R"({"moduleName":"m","outputDir":"out"})"), std::string("export_pipeline_so: outputDir out is not a full path; it must start with /"));
+    CHECK_EQ(c.no("export_pipeline_so", R"({"moduleName":"m","outputDir":"/out"})"), std::string("export_pipeline_so: Cannot export an empty pipeline."));
+    c.edit(R"([{"op":"add_element","factory":"videotestsrc","id":"a"},{"op":"add_element","factory":"fakesink","id":"b"},{"op":"connect","src":"a","sink":"b"}])");
+    CHECK(contains(c.no("export_pipeline_so", R"({"moduleName":"M","outputDir":"/out"})"), "must start with a lowercase letter"));
+    CHECK(contains(c.no("export_pipeline_so", R"({"moduleName":"m","outputDir":"/out"})"), "The package kit was not found."));
+    const std::string text = c.tool("generate_host_integration_prompt", R"({"moduleName":"m","targetAudience":"Ayşe","extraNotes":"Soon."})");
+    CHECK(contains(text, "**For:** Ayşe\n\n# m — Compiled") && contains(text, "Pipeline::open(\"./libm.so\"") && contains(text, "## Notes\n\nSoon.\n"));
+    CHECK(contains(c.no("generate_host_integration_prompt", R"({"moduleName":"gstm"})"), "must not start with"));
+}
+
+void sinkPads() {
+    std::puts("-- properties of a sink pad");
+    Client c;
+    for (const char* p : {"xpos", "ypos"}) {
+        model::PropertyInfo property;
+        property.name = p;
+        property.writable = true;
+        c.engine.known["fakesink"].padTemplates[0].padProperties.push_back(property);
+    }
+    c.edit(R"([{"op":"add_element","factory":"videotestsrc","id":"a"},{"op":"add_element","factory":"fakesink","id":"b"}])");
+    CHECK(contains(c.edit(R"([{"op":"connect","src":"videotestsrc_0","sink":"fakesink_1","sinkPadProps":{"xpos":640,"alpha":null}}])"), R"("sinkPadProps":{"xpos":"640"})"));
+    CHECK(contains(c.edit(R"([{"op":"set_sink_pad_props","src":"videotestsrc_0","sinkPadProps":{"xpos":null,"ypos":"5"}}])"), R"("sinkPadProps":{"ypos":"5"})"));
+    CHECK(contains(c.noEdit(R"([{"op":"set_property","element":"fakesink_1","property":"sink_1::xpos","value":3}])"), R"(give it as sinkPadProps {"xpos": ..} to connect)"));
+    CHECK(contains(c.noEdit(R"([{"op":"add_element","factory":"fakesink","props":{"sink_1::xpos":3}}])"), "op[0] add_element: sink_1::xpos is a property of a pad"));
+}
+
+void templates() {
+    std::puts("-- templates: saved, listed, looked at, used");
+    Client c;
+    CHECK_EQ(c.tool("list_templates"), std::string(R"({"templates":[]})"));
+    CHECK_EQ(c.no("save_template", R"({"name":"cam"})"), std::string("save_template: there is nothing in the document"));
+    c.edit(R"([{"op":"add_element","factory":"videotestsrc","id":"a"},{"op":"add_element","factory":"videoconvert","id":"b"},
+               {"op":"connect","src":"a","sink":"b"},{"op":"expose_param","name":"pattern","element":"a","property":"pattern"}])");
+    CHECK_EQ(c.tool("save_template", R"({"name":"cam"})"), std::string(R"({"ok":true,"name":"cam"})"));
+    CHECK(contains(c.no("save_template", R"({"name":"cam"})"), "there is a template at"));
+    c.tool("save_template", R"({"name":"cam","overwrite":true})");
+    CHECK(contains(c.tool("list_templates"), R"({"name":"cam","path":")" + c.folder.path() +
+                   R"(/templates/cam.conf","elements":["videotestsrc","videoconvert"],"parameters":["pattern"]})"));
+    const std::string seen = c.tool("inspect_template", R"({"template":"cam"})");
+    CHECK(contains(seen, R"("pads":[{"name":"videoconvert_1.src","direction":"src",)") && contains(seen, R"({"name":"pattern","sets":"videotestsrc_0.pattern"})"));
+    CHECK(contains(c.no("inspect_template", R"({"template":"x"})"), "template x: not found in"));
+
+    const std::string made = c.edit(R"([{"op":"clear"},{"op":"add_template","template":"cam","id":"one","props":{"pattern":"ball"}},
+        {"op":"add_template","template":"cam","id":"two"},{"op":"remove_element","element":"two"},{"op":"add_element","factory":"fakesink","id":"k"},
+        {"op":"connect","src":"one","sink":"k"}])");
+    CHECK(contains(made, R"("created":["cam_0","fakesink_2"])") && contains(made, R"({"id":"cam_0","template":"cam","parameters":{"pattern":"ball"}})"));
+    CHECK(contains(made, R"("srcElement":"cam_0","srcPad":"videoconvert_1.src","sinkElement":"fakesink_2")"));
+    CHECK(contains(c.noEdit(R"([{"op":"add_template","template":"cam","props":{"x":1}}])"), "op[0] add_template: template cam has no parameter x; it has pattern"));
+    CHECK(contains(c.edit(R"([{"op":"set_property","element":"cam_0","property":"pattern","value":"snow"}])"), R"("pattern":"snow")"));
+    std::ofstream(c.folder.path() + "/templates/bad.conf") << "x";
+    CHECK(contains(c.tool("list_templates"), R"({"name":"bad",)") && contains(c.tool("list_templates"), R"("error":")"));
+}
+
 void catalog() {
     std::puts("-- searching");
     Client c;
@@ -379,6 +472,9 @@ int main() {
     protocol();
     arguments();
     document();
+    elements();
+    sinkPads();
+    templates();
     catalog();
     return testing::finish("tools_test");
 }

@@ -8,12 +8,14 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "engine/api/api.h"
 #include "model/plan/plan.h"
 #include "os/toolchain/toolchain.h"
 #include "ship/manifest/manifest.h"
+#include "wire/wire.h"
 
 namespace gps::ship {
 
@@ -44,5 +46,12 @@ struct Outcome {
 // touched; what else is in it stays.
 Outcome package(engine::Catalog& catalog, const Order& order, const Places& places,
                 const std::function<void(const std::string&)>& line, const std::function<bool()>& stop);
+wire::ShipReply replyTo(const Outcome& outcome);  // as gps-ship answers
+
+// What a package's INTEGRATION.md will say, without making one.
+struct Guide {
+    std::string text;
+};
+std::variant<Guide, std::string> guideOf(engine::Catalog& catalog, const Order& order);  // the string: it cannot be packaged
 
 }  // namespace gps::ship

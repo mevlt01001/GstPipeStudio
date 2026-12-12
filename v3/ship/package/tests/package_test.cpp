@@ -171,7 +171,7 @@ int main() {
     Outcome o = pack();
     CHECK(!o.package && o.message == "Module compilation failed." && o.diagnostics.size() == 1 && !os::exists(out));
     script(tools + "/cmake", "exit 1\n");
-    CHECK_EQ(whyNot(), std::string("CMake configuration failed."));
+    CHECK(contains(whyNot(), "CMake configuration failed.\n$ "));
     script(tools + "/pkg-config", "exit 1\n");
     CHECK(contains(whyNot(), "The GStreamer development packages are missing.\nsudo apt install "));
     os::remove(tools + "/pkg-config");

@@ -10,17 +10,20 @@
 #include "ai/transport/transport.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
+#include "forge/workshop/workshop.h"
 
 namespace gps::ai {
 
 struct Studio {  // what the tools work with
     doc::Session& session;
     engine::Engine& engine;
+    forge::Workshop& workshop;
+    std::string packageKit;  // the folder of what a package is built with
 };
 
 class Server {
 public:
-    Server(Studio studio, AuditLog& log, std::string version) : studio_(studio), log_(log), version_(std::move(version)) {}
+    Server(Studio studio, AuditLog& log, std::string version) : studio_(std::move(studio)), log_(log), version_(std::move(version)) {}
 
     // Answers one request and records it when it is one to record. Not from two threads at once: there is one document.
     Reply answer(const Request& request, const std::function<bool()>& stop);

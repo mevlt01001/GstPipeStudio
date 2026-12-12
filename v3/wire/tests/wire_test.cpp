@@ -55,7 +55,7 @@ int main() {
                  std::string("{\"name\":\"pipeline\",\"elements\":[{\"name\":\"t\",\"factory\":\"tee\",\"group\":\"\",\"props\":{\"p\":\"1\"},\"requestSrc\":{\"src_%u\":1}}],"
                              "\"links\":[{\"srcElement\":\"t\",\"srcPad\":\"src_%u#0\",\"sinkElement\":\"m\",\"sinkPad\":\"sink_%u\",\"caps\":\"video/x-raw\","
                              "\"sinkPadProps\":{\"xpos\":\"5\"}}],\"exposed\":[{\"name\":\"x\",\"element\":\"t\",\"property\":\"p\"}],"
-                             "\"templates\":[{\"id\":\"cam#1\",\"template\":\"cam\"}]}"));
+                             "\"templates\":[{\"id\":\"cam#1\",\"template\":\"cam\",\"parameters\":{\"a\":\"b\"}}]}"));
         CHECK_EQ(gps::wire::toJson(gps::wire::Probe{{End::Interrupted, "", "", 5}, {}}),
                  std::string("{\"status\":\"interrupted\",\"message\":\"\",\"ms\":5,\"elements\":[]}"));
         CHECK(gps::testing::contains(gps::wire::toJson(gps::wire::Validation{{}, {"k"}}), "\"complete\":false,\"left\":[\"k\"]}"));

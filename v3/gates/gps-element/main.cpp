@@ -17,7 +17,6 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
-#include "os/toolchain/toolchain.h"
 #include "wire/wire.h"
 
 namespace {
@@ -40,49 +39,16 @@ Reply usage() {
     return {2, wire::toJson(wire::ErrorReply{kUsage})};
 }
 
-Reply failed(const std::string& why) {
-    wire::ElementReply reply;
-    reply.status = "error";
-    reply.message = why;
-    return {1, wire::toJson(reply)};
-}
-
-Reply done(const std::variant<forge::Entry, std::string>& answer) {
-    if (auto* why = std::get_if<std::string>(&answer)) return failed(*why);
-    const auto& entry = std::get<forge::Entry>(answer);
-    wire::ElementReply reply;
-    reply.status = "ok";
-    reply.id = entry.spec.id;
-    reply.folder = entry.folder;
-    reply.source = entry.source;
-    return {0, wire::toJson(reply)};
-}
-
-Reply done(const std::variant<forge::Installation, std::string>& answer, const std::string& id) {
-    if (auto* why = std::get_if<std::string>(&answer)) return failed(*why);
-    wire::ElementReply reply;
-    reply.status = "ok";
-    reply.id = id;
-    reply.module = std::get<forge::Installation>(answer).module;
-    reply.factories = std::get<forge::Installation>(answer).factories;
-    return {0, wire::toJson(reply)};
-}
+Reply said(const wire::ElementReply& reply) { return {reply.status == "ok" ? 0 : 1, wire::toJson(reply)}; }
 
 Reply built(forge::Workshop& workshop, const std::string& id) {
     os::catchStopSignals(kForceEndMs);
-    const auto report = workshop.build(id, [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }, os::stopRequested);
-    wire::ElementReply reply;
-    reply.status = report.ok ? "ok" : "error";
-    reply.message = report.message;
-    reply.id = id;
-    reply.module = report.module;
-    for (const os::Diagnostic& d : report.diagnostics) reply.diagnostics.push_back({d.file, d.line, d.column, d.severity, d.message});
-    return {report.ok ? 0 : 1, wire::toJson(reply)};
+    return said(forge::replyTo(workshop.build(id, [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }, os::stopRequested), id));
 }
 
 Reply imported(forge::Workshop& workshop, const std::string& given) {
     const std::string path = os::absolutePath(given);
-    return os::isFolder(path) ? done(workshop.importFolder(path)) : done(workshop.importModule(path), "");
+    return said(os::isFolder(path) ? forge::replyTo(workshop.importFolder(path)) : forge::replyTo(workshop.importModule(path), ""));
 }
 
 std::variant<forge::Spec, std::string> definition(const std::string& path) {
@@ -91,24 +57,17 @@ std::variant<forge::Spec, std::string> definition(const std::string& path) {
     return forge::specOf(*text);
 }
 
-Reply listed(const forge::Workshop& workshop) {
-    wire::ElementList list;
-    for (const forge::Entry& e : workshop.list())
-        list.plugins.push_back({e.spec.id, e.spec.longName, name(e.state), name(e.installed), e.binaryOnly, e.folder, e.source, e.error});
-    return {0, wire::toJson(list)};
-}
-
 Reply answer(forge::Workshop& workshop, const Words& words) {
     const std::string command = words.empty() ? "" : words[0];
-    if (command == "list" && words.size() == 1) return listed(workshop);
+    if (command == "list" && words.size() == 1) return {0, wire::toJson(forge::listOf(workshop.list()))};
     if (command == "build" && words.size() == 2) return built(workshop, words[1]);
-    if (command == "install" && words.size() == 2) return done(workshop.install(words[1]), words[1]);
+    if (command == "install" && words.size() == 2) return said(forge::replyTo(workshop.install(words[1]), words[1]));
     if (command == "import" && words.size() == 2) return imported(workshop, words[1]);
     const bool create = command == "new" && words.size() == 2;
     if (!create && !(command == "update" && words.size() == 3)) return usage();
     const auto spec = definition(words.back());
-    if (auto* why = std::get_if<std::string>(&spec)) return failed(*why);
-    return done(create ? workshop.create(std::get<forge::Spec>(spec)) : workshop.update(words[1], std::get<forge::Spec>(spec)));
+    if (auto* why = std::get_if<std::string>(&spec)) return said(forge::failure(*why));
+    return said(forge::replyTo(create ? workshop.create(std::get<forge::Spec>(spec)) : workshop.update(words[1], std::get<forge::Spec>(spec))));
 }
 
 Reply answer(const Words& arguments) {

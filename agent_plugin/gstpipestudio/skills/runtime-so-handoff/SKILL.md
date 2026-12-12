@@ -9,8 +9,8 @@ Use this workflow when the user wants to embed a GstPipeStudio pipeline inside a
 
 ## 1. Export & Handoff Steps
 1. **Expose runtime controls:** In `edit_pipeline`, add `expose_param` operations for every property the host app or UI needs to adjust at runtime (`{"op": "expose_param", "name": "gain", "element": "myfilter_0", "property": "gain"}`).
-2. **Validate first:** Run `validate_pipeline` and confirm `status == "ok"` and `complete == true`.
-3. **Compile `.so`:** Call `export_pipeline_so` with `moduleName` (lowercase letters, digits, underscores), `outputDir`, and optional `version` / `description`.
+2. **Validate first:** Run `validate_pipeline` and confirm `status == "ok"` and `complete == true` (or false only for the pads the host is to push into or read from).
+3. **Compile `.so`:** Call `export_pipeline_so` with `moduleName` (lowercase letters, digits, underscores), `outputDir` (a full path), and optional `version` / `description`.
    - Produces `lib<moduleName>.so` (dual-personality: C99 `gps_pipeline_get_module_v1` ABI + native `GstBin` GStreamer plugin), `include/gps_runtime/{abi.h,pipeline.hpp}`, `example_host.cpp`, and `INTEGRATION.md`.
 4. **Generate Host UI Team Prompt:** Call `generate_host_integration_prompt` (`moduleName`, `targetAudience`, `extraNotes`) and present the generated integration instructions clearly to the user.
 
@@ -18,14 +18,14 @@ Use this workflow when the user wants to embed a GstPipeStudio pipeline inside a
 ```cpp
 #include "gps_runtime/pipeline.hpp"
 
-gps::runtime::Pipeline pipe;
 std::string err;
-if (!pipe.open("./libmy_engine.so", &err)) { /* handle err */ }
-pipe.setParam("gain", "0.75");
-pipe.start();
-// ... poll pipe.metrics() on a UI timer, pushFrame() / setFrameCallback() if appsrc/appsink ports exist ...
-pipe.stop();
+auto pipe = gps::runtime::Pipeline::open("./libmy_engine.so", &err);
+if (!pipe) { /* handle err */ }
+pipe->setParam("gain", "0.75");
+pipe->start();
+// ... poll pipe->metrics() on a UI timer, pushFrame() / setFrameCallback() for the pads that were left open ...
+pipe->stop();
 ```
 
 ## 3. Scope Guidance for End-User UI Requests
-- If the user asks for a custom end-user application UI (e.g., "I am a live streamer and want a GUI to switch faces/effects live"), explain clearly that GstPipeStudio builds and compiles the **real-time streaming engine (`.so`)** and exposes runtime controls (`setParam`, UDP/network inputs, `appsrc`/`appsink`), then deliver the compiled `.so` + `generate_host_integration_prompt` output so their UI team or frontend agent can drive it cleanly.
+- If the user asks for a custom end-user application UI (e.g., "I am a live streamer and want a GUI to switch faces/effects live"), explain clearly that GstPipeStudio builds and compiles the **real-time streaming engine (`.so`)** and exposes runtime controls (`setParam`, UDP/network inputs, pushed and received frames), then deliver the compiled `.so` + `generate_host_integration_prompt` output so their UI team or frontend agent can drive it cleanly.

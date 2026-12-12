@@ -1,6 +1,6 @@
 # v3 Adım 6 — Stüdyo çekirdeği ve MCP
 
-> Durum: 6a ve 6b bitti (§3 ve §4 yazılan koda göredir). 6c tanım. Carbon incelemesi işlendi (§11).
+> Durum: 6a, 6b ve 6c bitti (§3–§5 yazılan koda göredir; 6c'ye şablon araçları eklendi, §5.3). Carbon incelemesi işlendi (§11).
 > Rehber: `module-guide.md` §1 (4. ve 5. aslan), §2 (C8, C14, C15, C24, C35), §6, §9'daki 6. adım satırı.
 > Önceki adım: `step5-packager.md`. v2 kaynakları: `studio/agents/`, `studio/mcptool/`, `gps-mcp.cpp`, `processenv.h`,
 > `studio/apppaths/`, `pipeline/graph/`, `agent_plugin/gstpipestudio/`, `tests/cli/cli_mcp_test.py`.
@@ -358,12 +358,14 @@ süreçleri yetim bırakırdı. Kayıt seçenekleri (`--client-status` …) sunu
 | Araç | Yaptığı |
 |---|---|
 | `list_custom_plugins` | `Workshop::list` → `ElementList` |
-| `scaffold_custom_plugin` `spec` | `forge::specOf` → `Workshop::create` → `ElementReply` |
+| `scaffold_custom_plugin` `spec` (nesne ya da metin) | `forge::specOf` → `Workshop::create`; o kimlikte bir eleman varsa `update` (kod kalır) → `ElementReply` |
 | `get_custom_plugin_code` `id` (yeni) | `{"id","path","code"}` |
 | `update_custom_plugin_code` `id`, `source` | `Workshop::setSource`: kaynağı olmayan elemanı reddeder (`This plugin has no editable source.`), atomik yazar → `ElementReply` |
 | `build_custom_plugin` `id` | `Workshop::build`, iyiyse ve durdurulmadıysa `install`. Yanıt: derlemenin `diagnostics`'i ile kurulumun `module` ve `factories`'i, tek `ElementReply`. Süre sınırı yok, iptal edilebilir (v2: 60 sn'de vazgeçer, derleme arkada sürerdi) |
 | `export_pipeline_so` `moduleName`, `outputDir`, `version`?, `description`? | `Session::plan` → `ship::package`; göreli klasör reddedilir |
 | `generate_host_integration_prompt` `moduleName`, `targetAudience`?, `extraNotes`? | başlık + `ship::guideOf(catalog, order)` + notlar. Paketlemez |
+
+`get_studio_manual`'ın `topic`'i (`element-sdk`, `runtime-sdk`) `gps://guide/...` kaynaklarının metnini verir; eleman kılavuzunun anahtar ve seçenek listesi `forge::names<E>()`'den üretilir, örneğini `tools_test` ve `cli_mcp_build_test.py` gerçekten derler. 5 kaynak, 3 istem.
 
 `ship::guideOf`: `package`'ın denetimlerini yapar (kit ve klasör hariç), `INTEGRATION.md` metnini ya da nedenini verir.
 
@@ -392,6 +394,20 @@ Hiçbir derleme hedefi istemci kaydı yapmaz; kayıt yalnız kullanıcının kom
 `agent_plugin/gstpipestudio/` yerinde kalır ve düzeltilir: §1.2 #12 ve #13, araç adları, yanıt anahtarları. v3 derlemesi onu programların yanına
 kopyalar (`<programlar>/../agent_plugin/gstpipestudio`). Kopyası çıkarılmaz; v2'nin kurulumu da aynı klasörü kullanır, düzeltmeler orada da doğrudur
 (tanım biçimi ve `Pipeline::open` v2'de de böyledir).
+
+### 5.3 Şablonlar ve pad özellikleri (denemeden sonra eklendi)
+
+| Araç / işlem | Yaptığı |
+|---|---|
+| `list_templates` | belgenin klasöründeki `templates/`, sonra kütüphaneler (`doc::templateFiles`): ad, yol, elemanlar, parametreler; açılamayanın `error`'ı |
+| `inspect_template` `template` | açık pad'leri (`<üye>.<pad>`, `doc::openPads`), parametreleri, grafiği |
+| `save_template` `name`, `overwrite`? | belgeyi, başvuruları açılmış hâlde, kullanıcının kütüphanesine (son kütüphane) yazar; belge değişmez |
+| `add_template` (işlem) `template`, `id`, `props` | **başvuru** koyar (`[template:<ad>_<n>]`); parametre adları denetlenir. `set_property` başvurunun parametresini, `expose_param` parametresini ya da `<üye>.<özellik>`'i alır |
+| `connect` `sinkPadProps`, `set_sink_pad_props` (işlem) | sink pad'in özellikleri (`compositor`'ın `xpos`'u); şablonun padProperties'ine göre denetlenir. `sink_1::xpos` biçimi yol gösteren bir iletiyle reddedilir |
+
+- `doc.editrules`: `Editor` bir `TemplateSource` alır; başvurunun pad'leri onun açık pad'leridir, `connect` pad'i adsız da seçer. Request src pad'i açık sayılmaz (içerideki eleman isterdi).
+- `doc.session::save` önce başvurulan her şablonu, açılmış hâlde, dosyanın klasöründeki `templates/`'e yazar (orada yoksa): klasör tek başına `gps-run` ile çalışır (v2'deki gibi).
+- `model::ElementNames` başvuru kimliklerini de dolu sayar.
 
 ## 6. Testler
 
@@ -438,7 +454,7 @@ Testler gerçek kullanıcı klasörüne dokunmaz: `GPS_USER_DIR` ve `--home` ge�
 
 - `2025-03-26` sürümünün toplu ileti dizileri (`[{…},{…}]`) desteklenmez (v2'deki gibi); bilinen istemciler yollamaz.
 - `inspect_element` uzundur (`videotestsrc` 15 KB, `x264enc` 19 KB): hepsi özellik açıklamasıdır (v2'deki gibi).
-- Bir bağlantının sink pad özellikleri (`compositor`'da `xpos`) yalnız `add_gst_launch` ile yazılabilir (`sink_0::xpos=640`).
+- Doğrulama ve ölçüm, şablonun içindeki elemanları kendi (açılmış) adlarıyla anar, başvurunun adıyla değil.
 - Kaydetmek `.conf`'taki açıklama satırlarını siler (v2'deki gibi).
 - Claude Code açıkken `~/.claude.json`'u o da yazar; iki yazma çakışırsa biri kaybolabilir (v2'deki gibi).
 - Denetim kaydı kendiliğinden küçülmez (v2'deki gibi).
@@ -483,3 +499,15 @@ Kaydedilen her `.conf` ayrıca `gps-run` ile çalıştırıldı, çıkan dosyaya
 
 Düzeltmelerden sonra etkilenen işler yinelendi: hepsi doğru, modeller sonucu kendileri doğruladı. **Açık:** içinde DeepStream olan bir
 `add_gst_launch` yoklaması takılırsa 31 sn sonra "stopped answering" ile reddedilir; model o zaman elemanları tek tek ekliyor.
+
+### 12.1 6c denemesi (2026-12-12)
+
+Yeni iki iş: (7) bir `kamera` şablonu yapıp dört kez kullanarak 2×2 mozaik; (8) yalnız bir dikdörtgeni mozaikleyen özel eleman `bolgegizle`.
+
+| İş | Haiku | Sonnet |
+|---|---|---|
+| 7 şablon + mozaik | doğru, `gps-run` ile de ($0.04) | doğru ($0.18) |
+| 8 özel eleman | ilk derlemede doğru; çıktı yalnız istenen bölgede mozaikli ($0.013) | eleman derlendi, pipeline doğrulandı; kullanım sınırına takılıp bitmedi |
+
+Bulgular: `compositor`'ın pad konumu araçla yazılamıyordu (Haiku `videobox` ile dolandı) → `sinkPadProps` (§5.3). Kılavuzdaki "others" satırı anahtar sanıldı → satır düzeltildi.
+

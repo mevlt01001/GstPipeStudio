@@ -35,6 +35,7 @@ std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
             for (const auto& member : v.members) good = good && isText(member.second, a.nullable);
             return good ? std::nullopt : std::optional<std::string>("an object with a text, a number, true or false for each name");
         }
+        case Type::Json: return v.type == Is::Object || v.type == Is::String ? std::nullopt : std::optional<std::string>("an object");
         case Type::Operations: return v.type == Is::Array ? std::nullopt : std::optional<std::string>("a list of operations");
     }
     return std::nullopt;
@@ -95,6 +96,7 @@ void schemaOf(json::Writer& w, const Argument& a) {
             typeOf(w, true, a.nullable);
             w.end();
             break;
+        case Type::Json: w.key("type").string("object"); break;
         case Type::Operations:
             w.key("type").string("array").key("items");
             schema(w, fieldsOfAll());
@@ -126,7 +128,9 @@ void schema(json::Writer& w, const std::vector<Argument>& arguments) {
 
 const std::vector<Tool>& tools() {
     static const std::vector<Tool> all{
-        {"get_studio_manual", "The manual: how pipelines are built here, every tool and every operation. Read it once.", {}, false, getStudioManual},
+        {"get_studio_manual", "The manual: how pipelines are built here, every tool and every operation. Read it once.",
+         {{"topic", Type::Text, "another guide in place of it: element-sdk, before you make a custom element; runtime-sdk, before you export a .so", false, false,
+           guideTopics()}}, false, getStudioManual},
         {"get_pipeline_state", "The document: its `graph`, the `path` of its file, whether it is `modified` since, and its last `validation` (null "
          "when it changed after that).", {}, false, getPipelineState},
         {"edit_pipeline", "Changes the document: the operations are done in order, all of them or none. The answer's `created` lists the new "
@@ -154,6 +158,30 @@ const std::vector<Tool>& tools() {
           {"limit", Type::Number, "how many to list, 1 to 200; 50 when not given"}}, false, searchElements},
         {"inspect_element", "An element's pads (name, direction, presence, caps) and properties (kind, default, min, max, values).",
          {{"factory", Type::Text, "the factory's name", kRequired}}, false, inspectElement},
+        {"list_templates", "The saved pipelines that can be put into this one: each one's `elements` and `parameters`. Look here before you build.", {}, false, listTemplates},
+        {"inspect_template", "A template's open `pads` (what it can be linked by), its `parameters` and its `graph`.",
+         {{"template", Type::Text, "its name", kRequired}}, false, inspectTemplate},
+        {"save_template", "Saves the document as a template, to be put into other pipelines with edit_pipeline's add_template: leave open the pads they link, "
+         "expose the properties they set. The document stays as it is and is not saved by it.",
+         {{"name", Type::Text, "the template's name", kRequired}, {"overwrite", Type::Flag, "true: also in place of one that is there"}}, true, saveTemplate},
+        {"list_custom_plugins", "The custom elements made here: each one's `state` (needs-build, built, outdated, failed), whether it is `installed`, its files.", {}, false,
+         listCustomPlugins},
+        {"scaffold_custom_plugin", "Makes a custom GStreamer element in C++ from its definition, for what no installed element does; or changes the definition "
+         "of one that was made here. First read get_studio_manual with topic element-sdk.",
+         {{"spec", Type::Json, "the definition: {\"id\", \"longName\", \"ports\": […], \"properties\": […]}", kRequired}}, true, scaffoldCustomPlugin},
+        {"get_custom_plugin_code", "The C++ source of a custom element.", {{"id", Type::Text, "the element's id", kRequired}}, false, getCustomPluginCode},
+        {"update_custom_plugin_code", "Writes the C++ source of a custom element; build it then.",
+         {{"id", Type::Text, "the element's id", kRequired}, {"source", Type::Text, "the whole file", kRequired}}, true, updateCustomPluginCode},
+        {"build_custom_plugin", "Compiles a custom element and installs it: `add_element` then knows its id as a factory. When it fails, `diagnostics` "
+         "lists what the compiler said. It may take a minute.",
+         {{"id", Type::Text, "the element's id", kRequired}}, true, buildCustomPlugin},
+        {"export_pipeline_so", "Compiles the document into a shared library (.so) that a C++ program or GStreamer loads, with a guide and an example beside it. "
+         "Not needed to run a pipeline: save_pipeline does for that.",
+         {{"moduleName", Type::Text, "its name: lowercase letters, digits, _", kRequired}, {"outputDir", Type::Text, "the folder it goes to, a full path", kRequired},
+          {"version", Type::Text, "0.1.0 when not given"}, {"description", Type::Text, "one sentence"}}, true, exportPipelineSo},
+        {"generate_host_integration_prompt", "The text for whoever builds the program around an exported pipeline: its parameters, its ports, how it is loaded.",
+         {{"moduleName", Type::Text, "the library's name", kRequired}, {"targetAudience", Type::Text, "who reads it"},
+          {"extraNotes", Type::Text, "what else they must know"}}, false, generateHostIntegrationPrompt},
     };
     return all;
 }

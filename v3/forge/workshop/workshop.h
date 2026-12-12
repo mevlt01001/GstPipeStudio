@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <variant>
@@ -13,6 +14,7 @@
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
 #include "os/toolchain/toolchain.h"
+#include "wire/wire.h"
 
 namespace gps::forge {
 
@@ -28,6 +30,10 @@ struct BuildReport {
     std::vector<os::Diagnostic> diagnostics;
 };
 
+struct Source {  // the file its author writes in
+    std::string path, text;
+};
+
 struct Installation {
     std::string module;  // the installed file
     std::vector<std::string> factories;
@@ -39,10 +45,13 @@ public:
     Workshop(engine::Catalog& catalog, WorkshopOptions options) : catalog_(catalog), options_(std::move(options)), store_(options_.root) {}
 
     std::vector<Entry> list() const { return store_.list(); }
+    std::map<std::string, std::string> installedModules() const { return store_.installedModules(); }  // id -> its module's file
 
     // A string answer says why not; nothing has then changed, but where said otherwise.
     std::variant<Entry, std::string> create(const Spec& spec);
     std::variant<Entry, std::string> update(const std::string& id, const Spec& spec);
+    std::variant<Source, std::string> source(const std::string& id) const;
+    std::variant<Entry, std::string> setSource(const std::string& id, const std::string& text);
 
     // Compiles it and loads the module in a process of its own; nothing is installed. Blocks; line and stop as in
     // os::build. A module that was installed goes on working whatever comes of it.
@@ -64,5 +73,13 @@ private:
     WorkshopOptions options_;
     Store store_;
 };
+
+// ---- the same as gps-element's answers (wire's): "ok", or "error" and why
+
+wire::ElementReply failure(const std::string& why);
+wire::ElementReply replyTo(const std::variant<Entry, std::string>& answer);
+wire::ElementReply replyTo(const std::variant<Installation, std::string>& answer, const std::string& id);  // id "": of several
+wire::ElementReply replyTo(const BuildReport& report, const std::string& id);
+wire::ElementList listOf(const std::vector<Entry>& entries);
 
 }  // namespace gps::forge

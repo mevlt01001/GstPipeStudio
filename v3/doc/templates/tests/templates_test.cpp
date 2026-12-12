@@ -114,6 +114,37 @@ int main(int argc, char** argv) {
     auto unsaved = doc::fileSource("", {lib});  // the libraries only, not /templates
     CHECK(std::holds_alternative<Graph>(unsaved("cam")) && std::get<std::string>(unsaved("nothing")) == "not found in " + lib);
     CHECK(contains(std::get<std::string>(doc::fileSource("", {})("cam")), "not found, the document is not saved"));
+
+    std::puts("-- the library: listed, saved into, kept beside a document");
+    std::ofstream(lib + "/broken.conf") << "x\n";
+    std::ofstream(lib + "/a b.conf") << "x\n";  // nothing finds it
+    std::ofstream(lib + "/my_rig.conf") << "[gstpipestudio]\nversion=1\nname=my rig\n\n[template:c#1]\ntemplate=cam\n";
+    auto listed = [&](const std::string& folder) {
+        std::string out;
+        for (const auto& f : doc::templateFiles(folder, {lib})) out += f.name + "=" + f.path.substr(std::string(base).size()) + " ";
+        return out;
+    };
+    CHECK_EQ(listed(project), std::string("broken=/lib/broken.conf cam=/project/templates/cam.conf loop=/lib/loop.conf my rig=/lib/my_rig.conf "));
+    CHECK_EQ(listed(""), std::string("broken=/lib/broken.conf cam=/lib/cam.conf loop=/lib/loop.conf my rig=/lib/my_rig.conf "));
+    const Graph rigs = conf("[element:k]\nfactory=fakesink\n\n[template:c#1]\ntemplate=cam\nprop.frames=9\n\n"
+                            "[link:0]\nsrc=c#1\nsrcpad=f.src\nsink=k\nsinkpad=sink\n\n[template:x#1]\ntemplate=nothing\n");
+    CHECK(contains(doc::saveTemplate(rigs, source, "whole", lib, false).value_or(""), "template nothing: not found"));
+    Graph good = rigs;
+    good.templates().pop_back();
+    CHECK(!doc::saveTemplate(good, source, "whole rig", lib, false));
+    auto whole = source("whole rig");
+    CHECK(std::holds_alternative<Graph>(whole));
+    if (auto* g = std::get_if<Graph>(&whole)) CHECK(g->header().name == "whole rig" && g->templates().empty() && g->find("videotestsrc_0") && g->links().size() == 2);
+    CHECK_EQ(doc::saveTemplate(good, source, "whole/rig", lib, false).value_or(""), "there is a template at " + lib + "/whole_rig.conf already");
+    CHECK(!doc::saveTemplate(good, source, "whole rig", lib, true));
+    CHECK(contains(doc::saveTemplate(Graph{}, source, "x", lib, false).value_or(""), "nothing in the document"));
+    CHECK(contains(doc::saveTemplate(good, source, "", lib, false).value_or(""), "no name"));
+
+    const std::string away = std::string(base) + "/away";
+    CHECK(!doc::keepTemplates(rigs, source, away));  // the one that is not found is left out
+    CHECK(std::holds_alternative<Graph>(doc::fileSource(away, {})("cam")) && std::get<Graph>(doc::fileSource(away, {})("cam")).exposed().size() == 2);
+    write(away + "/templates/cam.conf", "[element:mine]\nfactory=fakesink\n");
+    CHECK(!doc::keepTemplates(rigs, source, away) && std::get<Graph>(doc::fileSource(away, {})("cam")).find("mine"));  // what is there stays
     std::system(("rm -rf " + std::string(base)).c_str());
     return gps::testing::finish("templates_test");
 }

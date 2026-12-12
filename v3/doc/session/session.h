@@ -9,6 +9,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
@@ -22,6 +23,7 @@ struct Validation {
 
 class Session {
 public:
+    // The last library is the user's own: where a template is saved.
     Session(engine::Engine& engine, std::vector<std::string> templateLibraries)
         : engine_(engine), libraries_(std::move(templateLibraries)) {}
 
@@ -39,7 +41,14 @@ public:
     // Plays the part a source leads to. The string: there is no plan.
     std::variant<Validation, std::string> validate(const engine::CancelToken& cancel);
 
+    // The templates the document may refer to: those beside its file, then the libraries'.
+    TemplateSource templates() const;
+    std::vector<TemplateFile> templateFiles() const;
+    std::optional<std::string> saveTemplate(const std::string& name, bool overwrite) const;  // the document as one; the string: why not
+
 private:
+    std::string folder() const;  // "": it is in no file
+
     engine::Engine& engine_;
     std::vector<std::string> libraries_;
     model::Graph graph_;

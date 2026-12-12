@@ -162,7 +162,9 @@ template <class V> void fields(V& v, model::Graph::Link& l) {
 template <class V> void fields(V& v, model::Graph::Expose& x) { v("name", x.name); v("element", x.element); v("property", x.property); }
 template <class V> void fields(V& v, model::Graph::Template& t) {
     const std::string* name = t.get("template");
-    v("id", t.id); v("template", name ? *name : std::string());
+    std::map<std::string, std::string> parameters;
+    for (const auto& [key, value] : t.keys) if (key.rfind("prop.", 0) == 0) parameters[key.substr(5)] = value;
+    v("id", t.id); v("template", name ? *name : std::string()); v("parameters", parameters);
 }
 template <class V> void fields(V& v, model::Graph& g) {
     v("name", g.header().name); v("elements", g.elements()); v("links", g.links()); v("exposed", g.exposed()); v("templates", g.templates());

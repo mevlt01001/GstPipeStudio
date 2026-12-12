@@ -114,8 +114,10 @@ int main() {
     compiler("echo 'el.cpp:3:1: error: no'; exit 1\n");
     auto report = build();
     CHECK(!report.ok && report.message == "Plugin compilation failed." && report.diagnostics.size() == 1 && report.module.empty());
-    script(tools + "/cmake", "exit 1\n");
-    CHECK_EQ(build().message, std::string("CMake configuration failed."));
+    script(tools + "/cmake", "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do echo line $i; done; exit 1\n");
+    report = build();  // no diagnostic says why: the end of the output does
+    CHECK_EQ(report.message.substr(0, 35), std::string("CMake configuration failed.\nline 2\n"));
+    CHECK(report.message.substr(report.message.size() - 8) == "\nline 21" && shop.list()[0].error == report.message);
     script(tools + "/pkg-config", "exit 1\n");
     CHECK(contains(build().message, "The GStreamer development packages are missing.\nsudo apt install "));
     os::remove(tools + "/pkg-config");

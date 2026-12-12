@@ -59,6 +59,7 @@ std::optional<std::string> Session::save(const std::string& path, bool overwrite
     if (auto why = pathProblem(asked)) return why;
     const std::string file = os::absolutePath(asked);
     if (file != path_ && !overwrite && os::exists(file)) return "there is a file at " + file + " already";
+    if (auto why = keepTemplates(graph_, templates(), os::folderOf(file))) return why;  // so that it runs from there
     if (auto why = os::writeFileAtomic(file, writeConf(graph_))) return why;
     path_ = file;
     modified_ = false;
@@ -66,7 +67,18 @@ std::optional<std::string> Session::save(const std::string& path, bool overwrite
 }
 
 std::variant<model::Plan, std::string> Session::plan() const {
-    return planOfDocument(graph_, path_.empty() ? "" : os::folderOf(path_), libraries_);
+    return planOfDocument(graph_, folder(), libraries_);
+}
+
+std::string Session::folder() const { return path_.empty() ? "" : os::folderOf(path_); }
+
+TemplateSource Session::templates() const { return fileSource(folder(), libraries_); }
+
+std::vector<TemplateFile> Session::templateFiles() const { return doc::templateFiles(folder(), libraries_); }
+
+std::optional<std::string> Session::saveTemplate(const std::string& name, bool overwrite) const {
+    if (libraries_.empty()) return "there is no library to save it in";
+    return doc::saveTemplate(graph_, templates(), name, libraries_.back(), overwrite);
 }
 
 std::variant<Validation, std::string> Session::validate(const engine::CancelToken& cancel) {

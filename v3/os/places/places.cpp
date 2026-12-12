@@ -38,6 +38,8 @@ Places places() {
     p.worker = programs + "/gps-engine-worker";
     p.elementSdk = folder("GPS_ELEMENT_SDK_DIR", programs + "/../sdk");
     p.packageKit = folder("GPS_PACKAGE_KIT_DIR", programs + "/../kit");
+    p.agentPlugin = folder("GPS_AGENT_PLUGIN_DIR", programs + "/../agent_plugin/gstpipestudio");
+    p.home = absolutePath(home());
 
     const std::string user = variable("GPS_USER_DIR");
     const std::string app = "/GstPipeStudio/gstpipestudio";

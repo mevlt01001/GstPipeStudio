@@ -13,6 +13,8 @@ struct Places {  // full paths
     std::string worker;      // gps-engine-worker
     std::string elementSdk;  // GPS_ELEMENT_SDK_DIR
     std::string packageKit;  // GPS_PACKAGE_KIT_DIR
+    std::string agentPlugin;  // GPS_AGENT_PLUGIN_DIR: the skills for AI clients
+    std::string home;        // the user's own folder
     // The user's: GPS_USER_DIR/{plugins,data/templates,state/mcp}, otherwise in XDG's data and state folders.
     std::string plugins;    // custom elements
     std::string templates;  // the template library

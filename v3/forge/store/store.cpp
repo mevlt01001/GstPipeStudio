@@ -167,6 +167,13 @@ std::optional<Entry> Store::find(const std::string& id) const {
     return std::nullopt;
 }
 
+std::map<std::string, std::string> Store::installedModules() const {
+    std::map<std::string, std::string> out;
+    for (const Entry& e : list())
+        if (e.installed != Installed::No) out[e.spec.id] = binaries(root_) + "/" + e.module;
+    return out;
+}
+
 std::optional<std::string> Store::text(const std::string& id, const std::string& file) const { return os::readFile(folderOf(id) + "/" + file); }
 
 bool Store::moduleTaken(const std::string& module) const {
@@ -196,10 +203,14 @@ std::optional<std::string> Store::add(const Spec& spec, const FileTexts& files) 
     });
 }
 
+std::optional<std::string> Store::setText(const std::string& id, const std::string& file, const std::string& text) {
+    return os::writeFileAtomic(folderOf(id) + "/" + file, text);
+}
+
 std::optional<std::string> Store::replace(const Spec& spec, const FileTexts& files) {
     FileTexts next = files, old;
     next.emplace_back(kManifest, textOf({spec, false, ""}));
-    auto put = [&](const std::string& file, const std::string& text) { return os::writeFileAtomic(folderOf(spec.id) + "/" + file, text); };
+    auto put = [&](const std::string& file, const std::string& text) { return setText(spec.id, file, text); };
     for (const auto& [file, text] : next) {
         const auto was = this->text(spec.id, file);
         auto why = was ? put(file, text) : "cannot read " + folderOf(spec.id) + "/" + file;

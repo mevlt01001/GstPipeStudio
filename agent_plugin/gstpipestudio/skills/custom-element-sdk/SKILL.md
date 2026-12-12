@@ -1,75 +1,23 @@
 ---
 name: custom-element-sdk
-description: Author, update, and compile custom C++17 GStreamer elements using GstPipeStudio's ElementSDK (VideoFrame, AudioFrame, ByteStreamAdapter, Mailbox async side-inputs, CustomMeta, DeepStream NVMM). Use when no stock GStreamer element can perform the requested real-time stream operation.
+description: Author, update, and compile custom C++17 GStreamer elements using GstPipeStudio's ElementSDK (VideoFrame, AudioFrame, Mailbox async side-inputs, properties that change while the pipeline plays). Use when no stock GStreamer element can perform the requested real-time stream operation.
 ---
 
 # Custom ElementSDK Authoring (GstPipeStudio)
 
-When no stock GStreamer/DeepStream element satisfies a processing, protocol, or control requirement, build a native C++17 `GstElement` plugin using `element_sdk/`.
+When no stock GStreamer/DeepStream element does what is needed, build a native C++17 element.
 
-## 1. Workflow
-1. Call `list_custom_plugins` to check existing custom elements in the workspace library.
-2. Call `scaffold_custom_plugin` with a `PluginSpec` JSON object.
-3. Inspect or customize the generated C++17 code outside the `BEGIN GPS_PLUGIN_SPEC` / `END GPS_PLUGIN_SPEC` marker regions using `update_custom_plugin_code`.
-4. Call `build_custom_plugin` (`id`) and fix any compiler `diagnostics` (`file`, `line`, `column`, `message`).
-5. Place the new element on the canvas using `edit_pipeline` (`factory`: `<id>`) and verify with `validate_pipeline`.
+1. `search_elements` first: a stock element is better than a new one. `list_custom_plugins` shows the custom ones that are there already.
+2. **Read the guide:** call `get_studio_manual` with `topic` `element-sdk` (also the resource `gps://guide/element-sdk`). It has every key of the
+   definition, the method to write for each kind of element, and a complete example.
+3. `scaffold_custom_plugin` with `spec`, the definition. A property's values are the keys `default`, `min` and `max`, written as text.
+4. `get_custom_plugin_code`, put the processing into it, send the whole file back with `update_custom_plugin_code`. Never delete the
+   `// BEGIN GPS_…` / `// END GPS_…` markers: what is between them is written from the definition.
+5. `build_custom_plugin`; fix what its `diagnostics` (`file`, `line`, `column`, `message`) say, until its `status` is `ok`.
+6. Use it with `edit_pipeline` (`add_element`, its id as the `factory`) and check with `validate_pipeline`.
 
-## 2. `PluginSpec` JSON Contract
-```json
-{
-  "id": "reticle_overlay",
-  "longName": "Reticle Overlay",
-  "description": "Overlays a reticle controlled by an async float mailbox input.",
-  "archetype": "GeneralElement",
-  "coordination": "Independent",
-  "toleranceMs": 20,
-  "live": false,
-  "clockSync": false,
-  "ports": [
-    {
-      "name": "sink_video",
-      "direction": "Sink",
-      "presence": "Always",
-      "capsPreset": "VideoRaw",
-      "capsDetail": "RGBA",
-      "inputMode": "Direct"
-    },
-    {
-      "name": "sink_ctrl",
-      "direction": "Sink",
-      "presence": "Always",
-      "capsPreset": "CustomMime",
-      "capsDetail": "application/x-float",
-      "inputMode": "Mailbox",
-      "mailboxDefault": "0.5"
-    },
-    {
-      "name": "src",
-      "direction": "Src",
-      "presence": "Always",
-      "capsPreset": "VideoRaw",
-      "capsDetail": "RGBA"
-    }
-  ],
-  "properties": [
-    {
-      "name": "intensity",
-      "nick": "Intensity",
-      "blurb": "Overlay blend intensity",
-      "type": "Float",
-      "defaultValue": "1.0",
-      "minValue": "0.0",
-      "maxValue": "1.0",
-      "mutability": "Playing",
-      "controllable": true
-    }
-  ]
-}
-```
-
-## 3. Key `element_sdk/` Capabilities
-- **Archetypes:** `Auto`, `VideoFilter`, `AudioFilter`, `Transform`, `Source`, `Sink`, `GeneralElement`.
-- **Caps Presets:** `VideoRaw`, `VideoNvmm`, `AudioRaw`, `ByteStream`, `CustomMime`, `Any`.
-- **Input Modes:** `Direct` (synchronous), `Mailbox` (latest async side-input without blocking primary stream — ideal for UDP float controls or ML weights), `BoundedQueue` (with `queueCapacity` & `overflowPolicy`).
-- **Stream Types & Metadata:** `VideoFrame`, `AudioFrame`, `ByteStreamAdapter`, `BufferList`, `BufferPool` / `DmaBuf`, `CustomMeta<T>`, and DeepStream `NVMM` + `NvDsBatchMeta`.
-- **Code Preservation:** Never delete `// BEGIN GPS_PLUGIN_SPEC` or `// END GPS_PLUGIN_SPEC` markers in the generated C++ file; `PluginScaffolder` regenerates boilerplate only inside those markers when properties/ports change.
+## Which kind
+- A picture or sound changed in place: one `sink` and one `src` of `VideoRaw` or `AudioRaw` (`capsDetail`: the formats, `RGBA`).
+- Control from outside, such as a value that comes over UDP: a second input with `inputMode` `Mailbox`, which keeps the latest value and never
+  holds the main stream up.
+- Inputs that belong together in time: `BoundedQueue` inputs with a `coordination`.

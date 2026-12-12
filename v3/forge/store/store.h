@@ -6,6 +6,7 @@
 //   <root>/<id>/plugin.json, <id>.cpp, CMakeLists.txt, build/, .build-status.json    <root>/.bin/libgst<id>.so
 #pragma once
 
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -48,11 +49,13 @@ public:
 
     std::vector<Entry> list() const;  // by id; a folder that is no element, or whose plugin.json is wrong, is left out
     std::optional<Entry> find(const std::string& id) const;
+    std::map<std::string, std::string> installedModules() const;  // of those that can be used now: id -> its module's file
     std::optional<std::string> text(const std::string& id, const std::string& file) const;  // of one of its files
 
     // The string says why not; the folder then is as it was.
     std::optional<std::string> add(const Spec& spec, const FileTexts& files);
     std::optional<std::string> replace(const Spec& spec, const FileTexts& files);  // of an element that is there
+    std::optional<std::string> setText(const std::string& id, const std::string& file, const std::string& text);  // the same, of one file
 
     // Building: what it starts from, where it is made, what came of it.
     std::string fingerprint(const std::string& id) const;  // of its sources; "" when they cannot be read

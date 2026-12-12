@@ -1,0 +1,102 @@
+"""gps-mcp: a custom element made by an AI client with what the guide says, used, and packaged; with the real compiler.
+cli_mcp_build_test.py <bin folder>"""
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+
+import mcp
+from mcp import Mcp, check
+
+
+def element(m, folder):
+    print("-- an element, by the guide's own example")
+    ok, guide = m.call("get_studio_manual", topic="element-sdk")
+    spec = json.loads(re.search(r"```json\n(.*?)```", guide, re.S).group(1))
+    body = re.search(r"```cpp\n(.*?)```", guide, re.S).group(1)
+    made = m.tool("scaffold_custom_plugin", spec=spec)
+    check(made["status"] == "ok" and made["source"] == os.path.join(folder, "user/plugins/tint/tint.cpp"), f"made: {made}")
+    code = m.tool("get_custom_plugin_code", id="tint")["code"]
+    mine = re.sub(r"    GstFlowReturn filterInPlace\(.*?\n    }\n", lambda _: body, code, count=1, flags=re.S)
+    check(mine != code and "prop_amount_" in mine, "the guide's code has a place")
+
+    m.tool("update_custom_plugin_code", id="tint", source=mine.replace("uint8_t* row", "nonsense* row"))
+    bad = json.loads(m.no("build_custom_plugin", id="tint").removeprefix("build_custom_plugin: "))
+    line = mine.split("\n").index(next(l for l in mine.split("\n") if "uint8_t* row" in l)) + 1
+    check(bad["status"] == "error" and bad["message"] == "Plugin compilation failed." and
+          any(d["line"] == line and "nonsense" in d["message"] for d in bad["diagnostics"]), f"why not: {bad}")
+    check("nosuch" in m.no("build_custom_plugin", id="nosuch"), "one that is not there")
+
+    m.tool("update_custom_plugin_code", id="tint", source=mine)
+    built = m.tool("build_custom_plugin", id="tint")
+    check(built["factories"] == ["tint"] and built["module"] == os.path.join(folder, "user/plugins/.bin/libgsttint.so") and not built["diagnostics"], f"built: {built}")
+    check([(p["id"], p["state"], p["installed"]) for p in m.tool("list_custom_plugins")["plugins"]] == [("tint", "built", "current")], "listed")
+    check([p["name"] for p in m.tool("inspect_element", factory="tint")["properties"] if p["name"] == "amount"] == ["amount"], "its property")
+
+    # it works: a black picture becomes a little red
+    raw = os.path.join(folder, "a.raw")
+    m.edit({"op": "add_gst_launch", "description": "videotestsrc num-buffers=2 pattern=black ! videoconvert ! video/x-raw,format=RGBA,width=16,height=16 ! "
+            f"tint name=t amount=77 ! filesink location={raw}"})
+    v = m.tool("validate_pipeline")
+    check(v["status"] == "ok" and v["complete"], f"validated: {v['status']} {v['message']}")
+    check(m.tool("probe_pipeline_metrics", durationMs=20000)["status"] == "eos", "played")
+    with open(raw, "rb") as f:
+        check(f.read(4) == bytes([77, 0, 0, 255]), "the picture")
+
+    # changing it: a property more
+    spec["properties"].append({"name": "blue", "type": "Int", "default": "9", "min": "0", "max": "255"})
+    m.tool("scaffold_custom_plugin", spec=spec)
+    check(m.tool("list_custom_plugins")["plugins"][0]["state"] == "outdated", "to be built again")
+    m.tool("build_custom_plugin", id="tint")
+    check("blue" in [p["name"] for p in m.tool("inspect_element", factory="tint")["properties"]], "the new property is known")
+
+
+def cancelled(m):
+    print("-- a build nobody waits for")
+    code = m.tool("get_custom_plugin_code", id="tint")["code"]
+    m.tool("update_custom_plugin_code", id="tint", source=code + "// again\n")
+    m.last += 1
+    m.send("tools/call", {"name": "build_custom_plugin", "arguments": {"id": "tint"}}, m.last)
+    time.sleep(1)
+    began = time.monotonic()
+    m.send("notifications/cancelled", {"requestId": m.last})
+    state = m.tool("list_custom_plugins")["plugins"][0]  # the next one is answered, and nothing before it
+    check(time.monotonic() - began < 5 and state["state"] == "needs-build", f"stopped: {state}")
+    m.tool("build_custom_plugin", id="tint")
+
+
+def package(m, folder):
+    print("-- a library of it")
+    out = os.path.join(folder, "out")
+    m.edit({"op": "clear"}, {"op": "add_gst_launch", "description": "videotestsrc num-buffers=2 ! videoconvert ! tint ! fakesink"},
+           {"op": "expose_param", "name": "amount", "element": "tint_2", "property": "amount"})
+    ok, text = m.call("generate_host_integration_prompt", moduleName="red_engine", targetAudience="UI")
+    check(ok and "**For:** UI" in text and '// pipe->setParam("amount"' in text, f"the text: {text[:300]}")
+    made = m.tool("export_pipeline_so", moduleName="red_engine", outputDir=out, version="1.2")
+    check(made["status"] == "ok" and made["library"] == os.path.join(out, "libred_engine.so") and [p["name"] for p in made["params"]] == ["amount"], f"made: {made}")
+    check(os.path.isfile(os.path.join(out, "plugins/libgsttint.so")), "the element goes with it")
+    with open(made["guide"]) as f:
+        guide = f.read()
+    check("1.2" in guide and "red_engine" in guide, "its guide")
+
+
+def main():
+    bin, folder = sys.argv[1], tempfile.mkdtemp(prefix="gps-mcp-build-")
+    try:
+        m = Mcp(bin, folder)
+        m.ask("initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "test", "version": "1"}, "capabilities": {}})
+        element(m, folder)
+        cancelled(m)
+        package(m, folder)
+        code, rest, err = m.end()
+        check(code == 0 and not rest, f"a clean end: {code} {rest} {err[-500:]}")
+    finally:
+        shutil.rmtree(folder)
+    sys.exit(mcp.finish("cli_mcp_build_test"))
+
+
+if __name__ == "__main__":
+    main()

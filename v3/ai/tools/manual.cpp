@@ -32,6 +32,12 @@ the tools below.
 Inspect (`get_pipeline_state`, `inspect_media`, `search_elements`, `inspect_element`) → plan → mutate (`edit_pipeline`) →
 validate (`validate_pipeline`) → observe (`probe_pipeline_metrics`, `inspect_media`) → save (`save_pipeline`). Repeat mutate and
 validate until validation is clean.
+
+More than pipelines:
+- **Was it built before?** `list_templates` lists the pipelines that were saved to be used in others; `add_template` puts one in as if it were
+  one element. What the user will want again, keep with `save_template`.
+- **No installed element does it?** Make one: `get_studio_manual` with `topic` `element-sdk`, then `scaffold_custom_plugin`. Search first.
+- **For a program of the user's?** Make it a library: `topic` `runtime-sdk`, then `export_pipeline_so`.
 )";
 
 const char* const kOperations = R"(
@@ -64,6 +70,14 @@ Example:
 ]}
 ```
 
+### Templates
+A template is a pipeline with a pad or more left open, used as one element in others; its exposed properties are its parameters.
+- Make one: build it, `expose_param` what is to differ from use to use, `validate_pipeline` (`complete` is false: a pad is open), `save_template`.
+- Use it: `add_template` with its parameters in `props`; `set_property` changes one later. Leave `srcPad` and `sinkPad` out when it has one open pad that
+  fits; otherwise they are `<element inside>.<pad>`, as `inspect_template` lists them.
+- Two of them are two references: when the template is saved again, every pipeline that uses it changes with it.
+- A validation and a measurement name the elements inside it, not the template: they have names of their own there.
+
 ### Reading a validation
 - `complete` true: the pipeline runs as it is. `status` `ok` with `complete` false: something is still open. Look for a pad in `pads` that is
   not `linked`, at `left` (elements no source leads to) and at `missing` (pads that never came).
@@ -73,12 +87,67 @@ Example:
 - `refused` links are those GStreamer would not make; `diagnostics` are its own messages, errors with `isError` true.
 - A property's value is not checked when it is set: a wrong one shows here.
 - Give each branch behind a `tee` a `queue`.
+- `compositor`: where a picture goes is a property of its pad. Give it to the `connect` into it, `"sinkPadProps": {"xpos": 640, "ypos": 0}`.
 - `compositor` keeps a picture's shape and shows a checkerboard where none is: set its `background` to `black`.
 - DeepStream: give `nvstreammux` a `batched-push-timeout` (40000), or it waits for ever for a source that ended; a `queue` on each side of
   `nvinfer`. Keep `memory:NVMM` from `nvstreammux` (set `batch-size`, `width`, `height`) through `nvinfer` to `nvdsosd`.
 
 ## 5. Resources and prompts
 )";
+
+// ---- resources
+
+struct Resource {
+    const char *uri, *name, *type;
+    std::string (*read)(const Studio&, const Stop&);
+};
+std::string manual();
+const Resource kResources[] = {
+    {"gps://guide/driver-manual", "Driver Manual", "text/markdown", [](const Studio&, const Stop&) { return manual(); }},
+    {"gps://guide/element-sdk", "ElementSDK Guide", "text/markdown", [](const Studio&, const Stop&) { return elementGuide(); }},
+    {"gps://guide/runtime-sdk", "RuntimeSDK Guide", "text/markdown", [](const Studio&, const Stop&) { return runtimeGuide(); }},
+    {"gps://workspace/active-pipeline", "Active Pipeline", "application/json", [](const Studio& s, const Stop& stop) { return getPipelineState(s, json::Value{}, stop).text; }},
+    {"gps://workspace/custom-plugins", "Custom Plugins", "application/json", [](const Studio& s, const Stop& stop) { return listCustomPlugins(s, json::Value{}, stop).text; }},
+};
+const std::string kGuide = "gps://guide/";
+
+// ---- prompts
+
+struct Prompt {
+    const char *name, *help;
+    std::vector<std::pair<const char*, const char*>> arguments;  // name, help
+    std::string (*text)(const json::Value& arguments);
+};
+std::string textOr(const json::Value& arguments, const char* name, const char* otherwise) {
+    const std::string given = text(arguments, name);
+    return given.empty() ? otherwise : given;
+}
+const Prompt kPrompts[] = {
+    {"architect_pipeline", "Designs a GStreamer / DeepStream pipeline: first the questions, then the pipeline", {{"goal", "what the pipeline is for"}},
+     [](const json::Value& a) {
+         return "Follow Clarify -> Plan -> Mutate -> Validate:\n1. Goal: " + textOr(a, "goal", "Design a real-time streaming pipeline") +
+                "\n2. Call get_pipeline_state, then search_elements and inspect_element to see which elements this machine has.\n"
+                "3. Ask about what is not clear: the media format, hardware acceleration, the network.\n"
+                "4. Build it with edit_pipeline, then call validate_pipeline and probe_pipeline_metrics.\n"
+                "5. When it is complete, offer to save it with save_pipeline.";
+     }},
+    {"create_custom_element", "Makes a GStreamer element of one's own, in C++", {{"name", "the element's id"}, {"purpose", "what it does"}},
+     [](const json::Value& a) {
+         return "Make the custom GStreamer element '" + textOr(a, "name", "customnode") + "': " + textOr(a, "purpose", "ask what it must do") +
+                ".\n1. Call search_elements: perhaps an installed element does it.\n2. Call get_studio_manual with topic element-sdk.\n"
+                "3. Call scaffold_custom_plugin, then get_custom_plugin_code and update_custom_plugin_code with the processing in it.\n"
+                "4. Call build_custom_plugin until its status is ok.\n5. Use it in a small pipeline and call validate_pipeline.";
+     }},
+    {"host_ui_integration_handoff", "Makes the pipeline a library and writes the text for who builds the program around it",
+     {{"moduleName", "the library's name"}, {"targetAudience", "who builds the program"}},
+     [](const json::Value& a) {
+         return "Hand the pipeline over as the library '" + textOr(a, "moduleName", "pipeline_engine") + "' to " + textOr(a, "targetAudience", "the host program's team") +
+                ".\n1. Expose every property they must set while it runs: edit_pipeline, expose_param.\n2. Call validate_pipeline.\n"
+                "3. Ask which folder it goes to, then call export_pipeline_so.\n4. Call generate_host_integration_prompt and give them its text.";
+     }},
+};
+
+// ---- the manual
 
 std::string manual() {
     std::string out = kBriefing;
@@ -87,24 +156,16 @@ std::string manual() {
     out += kOperations;
     for (const Operation& o : operations()) out += "| `" + o.name + "` | " + fieldsFor(o.arguments) + " | " + o.help + " |\n";
     out += kPads;
-    return out + "Resources: `gps://guide/driver-manual` (this text), `gps://workspace/active-pipeline`.\nPrompt: `architect_pipeline` (`goal`).\n";
+    out += "Resources: ";
+    for (const Resource& r : kResources) out += std::string(&r == kResources ? "`" : ", `") + r.uri + "`";
+    out += ".\nPrompts: ";
+    for (const Prompt& p : kPrompts) {
+        out += std::string(&p == kPrompts ? "`" : ", `") + p.name + "` (";
+        for (const auto& [name, help] : p.arguments) out += (name == p.arguments[0].first ? "`" : ", `") + std::string(name) + "`";
+        out += ")";
+    }
+    return out + ".\n";
 }
-
-// ---- resources
-
-struct Resource {
-    const char *uri, *name, *type;
-    Run* read;
-};
-const Resource kResources[] = {
-    {"gps://guide/driver-manual", "Driver Manual", "text/markdown", getStudioManual},
-    {"gps://workspace/active-pipeline", "Active Pipeline", "application/json", getPipelineState},
-};
-
-// ---- prompts
-
-const char* const kArchitect = "architect_pipeline";
-const char* const kArchitectHelp = "Designs a GStreamer / DeepStream pipeline: first the questions, then the pipeline";
 
 }  // namespace
 
@@ -113,7 +174,19 @@ std::string briefing() {
                                     "your first `edit_pipeline`.\n";
 }
 
-Answer getStudioManual(const Studio&, const json::Value&, const Stop&) { return {manual()}; }
+std::vector<std::string> guideTopics() {
+    std::vector<std::string> out;
+    for (const Resource& r : kResources)
+        if (std::string(r.uri).rfind(kGuide, 0) == 0) out.push_back(r.uri + kGuide.size());
+    return out;
+}
+
+Answer getStudioManual(const Studio& studio, const json::Value& arguments, const Stop& stop) {
+    const std::string topic = text(arguments, "topic");
+    for (const Resource& r : kResources)
+        if (r.uri == kGuide + topic) return {r.read(studio, stop)};
+    return {manual()};
+}
 
 std::string resourceList() {
     json::Writer w;
@@ -127,29 +200,31 @@ std::optional<std::string> resource(const Studio& studio, const std::string& uri
         if (uri != r.uri) continue;
         json::Writer w;
         w.beginObject().key("contents").beginArray().beginObject().key("uri").string(uri).key("mimeType").string(r.type);
-        return w.key("text").string(r.read(studio, {}, stop).text).end().end().end().str();
+        return w.key("text").string(r.read(studio, stop)).end().end().end().str();
     }
     return std::nullopt;
 }
 
 std::string promptList() {
     json::Writer w;
-    w.beginObject().key("prompts").beginArray().beginObject().key("name").string(kArchitect).key("description").string(kArchitectHelp);
-    w.key("arguments").beginArray().beginObject().key("name").string("goal").key("description").string("what the pipeline is for");
-    return w.key("required").boolean(false).end().end().end().end().end().str();
+    w.beginObject().key("prompts").beginArray();
+    for (const Prompt& p : kPrompts) {
+        w.beginObject().key("name").string(p.name).key("description").string(p.help).key("arguments").beginArray();
+        for (const auto& [name, help] : p.arguments)
+            w.beginObject().key("name").string(name).key("description").string(help).key("required").boolean(false).end();
+        w.end().end();
+    }
+    return w.end().end().str();
 }
 
 std::optional<std::string> prompt(const std::string& name, const json::Value& arguments) {
-    if (name != kArchitect) return std::nullopt;
-    const std::string goal = text(arguments, "goal");
-    const std::string text = "Follow Clarify -> Plan -> Mutate -> Validate:\n1. Goal: " + (goal.empty() ? "Design a real-time streaming pipeline" : goal) +
-                             "\n2. Call get_pipeline_state, then search_elements and inspect_element to see which elements this machine has.\n"
-                             "3. Ask about what is not clear: the media format, hardware acceleration, the network.\n"
-                             "4. Build it with edit_pipeline, then call validate_pipeline and probe_pipeline_metrics.\n"
-                             "5. When it is complete, offer to save it with save_pipeline.";
-    json::Writer w;
-    w.beginObject().key("description").string(kArchitectHelp).key("messages").beginArray().beginObject().key("role").string("user");
-    return w.key("content").beginObject().key("type").string("text").key("text").string(text).end().end().end().end().str();
+    for (const Prompt& p : kPrompts) {
+        if (name != p.name) continue;
+        json::Writer w;
+        w.beginObject().key("description").string(p.help).key("messages").beginArray().beginObject().key("role").string("user");
+        return w.key("content").beginObject().key("type").string("text").key("text").string(p.text(arguments)).end().end().end().end().str();
+    }
+    return std::nullopt;
 }
 
 }  // namespace gps::ai

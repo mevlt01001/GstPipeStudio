@@ -16,7 +16,7 @@ namespace gps::ai {
 struct Editing {
     model::Graph& graph;
     engine::Engine& engine;
-    doc::Editor editor{graph, engine};
+    doc::Editor editor;
     std::map<std::string, std::string> called = {};  // by the id a new element was given in this call: its name
     std::vector<std::string> created = {}, warnings = {};
 
@@ -55,12 +55,19 @@ Why clear(Editing& e, const json::Value&) {
     return std::nullopt;
 }
 
-Why addElement(Editing& e, const json::Value& op) {
+using Added = std::variant<doc::Editor::Added, std::string>;
+
+doc::Values propertiesOf(const json::Value& op, const char* field) {
     doc::Values properties;
-    if (const json::Value* all = given(op, "props")) {
-        for (const auto& [name, value] : all->members) properties[name] = textOf(value);
+    if (const json::Value* all = given(op, field)) {
+        for (const auto& [name, value] : all->members) {
+            if (value.type != json::Value::Type::Null) properties[name] = textOf(value);
+        }
     }
-    const auto added = e.editor.add(text(op, "factory"), properties);
+    return properties;
+}
+
+Why named(Editing& e, const json::Value& op, const Added& added) {
     if (auto* why = std::get_if<std::string>(&added)) return *why;
     const std::string& name = std::get<doc::Editor::Added>(added).names[0];
     e.created.push_back(name);
@@ -70,18 +77,40 @@ Why addElement(Editing& e, const json::Value& op) {
     return std::nullopt;
 }
 
+// gst-launch's way to set a pad's property, which some know.
+Why padPropertyProblem(const std::string& property) {
+    if (property.find("::") == std::string::npos) return std::nullopt;
+    return property + " is a property of a pad, not of the element: give it as sinkPadProps {\"" + property.substr(property.find("::") + 2) +
+           "\": ..} to connect, or to set_sink_pad_props when it is linked";
+}
+
+Why addElement(Editing& e, const json::Value& op) {
+    const doc::Values properties = propertiesOf(op, "props");
+    for (const auto& p : properties) {
+        if (auto why = padPropertyProblem(p.first)) return why;
+    }
+    return named(e, op, e.editor.add(text(op, "factory"), properties));
+}
+Why addTemplate(Editing& e, const json::Value& op) { return named(e, op, e.editor.addTemplate(text(op, "template"), propertiesOf(op, "props"))); }
+
+using Changes = std::map<std::string, std::optional<std::string>>;  // nullopt: the default
+
+std::optional<std::string> changeTo(const json::Value& v) { return v.type == json::Value::Type::Null ? std::nullopt : std::optional<std::string>(textOf(v)); }
+Changes changesIn(const json::Value& object) {
+    Changes out;
+    for (const auto& [name, v] : object.members) out[name] = changeTo(v);
+    return out;
+}
+
 Why setProperty(Editing& e, const json::Value& op) {
     const json::Value* several = given(op, "properties");
     const json::Value* value = op.find("value");
     const std::string property = text(op, "property");
     if (several ? value || !property.empty() : property.empty()) return "give either property and value, or properties";
     if (!several && !value) return "value is missing; null is the property's default";
-    auto valueOf = [](const json::Value& v) { return v.type == json::Value::Type::Null ? std::nullopt : std::optional<std::string>(textOf(v)); };
-    std::map<std::string, std::optional<std::string>> values;
-    if (several) {
-        for (const auto& [name, v] : several->members) values[name] = valueOf(v);
-    } else {
-        values[property] = valueOf(*value);
+    const Changes values = several ? changesIn(*several) : Changes{{property, changeTo(*value)}};
+    for (const auto& v : values) {
+        if (auto why = padPropertyProblem(v.first)) return why;
     }
     return e.editor.setProperties(e.element(op, "element"), values);
 }
@@ -133,6 +162,10 @@ const std::vector<Operation>& operations() {
          {{"factory", Type::Text, "which element: the factory's name", kRequired}, {"id", Type::Text, "what later operations of this call name it by"},
           {"props", Type::Object, "its properties, {name: value}"}, {"alias", Type::Text}, {"x", Type::Number}, {"y", Type::Number}},
          addElement},
+        {"add_template", "adds a saved pipeline as one element; set its parameters in `props`, link it as any other",
+         {{"template", Type::Text, "its name in list_templates", kRequired}, {"id", Type::Text, "what later operations of this call name it by"},
+          {"props", Type::Object, "its parameters, {name: value}"}, {"alias", Type::Text}, {"x", Type::Number}, {"y", Type::Number}},
+         addTemplate},
         {"remove_element", "removes it with its links; with `autoHeal` (true when not given) what it stood between is linked",
          {element, {"autoHeal", Type::Flag, "link what it stood between; true when not given"}},
          [](Editing& e, const json::Value& op) { return e.editor.remove(e.element(op, "element"), flag(op, "autoHeal", true)); }},
@@ -143,15 +176,22 @@ const std::vector<Operation>& operations() {
         {"connect", "links two elements; a Request pad is asked for by it",
          {src, {"sink", Type::Text, "the element it goes to", kRequired}, srcPad,
           {"sinkPad", Type::Text, "the sink pad of the other element; not needed when it has only one"},
-          {"caps", Type::Text, "what the link must carry: video/x-raw,width=1280"}},
+          {"caps", Type::Text, "what the link must carry: video/x-raw,width=1280"},
+          {"sinkPadProps", Type::Object, "properties of the sink pad, {name: value}: where compositor puts this picture, {\"xpos\": 640}", false, true}},
          [](Editing& e, const json::Value& op) {
-             return e.editor.connect({e.element(op, "src"), text(op, "srcPad"), e.element(op, "sink"), text(op, "sinkPad")}, text(op, "caps"));
+             return e.editor.connect({e.element(op, "src"), text(op, "srcPad"), e.element(op, "sink"), text(op, "sinkPad")}, text(op, "caps"),
+                                     propertiesOf(op, "sinkPadProps"));
          }},
         {"disconnect", "removes a link; a Request pad goes with it", {src, linkedPad},
          [](Editing& e, const json::Value& op) { return e.editor.disconnect(e.element(op, "src"), text(op, "srcPad")); }},
         {"set_link_caps", "sets what a link must carry",
          {src, {"caps", Type::Text, "the caps, video/x-raw,format=RGBA,width=1280; empty: anything", kRequired}, linkedPad},
          [](Editing& e, const json::Value& op) { return e.editor.setCaps(e.element(op, "src"), text(op, "srcPad"), text(op, "caps")); }},
+        {"set_sink_pad_props", "sets properties of the sink pad a link goes to (compositor's `xpos`, `ypos`, `alpha`); null is the default",
+         {src, {"sinkPadProps", Type::Object, "properties of the sink pad, {name: value}: where compositor puts this picture, {\"xpos\": 640}", kRequired, true}, linkedPad},
+         [](Editing& e, const json::Value& op) {
+             return e.editor.setSinkPadProperties(e.element(op, "src"), text(op, "srcPad"), changesIn(*op.find("sinkPadProps")));
+         }},
         {"expose_param", "makes a property a run-time parameter: `gps-run <file> <name>=<value>`",
          {{"name", Type::Text, "the parameter's name", kRequired}, element, {"property", Type::Text, "the property's name", kRequired}},
          [](Editing& e, const json::Value& op) { return e.editor.expose(text(op, "name"), e.element(op, "element"), text(op, "property")); }},
@@ -179,12 +219,15 @@ Answer editPipeline(const Studio& studio, const json::Value& arguments, const St
     if (all.empty()) return no("operations is empty");
     std::vector<std::string> created, warnings;
     const Why why = studio.session.edit([&](model::Graph& graph) -> Why {
-        Editing editing{graph, studio.engine};
+        Editing editing{graph, studio.engine, doc::Editor(graph, studio.engine, studio.session.templates())};
         for (size_t i = 0; i < all.size(); ++i) {
             if (stop()) return "cancelled";
             if (Why bad = done(editing, all[i], i)) return bad;
         }
-        for (const std::string& name : editing.created) if (graph.find(name)) created.push_back(name);
+        for (const std::string& name : editing.created) {
+            const bool reference = std::any_of(graph.templates().begin(), graph.templates().end(), [&](const auto& t) { return t.id == name; });
+            if (reference || graph.find(name)) created.push_back(name);  // it was not removed again
+        }
         warnings = editing.warnings;
         return std::nullopt;
     });

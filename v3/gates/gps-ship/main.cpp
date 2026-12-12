@@ -38,22 +38,7 @@ Reply usage() {
     return {2, wire::toJson(wire::ErrorReply{kUsage})};
 }
 
-Reply replyTo(const ship::Outcome& outcome) {
-    wire::ShipReply reply;
-    reply.status = outcome.package ? "ok" : "error";
-    reply.message = outcome.message;
-    for (const os::Diagnostic& d : outcome.diagnostics) reply.diagnostics.push_back({d.file, d.line, d.column, d.severity, d.message});
-    if (outcome.package) {
-        const ship::Manifest& m = outcome.package->manifest;
-        reply.name = m.name;
-        reply.library = outcome.package->library;
-        reply.guide = outcome.package->guide;
-        reply.example = outcome.package->example;
-        for (const ship::Param& p : m.params) reply.params.push_back({p.name, p.element, p.property, nameOf(p.type), p.defaultValue});
-        for (const ship::Port& p : m.ports) reply.ports.push_back({p.name, p.element, p.pad, p.caps, p.isSrc});
-    }
-    return {outcome.package ? 0 : 1, wire::toJson(reply)};
-}
+Reply said(const ship::Outcome& outcome) { return {outcome.package ? 0 : 1, wire::toJson(ship::replyTo(outcome))}; }
 
 Reply answer(const std::vector<std::string>& arguments) {
     std::vector<std::string> words;
@@ -69,21 +54,19 @@ Reply answer(const std::vector<std::string>& arguments) {
 
     const os::Places own = os::places();
     auto planned = doc::planOfFile(words[0], own.templatePath);
-    if (auto* why = std::get_if<std::string>(&planned)) return replyTo({std::nullopt, words[0] + ": " + *why, {}});
+    if (auto* why = std::get_if<std::string>(&planned)) return said({std::nullopt, words[0] + ": " + *why, {}});
     ship::Order order{words[1], options["--version"], options["--description"], std::move(std::get<model::Plan>(planned)), {}};
 
     engine::SupervisorOptions engineOptions{own.worker};
     if (!options["--plugins"].empty()) {
         const std::string root = os::absolutePath(options["--plugins"]);
         engineOptions.pluginDirs = {forge::binaries(root)};
-        for (const forge::Entry& e : forge::Store(root).list()) {
-            if (e.installed != forge::Installed::No) order.modules[e.spec.id] = forge::binaries(root) + "/" + e.module;
-        }
+        order.modules = forge::Store(root).installedModules();
     }
     const ship::Places places{own.packageKit, os::absolutePath(words[2])};
     os::catchStopSignals(kForceEndMs);
     engine::SupervisorEngine engine(engineOptions);
-    return replyTo(ship::package(engine, order, places, [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }, os::stopRequested));
+    return said(ship::package(engine, order, places, [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }, os::stopRequested));
 }
 
 }  // namespace

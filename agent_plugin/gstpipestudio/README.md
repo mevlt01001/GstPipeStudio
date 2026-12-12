@@ -4,11 +4,11 @@ This plugin connects AI coding assistants (**Antigravity**, **Claude Code**, and
 
 ## What Is Included
 
-- **MCP Server (`gps-mcp`)**: 13 tools for inspecting GStreamer/DeepStream factories, editing pipelines atomically, validating negotiated caps, probing live latency/drop metrics, scaffolding/building C++17 `element_sdk` plugins, and compiling dual-personality `.so` runtimes.
-- **Always-on Driver Rules (`rules/AGENTS.md`)**: Enforces inspect-before-inventing, clarify-before-mutating, atomic undoable edits + mandatory validation, and explicit product scope boundaries.
+- **MCP Server (`gps-mcp`)**: tools for inspecting GStreamer/DeepStream factories and media files, editing pipelines atomically, reusing saved ones as templates, validating negotiated caps, probing live latency/drop metrics, scaffolding/building C++17 `element_sdk` plugins, and compiling dual-personality `.so` runtimes.
+- **Always-on Driver Rules (`rules/AGENTS.md`)**: Enforces inspect-before-inventing, clarify-before-mutating, atomic edits + mandatory validation, and explicit product scope boundaries.
 - **3 Progressive-Disclosure Skills**:
   1. `pipeline-architect` — Designing, modifying, validating, and profiling GStreamer/DeepStream pipelines.
-  2. `custom-element-sdk` — Authoring and compiling custom C++17 `GstElement` plugins (`VideoFrame`, `AudioFrame`, `ByteStreamAdapter`, `Mailbox`, `CustomMeta`, `NVMM`).
+  2. `custom-element-sdk` — Authoring and compiling custom C++17 `GstElement` plugins (`VideoFrame`, `AudioFrame`, `Mailbox`).
   3. `runtime-so-handoff` — Exporting a validated pipeline as a `.so` (`RuntimeSDK` + `GstBin`) and generating a Host UI Integration Prompt.
 
 ## Installation

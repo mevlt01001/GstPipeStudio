@@ -98,7 +98,7 @@ std::string toJson(const ShipReply& reply);
 
 // ---- gps-mcp
 // {"name","elements":[{"name","factory","group","props","requestSrc"}],"links":[{"srcElement","srcPad","sinkElement",
-//  "sinkPad","caps","sinkPadProps"}],"exposed":[{"name","element","property"}],"templates":[{"id","template"}]}
+//  "sinkPad","caps","sinkPadProps"}],"exposed":[{"name","element","property"}],"templates":[{"id","template","parameters"}]}
 std::string toJson(const model::Graph& graph);
 struct FoundElements {
     std::vector<model::FactoryEntry> elements;

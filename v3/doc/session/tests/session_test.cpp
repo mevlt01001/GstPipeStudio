@@ -135,5 +135,12 @@ int main() {
     Session library(engine, {folder.path() + "/templates"});
     CHECK(!library.edit([](Graph& g) -> Why { g.add(Graph::Template{"cam#1", {{"template", "cam"}}}); return std::nullopt; }));
     CHECK(std::holds_alternative<Plan>(library.plan()));  // not saved yet
+    CHECK(library.templateFiles().size() == 1 && library.templateFiles()[0].name == "cam");
+    CHECK(!library.saveTemplate("two", false) && library.templateFiles().size() == 2 && library.modified());
+    CHECK(says(library.saveTemplate("two", false), "already") && !library.saveTemplate("two", true));
+    CHECK(says(Session(engine, {}).saveTemplate("x", false), "no library"));
+    CHECK(!library.save(folder.path() + "/else/l.conf", false) && os::exists(folder.path() + "/else/templates/cam.conf"));
+    Session alone(engine, {});  // it runs from where it was saved
+    CHECK(!alone.open(folder.path() + "/else/l.conf") && std::holds_alternative<Plan>(alone.plan()));
     return testing::finish("session_test");
 }
