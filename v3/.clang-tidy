@@ -1,0 +1,53 @@
+# v3/.clang-tidy – the Google C++ style of v3, checked by clang-tidy (plan: docs/v3/style-google.md §4.1).
+# Based on google-cloud-cpp's file; the differences are commented. WarningsAsErrors '*' comes once the migration
+# steps S2–S6 leave no warning; until then v3/scripts/lint.sh counts them.
+Checks: >
+  -*,
+  google-*,
+  -google-objc-*,
+  -google-upgrade-googletest-case,
+  -google-readability-avoid-underscore-in-googletest-name,
+  readability-identifier-naming,
+  misc-include-cleaner,
+  portability-restrict-system-includes,
+  modernize-use-override,
+  modernize-use-nullptr,
+  modernize-use-using,
+  cppcoreguidelines-special-member-functions
+HeaderFilterRegex: '/v3/.*'
+CheckOptions:
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  # google-cloud-cpp: aNy_CasE. v3: PascalCase, or snake_case for accessors and names that would hide a type;
+  # never camelCase. C entry points (gps_, gst_) keep their C names.
+  readability-identifier-naming.FunctionCase: CamelCase
+  readability-identifier-naming.FunctionIgnoredRegexp: '^([a-z][a-z0-9_]*|(gps|gst)_[a-z0-9_]+)$'
+  readability-identifier-naming.MethodCase: CamelCase
+  readability-identifier-naming.MethodIgnoredRegexp: '^[a-z][a-z0-9_]*$'
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.ClassMemberCase: lower_case
+  readability-identifier-naming.ClassMemberSuffix: _
+  readability-identifier-naming.PrivateMemberSuffix: _
+  readability-identifier-naming.ProtectedMemberSuffix: _
+  readability-identifier-naming.PublicMemberCase: lower_case
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.EnumConstantPrefix: k
+  readability-identifier-naming.ScopedEnumConstantCase: CamelCase
+  readability-identifier-naming.ScopedEnumConstantPrefix: k
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.ConstexprVariablePrefix: k
+  readability-identifier-naming.GlobalConstantCase: CamelCase
+  readability-identifier-naming.GlobalConstantPrefix: k
+  readability-identifier-naming.MemberConstantCase: CamelCase
+  readability-identifier-naming.MemberConstantPrefix: k
+  readability-identifier-naming.StaticConstantCase: CamelCase
+  readability-identifier-naming.StaticConstantPrefix: k
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  readability-identifier-naming.MacroDefinitionPrefix: GPS_
+  # Qt, GLib and GStreamer only where a module's LIBS has them (S1 writes those permissions); Google bans the rest.
+  portability-restrict-system-includes.Includes: '*,-Q*,-glib*,-gio/*,-gst/*,-filesystem,-ratio,-cfenv'

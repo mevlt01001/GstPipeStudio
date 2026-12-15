@@ -1,9 +1,8 @@
 **
 !docker/
 !docker/**
-!gstpipestudio/
-!gstpipestudio/scripts/
-!gstpipestudio/scripts/**
+!scripts/
+!scripts/**
 !examples/
 !examples/monitoring/
 !examples/monitoring/**

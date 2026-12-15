@@ -21,6 +21,10 @@ RUN /scripts/check_gst.sh && \
     /scripts/check_build_tools.sh && \
     rm -rf /var/lib/apt/lists/* /scripts
 
+# The lint tools come in their own layer, after Qt, so adding or changing them does not rebuild Qt.
+COPY scripts/check_lint_tools.sh /scripts/
+RUN /scripts/check_lint_tools.sh && rm -rf /var/lib/apt/lists/* /scripts
+
 # Qt lives outside /root, so the container can run as the host user and leave user-owned build files.
 ENV CMAKE_PREFIX_PATH=/opt/Qt/6.8.3 \
     PATH=/opt/Qt/6.8.3/bin:${PATH}

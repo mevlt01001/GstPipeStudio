@@ -1,0 +1,359 @@
+# v3 — Google C++ stili ve kuralların araçla denetlenmesi
+
+> Durum: plan, ikinci sürüm (2026-12-15); S0 bitti (2026-12-15, §2.5). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
+> Kaynaklar §9'da.
+
+## 0. Kısa sonuç
+
+| Araç | Ne kazandırır | Ölçülen |
+|---|---|---|
+| **clang-format** (Google) | Biçimi kimse elle yapmaz: kaydederken, commit öncesi, CI'da | v3'ün tamamı 1,6 sn; ilk geçiş 181 dosya, +19 524 / −13 757 satır |
+| **clang-tidy** (Google'ın Cloud C++ yapılandırması temel) | Adlar, include-what-you-use, `long`, `explicit`, `override`... yazarken görünür, çoğu kendiliğinden düzelir | v3'ün tamamı `-j4` 31 sn; 682 fonksiyon adı, 9 266 düzeltme, 0 çakışma |
+| **Clang modül haritası** (`-fmodules-decluse`) | **DEPS kuralını derleyici denetler**; `check_uses.py`'nin include taraması gereksizleşir | bütün v3 23 sn, 0 hata; bilerek silinen bir `use` ve üç eski delik yakalandı (§2.3) |
+| **clang-uml** | Modül, include ve sınıf diyagramları koddan üretilir; belgeler kodla birlikte değişir | 3 diyagram 23 sn; kullanılmayan DEPS'i bulmaya yaramıyor (§2.5) |
+| cpplint | — | gerekmiyor: yalnız onun bildiği kurallar az, `check_uses.py`'ye geçer |
+
+`check_uses.py` kalır ama küçülür: DEPS'i okuyup seviye ve döngü hesaplar, dosya adı / koruyucu / lisans kurallarını denetler. Include
+taramasını derleyici, gizli kullanımı clang-tidy, sistem başlığı yasaklarını clang-tidy yapar.
+
+## 1. Araştırma: araçlar ve kim nasıl kullanıyor
+
+### 1.1 clang-tidy
+
+- **Ad kuralı** (`readability-identifier-naming`): her tür için ayrı seçenek: `ClassCase`, `StructCase`, `FunctionCase`, `MethodCase`,
+  `PrivateMemberSuffix`, `EnumConstantPrefix`, `GlobalConstantPrefix`... Her birinin `...IgnoredRegexp`'i var. Düzeltmeyi kendisi yazar.
+- **Google'ın yapılandırması** ([google-cloud-cpp/.clang-tidy](https://github.com/googleapis/google-cloud-cpp/blob/main/.clang-tidy)):
+  `google-*, bugprone-*, misc-*, modernize-*, performance-*, portability-*, readability-*` açık, ~30'u gerekçesiyle kapalı,
+  `WarningsAsErrors: "*"`. Ad seçenekleri Google kılavuzunun aynısı, **bir farkla:** `FunctionCase: aNy_CasE`. Yani Google kendi projesinde
+  fonksiyon adını hiç denetlemiyor; `Foo()` ile erişimci `foo()` ikisi de geçiyor. `misc-include-cleaner`'ı da kapatmışlar.
+- **Ad çakışması fonksiyon/tür karışıklığı değil, C++'ın kuralı:** araç fonksiyonu ve türü ayırıyor. Ama `class Writer` içinde `Value()`
+  adlı bir yöntem olunca sınıfın içinde `Value` artık o yöntemdir; `json::Value` türü gölgelenir ve derleyici "`Value` does not name a type"
+  der. Google bu yüzden erişimcilere `value()` / `set_value()` biçimini tanır.
+- **Bizim seçimimiz Google'ınkinden sıkı:** fonksiyon ve yöntem ya `PascalCase` ya tamamen küçük harf (`snake_case`, erişimci biçimi)
+  olur; **camelCase olmaz.** Bu, `FunctionCase: CamelCase` + `FunctionIgnoredRegexp: '^[a-z][a-z0-9_]*$'` ile yazılır ve denendi (§2.2).
+- **`misc-include-cleaner`**: dosyanın kullandığı her sembolün başlığını doğrudan içermesini ister; gereksiz include'u bulur, eksiği ekler.
+- **`portability-restrict-system-includes`**: `<...>` başlıkları için izin/yasak listesi; klasördeki `.clang-tidy` (`InheritParentConfig`) ile
+  modül başına değişir.
+- **Çalıştırma yolları:** `run-clang-tidy -p build -j4` (bütün ağaç), `clang-tidy-diff.py` (yalnız değişen satırların uyarıları; dosyayı
+  yine bütün çözümler), CMake'in `CXX_CLANG_TIDY` hedef özelliği (derleme sırasında, hedef başına; uyarıyı gösterir, hata için
+  `--warnings-as-errors`; `SKIP_LINTING` dosya başına kapatır).
+
+### 1.2 clang-format
+
+- `BasedOnStyle: Google`; Google Cloud C++ üstüne yalnız `PointerAlignment: Left`, `QualifierAlignment`, include grupları ekliyor
+  ([google-cloud-cpp/.clang-format](https://github.com/googleapis/google-cloud-cpp/blob/main/.clang-format)).
+- `git clang-format` yalnız değişen satırları biçimler (commit öncesi); `clang-format --dry-run --Werror` CI'da denetler;
+  `.clang-format-ignore` dosya hariç tutar.
+- Sürüm sabitlenir: biçim sürümden sürüme değişir. Editör, Docker ve CI aynı ana sürüm (23).
+
+### 1.3 Clang modül haritası ile katman denetimi
+
+Clang'ın modül haritası dilinde bir modül hangi başlıklara sahip olduğunu ve hangi modülleri kullandığını (`use`) söyler.
+`-fmodules-decluse -fmodule-name=<modül> -fmodule-map-file=<harita>` ile derlenen bir dosya, `use` etmediği bir modülün başlığını içerirse
+derleyici hata verir: *"module doc.conffile does not directly depend on a module exporting 'doc/session/session.h'"*. C++20 modülleri
+gerekmez; Bazel'in `layering_check`'i aynı mekanizmayı kullanır. Proje GCC'yle derlense de clang-tidy bu bayraklarla çalışır.
+
+### 1.4 clang-uml
+
+[clang-uml](https://github.com/bkryza/clang-uml) (Apache-2.0, son sürüm 0.7.0, 3 Aralık 2026, LLVM 23 desteği) `compile_commands.json`
+üzerinden koddan diyagram üretir:
+
+| Diyagram | Bize ne verir |
+|---|---|
+| `package` (`package_type: directory`) | Klasörler = modüller; okları **kullanılan sembollere** göre: gerçek uses yapısı |
+| `include` | Dosyadan dosyaya include okları, klasöre göre gruplu |
+| `class` | Bir modülün yüzü: sınıflar, kalıtım, bileşim (ör. `engine.api`'nin `Engine`/`RunControl`'ü) |
+| `sequence` | Bir çağrı zinciri (ör. "Validate" GUI'den worker'a) |
+
+Çıktılar PlantUML, Mermaid (package ve include hariç), GraphML ve **JSON** (betiklerin okuyabileceği model). Filtreler (`paths`,
+`namespaces`, `context`, `dependants`/`dependencies`) bir alt ağacı ayırır. `generate_links` her kutuyu kaynağına bağlar. Kurulum:
+`ppa:bkryza/clang-uml` (jammy destekli). Örnek kullanımlar: godot, curl, drogon, yaml-cpp, FreeCAD, chromium diyagramları
+([clang-uml-examples](https://github.com/bkryza/clang-uml-examples)); amaç belgelerdeki diyagramların kodla güncel kalması.
+Yavaş olabilir; diyagram başına `glob` dar tutulur.
+
+**Mimari denetimi için değil:** S0'da denendi. Paket okları yalnız türler arası ilişkilerden (üye, kalıtım, parametre türü) çıkıyor;
+v3 çoğunlukla serbest fonksiyon çağırıyor (`os.files`, `gst.base`), bu yüzden 231 DEPS'in 120'si "kullanılmıyor" göründü: yanlış.
+Kullanılmayan DEPS'i include satırları daha doğru buluyor (§2.5); clang-uml yalnız belge diyagramları içindir.
+
+### 1.5 Editör, commit öncesi, CI
+
+| Yer | Araç | Kazanç |
+|---|---|---|
+| Editör | Kullanıcının VS Code'undaki **cpptools** clang-tidy ve clang-format 23.1.1'i getiriyor (ana makinede kurulum yok); alternatif **clangd** eklentisi (`.clangd`: `ClangTidy`, `MissingIncludes: Strict`) cpptools'la birlikte kullanılmaz | Kural yazarken görünür, kaydedince biçim, tek tıkla düzeltme |
+| Derleme | CMake `CXX_CLANG_TIDY` (bizim `GPS_LINT=ON` seçeneğimizle, yalnız v3 hedefleri) | Her derlenen dosya denetlenir; katman hatası derleme hatası olur |
+| Commit öncesi | `git clang-format`, `clang-tidy-diff.py` (yalnız değişenler); istenirse `pre-commit` | Saniyeler |
+| CI | Bütün ağaç: `clang-format --dry-run --Werror`, `run-clang-tidy`, katman denetimi, clang-uml diyagramları (artifact); hazır seçenek `cpp-linter/cpp-linter-action` (PR'a not düşer; kendisi başarısız olmaz, ayrı adım gerekir) | Kimse unutamaz |
+
+## 2. Ölçümler (v3'ün kopyası, VS Code'daki clang-tidy/clang-format 23.1.1)
+
+### 2.1 Tarama
+
+Eklentinin clang'ı GCC 12 dizinini seçiyor, makinede yalnız GCC 11 başlıkları var; iki ek argüman gerekiyor:
+`--extra-arg=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/11 --extra-arg=-isystem/usr/lib/gcc/x86_64-linux-gnu/11/include`.
+
+| Ne | Sonuç |
+|---|---|
+| Bütün v3 (120 çeviri birimi, `-j4`) | 31 sn; tek dosya 0,5 sn |
+| Bulunan | 7 065 ad, 1 698 include, 344 `long`, 188 süslü parantez, 48 `using namespace`; ayrıştırma hatası 0 |
+| Gizli kullanım | yakalandı: `doc/session/session.cpp` `model::Graph`, `CancelToken`, `Plan`'ı başka başlıklardan alıyor |
+
+### 2.2 Adlar
+
+- Otomatik düzeltme: 682 fonksiyon/yöntem adı, 9 266 değişiklik, 0 çakışma, dosyalar arasında tutarlı (`--export-fixes` + birleştirici).
+- Derleme 7 dosyada kırıldı: yöntem adı bir tür adını gölgeledi (`Writer::Value` / `json::Value`, `PadOrigin()` / `struct PadOrigin`) ve bir C
+  sembolü yeniden adlandırıldı. 63 yeni ad bir tür adına eşit (üst sınır).
+- Çözüm denendi: §1.1'deki kural `addItem`, `padOrigin`, `Stop` (enum) adlarını yakaladı; `Write`, `value`, `set_value`,
+  `gps_symbol_nobody_has`, `kDaysInAWeek`, `kRun`'ı geçirdi. Göç betiği, PascalCase hâli bir türle çakışan adı `snake_case` yapar
+  (`padOrigin` → `pad_origin`); bu Google'ın erişimci biçimidir ve kurala uyar. Kalanlar elle.
+
+### 2.3 Katman denetimi
+
+DEPS'ten üretilen harita (54 modül + her modülün `tests` modülü + `testing`) ve dosya başına `-fmodule-name`:
+
+| Deneme | Sonuç |
+|---|---|
+| Bütün v3 | 23 sn, 0 hata (`check_uses.py` ile aynı sonuç) |
+| Haritadan `doc.session`'ın `use "model.graph"` satırı silindi | hata: `session.h:14` |
+| (a) DEPS'te olmayan modül | hata |
+| (c) başka modülün `tests/` başlığı | hata |
+| (f) göreli yol (`../../engine/api/api.h`) | hata (derleyici dosyanın kendisine bakıyor, yazılışına değil) |
+| (d, e) `<glib.h>`, `<QWidget>` | geçti: sistem başlıkları modülde değil → `portability-restrict-system-includes` |
+
+### 2.4 Biçim
+
+Google biçimi (Google Cloud C++'ın ayarlarıyla) bütün v3'e 1,6 sn'de uygulandı: 181 dosya, +19 524 / −13 757 satır. Davranış değişmez,
+tek commit; `.git-blame-ignore-revs`'e girer.
+
+### 2.5 S0 ölçümleri (2026-12-15)
+
+Kurulum: Docker geliştirme imajına `scripts/check_lint_tools.sh` ile apt.llvm.org'dan clang-tidy/clang-format **23.1.8** (`jammy-23` dalı
+kararlı sürüm; 24 geliştirme dalı) ve PPA'dan **clang-uml 0.7.0** (jammy paketi LLVM 15 ile derlenmiş). İmaj +2,1 GB. Dockerfile'da Qt'den
+sonra ayrı katman: araç değişince Qt yeniden derlenmez. (Var olan imaj eski `gstpipestudio/scripts/` yolundan kurulduğu için önbellek
+tutmadı; katman var olan imajın üstüne eklendi, eskisi `gstpipestudio-dev-deepstream:pre-lint` adıyla duruyor.) İmajda yalnız GCC 11
+var, GCC ek argümanı orada gerekmiyor.
+
+`v3/scripts/lint.sh --all`, bugünkü `v3/.clang-tidy` ile (her bulgu bir kez sayılır; başlık birçok kaynaktan görülse de):
+
+| | Ana makine (VS Code 23.1.1) | Docker (23.1.8) |
+|---|---|---|
+| Süre | 29 sn | 28 sn |
+| clang-format (bugünkü kök `.clang-format`'a göre) | 4 031 yer | 4 031 yer |
+| clang-tidy | 2 993 bulgu, 0 hata | aynı |
+| ayrıntı | 1 698 include, 909 ad, 182 süslü parantez, 101 `long`, 48 `using namespace`, 32 özel üye, 23 sistem başlığı | aynı |
+
+Tek dosya (`lint.sh v3/doc/session/session.h`): 1,1 sn; yalnız o dosyadaki bulgular sayılır.
+
+`CMAKE_CXX_CLANG_TIDY` (derleme sırasında, `-j4`, Make):
+
+| | Düz | clang-tidy ile |
+|---|---|---|
+| Temiz derleme | 36 sn | 69 sn |
+| Bir `.cpp` değişti | 2,9 sn | 3,9 sn |
+| Çok kullanılan `model/graph/graph.h` değişti | 21,7 sn | 37,5 sn |
+
+Sonuç: `GPS_LINT` varsayılan kapalı; geliştirici `lint.sh` (değişenler, ~1 sn), CI `GPS_LINT=ON` ya da `lint.sh --all`. `sdk/` v3 klasörü
+dışında olduğu için yukarıda bir `.clang-tidy` görmüyor ("no checks enabled"); S1'de `GPS_LINT` yalnız `gps_module` hedeflerine verilir.
+
+clang-uml (Docker, `-t 4`): `v3_modules` (package), `doc_include` (include) 23 sn'de üretildi. `engine_api` (class) üretilemedi: `engine/api`
+yalnız başlık, `glob` bir `.cpp` ister; sınıf diyagramı modülün testinden ya da bir kullanıcısından alınır. Paket okları kullanılmayan
+DEPS için güvenilmez (§1.4). Include satırlarıyla basit sayım: 17 DEPS'i modülün kendi (test dışı) dosyaları hiç içermiyor; bir kısmı
+yalnız testler için, bir kısmı başka başlık üzerinden kullanım (`misc-include-cleaner` S6'da düzeltir). `check_uses.py`'ye S1'de girer.
+
+cpptools (1.36.0) ayarları `package.json`'dan okundu, kullanıcının editöründe denenmedi. `.vscode/` git'e girmiyor (kişisel); önerilen:
+
+```json
+"C_Cpp.default.compileCommands": "${workspaceFolder}/build-v3/compile_commands.json",
+"C_Cpp.codeAnalysis.clangTidy.enabled": true,
+"C_Cpp.codeAnalysis.clangTidy.args": ["--extra-arg=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/11"]
+```
+
+`C_Cpp.clang_format_style` zaten `file`. Bugünkü `.vscode/settings.json`'daki `cmake.sourceDirectory` artık var olmayan
+`gstpipestudio/`'yu gösteriyor.
+
+## 3. Kuralların sahipleri
+
+| Kural | Sahibi | Nereden okur |
+|---|---|---|
+| Biçim | clang-format | `v3/.clang-format` |
+| Adlar, IWYU, Google kod kuralları | clang-tidy | `v3/.clang-tidy` |
+| Modül yalnız DEPS'indekileri içerir (testler `testing`'i ve kendi modülünü de) | derleyici (modül haritası) | CMake `DEPS` → harita |
+| Qt / GLib / GStreamer başlığı yalnız izinli modülde | clang-tidy `portability-restrict-system-includes` | CMake `LIBS` → klasör `.clang-tidy` |
+| DEPS'te döngü yok; seviyeler | `check_uses.py` | CMake `DEPS` |
+| Dosya adı (`.cc`, küçük harf), koruyucu, lisans satırı, `<filesystem>`/`<ratio>`/`<cfenv>` | `check_uses.py` | dosyalar |
+| DEPS'te yazılı ama kullanılmayan bağımlılık | `check_uses.py` + clang-uml JSON | S8'de denenir |
+| Yargı isteyenler (fonksiyon uzunluğu, `auto`, yorumlar, çıktı parametreleri) | inceleme (Carbon listesi) | — |
+
+**Tek sahip: CMake.** Harita ve klasör `.clang-tidy`'leri elle yazılmaz; `gps_module()` yapılandırma sırasında build klasörüne yazar
+(DEPS ve LIBS zaten orada). Kaynak ağacında üretilmiş dosya olmaz.
+
+## 4. Yapılandırmalar (taslak)
+
+### 4.1 `v3/.clang-tidy`
+
+Google Cloud C++'ınki temel alınır, farklar yorumla:
+
+```yaml
+Checks: >
+  -*, google-*, -google-objc-*, -google-upgrade-googletest-case, -google-readability-avoid-underscore-in-googletest-name,
+  readability-identifier-naming, misc-include-cleaner, portability-restrict-system-includes,
+  modernize-use-override, modernize-use-nullptr, modernize-use-using, cppcoreguidelines-special-member-functions
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/v3/.*'
+CheckOptions:
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.TemplateParameterCase: CamelCase
+  # Google Cloud: aNy_CasE. Biz: PascalCase ya da erişimci biçimi snake_case; camelCase değil. C giriş noktaları (gps_, gst_) dışarıda.
+  readability-identifier-naming.FunctionCase: CamelCase
+  readability-identifier-naming.FunctionIgnoredRegexp: '^([a-z][a-z0-9_]*|(gps|gst)_[a-z0-9_]+)$'
+  readability-identifier-naming.MethodCase: CamelCase
+  readability-identifier-naming.MethodIgnoredRegexp: '^[a-z][a-z0-9_]*$'
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.ClassMemberCase: lower_case
+  readability-identifier-naming.ClassMemberSuffix: _
+  readability-identifier-naming.PrivateMemberSuffix: _
+  readability-identifier-naming.ProtectedMemberSuffix: _
+  readability-identifier-naming.PublicMemberCase: lower_case
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  readability-identifier-naming.EnumConstantPrefix: k
+  readability-identifier-naming.ScopedEnumConstantCase: CamelCase
+  readability-identifier-naming.ScopedEnumConstantPrefix: k
+  readability-identifier-naming.ConstexprVariableCase: CamelCase
+  readability-identifier-naming.ConstexprVariablePrefix: k
+  readability-identifier-naming.GlobalConstantCase: CamelCase
+  readability-identifier-naming.GlobalConstantPrefix: k
+  readability-identifier-naming.MemberConstantCase: CamelCase
+  readability-identifier-naming.MemberConstantPrefix: k
+  readability-identifier-naming.StaticConstantCase: CamelCase
+  readability-identifier-naming.StaticConstantPrefix: k
+  readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
+  readability-identifier-naming.MacroDefinitionPrefix: GPS_
+  portability-restrict-system-includes.Includes: '*,-Q*,-glib*,-gio/*,-gst/*,-filesystem,-ratio,-cfenv'
+```
+
+Google'ın açtığı `bugprone-*`, `performance-*`, `misc-*`, `modernize-*`, `readability-*` grupları Google stilinin değil hata bulmanın
+parçası; göçten sonra ayrıca açılır (§8 soru 3).
+
+### 4.2 `v3/.clang-format`
+
+```yaml
+BasedOnStyle: Google
+DerivePointerAlignment: false
+PointerAlignment: Left
+IncludeBlocks: Regroup
+IncludeCategories:            # ilgili başlık, C sistem, C++ standart, diğer kütüphaneler (gst, Qt), proje
+  - { Regex: '^<[a-z_]+\.h>$', Priority: 1 }
+  - { Regex: '^<[a-z_]+>$',    Priority: 2 }
+  - { Regex: '^<',             Priority: 3 }
+  - { Regex: '^"',             Priority: 4 }
+```
+
+### 4.3 CMake
+
+- `CMAKE_EXPORT_COMPILE_COMMANDS ON` her zaman.
+- `gps_module()` haritaya kendi bloğunu ekler (`header` = klasörün `.h`'leri, `use` = DEPS; testler için ikinci blok) ve `LIBS`'inde Qt
+  ya da GStreamer varsa izin veren `.clang-tidy`'yi build klasörüne yazar. Kaynak klasörüne hiçbir şey yazılmaz: klasör `.clang-tidy`'si yerine
+  `--config` ile birleştirilmiş yapılandırma verilir (S1'de kesinleşir).
+- `option(GPS_LINT OFF)`: açıkken her modül hedefine `CXX_CLANG_TIDY` = `clang-tidy;--warnings-as-errors=*;--extra-arg=-fmodules-decluse;
+  --extra-arg=-fmodule-name=<modül>;--extra-arg=-fmodule-map-file=<harita>`. Derleyici GCC kalır; clang-tidy her dosyayı ayrıca çözümler.
+
+### 4.4 `v3/scripts/lint.sh` (S0'da yazıldı)
+
+```sh
+lint.sh              # değişen C++ dosyaları (HEAD'e göre, izlenmeyenler dahil): clang-format, clang-tidy, check_uses.py
+lint.sh --all        # v3'ün bütün C++ dosyaları
+lint.sh --fix        # biçim ve clang-tidy düzeltmeleri uygulanır (tek süreç: iki süreç aynı başlığı iki kez yazmasın)
+lint.sh f.cpp g.h    # verilen dosyalar; başlık, klasörünün kaynakları üzerinden denetlenir
+```
+
+Araçları sırayla arar: `GPS_CLANG_TIDY`/`GPS_CLANG_FORMAT` → `PATH` → VS Code eklentisinin klasörü (çalıştırma izni olmadan geldiği için
+`~/.cache/gps-lint/`'e kopyalanır). GCC dizinini `g++`'dan alır. `compile_commands.json`'u `GPS_BUILD`'den (varsayılan `build-v3`) okur;
+bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yok.
+
+### 4.5 clang-uml (`v3/.clang-uml`)
+
+| Diyagram | Tür | Kapsam |
+|---|---|---|
+| `v3_modules` | `package`, `package_type: directory` | bütün v3: modüller ve gerçek kullanımları |
+| `<modül>_include` | `include` | istenen modül (ör. `doc`) |
+| `engine_api`, `doc_session` | `class` | sözleşme modüllerinin yüzü |
+
+Çıktı `docs/v3/diagrams/` (PlantUML + SVG); `lint.sh --diagrams` ve CI üretir. Diyagram değişikliği PR'da görünür.
+
+## 5. Google kuralları ve v3'ün bugünkü hâli
+
+| Kural | v3 bugün | Ne yapılır | Kim denetler |
+|---|---|---|---|
+| C++20 | C++17 | `CMAKE_CXX_STANDARD 20` (GCC 11, Qt 6.8 yeterli) | derleyici |
+| `.cc` / `.h`, küçük harf | `.cpp`, 120 dosya | `git mv` (ayrı commit) | check_uses.py |
+| `#define` koruyucu `GPS_V3_<YOL>_<DOSYA>_H_` | 62 başlığın hepsi `#pragma once` | betikle | check_uses.py |
+| 2 boşluk, 80 sütun | 4 boşluk, 140 sütun | `clang-format -i` (§2.4) | clang-format |
+| Adlar (§4.1) | camelCase; 7 065 uyarı | `clang-tidy --fix` + çakışmada `snake_case` (§2.2) | clang-tidy |
+| İstisna yok | 4 `throw`, 2 `catch` (5 dosya) | hata dönüşüne; `-fno-exceptions` | derleyici |
+| `<filesystem>` yasak | 2 üretim dosyası (`os.files`, `ai.tools/playing`) + 5 test | POSIX'e; sahibi zaten `os.files` | clang-tidy |
+| `using namespace` yok | 48 | nitelikli adlar | clang-tidy |
+| `long` yok, `int64_t` | 344 uyarı | `int64_t` | clang-tidy |
+| Kullandığını doğrudan içer | 1 698 uyarı | `--fix` | clang-tidy |
+| `override`/`final`, `explicit` | denetlenmiyor | `--fix` | clang-tidy |
+| Lisans satırı | yok | `// SPDX-License-Identifier: MIT`, ardından AGENTS'ın iş satırı | check_uses.py |
+| `unsigned` yalnız bit deseni; statik ömürlü nesneler önemsiz yıkılabilir | 30 `unsigned`; diğeri bilinmiyor | elle | inceleme |
+
+## 6. Sıra (her biri ayrı commit; her birinden sonra derleme ve tam test)
+
+| Adım | İş | Projede değişen |
+|---|---|---|
+| S0 ✓ | Araçlar: Docker imajına LLVM 23 (clang-tidy, clang-format) ve clang-uml; `lint.sh`; cpptools ayarları; `CXX_CLANG_TIDY` süresi ölçülür | Dockerfile, `v3/scripts/lint.sh`, `.vscode/` |
+| S1 | Kural sahipleri: `gps_module()` haritayı ve izinleri üretir; `GPS_LINT`; `check_uses.py` küçülür, kullanılmayan DEPS'i bulur ve testlenir (bu belgedeki bozuk kopya denemeleri test olur) | `v3/cmake/`, `v3/scripts/` |
+| S2 | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları) | dosya adları |
+| S3 | `.clang-format` Google; `clang-format -i` | yalnız biçim |
+| S4 | Koruyucular, lisans satırı | betikle |
+| S5 | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
+| S6 | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
+| S7 | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
+| S8 | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |
+| S9 | 7. adımın tanımı yeni adlarla; Carbon incelemesi; sonra 7a | |
+
+S2–S6 bittikten sonra `lint.sh --all` sıfır uyarı verir ve `WarningsAsErrors` açılır; ondan önce uyarı sayısı her adımda düşer.
+
+## 7. Kurulum (izin gerektirir)
+
+| Nerede | Ne | Kaynak |
+|---|---|---|
+| Ana makine | Yok: VS Code eklentisinin 23.1.1'i kullanılır | — |
+| Docker geliştirme imajı | `clang-tidy-23`, `clang-format-23`, `clang-tools-23`, `clang-uml` — **kuruldu (S0)**, `scripts/check_lint_tools.sh` | apt.llvm.org (`llvm-toolchain-jammy-23`), `ppa:bkryza/clang-uml` |
+| CI (GitHub Actions) | aynı betik (S8) | aynı |
+
+## 8. Açık sorular
+
+1. **`sdk/element` ve `sdk/runtime`'ın C++ yüzü** kullanıcıların eklenti ve gömme kodunun derlendiği API; adları değişirse kullanıcının kodu
+   kırılır. Öneri: bu iki yüz eski adlarıyla kalır, içleri Google'a geçer.
+2. **Python** (v3'te 1 555 satır): Google Python stili şimdi değil.
+3. **Google dışı denetimler** (`bugprone-*`, `performance-*`): S6'dan sonra ayrıca.
+4. **İstisnalar:** `-fno-exceptions` ile istisna atan standart çağrılar (`std::stoi`, `at`) programı sonlandırır; atmayan karşılıkları
+   kullanılır (`std::from_chars`), clang-tidy bulur.
+5. **Editör:** cpptools mi, clangd mi? clangd'nin `MissingIncludes` ve hızlı clang-tidy desteği daha iyi, ama cpptools'la birlikte
+   kurulmaz. Öneri: cpptools'la başla (ayarlar §2.5).
+
+## 9. Kaynaklar
+
+[Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) ·
+[google-cloud-cpp .clang-tidy](https://github.com/googleapis/google-cloud-cpp/blob/main/.clang-tidy) ·
+[google-cloud-cpp .clang-format](https://github.com/googleapis/google-cloud-cpp/blob/main/.clang-format) ·
+[clang-tidy](https://clang.llvm.org/extra/clang-tidy/) ·
+[identifier-naming](https://clang.llvm.org/extra/clang-tidy/checks/readability/identifier-naming.html) ·
+[include-cleaner](https://clang.llvm.org/extra/clang-tidy/checks/misc/include-cleaner.html) ·
+[restrict-system-includes](https://clang.llvm.org/extra/clang-tidy/checks/portability/restrict-system-includes.html) ·
+[ClangFormat](https://clang.llvm.org/docs/ClangFormat.html) ·
+[Clang Modules: module map, use](https://clang.llvm.org/docs/Modules.html) ·
+[CMake CXX_CLANG_TIDY](https://cmake.org/cmake/help/latest/prop_tgt/LANG_CLANG_TIDY.html) ·
+[clangd config](https://clangd.llvm.org/config) ·
+[clang-uml](https://github.com/bkryza/clang-uml) ·
+[clang-uml-examples](https://github.com/bkryza/clang-uml-examples) ·
+[cpp-linter-action](https://github.com/cpp-linter/cpp-linter-action) ·
+[mirrors-clang-format](https://github.com/pre-commit/mirrors-clang-format) ·
+[apt.llvm.org](https://apt.llvm.org/)
