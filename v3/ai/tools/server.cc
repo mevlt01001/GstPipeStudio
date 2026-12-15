@@ -1,4 +1,5 @@
 // server.cc – the protocol's methods. See tools.h.
+// SPDX-License-Identifier: MIT
 #include <chrono>
 #include <cstdio>
 

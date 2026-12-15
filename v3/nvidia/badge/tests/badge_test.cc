@@ -1,4 +1,5 @@
 // badge_test.cc – the badge rule as a table.
+// SPDX-License-Identifier: MIT
 #include "nvidia/badge/badge.h"
 
 #include "testing/check.h"

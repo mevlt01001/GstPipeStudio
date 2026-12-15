@@ -1,4 +1,5 @@
 // description.cc – see description.h.
+// SPDX-License-Identifier: MIT
 #include "ship/package/description.h"
 
 #include <algorithm>

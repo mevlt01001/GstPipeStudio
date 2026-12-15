@@ -1,5 +1,6 @@
 // library.cc – the tools of the templates, pipelines kept to be used in others:
 // list, look at, save. See table.h.
+// SPDX-License-Identifier: MIT
 #include "ai/tools/table.h"
 #include "doc/editrules/editrules.h"
 #include "wire/wire.h"

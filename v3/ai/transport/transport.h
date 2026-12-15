@@ -3,7 +3,9 @@
 // object a line), the two threads that keep a long request from making the
 // client wait for anything else, cancelling, and what is still answered when
 // the client goes away. What the methods mean is ai.tools'.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_AI_TRANSPORT_TRANSPORT_H_
+#define GPS_V3_AI_TRANSPORT_TRANSPORT_H_
 
 #include <functional>
 #include <string>
@@ -37,3 +39,5 @@ void serve(int in, const std::function<void(const std::string&)>& out,
            const Handler& handler, const std::function<bool()>& stop);
 
 }  // namespace gps::ai
+
+#endif  // GPS_V3_AI_TRANSPORT_TRANSPORT_H_

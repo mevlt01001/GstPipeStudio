@@ -1,5 +1,6 @@
 // meter_test.cc – what readMeter() counts (v2
 // gstreamer/tests/telemetry_test.cpp, and real QoS messages).
+// SPDX-License-Identifier: MIT
 #include <chrono>
 #include <cstdio>
 

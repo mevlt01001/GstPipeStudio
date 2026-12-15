@@ -1,5 +1,6 @@
 // conffile_test.cc – the .conf syntax (v2 plan_test confRoundTrip and
 // confErrors).
+// SPDX-License-Identifier: MIT
 #include "doc/conffile/conffile.h"
 
 #include <dirent.h>

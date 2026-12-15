@@ -1,5 +1,6 @@
 // process_test.cc – os.process: how a child starts, ends, is reached by
 // signals, and what file descriptors it gets.
+// SPDX-License-Identifier: MIT
 #include "os/process/process.h"
 
 #include <fcntl.h>

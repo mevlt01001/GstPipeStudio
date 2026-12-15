@@ -1,7 +1,9 @@
 // inbin.h – gst.pipeline's own part for BinHost: a plan built into a bin that
 // someone else owns. Free pads become the bin's ghost pads; state, bus and
 // teardown stay the bin's. No GStreamer header.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_PIPELINE_INBIN_H_
+#define GPS_V3_GST_PIPELINE_INBIN_H_
 
 #include <memory>
 #include <variant>
@@ -28,3 +30,5 @@ class InBin {
 };
 
 }  // namespace gps::gst
+
+#endif  // GPS_V3_GST_PIPELINE_INBIN_H_

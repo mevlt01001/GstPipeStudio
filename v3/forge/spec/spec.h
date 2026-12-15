@@ -5,7 +5,9 @@
 // rules stricter (docs/v3/step4-element-workshop.md §1.1): an unknown key and a
 // value of the wrong type are errors, a missing "schema" is 1. The C++ made
 // from it is forge.codegen's.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_FORGE_SPEC_SPEC_H_
+#define GPS_V3_FORGE_SPEC_SPEC_H_
 
 #include <cstdint>
 #include <optional>
@@ -125,3 +127,5 @@ std::string moduleFile(const std::string& id);  // "libgst<id>.so"
 constexpr const char* kCMakeFile = "CMakeLists.txt";
 
 }  // namespace gps::forge
+
+#endif  // GPS_V3_FORGE_SPEC_SPEC_H_

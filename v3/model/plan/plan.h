@@ -2,7 +2,9 @@
 // plain values. Secret (C39): the representation of the engine's input and its
 // structural rules. A Plan holds no pointer and no GStreamer type; it is copied
 // and compared like a value.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_MODEL_PLAN_PLAN_H_
+#define GPS_V3_MODEL_PLAN_PLAN_H_
 
 #include <map>
 #include <optional>
@@ -81,3 +83,5 @@ std::optional<PlanError> checkValues(const Plan& plan,
                                      const ParamValues& values);
 
 }  // namespace gps::model
+
+#endif  // GPS_V3_MODEL_PLAN_PLAN_H_

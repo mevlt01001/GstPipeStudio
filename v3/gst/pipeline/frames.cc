@@ -1,5 +1,6 @@
 // frames.cc – see frames.h. v2 studio/export's generated module
 // (moduleabi.cpp).
+// SPDX-License-Identifier: MIT
 #include "gst/pipeline/frames.h"
 
 #include <mutex>

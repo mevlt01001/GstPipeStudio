@@ -1,5 +1,6 @@
 // plan_test.cc – the structure rules of a Plan (v2 graph validate, plan_test
 // confErrors).
+// SPDX-License-Identifier: MIT
 #include "model/plan/plan.h"
 
 #include "testing/check.h"

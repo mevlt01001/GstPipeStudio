@@ -1,5 +1,6 @@
 // local.cc – see local.h. The loops are v2 gstreamer/session.cpp update() and
 // run(), the numbers in engine.policy.
+// SPDX-License-Identifier: MIT
 #include "engine/local/local.h"
 
 #include <atomic>

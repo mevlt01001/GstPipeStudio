@@ -1,4 +1,5 @@
 // process.cc – see process.h.
+// SPDX-License-Identifier: MIT
 #include "os/process/process.h"
 
 #include <fcntl.h>

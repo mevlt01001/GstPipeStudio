@@ -1,4 +1,5 @@
 // audit.cc – see audit.h.
+// SPDX-License-Identifier: MIT
 #include "ai/audit/audit.h"
 
 #include <fcntl.h>

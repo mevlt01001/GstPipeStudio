@@ -2,7 +2,9 @@
 // cleaned into a pipeline description. Secret (C5a): what surrounds the
 // description: continued lines, VAR=value, the command's name and flags. No
 // GStreamer.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
+#define GPS_V3_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
 
 #include <string>
 
@@ -15,3 +17,5 @@ std::string normalizeLaunch(const std::string& text);
 bool looksLikeLaunch(const std::string& text);
 
 }  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_LAUNCHTEXT_LAUNCHTEXT_H_

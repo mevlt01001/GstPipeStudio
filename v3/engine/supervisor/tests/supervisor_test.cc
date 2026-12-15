@@ -2,6 +2,7 @@
 // isolation gives: a crashing or hung worker, a superseded validation, a plugin
 // file's own registry, plugin folders of its own, a refresh while a validation
 // runs, a missing worker program, a plugin's stdout.
+// SPDX-License-Identifier: MIT
 #include "engine/supervisor/supervisor.h"
 
 #include <sys/stat.h>

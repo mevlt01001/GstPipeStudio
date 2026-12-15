@@ -1,6 +1,8 @@
 // archetype.h – one kind of element as C++; forge.codegen's own part, not its
 // face. Each kind is a file of its name.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_FORGE_CODEGEN_ARCHETYPE_H_
+#define GPS_V3_FORGE_CODEGEN_ARCHETYPE_H_
 
 #include <string>
 
@@ -19,3 +21,5 @@ extern const ArchetypeCode videoFilter, audioFilter, transform, source, sink,
     general;
 
 }  // namespace gps::forge::codegen
+
+#endif  // GPS_V3_FORGE_CODEGEN_ARCHETYPE_H_

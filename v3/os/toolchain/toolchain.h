@@ -2,7 +2,9 @@
 // Secret (C11): which programs do it and with which arguments, how their output
 // is read, how a build is stopped. What is built is its user's
 // (forge.workshop).
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_OS_TOOLCHAIN_TOOLCHAIN_H_
+#define GPS_V3_OS_TOOLCHAIN_TOOLCHAIN_H_
 
 #include <functional>
 #include <string>
@@ -52,3 +54,5 @@ std::vector<Diagnostic> diagnosticsOf(const std::string& output);
 std::string unexplained(const BuildResult& result);
 
 }  // namespace gps::os
+
+#endif  // GPS_V3_OS_TOOLCHAIN_TOOLCHAIN_H_

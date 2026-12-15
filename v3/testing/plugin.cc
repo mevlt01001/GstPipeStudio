@@ -3,6 +3,7 @@
 // nobody has (GPS_TEST_UNRESOLVED), one that crashes when it is loaded
 // (GPS_TEST_CRASH), and one with a second factory (GPS_TEST_TWO). GPS_TEST_NAME
 // names the plugin and its factory.
+// SPDX-License-Identifier: MIT
 #include <cstdlib>
 
 #include <gst/base/gstbasetransform.h>

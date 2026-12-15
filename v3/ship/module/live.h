@@ -2,7 +2,9 @@
 // listens to it, and how it ended. It listens from the moment it is made, so
 // there is no "started already?" to know; after stop() it is over and the
 // handle makes a new one.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_SHIP_MODULE_LIVE_H_
+#define GPS_V3_SHIP_MODULE_LIVE_H_
 
 #include <atomic>
 #include <condition_variable>
@@ -60,3 +62,5 @@ class Live {
 };
 
 }  // namespace gps::ship
+
+#endif  // GPS_V3_SHIP_MODULE_LIVE_H_

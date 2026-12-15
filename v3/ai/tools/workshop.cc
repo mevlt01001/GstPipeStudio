@@ -1,5 +1,6 @@
 // workshop.cc – the tools of the custom elements: list, define, read, write,
 // build. See table.h.
+// SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 
 #include "ai/tools/table.h"

@@ -1,5 +1,6 @@
 // transform.cc – an element that turns one buffer into another; see
 // archetype.h.
+// SPDX-License-Identifier: MIT
 #include "forge/codegen/archetype.h"
 
 namespace gps::forge::codegen {

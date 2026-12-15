@@ -1,4 +1,5 @@
 // json_test.cc – JSON text: nesting, escaping, numbers; reading back.
+// SPDX-License-Identifier: MIT
 #include "json/json.h"
 
 #include "testing/check.h"

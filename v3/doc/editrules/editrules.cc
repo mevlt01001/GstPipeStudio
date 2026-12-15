@@ -1,4 +1,5 @@
 // editrules.cc – see editrules.h.
+// SPDX-License-Identifier: MIT
 #include "doc/editrules/editrules.h"
 
 #include <algorithm>

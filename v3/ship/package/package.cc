@@ -1,4 +1,5 @@
 // package.cc – see package.h. v2 studio/export/pipelinecompiler.cpp.
+// SPDX-License-Identifier: MIT
 #include "ship/package/package.h"
 
 #include <algorithm>

@@ -13,7 +13,9 @@
 //     the last refresh() -> ended;
 //   - run: a worker of its own per RunHandle.
 // A crash, a hang or a cancel is no new status: an error with its own message.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_ENGINE_SUPERVISOR_SUPERVISOR_H_
+#define GPS_V3_ENGINE_SUPERVISOR_SUPERVISOR_H_
 
 #include <memory>
 #include <string>
@@ -65,3 +67,5 @@ class SupervisorEngine final : public Engine {
 };
 
 }  // namespace gps::engine
+
+#endif  // GPS_V3_ENGINE_SUPERVISOR_SUPERVISOR_H_

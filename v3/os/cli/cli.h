@@ -3,7 +3,9 @@
 // where the program is. A plugin that prints to stdout cannot break the JSON
 // line; SIGINT and SIGTERM become a stop request, and the process ends on its
 // own a set time later even if GStreamer hangs.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_OS_CLI_CLI_H_
+#define GPS_V3_OS_CLI_CLI_H_
 
 #include <string>
 
@@ -31,3 +33,5 @@ bool inputEnded();
 std::string programFolder();
 
 }  // namespace gps::os
+
+#endif  // GPS_V3_OS_CLI_CLI_H_

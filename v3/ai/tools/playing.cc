@@ -1,5 +1,6 @@
 // playing.cc – the tools that play something to measure it: the document, or a
 // media file. See table.h.
+// SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <chrono>
 #include <filesystem>

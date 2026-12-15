@@ -1,4 +1,5 @@
 // places_test.cc – which variable moves what.
+// SPDX-License-Identifier: MIT
 #include "os/places/places.h"
 
 #include <stdlib.h>

@@ -4,7 +4,9 @@
 // [expose:<name>], [template:<id>]; key=value lines with \\, \n and \r escaped;
 // '#' starts a comment; unknown sections and keys (old x=, y= included) are
 // ignored.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_CONFFILE_CONFFILE_H_
+#define GPS_V3_DOC_CONFFILE_CONFFILE_H_
 
 #include <string>
 #include <string_view>
@@ -27,3 +29,5 @@ std::variant<model::Graph, ConfError> readConf(std::string_view text);
 std::string writeConf(const model::Graph& graph);
 
 }  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_CONFFILE_CONFFILE_H_

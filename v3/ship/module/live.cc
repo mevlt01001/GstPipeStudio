@@ -1,4 +1,5 @@
 // live.cc – see live.h.
+// SPDX-License-Identifier: MIT
 #include "ship/module/live.h"
 
 #include <chrono>

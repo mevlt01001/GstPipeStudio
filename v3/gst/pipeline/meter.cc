@@ -1,5 +1,6 @@
 // meter.cc – see meter.h. Carried over from v2
 // gstreamer/telemetry/telemetry.cpp.
+// SPDX-License-Identifier: MIT
 #include "gst/pipeline/meter.h"
 
 #include <algorithm>

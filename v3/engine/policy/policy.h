@@ -2,7 +2,9 @@
 // what a run that met a problem ends as. Secret (C18): the numbers and the
 // verdicts. No GStreamer; every waiting time of a run or validation lives here
 // only.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_ENGINE_POLICY_POLICY_H_
+#define GPS_V3_ENGINE_POLICY_POLICY_H_
 
 #include <optional>
 #include <string>
@@ -82,3 +84,5 @@ bool unqueuedMultiSinkFanout(const model::Plan& plan);
 bool complete(const Report& report);
 
 }  // namespace gps::engine::policy
+
+#endif  // GPS_V3_ENGINE_POLICY_POLICY_H_

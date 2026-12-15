@@ -8,6 +8,7 @@
 // once. The second form serves nobody: it registers the first with AI clients.
 // Exit: 0, 1 a client could not be registered, 2 usage.
 // A gate: it reads arguments and wires the modules; it holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <functional>
 #include <map>

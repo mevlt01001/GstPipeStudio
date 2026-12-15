@@ -3,7 +3,9 @@
 // goes to, what goes when an element goes. A refused edit says why and leaves
 // the document as it was. Whether a property's value fits is not asked here;
 // validation tells.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_EDITRULES_EDITRULES_H_
+#define GPS_V3_DOC_EDITRULES_EDITRULES_H_
 
 #include <map>
 #include <optional>
@@ -102,3 +104,5 @@ class Editor {
 };
 
 }  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_EDITRULES_EDITRULES_H_

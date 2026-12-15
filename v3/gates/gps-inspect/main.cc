@@ -7,6 +7,7 @@
 // module into this process (the GUI's isolation is engine.supervisor's). A
 // gate: it reads arguments, asks the engine and prints its answer; it holds no
 // rule.
+// SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cstdio>
 #include <iterator>

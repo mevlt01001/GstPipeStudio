@@ -5,6 +5,7 @@
 // cannot be read; logs on stderr. Exit 2: usage, or GStreamer cannot start.
 // SIGINT and SIGTERM cancel the validation (status error). A gate: it reads
 // arguments, wires the modules and prints their answer; it holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <cstdlib>
 #include <string>

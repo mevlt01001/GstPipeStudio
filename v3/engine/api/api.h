@@ -3,7 +3,9 @@
 // engine.local (and in step 2d engine.supervisor) implement. Catalog answers
 // the registry's questions, Runner works on pipelines
 // (docs/v3/step2-isolation-validation.md §1).
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_ENGINE_API_API_H_
+#define GPS_V3_ENGINE_API_API_H_
 
 #include <atomic>
 #include <cstdint>
@@ -213,3 +215,5 @@ class Catalog {
 class Engine : public Catalog, public Runner {};
 
 }  // namespace gps::engine
+
+#endif  // GPS_V3_ENGINE_API_API_H_

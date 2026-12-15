@@ -1,4 +1,5 @@
 // gst.cc – see gst.h and init.h.
+// SPDX-License-Identifier: MIT
 #include "gst/base/gst.h"
 
 #include "gst/base/init.h"

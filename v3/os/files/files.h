@@ -1,7 +1,9 @@
 // files.h – reading and writing files whole, the names and paths files are
 // found by, and temporary folders. Secret (C9): how files are read, written,
 // named and held for a while.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_OS_FILES_FILES_H_
+#define GPS_V3_OS_FILES_FILES_H_
 
 #include <optional>
 #include <string>
@@ -82,3 +84,5 @@ class TempFolder {
 };
 
 }  // namespace gps::os
+
+#endif  // GPS_V3_OS_FILES_FILES_H_

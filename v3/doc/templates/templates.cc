@@ -1,5 +1,6 @@
 // templates.cc – see templates.h. v2 pipeline/conf/conf.cpp read() and
 // pipeline/templates/templates.cpp placeReference(), insertCopy(), setParam().
+// SPDX-License-Identifier: MIT
 #include "doc/templates/templates.h"
 
 #include <algorithm>

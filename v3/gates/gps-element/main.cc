@@ -9,6 +9,7 @@
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
 // arguments, wires the modules and turns their answer into an exit code; it
 // holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <string>
 #include <variant>

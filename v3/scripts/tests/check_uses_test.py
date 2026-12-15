@@ -9,12 +9,23 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import check_uses  # noqa: E402
 
 
+def with_head(rel, body):
+    """A C++ file of v3/<rel> as rule 4 wants it around body."""
+    head = f"// {os.path.basename(rel)} – a test file.\n{check_uses.LICENSE}\n"
+    if not rel.endswith(".h"):
+        return head + body
+    guard = "GPS_V3_" + "".join(c if c.isalnum() else "_" for c in rel.upper()) + "_"
+    return f"{head}#ifndef {guard}\n#define {guard}\n{body}\n#endif  // {guard}\n"
+
+
 def tree(files):
-    """A temporary v3 root holding files ({relative path: text})."""
-    root = tempfile.mkdtemp()
+    """A temporary <tmp>/v3 root holding files ({relative path: text}); a C++ text gets its head unless it has one."""
+    root = os.path.join(tempfile.mkdtemp(), "v3")
     for rel, text in files.items():
         path = os.path.join(root, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        if rel.endswith(check_uses.CXX) and not text.startswith("//"):
+            text = with_head(rel, text)
         with open(path, "w") as f:
             f.write(text)
     return root
@@ -22,11 +33,11 @@ def tree(files):
 
 CLEAN = {
     "a/x/CMakeLists.txt": "gps_module(a.x SOURCES x.cc)\n",
-    "a/x/x.h": "#pragma once\n",
+    "a/x/x.h": "",
     "b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x)\n",
     "b/y/y.cc": '#include "a/x/x.h"\n',
     "gst/base/CMakeLists.txt": "gps_module(gst.base SOURCES gst.cc LIBS PkgConfig::GST)\n",
-    "gst/base/gst.h": "#pragma once\n#include <gst/gst.h>\n",
+    "gst/base/gst.h": "#include <gst/gst.h>\n",
     "gst/base/gst.cc": "#include <gst/gst.h>\n",
     "gates/run/CMakeLists.txt": "gps_program(gates.run gps-run SOURCES main.cc\n            DEPS b.y gst.base)\n",
     "gates/run/main.cc": '#include "b/y/y.h"\n#include "gst/base/gst.h"\n',
@@ -74,10 +85,24 @@ class CheckUsesTest(unittest.TestCase):
                       problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x LIBS PkgConfig::GST)\n"}))
 
     def test_gstreamer_only_in_face_headers(self):
-        found = problems({"gst/base/other.h": "#pragma once\n#include <gst/gst.h>\n",
-                          "gst/base/tests/fake.h": "#pragma once\n#include <gst/gst.h>\n"})
+        found = problems({"gst/base/other.h": "#include <gst/gst.h>\n", "gst/base/tests/fake.h": "#include <gst/gst.h>\n"})
         self.assertEqual(found, ["gst/base/other.h: includes <gst/gst.h>; only gst/base/gst.h, gst/value/value.h show "
                                  "GStreamer"])
+
+    def test_file_heads(self):
+        good = with_head("a/x/x.h", "int x;")
+        self.assertEqual(problems({"a/x/x.h": good}), [])
+        cases = {
+            good.replace("// x.h – a test file.", "// y.h – a test file."): "the first line is its job: // x.h – <job>",
+            good.replace("// x.h – a test file.\n", "// x.h – a test file.\n" + check_uses.LICENSE + "\n// More.\n", 1)
+                .replace(check_uses.LICENSE + "\n#ifndef", "#ifndef"): "its top comment ends with " + check_uses.LICENSE,
+            good.replace("GPS_V3_A_X_X_H_", "X_H"): "guarded by #ifndef/#define GPS_V3_A_X_X_H_ after its top comment, "
+                                                     "#endif  // GPS_V3_A_X_X_H_ last",
+            "// x.h – a test file.\n" + check_uses.LICENSE + "\n#pragma once\n": "guarded by #ifndef/#define "
+                "GPS_V3_A_X_X_H_ after its top comment, #endif  // GPS_V3_A_X_X_H_ last",
+        }
+        for text, why in cases.items():
+            self.assertEqual(problems({"a/x/x.h": text}), ["v3/a/x/x.h: " + why], text)
 
     def test_unused_dependency_is_listed(self):
         files = dict(CLEAN)

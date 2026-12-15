@@ -1,5 +1,6 @@
 // launchtext_test.cc – what is stripped from a pasted command, and which texts
 // are one (v2 pipeline_test launchTextHelpers).
+// SPDX-License-Identifier: MIT
 #include "doc/launchtext/launchtext.h"
 
 #include "testing/check.h"

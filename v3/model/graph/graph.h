@@ -2,7 +2,9 @@
 // Secret (C38): the representation of the document: what a .conf file carries
 // (positions are not kept, v2 decision). How it may be edited is
 // doc.editrules'.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_MODEL_GRAPH_GRAPH_H_
+#define GPS_V3_MODEL_GRAPH_GRAPH_H_
 
 #include <map>
 #include <set>
@@ -96,3 +98,5 @@ class ElementNames {
 int suffixOf(const std::string& name);
 
 }  // namespace gps::model
+
+#endif  // GPS_V3_MODEL_GRAPH_GRAPH_H_

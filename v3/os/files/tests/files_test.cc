@@ -1,5 +1,6 @@
 // files_test.cc – readFile reads bytes whole and says when it cannot; names and
 // paths; temporary folders.
+// SPDX-License-Identifier: MIT
 #include "os/files/files.h"
 
 #include <sys/stat.h>

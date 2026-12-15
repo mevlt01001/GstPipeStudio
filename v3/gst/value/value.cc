@@ -1,4 +1,5 @@
 // value.cc – see value.h.
+// SPDX-License-Identifier: MIT
 #include "gst/value/value.h"
 
 #include <cstdio>

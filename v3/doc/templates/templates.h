@@ -5,7 +5,9 @@
 // and what a library is. Writing references, fingerprints and sync come with
 // the GUI (step 7). Caps-field parameters are written by gst.value, so gst_init
 // must have been called.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_TEMPLATES_TEMPLATES_H_
+#define GPS_V3_DOC_TEMPLATES_TEMPLATES_H_
 
 #include <functional>
 #include <optional>
@@ -59,3 +61,5 @@ std::optional<std::string> keepTemplates(const model::Graph& doc,
                                          const std::string& folder);
 
 }  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_TEMPLATES_TEMPLATES_H_

@@ -1,5 +1,6 @@
 // value_test.cc – v2's 16 refused and 8 accepted values
 // (gstreamer/tests/property_test.cpp), on bare elements.
+// SPDX-License-Identifier: MIT
 #include "gst/value/value.h"
 
 #include "gst/value/caps.h"

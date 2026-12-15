@@ -2,7 +2,9 @@
 // valid UTF-8. Secret (C43): JSON syntax and escaping. Which keys a message has
 // is wire's. The reader joined in step 2d (the engine worker's protocol);
 // carried over from v2 pipeline/wire/json.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_JSON_JSON_H_
+#define GPS_V3_JSON_JSON_H_
 
 #include <optional>
 #include <string>
@@ -68,3 +70,5 @@ std::optional<Value> parse(const std::string& text);
 double number(const std::string& text);
 
 }  // namespace gps::json
+
+#endif  // GPS_V3_JSON_JSON_H_

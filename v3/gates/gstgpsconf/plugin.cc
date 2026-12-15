@@ -4,6 +4,7 @@
 // files (templates from <conf folder>/templates, then GPS_TEMPLATE_PATH) and
 // hands each plan to gst.pipeline's BinHost; a file that cannot be read or
 // planned is skipped. It holds no rule and sees no GStreamer type.
+// SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cstdlib>
 #include <string>

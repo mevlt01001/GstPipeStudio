@@ -1,4 +1,5 @@
 // supervisor.cc – see supervisor.h.
+// SPDX-License-Identifier: MIT
 #include "engine/supervisor/supervisor.h"
 
 #include <atomic>

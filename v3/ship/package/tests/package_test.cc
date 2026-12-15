@@ -1,6 +1,7 @@
 // package_test.cc – ship.package: what is refused, what a package says, what
 // its folder holds; with a catalog and a toolchain that are stand-ins. The real
 // ones are tested on gps-ship.
+// SPDX-License-Identifier: MIT
 #include "ship/package/package.h"
 
 #include <sys/stat.h>

@@ -1,4 +1,5 @@
 // graph.cc – see graph.h.
+// SPDX-License-Identifier: MIT
 #include "model/graph/graph.h"
 
 #include <algorithm>

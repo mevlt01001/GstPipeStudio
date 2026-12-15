@@ -1,5 +1,6 @@
 // module_test.cc – packages as a host program uses them: through sdk/runtime
 // alone. argv[1]: their folder.
+// SPDX-License-Identifier: MIT
 #include <atomic>
 #include <chrono>
 #include <mutex>

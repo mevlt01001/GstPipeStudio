@@ -1,5 +1,6 @@
 // guides.cc – the guides beside the manual: writing a custom element, using a
 // packaged pipeline. See table.h.
+// SPDX-License-Identifier: MIT
 #include "ai/tools/table.h"
 #include "forge/spec/spec.h"
 

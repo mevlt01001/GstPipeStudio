@@ -6,6 +6,7 @@
 // end the run with EOS so files are finished; it is cut off after
 // engine.policy's forced end. A gate: it reads arguments, wires the modules and
 // turns their answer into an exit code; it holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <cstdlib>
 #include <variant>

@@ -1,5 +1,6 @@
 // tools.cc – the tools' table, a call checked against it, the schema made from
 // it. See table.h.
+// SPDX-License-Identifier: MIT
 #include "ai/tools/tools.h"
 
 #include <algorithm>

@@ -1,4 +1,5 @@
 // planning_test.cc – which part of a document runs.
+// SPDX-License-Identifier: MIT
 #include "doc/planning/planning.h"
 
 #include "testing/check.h"

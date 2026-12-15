@@ -2,7 +2,9 @@
 // of that property; reads caps as values. Secret (C2): text <-> typed value:
 // GType names, ranges, what GStreamer would otherwise accept silently (volume=5
 // ignored, -5 on an unsigned turned into 4294967291, "" turned into 0).
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_VALUE_VALUE_H_
+#define GPS_V3_GST_VALUE_VALUE_H_
 
 #include <map>
 #include <optional>
@@ -66,3 +68,5 @@ GParamSpec* cloneSpec(const std::string& name, const std::string& blurb,
 std::vector<model::CapsStructure> structures(const GstCaps* caps);
 
 }  // namespace gps::gst
+
+#endif  // GPS_V3_GST_VALUE_VALUE_H_

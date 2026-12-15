@@ -1,5 +1,6 @@
 // graph_test.cc – the names new elements get; which template copies are
 // references.
+// SPDX-License-Identifier: MIT
 #include "model/graph/graph.h"
 
 #include "testing/check.h"

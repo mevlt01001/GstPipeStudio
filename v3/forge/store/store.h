@@ -7,7 +7,9 @@
 // disk.
 //   <root>/<id>/plugin.json, <id>.cpp, CMakeLists.txt, build/,
 //   .build-status.json    <root>/.bin/libgst<id>.so
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_FORGE_STORE_STORE_H_
+#define GPS_V3_FORGE_STORE_STORE_H_
 
 #include <map>
 #include <optional>
@@ -117,3 +119,5 @@ class Store {
 };
 
 }  // namespace gps::forge
+
+#endif  // GPS_V3_FORGE_STORE_STORE_H_

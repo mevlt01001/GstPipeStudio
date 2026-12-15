@@ -1,5 +1,6 @@
 // pipeline.cc – see pipeline.h. Carried over from v2
 // gstreamer/build/builder.cpp and session.cpp.
+// SPDX-License-Identifier: MIT
 #include "gst/pipeline/pipeline.h"
 
 #include <algorithm>

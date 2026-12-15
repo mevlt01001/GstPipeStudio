@@ -2,7 +2,9 @@
 // Secret (C46): how factory information is shown to the rest of v3 (entries,
 // pad templates, properties, the registry's summary). Filled by gst.registry;
 // nobody outside gst.* sees GStreamer for it.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_MODEL_CATALOG_CATALOG_H_
+#define GPS_V3_MODEL_CATALOG_CATALOG_H_
 
 #include <string>
 #include <vector>
@@ -78,3 +80,5 @@ struct VersionInfo {
 };
 
 }  // namespace gps::model
+
+#endif  // GPS_V3_MODEL_CATALOG_CATALOG_H_

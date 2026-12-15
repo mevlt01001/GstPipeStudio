@@ -1,4 +1,5 @@
 // verdict_test.cc – what ends a run, and as what.
+// SPDX-License-Identifier: MIT
 #include "engine/verdict/verdict.h"
 
 #include "testing/check.h"

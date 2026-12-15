@@ -1,4 +1,5 @@
 // transport.cc – see transport.h.
+// SPDX-License-Identifier: MIT
 #include "ai/transport/transport.h"
 
 #include <poll.h>

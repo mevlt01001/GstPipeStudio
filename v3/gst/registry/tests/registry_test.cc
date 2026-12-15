@@ -1,5 +1,6 @@
 // registry_test.cc – v2 gstreamer/tests/inspector_test.cpp's cases, and the
 // plugin file v2 left untested.
+// SPDX-License-Identifier: MIT
 #include "gst/registry/registry.h"
 
 #include <algorithm>

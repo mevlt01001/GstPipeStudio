@@ -1,4 +1,5 @@
 // store.cc – see store.h.
+// SPDX-License-Identifier: MIT
 #include "forge/store/store.h"
 
 #include <algorithm>

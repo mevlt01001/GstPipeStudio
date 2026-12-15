@@ -1,5 +1,6 @@
 // catalog.cc – the tools of the installed elements: search, inspect. See
 // table.h.
+// SPDX-License-Identifier: MIT
 #include "model/catalog/catalog.h"
 
 #include <algorithm>

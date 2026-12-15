@@ -1,4 +1,5 @@
 // json.cc – see json.h. Carried over from v2 pipeline/wire/json.
+// SPDX-License-Identifier: MIT
 #include "json/json.h"
 
 #include <cmath>

@@ -2,7 +2,9 @@
 // definition. Secret (C30): the text: how gps_elem (sdk/element) is used by
 // each kind of element, the marked regions the definition owns. What is outside
 // them is the author's and is never changed.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_FORGE_CODEGEN_CODEGEN_H_
+#define GPS_V3_FORGE_CODEGEN_CODEGEN_H_
 
 #include <string>
 #include <variant>
@@ -29,3 +31,5 @@ constexpr const char* kSdkPackage = "GpsElementSdk";
 const std::vector<std::string>& pkgConfigPackages();
 
 }  // namespace gps::forge
+
+#endif  // GPS_V3_FORGE_CODEGEN_CODEGEN_H_

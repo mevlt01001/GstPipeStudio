@@ -3,7 +3,9 @@
 // forge.codegen writes the code, forge.store keeps it, os.toolchain compiles
 // it, the engine knows which names are taken and loads a module where it cannot
 // harm.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_FORGE_WORKSHOP_WORKSHOP_H_
+#define GPS_V3_FORGE_WORKSHOP_WORKSHOP_H_
 
 #include <functional>
 #include <map>
@@ -104,3 +106,5 @@ wire::ElementReply replyTo(const BuildReport& report, const std::string& id);
 wire::ElementList listOf(const std::vector<Entry>& entries);
 
 }  // namespace gps::forge
+
+#endif  // GPS_V3_FORGE_WORKSHOP_WORKSHOP_H_

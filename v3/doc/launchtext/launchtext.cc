@@ -1,4 +1,5 @@
 // launchtext.cc – see launchtext.h. Carried over from v2 pipeline/launchtext.
+// SPDX-License-Identifier: MIT
 #include "doc/launchtext/launchtext.h"
 
 #include <cctype>

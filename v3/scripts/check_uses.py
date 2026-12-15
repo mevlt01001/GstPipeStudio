@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_uses.py – the uses structure of v3 (Parnas) as declared in CMake: names, levels, no cycle.
+"""check_uses.py – the uses structure of v3 (Parnas) as declared in CMake: names, levels, no cycle; file heads.
 
   check_uses.py <v3-root> [--levels] [--unused]
 
@@ -12,6 +12,9 @@ cannot say:
    hold no code. Its C++ files are named as Google's: lower case, '_' between words, .cc or .h.
 2. DEPS name declared modules, with no cycle; level = 1 + the highest level used (0 when it uses nothing).
 3. GStreamer is a library of gst.* modules only (LIBS PkgConfig::GST), and of their headers only GST_FACES include it.
+4. Every C++ file of v3 starts with its job line (// <file name> – <job>), its top comment ends with the license line,
+   and a header is guarded as Google's: #ifndef/#define GPS_<PATH>_ right after that comment, #endif  // GPS_<PATH>_
+   last (v3/doc/session/session.h -> GPS_V3_DOC_SESSION_SESSION_H_).
 
 --unused lists the DEPS that no file of the module includes. A module may still use them through another header
 until misc-include-cleaner makes every use a direct include (docs/v3/style-google.md S6); then this becomes a rule.
@@ -27,6 +30,31 @@ INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
 KEYWORDS = ("SOURCES", "DEPS", "LIBS")
 CXX = (".h", ".cc", ".cpp", ".cxx", ".c", ".hpp", ".hh", ".hxx")
 FILE_NAME = re.compile(r"[a-z0-9_]+\.(cc|h)")
+LICENSE = "// SPDX-License-Identifier: MIT"
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def head_problems(rel, text):
+    """Rule 4 for one file; rel is its path from the repository root."""
+    lines = text.rstrip("\n").split("\n")
+    name = os.path.basename(rel)
+    found = []
+    if not re.match(rf"// {re.escape(name)} – \S", lines[0]):
+        found.append(f"{rel}: the first line is its job: // {name} – <job>")
+    top = 0
+    while top < len(lines) and lines[top].startswith("//"):
+        top += 1
+    if top == 0 or lines[top - 1] != LICENSE:
+        found.append(f"{rel}: its top comment ends with {LICENSE}")
+    if rel.endswith(".h"):
+        guard = "GPS_" + re.sub(r"[^A-Z0-9]", "_", rel.upper()) + "_"
+        if lines[top:top + 2] != [f"#ifndef {guard}", f"#define {guard}"] or lines[-1] != f"#endif  // {guard}":
+            found.append(f"{rel}: guarded by #ifndef/#define {guard} after its top comment, #endif  // {guard} last")
+    return found
 
 
 def modules(root):
@@ -34,7 +62,7 @@ def modules(root):
     for folder, _, files in os.walk(root):
         if "CMakeLists.txt" not in files or folder == root:
             continue
-        text = open(os.path.join(folder, "CMakeLists.txt")).read()
+        text = read(os.path.join(folder, "CMakeLists.txt"))
         for name, rest in DECL.findall(text):
             lists, key = {k: [] for k in KEYWORDS}, None
             for word in rest.split():                # words before the first keyword: a gate's program name
@@ -53,7 +81,7 @@ def files_of(root, module):
         for f in sorted(files):
             if f.endswith(CXX):
                 path = os.path.join(folder, f)
-                yield os.path.relpath(path, root), open(path).read()
+                yield os.path.relpath(path, root), read(path)
 
 
 def check(root):
@@ -86,6 +114,13 @@ def check(root):
                     problems.append(f"{rel}: includes <{inc}>; only {', '.join(sorted(GST_FACES))} show GStreamer")
                 included.add(by_folder.get(os.path.dirname(inc)))
         unused += [f"{name}: DEPS {d}, which none of its files includes" for d in m["deps"] if d in mods and d not in included]
+
+    repo_root = os.path.dirname(os.path.abspath(root))
+    for folder, _, files in os.walk(root):
+        for f in sorted(files):
+            if f.endswith(CXX):
+                path = os.path.join(folder, f)
+                problems.extend(head_problems(os.path.relpath(path, repo_root), read(path)))
 
     levels, visiting = {}, set()
 

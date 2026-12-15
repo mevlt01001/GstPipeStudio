@@ -1,4 +1,5 @@
 // cli.cc – see cli.h.
+// SPDX-License-Identifier: MIT
 #include "os/cli/cli.h"
 
 #include <fcntl.h>

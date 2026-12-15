@@ -4,7 +4,9 @@
 //   lib<name>.so, INTEGRATION.md, example_host.cpp, include/gps_runtime/,
 //   src/pipeline.cpp, plugins/
 // What the library does once loaded is ship.module's.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_SHIP_PACKAGE_PACKAGE_H_
+#define GPS_V3_SHIP_PACKAGE_PACKAGE_H_
 
 #include <functional>
 #include <map>
@@ -65,3 +67,5 @@ std::variant<Guide, std::string> guideOf(
     const Order& order);  // the string: it cannot be packaged
 
 }  // namespace gps::ship
+
+#endif  // GPS_V3_SHIP_PACKAGE_PACKAGE_H_

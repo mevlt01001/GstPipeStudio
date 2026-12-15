@@ -1,4 +1,5 @@
 // manifest.cc – see manifest.h.
+// SPDX-License-Identifier: MIT
 #include "ship/manifest/manifest.h"
 
 #include "json/json.h"

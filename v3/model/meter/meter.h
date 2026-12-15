@@ -1,7 +1,9 @@
 // meter.h – the raw counts of what flowed through one plan element between two
 // readings. Secret (C49): their representation. gst.pipeline counts them;
 // engine.metrics makes numbers people read of them.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_MODEL_METER_METER_H_
+#define GPS_V3_MODEL_METER_METER_H_
 
 #include <cstdint>
 #include <string>
@@ -22,3 +24,5 @@ struct MeterReading {
 };
 
 }  // namespace gps::model
+
+#endif  // GPS_V3_MODEL_METER_METER_H_

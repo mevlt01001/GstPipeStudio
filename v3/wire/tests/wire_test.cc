@@ -1,5 +1,6 @@
 // wire_test.cc – v2's JSON shape of RunResult, ErrorReply and UpdateResult
 // (Report); the worker protocol read back.
+// SPDX-License-Identifier: MIT
 #include "wire/wire.h"
 
 #include "testing/check.h"

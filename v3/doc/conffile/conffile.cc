@@ -1,4 +1,5 @@
 // conffile.cc – see conffile.h.
+// SPDX-License-Identifier: MIT
 #include "doc/conffile/conffile.h"
 
 #include <algorithm>

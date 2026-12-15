@@ -1,4 +1,5 @@
 // cppliteral.cc – see cppliteral.h.
+// SPDX-License-Identifier: MIT
 #include "cppliteral/cppliteral.h"
 
 namespace gps {

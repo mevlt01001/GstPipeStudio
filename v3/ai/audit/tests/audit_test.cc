@@ -1,4 +1,5 @@
 // audit_test.cc – one file, several writers.
+// SPDX-License-Identifier: MIT
 #include "ai/audit/audit.h"
 
 #include <sys/stat.h>

@@ -1,5 +1,6 @@
 // importing.cc – see importing.h. v2 gstreamer/import/importer.cpp
 // collapseCapsFilters().
+// SPDX-License-Identifier: MIT
 #include "doc/importing/importing.h"
 
 #include <vector>

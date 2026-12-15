@@ -1,4 +1,5 @@
 // sink.cc – an element that consumes buffers; see archetype.h.
+// SPDX-License-Identifier: MIT
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
 

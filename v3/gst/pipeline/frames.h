@@ -3,7 +3,9 @@
 // fakesink in the plan, driven by its signals and properties; how a buffer is
 // made and read. No GStreamer header. Destroy it only when the pipeline is at
 // NULL.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_PIPELINE_FRAMES_H_
+#define GPS_V3_GST_PIPELINE_FRAMES_H_
 
 #include <functional>
 #include <map>
@@ -40,3 +42,5 @@ class Frames {
 };
 
 }  // namespace gps::gst
+
+#endif  // GPS_V3_GST_PIPELINE_FRAMES_H_

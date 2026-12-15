@@ -1,5 +1,6 @@
 // pipeline_test.cc – the step-1 [1] cases of docs/v3/step1-gst-pipeline.md §5,
 // on stock GStreamer 1.20.
+// SPDX-License-Identifier: MIT
 #include "gst/pipeline/pipeline.h"
 
 #include <unistd.h>

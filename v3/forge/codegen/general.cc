@@ -1,5 +1,6 @@
 // general.cc – an element of any ports: queues, mailboxes, pads made on request
 // or later; see archetype.h.
+// SPDX-License-Identifier: MIT
 #include <algorithm>
 
 #include "forge/codegen/archetype.h"

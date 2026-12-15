@@ -1,4 +1,5 @@
 // metrics_test.cc – every number of a sample, known and unknown.
+// SPDX-License-Identifier: MIT
 #include "engine/metrics/metrics.h"
 
 #include "testing/check.h"

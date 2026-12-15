@@ -1,5 +1,6 @@
 // local_test.cc – the engine contract (engine/api/tests/contract.h) on the
 // engine in this process.
+// SPDX-License-Identifier: MIT
 #include "engine/local/local.h"
 
 #include <unistd.h>

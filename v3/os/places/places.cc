@@ -1,4 +1,5 @@
 // places.cc – see places.h.
+// SPDX-License-Identifier: MIT
 #include "os/places/places.h"
 
 #include <pwd.h>

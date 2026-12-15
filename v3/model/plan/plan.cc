@@ -1,4 +1,5 @@
 // plan.cc – see plan.h.
+// SPDX-License-Identifier: MIT
 #include "model/plan/plan.h"
 
 #include <algorithm>

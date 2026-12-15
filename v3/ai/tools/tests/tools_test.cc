@@ -1,5 +1,6 @@
 // tools_test.cc – a client's requests answered, with an engine that answers
 // what it is told to.
+// SPDX-License-Identifier: MIT
 #include "ai/tools/tools.h"
 
 #include <stdlib.h>

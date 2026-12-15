@@ -1,5 +1,6 @@
 // frames_test.cc – a host program's frames, pause and parameters on a live
 // pipeline.
+// SPDX-License-Identifier: MIT
 #include <atomic>
 #include <chrono>
 #include <mutex>

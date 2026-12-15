@@ -3,7 +3,9 @@
 // loops: threads, how often they look at the bus, how many log lines they hold.
 // gst_init must have been called. Step 2's engine.supervisor puts this same
 // engine in a child process.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_ENGINE_LOCAL_LOCAL_H_
+#define GPS_V3_ENGINE_LOCAL_LOCAL_H_
 
 #include "engine/api/api.h"
 
@@ -34,3 +36,5 @@ class LocalEngine : public Engine {
 };
 
 }  // namespace gps::engine
+
+#endif  // GPS_V3_ENGINE_LOCAL_LOCAL_H_

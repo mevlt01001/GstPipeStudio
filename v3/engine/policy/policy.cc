@@ -1,4 +1,5 @@
 // policy.cc – see policy.h.
+// SPDX-License-Identifier: MIT
 #include "engine/policy/policy.h"
 
 #include <cstdlib>

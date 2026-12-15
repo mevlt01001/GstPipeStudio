@@ -1,4 +1,5 @@
 // manifest_test.cc – what is written is what is read.
+// SPDX-License-Identifier: MIT
 #include "ship/manifest/manifest.h"
 
 #include "testing/check.h"

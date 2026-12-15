@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0–S3 bitti (2026-12-15, §2.5–§2.7). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S4 bitti (2026-12-15, §2.5–§2.8). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -213,6 +213,26 @@ S6 için not: include-cleaner, `gst.registry`'nin GStreamer sembollerini yüz ba
   ile geri alındı (v3'te commit edilmemiş başka değişiklik yoktu), v3 dışında hiçbir şey değişmemişti. Yalnız biçim için:
   `git ls-files 'v3/*.cc' 'v3/*.h' | xargs clang-format -i`.
 
+### 2.8 S4: koruyucular ve lisans satırı (2026-12-15)
+
+Planda lisans satırı ilk satırdı; ama AGENTS.md, `docs/architecture/modules.md` ve component-tree becerisi iş cümlesini başlığın
+**ilk satırı** sayıyor. Anayasayı değiştirmemek için iş satırı ilk satırda kaldı; lisans satırı baştaki yorumun son satırı oldu
+(SPDX satırı dosyanın herhangi bir yerinde geçerli). Başlıklarda `#pragma once` yerine hemen ardından Google koruyucusu:
+
+```cpp
+// session.h – one document at work: opened, changed, validated, saved.
+// Secret: ...
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_SESSION_SESSION_H_
+#define GPS_V3_DOC_SESSION_SESSION_H_
+...
+#endif  // GPS_V3_DOC_SESSION_SESSION_H_
+```
+
+`check_uses.py` kural 4: v3'ün bütün C++ dosyalarında (modül dışındaki `testing/` dahil) iş satırı, lisans satırı ve yola uyan koruyucu;
+10 testi var. clang-tidy'nin ad kuralı koruyucunun sondaki `_`'ını kabul etmiyordu (62 bulgu); `.clang-tidy`'ye yalnız
+`^GPS_[A-Z0-9_]+_H_$` için istisna. Derleme ve 62 test geçti, biçim 0 yer, clang-tidy 3 404 bulgu (S3'le aynı).
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -342,7 +362,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 |---|---|---|---|
 | C++20 | C++17 | `CMAKE_CXX_STANDARD 20` (GCC 11, Qt 6.8 yeterli) | derleyici |
 | `.cc` / `.h`, küçük harf | `.cpp`, 120 dosya | `git mv` (ayrı commit) | check_uses.py |
-| `#define` koruyucu `GPS_V3_<YOL>_<DOSYA>_H_` | 62 başlığın hepsi `#pragma once` | betikle | check_uses.py |
+| `#define` koruyucu `GPS_V3_<YOL>_<DOSYA>_H_` | S4 ✓ (62 başlık) | betikle | check_uses.py |
 | 2 boşluk, 80 sütun | 4 boşluk, 140 sütun | `clang-format -i` (§2.4) | clang-format |
 | Adlar (§4.1) | camelCase; 7 065 uyarı | `clang-tidy --fix` + çakışmada `snake_case` (§2.2) | clang-tidy |
 | İstisna yok | 4 `throw`, 2 `catch` (5 dosya) | hata dönüşüne; `-fno-exceptions` | derleyici |
@@ -351,7 +371,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | `long` yok, `int64_t` | 344 uyarı | `int64_t` | clang-tidy |
 | Kullandığını doğrudan içer | 1 698 uyarı | `--fix` | clang-tidy |
 | `override`/`final`, `explicit` | denetlenmiyor | `--fix` | clang-tidy |
-| Lisans satırı | yok | `// SPDX-License-Identifier: MIT`, ardından AGENTS'ın iş satırı | check_uses.py |
+| Lisans satırı | S4 ✓ (182 dosya) | AGENTS'ın iş satırı ilk satırda kalır; `// SPDX-License-Identifier: MIT` dosyanın baştaki yorumunu kapatır | check_uses.py |
 | `unsigned` yalnız bit deseni; statik ömürlü nesneler önemsiz yıkılabilir | 30 `unsigned`; diğeri bilinmiyor | elle | inceleme |
 
 ## 6. Sıra (her biri ayrı commit; her birinden sonra derleme ve tam test)
@@ -362,7 +382,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | S1 ✓ | Kural sahipleri: `gps_module()` haritayı ve izinleri üretir; `GPS_LINT`; `check_uses.py` küçülür, kullanılmayan DEPS'i bulur ve testlenir (bu belgedeki bozuk kopya denemeleri test olur) | `v3/cmake/`, `v3/scripts/` |
 | S2 ✓ | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları; S2a); yorumlardaki adlar ve `check_uses.py`'de dosya adı kuralı (S2b). Kullanıcıya verilen dosyalar (`<id>.cpp`, `example_host.cpp`, `src/pipeline.cpp`) ve v2'ye atıflar adını korur | dosya adları |
 | S3 ✓ | `.clang-format` Google; `clang-format -i` | yalnız biçim |
-| S4 | Koruyucular, lisans satırı | betikle |
+| S4 ✓ | Koruyucular, lisans satırı | betikle |
 | S5 | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
 | S6 | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
 | S7 | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |

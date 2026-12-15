@@ -1,4 +1,5 @@
 // session_test.cc – a document's life: edit, validate, save, open.
+// SPDX-License-Identifier: MIT
 #include "doc/session/session.h"
 
 #include <stdlib.h>

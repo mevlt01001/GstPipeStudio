@@ -3,7 +3,9 @@
 // complete, revision, template copy bookkeeping) is dropped; run-time
 // parameters become Plan::Param. Run-time values are gst.pipeline's to apply;
 // template references are opened by doc.templates before planning.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_PLANNING_PLANNING_H_
+#define GPS_V3_DOC_PLANNING_PLANNING_H_
 
 #include <functional>
 #include <string>
@@ -42,3 +44,5 @@ model::Plan reached(
     const std::function<bool(const std::string& factory)>& isSource);
 
 }  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_PLANNING_PLANNING_H_

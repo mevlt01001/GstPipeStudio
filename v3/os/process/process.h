@@ -2,7 +2,9 @@
 // Secret (C50): fork and execve, the child's environment and file descriptors,
 // how a program that cannot start says so, reaping. What is said to a child and
 // when it must end is its user's (engine.supervisor, os.toolchain).
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_OS_PROCESS_PROCESS_H_
+#define GPS_V3_OS_PROCESS_PROCESS_H_
 
 #include <sys/types.h>
 
@@ -71,3 +73,5 @@ class Lines {
 };
 
 }  // namespace gps::os
+
+#endif  // GPS_V3_OS_PROCESS_PROCESS_H_

@@ -4,6 +4,7 @@
 // One JSON line on stdout; logs on stderr. Exit: 0 written, 1 no pipeline or
 // not written, 2 usage or GStreamer cannot start. A gate: it reads arguments,
 // wires the modules and turns their answer into an exit code; it holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <optional>
 #include <string>

@@ -1,6 +1,7 @@
 // workshop_test.cc – forge.workshop: the steps and where they end, with a
 // catalog and a toolchain that are stand-ins. The real ones are tested on
 // gps-element.
+// SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 
 #include <sys/stat.h>

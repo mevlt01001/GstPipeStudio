@@ -1,5 +1,6 @@
 // package.cc – packages as ship.package would write them; GPS_TEST_<name>
 // chooses one: libgpspkg<name>.so.
+// SPDX-License-Identifier: MIT
 #include "ship/module/module.h"
 
 #if defined(GPS_TEST_RUN)

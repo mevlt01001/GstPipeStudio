@@ -1,6 +1,7 @@
 // validate_test.cc – the engine's validation contract: v2
 // gstreamer/tests/update_test.cpp's scenarios, on the engine in this process.
 // engine.supervisor (step 2d) must pass the same cases.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <cstdlib>
 #include <string>

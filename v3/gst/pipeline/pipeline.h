@@ -6,7 +6,9 @@
 // temporary end (a validation) or become ghost pads of the bin (BinHost); a
 // host program gives and takes frames at the free pads it names (frames.h,
 // C51).
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_PIPELINE_PIPELINE_H_
+#define GPS_V3_GST_PIPELINE_PIPELINE_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -170,3 +172,5 @@ class LivePipeline {
 };
 
 }  // namespace gps::gst
+
+#endif  // GPS_V3_GST_PIPELINE_PIPELINE_H_

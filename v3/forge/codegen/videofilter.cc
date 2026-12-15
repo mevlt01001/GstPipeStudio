@@ -1,5 +1,6 @@
 // videofilter.cc – an element that changes video frames in place; see
 // archetype.h.
+// SPDX-License-Identifier: MIT
 #include "forge/codegen/archetype.h"
 
 namespace gps::forge::codegen {

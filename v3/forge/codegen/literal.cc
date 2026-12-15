@@ -1,4 +1,5 @@
 // literal.cc – see literal.h.
+// SPDX-License-Identifier: MIT
 #include "forge/codegen/literal.h"
 
 #include <charconv>

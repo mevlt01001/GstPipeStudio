@@ -1,7 +1,9 @@
 // audit.h – the record of what AI clients asked and what they were told.
 // Secret (C35): the file (mcp_audit.jsonl, a JSON object a line), its keys, and
 // how several programs write it at once.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_AI_AUDIT_AUDIT_H_
+#define GPS_V3_AI_AUDIT_AUDIT_H_
 
 #include <optional>
 #include <string>
@@ -32,3 +34,5 @@ class AuditLog {
 };
 
 }  // namespace gps::ai
+
+#endif  // GPS_V3_AI_AUDIT_AUDIT_H_

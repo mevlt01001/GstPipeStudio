@@ -1,5 +1,6 @@
 // policy_test.cc – the run verdicts and limits, the validation's settling
 // table, completeness.
+// SPDX-License-Identifier: MIT
 #include "engine/policy/policy.h"
 
 #include "testing/check.h"

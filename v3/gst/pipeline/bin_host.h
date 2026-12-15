@@ -8,7 +8,9 @@
 // the plugin is loaded by its file name) and still reach the inner element once
 // it plays. Only plugins use it: the gstgpsconf gate and packaged pipelines
 // (step 1 decision 3).
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_PIPELINE_BIN_HOST_H_
+#define GPS_V3_GST_PIPELINE_BIN_HOST_H_
 
 #include <optional>
 #include <string>
@@ -70,3 +72,5 @@ const void* pluginDescription(const char* name, const char* description,
   gst_plugin_##name##_get_desc() {                                           \
     return ::gps::gst::pluginDescription(#name, description, version, init); \
   }
+
+#endif  // GPS_V3_GST_PIPELINE_BIN_HOST_H_

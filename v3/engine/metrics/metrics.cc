@@ -1,4 +1,5 @@
 // metrics.cc – see metrics.h.
+// SPDX-License-Identifier: MIT
 #include "engine/metrics/metrics.h"
 
 namespace gps::engine::metrics {

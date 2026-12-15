@@ -7,6 +7,7 @@
 // logs on stderr. Exit: 0 done, 1 not done, 2 usage. SIGINT and SIGTERM stop
 // it; the folder is then as it was. A gate: it reads arguments, wires the
 // modules and turns their answer into an exit code; it holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <map>
 #include <string>

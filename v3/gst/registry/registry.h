@@ -4,7 +4,9 @@
 // their pad properties, properties, which factories accept caps, loading a
 // plugin file, the version and counts. No element is known by name. gst_init
 // must have been called.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_REGISTRY_REGISTRY_H_
+#define GPS_V3_GST_REGISTRY_REGISTRY_H_
 
 #include <string>
 #include <variant>
@@ -32,3 +34,5 @@ void refresh();
 model::VersionInfo version();
 
 }  // namespace gps::gst
+
+#endif  // GPS_V3_GST_REGISTRY_REGISTRY_H_

@@ -1,4 +1,5 @@
 // scan_test.cc – a plugin folder shown to this process.
+// SPDX-License-Identifier: MIT
 #include <unistd.h>
 
 #include <cstdlib>

@@ -1,4 +1,5 @@
 // worker.cc – see worker.h.
+// SPDX-License-Identifier: MIT
 #include "engine/supervisor/worker.h"
 
 #include <fcntl.h>

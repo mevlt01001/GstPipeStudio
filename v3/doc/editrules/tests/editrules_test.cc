@@ -1,4 +1,5 @@
 // editrules_test.cc – which pad a link goes to, and what an edit takes along.
+// SPDX-License-Identifier: MIT
 #include "doc/editrules/editrules.h"
 
 #include "engine/api/tests/fake.h"

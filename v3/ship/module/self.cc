@@ -1,4 +1,5 @@
 // self.cc – see self.h.
+// SPDX-License-Identifier: MIT
 #include "ship/module/self.h"
 
 #include <dlfcn.h>

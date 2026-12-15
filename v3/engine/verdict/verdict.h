@@ -2,7 +2,9 @@
 // Secret (C54): which of the things gst.pipeline reports ends a run, as what,
 // and in which words. A run in this process (engine.local) and a packaged
 // pipeline (ship.module) both ask here, so they end the same way.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_ENGINE_VERDICT_VERDICT_H_
+#define GPS_V3_ENGINE_VERDICT_VERDICT_H_
 
 #include <optional>
 #include <string>
@@ -25,3 +27,5 @@ std::string missingText(
     const model::SrcPadKey& pad);  // "the plan needs pad e.p, but ..."
 
 }  // namespace gps::engine
+
+#endif  // GPS_V3_ENGINE_VERDICT_VERDICT_H_

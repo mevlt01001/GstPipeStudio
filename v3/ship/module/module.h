@@ -3,7 +3,9 @@
 // (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and
 // a new start are; and how the same pipeline is an element. This header is all
 // the source ship.package writes needs, so it includes nothing.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_SHIP_MODULE_MODULE_H_
+#define GPS_V3_SHIP_MODULE_MODULE_H_
 
 namespace gps::ship {
 
@@ -29,3 +31,5 @@ const void* pluginFace(const char* manifest,
   gst_plugin_##name##_get_desc() {                              \
     return ::gps::ship::pluginFace(manifest, plan);             \
   }
+
+#endif  // GPS_V3_SHIP_MODULE_MODULE_H_

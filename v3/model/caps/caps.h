@@ -2,7 +2,9 @@
 // without GStreamer. Secret (C41): how a caps structure is shown to the rest of
 // v3. GType names and caps syntax are not in it: a field's type is opaque text
 // that only gst.value writes and reads.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_MODEL_CAPS_CAPS_H_
+#define GPS_V3_MODEL_CAPS_CAPS_H_
 
 #include <algorithm>
 #include <string>
@@ -50,3 +52,5 @@ inline bool mayMeet(const std::vector<CapsStructure>& a,
 }
 
 }  // namespace gps::model
+
+#endif  // GPS_V3_MODEL_CAPS_CAPS_H_

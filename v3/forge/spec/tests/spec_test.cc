@@ -1,5 +1,6 @@
 // spec_test.cc – forge.spec: plugin.json there and back, each rule broken once,
 // and what a definition means.
+// SPDX-License-Identifier: MIT
 #include "forge/spec/spec.h"
 
 #include <cfloat>

@@ -1,4 +1,5 @@
 // manual.cc – the manual, the resources and the prompts. See table.h.
+// SPDX-License-Identifier: MIT
 #include "ai/tools/table.h"
 
 namespace gps::ai {

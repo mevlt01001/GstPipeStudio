@@ -1,7 +1,9 @@
 // session.h – one document at work: opened, changed, validated, saved.
 // Secret: a document's life – the file it is in, whether it was changed since,
 // and whether what validation last said is still about it.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_SESSION_SESSION_H_
+#define GPS_V3_DOC_SESSION_SESSION_H_
 
 #include <functional>
 #include <optional>
@@ -76,3 +78,5 @@ class Session {
 };
 
 }  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_SESSION_SESSION_H_

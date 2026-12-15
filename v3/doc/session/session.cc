@@ -1,4 +1,5 @@
 // session.cc – see session.h.
+// SPDX-License-Identifier: MIT
 #include "doc/session/session.h"
 
 #include <map>

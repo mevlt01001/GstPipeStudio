@@ -1,5 +1,6 @@
 // store_test.cc – forge.store: what is an element and what is not, making one,
 // and that a failed change changes nothing.
+// SPDX-License-Identifier: MIT
 #include "forge/store/store.h"
 
 #include <sys/stat.h>

@@ -1,5 +1,6 @@
 // registry.cc – see registry.h. Carried over from v2
 // gstreamer/inspect/inspector.cpp.
+// SPDX-License-Identifier: MIT
 #include "gst/registry/registry.h"
 
 #include <algorithm>

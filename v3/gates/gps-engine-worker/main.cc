@@ -5,6 +5,7 @@
 // worker ends (os.cli); the end of stdin (the supervisor went away) does the
 // same. A gate: it reads requests, asks the engine and writes its answers; it
 // holds no rule.
+// SPDX-License-Identifier: MIT
 #include <iostream>
 #include <memory>
 #include <mutex>

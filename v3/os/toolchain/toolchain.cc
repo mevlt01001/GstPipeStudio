@@ -1,4 +1,5 @@
 // toolchain.cc – see toolchain.h.
+// SPDX-License-Identifier: MIT
 #include "os/toolchain/toolchain.h"
 
 #include <fcntl.h>

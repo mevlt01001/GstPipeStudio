@@ -2,7 +2,9 @@
 // parameters, its open ports. Secret (C52): the text it is embedded as.
 // ship.package writes it into the module it builds; ship.module, inside that
 // module, reads it back.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_SHIP_MANIFEST_MANIFEST_H_
+#define GPS_V3_SHIP_MANIFEST_MANIFEST_H_
 
 #include <optional>
 #include <string>
@@ -36,3 +38,5 @@ std::optional<Manifest> manifestOf(
 const char* nameOf(Param::Type type);  // "string", "bool", "int64", "double"
 
 }  // namespace gps::ship
+
+#endif  // GPS_V3_SHIP_MANIFEST_MANIFEST_H_

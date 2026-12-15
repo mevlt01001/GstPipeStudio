@@ -5,6 +5,7 @@
 // last line; logs on stderr. Exit: 0 eos/interrupted/timeout, 1 error/refused,
 // 2 usage, a bad file, or GStreamer cannot start. A gate: it reads arguments,
 // wires the modules and turns their answer into an exit code; it holds no rule.
+// SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <cstdlib>
 #include <memory>

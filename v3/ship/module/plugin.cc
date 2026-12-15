@@ -1,5 +1,6 @@
 // plugin.cc – the GStreamer face of a packaged pipeline: an element with the
 // package's name.
+// SPDX-License-Identifier: MIT
 #include "gst/pipeline/bin_host.h"
 #include "ship/module/module.h"
 #include "ship/module/self.h"

@@ -1,5 +1,6 @@
 // cli_test.cc – a stop signal is a request, not an end; a child gets no copy of
 // the saved stdout (the JSON line and fd redirection are tested on the gates).
+// SPDX-License-Identifier: MIT
 #include "os/cli/cli.h"
 
 #include <fcntl.h>

@@ -1,4 +1,5 @@
 // files.cc – see files.h.
+// SPDX-License-Identifier: MIT
 #include "os/files/files.h"
 
 #include <dirent.h>

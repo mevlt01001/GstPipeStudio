@@ -1,4 +1,5 @@
 // padkey.cc – see padkey.h.
+// SPDX-License-Identifier: MIT
 #include "model/padkey/padkey.h"
 
 #include <cctype>

@@ -1,5 +1,6 @@
 // package.cc – the tools that make the document into a library for other
 // programs. See table.h.
+// SPDX-License-Identifier: MIT
 #include "ship/package/package.h"
 
 #include "ai/tools/table.h"

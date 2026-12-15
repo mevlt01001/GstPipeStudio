@@ -3,6 +3,7 @@
 // destroy in a row; `state` guards the members and is never held while
 // GStreamer is called in a way that can wait for a callback: a callback may
 // call set_param while another thread stops.
+// SPDX-License-Identifier: MIT
 #include "gps_runtime/abi.h"
 
 #include <algorithm>

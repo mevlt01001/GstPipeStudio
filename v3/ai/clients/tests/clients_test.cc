@@ -1,5 +1,6 @@
 // clients_test.cc – registering with AI clients, in a home folder of the test's
 // own.
+// SPDX-License-Identifier: MIT
 #include "ai/clients/clients.h"
 
 #include <sys/stat.h>

@@ -1,5 +1,6 @@
 // templates_test.cc – opening references: placement, parameters, member ends,
 // nesting, cycles, the search order.
+// SPDX-License-Identifier: MIT
 #include "doc/templates/templates.h"
 
 #include <sys/stat.h>

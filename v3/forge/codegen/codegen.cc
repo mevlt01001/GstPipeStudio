@@ -1,5 +1,6 @@
 // codegen.cc – see codegen.h. The text is v2 studio/plugins/scaffold's, byte
 // for byte.
+// SPDX-License-Identifier: MIT
 #include "forge/codegen/codegen.h"
 
 #include <algorithm>

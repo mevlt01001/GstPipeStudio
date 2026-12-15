@@ -3,7 +3,9 @@
 // engine.local and engine.supervisor run it on their own engine. A test calls
 // prepare() before gst_init and before it makes an engine; tmp is a folder the
 // cases may write files in.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_ENGINE_API_TESTS_CONTRACT_H_
+#define GPS_V3_ENGINE_API_TESTS_CONTRACT_H_
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -470,3 +472,5 @@ inline void engineContract(engine::Engine& e, const std::string& tmp) {
 }
 
 }  // namespace gps::contract
+
+#endif  // GPS_V3_ENGINE_API_TESTS_CONTRACT_H_

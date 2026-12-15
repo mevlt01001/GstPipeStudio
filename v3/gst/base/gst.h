@@ -1,7 +1,9 @@
 // gst.h – how v3 talks to the GStreamer and GLib C API, for gst.* modules only.
 // Secret (C1): version differences (1.20 and later), reference and GError
 // ownership.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_GST_BASE_GST_H_
+#define GPS_V3_GST_BASE_GST_H_
 
 #include <string>
 
@@ -21,3 +23,5 @@ GstPad* requestPad(GstElement* element, const std::string& name);
 bool deserialize(GValue* value, const std::string& text, GParamSpec* spec);
 
 }  // namespace gps::gst
+
+#endif  // GPS_V3_GST_BASE_GST_H_

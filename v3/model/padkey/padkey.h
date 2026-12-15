@@ -4,7 +4,9 @@
 // asked for and Sometimes pad names change from run to run; an Always pad is
 // known by its name. A sink pad is its name or its Request template
 // ("sink_%u"). No other module splits or joins '%', '#' or '.' in pad names.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_MODEL_PADKEY_PADKEY_H_
+#define GPS_V3_MODEL_PADKEY_PADKEY_H_
 
 #include <optional>
 #include <string>
@@ -81,3 +83,5 @@ bool fitsTemplate(const std::string& padName, const std::string& templateName);
 std::string expandSlot(const std::string& templateName, unsigned number);
 
 }  // namespace gps::model
+
+#endif  // GPS_V3_MODEL_PADKEY_PADKEY_H_

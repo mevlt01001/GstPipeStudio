@@ -1,4 +1,5 @@
 // planning.cc – see planning.h.
+// SPDX-License-Identifier: MIT
 #include "doc/planning/planning.h"
 
 #include <set>

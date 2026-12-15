@@ -3,7 +3,9 @@
 // keeps its servers and in what form, what else it gets (the skills). Nothing
 // else in a client's file is changed, and a file that cannot be read right is
 // left alone.
-#pragma once
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_AI_CLIENTS_CLIENTS_H_
+#define GPS_V3_AI_CLIENTS_CLIENTS_H_
 
 #include <optional>
 #include <string>
@@ -36,3 +38,5 @@ std::optional<std::string> uninstall(const std::string& id,
                                      const ClientPlaces& places);
 
 }  // namespace gps::ai
+
+#endif  // GPS_V3_AI_CLIENTS_CLIENTS_H_

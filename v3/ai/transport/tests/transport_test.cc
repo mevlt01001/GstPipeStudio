@@ -1,5 +1,6 @@
 // transport_test.cc – a conversation over a pipe: order, errors, cancelling,
 // the end.
+// SPDX-License-Identifier: MIT
 #include "ai/transport/transport.h"
 
 #include <unistd.h>

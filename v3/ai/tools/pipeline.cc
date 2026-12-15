@@ -1,5 +1,6 @@
 // pipeline.cc – the tools of the document: edit, validate, open, save. See
 // table.h.
+// SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <map>
 #include <utility>

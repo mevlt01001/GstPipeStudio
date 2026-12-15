@@ -49,6 +49,7 @@ CheckOptions:
   readability-identifier-naming.StaticConstantPrefix: k
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
   readability-identifier-naming.MacroDefinitionPrefix: GPS_
+  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^GPS_[A-Z0-9_]+_H_$'   # header guards (check_uses.py)
   # The standard headers Google bans. A library's headers (GStreamer, GLib, Qt) are the layering check's: a module
   # includes them only with the library in its LIBS (v3/cmake/module.cmake).
   portability-restrict-system-includes.Includes: '*,-filesystem,-ratio,-cfenv'
