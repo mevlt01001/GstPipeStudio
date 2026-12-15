@@ -1,4 +1,4 @@
-// files_test.cpp – readFile reads bytes whole and says when it cannot; names and paths; temporary folders.
+// files_test.cc – readFile reads bytes whole and says when it cannot; names and paths; temporary folders.
 #include <sys/stat.h>
 #include <unistd.h>
 

@@ -1,4 +1,4 @@
-// cli_test.cpp – a stop signal is a request, not an end; a child gets no copy of the saved stdout (the JSON line and fd
+// cli_test.cc – a stop signal is a request, not an end; a child gets no copy of the saved stdout (the JSON line and fd
 // redirection are tested on the gates).
 #include <fcntl.h>
 #include <signal.h>

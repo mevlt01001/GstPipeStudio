@@ -1,4 +1,4 @@
-// toolchain.cpp – see toolchain.h.
+// toolchain.cc – see toolchain.h.
 #include "os/toolchain/toolchain.h"
 
 #include <fcntl.h>

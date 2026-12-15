@@ -1,4 +1,4 @@
-// transport_test.cpp – a conversation over a pipe: order, errors, cancelling, the end.
+// transport_test.cc – a conversation over a pipe: order, errors, cancelling, the end.
 #include "ai/transport/transport.h"
 
 #include <unistd.h>

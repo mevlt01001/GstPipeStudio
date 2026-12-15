@@ -1,4 +1,4 @@
-// graph.cpp – see graph.h.
+// graph.cc – see graph.h.
 #include "model/graph/graph.h"
 
 #include <algorithm>

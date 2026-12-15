@@ -1,4 +1,4 @@
-// manifest_test.cpp – what is written is what is read.
+// manifest_test.cc – what is written is what is read.
 #include "ship/manifest/manifest.h"
 
 #include "testing/check.h"

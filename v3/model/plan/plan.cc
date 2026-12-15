@@ -1,4 +1,4 @@
-// plan.cpp – see plan.h.
+// plan.cc – see plan.h.
 #include "model/plan/plan.h"
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-// workshop_test.cpp – forge.workshop: the steps and where they end, with a catalog and a toolchain that are stand-ins.
+// workshop_test.cc – forge.workshop: the steps and where they end, with a catalog and a toolchain that are stand-ins.
 // The real ones are tested on gps-element.
 #include "forge/workshop/workshop.h"
 

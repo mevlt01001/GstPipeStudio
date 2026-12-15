@@ -1,4 +1,4 @@
-// catalog.cpp – the tools of the installed elements: search, inspect. See table.h.
+// catalog.cc – the tools of the installed elements: search, inspect. See table.h.
 #include <algorithm>
 #include <cctype>
 

@@ -1,4 +1,4 @@
-// importing.cpp – see importing.h. v2 gstreamer/import/importer.cpp collapseCapsFilters().
+// importing.cc – see importing.h. v2 gstreamer/import/importer.cpp collapseCapsFilters().
 #include "doc/importing/importing.h"
 
 #include <vector>

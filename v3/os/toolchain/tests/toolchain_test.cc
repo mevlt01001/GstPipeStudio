@@ -1,4 +1,4 @@
-// toolchain_test.cpp – os.toolchain: how a build ends, with stand-ins for cmake and pkg-config; the compiler's lines.
+// toolchain_test.cc – os.toolchain: how a build ends, with stand-ins for cmake and pkg-config; the compiler's lines.
 // A real build is tested on gps-element.
 #include "os/toolchain/toolchain.h"
 

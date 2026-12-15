@@ -1,4 +1,4 @@
-// process.cpp – see process.h.
+// process.cc – see process.h.
 #include "os/process/process.h"
 
 #include <fcntl.h>

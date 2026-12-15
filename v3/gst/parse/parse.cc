@@ -1,4 +1,4 @@
-// parse.cpp – see parse.h. The rules are v2's gstreamer/import/importer.cpp (docs/v3/step3-metrics-import.md §1.2).
+// parse.cc – see parse.h. The rules are v2's gstreamer/import/importer.cpp (docs/v3/step3-metrics-import.md §1.2).
 #include "gst/parse/parse.h"
 
 #include <algorithm>

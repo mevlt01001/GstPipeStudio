@@ -65,16 +65,16 @@ std::string fieldsFor(const std::vector<Argument>& takes);  // for the manual: "
 
 // ---- the tools
 
-Run getStudioManual, getPipelineState, editPipeline, validatePipeline, openPipeline, savePipeline,  // pipeline.cpp
-    probePipelineMetrics, inspectMedia,  // playing.cpp
-    searchElements, inspectElement,      // catalog.cpp
-    listTemplates, inspectTemplate, saveTemplate,  // library.cpp
-    listCustomPlugins, scaffoldCustomPlugin, getCustomPluginCode, updateCustomPluginCode, buildCustomPlugin,  // workshop.cpp
-    exportPipelineSo, generateHostIntegrationPrompt;                                                          // package.cpp
+Run getStudioManual, getPipelineState, editPipeline, validatePipeline, openPipeline, savePipeline,  // pipeline.cc
+    probePipelineMetrics, inspectMedia,  // playing.cc
+    searchElements, inspectElement,      // catalog.cc
+    listTemplates, inspectTemplate, saveTemplate,  // library.cc
+    listCustomPlugins, scaffoldCustomPlugin, getCustomPluginCode, updateCustomPluginCode, buildCustomPlugin,  // workshop.cc
+    exportPipelineSo, generateHostIntegrationPrompt;                                                          // package.cc
 
-// ---- the manual, the resources and the prompts (manual.cpp)
+// ---- the manual, the resources and the prompts (manual.cc)
 
-std::string elementGuide();  // guides.cpp
+std::string elementGuide();  // guides.cc
 std::string runtimeGuide();
 std::vector<std::string> guideTopics();  // what get_studio_manual takes
 

@@ -1,4 +1,4 @@
-// transport.cpp – see transport.h.
+// transport.cc – see transport.h.
 #include "ai/transport/transport.h"
 
 #include <poll.h>

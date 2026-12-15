@@ -1,4 +1,4 @@
-// main.cpp – gps-engine-worker: the engine in a child process of engine.supervisor.
+// main.cc – gps-engine-worker: the engine in a child process of engine.supervisor.
 // One request per line on stdin; for each, log and sample lines and then one result or error line on stdout (wire). What a
 // plugin prints goes to stderr. SIGTERM cancels a validation or stops a run, and the worker ends (os.cli); the end
 // of stdin (the supervisor went away) does the same. A gate: it reads requests, asks the engine and writes its answers; it holds no rule.

@@ -1,4 +1,4 @@
-// policy.cpp – see policy.h.
+// policy.cc – see policy.h.
 #include "engine/policy/policy.h"
 
 #include <cstdlib>

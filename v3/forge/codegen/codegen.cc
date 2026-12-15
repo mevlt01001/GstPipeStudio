@@ -1,4 +1,4 @@
-// codegen.cpp – see codegen.h. The text is v2 studio/plugins/scaffold's, byte for byte.
+// codegen.cc – see codegen.h. The text is v2 studio/plugins/scaffold's, byte for byte.
 #include "forge/codegen/codegen.h"
 
 #include <algorithm>

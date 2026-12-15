@@ -1,4 +1,4 @@
-// value.cpp – see value.h.
+// value.cc – see value.h.
 #include "gst/value/value.h"
 
 #include "gst/value/caps.h"

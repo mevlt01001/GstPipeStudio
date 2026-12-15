@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0 ve S1 bitti (2026-12-15, §2.5, §2.6). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0, S1 ve S2 bitti (2026-12-15, §2.5, §2.6). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -344,7 +344,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 |---|---|---|
 | S0 ✓ | Araçlar: Docker imajına LLVM 23 (clang-tidy, clang-format) ve clang-uml; `lint.sh`; cpptools ayarları; `CXX_CLANG_TIDY` süresi ölçülür | Dockerfile, `v3/scripts/lint.sh`, `.vscode/` |
 | S1 ✓ | Kural sahipleri: `gps_module()` haritayı ve izinleri üretir; `GPS_LINT`; `check_uses.py` küçülür, kullanılmayan DEPS'i bulur ve testlenir (bu belgedeki bozuk kopya denemeleri test olur) | `v3/cmake/`, `v3/scripts/` |
-| S2 | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları) | dosya adları |
+| S2 ✓ | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları; S2a); yorumlardaki adlar ve `check_uses.py`'de dosya adı kuralı (S2b). Kullanıcıya verilen dosyalar (`<id>.cpp`, `example_host.cpp`, `src/pipeline.cpp`) ve v2'ye atıflar adını korur | dosya adları |
 | S3 | `.clang-format` Google; `clang-format -i` | yalnız biçim |
 | S4 | Koruyucular, lisans satırı | betikle |
 | S5 | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |

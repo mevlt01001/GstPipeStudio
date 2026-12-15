@@ -1,4 +1,4 @@
-// worker.cpp – see worker.h.
+// worker.cc – see worker.h.
 #include "engine/supervisor/worker.h"
 
 #include <fcntl.h>

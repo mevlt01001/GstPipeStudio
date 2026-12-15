@@ -1,4 +1,4 @@
-// pipeline.cpp – see pipeline.h. Carried over from v2 gstreamer/build/builder.cpp and session.cpp.
+// pipeline.cc – see pipeline.h. Carried over from v2 gstreamer/build/builder.cpp and session.cpp.
 #include "gst/pipeline/pipeline.h"
 
 #include <algorithm>

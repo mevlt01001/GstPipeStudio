@@ -1,4 +1,4 @@
-// frames_test.cpp – a host program's frames, pause and parameters on a live pipeline.
+// frames_test.cc – a host program's frames, pause and parameters on a live pipeline.
 #include <atomic>
 #include <chrono>
 #include <mutex>

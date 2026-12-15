@@ -1,4 +1,4 @@
-// pipeline.cpp – the tools of the document: edit, validate, open, save. See table.h.
+// pipeline.cc – the tools of the document: edit, validate, open, save. See table.h.
 #include <algorithm>
 #include <map>
 #include <utility>

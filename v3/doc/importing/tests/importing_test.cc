@@ -1,4 +1,4 @@
-// importing_test.cpp – which caps filters become a link's caps, and what the document keeps.
+// importing_test.cc – which caps filters become a link's caps, and what the document keeps.
 #include "doc/importing/importing.h"
 #include "testing/check.h"
 

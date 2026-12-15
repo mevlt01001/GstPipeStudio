@@ -1,4 +1,4 @@
-// meter_test.cpp – what readMeter() counts (v2 gstreamer/tests/telemetry_test.cpp, and real QoS messages).
+// meter_test.cc – what readMeter() counts (v2 gstreamer/tests/telemetry_test.cpp, and real QoS messages).
 #include <chrono>
 #include <cstdio>
 

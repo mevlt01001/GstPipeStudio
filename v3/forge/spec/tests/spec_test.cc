@@ -1,4 +1,4 @@
-// spec_test.cpp – forge.spec: plugin.json there and back, each rule broken once, and what a definition means.
+// spec_test.cc – forge.spec: plugin.json there and back, each rule broken once, and what a definition means.
 #include "forge/spec/spec.h"
 
 #include <cfloat>

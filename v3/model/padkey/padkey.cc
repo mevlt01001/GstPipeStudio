@@ -1,4 +1,4 @@
-// padkey.cpp – see padkey.h.
+// padkey.cc – see padkey.h.
 #include "model/padkey/padkey.h"
 
 #include <cctype>

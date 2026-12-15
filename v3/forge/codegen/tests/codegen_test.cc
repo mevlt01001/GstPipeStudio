@@ -1,4 +1,4 @@
-// codegen_test.cpp – forge.codegen: what a definition becomes, and that a changed one leaves the author's code alone.
+// codegen_test.cc – forge.codegen: what a definition becomes, and that a changed one leaves the author's code alone.
 // That the text compiles and runs is tested on gps-element.
 #include "forge/codegen/codegen.h"
 

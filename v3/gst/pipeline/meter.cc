@@ -1,4 +1,4 @@
-// meter.cpp – see meter.h. Carried over from v2 gstreamer/telemetry/telemetry.cpp.
+// meter.cc – see meter.h. Carried over from v2 gstreamer/telemetry/telemetry.cpp.
 #include "gst/pipeline/meter.h"
 
 #include <gst/base/gstbasesrc.h>

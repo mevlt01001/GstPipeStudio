@@ -1,4 +1,4 @@
-// wire_test.cpp – v2's JSON shape of RunResult, ErrorReply and UpdateResult (Report); the worker protocol read back.
+// wire_test.cc – v2's JSON shape of RunResult, ErrorReply and UpdateResult (Report); the worker protocol read back.
 #include "testing/check.h"
 #include "wire/wire.h"
 

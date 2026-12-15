@@ -1,4 +1,4 @@
-// manual.cpp – the manual, the resources and the prompts. See table.h.
+// manual.cc – the manual, the resources and the prompts. See table.h.
 #include "ai/tools/table.h"
 
 namespace gps::ai {

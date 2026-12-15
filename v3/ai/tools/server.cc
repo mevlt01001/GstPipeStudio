@@ -1,4 +1,4 @@
-// server.cpp – the protocol's methods. See tools.h.
+// server.cc – the protocol's methods. See tools.h.
 #include <chrono>
 #include <cstdio>
 

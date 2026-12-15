@@ -1,4 +1,4 @@
-// verdict_test.cpp – what ends a run, and as what.
+// verdict_test.cc – what ends a run, and as what.
 #include "engine/verdict/verdict.h"
 
 #include "testing/check.h"

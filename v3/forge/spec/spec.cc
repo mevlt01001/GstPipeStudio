@@ -1,4 +1,4 @@
-// spec.cpp – see spec.h. fields() lists the keys of one object once; the Reader and the Writer walk that same list.
+// spec.cc – see spec.h. fields() lists the keys of one object once; the Reader and the Writer walk that same list.
 // The rules, their order and their messages are v2 studio/pluginspec's.
 #include "forge/spec/spec.h"
 

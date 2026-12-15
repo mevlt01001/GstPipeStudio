@@ -1,4 +1,4 @@
-// cppliteral.cpp – see cppliteral.h.
+// cppliteral.cc – see cppliteral.h.
 #include "cppliteral/cppliteral.h"
 
 namespace gps {

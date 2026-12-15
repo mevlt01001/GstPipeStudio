@@ -1,4 +1,4 @@
-// process_test.cpp – os.process: how a child starts, ends, is reached by signals, and what file descriptors it gets.
+// process_test.cc – os.process: how a child starts, ends, is reached by signals, and what file descriptors it gets.
 #include "os/process/process.h"
 
 #include <fcntl.h>

@@ -1,4 +1,4 @@
-// main.cpp – gps-run: runs a .conf for real, with v2's contract (tests/cli/cli_run_test.py is its acceptance test).
+// main.cc – gps-run: runs a .conf for real, with v2's contract (tests/cli/cli_run_test.py is its acceptance test).
 //   gps-run <plan.conf> [name=value ...] [--timeout-ms N] [--gst-*]
 // One JSON line on stdout; logs on stderr. Exit: 0 eos, 1 error/timeout/interrupted/bad file, 2 usage, 3 refused.
 // SIGINT and SIGTERM end the run with EOS so files are finished; it is cut off after engine.policy's forced end.

@@ -1,4 +1,4 @@
-// literal.cpp – see literal.h.
+// literal.cc – see literal.h.
 #include "forge/codegen/literal.h"
 
 #include <charconv>

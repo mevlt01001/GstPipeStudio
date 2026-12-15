@@ -1,4 +1,4 @@
-// conffile.cpp – see conffile.h.
+// conffile.cc – see conffile.h.
 #include "doc/conffile/conffile.h"
 
 #include <algorithm>

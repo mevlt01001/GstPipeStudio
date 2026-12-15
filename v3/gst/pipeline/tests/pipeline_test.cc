@@ -1,4 +1,4 @@
-// pipeline_test.cpp – the step-1 [1] cases of docs/v3/step1-gst-pipeline.md §5, on stock GStreamer 1.20.
+// pipeline_test.cc – the step-1 [1] cases of docs/v3/step1-gst-pipeline.md §5, on stock GStreamer 1.20.
 #include <unistd.h>
 
 #include <cstdio>

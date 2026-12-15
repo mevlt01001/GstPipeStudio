@@ -1,4 +1,4 @@
-// store.cpp – see store.h.
+// store.cc – see store.h.
 #include "forge/store/store.h"
 
 #include <algorithm>

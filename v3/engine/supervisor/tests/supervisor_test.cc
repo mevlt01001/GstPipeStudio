@@ -1,4 +1,4 @@
-// supervisor_test.cpp – the engine contract on engine.supervisor, then what only isolation gives: a crashing or hung
+// supervisor_test.cc – the engine contract on engine.supervisor, then what only isolation gives: a crashing or hung
 // worker, a superseded validation, a plugin file's own registry, plugin folders of its own, a refresh while a validation
 // runs, a missing worker program, a plugin's stdout.
 #include <sys/stat.h>

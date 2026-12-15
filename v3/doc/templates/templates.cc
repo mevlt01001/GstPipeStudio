@@ -1,4 +1,4 @@
-// templates.cpp – see templates.h. v2 pipeline/conf/conf.cpp read() and pipeline/templates/templates.cpp
+// templates.cc – see templates.h. v2 pipeline/conf/conf.cpp read() and pipeline/templates/templates.cpp
 // placeReference(), insertCopy(), setParam().
 #include "doc/templates/templates.h"
 

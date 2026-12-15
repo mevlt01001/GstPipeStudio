@@ -1,4 +1,4 @@
-// editrules.cpp – see editrules.h.
+// editrules.cc – see editrules.h.
 #include "doc/editrules/editrules.h"
 
 #include <algorithm>

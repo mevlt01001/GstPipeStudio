@@ -1,4 +1,4 @@
-// policy_test.cpp – the run verdicts and limits, the validation's settling table, completeness.
+// policy_test.cc – the run verdicts and limits, the validation's settling table, completeness.
 #include "engine/policy/policy.h"
 #include "testing/check.h"
 

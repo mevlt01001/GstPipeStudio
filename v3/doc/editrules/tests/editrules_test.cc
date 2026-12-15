@@ -1,4 +1,4 @@
-// editrules_test.cpp – which pad a link goes to, and what an edit takes along.
+// editrules_test.cc – which pad a link goes to, and what an edit takes along.
 #include "doc/editrules/editrules.h"
 
 #include "engine/api/tests/fake.h"

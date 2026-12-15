@@ -1,4 +1,4 @@
-// audit.cpp – see audit.h.
+// audit.cc – see audit.h.
 #include "ai/audit/audit.h"
 
 #include <fcntl.h>

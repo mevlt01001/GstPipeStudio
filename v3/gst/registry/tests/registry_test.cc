@@ -1,4 +1,4 @@
-// registry_test.cpp – v2 gstreamer/tests/inspector_test.cpp's cases, and the plugin file v2 left untested.
+// registry_test.cc – v2 gstreamer/tests/inspector_test.cpp's cases, and the plugin file v2 left untested.
 #include <algorithm>
 #include <string>
 

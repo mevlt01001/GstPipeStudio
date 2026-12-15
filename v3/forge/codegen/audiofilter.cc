@@ -1,4 +1,4 @@
-// audiofilter.cpp – an element that changes audio frames in place; see archetype.h.
+// audiofilter.cc – an element that changes audio frames in place; see archetype.h.
 #include "forge/codegen/archetype.h"
 
 namespace gps::forge::codegen {

@@ -1,4 +1,4 @@
-// bin_host.cpp – see bin_host.h. v2 gstgpsconf.cpp's GObject part.
+// bin_host.cc – see bin_host.h. v2 gstgpsconf.cpp's GObject part.
 #include "gst/pipeline/bin_host.h"
 
 #include <memory>

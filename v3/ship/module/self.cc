@@ -1,4 +1,4 @@
-// self.cpp – see self.h.
+// self.cc – see self.h.
 #include "ship/module/self.h"
 
 #include <dlfcn.h>

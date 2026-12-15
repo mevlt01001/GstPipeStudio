@@ -1,4 +1,4 @@
-// workshop.cpp – the tools of the custom elements: list, define, read, write, build. See table.h.
+// workshop.cc – the tools of the custom elements: list, define, read, write, build. See table.h.
 #include "ai/tools/table.h"
 #include "forge/spec/spec.h"
 #include "forge/workshop/workshop.h"

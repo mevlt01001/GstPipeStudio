@@ -1,4 +1,4 @@
-// launchtext.cpp – see launchtext.h. Carried over from v2 pipeline/launchtext.
+// launchtext.cc – see launchtext.h. Carried over from v2 pipeline/launchtext.
 #include "doc/launchtext/launchtext.h"
 
 #include <cctype>

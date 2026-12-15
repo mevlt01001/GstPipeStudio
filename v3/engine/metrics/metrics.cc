@@ -1,4 +1,4 @@
-// metrics.cpp – see metrics.h.
+// metrics.cc – see metrics.h.
 #include "engine/metrics/metrics.h"
 
 namespace gps::engine::metrics {

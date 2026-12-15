@@ -1,4 +1,4 @@
-// plugin.cpp – a GStreamer plugin for the engine's tests: one passthrough element, named as the plugin.
+// plugin.cc – a GStreamer plugin for the engine's tests: one passthrough element, named as the plugin.
 // Built as four modules: sound, with a symbol nobody has (GPS_TEST_UNRESOLVED), one that crashes when it is loaded
 // (GPS_TEST_CRASH), and one with a second factory (GPS_TEST_TWO). GPS_TEST_NAME names the plugin and its factory.
 #include <cstdlib>

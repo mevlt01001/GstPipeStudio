@@ -1,4 +1,4 @@
-// planning.cpp – see planning.h.
+// planning.cc – see planning.h.
 #include "doc/planning/planning.h"
 
 #include <set>

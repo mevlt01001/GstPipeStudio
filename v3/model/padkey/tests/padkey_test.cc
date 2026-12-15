@@ -1,4 +1,4 @@
-// padkey_test.cpp – the pad naming scheme (v2 plan_test identities, pipeline_test padRefs).
+// padkey_test.cc – the pad naming scheme (v2 plan_test identities, pipeline_test padRefs).
 #include "model/padkey/padkey.h"
 #include "testing/check.h"
 

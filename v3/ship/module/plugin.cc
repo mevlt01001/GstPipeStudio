@@ -1,4 +1,4 @@
-// plugin.cpp – the GStreamer face of a packaged pipeline: an element with the package's name.
+// plugin.cc – the GStreamer face of a packaged pipeline: an element with the package's name.
 #include "gst/pipeline/bin_host.h"
 #include "ship/module/module.h"
 #include "ship/module/self.h"

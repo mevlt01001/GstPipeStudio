@@ -1,4 +1,4 @@
-// places.cpp – see places.h.
+// places.cc – see places.h.
 #include "os/places/places.h"
 
 #include <pwd.h>

@@ -1,4 +1,4 @@
-// module_test.cpp – packages as a host program uses them: through sdk/runtime alone. argv[1]: their folder.
+// module_test.cc – packages as a host program uses them: through sdk/runtime alone. argv[1]: their folder.
 #include <atomic>
 #include <chrono>
 #include <mutex>

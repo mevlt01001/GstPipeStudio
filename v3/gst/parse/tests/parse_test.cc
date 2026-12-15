@@ -1,4 +1,4 @@
-// parse_test.cpp – descriptions read back as plans (v2 gstreamer/tests/import_test.cpp, and what v2 left untested).
+// parse_test.cc – descriptions read back as plans (v2 gstreamer/tests/import_test.cpp, and what v2 left untested).
 #include <gst/gst.h>
 
 #include "gst/parse/parse.h"

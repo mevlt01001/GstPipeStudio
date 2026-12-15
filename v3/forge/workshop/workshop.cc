@@ -1,4 +1,4 @@
-// workshop.cpp – see workshop.h. The order of the steps and the messages are v2 studio/plugins'.
+// workshop.cc – see workshop.h. The order of the steps and the messages are v2 studio/plugins'.
 #include "forge/workshop/workshop.h"
 
 #include <algorithm>

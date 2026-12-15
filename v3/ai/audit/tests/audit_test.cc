@@ -1,4 +1,4 @@
-// audit_test.cpp – one file, several writers.
+// audit_test.cc – one file, several writers.
 #include "ai/audit/audit.h"
 
 #include <sys/stat.h>

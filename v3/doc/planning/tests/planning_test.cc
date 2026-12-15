@@ -1,4 +1,4 @@
-// planning_test.cpp – which part of a document runs.
+// planning_test.cc – which part of a document runs.
 #include "doc/planning/planning.h"
 #include "testing/check.h"
 

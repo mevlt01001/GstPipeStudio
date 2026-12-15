@@ -1,4 +1,4 @@
-// main.cpp – gps-element: makes and changes custom GStreamer elements (docs/v3/step4-element-workshop.md §5).
+// main.cc – gps-element: makes and changes custom GStreamer elements (docs/v3/step4-element-workshop.md §5).
 //   gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list
 //                                | build <id> | install <id> | import <folder or .so>
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).

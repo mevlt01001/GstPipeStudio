@@ -1,4 +1,4 @@
-// tools_test.cpp – a client's requests answered, with an engine that answers what it is told to.
+// tools_test.cc – a client's requests answered, with an engine that answers what it is told to.
 #include "ai/tools/tools.h"
 
 #include <stdlib.h>

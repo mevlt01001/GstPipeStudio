@@ -1,4 +1,4 @@
-// package.cpp – the tools that make the document into a library for other programs. See table.h.
+// package.cc – the tools that make the document into a library for other programs. See table.h.
 #include "ai/tools/table.h"
 #include "ship/package/package.h"
 #include "wire/wire.h"

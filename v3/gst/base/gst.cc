@@ -1,4 +1,4 @@
-// gst.cpp – see gst.h and init.h.
+// gst.cc – see gst.h and init.h.
 #include "gst/base/gst.h"
 
 #include "gst/base/init.h"

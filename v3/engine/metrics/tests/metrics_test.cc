@@ -1,4 +1,4 @@
-// metrics_test.cpp – every number of a sample, known and unknown.
+// metrics_test.cc – every number of a sample, known and unknown.
 #include "engine/metrics/metrics.h"
 #include "testing/check.h"
 

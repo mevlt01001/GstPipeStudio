@@ -51,6 +51,12 @@ class CheckUsesTest(unittest.TestCase):
         self.assertIn("a.z: lives in a/x, expected a/z",
                       problems({"a/x/CMakeLists.txt": "gps_module(a.z SOURCES x.cc)\n"}))
 
+    def test_file_names(self):
+        self.assertEqual(problems({"a/x/x.cpp": "", "a/x/Big.h": "", "a/x/two-words.cc": "", "a/x/x_y.cc": ""}),
+                         ["a/x/Big.h: C++ files are named <lower_case>.cc or .h",
+                          "a/x/two-words.cc: C++ files are named <lower_case>.cc or .h",
+                          "a/x/x.cpp: C++ files are named <lower_case>.cc or .h"])
+
     def test_unknown_dependency(self):
         self.assertIn("b.y: DEPS names unknown module a.q",
                       problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x a.q)\n"}))

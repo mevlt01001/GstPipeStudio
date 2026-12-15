@@ -1,4 +1,4 @@
-// badge_test.cpp – the badge rule as a table.
+// badge_test.cc – the badge rule as a table.
 #include "nvidia/badge/badge.h"
 #include "testing/check.h"
 

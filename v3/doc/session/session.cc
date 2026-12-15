@@ -1,4 +1,4 @@
-// session.cpp – see session.h.
+// session.cc – see session.h.
 #include "doc/session/session.h"
 
 #include <map>

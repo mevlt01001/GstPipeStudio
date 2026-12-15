@@ -1,4 +1,4 @@
-// conffile_test.cpp – the .conf syntax (v2 plan_test confRoundTrip and confErrors).
+// conffile_test.cc – the .conf syntax (v2 plan_test confRoundTrip and confErrors).
 #include <dirent.h>
 
 #include <fstream>

@@ -1,4 +1,4 @@
-// verdict.cpp – see verdict.h. v2 gstreamer/session.cpp run().
+// verdict.cc – see verdict.h. v2 gstreamer/session.cpp run().
 #include "engine/verdict/verdict.h"
 
 #include "engine/policy/policy.h"

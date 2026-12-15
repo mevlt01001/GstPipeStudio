@@ -1,4 +1,4 @@
-// playing.cpp – the tools that play something to measure it: the document, or a media file. See table.h.
+// playing.cc – the tools that play something to measure it: the document, or a media file. See table.h.
 #include <algorithm>
 #include <chrono>
 #include <filesystem>

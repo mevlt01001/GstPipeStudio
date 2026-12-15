@@ -1,4 +1,4 @@
-// sink.cpp – an element that consumes buffers; see archetype.h.
+// sink.cc – an element that consumes buffers; see archetype.h.
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
 

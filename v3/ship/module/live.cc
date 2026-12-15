@@ -1,4 +1,4 @@
-// live.cpp – see live.h.
+// live.cc – see live.h.
 #include "ship/module/live.h"
 
 #include <chrono>

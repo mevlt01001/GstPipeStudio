@@ -1,4 +1,4 @@
-// validate_test.cpp – the engine's validation contract: v2 gstreamer/tests/update_test.cpp's scenarios, on the engine
+// validate_test.cc – the engine's validation contract: v2 gstreamer/tests/update_test.cpp's scenarios, on the engine
 // in this process. engine.supervisor (step 2d) must pass the same cases.
 #include <cstdio>
 #include <cstdlib>

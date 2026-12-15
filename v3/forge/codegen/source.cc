@@ -1,4 +1,4 @@
-// source.cpp – an element that makes buffers; see archetype.h.
+// source.cc – an element that makes buffers; see archetype.h.
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
 

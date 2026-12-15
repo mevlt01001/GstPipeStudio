@@ -1,4 +1,4 @@
-// files.cpp – see files.h.
+// files.cc – see files.h.
 #include "os/files/files.h"
 
 #include <dirent.h>

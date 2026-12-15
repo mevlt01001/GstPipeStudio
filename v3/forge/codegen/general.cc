@@ -1,4 +1,4 @@
-// general.cpp – an element of any ports: queues, mailboxes, pads made on request or later; see archetype.h.
+// general.cc – an element of any ports: queues, mailboxes, pads made on request or later; see archetype.h.
 #include "forge/codegen/archetype.h"
 
 #include <algorithm>

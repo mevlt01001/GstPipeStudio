@@ -1,4 +1,4 @@
-// cli.cpp – see cli.h.
+// cli.cc – see cli.h.
 #include "os/cli/cli.h"
 
 #include <fcntl.h>

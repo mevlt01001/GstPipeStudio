@@ -1,4 +1,4 @@
-// package.cpp – see package.h. v2 studio/export/pipelinecompiler.cpp.
+// package.cc – see package.h. v2 studio/export/pipelinecompiler.cpp.
 #include "ship/package/package.h"
 
 #include <algorithm>

@@ -1,4 +1,4 @@
-// value_test.cpp – v2's 16 refused and 8 accepted values (gstreamer/tests/property_test.cpp), on bare elements.
+// value_test.cc – v2's 16 refused and 8 accepted values (gstreamer/tests/property_test.cpp), on bare elements.
 #include "gst/value/caps.h"
 #include "gst/value/value.h"
 #include "testing/check.h"

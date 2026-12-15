@@ -1,4 +1,4 @@
-// abi.cpp – the C module's face of a packaged pipeline (sdk/runtime's abi.h). v2 studio/export/source/abi.
+// abi.cc – the C module's face of a packaged pipeline (sdk/runtime's abi.h). v2 studio/export/source/abi.
 // Two locks. `control` puts start, pause, stop and destroy in a row; `state` guards the members and is never held while
 // GStreamer is called in a way that can wait for a callback: a callback may call set_param while another thread stops.
 #include <algorithm>

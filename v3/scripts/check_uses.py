@@ -9,7 +9,7 @@ cannot say:
 
 1. Every module is declared by gps_module(<name> ... DEPS ... LIBS ...) in <folder>/CMakeLists.txt; its folder is the
    dotted name with '/' (model.padkey -> model/padkey); lint.sh finds a file's module by this rule. Inner folders
-   hold no code.
+   hold no code. Its C++ files are named as Google's: lower case, '_' between words, .cc or .h.
 2. DEPS name declared modules, with no cycle; level = 1 + the highest level used (0 when it uses nothing).
 3. GStreamer is a library of gst.* modules only (LIBS PkgConfig::GST), and of their headers only GST_FACES include it.
 
@@ -25,6 +25,8 @@ GST_FACES = {"gst/base/gst.h", "gst/value/value.h"}
 DECL = re.compile(r"gps_(?:module|program|plugin)\(\s*([\w.-]+)(.*?)\)", re.S)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
 KEYWORDS = ("SOURCES", "DEPS", "LIBS")
+CXX = (".h", ".cc", ".cpp", ".cxx", ".c", ".hpp", ".hh", ".hxx")
+FILE_NAME = re.compile(r"[a-z0-9_]+\.(cc|h)")
 
 
 def modules(root):
@@ -49,7 +51,7 @@ def files_of(root, module):
     base = os.path.join(root, module["folder"])
     for folder, _, files in os.walk(base):
         for f in sorted(files):
-            if f.endswith((".h", ".cc", ".cpp")):
+            if f.endswith(CXX):
                 path = os.path.join(folder, f)
                 yield os.path.relpath(path, root), open(path).read()
 
@@ -76,6 +78,8 @@ def check(root):
     for name, m in mods.items():
         included = set()
         for rel, text in files_of(root, m):
+            if not FILE_NAME.fullmatch(os.path.basename(rel)):
+                problems.append(f"{rel}: C++ files are named <lower_case>.cc or .h")
             for inc in INCLUDE.findall(text):
                 if inc.startswith("gst/") and rel.endswith(".h") and "/tests/" not in rel and rel not in GST_FACES \
                         and not os.path.exists(os.path.join(root, inc)):

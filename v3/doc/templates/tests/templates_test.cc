@@ -1,4 +1,4 @@
-// templates_test.cpp – opening references: placement, parameters, member ends, nesting, cycles, the search order.
+// templates_test.cc – opening references: placement, parameters, member ends, nesting, cycles, the search order.
 #include <sys/stat.h>
 #include <unistd.h>
 

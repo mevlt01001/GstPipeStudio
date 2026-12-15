@@ -1,4 +1,4 @@
-// clients_test.cpp – registering with AI clients, in a home folder of the test's own.
+// clients_test.cc – registering with AI clients, in a home folder of the test's own.
 #include "ai/clients/clients.h"
 
 #include <sys/stat.h>

@@ -1,4 +1,4 @@
-// places_test.cpp – which variable moves what.
+// places_test.cc – which variable moves what.
 #include "os/places/places.h"
 
 #include <stdlib.h>

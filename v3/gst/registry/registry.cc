@@ -1,4 +1,4 @@
-// registry.cpp – see registry.h. Carried over from v2 gstreamer/inspect/inspector.cpp.
+// registry.cc – see registry.h. Carried over from v2 gstreamer/inspect/inspector.cpp.
 #include "gst/registry/registry.h"
 
 #include <algorithm>

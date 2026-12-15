@@ -1,4 +1,4 @@
-// frames.cpp – see frames.h. v2 studio/export's generated module (moduleabi.cpp).
+// frames.cc – see frames.h. v2 studio/export's generated module (moduleabi.cpp).
 #include "gst/pipeline/frames.h"
 
 #include <mutex>

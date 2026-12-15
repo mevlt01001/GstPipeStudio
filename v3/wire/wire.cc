@@ -1,4 +1,4 @@
-// wire.cpp – see wire.h. fields() lists the JSON of one type once; Writer and Reader walk that same list (v2 design).
+// wire.cc – see wire.h. fields() lists the JSON of one type once; Writer and Reader walk that same list (v2 design).
 #include "wire/wire.h"
 
 #include <type_traits>

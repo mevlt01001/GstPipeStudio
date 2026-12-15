@@ -1,4 +1,4 @@
-// main.cpp – gps-ship: makes a .conf into a shared library for other programs (docs/v3/step5-packager.md §5).
+// main.cc – gps-ship: makes a .conf into a shared library for other programs (docs/v3/step5-packager.md §5).
 //   gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description <text>] [--plugins <folder>]
 // --plugins: the custom elements' folder (gps-element's); those the pipeline uses go into the package.
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0 done, 1 not done, 2 usage.

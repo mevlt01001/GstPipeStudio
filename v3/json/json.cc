@@ -1,4 +1,4 @@
-// json.cpp – see json.h. Carried over from v2 pipeline/wire/json.
+// json.cc – see json.h. Carried over from v2 pipeline/wire/json.
 #include "json/json.h"
 
 #include <cmath>

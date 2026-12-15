@@ -1,4 +1,4 @@
-// scan_test.cpp – a plugin folder shown to this process.
+// scan_test.cc – a plugin folder shown to this process.
 #include <cstdlib>
 #include <filesystem>
 #include <string>

@@ -1,4 +1,4 @@
-// main.cpp – gps-inspect: the registry's answers with v2's contract (tests/cli/cli_inspect_test.py is its acceptance test).
+// main.cc – gps-inspect: the registry's answers with v2's contract (tests/cli/cli_inspect_test.py is its acceptance test).
 //   gps-inspect version | list | element <factory> | plugin-file <module> | compatible [--caps <caps>] | caps <caps>
 // One JSON line on stdout. Exit 0 for every answer, errors included; 1 when `version` finds GStreamer unable to
 // start; 2 for usage. plugin-file loads the module into this process (the GUI's isolation is engine.supervisor's).

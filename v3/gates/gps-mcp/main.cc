@@ -1,4 +1,4 @@
-// main.cpp – gps-mcp: the studio for an AI client, over the Model Context Protocol (docs/v3/step6-studio-mcp.md §4.5).
+// main.cc – gps-mcp: the studio for an AI client, over the Model Context Protocol (docs/v3/step6-studio-mcp.md §4.5).
 //   gps-mcp [--headless] [--audit-dir <folder>]
 //   gps-mcp --client-status | --install-client <id|all> | --uninstall-client <id|all>  [--home <folder>] [--command <path>]
 // One JSON-RPC message a line on stdin and stdout; logs on stderr. It ends when stdin does, after everything asked was

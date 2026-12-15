@@ -1,4 +1,4 @@
-// videofilter.cpp – an element that changes video frames in place; see archetype.h.
+// videofilter.cc – an element that changes video frames in place; see archetype.h.
 #include "forge/codegen/archetype.h"
 
 namespace gps::forge::codegen {

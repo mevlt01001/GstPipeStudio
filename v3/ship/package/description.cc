@@ -1,4 +1,4 @@
-// description.cpp – see description.h.
+// description.cc – see description.h.
 #include "ship/package/description.h"
 
 #include <algorithm>

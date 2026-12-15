@@ -1,4 +1,4 @@
-// session_test.cpp – a document's life: edit, validate, save, open.
+// session_test.cc – a document's life: edit, validate, save, open.
 #include "doc/session/session.h"
 
 #include <stdlib.h>

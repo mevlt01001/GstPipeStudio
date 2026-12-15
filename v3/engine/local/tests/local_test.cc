@@ -1,4 +1,4 @@
-// local_test.cpp – the engine contract (engine/api/tests/contract.h) on the engine in this process.
+// local_test.cc – the engine contract (engine/api/tests/contract.h) on the engine in this process.
 #include <unistd.h>
 
 #include <filesystem>

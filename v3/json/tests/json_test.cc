@@ -1,4 +1,4 @@
-// json_test.cpp – JSON text: nesting, escaping, numbers; reading back.
+// json_test.cc – JSON text: nesting, escaping, numbers; reading back.
 #include "json/json.h"
 #include "testing/check.h"
 

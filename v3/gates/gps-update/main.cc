@@ -1,4 +1,4 @@
-// main.cpp – gps-update: validates a .conf with v2's contract (tests/cli/cli_update_test.py is its acceptance test).
+// main.cc – gps-update: validates a .conf with v2's contract (tests/cli/cli_update_test.py is its acceptance test).
 //   gps-update <plan.conf> [--timeout-ms N] [--gst-*]
 // One JSON line on stdout, always a result (exit 0), even for a file that cannot be read; logs on stderr.
 // Exit 2: usage, or GStreamer cannot start. SIGINT and SIGTERM cancel the validation (status error).

@@ -1,4 +1,4 @@
-// graph_test.cpp – the names new elements get; which template copies are references.
+// graph_test.cc – the names new elements get; which template copies are references.
 #include "model/graph/graph.h"
 #include "testing/check.h"
 

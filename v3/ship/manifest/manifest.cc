@@ -1,4 +1,4 @@
-// manifest.cpp – see manifest.h.
+// manifest.cc – see manifest.h.
 #include "ship/manifest/manifest.h"
 
 #include "json/json.h"
