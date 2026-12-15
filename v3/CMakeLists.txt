@@ -10,6 +10,17 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)                      # step 2e links the
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)   # one folder: v2's CLI tests start sibling tools
 
 set(GPS_V3_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+set(GPS_MODULE_MAP ${CMAKE_BINARY_DIR}/modules.map)          # DEPS and LIBS for clang's layering check (cmake/module.cmake)
+option(GPS_LINT "Run clang-tidy and the layering check on every v3 target while it builds" OFF)
+if(GPS_LINT)
+    find_program(GPS_CLANG_TIDY_EXE clang-tidy REQUIRED)
+    set(GPS_CLANG_TIDY ${GPS_CLANG_TIDY_EXE} --quiet)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")                 # clang takes the C++ headers of the GCC that builds
+        execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-libgcc-file-name OUTPUT_VARIABLE libgcc OUTPUT_STRIP_TRAILING_WHITESPACE)
+        get_filename_component(gcc_dir ${libgcc} DIRECTORY)
+        list(APPEND GPS_CLANG_TIDY --extra-arg=--gcc-install-dir=${gcc_dir})
+    endif()
+endif()
 get_filename_component(GPS_REPO_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/.. ABSOLUTE)
 include(cmake/module.cmake)
 enable_testing()
@@ -19,6 +30,8 @@ pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.20 gstreamer-bas
 
 add_library(gps_testing INTERFACE)
 target_include_directories(gps_testing INTERFACE ${GPS_V3_ROOT})
+gps_map_uses(testing_libs PkgConfig::GST)                     # testing/ also holds the tests' GStreamer plugins
+gps_map_block(testing "${GPS_V3_ROOT}/testing/check.h" "${testing_libs}")
 add_subdirectory(testing)
 set(GPS_ELEM_BUILD_TESTS OFF)  # the SDK's own tests run on their own (cmake -S sdk/element)
 set(GPS_RUNTIME_BUILD_TESTS OFF)  # the same of sdk/runtime's
@@ -33,5 +46,8 @@ foreach(m json cppliteral os/cli os/files os/process os/places os/toolchain nvid
     endif()
 endforeach()
 
+gps_write_module_map()
+
 add_test(NAME architecture.uses COMMAND python3 ${GPS_V3_ROOT}/scripts/check_uses.py ${GPS_V3_ROOT})
-set_tests_properties(architecture.uses PROPERTIES LABELS architecture)
+add_test(NAME architecture.uses_test COMMAND python3 ${GPS_V3_ROOT}/scripts/tests/check_uses_test.py)
+set_tests_properties(architecture.uses architecture.uses_test PROPERTIES LABELS architecture)

@@ -1,11 +1,91 @@
 # module.cmake – declares one v3 module: one folder, one target, its uses (DEPS) and its tests.
 #
 #   gps_module(<name> [SOURCES ...] [DEPS <module> ...] [LIBS <external> ...])
-#   gps_test(<module> <test-name> <source> [ENV ...])
+#   gps_test(<module> <test-name> <source> [LIBS <external> ...] [ENV ...])
 #
 # <name> is the module's dotted name (model.padkey); its target is gps_<name with _> (gps_model_padkey).
-# Every module includes headers as "<folder>/<file>.h" from the v3 root; scripts/check_uses.py makes sure
-# a module includes only its own headers and those of the modules in its DEPS.
+# Every module includes headers as "<folder>/<file>.h" from the v3 root. DEPS and LIBS are the one place that says
+# whose headers a module may include: gps_write_module_map() writes them as a clang module map, and clang's layering
+# check (-fmodules-decluse, run by clang-tidy) refuses any other include (docs/v3/style-google.md §1.3).
+#   modules.map   module "<name>" { header <its .h> use <DEPS> use "lib.<LIBS target>" }
+#                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test LIBS, "testing", "<DEPS>.tests" }
+#                 module "lib.<target>" { one umbrella per include folder of the target, the compiler's own excluded }
+# GPS_LINT=ON runs clang-tidy with the layering check on every v3 target while it builds; v3/scripts/lint.sh runs
+# the same without a build.
+
+# gps_map_uses(<out> <libs>): the map modules of the libraries a block uses; each one is written once at the end.
+function(gps_map_uses out)
+    set(uses "")
+    foreach(l IN LISTS ARGN)
+        if(TARGET ${l})
+            string(REPLACE "::" "." m "lib.${l}")
+            list(APPEND uses ${m})
+            set_property(GLOBAL APPEND PROPERTY GPS_MAP_LIBS ${m})
+            get_target_property(dirs ${l} INTERFACE_INCLUDE_DIRECTORIES)   # read here: an imported target is local
+            set_property(GLOBAL PROPERTY GPS_MAP_DIRS_${m} ${dirs})
+        endif()
+    endforeach()
+    set(${out} ${uses} PARENT_SCOPE)
+endfunction()
+
+# gps_map_block(<name> <headers> <uses>): one module of the map.
+function(gps_map_block name headers uses)
+    set(text "module \"${name}\" {\n")
+    foreach(h IN LISTS headers)
+        string(APPEND text "  header \"${h}\"\n")
+    endforeach()
+    foreach(u IN LISTS uses)
+        if(u)
+            string(APPEND text "  use \"${u}\"\n")
+        endif()
+    endforeach()
+    string(APPEND text "}\n")
+    set_property(GLOBAL APPEND_STRING PROPERTY GPS_MAP "${text}")
+endfunction()
+
+# gps_lint(<target> <map name>): with GPS_LINT, clang-tidy checks the target's files as part of <map name>.
+function(gps_lint target name)
+    if(GPS_LINT)
+        set_property(TARGET ${target} PROPERTY CXX_CLANG_TIDY ${GPS_CLANG_TIDY} --extra-arg=-fmodules-decluse
+                     --extra-arg=-fmodule-name=${name} --extra-arg=-fmodule-map-file=${GPS_MODULE_MAP})
+    endif()
+endfunction()
+
+# gps_write_module_map(): writes GPS_MODULE_MAP once every module is declared (the end of v3/CMakeLists.txt).
+function(gps_write_module_map)
+    get_property(modules GLOBAL PROPERTY GPS_MAP_MODULES)
+    foreach(m IN LISTS modules)                   # the tests of every module, so "<dep>.tests" always exists
+        get_property(dir GLOBAL PROPERTY GPS_MAP_DIR_${m})
+        get_property(uses GLOBAL PROPERTY GPS_MAP_USES_${m})
+        get_property(deps GLOBAL PROPERTY GPS_MAP_DEPS_${m})
+        get_property(test_uses GLOBAL PROPERTY GPS_MAP_TEST_USES_${m})
+        file(GLOB headers ${dir}/tests/*.h)
+        set(all ${m} ${uses} ${test_uses} testing)
+        foreach(d IN LISTS deps)
+            list(APPEND all ${d}.tests)
+        endforeach()
+        list(REMOVE_DUPLICATES all)
+        gps_map_block(${m}.tests "${headers}" "${all}")
+    endforeach()
+    get_property(text GLOBAL PROPERTY GPS_MAP)
+    get_property(libs GLOBAL PROPERTY GPS_MAP_LIBS)
+    list(REMOVE_DUPLICATES libs)
+    set(owned ${CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES})   # the C and C++ standard headers belong to no library
+    foreach(m IN LISTS libs)
+        string(APPEND text "module \"${m}\" {\n")
+        get_property(dirs GLOBAL PROPERTY GPS_MAP_DIRS_${m})
+        set(i 0)
+        foreach(d IN LISTS dirs)
+            if(d AND NOT d IN_LIST owned AND IS_DIRECTORY ${d})
+                list(APPEND owned ${d})
+                string(APPEND text "  module dir${i} { umbrella \"${d}\" }\n")
+                math(EXPR i "${i} + 1")
+            endif()
+        endforeach()
+        string(APPEND text "}\n")
+    endforeach()
+    file(WRITE ${GPS_MODULE_MAP} "${text}")
+endfunction()
 
 function(gps_target out name)
     string(REPLACE "." "_" t "${name}")
@@ -28,6 +108,16 @@ function(gps_module name)
         add_library(${target} INTERFACE)
         target_include_directories(${target} INTERFACE ${GPS_V3_ROOT})
         target_link_libraries(${target} INTERFACE ${deps} ${M_LIBS})
+    endif()
+    gps_map_uses(libs ${M_LIBS})
+    file(GLOB headers ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
+    gps_map_block(${name} "${headers}" "${M_DEPS};${libs}")
+    set_property(GLOBAL APPEND PROPERTY GPS_MAP_MODULES ${name})
+    set_property(GLOBAL PROPERTY GPS_MAP_DIR_${name} ${CMAKE_CURRENT_SOURCE_DIR})
+    set_property(GLOBAL PROPERTY GPS_MAP_DEPS_${name} ${M_DEPS})
+    set_property(GLOBAL PROPERTY GPS_MAP_USES_${name} ${M_DEPS} ${libs})
+    if(M_SOURCES)
+        gps_lint(${target} ${name})
     endif()
 endfunction()
 
@@ -58,10 +148,13 @@ function(gps_objects out module)
 endfunction()
 
 function(gps_test module name source)
-    cmake_parse_arguments(T "" "" "ENV" ${ARGN})
+    cmake_parse_arguments(T "" "" "ENV;LIBS" ${ARGN})
     gps_target(target ${module})
     add_executable(${name} ${source})
-    target_link_libraries(${name} PRIVATE ${target} gps_testing)
+    target_link_libraries(${name} PRIVATE ${target} gps_testing ${T_LIBS})
+    gps_map_uses(libs ${T_LIBS})
+    set_property(GLOBAL APPEND PROPERTY GPS_MAP_TEST_USES_${module} ${libs})
+    gps_lint(${name} ${module}.tests)
     add_test(NAME ${module}.${name} COMMAND ${name})
     set_tests_properties(${module}.${name} PROPERTIES LABELS ${module} TIMEOUT 60)
     if(T_ENV)
@@ -79,6 +172,8 @@ function(gps_program name exe)
     endforeach()
     add_executable(${exe} ${P_SOURCES})
     target_link_libraries(${exe} PRIVATE ${deps})
+    gps_map_block(${name} "" "${P_DEPS}")
+    gps_lint(${exe} ${name})
 endfunction()
 
 # gps_plugin(<dotted name> <library> SOURCES ... DEPS ...): a gate that is a GStreamer plugin, lib<library>.so in
@@ -92,5 +187,7 @@ function(gps_plugin name lib)
     endforeach()
     add_library(${lib} MODULE ${P_SOURCES})
     target_link_libraries(${lib} PRIVATE ${deps})
+    gps_map_block(${name} "" "${P_DEPS}")
+    gps_lint(${lib} ${name})
     set_target_properties(${lib} PROPERTIES PREFIX "lib" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins)
 endfunction()

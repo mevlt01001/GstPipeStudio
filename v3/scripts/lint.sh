@@ -75,18 +75,33 @@ echo "== clang-tidy ($("$TIDY" --version | grep -o 'version [0-9.]*'), ${#SOURCE
 if [ ! -f "$BUILD/compile_commands.json" ]; then
     echo "lint.sh: $BUILD/compile_commands.json is missing; configure first: cmake -S v3 -B $BUILD" >&2; exit 2
 fi
+MAP="$BUILD/modules.map"
+[ -f "$MAP" ] || { echo "lint.sh: $MAP is missing; configure again: cmake -S v3 -B $BUILD" >&2; exit 2; }
+# The layering check: a file is part of the module of its folder (check_uses.py rule 1), a test of <module>.tests.
+tidy_one() {  # tidy_one <file> [clang-tidy option ...]
+    local file="$1" dir name; shift
+    dir="$(dirname "${file#v3/}")"
+    case "/$dir/" in
+        */tests/*) dir="${dir%%/tests*}"; name="${dir//\//.}.tests" ;;
+        *) name="${dir//\//.}" ;;
+    esac
+    "$TIDY" -p "$BUILD" --quiet "${EXTRA[@]}" --extra-arg=-fmodules-decluse --extra-arg="-fmodule-name=$name" \
+        --extra-arg="-fmodule-map-file=$PWD/$MAP" "$@" "$file" 2>/dev/null
+}
 LOG="$BUILD/lint-tidy.log"; FOUND="$BUILD/lint-findings.txt"
 if [ $FIX = 1 ]; then
-    # One process at a time: two processes fixing the same header would write it twice.
-    "$TIDY" -p "$BUILD" --quiet --fix "${EXTRA[@]}" "${SOURCES[@]}" >"$LOG" 2>&1
+    # One file at a time: two processes fixing the same header would write it twice.
+    for f in "${SOURCES[@]}"; do tidy_one "$f" --fix; done >"$LOG"
 else
-    printf '%s\0' "${SOURCES[@]}" | xargs -0 -P "$JOBS" -n 4 "$TIDY" -p "$BUILD" --quiet "${EXTRA[@]}" >"$LOG" 2>/dev/null
+    export -f tidy_one; export TIDY BUILD MAP; export EXTRA_LIST="${EXTRA[*]}"
+    printf '%s\0' "${SOURCES[@]}" | xargs -0 -P "$JOBS" -I{} bash -c 'EXTRA=($EXTRA_LIST); tidy_one "$1"' _ {} >"$LOG"
 fi
 # A header seen from several sources reports its warnings once.
 grep -E ': (warning|error): ' "$LOG" | sort -u >"$FOUND"
-# Without --all, only the findings in the files asked for count, not those in the headers they include.
+# Without --all, only the warnings in the files asked for count, not those in the headers they include; errors all do.
 if [ $ALL = 0 ]; then
-    printf "$PWD/%s:\n" "${FILES[@]}" | grep -F -f - "$FOUND" >"$FOUND.mine"; mv "$FOUND.mine" "$FOUND"
+    { grep ': error: ' "$FOUND"; printf "$PWD/%s:\n" "${FILES[@]}" | grep -F -f - "$FOUND" | grep -v ': error: '; } >"$FOUND.mine"
+    mv "$FOUND.mine" "$FOUND"
 fi
 grep -v ': error: ' "$FOUND" | grep -o '\[[a-z0-9.,-]*\]$' | sort | uniq -c | sort -rn
 errors=$(grep -c ': error: ' "$FOUND") || true

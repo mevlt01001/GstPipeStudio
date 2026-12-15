@@ -6,11 +6,13 @@ its own document (`docs/v3/step1-engine-core.md`, `docs/v3/step2-isolation-valid
 ```sh
 cmake -S v3 -B build-v3 && cmake --build build-v3 -j4 && (cd build-v3 && ctest -j4 --output-on-failure)
 python3 v3/scripts/check_uses.py v3 --levels   # the uses structure, also run by ctest
+v3/scripts/lint.sh [--all] [--fix]              # Google style: clang-format, clang-tidy, the layering check
 ```
 
 Rules: code lives only in leaf modules (`model/padkey`, `gst/pipeline`, ...); inner folders group them. A module
-includes only its own headers and those of its `DEPS`; GStreamer headers stay inside `gst.*`. Gates (`gates/*`) wire
-modules and hold no rule.
+includes only its own headers, those of its `DEPS` and those of the libraries in its `LIBS`; clang checks it through
+`<build>/modules.map`, which CMake writes from them (`cmake/module.cmake`; `-DGPS_LINT=ON` checks while building).
+GStreamer stays inside `gst.*`. Gates (`gates/*`) wire modules and hold no rule. Style: `docs/v3/style-google.md`.
 
 Step 1 (done): `gps-run plan.conf name=value` with v2's contract — v2's `tests/cli/cli_run_test.py` is its acceptance test.
 Step 2a (done): `gps-update plan.conf` validates with temporary ends — v2's `tests/cli/cli_update_test.py` passes unchanged.

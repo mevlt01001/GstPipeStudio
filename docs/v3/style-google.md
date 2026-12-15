@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0 bitti (2026-12-15, §2.5). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0 ve S1 bitti (2026-12-15, §2.5, §2.6). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -14,8 +14,8 @@
 | **clang-uml** | Modül, include ve sınıf diyagramları koddan üretilir; belgeler kodla birlikte değişir | 3 diyagram 23 sn; kullanılmayan DEPS'i bulmaya yaramıyor (§2.5) |
 | cpplint | — | gerekmiyor: yalnız onun bildiği kurallar az, `check_uses.py`'ye geçer |
 
-`check_uses.py` kalır ama küçülür: DEPS'i okuyup seviye ve döngü hesaplar, dosya adı / koruyucu / lisans kurallarını denetler. Include
-taramasını derleyici, gizli kullanımı clang-tidy, sistem başlığı yasaklarını clang-tidy yapar.
+`check_uses.py` kalır ama küçülür (S1): DEPS'i okuyup seviye ve döngü hesaplar, klasör = ad ve GStreamer yüzü kurallarını denetler.
+Hangi başlığın içerilebileceğini derleyici (DEPS ve LIBS'ten üretilen harita), gizli kullanımı ve yasak standart başlıkları clang-tidy denetler.
 
 ## 1. Araştırma: araçlar ve kim nasıl kullanıyor
 
@@ -171,6 +171,32 @@ cpptools (1.36.0) ayarları `package.json`'dan okundu, kullanıcının editörü
 `C_Cpp.clang_format_style` zaten `file`. Bugünkü `.vscode/settings.json`'daki `cmake.sourceDirectory` artık var olmayan
 `gstpipestudio/`'yu gösteriyor.
 
+### 2.6 S1 ölçümleri (2026-12-15)
+
+Harita 894 satır (54 modül, 54 test modülü, `testing`, 2 kütüphane). `lint.sh --all` katman denetimiyle 28 sn, 0 hata; `GPS_LINT=ON`
+temiz derleme (Docker, Ninja, `-j4`) 64 sn, 0 hata. Bilerek bozulan dosyalar (`lint.sh <dosya>`):
+
+| Deneme | Sonuç |
+|---|---|
+| (a) `doc.conffile` DEPS'te olmayan `doc/session/session.h` | hata |
+| (c) `gst.parse` testi `engine/api/tests/fake.h` (engine.api DEPS'te değil) | hata |
+| (d) `doc.planning` `<glib.h>` | hata |
+| (e) LIBS'siz test `<glib.h>` | hata (`file not found`: yolu da yok) |
+| (f) göreli yol `../../engine/api/api.h` | hata |
+| (g) `gst.registry` `<gst/gst.h>` (LIBS'inde GStreamer yok) | hata |
+| `gst.pipeline` `<gst/gst.h>` (LIBS'inde var); `engine.local` testi `engine/api/tests/fake.h`; LIBS'li test `<glib.h>` | geçti, doğru |
+| `GPS_LINT=ON` derlemede (a) | derleme durdu: `FAILED: .../conffile.cpp.o` |
+
+`check_uses.py`'nin eski delikleri (c, d, e, f, dolaylı kullanım) böylece kapandı; (i) GStreamer'ın yüz olmayan başlıkta görünmesi
+`check_uses.py`'de kaldı. `check_uses.py`'nin 8 testi `architecture.uses_test` olarak ctest'te.
+
+`check_uses.py --unused` 17 DEPS'i hiçbir dosyanın içermediğini söylüyor; `misc-include-cleaner` hepsinde kullanımın başka bir başlık
+üzerinden olduğunu gösteriyor (ör. `gates.gps-run` `model::Plan`'ı `model/plan/plan.h`'yi içermeden kullanıyor). Yani DEPS doğru,
+eksik olan doğrudan include: S6'daki `misc-include-cleaner --fix`'ten sonra `--unused` kural olur.
+
+S6 için not: include-cleaner, `gst.registry`'nin GStreamer sembollerini yüz başlık (`gst/base/gst.h`) üzerinden değil doğrudan
+`<gst/gst.h>`'den almasını istiyor. Yüz başlıklar `// IWYU pragma: export` ile işaretlenirse include-cleaner yüzü kabul eder.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -178,14 +204,16 @@ cpptools (1.36.0) ayarları `package.json`'dan okundu, kullanıcının editörü
 | Biçim | clang-format | `v3/.clang-format` |
 | Adlar, IWYU, Google kod kuralları | clang-tidy | `v3/.clang-tidy` |
 | Modül yalnız DEPS'indekileri içerir (testler `testing`'i ve kendi modülünü de) | derleyici (modül haritası) | CMake `DEPS` → harita |
-| Qt / GLib / GStreamer başlığı yalnız izinli modülde | clang-tidy `portability-restrict-system-includes` | CMake `LIBS` → klasör `.clang-tidy` |
-| DEPS'te döngü yok; seviyeler | `check_uses.py` | CMake `DEPS` |
-| Dosya adı (`.cc`, küçük harf), koruyucu, lisans satırı, `<filesystem>`/`<ratio>`/`<cfenv>` | `check_uses.py` | dosyalar |
-| DEPS'te yazılı ama kullanılmayan bağımlılık | `check_uses.py` + clang-uml JSON | S8'de denenir |
+| Qt / GLib / GStreamer başlığı yalnız LIBS'inde o kütüphane olan modülde | derleyici (modül haritası: kütüphane de bir modül) | CMake `LIBS` → harita |
+| GStreamer yalnız `gst.*` modüllerinin LIBS'inde; başlıklardan yalnız yüzler (`GST_FACES`) gösterir | `check_uses.py` | CMake `LIBS`, başlıklar |
+| DEPS'te döngü yok; seviyeler; klasör = ad | `check_uses.py` | CMake `DEPS` |
+| `<filesystem>`/`<ratio>`/`<cfenv>` | clang-tidy `portability-restrict-system-includes` | `v3/.clang-tidy` |
+| Dosya adı (`.cc`, küçük harf), koruyucu, lisans satırı | `check_uses.py` | dosyalar (S2, S4) |
+| DEPS'te yazılı ama kullanılmayan bağımlılık | `check_uses.py --unused` (S6'dan sonra kural) | include satırları |
 | Yargı isteyenler (fonksiyon uzunluğu, `auto`, yorumlar, çıktı parametreleri) | inceleme (Carbon listesi) | — |
 
-**Tek sahip: CMake.** Harita ve klasör `.clang-tidy`'leri elle yazılmaz; `gps_module()` yapılandırma sırasında build klasörüne yazar
-(DEPS ve LIBS zaten orada). Kaynak ağacında üretilmiş dosya olmaz.
+**Tek sahip: CMake.** Harita elle yazılmaz; `gps_module()`, `gps_test()`, `gps_program()`, `gps_plugin()` yapılandırma sırasında
+`<build>/modules.map`'e yazar (DEPS ve LIBS zaten orada). Kaynak ağacında üretilmiş dosya olmaz, modül başına `.clang-tidy` da gerekmez.
 
 ## 4. Yapılandırmalar (taslak)
 
@@ -253,14 +281,20 @@ IncludeCategories:            # ilgili başlık, C sistem, C++ standart, diğer 
   - { Regex: '^"',             Priority: 4 }
 ```
 
-### 4.3 CMake
+### 4.3 CMake (S1'de yazıldı, `v3/cmake/module.cmake`)
 
-- `CMAKE_EXPORT_COMPILE_COMMANDS ON` her zaman.
-- `gps_module()` haritaya kendi bloğunu ekler (`header` = klasörün `.h`'leri, `use` = DEPS; testler için ikinci blok) ve `LIBS`'inde Qt
-  ya da GStreamer varsa izin veren `.clang-tidy`'yi build klasörüne yazar. Kaynak klasörüne hiçbir şey yazılmaz: klasör `.clang-tidy`'si yerine
-  `--config` ile birleştirilmiş yapılandırma verilir (S1'de kesinleşir).
-- `option(GPS_LINT OFF)`: açıkken her modül hedefine `CXX_CLANG_TIDY` = `clang-tidy;--warnings-as-errors=*;--extra-arg=-fmodules-decluse;
-  --extra-arg=-fmodule-name=<modül>;--extra-arg=-fmodule-map-file=<harita>`. Derleyici GCC kalır; clang-tidy her dosyayı ayrıca çözümler.
+- `CMAKE_EXPORT_COMPILE_COMMANDS ON` (S0).
+- `<build>/modules.map`:
+  - `module "<ad>" { header <klasörün .h'leri>  use <DEPS>  use "lib.<LIBS hedefi>" }`
+  - `module "<ad>.tests" { header <tests/*.h>  use <ad>, onun kullandıkları, gps_test LIBS'i, "testing", "<DEPS>.tests" }`;
+    testler kullandıkları modüllerin test yardımcılarını (ör. `engine/api/tests/fake.h`) kullanabilir.
+  - `module "lib.PkgConfig.GST" { module dir0 { umbrella "/usr/include/gstreamer-1.0" } ... }`: kütüphanenin include klasörleri,
+    derleyicinin kendi klasörleri (`/usr/include/x86_64-linux-gnu` gibi; C/C++ standart başlıkları) hariç.
+  - `module "testing"`: `check.h`; testlerin GStreamer eklentileri de bu klasörde olduğu için GStreamer'ı kullanır.
+- `gps_test(... LIBS ...)`: testin kendi kütüphanesi (eskiden ayrı `target_link_libraries` satırıydı).
+- `option(GPS_LINT OFF)`: açıkken her `gps_*` hedefine `CXX_CLANG_TIDY` = `clang-tidy;--quiet;--extra-arg=--gcc-install-dir=<GCC>;
+  --extra-arg=-fmodules-decluse;--extra-arg=-fmodule-name=<ad>;--extra-arg=-fmodule-map-file=<harita>`. Katman hatası derlemeyi durdurur;
+  stil bulguları göçe kadar uyarıdır. `sdk/` hedefleri denetlenmez.
 
 ### 4.4 `v3/scripts/lint.sh` (S0'da yazıldı)
 
@@ -271,7 +305,8 @@ lint.sh --fix        # biçim ve clang-tidy düzeltmeleri uygulanır (tek süre�
 lint.sh f.cpp g.h    # verilen dosyalar; başlık, klasörünün kaynakları üzerinden denetlenir
 ```
 
-Araçları sırayla arar: `GPS_CLANG_TIDY`/`GPS_CLANG_FORMAT` → `PATH` → VS Code eklentisinin klasörü (çalıştırma izni olmadan geldiği için
+Her dosyayı klasörünün modülü olarak (`tests/` altındakini `<modül>.tests`) `<build>/modules.map` ile denetler; katman hataları
+değişen dosyada olmasa da sayılır (ör. değişen `.cpp`'nin içerdiği başlıkta). Araçları sırayla arar: `GPS_CLANG_TIDY`/`GPS_CLANG_FORMAT` → `PATH` → VS Code eklentisinin klasörü (çalıştırma izni olmadan geldiği için
 `~/.cache/gps-lint/`'e kopyalanır). GCC dizinini `g++`'dan alır. `compile_commands.json`'u `GPS_BUILD`'den (varsayılan `build-v3`) okur;
 bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yok.
 
@@ -308,7 +343,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | Adım | İş | Projede değişen |
 |---|---|---|
 | S0 ✓ | Araçlar: Docker imajına LLVM 23 (clang-tidy, clang-format) ve clang-uml; `lint.sh`; cpptools ayarları; `CXX_CLANG_TIDY` süresi ölçülür | Dockerfile, `v3/scripts/lint.sh`, `.vscode/` |
-| S1 | Kural sahipleri: `gps_module()` haritayı ve izinleri üretir; `GPS_LINT`; `check_uses.py` küçülür, kullanılmayan DEPS'i bulur ve testlenir (bu belgedeki bozuk kopya denemeleri test olur) | `v3/cmake/`, `v3/scripts/` |
+| S1 ✓ | Kural sahipleri: `gps_module()` haritayı ve izinleri üretir; `GPS_LINT`; `check_uses.py` küçülür, kullanılmayan DEPS'i bulur ve testlenir (bu belgedeki bozuk kopya denemeleri test olur) | `v3/cmake/`, `v3/scripts/` |
 | S2 | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları) | dosya adları |
 | S3 | `.clang-format` Google; `clang-format -i` | yalnız biçim |
 | S4 | Koruyucular, lisans satırı | betikle |
