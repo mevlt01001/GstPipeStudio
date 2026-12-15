@@ -1,4 +1,5 @@
-// plugin.cc – the GStreamer face of a packaged pipeline: an element with the package's name.
+// plugin.cc – the GStreamer face of a packaged pipeline: an element with the
+// package's name.
 #include "gst/pipeline/bin_host.h"
 #include "ship/module/module.h"
 #include "ship/module/self.h"
@@ -9,19 +10,22 @@ namespace {
 const Self* g_self = nullptr;  // set before GStreamer calls load
 
 void load(gst::PluginLoad& plugin) {
-    const Manifest& m = g_self->manifest;
-    gst::BinDefinition bin{m.name, "GpsBin_" + m.name, m.name, m.description, g_self->plan, {}, showBundledPlugins};
-    for (const Port& p : m.ports) bin.pads.push_back({p.name, p.isSrc, p.caps});
-    if (auto why = plugin.define(bin)) plugin.warn(*why);
+  const Manifest& m = g_self->manifest;
+  gst::BinDefinition bin{
+      m.name, "GpsBin_" + m.name, m.name, m.description, g_self->plan,
+      {},     showBundledPlugins};
+  for (const Port& p : m.ports) bin.pads.push_back({p.name, p.isSrc, p.caps});
+  if (auto why = plugin.define(bin)) plugin.warn(*why);
 }
 
 }  // namespace
 
 const void* pluginFace(const char* manifest, const char* plan) {
-    g_self = self(manifest, plan);
-    if (!g_self) return nullptr;
-    const Manifest& m = g_self->manifest;
-    return gst::pluginDescription(m.name.c_str(), m.description.c_str(), m.version.c_str(), load);
+  g_self = self(manifest, plan);
+  if (!g_self) return nullptr;
+  const Manifest& m = g_self->manifest;
+  return gst::pluginDescription(m.name.c_str(), m.description.c_str(),
+                                m.version.c_str(), load);
 }
 
 }  // namespace gps::ship

@@ -21,248 +21,338 @@ const char* const kSkillPrefix = "gstpipestudio-";
 
 // Files are named from the user's home folder; "": it has none.
 struct Kind {
-    const char *id, *displayName, *config;
-    bool toml;
-    std::vector<const char*> signs;  // any of these is there: so is the client
-    const char *program, *skills;
-    const char* before;              // where it was registered once
+  const char *id, *displayName, *config;
+  bool toml;
+  std::vector<const char*> signs;  // any of these is there: so is the client
+  const char *program, *skills;
+  const char* before;  // where it was registered once
 };
 const Kind kKinds[] = {
-    {"antigravity", "Antigravity", ".gemini/config/mcp_config.json", false, {".gemini"}, "", "", ".gemini/config/plugins/gstpipestudio/mcp_config.json"},
-    {"claude-desktop", "Claude Desktop", ".config/Claude/claude_desktop_config.json", false, {".config/Claude"}, "", "", ""},
-    {"claude-code", "Claude Code", ".claude.json", false, {".claude.json", ".claude"}, "claude", ".claude/skills", ""},
-    {"codex", "Codex", ".codex/config.toml", true, {".codex"}, "codex", ".agents/skills", ""},
+    {"antigravity",
+     "Antigravity",
+     ".gemini/config/mcp_config.json",
+     false,
+     {".gemini"},
+     "",
+     "",
+     ".gemini/config/plugins/gstpipestudio/mcp_config.json"},
+    {"claude-desktop",
+     "Claude Desktop",
+     ".config/Claude/claude_desktop_config.json",
+     false,
+     {".config/Claude"},
+     "",
+     "",
+     ""},
+    {"claude-code",
+     "Claude Code",
+     ".claude.json",
+     false,
+     {".claude.json", ".claude"},
+     "claude",
+     ".claude/skills",
+     ""},
+    {"codex",
+     "Codex",
+     ".codex/config.toml",
+     true,
+     {".codex"},
+     "codex",
+     ".agents/skills",
+     ""},
 };
 
 const Kind* kindOf(const std::string& id) {
-    const auto k = std::find_if(std::begin(kKinds), std::end(kKinds), [&](const Kind& x) { return id == x.id; });
-    return k == std::end(kKinds) ? nullptr : k;
+  const auto k = std::find_if(std::begin(kKinds), std::end(kKinds),
+                              [&](const Kind& x) { return id == x.id; });
+  return k == std::end(kKinds) ? nullptr : k;
 }
 
 std::string blankless(const std::string& text) {
-    const char* const blank = " \t\r\n";
-    const size_t from = text.find_first_not_of(blank);
-    return from == std::string::npos ? "" : text.substr(from, text.find_last_not_of(blank) - from + 1);
+  const char* const blank = " \t\r\n";
+  const size_t from = text.find_first_not_of(blank);
+  return from == std::string::npos
+             ? ""
+             : text.substr(from, text.find_last_not_of(blank) - from + 1);
 }
 
 // The file's text, "" when it is not there.
 std::variant<std::string, Why> textOf(const std::string& path) {
-    if (!os::exists(path)) return std::string();
-    if (auto text = os::readFile(path)) return *text;
-    return Why("cannot read " + path);
+  if (!os::exists(path)) return std::string();
+  if (auto text = os::readFile(path)) return *text;
+  return Why("cannot read " + path);
 }
 
-Why write(const std::string& path, const std::string& was, const std::string& text) {
-    return text == was ? std::nullopt : os::writeFileAtomic(path, text);
+Why write(const std::string& path, const std::string& was,
+          const std::string& text) {
+  return text == was ? std::nullopt : os::writeFileAtomic(path, text);
 }
 
 // ---- a JSON file: {"mcpServers": {"gstpipestudio": {"command": ..}}}
 
-Value* memberOf(Value& object, const std::string& key) { return const_cast<Value*>(std::as_const(object).find(key)); }
+Value* memberOf(Value& object, const std::string& key) {
+  return const_cast<Value*>(std::as_const(object).find(key));
+}
 
 Value empty(Value::Type type) {
-    Value v;
-    v.type = type;
-    return v;
+  Value v;
+  v.type = type;
+  return v;
 }
 
-// The object's member, made if it is not there; nullptr: it is something else than an object.
+// The object's member, made if it is not there; nullptr: it is something else
+// than an object.
 Value* objectIn(Value& object, const std::string& key) {
-    if (!memberOf(object, key)) object.members.emplace_back(key, empty(Value::Type::Object));
-    Value* member = memberOf(object, key);
-    return member->type == Value::Type::Object ? member : nullptr;
+  if (!memberOf(object, key))
+    object.members.emplace_back(key, empty(Value::Type::Object));
+  Value* member = memberOf(object, key);
+  return member->type == Value::Type::Object ? member : nullptr;
 }
 
-std::variant<Value, Why> objectOf(const std::string& path, const std::string& text) {
-    if (blankless(text).empty()) return empty(Value::Type::Object);
-    auto read = json::parse(text);
-    if (!read || read->type != Value::Type::Object) return Why(path + " is not a JSON object; it was left as it is");
-    return std::move(*read);
+std::variant<Value, Why> objectOf(const std::string& path,
+                                  const std::string& text) {
+  if (blankless(text).empty()) return empty(Value::Type::Object);
+  auto read = json::parse(text);
+  if (!read || read->type != Value::Type::Object)
+    return Why(path + " is not a JSON object; it was left as it is");
+  return std::move(*read);
 }
 
 std::string written(const Value& value) {
-    json::Writer w;
-    w.value(value);
-    return json::indented(w.str());
+  json::Writer w;
+  w.value(value);
+  return json::indented(w.str());
 }
 
 // command "": take it out.
 Why setJson(const std::string& path, const std::string& command) {
-    const auto text = textOf(path);
-    if (auto* why = std::get_if<Why>(&text)) return *why;
-    const std::string& was = std::get<std::string>(text);
-    auto read = objectOf(path, was);
-    if (auto* why = std::get_if<Why>(&read)) return *why;
-    Value& root = std::get<Value>(read);
+  const auto text = textOf(path);
+  if (auto* why = std::get_if<Why>(&text)) return *why;
+  const std::string& was = std::get<std::string>(text);
+  auto read = objectOf(path, was);
+  if (auto* why = std::get_if<Why>(&read)) return *why;
+  Value& root = std::get<Value>(read);
 
-    if (command.empty()) {
-        Value* servers = memberOf(root, kServers);
-        if (!servers || !memberOf(*servers, kServer)) return std::nullopt;
-        auto& all = servers->members;
-        all.erase(std::remove_if(all.begin(), all.end(), [](const auto& m) { return m.first == kServer; }), all.end());
-        return write(path, was, written(root));
-    }
-    Value* servers = objectIn(root, kServers);
-    Value* server = servers ? objectIn(*servers, kServer) : nullptr;
-    if (!server) return path + ": \"" + kServers + "\" is not what it should be; it was left as it is";
-    if (!memberOf(*server, "command")) server->members.emplace_back("command", Value{});
-    Value& to = *memberOf(*server, "command");
-    if (to.type == Value::Type::String && to.text == command) return std::nullopt;
-    to = empty(Value::Type::String);
-    to.text = command;
+  if (command.empty()) {
+    Value* servers = memberOf(root, kServers);
+    if (!servers || !memberOf(*servers, kServer)) return std::nullopt;
+    auto& all = servers->members;
+    all.erase(std::remove_if(all.begin(), all.end(),
+                             [](const auto& m) { return m.first == kServer; }),
+              all.end());
     return write(path, was, written(root));
+  }
+  Value* servers = objectIn(root, kServers);
+  Value* server = servers ? objectIn(*servers, kServer) : nullptr;
+  if (!server)
+    return path + ": \"" + kServers +
+           "\" is not what it should be; it was left as it is";
+  if (!memberOf(*server, "command"))
+    server->members.emplace_back("command", Value{});
+  Value& to = *memberOf(*server, "command");
+  if (to.type == Value::Type::String && to.text == command) return std::nullopt;
+  to = empty(Value::Type::String);
+  to.text = command;
+  return write(path, was, written(root));
 }
 
 bool inJson(const std::string& text) {
-    auto root = json::parse(text);
-    Value* at = root ? &*root : nullptr;
-    for (const char* key : {kServers, kServer, "command"}) at = at ? memberOf(*at, key) : nullptr;
-    return at && !blankless(at->text).empty();
+  auto root = json::parse(text);
+  Value* at = root ? &*root : nullptr;
+  for (const char* key : {kServers, kServer, "command"})
+    at = at ? memberOf(*at, key) : nullptr;
+  return at && !blankless(at->text).empty();
 }
 
-// ---- a TOML file: [mcp_servers.gstpipestudio] and its line command = "..."; every other line stays as it is
+// ---- a TOML file: [mcp_servers.gstpipestudio] and its line command = "...";
+// every other line stays as it is
 
 using Lines = std::vector<std::string>;  // each with its newline
 
 Lines linesOf(const std::string& text) {
-    Lines out;
-    for (size_t at = 0; at < text.size();) {
-        const size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
-        out.push_back(text.substr(at, end - at));
-        at = end;
-    }
-    return out;
+  Lines out;
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find('\n', at), text.size() - 1) + 1;
+    out.push_back(text.substr(at, end - at));
+    at = end;
+  }
+  return out;
 }
 
 std::string joined(const Lines& lines) {
-    std::string out;
-    for (const std::string& line : lines) out += line;
-    return out;
+  std::string out;
+  for (const std::string& line : lines) out += line;
+  return out;
 }
 
 const std::string kSection = std::string("mcp_servers.") + kServer;
 
 // The table a line begins, "" when it begins none.
 std::string tableIn(const std::string& line) {
-    const std::string text = blankless(line);
-    return text.empty() || text[0] != '[' ? "" : blankless(text.substr(1, text.find(']') - 1));
+  const std::string text = blankless(line);
+  return text.empty() || text[0] != '['
+             ? ""
+             : blankless(text.substr(1, text.find(']') - 1));
 }
 
 size_t sectionIn(const Lines& lines) {
-    return static_cast<size_t>(std::find_if(lines.begin(), lines.end(), [](const auto& l) { return tableIn(l) == kSection; }) - lines.begin());
+  return static_cast<size_t>(
+      std::find_if(lines.begin(), lines.end(),
+                   [](const auto& l) { return tableIn(l) == kSection; }) -
+      lines.begin());
 }
 size_t endOf(const Lines& lines, size_t section) {
-    const auto from = lines.begin() + static_cast<std::ptrdiff_t>(section) + 1;
-    return static_cast<size_t>(std::find_if(from, lines.end(), [](const auto& l) { return !tableIn(l).empty(); }) - lines.begin());
+  const auto from = lines.begin() + static_cast<std::ptrdiff_t>(section) + 1;
+  return static_cast<size_t>(
+      std::find_if(from, lines.end(),
+                   [](const auto& l) { return !tableIn(l).empty(); }) -
+      lines.begin());
 }
 bool isCommand(const std::string& line) {
-    const size_t equals = line.find('=');
-    return equals != std::string::npos && blankless(line.substr(0, equals)) == "command";
+  const size_t equals = line.find('=');
+  return equals != std::string::npos &&
+         blankless(line.substr(0, equals)) == "command";
 }
 
 std::string quoted(const std::string& text) {
-    std::string out = "\"";
-    for (const char c : text) out += std::string(c == '"' || c == '\\' ? "\\" : "") + c;
-    return out + "\"";
+  std::string out = "\"";
+  for (const char c : text)
+    out += std::string(c == '"' || c == '\\' ? "\\" : "") + c;
+  return out + "\"";
 }
 
 Lines withCommand(Lines lines, const std::string& command) {
-    const std::string line = "command = " + quoted(command) + "\n";
-    if (!lines.empty() && lines.back().back() != '\n') lines.back() += '\n';
-    const size_t section = sectionIn(lines);
-    if (section == lines.size()) {
-        if (!lines.empty() && !blankless(lines.back()).empty()) lines.push_back("\n");
-        lines.push_back("[" + kSection + "]\n");
-        lines.push_back(line);
-        return lines;
-    }
-    const auto begin = lines.begin() + static_cast<std::ptrdiff_t>(section) + 1, end = lines.begin() + static_cast<std::ptrdiff_t>(endOf(lines, section));
-    const auto at = std::find_if(begin, end, isCommand);
-    if (at != end) *at = line;
-    else lines.insert(begin, line);
+  const std::string line = "command = " + quoted(command) + "\n";
+  if (!lines.empty() && lines.back().back() != '\n') lines.back() += '\n';
+  const size_t section = sectionIn(lines);
+  if (section == lines.size()) {
+    if (!lines.empty() && !blankless(lines.back()).empty())
+      lines.push_back("\n");
+    lines.push_back("[" + kSection + "]\n");
+    lines.push_back(line);
     return lines;
+  }
+  const auto begin = lines.begin() + static_cast<std::ptrdiff_t>(section) + 1,
+             end = lines.begin() +
+                   static_cast<std::ptrdiff_t>(endOf(lines, section));
+  const auto at = std::find_if(begin, end, isCommand);
+  if (at != end)
+    *at = line;
+  else
+    lines.insert(begin, line);
+  return lines;
 }
 
 Lines without(Lines lines) {  // the section and those in it
-    for (size_t i = 0; i < lines.size();) {
-        const std::string table = tableIn(lines[i]);
-        if (table != kSection && table.rfind(kSection + ".", 0) != 0) {
-            ++i;
-            continue;
-        }
-        lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(i), lines.begin() + static_cast<std::ptrdiff_t>(endOf(lines, i)));
-        if (i == lines.size()) while (!lines.empty() && blankless(lines.back()).empty()) lines.pop_back();
+  for (size_t i = 0; i < lines.size();) {
+    const std::string table = tableIn(lines[i]);
+    if (table != kSection && table.rfind(kSection + ".", 0) != 0) {
+      ++i;
+      continue;
     }
-    return lines;
+    lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(i),
+                lines.begin() + static_cast<std::ptrdiff_t>(endOf(lines, i)));
+    if (i == lines.size())
+      while (!lines.empty() && blankless(lines.back()).empty())
+        lines.pop_back();
+  }
+  return lines;
 }
 
 Why setToml(const std::string& path, const std::string& command) {
-    const auto text = textOf(path);
-    if (auto* why = std::get_if<Why>(&text)) return *why;
-    const std::string& was = std::get<std::string>(text);
-    const Lines lines = linesOf(was);
-    return write(path, was, joined(command.empty() ? without(lines) : withCommand(lines, command)));
+  const auto text = textOf(path);
+  if (auto* why = std::get_if<Why>(&text)) return *why;
+  const std::string& was = std::get<std::string>(text);
+  const Lines lines = linesOf(was);
+  return write(
+      path, was,
+      joined(command.empty() ? without(lines) : withCommand(lines, command)));
 }
 
 bool inToml(const std::string& text) {
-    const Lines lines = linesOf(text);
-    const size_t section = sectionIn(lines);
-    return section < lines.size() && std::any_of(lines.begin() + static_cast<std::ptrdiff_t>(section), lines.begin() + static_cast<std::ptrdiff_t>(endOf(lines, section)), isCommand);
+  const Lines lines = linesOf(text);
+  const size_t section = sectionIn(lines);
+  return section < lines.size() &&
+         std::any_of(
+             lines.begin() + static_cast<std::ptrdiff_t>(section),
+             lines.begin() + static_cast<std::ptrdiff_t>(endOf(lines, section)),
+             isCommand);
 }
 
 // ---- the skills
 
-std::string nameOf(const std::string& path) { return path.substr(path.find_last_of('/') + 1); }
+std::string nameOf(const std::string& path) {
+  return path.substr(path.find_last_of('/') + 1);
+}
 
 Why copySkills(const std::string& agentPlugin, const std::string& to) {
-    for (const std::string& skill : os::foldersIn(agentPlugin + "/skills")) {
-        if (!os::exists(skill + "/SKILL.md")) continue;
-        const auto tree = os::treeOf(skill);
-        if (!tree) return "cannot read " + skill;
-        for (const std::string& file : tree->files)
-            if (auto why = os::copyFile(skill + "/" + file, to + "/" + kSkillPrefix + nameOf(skill) + "/" + file)) return why;
-    }
-    return std::nullopt;
+  for (const std::string& skill : os::foldersIn(agentPlugin + "/skills")) {
+    if (!os::exists(skill + "/SKILL.md")) continue;
+    const auto tree = os::treeOf(skill);
+    if (!tree) return "cannot read " + skill;
+    for (const std::string& file : tree->files)
+      if (auto why =
+              os::copyFile(skill + "/" + file, to + "/" + kSkillPrefix +
+                                                   nameOf(skill) + "/" + file))
+        return why;
+  }
+  return std::nullopt;
 }
 
 void removeSkills(const std::string& from) {
-    for (const std::string& folder : os::foldersIn(from))
-        if (nameOf(folder).rfind(kSkillPrefix, 0) == 0) os::remove(folder);
+  for (const std::string& folder : os::foldersIn(from))
+    if (nameOf(folder).rfind(kSkillPrefix, 0) == 0) os::remove(folder);
 }
 
-Why set(const std::string& id, const ClientPlaces& places, const std::string& command) {
-    const Kind* kind = kindOf(id);
-    if (!kind) return "there is no client " + id;
-    const std::string home = places.home + "/", path = home + kind->config;
-    if (auto why = kind->toml ? setToml(path, command) : setJson(path, command)) return why;
-    if (*kind->before) {
-        if (auto why = setJson(home + kind->before, "")) return why;
-    }
-    if (!*kind->skills) return std::nullopt;
-    if (!command.empty()) return places.agentPlugin.empty() ? std::nullopt : copySkills(places.agentPlugin, home + kind->skills);
-    removeSkills(home + kind->skills);
-    return std::nullopt;
+Why set(const std::string& id, const ClientPlaces& places,
+        const std::string& command) {
+  const Kind* kind = kindOf(id);
+  if (!kind) return "there is no client " + id;
+  const std::string home = places.home + "/", path = home + kind->config;
+  if (auto why = kind->toml ? setToml(path, command) : setJson(path, command))
+    return why;
+  if (*kind->before) {
+    if (auto why = setJson(home + kind->before, "")) return why;
+  }
+  if (!*kind->skills) return std::nullopt;
+  if (!command.empty())
+    return places.agentPlugin.empty()
+               ? std::nullopt
+               : copySkills(places.agentPlugin, home + kind->skills);
+  removeSkills(home + kind->skills);
+  return std::nullopt;
 }
 
 }  // namespace
 
 std::vector<Client> clients(const ClientPlaces& places) {
-    std::vector<Client> out;
-    for (const Kind& kind : kKinds) {
-        Client c{kind.id, kind.displayName, places.home + "/" + kind.config, false, false};
-        c.detected = std::any_of(kind.signs.begin(), kind.signs.end(), [&](const char* sign) { return os::exists(places.home + "/" + sign); }) ||
-                     (places.searchPath && *kind.program && !os::findProgram(kind.program).empty());
-        const std::string text = os::readFile(c.configPath).value_or("");
-        c.installed = kind.toml ? inToml(text) : inJson(text);
-        out.push_back(std::move(c));
-    }
-    return out;
+  std::vector<Client> out;
+  for (const Kind& kind : kKinds) {
+    Client c{kind.id, kind.displayName, places.home + "/" + kind.config, false,
+             false};
+    c.detected = std::any_of(kind.signs.begin(), kind.signs.end(),
+                             [&](const char* sign) {
+                               return os::exists(places.home + "/" + sign);
+                             }) ||
+                 (places.searchPath && *kind.program &&
+                  !os::findProgram(kind.program).empty());
+    const std::string text = os::readFile(c.configPath).value_or("");
+    c.installed = kind.toml ? inToml(text) : inJson(text);
+    out.push_back(std::move(c));
+  }
+  return out;
 }
 
-std::optional<std::string> install(const std::string& id, const ClientPlaces& places, const std::string& command) {
-    return command.empty() ? Why("the server's program is not named") : set(id, places, command);
+std::optional<std::string> install(const std::string& id,
+                                   const ClientPlaces& places,
+                                   const std::string& command) {
+  return command.empty() ? Why("the server's program is not named")
+                         : set(id, places, command);
 }
 
-std::optional<std::string> uninstall(const std::string& id, const ClientPlaces& places) { return set(id, places, ""); }
+std::optional<std::string> uninstall(const std::string& id,
+                                     const ClientPlaces& places) {
+  return set(id, places, "");
+}
 
 }  // namespace gps::ai

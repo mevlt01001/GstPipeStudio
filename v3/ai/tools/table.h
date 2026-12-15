@@ -1,5 +1,6 @@
-// table.h – the tables inside ai.tools: each tool and each edit_pipeline operation, what it takes and who does it. The
-// check of a call, the schema a client gets and the manual are all read from them.
+// table.h – the tables inside ai.tools: each tool and each edit_pipeline
+// operation, what it takes and who does it. The check of a call, the schema a
+// client gets and the manual are all read from them.
 #pragma once
 
 #include <functional>
@@ -15,62 +16,81 @@ namespace gps::ai {
 using Stop = std::function<bool()>;
 
 struct Argument {
-    enum class Type { Text, Number, Flag, Object, Json, Operations };  // Text: a number, true and false are taken too; Object: texts by
-                                                                      // name; Json: any object, also as a text
-    std::string name;
-    Type type = Type::Text;
-    std::string help = {};  // "": taken and ignored, or another name of one; nobody is told about it
-    bool required = false;
-    bool nullable = false;  // null says something; otherwise it is as if the argument were not given
-    std::vector<std::string> oneOf = {};
+  enum class Type {
+    Text,
+    Number,
+    Flag,
+    Object,
+    Json,
+    Operations
+  };  // Text: a number, true and false are taken too; Object: texts by
+      // name; Json: any object, also as a text
+  std::string name;
+  Type type = Type::Text;
+  std::string help = {};  // "": taken and ignored, or another name of one;
+                          // nobody is told about it
+  bool required = false;
+  bool nullable = false;  // null says something; otherwise it is as if the
+                          // argument were not given
+  std::vector<std::string> oneOf = {};
 };
 
 struct Answer {
-    std::string text;
-    bool ok = true;
+  std::string text;
+  bool ok = true;
 };
-using Run = Answer(const Studio& studio, const json::Value& arguments, const Stop& stop);
+using Run = Answer(const Studio& studio, const json::Value& arguments,
+                   const Stop& stop);
 
 struct Tool {
-    std::string name, help;
-    std::vector<Argument> arguments;
-    bool changes;  // the document or files; playing a pipeline may (a filesink)
-    Run* run;
+  std::string name, help;
+  std::vector<Argument> arguments;
+  bool changes;  // the document or files; playing a pipeline may (a filesink)
+  Run* run;
 };
 const std::vector<Tool>& tools();
 
 struct Editing;
 struct Operation {
-    std::string name, help;
-    std::vector<Argument> arguments;
-    std::function<std::optional<std::string>(Editing&, const json::Value&)> run;  // why not
+  std::string name, help;
+  std::vector<Argument> arguments;
+  std::function<std::optional<std::string>(Editing&, const json::Value&)>
+      run;  // why not
 };
 const std::vector<Operation>& operations();
 
 // ---- a call
 
-// Why it cannot be one, or nullopt: an argument nobody knows, a missing one, a wrong type.
-std::optional<std::string> problem(const std::vector<Argument>& takes, const json::Value& given);
+// Why it cannot be one, or nullopt: an argument nobody knows, a missing one, a
+// wrong type.
+std::optional<std::string> problem(const std::vector<Argument>& takes,
+                                   const json::Value& given);
 
-const json::Value* given(const json::Value& arguments, const char* name);  // nullptr: not there, or null
-std::string text(const json::Value& arguments, const char* name);          // "" when it is not given
+const json::Value* given(const json::Value& arguments,
+                         const char* name);  // nullptr: not there, or null
+std::string text(const json::Value& arguments,
+                 const char* name);  // "" when it is not given
 std::string textOf(const json::Value& value);
 double number(const json::Value& arguments, const char* name, double otherwise);
 bool flag(const json::Value& arguments, const char* name, bool otherwise);
 
 // ---- what a client is told
 
-std::string toolList();                                     // tools/list's result
-std::string fieldsFor(const std::vector<Argument>& takes);  // for the manual: "`element`; optional `autoHeal`"
+std::string toolList();  // tools/list's result
+std::string fieldsFor(
+    const std::vector<Argument>&
+        takes);  // for the manual: "`element`; optional `autoHeal`"
 
 // ---- the tools
 
-Run getStudioManual, getPipelineState, editPipeline, validatePipeline, openPipeline, savePipeline,  // pipeline.cc
-    probePipelineMetrics, inspectMedia,  // playing.cc
-    searchElements, inspectElement,      // catalog.cc
+Run getStudioManual, getPipelineState, editPipeline, validatePipeline,
+    openPipeline, savePipeline,                    // pipeline.cc
+    probePipelineMetrics, inspectMedia,            // playing.cc
+    searchElements, inspectElement,                // catalog.cc
     listTemplates, inspectTemplate, saveTemplate,  // library.cc
-    listCustomPlugins, scaffoldCustomPlugin, getCustomPluginCode, updateCustomPluginCode, buildCustomPlugin,  // workshop.cc
-    exportPipelineSo, generateHostIntegrationPrompt;                                                          // package.cc
+    listCustomPlugins, scaffoldCustomPlugin, getCustomPluginCode,
+    updateCustomPluginCode, buildCustomPlugin,        // workshop.cc
+    exportPipelineSo, generateHostIntegrationPrompt;  // package.cc
 
 // ---- the manual, the resources and the prompts (manual.cc)
 
@@ -78,10 +98,14 @@ std::string elementGuide();  // guides.cc
 std::string runtimeGuide();
 std::vector<std::string> guideTopics();  // what get_studio_manual takes
 
-std::string briefing();  // what a client needs from the start; the manual has the rest
+std::string
+briefing();  // what a client needs from the start; the manual has the rest
 std::string resourceList();
-std::optional<std::string> resource(const Studio& studio, const std::string& uri, const Stop& stop);  // nullopt: there is none
+std::optional<std::string> resource(
+    const Studio& studio, const std::string& uri,
+    const Stop& stop);  // nullopt: there is none
 std::string promptList();
-std::optional<std::string> prompt(const std::string& name, const json::Value& arguments);
+std::optional<std::string> prompt(const std::string& name,
+                                  const json::Value& arguments);
 
 }  // namespace gps::ai

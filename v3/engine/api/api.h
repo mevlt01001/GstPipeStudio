@@ -1,6 +1,8 @@
-// api.h – what every engine offers, wherever it runs (in this process or in a child process).
-// A contract module: it hides no secret, it is the face engine.local (and in step 2d engine.supervisor) implement.
-// Catalog answers the registry's questions, Runner works on pipelines (docs/v3/step2-isolation-validation.md §1).
+// api.h – what every engine offers, wherever it runs (in this process or in a
+// child process). A contract module: it hides no secret, it is the face
+// engine.local (and in step 2d engine.supervisor) implement. Catalog answers
+// the registry's questions, Runner works on pipelines
+// (docs/v3/step2-isolation-validation.md §1).
 #pragma once
 
 #include <atomic>
@@ -19,157 +21,193 @@
 namespace gps::engine {
 
 struct RunOptions {
-    long timeoutMs = 0;    // 0 = none; engine.policy gives the range
-    bool measure = false;  // the observer hears samples too; false: nothing is measured, at no cost
+  long timeoutMs = 0;    // 0 = none; engine.policy gives the range
+  bool measure = false;  // the observer hears samples too; false: nothing is
+                         // measured, at no cost
 };
 
 struct RunResult {
-    enum class End { Eos, Interrupted, Timeout, Error, Refused };
-    End end = End::Error;  // Refused: a src pad without a link, or a link GStreamer refused
-    std::string message;   // "" for Eos; otherwise the first problem, as its owner worded it
-    std::string element;   // the plan element the problem belongs to, "" when none
-    double ms = 0;         // how long the run took
+  enum class End { Eos, Interrupted, Timeout, Error, Refused };
+  End end = End::Error;  // Refused: a src pad without a link, or a link
+                         // GStreamer refused
+  std::string message;  // "" for Eos; otherwise the first problem, as its owner
+                        // worded it
+  std::string element;  // the plan element the problem belongs to, "" when none
+  double ms = 0;        // how long the run took
 };
 
-// What went through one plan element since the sample before; a negative number is unknown.
+// What went through one plan element since the sample before; a negative number
+// is unknown.
 struct ElementMetrics {
-    std::string element;
-    double ageMs = -1;         // live pipelines: how late an outgoing buffer is against the clock, the mean
-    double queueMs = -1;       // the time a queue holds now
-    double processingMs = -1;  // from an input to the next output, the mean of the finished cycles
-    double pendingMs = -1;     // how long an input has waited for an output
-    std::uint64_t processingCycles = 0;
-    double dropRatePercent = -1;  // of the buffers QoS messages told about
-    std::uint64_t qosProcessed = 0, qosDropped = 0;
-    std::uint64_t inputBuffers = 0, outputBuffers = 0;
+  std::string element;
+  double ageMs = -1;  // live pipelines: how late an outgoing buffer is against
+                      // the clock, the mean
+  double queueMs = -1;  // the time a queue holds now
+  double processingMs =
+      -1;  // from an input to the next output, the mean of the finished cycles
+  double pendingMs = -1;  // how long an input has waited for an output
+  std::uint64_t processingCycles = 0;
+  double dropRatePercent = -1;  // of the buffers QoS messages told about
+  std::uint64_t qosProcessed = 0, qosDropped = 0;
+  std::uint64_t inputBuffers = 0, outputBuffers = 0;
 };
 struct MetricsSample {
-    double elapsedMs = 0;  // since the run began
-    std::vector<ElementMetrics> elements;  // plan order
+  double elapsedMs = 0;                  // since the run began
+  std::vector<ElementMetrics> elements;  // plan order
 };
 
-// Hears a run. Called on the engine's own thread, never at the same time from two threads; must not block or throw.
+// Hears a run. Called on the engine's own thread, never at the same time from
+// two threads; must not block or throw.
 class RunObserver {
-public:
-    virtual ~RunObserver() = default;
-    virtual void log(const std::string& line) = 0;
-    virtual void sample(const MetricsSample&) {}  // with RunOptions::measure; the last one comes before finished
-    virtual void finished(const RunResult& result) = 0;
+ public:
+  virtual ~RunObserver() = default;
+  virtual void log(const std::string& line) = 0;
+  virtual void sample(const MetricsSample&) {
+  }  // with RunOptions::measure; the last one comes before finished
+  virtual void finished(const RunResult& result) = 0;
 };
 
-// What an engine keeps per run; the engine implements it, users hold a RunHandle.
+// What an engine keeps per run; the engine implements it, users hold a
+// RunHandle.
 class RunControl {
-public:
-    virtual ~RunControl() = default;
-    virtual void stop() = 0;            // ask the run to end; it ends as Interrupted
-    virtual bool waitFor(long ms) = 0;  // true when the run has ended, waiting at most ms for it
-    virtual RunResult wait() = 0;       // blocks until the run has ended
+ public:
+  virtual ~RunControl() = default;
+  virtual void stop() = 0;  // ask the run to end; it ends as Interrupted
+  virtual bool waitFor(
+      long ms) = 0;  // true when the run has ended, waiting at most ms for it
+  virtual RunResult wait() = 0;  // blocks until the run has ended
 };
 
 // One run. Move-only; destroying it stops the run and waits for it.
 class RunHandle {
-public:
-    explicit RunHandle(std::unique_ptr<RunControl> control) : control_(std::move(control)) {}
-    RunHandle(RunHandle&&) noexcept = default;
-    RunHandle& operator=(RunHandle&&) noexcept = default;
-    ~RunHandle() {
-        if (control_) {
-            control_->stop();
-            control_->wait();
-        }
+ public:
+  explicit RunHandle(std::unique_ptr<RunControl> control)
+      : control_(std::move(control)) {}
+  RunHandle(RunHandle&&) noexcept = default;
+  RunHandle& operator=(RunHandle&&) noexcept = default;
+  ~RunHandle() {
+    if (control_) {
+      control_->stop();
+      control_->wait();
     }
-    void stop() { control_->stop(); }
-    RunResult wait() { return control_->wait(); }
-    // Waits, and stops the run the first time shouldStop() is true; it is asked every pollMs (engine.policy).
-    RunResult waitUntil(const std::function<bool()>& shouldStop, long pollMs) {
-        for (bool asked = false; !control_->waitFor(pollMs);) {
-            if (asked || !shouldStop()) continue;
-            control_->stop();
-            asked = true;
-        }
-        return control_->wait();
+  }
+  void stop() { control_->stop(); }
+  RunResult wait() { return control_->wait(); }
+  // Waits, and stops the run the first time shouldStop() is true; it is asked
+  // every pollMs (engine.policy).
+  RunResult waitUntil(const std::function<bool()>& shouldStop, long pollMs) {
+    for (bool asked = false; !control_->waitFor(pollMs);) {
+      if (asked || !shouldStop()) continue;
+      control_->stop();
+      asked = true;
     }
+    return control_->wait();
+  }
 
-private:
-    std::unique_ptr<RunControl> control_;
+ private:
+  std::unique_ptr<RunControl> control_;
 };
 
-// ---- validation: the plan played once with a temporary end on every free src pad, every pad and its caps reported.
+// ---- validation: the plan played once with a temporary end on every free src
+// pad, every pad and its caps reported.
 
 struct ValidateOptions {
-    long timeoutMs = 0;                            // 0: engine.policy's default
-    std::function<void(const std::string&)> log;   // called on the validating thread; may be empty
+  long timeoutMs = 0;  // 0: engine.policy's default
+  std::function<void(const std::string&)>
+      log;  // called on the validating thread; may be empty
 };
 
-// Asked from another thread (or, with `also`, from a signal flag); a validation that sees it ends at once.
+// Asked from another thread (or, with `also`, from a signal flag); a validation
+// that sees it ends at once.
 class CancelToken {
-public:
-    explicit CancelToken(std::function<bool()> also = {}) : also_(std::move(also)) {}
-    void cancel() { asked_ = true; }
-    bool cancelled() const { return asked_ || (also_ && also_()); }
+ public:
+  explicit CancelToken(std::function<bool()> also = {})
+      : also_(std::move(also)) {}
+  void cancel() { asked_ = true; }
+  bool cancelled() const { return asked_ || (also_ && also_()); }
 
-private:
-    std::atomic<bool> asked_{false};
-    std::function<bool()> also_;
+ private:
+  std::atomic<bool> asked_{false};
+  std::function<bool()> also_;
 };
 
 struct PadReport {
-    std::string element, pad, identity, templateName;  // identity: SrcPadKey text, or the sink's name (its template if Request)
-    model::PadPresence presence = model::PadPresence::Always;
-    bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
-    std::string caps, allowed;                          // what flowed (a free pad: at its end), what it could carry
-    std::vector<model::CapsStructure> allowedStructures;
+  std::string element, pad, identity,
+      templateName;  // identity: SrcPadKey text, or the sink's name (its
+                     // template if Request)
+  model::PadPresence presence = model::PadPresence::Always;
+  bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
+  std::string caps,
+      allowed;  // what flowed (a free pad: at its end), what it could carry
+  std::vector<model::CapsStructure> allowedStructures;
 };
 
 struct LinkRefusal {
-    model::SrcPadKey src;
-    model::SinkPadKey sink;
-    std::string reason;
+  model::SrcPadKey src;
+  model::SinkPadKey sink;
+  std::string reason;
 };
 
 struct Diagnostic {
-    std::string element, pad, message;
-    bool isError = true;
+  std::string element, pad, message;
+  bool isError = true;
 };
 
 struct Report {
-    enum class Status { Ok, Error, Timeout, PadMissing };
-    Status status = Status::Ok;
-    std::string message, errorElement;
-    double ms = 0;
-    std::vector<PadReport> pads;
-    std::vector<model::SrcPadKey> missing;  // planned src pads GStreamer never made
-    std::vector<LinkRefusal> refused;
-    std::vector<Diagnostic> diagnostics;
-    bool complete = false;  // engine.policy::complete(): nothing left open, the plan could run as it is
+  enum class Status { Ok, Error, Timeout, PadMissing };
+  Status status = Status::Ok;
+  std::string message, errorElement;
+  double ms = 0;
+  std::vector<PadReport> pads;
+  std::vector<model::SrcPadKey>
+      missing;  // planned src pads GStreamer never made
+  std::vector<LinkRefusal> refused;
+  std::vector<Diagnostic> diagnostics;
+  bool complete = false;  // engine.policy::complete(): nothing left open, the
+                          // plan could run as it is
 };
 
 class Runner {
-public:
-    virtual ~Runner() = default;
-    // Blocks until the plan settled, failed, timed out or was cancelled; never throws.
-    virtual Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) = 0;
-    virtual RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
-                          std::shared_ptr<RunObserver> observer) = 0;
-    // A gst-launch description as a plan that model::check accepts; the string says why it is none. probeMs > 0 plays it
-    // for that long (engine.policy gives the range), so that links of pads that come while playing are found.
-    virtual std::variant<model::Imported, std::string> import(const std::string& launchText, long probeMs) = 0;
+ public:
+  virtual ~Runner() = default;
+  // Blocks until the plan settled, failed, timed out or was cancelled; never
+  // throws.
+  virtual Report validate(const model::Plan& plan,
+                          const ValidateOptions& options,
+                          const CancelToken& cancel) = 0;
+  virtual RunHandle run(const model::Plan& plan,
+                        const model::ParamValues& values,
+                        const RunOptions& options,
+                        std::shared_ptr<RunObserver> observer) = 0;
+  // A gst-launch description as a plan that model::check accepts; the string
+  // says why it is none. probeMs > 0 plays it for that long (engine.policy
+  // gives the range), so that links of pads that come while playing are found.
+  virtual std::variant<model::Imported, std::string> import(
+      const std::string& launchText, long probeMs) = 0;
 };
 
-// ---- the registry's questions. Every answer that can fail carries why as a string.
+// ---- the registry's questions. Every answer that can fail carries why as a
+// string.
 
 class Catalog {
-public:
-    virtual ~Catalog() = default;
-    virtual model::VersionInfo version() = 0;
-    virtual std::vector<model::FactoryEntry> factories() = 0;  // sorted by name
-    virtual std::variant<model::FactoryInfo, std::string> factory(const std::string& name) = 0;
-    // Factories whose sink accepts the caps, best rank first; "" = every factory with a sink template.
-    virtual std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) = 0;
-    virtual std::variant<model::ParsedCaps, std::string> caps(const std::string& text) = 0;
-    // The factories a plugin file registers, loaded where it cannot harm (engine.supervisor: a fresh process).
-    virtual std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) = 0;
-    virtual void refresh() = 0;  // plugins changed on disk: the answers and the plans from now on know them
+ public:
+  virtual ~Catalog() = default;
+  virtual model::VersionInfo version() = 0;
+  virtual std::vector<model::FactoryEntry> factories() = 0;  // sorted by name
+  virtual std::variant<model::FactoryInfo, std::string> factory(
+      const std::string& name) = 0;
+  // Factories whose sink accepts the caps, best rank first; "" = every factory
+  // with a sink template.
+  virtual std::variant<std::vector<std::string>, std::string> compatible(
+      const std::string& caps) = 0;
+  virtual std::variant<model::ParsedCaps, std::string> caps(
+      const std::string& text) = 0;
+  // The factories a plugin file registers, loaded where it cannot harm
+  // (engine.supervisor: a fresh process).
+  virtual std::variant<std::vector<model::FactoryEntry>, std::string>
+  pluginFile(const std::string& path) = 0;
+  virtual void refresh() = 0;  // plugins changed on disk: the answers and the
+                               // plans from now on know them
 };
 
 class Engine : public Catalog, public Runner {};

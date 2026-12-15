@@ -1,8 +1,10 @@
-// templates.h – the templates: found, kept, and the references to them in a document opened.
-// Secret (C22): what a reference is and how it is placed (new element names, parameter values, the links and exposes
-// that name "<copy>" and "<member>.<pad>"), the caps-field parameter forms, where template files are and what a library is.
-// Writing references, fingerprints and sync come with the GUI (step 7). Caps-field parameters are written by gst.value,
-// so gst_init must have been called.
+// templates.h – the templates: found, kept, and the references to them in a
+// document opened. Secret (C22): what a reference is and how it is placed (new
+// element names, parameter values, the links and exposes that name "<copy>" and
+// "<member>.<pad>"), the caps-field parameter forms, where template files are
+// and what a library is. Writing references, fingerprints and sync come with
+// the GUI (step 7). Caps-field parameters are written by gst.value, so gst_init
+// must have been called.
 #pragma once
 
 #include <functional>
@@ -16,30 +18,44 @@
 namespace gps::doc {
 
 // A template by its name, already opened itself; the string says why not.
-using TemplateSource = std::function<std::variant<model::Graph, std::string>(const std::string& name)>;
+using TemplateSource = std::function<std::variant<model::Graph, std::string>(
+    const std::string& name)>;
 
-// The document with every reference replaced by its template's content. A reference is a top-level [template:<id>]
-// that holds nothing in the document; its prop.<param> values set the template's exposed parameters:
-// "element.property", "element.caps.<field>" (the element's caps property, else its one src link's caps) or
-// "element.<srcpad>.caps.<field>" (that pad's link); "" removes. Errors read "template <name>: <why>".
-std::variant<model::Graph, std::string> expand(const model::Graph& doc, const TemplateSource& source);
+// The document with every reference replaced by its template's content. A
+// reference is a top-level [template:<id>] that holds nothing in the document;
+// its prop.<param> values set the template's exposed parameters:
+// "element.property", "element.caps.<field>" (the element's caps property, else
+// its one src link's caps) or "element.<srcpad>.caps.<field>" (that pad's
+// link); "" removes. Errors read "template <name>: <why>".
+std::variant<model::Graph, std::string> expand(const model::Graph& doc,
+                                               const TemplateSource& source);
 
-// Template files: <folder>/templates/<safe name>.conf, then each library folder in order; folder "": the document is in
-// no file yet, the libraries only. A template file's own
-// references are looked for the same way from its own folder. A template that contains itself is an error.
-TemplateSource fileSource(const std::string& folder, const std::vector<std::string>& libraries);
+// Template files: <folder>/templates/<safe name>.conf, then each library folder
+// in order; folder "": the document is in no file yet, the libraries only. A
+// template file's own references are looked for the same way from its own
+// folder. A template that contains itself is an error.
+TemplateSource fileSource(const std::string& folder,
+                          const std::vector<std::string>& libraries);
 
 struct TemplateFile {
-    std::string name, path;
+  std::string name, path;
 };
-std::vector<TemplateFile> templateFiles(const std::string& folder, const std::vector<std::string>& libraries);  // those it finds, by name
+std::vector<TemplateFile> templateFiles(
+    const std::string& folder,
+    const std::vector<std::string>& libraries);  // those it finds, by name
 
-// Writes the document, its references opened, as a template of a library. The string says why not; overwrite: in place of
-// one that has its file already.
-std::optional<std::string> saveTemplate(const model::Graph& doc, const TemplateSource& source, const std::string& name,
-                                        const std::string& library, bool overwrite);
-// What a document in folder needs to be opened there without the libraries: each template it refers to, itself opened,
-// in <folder>/templates when it is not there. One that is not found is left out.
-std::optional<std::string> keepTemplates(const model::Graph& doc, const TemplateSource& source, const std::string& folder);
+// Writes the document, its references opened, as a template of a library. The
+// string says why not; overwrite: in place of one that has its file already.
+std::optional<std::string> saveTemplate(const model::Graph& doc,
+                                        const TemplateSource& source,
+                                        const std::string& name,
+                                        const std::string& library,
+                                        bool overwrite);
+// What a document in folder needs to be opened there without the libraries:
+// each template it refers to, itself opened, in <folder>/templates when it is
+// not there. One that is not found is left out.
+std::optional<std::string> keepTemplates(const model::Graph& doc,
+                                         const TemplateSource& source,
+                                         const std::string& folder);
 
 }  // namespace gps::doc

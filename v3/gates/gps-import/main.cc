@@ -1,7 +1,9 @@
-// main.cc – gps-import: writes a gst-launch description as a .conf, with v2's contract (docs/v3/step3-metrics-import.md §1.2).
+// main.cc – gps-import: writes a gst-launch description as a .conf, with v2's
+// contract (docs/v3/step3-metrics-import.md §1.2).
 //   gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>
-// One JSON line on stdout; logs on stderr. Exit: 0 written, 1 no pipeline or not written, 2 usage or GStreamer cannot start.
-// A gate: it reads arguments, wires the modules and turns their answer into an exit code; it holds no rule.
+// One JSON line on stdout; logs on stderr. Exit: 0 written, 1 no pipeline or
+// not written, 2 usage or GStreamer cannot start. A gate: it reads arguments,
+// wires the modules and turns their answer into an exit code; it holds no rule.
 #include <cstdio>
 #include <optional>
 #include <string>
@@ -22,63 +24,65 @@ namespace {
 
 using namespace gps;
 
-const char* const kUsage = "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>";
+const char* const kUsage =
+    "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>";
 
 int usage(os::JsonOut& out, const std::string& message) {
-    std::fprintf(stderr, "%s\n", message.c_str());
-    out.line(wire::toJson(wire::ErrorReply{message}));
-    return 2;
+  std::fprintf(stderr, "%s\n", message.c_str());
+  out.line(wire::toJson(wire::ErrorReply{message}));
+  return 2;
 }
 
 int failed(os::JsonOut& out, const std::string& message) {
-    wire::ImportReply reply;
-    reply.status = "error";
-    reply.message = message;
-    out.line(wire::toJson(reply));
-    return 1;
+  wire::ImportReply reply;
+  reply.status = "error";
+  reply.message = message;
+  out.line(wire::toJson(reply));
+  return 1;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    os::JsonOut out;
-    std::string why;
-    if (!gst::init(&argc, &argv, &why)) {
-        std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
-        return 2;
+  os::JsonOut out;
+  std::string why;
+  if (!gst::init(&argc, &argv, &why)) {
+    std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
+    return 2;
+  }
+
+  std::string path, description;
+  long probeMs = 0;
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--output" && i + 1 < argc) {
+      path = argv[++i];
+    } else if (arg == "--probe-ms" && i + 1 < argc) {
+      const auto ms = engine::policy::probeFromText(argv[++i]);
+      if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
+      probeMs = std::get<long>(ms);
+    } else if (description.empty() && arg.rfind("--", 0) != 0) {
+      description = arg;
+    } else {
+      return usage(out, kUsage);
     }
+  }
+  if (path.empty() || description.empty()) return usage(out, kUsage);
 
-    std::string path, description;
-    long probeMs = 0;
-    for (int i = 1; i < argc; ++i) {
-        const std::string arg = argv[i];
-        if (arg == "--output" && i + 1 < argc) {
-            path = argv[++i];
-        } else if (arg == "--probe-ms" && i + 1 < argc) {
-            const auto ms = engine::policy::probeFromText(argv[++i]);
-            if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
-            probeMs = std::get<long>(ms);
-        } else if (description.empty() && arg.rfind("--", 0) != 0) {
-            description = arg;
-        } else {
-            return usage(out, kUsage);
-        }
-    }
-    if (path.empty() || description.empty()) return usage(out, kUsage);
+  engine::LocalEngine engine;
+  const auto r = engine.import(description, probeMs);
+  if (auto* bad = std::get_if<std::string>(&r)) return failed(out, *bad);
+  const auto& imported = std::get<model::Imported>(r);
+  const model::Graph document = doc::graphOf(imported);
+  if (auto bad = os::writeFileAtomic(path, doc::writeConf(document)))
+    return failed(out, *bad);
 
-    engine::LocalEngine engine;
-    const auto r = engine.import(description, probeMs);
-    if (auto* bad = std::get_if<std::string>(&r)) return failed(out, *bad);
-    const auto& imported = std::get<model::Imported>(r);
-    const model::Graph document = doc::graphOf(imported);
-    if (auto bad = os::writeFileAtomic(path, doc::writeConf(document))) return failed(out, *bad);
-
-    wire::ImportReply reply;
-    reply.status = "ok";
-    reply.nativeName = imported.nativeName;
-    reply.elements = static_cast<int>(document.elements().size());
-    reply.links = static_cast<int>(document.links().size());
-    reply.warnings = imported.warnings;
-    out.line(wire::toJson(reply));
-    return 0;
+  wire::ImportReply reply;
+  reply.status = "ok";
+  reply.nativeName = imported.nativeName;
+  reply.elements = static_cast<int>(document.elements().size());
+  reply.links = static_cast<int>(document.links().size());
+  reply.warnings = imported.warnings;
+  out.line(wire::toJson(reply));
+  return 0;
 }

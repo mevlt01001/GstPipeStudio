@@ -1,10 +1,15 @@
-// supervisor.h – the engine in child processes: what the engine does, where a crash or a hang cannot reach the caller.
-// Secret (C6): worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL
-// escalation. Five lifetimes (docs/v3/module-guide.md §7, step2-isolation-validation.md §6):
-//   - registry questions: one long-lived worker, one question at a time, started again after a crash or refresh();
-//   - pluginFile: a fresh worker each time, with an empty temporary registry and no plugin path;
+// supervisor.h – the engine in child processes: what the engine does, where a
+// crash or a hang cannot reach the caller. Secret (C6): worker process
+// lifetimes, the isolated registry of a plugin file, framing, the SIGTERM ->
+// SIGKILL escalation. Five lifetimes (docs/v3/module-guide.md §7,
+// step2-isolation-validation.md §6):
+//   - registry questions: one long-lived worker, one question at a time,
+//   started again after a crash or refresh();
+//   - pluginFile: a fresh worker each time, with an empty temporary registry
+//   and no plugin path;
 //   - import: a fresh worker each time;
-//   - validate: one worker, used again after a clean answer; cancelled, superseded, timed out, crashed or older than
+//   - validate: one worker, used again after a clean answer; cancelled,
+//   superseded, timed out, crashed or older than
 //     the last refresh() -> ended;
 //   - run: a worker of its own per RunHandle.
 // A crash, a hang or a cancel is no new status: an error with its own message.
@@ -19,33 +24,44 @@
 namespace gps::engine {
 
 struct SupervisorOptions {
-    std::string workerPath;  // the gps-engine-worker program; the gate finds it, this module never searches
-    std::vector<std::string> pluginDirs = {};  // absolute; searched for plugins before the inherited GST_PLUGIN_PATH
+  std::string workerPath;  // the gps-engine-worker program; the gate finds it,
+                           // this module never searches
+  std::vector<std::string> pluginDirs =
+      {};  // absolute; searched for plugins before the inherited
+           // GST_PLUGIN_PATH
 };
 
 class SupervisorEngine final : public Engine {
-public:
-    explicit SupervisorEngine(SupervisorOptions options);
-    ~SupervisorEngine() override;  // ends its idle workers; a RunHandle ends its own
-    SupervisorEngine(const SupervisorEngine&) = delete;
-    SupervisorEngine& operator=(const SupervisorEngine&) = delete;
+ public:
+  explicit SupervisorEngine(SupervisorOptions options);
+  ~SupervisorEngine()
+      override;  // ends its idle workers; a RunHandle ends its own
+  SupervisorEngine(const SupervisorEngine&) = delete;
+  SupervisorEngine& operator=(const SupervisorEngine&) = delete;
 
-    // version() and factories() are empty when no worker could answer.
-    model::VersionInfo version() override;
-    std::vector<model::FactoryEntry> factories() override;
-    std::variant<model::FactoryInfo, std::string> factory(const std::string& name) override;
-    std::variant<std::vector<std::string>, std::string> compatible(const std::string& caps) override;
-    std::variant<model::ParsedCaps, std::string> caps(const std::string& text) override;
-    std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path) override;
-    void refresh() override;
-    Report validate(const model::Plan& plan, const ValidateOptions& options, const CancelToken& cancel) override;
-    RunHandle run(const model::Plan& plan, const model::ParamValues& values, const RunOptions& options,
-                  std::shared_ptr<RunObserver> observer) override;
-    std::variant<model::Imported, std::string> import(const std::string& launchText, long probeMs) override;
+  // version() and factories() are empty when no worker could answer.
+  model::VersionInfo version() override;
+  std::vector<model::FactoryEntry> factories() override;
+  std::variant<model::FactoryInfo, std::string> factory(
+      const std::string& name) override;
+  std::variant<std::vector<std::string>, std::string> compatible(
+      const std::string& caps) override;
+  std::variant<model::ParsedCaps, std::string> caps(
+      const std::string& text) override;
+  std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+      const std::string& path) override;
+  void refresh() override;
+  Report validate(const model::Plan& plan, const ValidateOptions& options,
+                  const CancelToken& cancel) override;
+  RunHandle run(const model::Plan& plan, const model::ParamValues& values,
+                const RunOptions& options,
+                std::shared_ptr<RunObserver> observer) override;
+  std::variant<model::Imported, std::string> import(
+      const std::string& launchText, long probeMs) override;
 
-private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
 
 }  // namespace gps::engine

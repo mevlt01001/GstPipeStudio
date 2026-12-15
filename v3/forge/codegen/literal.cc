@@ -9,55 +9,79 @@ namespace {
 
 // As printf's %.<digits>g, whatever the locale.
 std::string general(double value, int digits) {
-    char text[64];
-    const auto end = std::to_chars(text, text + sizeof text, value, std::chars_format::general, digits).ptr;
-    return std::string(text, end);
+  char text[64];
+  const auto end = std::to_chars(text, text + sizeof text, value,
+                                 std::chars_format::general, digits)
+                       .ptr;
+  return std::string(text, end);
 }
 
 struct Literal {
-    const Property& property;
-    std::string type = typeOf(property);
+  const Property& property;
+  std::string type = typeOf(property);
 
-    std::string operator()(double value) const {
-        const int digits = property.type == PropertyType::Float ? std::numeric_limits<float>::max_digits10 : std::numeric_limits<double>::max_digits10;
-        return "static_cast<" + type + ">(" + general(value, digits) + ")";
-    }
-    std::string operator()(std::uint64_t value) const { return type + "{" + std::to_string(value) + "ULL}"; }
-    std::string operator()(std::int64_t value) const {
-        // "-9223372036854775808LL" is no literal: C++ reads the minus apart, and the number alone is out of range.
-        const auto least = property.type == PropertyType::Int ? std::numeric_limits<std::int32_t>::min() : std::numeric_limits<std::int64_t>::min();
-        if (value == least) return "std::numeric_limits<" + type + ">::min()";
-        return type + "{" + std::to_string(value) + "LL}";
-    }
+  std::string operator()(double value) const {
+    const int digits = property.type == PropertyType::Float
+                           ? std::numeric_limits<float>::max_digits10
+                           : std::numeric_limits<double>::max_digits10;
+    return "static_cast<" + type + ">(" + general(value, digits) + ")";
+  }
+  std::string operator()(std::uint64_t value) const {
+    return type + "{" + std::to_string(value) + "ULL}";
+  }
+  std::string operator()(std::int64_t value) const {
+    // "-9223372036854775808LL" is no literal: C++ reads the minus apart, and
+    // the number alone is out of range.
+    const auto least = property.type == PropertyType::Int
+                           ? std::numeric_limits<std::int32_t>::min()
+                           : std::numeric_limits<std::int64_t>::min();
+    if (value == least) return "std::numeric_limits<" + type + ">::min()";
+    return type + "{" + std::to_string(value) + "LL}";
+  }
 };
 
 }  // namespace
 
 const char* boolean(bool value) { return value ? "true" : "false"; }
-std::string number(float value) { return general(value, std::numeric_limits<float>::max_digits10); }
-std::string caps(const Port& port) { return "readCaps(" + quoted(capsText(port)) + ")"; }
+std::string number(float value) {
+  return general(value, std::numeric_limits<float>::max_digits10);
+}
+std::string caps(const Port& port) {
+  return "readCaps(" + quoted(capsText(port)) + ")";
+}
 
 const char* typeOf(const Property& property) {
-    switch (property.type) {
-        case PropertyType::Bool: return "bool";
-        case PropertyType::Int: return "int32_t";
-        case PropertyType::UInt: return "uint32_t";
-        case PropertyType::Int64: return "int64_t";
-        case PropertyType::UInt64: return "uint64_t";
-        case PropertyType::Float: return "float";
-        case PropertyType::Double: return "double";
-        case PropertyType::String: return "std::string";
-    }
-    return "";
+  switch (property.type) {
+    case PropertyType::Bool:
+      return "bool";
+    case PropertyType::Int:
+      return "int32_t";
+    case PropertyType::UInt:
+      return "uint32_t";
+    case PropertyType::Int64:
+      return "int64_t";
+    case PropertyType::UInt64:
+      return "uint64_t";
+    case PropertyType::Float:
+      return "float";
+    case PropertyType::Double:
+      return "double";
+    case PropertyType::String:
+      return "std::string";
+  }
+  return "";
 }
 
 std::vector<std::string> valuesOf(const Property& property) {
-    if (property.type == PropertyType::String) return {"std::string(" + quoted(property.defaultValue) + ")"};
-    if (property.type == PropertyType::Bool) return {boolean(boolOf(property.defaultValue).value_or(false))};
-    const auto range = rangeOf(property);
-    if (!range) return {"{}"};  // a definition that forge.spec refuses
-    const Literal literal{property};
-    return {std::visit(literal, range->value), std::visit(literal, range->min), std::visit(literal, range->max)};
+  if (property.type == PropertyType::String)
+    return {"std::string(" + quoted(property.defaultValue) + ")"};
+  if (property.type == PropertyType::Bool)
+    return {boolean(boolOf(property.defaultValue).value_or(false))};
+  const auto range = rangeOf(property);
+  if (!range) return {"{}"};  // a definition that forge.spec refuses
+  const Literal literal{property};
+  return {std::visit(literal, range->value), std::visit(literal, range->min),
+          std::visit(literal, range->max)};
 }
 
 }  // namespace gps::forge::codegen

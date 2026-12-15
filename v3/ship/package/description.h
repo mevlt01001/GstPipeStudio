@@ -1,4 +1,5 @@
-// description.h – ship.package's own part: what a package will say about itself, found out from the catalog.
+// description.h – ship.package's own part: what a package will say about
+// itself, found out from the catalog.
 #pragma once
 
 #include <string>
@@ -10,7 +11,9 @@
 
 namespace gps::ship {
 
-// Asks about the name and every element; the string says why the plan cannot be packaged.
-std::variant<Manifest, std::string> describe(engine::Catalog& catalog, const Order& order);
+// Asks about the name and every element; the string says why the plan cannot be
+// packaged.
+std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
+                                             const Order& order);
 
 }  // namespace gps::ship

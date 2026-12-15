@@ -1,7 +1,9 @@
-// wire.h – the engine's answers as JSON lines, the form other programs read, and the engine worker's protocol.
-// Secret (C7): which keys and values a message has. v2's RunResult, ErrorReply, UpdateResult (Report) and the
-// gps-inspect and gps-import answers, unchanged; since step 2d the requests and replies between engine.supervisor and
-// gps-engine-worker (one JSON object per line, docs/v3/step2-isolation-validation.md §6).
+// wire.h – the engine's answers as JSON lines, the form other programs read,
+// and the engine worker's protocol. Secret (C7): which keys and values a
+// message has. v2's RunResult, ErrorReply, UpdateResult (Report) and the
+// gps-inspect and gps-import answers, unchanged; since step 2d the requests and
+// replies between engine.supervisor and gps-engine-worker (one JSON object per
+// line, docs/v3/step2-isolation-validation.md §6).
 #pragma once
 
 #include <cstdint>
@@ -24,12 +26,16 @@ struct Value;
 namespace gps::wire {
 
 struct ErrorReply {
-    std::string error;  // a usage problem: the program did not run anything
+  std::string error;  // a usage problem: the program did not run anything
 };
 
-std::string toJson(const engine::RunResult& result);  // {"status":"eos|error|timeout|interrupted|refused","message":..,"ms":..}
-std::string toJson(const ErrorReply& reply);          // {"error":..}
-// gps-monitor's line: {"type":"sample","elapsedMs","elements":[{"element","ageMs",..}]}; an unknown number is null.
+std::string toJson(
+    const engine::RunResult&
+        result);  // {"status":"eos|error|timeout|interrupted|refused","message":..,"ms":..}
+std::string toJson(const ErrorReply& reply);  // {"error":..}
+// gps-monitor's line:
+// {"type":"sample","elapsedMs","elements":[{"element","ageMs",..}]}; an unknown
+// number is null.
 std::string toJson(const engine::MetricsSample& sample);
 // {"status":"ok|error|timeout|pad-missing","message","errorElement","ms","pads":[..],"missing":["e.pad"],
 //  "refused":["src -> sink: reason"],"diagnostics":[..],"complete"}
@@ -37,61 +43,81 @@ std::string toJson(const engine::Report& report);
 
 // ---- gps-inspect
 struct FactoryList {
-    std::vector<model::FactoryEntry> elements;
+  std::vector<model::FactoryEntry> elements;
 };
 struct CompatibleFactories {
-    std::vector<std::string> factories;
+  std::vector<std::string> factories;
 };
-std::string toJson(const model::VersionInfo& v);    // {"gstreamer":{..},"nvidia":{..},"plugins":{..}}
-std::string toJson(const FactoryList& list);        // {"elements":[{"factory",..,"nvidia"}]}
-std::string toJson(const model::FactoryInfo& info); // the entry's keys flat, then description, author, padTemplates, properties
-std::string toJson(const CompatibleFactories& c);   // {"factories":[..]}
-// {"ok","error","text","structures"}: error "" when ok; text and structures empty when not.
+std::string toJson(const model::VersionInfo&
+                       v);  // {"gstreamer":{..},"nvidia":{..},"plugins":{..}}
+std::string toJson(
+    const FactoryList& list);  // {"elements":[{"factory",..,"nvidia"}]}
+std::string toJson(const model::FactoryInfo&
+                       info);  // the entry's keys flat, then description,
+                               // author, padTemplates, properties
+std::string toJson(const CompatibleFactories& c);  // {"factories":[..]}
+// {"ok","error","text","structures"}: error "" when ok; text and structures
+// empty when not.
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps);
 
 // ---- gps-import
 struct ImportReply {
-    std::string status, message;  // "ok" and "", or "error" and why; the rest is then empty
-    std::string nativeName;
-    int elements = 0, links = 0;  // of the document that was written
-    std::vector<std::string> warnings;
+  std::string status,
+      message;  // "ok" and "", or "error" and why; the rest is then empty
+  std::string nativeName;
+  int elements = 0, links = 0;  // of the document that was written
+  std::vector<std::string> warnings;
 };
-std::string toJson(const ImportReply& reply);  // {"status","message","nativeName","elements","links","warnings"}
+std::string toJson(
+    const ImportReply&
+        reply);  // {"status","message","nativeName","elements","links","warnings"}
 
 // ---- gps-element, gps-ship
 struct BuildDiagnostic {  // what the compiler said about a place in a file
-    std::string file;
-    int line = 0, column = 0;
-    std::string severity, message;
+  std::string file;
+  int line = 0, column = 0;
+  std::string severity, message;
 };
 struct ElementReply {
-    std::string status, message;     // "ok" and "", or "error" and why; the rest is then empty
-    std::string id, folder, source;  // new, update, the import of a folder: the element, its folder, the file to write in
-    std::string module;              // build, install, the import of a module: the module's file
-    std::vector<std::string> factories;  // install, the import of a module: what can be used now
-    std::vector<BuildDiagnostic> diagnostics;  // build, also when it went well
+  std::string status,
+      message;  // "ok" and "", or "error" and why; the rest is then empty
+  std::string id, folder, source;  // new, update, the import of a folder: the
+                                   // element, its folder, the file to write in
+  std::string
+      module;  // build, install, the import of a module: the module's file
+  std::vector<std::string>
+      factories;  // install, the import of a module: what can be used now
+  std::vector<BuildDiagnostic> diagnostics;  // build, also when it went well
 };
 struct ElementList {
-    struct Row {
-        std::string id, longName;
-        std::string state;      // needs-build|built|outdated|failed
-        std::string installed;  // no|old|current
-        bool binaryOnly = false;
-        std::string folder, source, error;
-    };
-    std::vector<Row> plugins;
+  struct Row {
+    std::string id, longName;
+    std::string state;      // needs-build|built|outdated|failed
+    std::string installed;  // no|old|current
+    bool binaryOnly = false;
+    std::string folder, source, error;
+  };
+  std::vector<Row> plugins;
 };
-std::string toJson(const ElementReply& reply);  // {"status","message","id","folder","source","module","factories","diagnostics"}
-std::string toJson(const ElementList& list);    // {"plugins":[{"id",..}]}
+std::string toJson(
+    const ElementReply&
+        reply);  // {"status","message","id","folder","source","module","factories","diagnostics"}
+std::string toJson(const ElementList& list);  // {"plugins":[{"id",..}]}
 
 struct ShipReply {
-    std::string status, message;  // "ok" and "", or "error" and why; the rest is then empty, but for diagnostics
-    std::string name, library, guide, example;  // of the package: its files
-    struct Param { std::string name, element, property, type, defaultValue; };  // type: string|bool|int64|double
-    struct Port { std::string name, element, pad, caps; bool isSrc = false; };
-    std::vector<Param> params;
-    std::vector<Port> ports;
-    std::vector<BuildDiagnostic> diagnostics;
+  std::string status, message;  // "ok" and "", or "error" and why; the rest is
+                                // then empty, but for diagnostics
+  std::string name, library, guide, example;  // of the package: its files
+  struct Param {
+    std::string name, element, property, type, defaultValue;
+  };  // type: string|bool|int64|double
+  struct Port {
+    std::string name, element, pad, caps;
+    bool isSrc = false;
+  };
+  std::vector<Param> params;
+  std::vector<Port> ports;
+  std::vector<BuildDiagnostic> diagnostics;
 };
 // {"status","message","name","library","guide","example","params":[{..,"default"}],"ports":[{"name","direction":"sink|src",..}],"diagnostics"}
 std::string toJson(const ShipReply& reply);
@@ -101,68 +127,99 @@ std::string toJson(const ShipReply& reply);
 //  "sinkPad","caps","sinkPadProps"}],"exposed":[{"name","element","property"}],"templates":[{"id","template","parameters"}]}
 std::string toJson(const model::Graph& graph);
 struct FoundElements {
-    std::vector<model::FactoryEntry> elements;
-    int total = 0;  // how many there are; elements may hold fewer
+  std::vector<model::FactoryEntry> elements;
+  int total = 0;  // how many there are; elements may hold fewer
 };
 std::string toJson(const FoundElements& found);  // {"elements":[..],"total"}
 struct Validation {
-    engine::Report report;
-    std::vector<std::string> left;  // what was not played
+  engine::Report report;
+  std::vector<std::string> left;  // what was not played
 };
-// The report's keys, then "left"; made to be short: of a link that works only {"element","pad","caps"} of its src pad,
-// of any other pad no structures, and no text longer than a few lines.
+// The report's keys, then "left"; made to be short: of a link that works only
+// {"element","pad","caps"} of its src pad, of any other pad no structures, and
+// no text longer than a few lines.
 std::string toJson(const Validation& validation);
 struct Probe {
-    engine::RunResult result;
-    std::vector<engine::ElementMetrics> elements;
+  engine::RunResult result;
+  std::vector<engine::ElementMetrics> elements;
 };
-std::string toJson(const Probe& probe);  // {"status","message","ms","elements":[..]}
-struct Media {  // what is in a media file
-    std::string path;
-    std::uint64_t bytes = 0;
-    engine::RunResult result;  // of reading it
-    struct Stream { std::string caps; std::uint64_t buffers = 0; };
-    std::vector<Stream> streams;
+std::string toJson(
+    const Probe& probe);  // {"status","message","ms","elements":[..]}
+struct Media {            // what is in a media file
+  std::string path;
+  std::uint64_t bytes = 0;
+  engine::RunResult result;  // of reading it
+  struct Stream {
+    std::string caps;
+    std::uint64_t buffers = 0;
+  };
+  std::vector<Stream> streams;
 };
-std::string toJson(const Media& media);  // {"path","bytes","status","message","ms","streams":[{"caps","buffers"}]}
+std::string toJson(
+    const Media&
+        media);  // {"path","bytes","status","message","ms","streams":[{"caps","buffers"}]}
 
-// ---- the engine worker's protocol. One request per line in; any number of log and sample lines, then one
-// result or one error line out. A worker answers one request at a time; stopping and cancelling are SIGTERM (engine.supervisor).
+// ---- the engine worker's protocol. One request per line in; any number of log
+// and sample lines, then one result or one error line out. A worker answers one
+// request at a time; stopping and cancelling are SIGTERM (engine.supervisor).
 struct Request {
-    enum class Op { Version, Factories, Factory, Compatible, Caps, PluginFile, Validate, Run, Import };
-    Op op = Op::Version;
-    std::string text;           // factory: its name; compatible, caps: caps text; pluginFile: the file; import: the description
-    model::Plan plan;           // validate, run
-    long timeoutMs = 0;         // validate, run; import: its probe
-    model::ParamValues values;  // run
-    bool measure = false;       // run: with sample lines
+  enum class Op {
+    Version,
+    Factories,
+    Factory,
+    Compatible,
+    Caps,
+    PluginFile,
+    Validate,
+    Run,
+    Import
+  };
+  Op op = Op::Version;
+  std::string text;           // factory: its name; compatible, caps: caps text;
+                              // pluginFile: the file; import: the description
+  model::Plan plan;           // validate, run
+  long timeoutMs = 0;         // validate, run; import: its probe
+  model::ParamValues values;  // run
+  bool measure = false;       // run: with sample lines
 };
 std::string toJson(const Request& request);
-std::optional<Request> requestOf(const std::string& line);  // nullopt: not a request
+std::optional<Request> requestOf(
+    const std::string& line);  // nullopt: not a request
 
-// ---- a plan on its own, as the programs' own text (a packaged pipeline carries one)
+// ---- a plan on its own, as the programs' own text (a packaged pipeline
+// carries one)
 std::string toJson(const model::Plan& plan);
-std::optional<model::Plan> planOf(const std::string& json);  // nullopt: not an object
+std::optional<model::Plan> planOf(
+    const std::string& json);  // nullopt: not an object
 
-std::string logLine(const std::string& text);  // {"log":..}
+std::string logLine(const std::string& text);                 // {"log":..}
 std::string sampleLine(const engine::MetricsSample& sample);  // {"sample":..}
-std::string errorLine(const std::string& why); // {"error":..}: the answer's "why not", or a request it cannot read
-// {"result":..}: Report, RunResult (with its element), VersionInfo, FactoryList, FactoryInfo, CompatibleFactories, ParsedCaps, Imported
-template <class T> std::string resultLine(const T& result);
+std::string errorLine(
+    const std::string& why);  // {"error":..}: the answer's "why not", or a
+                              // request it cannot read
+// {"result":..}: Report, RunResult (with its element), VersionInfo,
+// FactoryList, FactoryInfo, CompatibleFactories, ParsedCaps, Imported
+template <class T>
+std::string resultLine(const T& result);
 
 // One line from a worker.
 class Frame {
-public:
-    enum class Kind { Log, Sample, Error, Result };
-    static std::optional<Frame> of(const std::string& line);  // nullopt: not a frame
-    Kind kind() const { return kind_; }
-    const std::string& text() const { return text_; }       // the log line or the error
-    template <class T> bool read(T& out) const;              // a result line's value (the types resultLine writes) or a sample's
+ public:
+  enum class Kind { Log, Sample, Error, Result };
+  static std::optional<Frame> of(
+      const std::string& line);  // nullopt: not a frame
+  Kind kind() const { return kind_; }
+  const std::string& text() const {
+    return text_;
+  }  // the log line or the error
+  template <class T>
+  bool read(T& out) const;  // a result line's value (the types resultLine
+                            // writes) or a sample's
 
-private:
-    Kind kind_ = Kind::Error;
-    std::string text_;
-    std::shared_ptr<const json::Value> value_;
+ private:
+  Kind kind_ = Kind::Error;
+  std::string text_;
+  std::shared_ptr<const json::Value> value_;
 };
 
 }  // namespace gps::wire

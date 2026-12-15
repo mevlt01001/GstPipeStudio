@@ -1,6 +1,8 @@
-// package.h – a pipeline made into a package: a shared library that other programs load.
-// Secret (C32): what is checked before, what is compiled, what the package's folder holds:
-//   lib<name>.so, INTEGRATION.md, example_host.cpp, include/gps_runtime/, src/pipeline.cpp, plugins/
+// package.h – a pipeline made into a package: a shared library that other
+// programs load. Secret (C32): what is checked before, what is compiled, what
+// the package's folder holds:
+//   lib<name>.so, INTEGRATION.md, example_host.cpp, include/gps_runtime/,
+//   src/pipeline.cpp, plugins/
 // What the library does once loaded is ship.module's.
 #pragma once
 
@@ -20,38 +22,46 @@
 namespace gps::ship {
 
 struct Order {
-    std::string name;                  // of the package, and of its GStreamer element
-    std::string version, description;  // "": 0.1.0, and a sentence with the name
-    model::Plan plan;
-    std::map<std::string, std::string> modules;  // factory -> its plugin file, to go into the package if the plan uses it
+  std::string name;  // of the package, and of its GStreamer element
+  std::string version, description;  // "": 0.1.0, and a sentence with the name
+  model::Plan plan;
+  std::map<std::string, std::string>
+      modules;  // factory -> its plugin file, to go into the package if the
+                // plan uses it
 };
 
-struct Places {          // absolute folders
-    std::string kit;     // what a package is built with (ship/module/kit)
-    std::string folder;  // where the package goes; made if it is not there
+struct Places {        // absolute folders
+  std::string kit;     // what a package is built with (ship/module/kit)
+  std::string folder;  // where the package goes; made if it is not there
 };
 
 struct Package {
-    std::string library, guide, example;  // files
-    Manifest manifest;
+  std::string library, guide, example;  // files
+  Manifest manifest;
 };
 
 struct Outcome {
-    std::optional<Package> package;
-    std::string message;                      // why there is none
-    std::vector<os::Diagnostic> diagnostics;  // what the compiler said, also when it went well
+  std::optional<Package> package;
+  std::string message;  // why there is none
+  std::vector<os::Diagnostic>
+      diagnostics;  // what the compiler said, also when it went well
 };
 
-// Blocks; line and stop as in os::build. Until everything is made and the library was seen to load, the folder is not
-// touched; what else is in it stays.
-Outcome package(engine::Catalog& catalog, const Order& order, const Places& places,
-                const std::function<void(const std::string&)>& line, const std::function<bool()>& stop);
+// Blocks; line and stop as in os::build. Until everything is made and the
+// library was seen to load, the folder is not touched; what else is in it
+// stays.
+Outcome package(engine::Catalog& catalog, const Order& order,
+                const Places& places,
+                const std::function<void(const std::string&)>& line,
+                const std::function<bool()>& stop);
 wire::ShipReply replyTo(const Outcome& outcome);  // as gps-ship answers
 
 // What a package's INTEGRATION.md will say, without making one.
 struct Guide {
-    std::string text;
+  std::string text;
 };
-std::variant<Guide, std::string> guideOf(engine::Catalog& catalog, const Order& order);  // the string: it cannot be packaged
+std::variant<Guide, std::string> guideOf(
+    engine::Catalog& catalog,
+    const Order& order);  // the string: it cannot be packaged
 
 }  // namespace gps::ship

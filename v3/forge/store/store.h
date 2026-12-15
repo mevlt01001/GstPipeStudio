@@ -1,9 +1,12 @@
 // store.h – the custom elements on the disk: one folder each.
-// Secret (C31): the folders' layout, plugin.json's place and the keys it has besides the definition's, what makes a
-// folder an element, how a half-written one is never seen; how a build is remembered, so that only a module that was
-// verified, from the sources as they are, is installed; what makes GStreamer notice a new module. Nothing is kept in
-// memory: every answer is read from the disk.
-//   <root>/<id>/plugin.json, <id>.cpp, CMakeLists.txt, build/, .build-status.json    <root>/.bin/libgst<id>.so
+// Secret (C31): the folders' layout, plugin.json's place and the keys it has
+// besides the definition's, what makes a folder an element, how a half-written
+// one is never seen; how a build is remembered, so that only a module that was
+// verified, from the sources as they are, is installed; what makes GStreamer
+// notice a new module. Nothing is kept in memory: every answer is read from the
+// disk.
+//   <root>/<id>/plugin.json, <id>.cpp, CMakeLists.txt, build/,
+//   .build-status.json    <root>/.bin/libgst<id>.so
 #pragma once
 
 #include <map>
@@ -17,68 +20,100 @@
 
 namespace gps::forge {
 
-enum class State { NeedsBuild, Built, Outdated, Failed };  // Outdated: what was built is not what the files say now
-enum class Installed { No, Old, Current };                // Old: not the module that was verified last
-const char* name(State state);          // "needs-build", "built", "outdated", "failed"
+enum class State {
+  NeedsBuild,
+  Built,
+  Outdated,
+  Failed
+};  // Outdated: what was built is not what the files say now
+enum class Installed {
+  No,
+  Old,
+  Current
+};  // Old: not the module that was verified last
+const char* name(State state);  // "needs-build", "built", "outdated", "failed"
 const char* name(Installed installed);  // "no", "old", "current"
 
 struct Entry {
-    Spec spec;
-    std::string folder;
-    std::string source;       // the file its author writes in; "" when binaryOnly
-    std::string module;       // its module's file name in binaries()
-    bool binaryOnly = false;  // a module that came without its source
-    State state = State::NeedsBuild;
-    Installed installed = Installed::No;
-    std::string error;        // of the last build
+  Spec spec;
+  std::string folder;
+  std::string source;       // the file its author writes in; "" when binaryOnly
+  std::string module;       // its module's file name in binaries()
+  bool binaryOnly = false;  // a module that came without its source
+  State state = State::NeedsBuild;
+  Installed installed = Installed::No;
+  std::string error;  // of the last build
 };
 
-std::string binaries(const std::string& root);  // the folder of the installed modules, for GStreamer's plugin path
+std::string binaries(
+    const std::string& root);  // the folder of the installed modules, for
+                               // GStreamer's plugin path
 
 struct Build {  // what is remembered of a build; empty: there was none
-    std::string fingerprint;  // of the sources that were verified
-    std::string module;       // the hash of the module that was verified
-    std::string error, output;
+  std::string fingerprint;  // of the sources that were verified
+  std::string module;       // the hash of the module that was verified
+  std::string error, output;
 };
 
-using FileTexts = std::vector<std::pair<std::string, std::string>>;  // name, text
+using FileTexts =
+    std::vector<std::pair<std::string, std::string>>;  // name, text
 
 class Store {
-public:
-    explicit Store(std::string root) : root_(std::move(root)) {}
+ public:
+  explicit Store(std::string root) : root_(std::move(root)) {}
 
-    std::vector<Entry> list() const;  // by id; a folder that is no element, or whose plugin.json is wrong, is left out
-    std::optional<Entry> find(const std::string& id) const;
-    std::map<std::string, std::string> installedModules() const;  // of those that can be used now: id -> its module's file
-    std::optional<std::string> text(const std::string& id, const std::string& file) const;  // of one of its files
+  std::vector<Entry> list() const;  // by id; a folder that is no element, or
+                                    // whose plugin.json is wrong, is left out
+  std::optional<Entry> find(const std::string& id) const;
+  std::map<std::string, std::string> installedModules()
+      const;  // of those that can be used now: id -> its module's file
+  std::optional<std::string> text(
+      const std::string& id,
+      const std::string& file) const;  // of one of its files
 
-    // The string says why not; the folder then is as it was.
-    std::optional<std::string> add(const Spec& spec, const FileTexts& files);
-    std::optional<std::string> replace(const Spec& spec, const FileTexts& files);  // of an element that is there
-    std::optional<std::string> setText(const std::string& id, const std::string& file, const std::string& text);  // the same, of one file
+  // The string says why not; the folder then is as it was.
+  std::optional<std::string> add(const Spec& spec, const FileTexts& files);
+  std::optional<std::string> replace(
+      const Spec& spec, const FileTexts& files);  // of an element that is there
+  std::optional<std::string> setText(
+      const std::string& id, const std::string& file,
+      const std::string& text);  // the same, of one file
 
-    // Building: what it starts from, where it is made, what came of it.
-    std::string fingerprint(const std::string& id) const;  // of its sources; "" when they cannot be read
-    std::string buildFolder(const std::string& id) const;
-    std::string builtModule(const std::string& id) const;  // the file a build makes
-    std::string moduleHash(const std::string& id) const;   // of that file; "" when it is not there
-    std::optional<std::string> record(const std::string& id, const Build& build);
-    std::optional<std::string> publish(const std::string& id);  // puts the built module into binaries()
+  // Building: what it starts from, where it is made, what came of it.
+  std::string fingerprint(const std::string& id)
+      const;  // of its sources; "" when they cannot be read
+  std::string buildFolder(const std::string& id) const;
+  std::string builtModule(
+      const std::string& id) const;  // the file a build makes
+  std::string moduleHash(
+      const std::string& id) const;  // of that file; "" when it is not there
+  std::optional<std::string> record(const std::string& id, const Build& build);
+  std::optional<std::string> publish(
+      const std::string& id);  // puts the built module into binaries()
 
-    // Bringing elements in from elsewhere. The string says why not; nothing is then left of it.
-    std::variant<Spec, std::string> definitionIn(const std::string& folder) const;  // of a folder of sources
-    std::optional<std::string> addFolder(const Spec& spec, const std::string& folder);
-    std::optional<std::string> moduleProblem(const std::string& file) const;        // why it can be no module here
-    std::optional<std::string> addModule(const std::vector<Spec>& specs, const std::string& file);  // without a source
+  // Bringing elements in from elsewhere. The string says why not; nothing is
+  // then left of it.
+  std::variant<Spec, std::string> definitionIn(
+      const std::string& folder) const;  // of a folder of sources
+  std::optional<std::string> addFolder(const Spec& spec,
+                                       const std::string& folder);
+  std::optional<std::string> moduleProblem(
+      const std::string& file) const;  // why it can be no module here
+  std::optional<std::string> addModule(
+      const std::vector<Spec>& specs,
+      const std::string& file);  // without a source
 
-private:
-    std::string folderOf(const std::string& id) const { return root_ + "/" + id; }
-    std::optional<Entry> entryIn(const std::string& folder) const;
-    bool moduleTaken(const std::string& module) const;
-    template <class Fill> std::optional<std::string> make(const Spec& spec, const std::string& module, Fill fill);
-    std::optional<std::string> install(const std::string& module, const std::string& bytes);
+ private:
+  std::string folderOf(const std::string& id) const { return root_ + "/" + id; }
+  std::optional<Entry> entryIn(const std::string& folder) const;
+  bool moduleTaken(const std::string& module) const;
+  template <class Fill>
+  std::optional<std::string> make(const Spec& spec, const std::string& module,
+                                  Fill fill);
+  std::optional<std::string> install(const std::string& module,
+                                     const std::string& bytes);
 
-    std::string root_;
+  std::string root_;
 };
 
 }  // namespace gps::forge

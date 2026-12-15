@@ -1,6 +1,7 @@
 // editrules.h – edits a document.
-// Secret (C24): what an edit may do and what it takes along: which pad a link goes to, what goes when an element goes.
-// A refused edit says why and leaves the document as it was. Whether a property's value fits is not asked here;
+// Secret (C24): what an edit may do and what it takes along: which pad a link
+// goes to, what goes when an element goes. A refused edit says why and leaves
+// the document as it was. Whether a property's value fits is not asked here;
 // validation tells.
 #pragma once
 
@@ -21,59 +22,83 @@ namespace gps::doc {
 using Why = std::optional<std::string>;  // why not; nullopt: it was done
 using Values = std::map<std::string, std::string>;
 
-// The two ends of a link, as a person names them. A pad is an Always pad's name, a template ("src_%u", the first free
-// one of it), a numbered one of it ("src_%u#1"), or "": the only one the
-// element can offer that fits the other end.
+// The two ends of a link, as a person names them. A pad is an Always pad's
+// name, a template ("src_%u", the first free one of it), a numbered one of it
+// ("src_%u#1"), or "": the only one the element can offer that fits the other
+// end.
 struct Ends {
-    std::string src, srcPad, sink, sinkPad;
+  std::string src, srcPad, sink, sinkPad;
 };
 
-// The pads of a template's content a link to a reference of it may name, as "<member>.<pad>": those without a link inside.
-// A Request src pad is none: its element would have to ask for it, and that is in the template.
-std::vector<model::PadTemplateInfo> openPads(const model::Graph& content, engine::Catalog& catalog);
+// The pads of a template's content a link to a reference of it may name, as
+// "<member>.<pad>": those without a link inside. A Request src pad is none: its
+// element would have to ask for it, and that is in the template.
+std::vector<model::PadTemplateInfo> openPads(const model::Graph& content,
+                                             engine::Catalog& catalog);
 
 class Editor {
-public:
-    // templates: what the document may refer to; without it what is inside a reference is taken as written.
-    Editor(model::Graph& graph, engine::Catalog& catalog, TemplateSource templates = {})
-        : graph_(graph), catalog_(catalog), templates_(std::move(templates)) {}
+ public:
+  // templates: what the document may refer to; without it what is inside a
+  // reference is taken as written.
+  Editor(model::Graph& graph, engine::Catalog& catalog,
+         TemplateSource templates = {})
+      : graph_(graph), catalog_(catalog), templates_(std::move(templates)) {}
 
-    struct Added {
-        std::vector<std::string> names;
-    };
-    std::variant<Added, std::string> add(const std::string& factory, const Values& properties);
-    std::variant<Added, std::string> addTemplate(const std::string& name, const Values& parameters);  // a reference to it
-    Added append(const model::Graph& other);  // an imported document's elements, under new names, and its links
-    // Its links, run-time parameters and traces in template copies go too. heal: what it stood between is linked.
-    Why remove(const std::string& element, bool heal);
-    // nullopt: the default. Of a reference: its template's parameters.
-    Why setProperties(const std::string& element, const std::map<std::string, std::optional<std::string>>& values);
-    Why connect(const Ends& ends, const std::string& caps, const Values& sinkPadProps = {});  // of the sink pad: compositor's xpos
-    // By the src pad of the link; "" the element's only linked one. A Request pad goes with its link, and the later ones
-    // of its template move down: a pad left without a link would keep the pipeline from running.
-    Why disconnect(const std::string& element, const std::string& pad);
-    Why setCaps(const std::string& element, const std::string& pad, const std::string& caps);
-    Why setSinkPadProperties(const std::string& element, const std::string& pad, const std::map<std::string, std::optional<std::string>>& values);
-    // A known name: elsewhere now. Of a reference: "<member>.<property>", or one of its template's parameters.
-    Why expose(const std::string& name, const std::string& element, const std::string& property);
+  struct Added {
+    std::vector<std::string> names;
+  };
+  std::variant<Added, std::string> add(const std::string& factory,
+                                       const Values& properties);
+  std::variant<Added, std::string> addTemplate(
+      const std::string& name, const Values& parameters);  // a reference to it
+  Added append(const model::Graph& other);  // an imported document's elements,
+                                            // under new names, and its links
+  // Its links, run-time parameters and traces in template copies go too. heal:
+  // what it stood between is linked.
+  Why remove(const std::string& element, bool heal);
+  // nullopt: the default. Of a reference: its template's parameters.
+  Why setProperties(
+      const std::string& element,
+      const std::map<std::string, std::optional<std::string>>& values);
+  Why connect(
+      const Ends& ends, const std::string& caps,
+      const Values& sinkPadProps = {});  // of the sink pad: compositor's xpos
+  // By the src pad of the link; "" the element's only linked one. A Request pad
+  // goes with its link, and the later ones of its template move down: a pad
+  // left without a link would keep the pipeline from running.
+  Why disconnect(const std::string& element, const std::string& pad);
+  Why setCaps(const std::string& element, const std::string& pad,
+              const std::string& caps);
+  Why setSinkPadProperties(
+      const std::string& element, const std::string& pad,
+      const std::map<std::string, std::optional<std::string>>& values);
+  // A known name: elsewhere now. Of a reference: "<member>.<property>", or one
+  // of its template's parameters.
+  Why expose(const std::string& name, const std::string& element,
+             const std::string& property);
 
-private:
-    struct SrcEnd {
-        model::SrcPadKey key;
-        bool request = false;  // asked for, not found
-    };
-    using Pads = std::vector<model::PadTemplateInfo>;
-    struct Node;
-    std::optional<Node> nodeOf(const std::string& name) const;
-    Why sinkPadProblem(const model::SinkPadKey& pad, const std::string& property) const;
-    Pads padsOf(const std::string& element, bool src, const std::string& pad) const;  // pad "": all; none when they are not known
-    // others: what the link may go on to at its other end.
-    std::variant<SrcEnd, std::string> freeSrc(const std::string& element, const std::string& pad, const Pads& others);
-    std::variant<model::SinkPadKey, std::string> freeSink(const std::string& element, const std::string& pad, const Pads& others);
+ private:
+  struct SrcEnd {
+    model::SrcPadKey key;
+    bool request = false;  // asked for, not found
+  };
+  using Pads = std::vector<model::PadTemplateInfo>;
+  struct Node;
+  std::optional<Node> nodeOf(const std::string& name) const;
+  Why sinkPadProblem(const model::SinkPadKey& pad,
+                     const std::string& property) const;
+  Pads padsOf(const std::string& element, bool src, const std::string& pad)
+      const;  // pad "": all; none when they are not known
+  // others: what the link may go on to at its other end.
+  std::variant<SrcEnd, std::string> freeSrc(const std::string& element,
+                                            const std::string& pad,
+                                            const Pads& others);
+  std::variant<model::SinkPadKey, std::string> freeSink(
+      const std::string& element, const std::string& pad, const Pads& others);
 
-    model::Graph& graph_;
-    engine::Catalog& catalog_;
-    TemplateSource templates_;
+  model::Graph& graph_;
+  engine::Catalog& catalog_;
+  TemplateSource templates_;
 };
 
 }  // namespace gps::doc

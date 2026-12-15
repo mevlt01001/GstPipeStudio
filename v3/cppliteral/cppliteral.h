@@ -6,6 +6,8 @@
 
 namespace gps {
 
-std::string cppLiteral(const std::string& text);  // "text", quotes included; a NUL byte cannot come back out of it
+std::string cppLiteral(
+    const std::string& text);  // "text", quotes included; a NUL byte cannot
+                               // come back out of it
 
 }  // namespace gps

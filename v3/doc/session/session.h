@@ -1,6 +1,6 @@
 // session.h – one document at work: opened, changed, validated, saved.
-// Secret: a document's life – the file it is in, whether it was changed since, and whether what validation last said is
-// still about it.
+// Secret: a document's life – the file it is in, whether it was changed since,
+// and whether what validation last said is still about it.
 #pragma once
 
 #include <functional>
@@ -17,44 +17,62 @@
 namespace gps::doc {
 
 struct Validation {
-    engine::Report report;
-    std::vector<std::string> left;  // the elements no source leads to; they were not played, so report.complete is false
+  engine::Report report;
+  std::vector<std::string> left;  // the elements no source leads to; they were
+                                  // not played, so report.complete is false
 };
 
 class Session {
-public:
-    // The last library is the user's own: where a template is saved.
-    Session(engine::Engine& engine, std::vector<std::string> templateLibraries)
-        : engine_(engine), libraries_(std::move(templateLibraries)) {}
+ public:
+  // The last library is the user's own: where a template is saved.
+  Session(engine::Engine& engine, std::vector<std::string> templateLibraries)
+      : engine_(engine), libraries_(std::move(templateLibraries)) {}
 
-    const model::Graph& graph() const { return graph_; }
-    const std::string& path() const { return path_; }  // "": never opened or saved
-    bool modified() const { return modified_; }        // since it was opened or saved
-    const std::optional<Validation>& validation() const { return validation_; }  // the last one; none after a change
+  const model::Graph& graph() const { return graph_; }
+  const std::string& path() const {
+    return path_;
+  }  // "": never opened or saved
+  bool modified() const { return modified_; }  // since it was opened or saved
+  const std::optional<Validation>& validation() const {
+    return validation_;
+  }  // the last one; none after a change
 
-    // These say why not; nullopt: done. A refused one leaves everything as it was.
-    std::optional<std::string> edit(const std::function<std::optional<std::string>(model::Graph&)>& change);  // all of it or nothing
-    std::optional<std::string> open(const std::string& path);                  // not over changes that are not saved
-    std::optional<std::string> save(const std::string& path, bool overwrite);  // "": the file it is in; overwrite: another file that is there
+  // These say why not; nullopt: done. A refused one leaves everything as it
+  // was.
+  std::optional<std::string> edit(
+      const std::function<std::optional<std::string>(model::Graph&)>&
+          change);  // all of it or nothing
+  std::optional<std::string> open(
+      const std::string& path);  // not over changes that are not saved
+  std::optional<std::string> save(
+      const std::string& path,
+      bool overwrite);  // "": the file it is in; overwrite: another file that
+                        // is there
 
-    std::variant<model::Plan, std::string> plan() const;  // all of it, as it is run, saved and packaged; the string: why there is none
-    // Plays the part a source leads to. The string: there is no plan.
-    std::variant<Validation, std::string> validate(const engine::CancelToken& cancel);
+  std::variant<model::Plan, std::string> plan()
+      const;  // all of it, as it is run, saved and packaged; the string: why
+              // there is none
+  // Plays the part a source leads to. The string: there is no plan.
+  std::variant<Validation, std::string> validate(
+      const engine::CancelToken& cancel);
 
-    // The templates the document may refer to: those beside its file, then the libraries'.
-    TemplateSource templates() const;
-    std::vector<TemplateFile> templateFiles() const;
-    std::optional<std::string> saveTemplate(const std::string& name, bool overwrite) const;  // the document as one; the string: why not
+  // The templates the document may refer to: those beside its file, then the
+  // libraries'.
+  TemplateSource templates() const;
+  std::vector<TemplateFile> templateFiles() const;
+  std::optional<std::string> saveTemplate(
+      const std::string& name,
+      bool overwrite) const;  // the document as one; the string: why not
 
-private:
-    std::string folder() const;  // "": it is in no file
+ private:
+  std::string folder() const;  // "": it is in no file
 
-    engine::Engine& engine_;
-    std::vector<std::string> libraries_;
-    model::Graph graph_;
-    std::string path_;
-    bool modified_ = false;
-    std::optional<Validation> validation_;
+  engine::Engine& engine_;
+  std::vector<std::string> libraries_;
+  model::Graph graph_;
+  std::string path_;
+  bool modified_ = false;
+  std::optional<Validation> validation_;
 };
 
 }  // namespace gps::doc

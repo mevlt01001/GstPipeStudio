@@ -98,133 +98,223 @@ A template is a pipeline with a pad or more left open, used as one element in ot
 // ---- resources
 
 struct Resource {
-    const char *uri, *name, *type;
-    std::string (*read)(const Studio&, const Stop&);
+  const char *uri, *name, *type;
+  std::string (*read)(const Studio&, const Stop&);
 };
 std::string manual();
 const Resource kResources[] = {
-    {"gps://guide/driver-manual", "Driver Manual", "text/markdown", [](const Studio&, const Stop&) { return manual(); }},
-    {"gps://guide/element-sdk", "ElementSDK Guide", "text/markdown", [](const Studio&, const Stop&) { return elementGuide(); }},
-    {"gps://guide/runtime-sdk", "RuntimeSDK Guide", "text/markdown", [](const Studio&, const Stop&) { return runtimeGuide(); }},
-    {"gps://workspace/active-pipeline", "Active Pipeline", "application/json", [](const Studio& s, const Stop& stop) { return getPipelineState(s, json::Value{}, stop).text; }},
-    {"gps://workspace/custom-plugins", "Custom Plugins", "application/json", [](const Studio& s, const Stop& stop) { return listCustomPlugins(s, json::Value{}, stop).text; }},
+    {"gps://guide/driver-manual", "Driver Manual", "text/markdown",
+     [](const Studio&, const Stop&) { return manual(); }},
+    {"gps://guide/element-sdk", "ElementSDK Guide", "text/markdown",
+     [](const Studio&, const Stop&) { return elementGuide(); }},
+    {"gps://guide/runtime-sdk", "RuntimeSDK Guide", "text/markdown",
+     [](const Studio&, const Stop&) { return runtimeGuide(); }},
+    {"gps://workspace/active-pipeline", "Active Pipeline", "application/json",
+     [](const Studio& s, const Stop& stop) {
+       return getPipelineState(s, json::Value{}, stop).text;
+     }},
+    {"gps://workspace/custom-plugins", "Custom Plugins", "application/json",
+     [](const Studio& s, const Stop& stop) {
+       return listCustomPlugins(s, json::Value{}, stop).text;
+     }},
 };
 const std::string kGuide = "gps://guide/";
 
 // ---- prompts
 
 struct Prompt {
-    const char *name, *help;
-    std::vector<std::pair<const char*, const char*>> arguments;  // name, help
-    std::string (*text)(const json::Value& arguments);
+  const char *name, *help;
+  std::vector<std::pair<const char*, const char*>> arguments;  // name, help
+  std::string (*text)(const json::Value& arguments);
 };
-std::string textOr(const json::Value& arguments, const char* name, const char* otherwise) {
-    const std::string given = text(arguments, name);
-    return given.empty() ? otherwise : given;
+std::string textOr(const json::Value& arguments, const char* name,
+                   const char* otherwise) {
+  const std::string given = text(arguments, name);
+  return given.empty() ? otherwise : given;
 }
 const Prompt kPrompts[] = {
-    {"architect_pipeline", "Designs a GStreamer / DeepStream pipeline: first the questions, then the pipeline", {{"goal", "what the pipeline is for"}},
+    {"architect_pipeline",
+     "Designs a GStreamer / DeepStream pipeline: first the questions, then the "
+     "pipeline",
+     {{"goal", "what the pipeline is for"}},
      [](const json::Value& a) {
-         return "Follow Clarify -> Plan -> Mutate -> Validate:\n1. Goal: " + textOr(a, "goal", "Design a real-time streaming pipeline") +
-                "\n2. Call get_pipeline_state, then search_elements and inspect_element to see which elements this machine has.\n"
-                "3. Ask about what is not clear: the media format, hardware acceleration, the network.\n"
-                "4. Build it with edit_pipeline, then call validate_pipeline and probe_pipeline_metrics.\n"
-                "5. When it is complete, offer to save it with save_pipeline.";
+       return "Follow Clarify -> Plan -> Mutate -> Validate:\n1. Goal: " +
+              textOr(a, "goal", "Design a real-time streaming pipeline") +
+              "\n2. Call get_pipeline_state, then search_elements and "
+              "inspect_element to see which elements this machine has.\n"
+              "3. Ask about what is not clear: the media format, hardware "
+              "acceleration, the network.\n"
+              "4. Build it with edit_pipeline, then call validate_pipeline and "
+              "probe_pipeline_metrics.\n"
+              "5. When it is complete, offer to save it with save_pipeline.";
      }},
-    {"create_custom_element", "Makes a GStreamer element of one's own, in C++", {{"name", "the element's id"}, {"purpose", "what it does"}},
+    {"create_custom_element",
+     "Makes a GStreamer element of one's own, in C++",
+     {{"name", "the element's id"}, {"purpose", "what it does"}},
      [](const json::Value& a) {
-         return "Make the custom GStreamer element '" + textOr(a, "name", "customnode") + "': " + textOr(a, "purpose", "ask what it must do") +
-                ".\n1. Call search_elements: perhaps an installed element does it.\n2. Call get_studio_manual with topic element-sdk.\n"
-                "3. Call scaffold_custom_plugin, then get_custom_plugin_code and update_custom_plugin_code with the processing in it.\n"
-                "4. Call build_custom_plugin until its status is ok.\n5. Use it in a small pipeline and call validate_pipeline.";
+       return "Make the custom GStreamer element '" +
+              textOr(a, "name", "customnode") +
+              "': " + textOr(a, "purpose", "ask what it must do") +
+              ".\n1. Call search_elements: perhaps an installed element does "
+              "it.\n2. Call get_studio_manual with topic element-sdk.\n"
+              "3. Call scaffold_custom_plugin, then get_custom_plugin_code and "
+              "update_custom_plugin_code with the processing in it.\n"
+              "4. Call build_custom_plugin until its status is ok.\n5. Use it "
+              "in a small pipeline and call validate_pipeline.";
      }},
-    {"host_ui_integration_handoff", "Makes the pipeline a library and writes the text for who builds the program around it",
-     {{"moduleName", "the library's name"}, {"targetAudience", "who builds the program"}},
+    {"host_ui_integration_handoff",
+     "Makes the pipeline a library and writes the text for who builds the "
+     "program around it",
+     {{"moduleName", "the library's name"},
+      {"targetAudience", "who builds the program"}},
      [](const json::Value& a) {
-         return "Hand the pipeline over as the library '" + textOr(a, "moduleName", "pipeline_engine") + "' to " + textOr(a, "targetAudience", "the host program's team") +
-                ".\n1. Expose every property they must set while it runs: edit_pipeline, expose_param.\n2. Call validate_pipeline.\n"
-                "3. Ask which folder it goes to, then call export_pipeline_so.\n4. Call generate_host_integration_prompt and give them its text.";
+       return "Hand the pipeline over as the library '" +
+              textOr(a, "moduleName", "pipeline_engine") + "' to " +
+              textOr(a, "targetAudience", "the host program's team") +
+              ".\n1. Expose every property they must set while it runs: "
+              "edit_pipeline, expose_param.\n2. Call validate_pipeline.\n"
+              "3. Ask which folder it goes to, then call "
+              "export_pipeline_so.\n4. Call generate_host_integration_prompt "
+              "and give them its text.";
      }},
 };
 
 // ---- the manual
 
 std::string manual() {
-    std::string out = kBriefing;
-    out += "\n## 4. Tools\n\n| Tool | Arguments | Does |\n|---|---|---|\n";
-    for (const Tool& t : tools()) out += "| `" + t.name + "` | " + fieldsFor(t.arguments) + " | " + t.help + " |\n";
-    out += kOperations;
-    for (const Operation& o : operations()) out += "| `" + o.name + "` | " + fieldsFor(o.arguments) + " | " + o.help + " |\n";
-    out += kPads;
-    out += "Resources: ";
-    for (const Resource& r : kResources) out += std::string(&r == kResources ? "`" : ", `") + r.uri + "`";
-    out += ".\nPrompts: ";
-    for (const Prompt& p : kPrompts) {
-        out += std::string(&p == kPrompts ? "`" : ", `") + p.name + "` (";
-        for (const auto& [name, help] : p.arguments) out += (name == p.arguments[0].first ? "`" : ", `") + std::string(name) + "`";
-        out += ")";
-    }
-    return out + ".\n";
+  std::string out = kBriefing;
+  out += "\n## 4. Tools\n\n| Tool | Arguments | Does |\n|---|---|---|\n";
+  for (const Tool& t : tools())
+    out += "| `" + t.name + "` | " + fieldsFor(t.arguments) + " | " + t.help +
+           " |\n";
+  out += kOperations;
+  for (const Operation& o : operations())
+    out += "| `" + o.name + "` | " + fieldsFor(o.arguments) + " | " + o.help +
+           " |\n";
+  out += kPads;
+  out += "Resources: ";
+  for (const Resource& r : kResources)
+    out += std::string(&r == kResources ? "`" : ", `") + r.uri + "`";
+  out += ".\nPrompts: ";
+  for (const Prompt& p : kPrompts) {
+    out += std::string(&p == kPrompts ? "`" : ", `") + p.name + "` (";
+    for (const auto& [name, help] : p.arguments)
+      out += (name == p.arguments[0].first ? "`" : ", `") + std::string(name) +
+             "`";
+    out += ")";
+  }
+  return out + ".\n";
 }
 
 }  // namespace
 
 std::string briefing() {
-    return std::string(kBriefing) + "\nThe rest of this manual, with every tool, every operation and how pads are named: call `get_studio_manual` before "
-                                    "your first `edit_pipeline`.\n";
+  return std::string(kBriefing) +
+         "\nThe rest of this manual, with every tool, every operation and how "
+         "pads are named: call `get_studio_manual` before "
+         "your first `edit_pipeline`.\n";
 }
 
 std::vector<std::string> guideTopics() {
-    std::vector<std::string> out;
-    for (const Resource& r : kResources)
-        if (std::string(r.uri).rfind(kGuide, 0) == 0) out.push_back(r.uri + kGuide.size());
-    return out;
+  std::vector<std::string> out;
+  for (const Resource& r : kResources)
+    if (std::string(r.uri).rfind(kGuide, 0) == 0)
+      out.push_back(r.uri + kGuide.size());
+  return out;
 }
 
-Answer getStudioManual(const Studio& studio, const json::Value& arguments, const Stop& stop) {
-    const std::string topic = text(arguments, "topic");
-    for (const Resource& r : kResources)
-        if (r.uri == kGuide + topic) return {r.read(studio, stop)};
-    return {manual()};
+Answer getStudioManual(const Studio& studio, const json::Value& arguments,
+                       const Stop& stop) {
+  const std::string topic = text(arguments, "topic");
+  for (const Resource& r : kResources)
+    if (r.uri == kGuide + topic) return {r.read(studio, stop)};
+  return {manual()};
 }
 
 std::string resourceList() {
-    json::Writer w;
-    w.beginObject().key("resources").beginArray();
-    for (const Resource& r : kResources) w.beginObject().key("uri").string(r.uri).key("name").string(r.name).key("mimeType").string(r.type).end();
-    return w.end().end().str();
+  json::Writer w;
+  w.beginObject().key("resources").beginArray();
+  for (const Resource& r : kResources)
+    w.beginObject()
+        .key("uri")
+        .string(r.uri)
+        .key("name")
+        .string(r.name)
+        .key("mimeType")
+        .string(r.type)
+        .end();
+  return w.end().end().str();
 }
 
-std::optional<std::string> resource(const Studio& studio, const std::string& uri, const Stop& stop) {
-    for (const Resource& r : kResources) {
-        if (uri != r.uri) continue;
-        json::Writer w;
-        w.beginObject().key("contents").beginArray().beginObject().key("uri").string(uri).key("mimeType").string(r.type);
-        return w.key("text").string(r.read(studio, stop)).end().end().end().str();
-    }
-    return std::nullopt;
+std::optional<std::string> resource(const Studio& studio,
+                                    const std::string& uri, const Stop& stop) {
+  for (const Resource& r : kResources) {
+    if (uri != r.uri) continue;
+    json::Writer w;
+    w.beginObject()
+        .key("contents")
+        .beginArray()
+        .beginObject()
+        .key("uri")
+        .string(uri)
+        .key("mimeType")
+        .string(r.type);
+    return w.key("text").string(r.read(studio, stop)).end().end().end().str();
+  }
+  return std::nullopt;
 }
 
 std::string promptList() {
-    json::Writer w;
-    w.beginObject().key("prompts").beginArray();
-    for (const Prompt& p : kPrompts) {
-        w.beginObject().key("name").string(p.name).key("description").string(p.help).key("arguments").beginArray();
-        for (const auto& [name, help] : p.arguments)
-            w.beginObject().key("name").string(name).key("description").string(help).key("required").boolean(false).end();
-        w.end().end();
-    }
-    return w.end().end().str();
+  json::Writer w;
+  w.beginObject().key("prompts").beginArray();
+  for (const Prompt& p : kPrompts) {
+    w.beginObject()
+        .key("name")
+        .string(p.name)
+        .key("description")
+        .string(p.help)
+        .key("arguments")
+        .beginArray();
+    for (const auto& [name, help] : p.arguments)
+      w.beginObject()
+          .key("name")
+          .string(name)
+          .key("description")
+          .string(help)
+          .key("required")
+          .boolean(false)
+          .end();
+    w.end().end();
+  }
+  return w.end().end().str();
 }
 
-std::optional<std::string> prompt(const std::string& name, const json::Value& arguments) {
-    for (const Prompt& p : kPrompts) {
-        if (name != p.name) continue;
-        json::Writer w;
-        w.beginObject().key("description").string(p.help).key("messages").beginArray().beginObject().key("role").string("user");
-        return w.key("content").beginObject().key("type").string("text").key("text").string(p.text(arguments)).end().end().end().end().str();
-    }
-    return std::nullopt;
+std::optional<std::string> prompt(const std::string& name,
+                                  const json::Value& arguments) {
+  for (const Prompt& p : kPrompts) {
+    if (name != p.name) continue;
+    json::Writer w;
+    w.beginObject()
+        .key("description")
+        .string(p.help)
+        .key("messages")
+        .beginArray()
+        .beginObject()
+        .key("role")
+        .string("user");
+    return w.key("content")
+        .beginObject()
+        .key("type")
+        .string("text")
+        .key("text")
+        .string(p.text(arguments))
+        .end()
+        .end()
+        .end()
+        .end()
+        .str();
+  }
+  return std::nullopt;
 }
 
 }  // namespace gps::ai

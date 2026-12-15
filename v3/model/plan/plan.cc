@@ -9,9 +9,9 @@ namespace gps::model {
 namespace {
 
 bool validName(const std::string& name) {
-    return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-    });
+  return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
+    return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
+  });
 }
 
 PlanError error(const std::string& message) { return PlanError{message}; }
@@ -19,69 +19,86 @@ PlanError error(const std::string& message) { return PlanError{message}; }
 }  // namespace
 
 const Plan::Element* Plan::find(const std::string& name) const {
-    for (const Element& e : elements) {
-        if (e.name == name) return &e;
-    }
-    return nullptr;
+  for (const Element& e : elements) {
+    if (e.name == name) return &e;
+  }
+  return nullptr;
 }
 
 const Plan::Param* Plan::param(const std::string& name) const {
-    for (const Param& p : params) {
-        if (p.name == name) return &p;
-    }
-    return nullptr;
+  for (const Param& p : params) {
+    if (p.name == name) return &p;
+  }
+  return nullptr;
 }
 
 std::optional<PlanError> check(const Plan& plan) {
-    std::map<std::string, size_t> index;
-    for (size_t i = 0; i < plan.elements.size(); ++i) {
-        const Plan::Element& e = plan.elements[i];
-        if (!validName(e.name)) return error("bad element name '" + e.name + "'");
-        if (e.factory.empty()) return error("element " + e.name + " has no factory");
-        if (!index.emplace(e.name, i).second) return error("two elements are named " + e.name);
-        for (const auto& r : e.requestSrc) {
-            if (r.second < 0) return error("element " + e.name + ": a request pad count cannot be negative");
-        }
+  std::map<std::string, size_t> index;
+  for (size_t i = 0; i < plan.elements.size(); ++i) {
+    const Plan::Element& e = plan.elements[i];
+    if (!validName(e.name)) return error("bad element name '" + e.name + "'");
+    if (e.factory.empty())
+      return error("element " + e.name + " has no factory");
+    if (!index.emplace(e.name, i).second)
+      return error("two elements are named " + e.name);
+    for (const auto& r : e.requestSrc) {
+      if (r.second < 0)
+        return error("element " + e.name +
+                     ": a request pad count cannot be negative");
     }
+  }
 
-    std::vector<std::vector<size_t>> downstream(plan.elements.size());
-    std::vector<size_t> incoming(plan.elements.size());
-    std::set<SrcPadKey> srcPads;
-    std::set<SinkPadKey> sinkPads;
-    for (const Plan::Link& l : plan.links) {
-        const auto from = index.find(l.src.element), to = index.find(l.sink.element);
-        if (from == index.end() || to == index.end() || l.src.templateName.empty() || l.sink.name.empty())
-            return error("link " + l.src.element + " -> " + l.sink.element + " names a missing element or an empty pad");
-        if (!srcPads.insert(l.src).second) return error("src pad " + displayName(l.src) + " has two links");
-        if (!l.sink.isRequestTemplate() && !sinkPads.insert(l.sink).second) return error("sink pad " + displayName(l.sink) + " has two links");
-        downstream[from->second].push_back(to->second);
-        ++incoming[to->second];
+  std::vector<std::vector<size_t>> downstream(plan.elements.size());
+  std::vector<size_t> incoming(plan.elements.size());
+  std::set<SrcPadKey> srcPads;
+  std::set<SinkPadKey> sinkPads;
+  for (const Plan::Link& l : plan.links) {
+    const auto from = index.find(l.src.element),
+               to = index.find(l.sink.element);
+    if (from == index.end() || to == index.end() ||
+        l.src.templateName.empty() || l.sink.name.empty())
+      return error("link " + l.src.element + " -> " + l.sink.element +
+                   " names a missing element or an empty pad");
+    if (!srcPads.insert(l.src).second)
+      return error("src pad " + displayName(l.src) + " has two links");
+    if (!l.sink.isRequestTemplate() && !sinkPads.insert(l.sink).second)
+      return error("sink pad " + displayName(l.sink) + " has two links");
+    downstream[from->second].push_back(to->second);
+    ++incoming[to->second];
+  }
+  // Without a cycle, taking away the elements that have no input left reaches
+  // every element.
+  std::vector<size_t> ready;
+  for (size_t i = 0; i < incoming.size(); ++i) {
+    if (incoming[i] == 0) ready.push_back(i);
+  }
+  for (size_t i = 0; i < ready.size(); ++i) {
+    for (size_t next : downstream[ready[i]]) {
+      if (--incoming[next] == 0) ready.push_back(next);
     }
-    // Without a cycle, taking away the elements that have no input left reaches every element.
-    std::vector<size_t> ready;
-    for (size_t i = 0; i < incoming.size(); ++i) {
-        if (incoming[i] == 0) ready.push_back(i);
-    }
-    for (size_t i = 0; i < ready.size(); ++i) {
-        for (size_t next : downstream[ready[i]]) {
-            if (--incoming[next] == 0) ready.push_back(next);
-        }
-    }
-    if (ready.size() != plan.elements.size()) return error("the links make a cycle");
+  }
+  if (ready.size() != plan.elements.size())
+    return error("the links make a cycle");
 
-    std::set<std::string> names;
-    for (const Plan::Param& p : plan.params) {
-        if (p.name.empty() || !names.insert(p.name).second) return error("parameter '" + p.name + "' is empty or named twice");
-        if (!index.count(p.element) || p.property.empty()) return error("parameter '" + p.name + "' names a missing element or property");
-    }
-    return std::nullopt;
+  std::set<std::string> names;
+  for (const Plan::Param& p : plan.params) {
+    if (p.name.empty() || !names.insert(p.name).second)
+      return error("parameter '" + p.name + "' is empty or named twice");
+    if (!index.count(p.element) || p.property.empty())
+      return error("parameter '" + p.name +
+                   "' names a missing element or property");
+  }
+  return std::nullopt;
 }
 
-std::optional<PlanError> checkValues(const Plan& plan, const ParamValues& values) {
-    for (const auto& v : values) {
-        if (!plan.param(v.first)) return error("unknown parameter: " + v.first + ", the plan exposes no such name");
-    }
-    return std::nullopt;
+std::optional<PlanError> checkValues(const Plan& plan,
+                                     const ParamValues& values) {
+  for (const auto& v : values) {
+    if (!plan.param(v.first))
+      return error("unknown parameter: " + v.first +
+                   ", the plan exposes no such name");
+  }
+  return std::nullopt;
 }
 
 }  // namespace gps::model

@@ -1,7 +1,9 @@
-// registry.h – what the GStreamer registry of this process knows about element factories; no GStreamer header.
-// Secret (C4): the registry questions: listing, looking again, a factory's role (source, sink, filter), pad templates and their pad
-// properties, properties, which factories accept caps, loading a plugin file, the version and counts.
-// No element is known by name. gst_init must have been called.
+// registry.h – what the GStreamer registry of this process knows about element
+// factories; no GStreamer header. Secret (C4): the registry questions: listing,
+// looking again, a factory's role (source, sink, filter), pad templates and
+// their pad properties, properties, which factories accept caps, loading a
+// plugin file, the version and counts. No element is known by name. gst_init
+// must have been called.
 #pragma once
 
 #include <string>
@@ -13,14 +15,19 @@
 namespace gps::gst {
 
 std::vector<model::FactoryEntry> factories();  // sorted by name
-// The string says why not (unknown factory, a plugin whose libraries are missing).
+// The string says why not (unknown factory, a plugin whose libraries are
+// missing).
 std::variant<model::FactoryInfo, std::string> factory(const std::string& name);
-// Factories with a sink template that meets the caps, best rank first, then by name; "" = every one with a sink template.
-std::variant<std::vector<std::string>, std::string> compatible(const std::string& capsText);
-// Loads a plugin file into this process's registry: what it registers stays there (isolation is engine.supervisor's).
-std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(const std::string& path);
-// Looks at the plugin folders again: new and changed files are known from now on. A plugin this process has already loaded
-// stays as it was loaded.
+// Factories with a sink template that meets the caps, best rank first, then by
+// name; "" = every one with a sink template.
+std::variant<std::vector<std::string>, std::string> compatible(
+    const std::string& capsText);
+// Loads a plugin file into this process's registry: what it registers stays
+// there (isolation is engine.supervisor's).
+std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+    const std::string& path);
+// Looks at the plugin folders again: new and changed files are known from now
+// on. A plugin this process has already loaded stays as it was loaded.
 void refresh();
 model::VersionInfo version();
 

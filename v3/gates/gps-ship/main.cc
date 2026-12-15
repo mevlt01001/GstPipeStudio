@@ -1,9 +1,12 @@
-// main.cc – gps-ship: makes a .conf into a shared library for other programs (docs/v3/step5-packager.md §5).
-//   gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description <text>] [--plugins <folder>]
-// --plugins: the custom elements' folder (gps-element's); those the pipeline uses go into the package.
-// One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0 done, 1 not done, 2 usage.
-// SIGINT and SIGTERM stop it; the folder is then as it was.
-// A gate: it reads arguments, wires the modules and turns their answer into an exit code; it holds no rule.
+// main.cc – gps-ship: makes a .conf into a shared library for other programs
+// (docs/v3/step5-packager.md §5).
+//   gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description
+//   <text>] [--plugins <folder>]
+// --plugins: the custom elements' folder (gps-element's); those the pipeline
+// uses go into the package. One JSON line on stdout; the compiler's output and
+// logs on stderr. Exit: 0 done, 1 not done, 2 usage. SIGINT and SIGTERM stop
+// it; the folder is then as it was. A gate: it reads arguments, wires the
+// modules and turns their answer into an exit code; it holds no rule.
 #include <cstdio>
 #include <map>
 #include <string>
@@ -24,61 +27,78 @@ namespace {
 
 using namespace gps;
 
-const char* const kUsage = "gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description <text>] [--plugins <folder>]";
+const char* const kUsage =
+    "gps-ship <pipeline.conf> <name> <folder> [--version <text>] "
+    "[--description <text>] [--plugins <folder>]";
 // How long stopping may take: the compiler 2 s, then the line on stdout.
 constexpr long kForceEndMs = 5000;
 
 struct Reply {
-    int exit = 0;
-    std::string json;
+  int exit = 0;
+  std::string json;
 };
 
 Reply usage() {
-    std::fprintf(stderr, "%s\n", kUsage);
-    return {2, wire::toJson(wire::ErrorReply{kUsage})};
+  std::fprintf(stderr, "%s\n", kUsage);
+  return {2, wire::toJson(wire::ErrorReply{kUsage})};
 }
 
-Reply said(const ship::Outcome& outcome) { return {outcome.package ? 0 : 1, wire::toJson(ship::replyTo(outcome))}; }
+Reply said(const ship::Outcome& outcome) {
+  return {outcome.package ? 0 : 1, wire::toJson(ship::replyTo(outcome))};
+}
 
 Reply answer(const std::vector<std::string>& arguments) {
-    std::vector<std::string> words;
-    std::map<std::string, std::string> options{{"--version", ""}, {"--description", ""}, {"--plugins", ""}};
-    for (size_t i = 0; i < arguments.size(); ++i) {
-        if (options.count(arguments[i]) && i + 1 < arguments.size()) {
-            const std::string& option = arguments[i++];
-            options[option] = arguments[i];
-        } else if (arguments[i].rfind("--", 0) == 0) return usage();
-        else words.push_back(arguments[i]);
-    }
-    if (words.size() != 3) return usage();
+  std::vector<std::string> words;
+  std::map<std::string, std::string> options{
+      {"--version", ""}, {"--description", ""}, {"--plugins", ""}};
+  for (size_t i = 0; i < arguments.size(); ++i) {
+    if (options.count(arguments[i]) && i + 1 < arguments.size()) {
+      const std::string& option = arguments[i++];
+      options[option] = arguments[i];
+    } else if (arguments[i].rfind("--", 0) == 0)
+      return usage();
+    else
+      words.push_back(arguments[i]);
+  }
+  if (words.size() != 3) return usage();
 
-    const os::Places own = os::places();
-    auto planned = doc::planOfFile(words[0], own.templatePath);
-    if (auto* why = std::get_if<std::string>(&planned)) return said({std::nullopt, words[0] + ": " + *why, {}});
-    ship::Order order{words[1], options["--version"], options["--description"], std::move(std::get<model::Plan>(planned)), {}};
+  const os::Places own = os::places();
+  auto planned = doc::planOfFile(words[0], own.templatePath);
+  if (auto* why = std::get_if<std::string>(&planned))
+    return said({std::nullopt, words[0] + ": " + *why, {}});
+  ship::Order order{words[1],
+                    options["--version"],
+                    options["--description"],
+                    std::move(std::get<model::Plan>(planned)),
+                    {}};
 
-    engine::SupervisorOptions engineOptions{own.worker};
-    if (!options["--plugins"].empty()) {
-        const std::string root = os::absolutePath(options["--plugins"]);
-        engineOptions.pluginDirs = {forge::binaries(root)};
-        order.modules = forge::Store(root).installedModules();
-    }
-    const ship::Places places{own.packageKit, os::absolutePath(words[2])};
-    os::catchStopSignals(kForceEndMs);
-    engine::SupervisorEngine engine(engineOptions);
-    return said(ship::package(engine, order, places, [](const std::string& line) { std::fprintf(stderr, "%s\n", line.c_str()); }, os::stopRequested));
+  engine::SupervisorOptions engineOptions{own.worker};
+  if (!options["--plugins"].empty()) {
+    const std::string root = os::absolutePath(options["--plugins"]);
+    engineOptions.pluginDirs = {forge::binaries(root)};
+    order.modules = forge::Store(root).installedModules();
+  }
+  const ship::Places places{own.packageKit, os::absolutePath(words[2])};
+  os::catchStopSignals(kForceEndMs);
+  engine::SupervisorEngine engine(engineOptions);
+  return said(ship::package(
+      engine, order, places,
+      [](const std::string& line) {
+        std::fprintf(stderr, "%s\n", line.c_str());
+      },
+      os::stopRequested));
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    os::JsonOut out;
-    std::string why;
-    if (!gst::init(&argc, &argv, &why)) {  // doc.templates reads caps with it
-        std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
-        return 2;
-    }
-    const Reply reply = answer(std::vector<std::string>(argv + 1, argv + argc));
-    out.line(reply.json);
-    return reply.exit;
+  os::JsonOut out;
+  std::string why;
+  if (!gst::init(&argc, &argv, &why)) {  // doc.templates reads caps with it
+    std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
+    return 2;
+  }
+  const Reply reply = answer(std::vector<std::string>(argv + 1, argv + argc));
+  out.line(reply.json);
+  return reply.exit;
 }

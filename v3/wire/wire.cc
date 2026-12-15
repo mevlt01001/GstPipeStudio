@@ -1,4 +1,5 @@
-// wire.cc – see wire.h. fields() lists the JSON of one type once; Writer and Reader walk that same list (v2 design).
+// wire.cc – see wire.h. fields() lists the JSON of one type once; Writer and
+// Reader walk that same list (v2 design).
 #include "wire/wire.h"
 
 #include <type_traits>
@@ -16,334 +17,644 @@ using engine::RunResult;
 
 using EndNames = std::vector<std::pair<RunResult::End, const char*>>;
 const EndNames& names(RunResult::End) {
-    using E = RunResult::End;
-    static const EndNames n{{E::Eos, "eos"}, {E::Interrupted, "interrupted"}, {E::Timeout, "timeout"}, {E::Error, "error"}, {E::Refused, "refused"}};
-    return n;
+  using E = RunResult::End;
+  static const EndNames n{{E::Eos, "eos"},
+                          {E::Interrupted, "interrupted"},
+                          {E::Timeout, "timeout"},
+                          {E::Error, "error"},
+                          {E::Refused, "refused"}};
+  return n;
 }
 using StatusNames = std::vector<std::pair<Report::Status, const char*>>;
 const StatusNames& names(Report::Status) {
-    using S = Report::Status;
-    static const StatusNames n{{S::Ok, "ok"}, {S::Error, "error"}, {S::Timeout, "timeout"}, {S::PadMissing, "pad-missing"}};
-    return n;
+  using S = Report::Status;
+  static const StatusNames n{{S::Ok, "ok"},
+                             {S::Error, "error"},
+                             {S::Timeout, "timeout"},
+                             {S::PadMissing, "pad-missing"}};
+  return n;
 }
 using PresenceNames = std::vector<std::pair<model::PadPresence, const char*>>;
 const PresenceNames& names(model::PadPresence) {
-    using P = model::PadPresence;
-    static const PresenceNames n{{P::Always, "always"}, {P::Sometimes, "sometimes"}, {P::Request, "request"}};
-    return n;
+  using P = model::PadPresence;
+  static const PresenceNames n{{P::Always, "always"},
+                               {P::Sometimes, "sometimes"},
+                               {P::Request, "request"}};
+  return n;
 }
 using OpNames = std::vector<std::pair<Request::Op, const char*>>;
 const OpNames& names(Request::Op) {
-    using O = Request::Op;
-    static const OpNames n{{O::Version, "version"},       {O::Factories, "factories"}, {O::Factory, "factory"},
-                           {O::Compatible, "compatible"}, {O::Caps, "caps"},           {O::PluginFile, "pluginFile"},
-                           {O::Validate, "validate"},     {O::Run, "run"},       {O::Import, "import"}};
-    return n;
+  using O = Request::Op;
+  static const OpNames n{
+      {O::Version, "version"},   {O::Factories, "factories"},
+      {O::Factory, "factory"},   {O::Compatible, "compatible"},
+      {O::Caps, "caps"},         {O::PluginFile, "pluginFile"},
+      {O::Validate, "validate"}, {O::Run, "run"},
+      {O::Import, "import"}};
+  return n;
 }
 
-// ---- the lists. v(key, member); v.flag(key, member, yes, no) for a bool written as one of two words;
-// v.optional(key, member) for a number whose negative values mean "unknown" (null); v.constant(key, text) is only written.
+// ---- the lists. v(key, member); v.flag(key, member, yes, no) for a bool
+// written as one of two words; v.optional(key, member) for a number whose
+// negative values mean "unknown" (null); v.constant(key, text) is only written.
 
 struct CapsAnswer {  // gps-inspect's one shape for both outcomes of caps()
-    bool ok = false;
-    std::string error;
-    model::ParsedCaps parsed;
+  bool ok = false;
+  std::string error;
+  model::ParsedCaps parsed;
 };
 struct RunEnd {  // the worker's RunResult: gps-run's keys and the element
-    RunResult result;
+  RunResult result;
 };
 
-template <class V> void fields(V& v, ErrorReply& r) { v("error", r.error); }
-template <class V> void fields(V& v, RunResult& r) { v("status", r.end); v("message", r.message); v("ms", r.ms); }
-template <class V> void fields(V& v, RunEnd& e) { fields(v, e.result); v("element", e.result.element); }
+template <class V>
+void fields(V& v, ErrorReply& r) {
+  v("error", r.error);
+}
+template <class V>
+void fields(V& v, RunResult& r) {
+  v("status", r.end);
+  v("message", r.message);
+  v("ms", r.ms);
+}
+template <class V>
+void fields(V& v, RunEnd& e) {
+  fields(v, e.result);
+  v("element", e.result.element);
+}
 
-template <class V> void fields(V& v, engine::ElementMetrics& m) {
-    v("element", m.element);
-    v.optional("ageMs", m.ageMs); v.optional("queueMs", m.queueMs);
-    v.optional("processingMs", m.processingMs); v.optional("pendingMs", m.pendingMs);
-    v("processingCycles", m.processingCycles); v.optional("dropRatePercent", m.dropRatePercent);
-    v("qosProcessed", m.qosProcessed); v("qosDropped", m.qosDropped);
-    v("inputBuffers", m.inputBuffers); v("outputBuffers", m.outputBuffers);
+template <class V>
+void fields(V& v, engine::ElementMetrics& m) {
+  v("element", m.element);
+  v.optional("ageMs", m.ageMs);
+  v.optional("queueMs", m.queueMs);
+  v.optional("processingMs", m.processingMs);
+  v.optional("pendingMs", m.pendingMs);
+  v("processingCycles", m.processingCycles);
+  v.optional("dropRatePercent", m.dropRatePercent);
+  v("qosProcessed", m.qosProcessed);
+  v("qosDropped", m.qosDropped);
+  v("inputBuffers", m.inputBuffers);
+  v("outputBuffers", m.outputBuffers);
 }
-template <class V> void fields(V& v, engine::MetricsSample& s) {
-    v.constant("type", "sample");  // gps-monitor prints samples and, at the end, a RunResult
-    v("elapsedMs", s.elapsedMs); v("elements", s.elements);
+template <class V>
+void fields(V& v, engine::MetricsSample& s) {
+  v.constant(
+      "type",
+      "sample");  // gps-monitor prints samples and, at the end, a RunResult
+  v("elapsedMs", s.elapsedMs);
+  v("elements", s.elements);
 }
 
-template <class V> void fields(V& v, model::CapsField& f) { v("name", f.name); v("type", f.type); v("kind", f.kind); v("values", f.values); }
-template <class V> void fields(V& v, model::CapsStructure& s) { v("media", s.media); v("features", s.features); v("fields", s.fields); }
-template <class V> void fields(V& v, model::ParsedCaps& c) { v("text", c.text); v("structures", c.structures); }
-template <class V> void fields(V& v, CapsAnswer& c) { v("ok", c.ok); v("error", c.error); fields(v, c.parsed); }
+template <class V>
+void fields(V& v, model::CapsField& f) {
+  v("name", f.name);
+  v("type", f.type);
+  v("kind", f.kind);
+  v("values", f.values);
+}
+template <class V>
+void fields(V& v, model::CapsStructure& s) {
+  v("media", s.media);
+  v("features", s.features);
+  v("fields", s.fields);
+}
+template <class V>
+void fields(V& v, model::ParsedCaps& c) {
+  v("text", c.text);
+  v("structures", c.structures);
+}
+template <class V>
+void fields(V& v, CapsAnswer& c) {
+  v("ok", c.ok);
+  v("error", c.error);
+  fields(v, c.parsed);
+}
 
-template <class V> void fields(V& v, engine::PadReport& p) {
-    v("element", p.element); v("pad", p.pad); v("identity", p.identity); v("template", p.templateName);
-    v("presence", p.presence); v("isSrc", p.isSrc); v("linked", p.linked); v("temporaryEnd", p.temporaryEnd);
-    v("unknownData", p.unknownData); v("caps", p.caps); v("allowed", p.allowed); v("allowedStructures", p.allowedStructures);
+template <class V>
+void fields(V& v, engine::PadReport& p) {
+  v("element", p.element);
+  v("pad", p.pad);
+  v("identity", p.identity);
+  v("template", p.templateName);
+  v("presence", p.presence);
+  v("isSrc", p.isSrc);
+  v("linked", p.linked);
+  v("temporaryEnd", p.temporaryEnd);
+  v("unknownData", p.unknownData);
+  v("caps", p.caps);
+  v("allowed", p.allowed);
+  v("allowedStructures", p.allowedStructures);
 }
-template <class V> void fields(V& v, engine::Diagnostic& d) { v("element", d.element); v("pad", d.pad); v("message", d.message); v("isError", d.isError); }
-template <class V, class Pads> void fields(V& v, Report& r, Pads& pads) {
-    v("status", r.status); v("message", r.message); v("errorElement", r.errorElement); v("ms", r.ms);
-    v("pads", pads); v("missing", r.missing); v("refused", r.refused); v("diagnostics", r.diagnostics); v("complete", r.complete);
+template <class V>
+void fields(V& v, engine::Diagnostic& d) {
+  v("element", d.element);
+  v("pad", d.pad);
+  v("message", d.message);
+  v("isError", d.isError);
 }
-template <class V> void fields(V& v, Report& r) { fields(v, r, r.pads); }
+template <class V, class Pads>
+void fields(V& v, Report& r, Pads& pads) {
+  v("status", r.status);
+  v("message", r.message);
+  v("errorElement", r.errorElement);
+  v("ms", r.ms);
+  v("pads", pads);
+  v("missing", r.missing);
+  v("refused", r.refused);
+  v("diagnostics", r.diagnostics);
+  v("complete", r.complete);
+}
+template <class V>
+void fields(V& v, Report& r) {
+  fields(v, r, r.pads);
+}
 
-template <class V> void fields(V& v, model::FactoryEntry& e) {
-    v("factory", e.factory); v("klass", e.klass); v("longName", e.longName); v("rank", e.rank); v("plugin", e.plugin);
-    v("isSource", e.isSource); v("isSink", e.isSink);
-    v("hasAlwaysSrc", e.hasAlwaysSrc); v("hasAlwaysSink", e.hasAlwaysSink);
-    v("hasSometimesSrc", e.hasSometimesSrc); v("hasSometimesSink", e.hasSometimesSink);
-    v("hasRequestSrc", e.hasRequestSrc); v("hasRequestSink", e.hasRequestSink); v("nvidia", e.nvidia);
+template <class V>
+void fields(V& v, model::FactoryEntry& e) {
+  v("factory", e.factory);
+  v("klass", e.klass);
+  v("longName", e.longName);
+  v("rank", e.rank);
+  v("plugin", e.plugin);
+  v("isSource", e.isSource);
+  v("isSink", e.isSink);
+  v("hasAlwaysSrc", e.hasAlwaysSrc);
+  v("hasAlwaysSink", e.hasAlwaysSink);
+  v("hasSometimesSrc", e.hasSometimesSrc);
+  v("hasSometimesSink", e.hasSometimesSink);
+  v("hasRequestSrc", e.hasRequestSrc);
+  v("hasRequestSink", e.hasRequestSink);
+  v("nvidia", e.nvidia);
 }
-template <class V> void fields(V& v, FactoryList& l) { v("elements", l.elements); }
-template <class V> void fields(V& v, model::EnumValue& e) { v("nick", e.nick); v("name", e.name); v("value", e.value); }
-template <class V> void fields(V& v, model::PropertyInfo& p) {
-    v("name", p.name); v("nick", p.nick); v("blurb", p.blurb); v("kind", p.kind); v("typeName", p.typeName);
-    v("default", p.defaultValue); v("min", p.min); v("max", p.max); v("enumValues", p.enumValues);
-    v("readable", p.readable); v("writable", p.writable); v("construct", p.construct);
-    v("constructOnly", p.constructOnly); v("deprecated", p.deprecated);
-    v("mutableReady", p.mutableReady); v("mutablePaused", p.mutablePaused); v("mutablePlaying", p.mutablePlaying);
+template <class V>
+void fields(V& v, FactoryList& l) {
+  v("elements", l.elements);
 }
-template <class V> void fields(V& v, model::PadTemplateInfo& t) {
-    v("name", t.name); v.flag("direction", t.isSrc, "src", "sink"); v("presence", t.presence); v("caps", t.caps);
-    v("structures", t.structures); v("padProperties", t.padProperties);
+template <class V>
+void fields(V& v, model::EnumValue& e) {
+  v("nick", e.nick);
+  v("name", e.name);
+  v("value", e.value);
 }
-template <class V> void fields(V& v, model::FactoryInfo& i) {
-    fields(v, i.entry);  // the factory's row, flat in the same object
-    v("description", i.description); v("author", i.author); v("padTemplates", i.padTemplates); v("properties", i.properties);
+template <class V>
+void fields(V& v, model::PropertyInfo& p) {
+  v("name", p.name);
+  v("nick", p.nick);
+  v("blurb", p.blurb);
+  v("kind", p.kind);
+  v("typeName", p.typeName);
+  v("default", p.defaultValue);
+  v("min", p.min);
+  v("max", p.max);
+  v("enumValues", p.enumValues);
+  v("readable", p.readable);
+  v("writable", p.writable);
+  v("construct", p.construct);
+  v("constructOnly", p.constructOnly);
+  v("deprecated", p.deprecated);
+  v("mutableReady", p.mutableReady);
+  v("mutablePaused", p.mutablePaused);
+  v("mutablePlaying", p.mutablePlaying);
 }
-template <class V> void fields(V& v, CompatibleFactories& c) { v("factories", c.factories); }
-template <class V> void fields(V& v, model::VersionInfo::Gst& g) { v("version", g.version); v("major", g.major); v("minor", g.minor); v("micro", g.micro); }
-template <class V> void fields(V& v, model::VersionInfo::Nvidia& n) { v("present", n.present); v("elements", n.elements); }
-template <class V> void fields(V& v, model::VersionInfo::Plugins& p) { v("count", p.count); v("elements", p.elements); }
-template <class V> void fields(V& v, model::VersionInfo& i) { v("gstreamer", i.gstreamer); v("nvidia", i.nvidia); v("plugins", i.plugins); }
+template <class V>
+void fields(V& v, model::PadTemplateInfo& t) {
+  v("name", t.name);
+  v.flag("direction", t.isSrc, "src", "sink");
+  v("presence", t.presence);
+  v("caps", t.caps);
+  v("structures", t.structures);
+  v("padProperties", t.padProperties);
+}
+template <class V>
+void fields(V& v, model::FactoryInfo& i) {
+  fields(v, i.entry);  // the factory's row, flat in the same object
+  v("description", i.description);
+  v("author", i.author);
+  v("padTemplates", i.padTemplates);
+  v("properties", i.properties);
+}
+template <class V>
+void fields(V& v, CompatibleFactories& c) {
+  v("factories", c.factories);
+}
+template <class V>
+void fields(V& v, model::VersionInfo::Gst& g) {
+  v("version", g.version);
+  v("major", g.major);
+  v("minor", g.minor);
+  v("micro", g.micro);
+}
+template <class V>
+void fields(V& v, model::VersionInfo::Nvidia& n) {
+  v("present", n.present);
+  v("elements", n.elements);
+}
+template <class V>
+void fields(V& v, model::VersionInfo::Plugins& p) {
+  v("count", p.count);
+  v("elements", p.elements);
+}
+template <class V>
+void fields(V& v, model::VersionInfo& i) {
+  v("gstreamer", i.gstreamer);
+  v("nvidia", i.nvidia);
+  v("plugins", i.plugins);
+}
 
-template <class V> void fields(V& v, model::Plan::Element& e) { v("name", e.name); v("factory", e.factory); v("props", e.props); v("requestSrc", e.requestSrc); }
-template <class V> void fields(V& v, model::Plan::Link& l) { v("src", l.src); v("sink", l.sink); v("caps", l.caps); v("sinkPadProps", l.sinkPadProps); }
-template <class V> void fields(V& v, model::Plan::Param& p) { v("name", p.name); v("element", p.element); v("property", p.property); }
-template <class V> void fields(V& v, model::Plan& p) { v("elements", p.elements); v("links", p.links); v("params", p.params); }
-template <class V> void fields(V& v, model::Imported& i) {
-    v("nativeName", i.nativeName); v("plan", i.plan); v("requestSink", i.requestSink); v("next", i.next); v("warnings", i.warnings);
+template <class V>
+void fields(V& v, model::Plan::Element& e) {
+  v("name", e.name);
+  v("factory", e.factory);
+  v("props", e.props);
+  v("requestSrc", e.requestSrc);
 }
-template <class V> void fields(V& v, ImportReply& r) {
-    v("status", r.status); v("message", r.message); v("nativeName", r.nativeName);
-    v("elements", r.elements); v("links", r.links); v("warnings", r.warnings);
+template <class V>
+void fields(V& v, model::Plan::Link& l) {
+  v("src", l.src);
+  v("sink", l.sink);
+  v("caps", l.caps);
+  v("sinkPadProps", l.sinkPadProps);
 }
-template <class V> void fields(V& v, BuildDiagnostic& d) {
-    v("file", d.file); v("line", d.line); v("column", d.column); v("severity", d.severity); v("message", d.message);
+template <class V>
+void fields(V& v, model::Plan::Param& p) {
+  v("name", p.name);
+  v("element", p.element);
+  v("property", p.property);
 }
-template <class V> void fields(V& v, ElementReply& r) {
-    v("status", r.status); v("message", r.message); v("id", r.id); v("folder", r.folder); v("source", r.source);
-    v("module", r.module); v("factories", r.factories); v("diagnostics", r.diagnostics);
+template <class V>
+void fields(V& v, model::Plan& p) {
+  v("elements", p.elements);
+  v("links", p.links);
+  v("params", p.params);
 }
-template <class V> void fields(V& v, ElementList::Row& r) {
-    v("id", r.id); v("longName", r.longName); v("state", r.state); v("installed", r.installed); v("binaryOnly", r.binaryOnly);
-    v("folder", r.folder); v("source", r.source); v("error", r.error);
+template <class V>
+void fields(V& v, model::Imported& i) {
+  v("nativeName", i.nativeName);
+  v("plan", i.plan);
+  v("requestSink", i.requestSink);
+  v("next", i.next);
+  v("warnings", i.warnings);
 }
-template <class V> void fields(V& v, ElementList& l) { v("plugins", l.plugins); }
-template <class V> void fields(V& v, ShipReply::Param& p) {
-    v("name", p.name); v("element", p.element); v("property", p.property); v("type", p.type); v("default", p.defaultValue);
+template <class V>
+void fields(V& v, ImportReply& r) {
+  v("status", r.status);
+  v("message", r.message);
+  v("nativeName", r.nativeName);
+  v("elements", r.elements);
+  v("links", r.links);
+  v("warnings", r.warnings);
 }
-template <class V> void fields(V& v, ShipReply::Port& p) {
-    v("name", p.name); v.flag("direction", p.isSrc, "src", "sink"); v("element", p.element); v("pad", p.pad); v("caps", p.caps);
+template <class V>
+void fields(V& v, BuildDiagnostic& d) {
+  v("file", d.file);
+  v("line", d.line);
+  v("column", d.column);
+  v("severity", d.severity);
+  v("message", d.message);
 }
-template <class V> void fields(V& v, ShipReply& r) {
-    v("status", r.status); v("message", r.message); v("name", r.name); v("library", r.library); v("guide", r.guide); v("example", r.example);
-    v("params", r.params); v("ports", r.ports); v("diagnostics", r.diagnostics);
+template <class V>
+void fields(V& v, ElementReply& r) {
+  v("status", r.status);
+  v("message", r.message);
+  v("id", r.id);
+  v("folder", r.folder);
+  v("source", r.source);
+  v("module", r.module);
+  v("factories", r.factories);
+  v("diagnostics", r.diagnostics);
+}
+template <class V>
+void fields(V& v, ElementList::Row& r) {
+  v("id", r.id);
+  v("longName", r.longName);
+  v("state", r.state);
+  v("installed", r.installed);
+  v("binaryOnly", r.binaryOnly);
+  v("folder", r.folder);
+  v("source", r.source);
+  v("error", r.error);
+}
+template <class V>
+void fields(V& v, ElementList& l) {
+  v("plugins", l.plugins);
+}
+template <class V>
+void fields(V& v, ShipReply::Param& p) {
+  v("name", p.name);
+  v("element", p.element);
+  v("property", p.property);
+  v("type", p.type);
+  v("default", p.defaultValue);
+}
+template <class V>
+void fields(V& v, ShipReply::Port& p) {
+  v("name", p.name);
+  v.flag("direction", p.isSrc, "src", "sink");
+  v("element", p.element);
+  v("pad", p.pad);
+  v("caps", p.caps);
+}
+template <class V>
+void fields(V& v, ShipReply& r) {
+  v("status", r.status);
+  v("message", r.message);
+  v("name", r.name);
+  v("library", r.library);
+  v("guide", r.guide);
+  v("example", r.example);
+  v("params", r.params);
+  v("ports", r.ports);
+  v("diagnostics", r.diagnostics);
 }
 
 // A document's link names its ends apart: what a person gives to change it.
-template <class V> void fields(V& v, model::Graph::Element& e) {
-    v("name", e.name); v("factory", e.factory); v("group", e.group); v("props", e.props); v("requestSrc", e.requestSrc);
+template <class V>
+void fields(V& v, model::Graph::Element& e) {
+  v("name", e.name);
+  v("factory", e.factory);
+  v("group", e.group);
+  v("props", e.props);
+  v("requestSrc", e.requestSrc);
 }
-template <class V> void fields(V& v, model::Graph::Link& l) {
-    v("srcElement", l.src.element); v("srcPad", model::padText(l.src)); v("sinkElement", l.sink.element); v("sinkPad", l.sink.name);
-    v("caps", l.caps); v("sinkPadProps", l.sinkPadProps);
+template <class V>
+void fields(V& v, model::Graph::Link& l) {
+  v("srcElement", l.src.element);
+  v("srcPad", model::padText(l.src));
+  v("sinkElement", l.sink.element);
+  v("sinkPad", l.sink.name);
+  v("caps", l.caps);
+  v("sinkPadProps", l.sinkPadProps);
 }
-template <class V> void fields(V& v, model::Graph::Expose& x) { v("name", x.name); v("element", x.element); v("property", x.property); }
-template <class V> void fields(V& v, model::Graph::Template& t) {
-    const std::string* name = t.get("template");
-    std::map<std::string, std::string> parameters;
-    for (const auto& [key, value] : t.keys) if (key.rfind("prop.", 0) == 0) parameters[key.substr(5)] = value;
-    v("id", t.id); v("template", name ? *name : std::string()); v("parameters", parameters);
+template <class V>
+void fields(V& v, model::Graph::Expose& x) {
+  v("name", x.name);
+  v("element", x.element);
+  v("property", x.property);
 }
-template <class V> void fields(V& v, model::Graph& g) {
-    v("name", g.header().name); v("elements", g.elements()); v("links", g.links()); v("exposed", g.exposed()); v("templates", g.templates());
+template <class V>
+void fields(V& v, model::Graph::Template& t) {
+  const std::string* name = t.get("template");
+  std::map<std::string, std::string> parameters;
+  for (const auto& [key, value] : t.keys)
+    if (key.rfind("prop.", 0) == 0) parameters[key.substr(5)] = value;
+  v("id", t.id);
+  v("template", name ? *name : std::string());
+  v("parameters", parameters);
 }
-template <class V> void fields(V& v, FoundElements& f) { v("elements", f.elements); v("total", f.total); }
+template <class V>
+void fields(V& v, model::Graph& g) {
+  v("name", g.header().name);
+  v("elements", g.elements());
+  v("links", g.links());
+  v("exposed", g.exposed());
+  v("templates", g.templates());
+}
+template <class V>
+void fields(V& v, FoundElements& f) {
+  v("elements", f.elements);
+  v("total", f.total);
+}
 constexpr size_t kBrief = 600;
 std::string brief(const std::string& text) {
-    if (text.size() <= kBrief) return text;
-    size_t end = kBrief;
-    while ((text[end] & 0xC0) == 0x80) --end;  // not inside a character
-    return text.substr(0, end) + "…";
+  if (text.size() <= kBrief) return text;
+  size_t end = kBrief;
+  while ((text[end] & 0xC0) == 0x80) --end;  // not inside a character
+  return text.substr(0, end) + "…";
 }
-bool works(const engine::PadReport& p) { return p.linked && !p.temporaryEnd && !p.unknownData && !p.caps.empty(); }
+bool works(const engine::PadReport& p) {
+  return p.linked && !p.temporaryEnd && !p.unknownData && !p.caps.empty();
+}
 struct BriefPad {
-    engine::PadReport pad;
+  engine::PadReport pad;
 };
-template <class V> void fields(V& v, BriefPad& b) {
-    const engine::PadReport& p = b.pad;
-    v("element", p.element); v("pad", p.pad);
-    if (!works(p)) {
-        v("identity", p.identity); v("isSrc", p.isSrc); v("linked", p.linked); v("temporaryEnd", p.temporaryEnd);
-        v("unknownData", p.unknownData); v("allowed", brief(p.allowed));
-    }
-    v("caps", brief(p.caps));
+template <class V>
+void fields(V& v, BriefPad& b) {
+  const engine::PadReport& p = b.pad;
+  v("element", p.element);
+  v("pad", p.pad);
+  if (!works(p)) {
+    v("identity", p.identity);
+    v("isSrc", p.isSrc);
+    v("linked", p.linked);
+    v("temporaryEnd", p.temporaryEnd);
+    v("unknownData", p.unknownData);
+    v("allowed", brief(p.allowed));
+  }
+  v("caps", brief(p.caps));
 }
-template <class V> void fields(V& v, Validation& a) {
-    std::vector<BriefPad> pads;
-    for (const engine::PadReport& p : a.report.pads) {
-        if (p.isSrc || !works(p)) pads.push_back({p});  // the sink pad of a link that works has the src pad's caps
-    }
-    fields(v, a.report, pads);
-    v("left", a.left);
+template <class V>
+void fields(V& v, Validation& a) {
+  std::vector<BriefPad> pads;
+  for (const engine::PadReport& p : a.report.pads) {
+    if (p.isSrc || !works(p))
+      pads.push_back(
+          {p});  // the sink pad of a link that works has the src pad's caps
+  }
+  fields(v, a.report, pads);
+  v("left", a.left);
 }
-template <class V> void fields(V& v, Media::Stream& s) { v("caps", brief(s.caps)); v("buffers", s.buffers); }
-template <class V> void fields(V& v, Media& m) { v("path", m.path); v("bytes", m.bytes); fields(v, m.result); v("streams", m.streams); }
-template <class V> void fields(V& v, Probe& p) { fields(v, p.result); v("elements", p.elements); }
+template <class V>
+void fields(V& v, Media::Stream& s) {
+  v("caps", brief(s.caps));
+  v("buffers", s.buffers);
+}
+template <class V>
+void fields(V& v, Media& m) {
+  v("path", m.path);
+  v("bytes", m.bytes);
+  fields(v, m.result);
+  v("streams", m.streams);
+}
+template <class V>
+void fields(V& v, Probe& p) {
+  fields(v, p.result);
+  v("elements", p.elements);
+}
 
-template <class V> void fields(V& v, Request& r) {
-    v("op", r.op); v("text", r.text); v("plan", r.plan); v("timeoutMs", r.timeoutMs); v("values", r.values);
-    v("measure", r.measure);
+template <class V>
+void fields(V& v, Request& r) {
+  v("op", r.op);
+  v("text", r.text);
+  v("plan", r.plan);
+  v("timeoutMs", r.timeoutMs);
+  v("values", r.values);
+  v("measure", r.measure);
 }
 
-// Pad keys travel as their display text, "dm.src_%u#0" and "mix.sink_%u"; a refusal as "src -> sink: reason".
-std::string refusalText(const engine::LinkRefusal& f) { return model::displayName(f.src) + " -> " + model::displayName(f.sink) + ": " + f.reason; }
+// Pad keys travel as their display text, "dm.src_%u#0" and "mix.sink_%u"; a
+// refusal as "src -> sink: reason".
+std::string refusalText(const engine::LinkRefusal& f) {
+  return model::displayName(f.src) + " -> " + model::displayName(f.sink) +
+         ": " + f.reason;
+}
 
 // ---- writing
 
 class Writer {
-public:
-    json::Writer w;
+ public:
+  json::Writer w;
 
-    template <class T> void operator()(const char* key, const T& member) {
-        w.key(key);
-        value(member);
-    }
-    void flag(const char* key, bool member, const char* yes, const char* no) { w.key(key).string(member ? yes : no); }
-    void optional(const char* key, double member) {
-        w.key(key);
-        if (member < 0) w.null();
-        else w.number(member);
-    }
-    void constant(const char* key, const char* text) { w.key(key).string(text); }
+  template <class T>
+  void operator()(const char* key, const T& member) {
+    w.key(key);
+    value(member);
+  }
+  void flag(const char* key, bool member, const char* yes, const char* no) {
+    w.key(key).string(member ? yes : no);
+  }
+  void optional(const char* key, double member) {
+    w.key(key);
+    if (member < 0)
+      w.null();
+    else
+      w.number(member);
+  }
+  void constant(const char* key, const char* text) { w.key(key).string(text); }
 
-    void value(const std::string& s) { w.string(s); }
-    void value(bool b) { w.boolean(b); }
-    void value(int i) { w.integer(i); }
-    void value(long i) { w.integer(i); }
-    void value(std::uint64_t i) { w.integer(static_cast<long long>(i)); }
-    void value(double d) { w.number(d); }
-    void value(const model::SrcPadKey& k) { w.string(model::displayName(k)); }
-    void value(const model::SinkPadKey& k) { w.string(model::displayName(k)); }
-    void value(const engine::LinkRefusal& f) { w.string(refusalText(f)); }
-    template <class E, std::enable_if_t<std::is_enum_v<E>, int> = 0> void value(E e) {
-        for (const auto& [known, name] : names(e)) {
-            if (known == e) w.string(name);
-        }
+  void value(const std::string& s) { w.string(s); }
+  void value(bool b) { w.boolean(b); }
+  void value(int i) { w.integer(i); }
+  void value(long i) { w.integer(i); }
+  void value(std::uint64_t i) { w.integer(static_cast<long long>(i)); }
+  void value(double d) { w.number(d); }
+  void value(const model::SrcPadKey& k) { w.string(model::displayName(k)); }
+  void value(const model::SinkPadKey& k) { w.string(model::displayName(k)); }
+  void value(const engine::LinkRefusal& f) { w.string(refusalText(f)); }
+  template <class E, std::enable_if_t<std::is_enum_v<E>, int> = 0>
+  void value(E e) {
+    for (const auto& [known, name] : names(e)) {
+      if (known == e) w.string(name);
     }
-    template <class T> void value(const std::vector<T>& all) {
-        w.beginArray();
-        for (const T& item : all) value(item);
-        w.end();
-    }
-    template <class T> void value(const std::map<std::string, T>& all) {
-        w.beginObject();
-        for (const auto& [key, item] : all) (*this)(key.c_str(), item);
-        w.end();
-    }
-    template <class T, std::enable_if_t<std::is_class_v<T>, int> = 0> void value(const T& object) {
-        w.beginObject();
-        fields(*this, const_cast<T&>(object));  // the Writer only reads
-        w.end();
-    }
+  }
+  template <class T>
+  void value(const std::vector<T>& all) {
+    w.beginArray();
+    for (const T& item : all) value(item);
+    w.end();
+  }
+  template <class T>
+  void value(const std::map<std::string, T>& all) {
+    w.beginObject();
+    for (const auto& [key, item] : all) (*this)(key.c_str(), item);
+    w.end();
+  }
+  template <class T, std::enable_if_t<std::is_class_v<T>, int> = 0>
+  void value(const T& object) {
+    w.beginObject();
+    fields(*this, const_cast<T&>(object));  // the Writer only reads
+    w.end();
+  }
 };
 
-template <class T> std::string written(const T& value) {
-    Writer writer;
-    writer.value(value);
-    return writer.w.str();
+template <class T>
+std::string written(const T& value) {
+  Writer writer;
+  writer.value(value);
+  return writer.w.str();
 }
 
 // ---- reading: a missing or mistyped member keeps its default
 
-std::optional<std::pair<std::string, std::string>> splitKey(const std::string& text) {
-    const size_t dot = text.find('.');
-    if (dot == std::string::npos) return std::nullopt;
-    return std::make_pair(text.substr(0, dot), text.substr(dot + 1));
+std::optional<std::pair<std::string, std::string>> splitKey(
+    const std::string& text) {
+  const size_t dot = text.find('.');
+  if (dot == std::string::npos) return std::nullopt;
+  return std::make_pair(text.substr(0, dot), text.substr(dot + 1));
 }
 
 class Reader {
-public:
-    explicit Reader(const json::Value& object) : object_(object) {}
+ public:
+  explicit Reader(const json::Value& object) : object_(object) {}
 
-    template <class T> void operator()(const char* key, T& member) {
-        if (const json::Value* v = object_.find(key)) get(*v, member);
-    }
-    void flag(const char* key, bool& member, const char* yes, const char*) {
-        if (const json::Value* v = object_.find(key)) member = v->text == yes;
-    }
-    void optional(const char* key, double& member) { (*this)(key, member); }  // null is no number: the default stays
-    void constant(const char*, const char*) {}
+  template <class T>
+  void operator()(const char* key, T& member) {
+    if (const json::Value* v = object_.find(key)) get(*v, member);
+  }
+  void flag(const char* key, bool& member, const char* yes, const char*) {
+    if (const json::Value* v = object_.find(key)) member = v->text == yes;
+  }
+  void optional(const char* key, double& member) {
+    (*this)(key, member);
+  }  // null is no number: the default stays
+  void constant(const char*, const char*) {}
 
-    static void get(const json::Value& v, std::string& s) {
-        if (v.type == json::Value::Type::String) s = v.text;
+  static void get(const json::Value& v, std::string& s) {
+    if (v.type == json::Value::Type::String) s = v.text;
+  }
+  static void get(const json::Value& v, bool& b) {
+    if (v.type == json::Value::Type::Bool) b = v.boolean;
+  }
+  static void get(const json::Value& v, int& i) {
+    if (v.type == json::Value::Type::Number) i = static_cast<int>(v.number);
+  }
+  static void get(const json::Value& v, long& i) {
+    if (v.type == json::Value::Type::Number) i = static_cast<long>(v.number);
+  }
+  static void get(const json::Value& v, std::uint64_t& i) {
+    if (v.type == json::Value::Type::Number && v.number >= 0)
+      i = static_cast<std::uint64_t>(v.number);
+  }
+  static void get(const json::Value& v, double& d) {
+    if (v.type == json::Value::Type::Number) d = v.number;
+  }
+  static void get(const json::Value& v, model::SrcPadKey& k) {
+    if (auto split = splitKey(v.text)) {
+      if (auto key = model::srcFromText(split->first, split->second)) k = *key;
     }
-    static void get(const json::Value& v, bool& b) {
-        if (v.type == json::Value::Type::Bool) b = v.boolean;
+  }
+  static void get(const json::Value& v, model::SinkPadKey& k) {
+    if (auto split = splitKey(v.text)) k = {split->first, split->second};
+  }
+  static void get(const json::Value& v, engine::LinkRefusal& f) {
+    const size_t arrow = v.text.find(" -> ");
+    const size_t colon =
+        arrow == std::string::npos ? arrow : v.text.find(": ", arrow);
+    if (colon == std::string::npos) return;
+    get(json::Value{json::Value::Type::String,
+                    false,
+                    0,
+                    v.text.substr(0, arrow),
+                    {},
+                    {}},
+        f.src);
+    get(json::Value{json::Value::Type::String,
+                    false,
+                    0,
+                    v.text.substr(arrow + 4, colon - arrow - 4),
+                    {},
+                    {}},
+        f.sink);
+    f.reason = v.text.substr(colon + 2);
+  }
+  template <class E, std::enable_if_t<std::is_enum_v<E>, int> = 0>
+  static void get(const json::Value& v, E& e) {
+    for (const auto& [known, name] : names(e)) {
+      if (v.text == name) e = known;
     }
-    static void get(const json::Value& v, int& i) {
-        if (v.type == json::Value::Type::Number) i = static_cast<int>(v.number);
+  }
+  template <class T>
+  static void get(const json::Value& v, std::vector<T>& all) {
+    all.clear();
+    for (const json::Value& item : v.items) {
+      all.emplace_back();
+      get(item, all.back());
     }
-    static void get(const json::Value& v, long& i) {
-        if (v.type == json::Value::Type::Number) i = static_cast<long>(v.number);
-    }
-    static void get(const json::Value& v, std::uint64_t& i) {
-        if (v.type == json::Value::Type::Number && v.number >= 0) i = static_cast<std::uint64_t>(v.number);
-    }
-    static void get(const json::Value& v, double& d) {
-        if (v.type == json::Value::Type::Number) d = v.number;
-    }
-    static void get(const json::Value& v, model::SrcPadKey& k) {
-        if (auto split = splitKey(v.text)) {
-            if (auto key = model::srcFromText(split->first, split->second)) k = *key;
-        }
-    }
-    static void get(const json::Value& v, model::SinkPadKey& k) {
-        if (auto split = splitKey(v.text)) k = {split->first, split->second};
-    }
-    static void get(const json::Value& v, engine::LinkRefusal& f) {
-        const size_t arrow = v.text.find(" -> ");
-        const size_t colon = arrow == std::string::npos ? arrow : v.text.find(": ", arrow);
-        if (colon == std::string::npos) return;
-        get(json::Value{json::Value::Type::String, false, 0, v.text.substr(0, arrow), {}, {}}, f.src);
-        get(json::Value{json::Value::Type::String, false, 0, v.text.substr(arrow + 4, colon - arrow - 4), {}, {}}, f.sink);
-        f.reason = v.text.substr(colon + 2);
-    }
-    template <class E, std::enable_if_t<std::is_enum_v<E>, int> = 0> static void get(const json::Value& v, E& e) {
-        for (const auto& [known, name] : names(e)) {
-            if (v.text == name) e = known;
-        }
-    }
-    template <class T> static void get(const json::Value& v, std::vector<T>& all) {
-        all.clear();
-        for (const json::Value& item : v.items) {
-            all.emplace_back();
-            get(item, all.back());
-        }
-    }
-    template <class T> static void get(const json::Value& v, std::map<std::string, T>& all) {
-        all.clear();
-        for (const auto& [key, item] : v.members) get(item, all[key]);
-    }
-    template <class T, std::enable_if_t<std::is_class_v<T>, int> = 0> static void get(const json::Value& v, T& object) {
-        if (v.type != json::Value::Type::Object) return;
-        Reader reader(v);
-        fields(reader, object);
-    }
+  }
+  template <class T>
+  static void get(const json::Value& v, std::map<std::string, T>& all) {
+    all.clear();
+    for (const auto& [key, item] : v.members) get(item, all[key]);
+  }
+  template <class T, std::enable_if_t<std::is_class_v<T>, int> = 0>
+  static void get(const json::Value& v, T& object) {
+    if (v.type != json::Value::Type::Object) return;
+    Reader reader(v);
+    fields(reader, object);
+  }
 
-private:
-    const json::Value& object_;
+ private:
+  const json::Value& object_;
 };
 
 }  // namespace
@@ -352,7 +663,9 @@ private:
 
 std::string toJson(const engine::RunResult& result) { return written(result); }
 std::string toJson(const ErrorReply& reply) { return written(reply); }
-std::string toJson(const engine::MetricsSample& sample) { return written(sample); }
+std::string toJson(const engine::MetricsSample& sample) {
+  return written(sample);
+}
 std::string toJson(const engine::Report& report) { return written(report); }
 std::string toJson(const model::VersionInfo& v) { return written(v); }
 std::string toJson(const FactoryList& list) { return written(list); }
@@ -368,14 +681,14 @@ std::string toJson(const Validation& validation) { return written(validation); }
 std::string toJson(const Probe& probe) { return written(probe); }
 std::string toJson(const Media& media) { return written(media); }
 std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
-    CapsAnswer a;
-    if (const auto* ok = std::get_if<model::ParsedCaps>(&caps)) {
-        a.ok = true;
-        a.parsed = *ok;
-    } else {
-        a.error = std::get<std::string>(caps);
-    }
-    return written(a);
+  CapsAnswer a;
+  if (const auto* ok = std::get_if<model::ParsedCaps>(&caps)) {
+    a.ok = true;
+    a.parsed = *ok;
+  } else {
+    a.error = std::get<std::string>(caps);
+  }
+  return written(a);
 }
 
 // ---- the engine worker's protocol
@@ -383,88 +696,98 @@ std::string toJson(const std::variant<model::ParsedCaps, std::string>& caps) {
 std::string toJson(const Request& request) { return written(request); }
 
 std::optional<Request> requestOf(const std::string& line) {
-    auto v = json::parse(line);
-    if (!v || v->type != json::Value::Type::Object) return std::nullopt;
-    const json::Value* op = v->find("op");
-    Request r;
-    r.op = static_cast<Request::Op>(-1);
-    Reader::get(*v, r);
-    if (!op || r.op == static_cast<Request::Op>(-1)) return std::nullopt;
-    return r;
+  auto v = json::parse(line);
+  if (!v || v->type != json::Value::Type::Object) return std::nullopt;
+  const json::Value* op = v->find("op");
+  Request r;
+  r.op = static_cast<Request::Op>(-1);
+  Reader::get(*v, r);
+  if (!op || r.op == static_cast<Request::Op>(-1)) return std::nullopt;
+  return r;
 }
 
 std::string toJson(const model::Plan& plan) { return written(plan); }
 
 std::optional<model::Plan> planOf(const std::string& json) {
-    const auto v = json::parse(json);
-    if (!v || v->type != json::Value::Type::Object) return std::nullopt;
-    model::Plan plan;
-    Reader::get(*v, plan);
-    return plan;
+  const auto v = json::parse(json);
+  if (!v || v->type != json::Value::Type::Object) return std::nullopt;
+  model::Plan plan;
+  Reader::get(*v, plan);
+  return plan;
 }
 
 std::string logLine(const std::string& text) {
-    json::Writer w;
-    return w.beginObject().key("log").string(text).end().str();
+  json::Writer w;
+  return w.beginObject().key("log").string(text).end().str();
 }
 
 std::string sampleLine(const engine::MetricsSample& sample) {
-    Writer writer;
-    writer.w.beginObject();
-    writer("sample", sample);
-    writer.w.end();
-    return writer.w.str();
+  Writer writer;
+  writer.w.beginObject();
+  writer("sample", sample);
+  writer.w.end();
+  return writer.w.str();
 }
 
 std::string errorLine(const std::string& why) {
-    json::Writer w;
-    return w.beginObject().key("error").string(why).end().str();
+  json::Writer w;
+  return w.beginObject().key("error").string(why).end().str();
 }
 
-template <class T> std::string resultLine(const T& result) {
-    Writer writer;
-    writer.w.beginObject().key("result");
-    if constexpr (std::is_same_v<T, RunResult>) writer.value(RunEnd{result});
-    else writer.value(result);
-    writer.w.end();
-    return writer.w.str();
+template <class T>
+std::string resultLine(const T& result) {
+  Writer writer;
+  writer.w.beginObject().key("result");
+  if constexpr (std::is_same_v<T, RunResult>)
+    writer.value(RunEnd{result});
+  else
+    writer.value(result);
+  writer.w.end();
+  return writer.w.str();
 }
 
 std::optional<Frame> Frame::of(const std::string& line) {
-    auto v = json::parse(line);
-    if (!v || v->type != json::Value::Type::Object) return std::nullopt;
-    Frame f;
-    if (const json::Value* log = v->find("log"); log && log->type == json::Value::Type::String) {
-        f.kind_ = Kind::Log;
-        f.text_ = log->text;
-    } else if (const json::Value* error = v->find("error"); error && error->type == json::Value::Type::String) {
-        f.kind_ = Kind::Error;
-        f.text_ = error->text;
-    } else if (const json::Value* result = v->find("result"); result && result->type == json::Value::Type::Object) {
-        f.kind_ = Kind::Result;
-        f.value_ = std::make_shared<const json::Value>(*result);
-    } else if (const json::Value* sample = v->find("sample"); sample && sample->type == json::Value::Type::Object) {
-        f.kind_ = Kind::Sample;
-        f.value_ = std::make_shared<const json::Value>(*sample);
-    } else {
-        return std::nullopt;
-    }
-    return f;
+  auto v = json::parse(line);
+  if (!v || v->type != json::Value::Type::Object) return std::nullopt;
+  Frame f;
+  if (const json::Value* log = v->find("log");
+      log && log->type == json::Value::Type::String) {
+    f.kind_ = Kind::Log;
+    f.text_ = log->text;
+  } else if (const json::Value* error = v->find("error");
+             error && error->type == json::Value::Type::String) {
+    f.kind_ = Kind::Error;
+    f.text_ = error->text;
+  } else if (const json::Value* result = v->find("result");
+             result && result->type == json::Value::Type::Object) {
+    f.kind_ = Kind::Result;
+    f.value_ = std::make_shared<const json::Value>(*result);
+  } else if (const json::Value* sample = v->find("sample");
+             sample && sample->type == json::Value::Type::Object) {
+    f.kind_ = Kind::Sample;
+    f.value_ = std::make_shared<const json::Value>(*sample);
+  } else {
+    return std::nullopt;
+  }
+  return f;
 }
 
-template <class T> bool Frame::read(T& out) const {
-    if (!value_) return false;
-    if constexpr (std::is_same_v<T, RunResult>) {
-        RunEnd e;
-        Reader::get(*value_, e);
-        out = e.result;
-    } else {
-        Reader::get(*value_, out);
-    }
-    return true;
+template <class T>
+bool Frame::read(T& out) const {
+  if (!value_) return false;
+  if constexpr (std::is_same_v<T, RunResult>) {
+    RunEnd e;
+    Reader::get(*value_, e);
+    out = e.result;
+  } else {
+    Reader::get(*value_, out);
+  }
+  return true;
 }
 
-#define GPS_RESULT(T) template std::string resultLine<T>(const T&); template bool Frame::read<T>(T&) const;
+#define GPS_RESULT(T)                           \
+  template std::string resultLine<T>(const T&); \
+  template bool Frame::read<T>(T&) const;
 GPS_RESULT(engine::Report)
 GPS_RESULT(engine::RunResult)
 GPS_RESULT(model::VersionInfo)

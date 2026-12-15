@@ -1,5 +1,6 @@
-// files.h – reading and writing files whole, the names and paths files are found by, and temporary folders.
-// Secret (C9): how files are read, written, named and held for a while.
+// files.h – reading and writing files whole, the names and paths files are
+// found by, and temporary folders. Secret (C9): how files are read, written,
+// named and held for a while.
 #pragma once
 
 #include <optional>
@@ -8,58 +9,76 @@
 
 namespace gps::os {
 
-// The file's bytes; nullopt when it cannot be read (missing, a folder, no permission).
+// The file's bytes; nullopt when it cannot be read (missing, a folder, no
+// permission).
 std::optional<std::string> readFile(const std::string& path);
-// Writes the file in one step: a reader, a crash or a power loss finds the old bytes or the new ones, never a part.
-// Makes the folders it needs; writes through a symbolic link; an existing file keeps its mode. nullopt when written,
-// otherwise "cannot write <path>: <why>".
-std::optional<std::string> writeFileAtomic(const std::string& path, const std::string& bytes);
-// A name made safe for a file name: every character outside [A-Za-z0-9_.-] becomes '_'.
+// Writes the file in one step: a reader, a crash or a power loss finds the old
+// bytes or the new ones, never a part. Makes the folders it needs; writes
+// through a symbolic link; an existing file keeps its mode. nullopt when
+// written, otherwise "cannot write <path>: <why>".
+std::optional<std::string> writeFileAtomic(const std::string& path,
+                                           const std::string& bytes);
+// A name made safe for a file name: every character outside [A-Za-z0-9_.-]
+// becomes '_'.
 std::string safeName(const std::string& name);
 // The folder a path is in: "a/b.conf" -> "a", "b.conf" -> ".".
 std::string folderOf(const std::string& path);
-// The path from the root, without ".", ".." and a slash at the end; nothing needs to be there. "" stays "".
+// The path from the root, without ".", ".." and a slash at the end; nothing
+// needs to be there. "" stays "".
 std::string absolutePath(const std::string& path);
-bool exists(const std::string& path);  // anything at all, a broken symbolic link too
+bool exists(
+    const std::string& path);  // anything at all, a broken symbolic link too
 bool isFolder(const std::string& path);
-// Makes the folder and those it is in. nullopt when it is there, otherwise "cannot make <path>: <why>".
+// Makes the folder and those it is in. nullopt when it is there, otherwise
+// "cannot make <path>: <why>".
 std::optional<std::string> makeFolder(const std::string& path);
-// The file's bytes and mode at another path, written as writeFileAtomic writes: who has the old file open goes on
-// reading it. nullopt when copied, otherwise "cannot copy <from>: <why>".
-std::optional<std::string> copyFile(const std::string& from, const std::string& to);
-void remove(const std::string& path);  // a file, or a folder with everything in it; nothing when it is not there
+// The file's bytes and mode at another path, written as writeFileAtomic writes:
+// who has the old file open goes on reading it. nullopt when copied, otherwise
+// "cannot copy <from>: <why>".
+std::optional<std::string> copyFile(const std::string& from,
+                                    const std::string& to);
+void remove(const std::string& path);  // a file, or a folder with everything in
+                                       // it; nothing when it is not there
 // When a file was last written, in whole seconds; 0 when there is none.
 long writtenAt(const std::string& path);
 void setWrittenAt(const std::string& path, long seconds);
-// A search path "a:b::c" as its folders, empty parts left out (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
+// A search path "a:b::c" as its folders, empty parts left out
+// (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> pathList(const std::string& text);
 
-// The files in folder whose names end with suffix and are longer than it, as full paths, sorted; none when the folder
-// cannot be read.
-std::vector<std::string> filesIn(const std::string& folder, const std::string& suffix);
-// The folders in folder, as full paths, sorted; hidden ones and symbolic links left out.
+// The files in folder whose names end with suffix and are longer than it, as
+// full paths, sorted; none when the folder cannot be read.
+std::vector<std::string> filesIn(const std::string& folder,
+                                 const std::string& suffix);
+// The folders in folder, as full paths, sorted; hidden ones and symbolic links
+// left out.
 std::vector<std::string> foldersIn(const std::string& folder);
-// Everything in folder at any depth, as paths from it, sorted; hidden files and folders left out, links not followed.
-// nullopt when some of it cannot be read.
+// Everything in folder at any depth, as paths from it, sorted; hidden files and
+// folders left out, links not followed. nullopt when some of it cannot be read.
 struct Tree {
-    std::vector<std::string> files, links;
+  std::vector<std::string> files, links;
 };
 std::optional<Tree> treeOf(const std::string& folder);
 
-// A new empty folder, in the system's temporary folder or in parent (made if it is not there); it goes, with everything
-// in it, when this object goes.
+// A new empty folder, in the system's temporary folder or in parent (made if it
+// is not there); it goes, with everything in it, when this object goes.
 class TempFolder {
-public:
-    explicit TempFolder(const std::string& prefix, const std::string& parent = "");  // "gps-plugin" -> /tmp/gps-plugin-XXXXXX
-    ~TempFolder();
-    TempFolder(const TempFolder&) = delete;
-    TempFolder& operator=(const TempFolder&) = delete;
-    const std::string& path() const { return path_; }  // "" when it could not be made
-    // Renames it to path, where nothing may be, and it stays. nullopt when it did, otherwise why not.
-    std::optional<std::string> keepAs(const std::string& path);
+ public:
+  explicit TempFolder(const std::string& prefix,
+                      const std::string& parent =
+                          "");  // "gps-plugin" -> /tmp/gps-plugin-XXXXXX
+  ~TempFolder();
+  TempFolder(const TempFolder&) = delete;
+  TempFolder& operator=(const TempFolder&) = delete;
+  const std::string& path() const {
+    return path_;
+  }  // "" when it could not be made
+  // Renames it to path, where nothing may be, and it stays. nullopt when it
+  // did, otherwise why not.
+  std::optional<std::string> keepAs(const std::string& path);
 
-private:
-    std::string path_;
+ private:
+  std::string path_;
 };
 
 }  // namespace gps::os

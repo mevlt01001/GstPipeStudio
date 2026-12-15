@@ -1,6 +1,8 @@
-// workshop.h – custom elements from a definition to an installed module: the steps and their order.
-// The modules it wires: forge.spec says what is right, forge.codegen writes the code, forge.store keeps it, os.toolchain
-// compiles it, the engine knows which names are taken and loads a module where it cannot harm.
+// workshop.h – custom elements from a definition to an installed module: the
+// steps and their order. The modules it wires: forge.spec says what is right,
+// forge.codegen writes the code, forge.store keeps it, os.toolchain compiles
+// it, the engine knows which names are taken and loads a module where it cannot
+// harm.
 #pragma once
 
 #include <functional>
@@ -19,66 +21,85 @@
 namespace gps::forge {
 
 struct WorkshopOptions {  // absolute folders
-    std::string root;     // the elements'
-    std::string sdk;      // gps_elem's, with cmake/<package>Config.cmake; only build() needs it
+  std::string root;       // the elements'
+  std::string sdk;        // gps_elem's, with cmake/<package>Config.cmake; only
+                          // build() needs it
 };
 
 struct BuildReport {
-    bool ok = false;
-    std::string message;  // "" when ok
-    std::string module;   // the file that was made and verified
-    std::vector<os::Diagnostic> diagnostics;
+  bool ok = false;
+  std::string message;  // "" when ok
+  std::string module;   // the file that was made and verified
+  std::vector<os::Diagnostic> diagnostics;
 };
 
 struct Source {  // the file its author writes in
-    std::string path, text;
+  std::string path, text;
 };
 
 struct Installation {
-    std::string module;  // the installed file
-    std::vector<std::string> factories;
+  std::string module;  // the installed file
+  std::vector<std::string> factories;
 };
 
 class Workshop {
-public:
-    // The catalog must look for plugins in binaries(root).
-    Workshop(engine::Catalog& catalog, WorkshopOptions options) : catalog_(catalog), options_(std::move(options)), store_(options_.root) {}
+ public:
+  // The catalog must look for plugins in binaries(root).
+  Workshop(engine::Catalog& catalog, WorkshopOptions options)
+      : catalog_(catalog),
+        options_(std::move(options)),
+        store_(options_.root) {}
 
-    std::vector<Entry> list() const { return store_.list(); }
-    std::map<std::string, std::string> installedModules() const { return store_.installedModules(); }  // id -> its module's file
+  std::vector<Entry> list() const { return store_.list(); }
+  std::map<std::string, std::string> installedModules() const {
+    return store_.installedModules();
+  }  // id -> its module's file
 
-    // A string answer says why not; nothing has then changed, but where said otherwise.
-    std::variant<Entry, std::string> create(const Spec& spec);
-    std::variant<Entry, std::string> update(const std::string& id, const Spec& spec);
-    std::variant<Source, std::string> source(const std::string& id) const;
-    std::variant<Entry, std::string> setSource(const std::string& id, const std::string& text);
+  // A string answer says why not; nothing has then changed, but where said
+  // otherwise.
+  std::variant<Entry, std::string> create(const Spec& spec);
+  std::variant<Entry, std::string> update(const std::string& id,
+                                          const Spec& spec);
+  std::variant<Source, std::string> source(const std::string& id) const;
+  std::variant<Entry, std::string> setSource(const std::string& id,
+                                             const std::string& text);
 
-    // Compiles it and loads the module in a process of its own; nothing is installed. Blocks; line and stop as in
-    // os::build. A module that was installed goes on working whatever comes of it.
-    BuildReport build(const std::string& id, const std::function<void(const std::string&)>& line, const std::function<bool()>& stop);
-    // Installs what was built; the catalog then knows its factory. A factory that is not seen after all stays installed.
-    std::variant<Installation, std::string> install(const std::string& id);
+  // Compiles it and loads the module in a process of its own; nothing is
+  // installed. Blocks; line and stop as in os::build. A module that was
+  // installed goes on working whatever comes of it.
+  BuildReport build(const std::string& id,
+                    const std::function<void(const std::string&)>& line,
+                    const std::function<bool()>& stop);
+  // Installs what was built; the catalog then knows its factory. A factory that
+  // is not seen after all stays installed.
+  std::variant<Installation, std::string> install(const std::string& id);
 
-    std::variant<Entry, std::string> importFolder(const std::string& folder);  // sources, copied; not built yet
-    // A module without its source: an element for each of its factories, installed. Factories that are not seen after
-    // all stay installed.
-    std::variant<Installation, std::string> importModule(const std::string& file);
+  std::variant<Entry, std::string> importFolder(
+      const std::string& folder);  // sources, copied; not built yet
+  // A module without its source: an element for each of its factories,
+  // installed. Factories that are not seen after all stay installed.
+  std::variant<Installation, std::string> importModule(const std::string& file);
 
-private:
-    std::variant<Entry, std::string> entry(const std::string& id) const;
-    std::optional<std::string> taken(const std::vector<std::string>& ids);  // which of them GStreamer already has
-    std::optional<std::string> verify(const std::string& id, const std::string& module);
+ private:
+  std::variant<Entry, std::string> entry(const std::string& id) const;
+  std::optional<std::string> taken(
+      const std::vector<std::string>&
+          ids);  // which of them GStreamer already has
+  std::optional<std::string> verify(const std::string& id,
+                                    const std::string& module);
 
-    engine::Catalog& catalog_;
-    WorkshopOptions options_;
-    Store store_;
+  engine::Catalog& catalog_;
+  WorkshopOptions options_;
+  Store store_;
 };
 
 // ---- the same as gps-element's answers (wire's): "ok", or "error" and why
 
 wire::ElementReply failure(const std::string& why);
 wire::ElementReply replyTo(const std::variant<Entry, std::string>& answer);
-wire::ElementReply replyTo(const std::variant<Installation, std::string>& answer, const std::string& id);  // id "": of several
+wire::ElementReply replyTo(
+    const std::variant<Installation, std::string>& answer,
+    const std::string& id);  // id "": of several
 wire::ElementReply replyTo(const BuildReport& report, const std::string& id);
 wire::ElementList listOf(const std::vector<Entry>& entries);
 

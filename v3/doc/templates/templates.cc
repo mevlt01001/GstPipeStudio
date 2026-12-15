@@ -1,5 +1,5 @@
-// templates.cc – see templates.h. v2 pipeline/conf/conf.cpp read() and pipeline/templates/templates.cpp
-// placeReference(), insertCopy(), setParam().
+// templates.cc – see templates.h. v2 pipeline/conf/conf.cpp read() and
+// pipeline/templates/templates.cpp placeReference(), insertCopy(), setParam().
 #include "doc/templates/templates.h"
 
 #include <algorithm>
@@ -19,215 +19,269 @@ using model::Graph;
 const char* const kTemplatesFolder = "templates";
 
 struct Placed {
-    std::vector<Graph::Element> elements;
-    std::vector<Graph::Link> links;
-    std::map<std::string, std::string> byInside;  // the name in the template -> the placed name
+  std::vector<Graph::Element> elements;
+  std::vector<Graph::Link> links;
+  std::map<std::string, std::string>
+      byInside;  // the name in the template -> the placed name
 };
 
-// The caps text a caps-field parameter reads and writes; nullptr when it names none.
-std::string* capsTextOf(Placed& p, const std::string& element, const std::string& pad) {
-    if (pad.empty()) {
-        for (auto& e : p.elements) {
-            if (e.name != element) continue;
-            if (auto own = e.props.find("caps"); own != e.props.end()) return &own->second;
-        }
-        std::string* only = nullptr;
-        int count = 0;
-        for (auto& l : p.links) {
-            if (l.src.element == element && ++count == 1) only = &l.caps;
-        }
-        return count == 1 ? only : nullptr;
-    }
-    const auto key = model::srcFromText(element, pad);
-    for (auto& l : p.links) {
-        if (key && l.src == *key) return &l.caps;
-    }
-    return nullptr;
-}
-
-// One parameter value onto the placed content: "property", "caps.<field>" or "<srcpad>.caps.<field>".
-std::optional<std::string> setParam(Placed& p, const Graph::Expose& param, const std::string& value) {
-    const std::string& prop = param.property;
-    const size_t at = prop.rfind("caps.");
-    if (at != std::string::npos && (at == 0 || prop[at - 1] == '.') && at + 5 < prop.size()) {
-        const std::string pad = at == 0 ? "" : prop.substr(0, at - 1);
-        std::string* caps = capsTextOf(p, param.element, pad);
-        if (!caps) return "parameter " + param.name + ": " + param.element + " has no caps to hold " + prop;
-        if (auto why = gst::setCapsField(*caps, prop.substr(at + 5), value)) return "parameter " + param.name + ": " + *why;
-        return std::nullopt;
-    }
+// The caps text a caps-field parameter reads and writes; nullptr when it names
+// none.
+std::string* capsTextOf(Placed& p, const std::string& element,
+                        const std::string& pad) {
+  if (pad.empty()) {
     for (auto& e : p.elements) {
-        if (e.name != param.element) continue;
-        if (value.empty()) e.props.erase(prop);
-        else e.props[prop] = value;
-        return std::nullopt;
+      if (e.name != element) continue;
+      if (auto own = e.props.find("caps"); own != e.props.end())
+        return &own->second;
     }
-    return "parameter " + param.name + ": its element " + param.element + " is not in the template";
+    std::string* only = nullptr;
+    int count = 0;
+    for (auto& l : p.links) {
+      if (l.src.element == element && ++count == 1) only = &l.caps;
+    }
+    return count == 1 ? only : nullptr;
+  }
+  const auto key = model::srcFromText(element, pad);
+  for (auto& l : p.links) {
+    if (key && l.src == *key) return &l.caps;
+  }
+  return nullptr;
 }
 
-std::variant<Placed, std::string> place(const Graph& tmpl, const Graph::Template& ref, model::ElementNames& names) {
-    Placed p;
-    for (const auto& e : tmpl.elements()) {
-        Graph::Element copy = e;
-        copy.name = names.fresh(e.factory);
-        copy.group.clear();
-        p.byInside[e.name] = copy.name;
-        p.elements.push_back(std::move(copy));
-    }
-    for (const auto& l : tmpl.links()) {
-        Graph::Link copy = l;
-        copy.src.element = p.byInside[l.src.element];
-        copy.sink.element = p.byInside[l.sink.element];
-        p.links.push_back(std::move(copy));
-    }
-    for (const auto& [key, value] : ref.keys) {
-        if (key.rfind("prop.", 0) != 0) continue;
-        const std::string name = key.substr(5);
-        auto param = std::find_if(tmpl.exposed().begin(), tmpl.exposed().end(), [&](const auto& x) { return x.name == name; });
-        if (param == tmpl.exposed().end()) return "it has no parameter " + name;
-        Graph::Expose placed = *param;
-        placed.element = p.byInside[param->element];
-        if (auto why = setParam(p, placed, value)) return *why;
-    }
-    return p;
+// One parameter value onto the placed content: "property", "caps.<field>" or
+// "<srcpad>.caps.<field>".
+std::optional<std::string> setParam(Placed& p, const Graph::Expose& param,
+                                    const std::string& value) {
+  const std::string& prop = param.property;
+  const size_t at = prop.rfind("caps.");
+  if (at != std::string::npos && (at == 0 || prop[at - 1] == '.') &&
+      at + 5 < prop.size()) {
+    const std::string pad = at == 0 ? "" : prop.substr(0, at - 1);
+    std::string* caps = capsTextOf(p, param.element, pad);
+    if (!caps)
+      return "parameter " + param.name + ": " + param.element +
+             " has no caps to hold " + prop;
+    if (auto why = gst::setCapsField(*caps, prop.substr(at + 5), value))
+      return "parameter " + param.name + ": " + *why;
+    return std::nullopt;
+  }
+  for (auto& e : p.elements) {
+    if (e.name != param.element) continue;
+    if (value.empty())
+      e.props.erase(prop);
+    else
+      e.props[prop] = value;
+    return std::nullopt;
+  }
+  return "parameter " + param.name + ": its element " + param.element +
+         " is not in the template";
+}
+
+std::variant<Placed, std::string> place(const Graph& tmpl,
+                                        const Graph::Template& ref,
+                                        model::ElementNames& names) {
+  Placed p;
+  for (const auto& e : tmpl.elements()) {
+    Graph::Element copy = e;
+    copy.name = names.fresh(e.factory);
+    copy.group.clear();
+    p.byInside[e.name] = copy.name;
+    p.elements.push_back(std::move(copy));
+  }
+  for (const auto& l : tmpl.links()) {
+    Graph::Link copy = l;
+    copy.src.element = p.byInside[l.src.element];
+    copy.sink.element = p.byInside[l.sink.element];
+    p.links.push_back(std::move(copy));
+  }
+  for (const auto& [key, value] : ref.keys) {
+    if (key.rfind("prop.", 0) != 0) continue;
+    const std::string name = key.substr(5);
+    auto param = std::find_if(tmpl.exposed().begin(), tmpl.exposed().end(),
+                              [&](const auto& x) { return x.name == name; });
+    if (param == tmpl.exposed().end()) return "it has no parameter " + name;
+    Graph::Expose placed = *param;
+    placed.element = p.byInside[param->element];
+    if (auto why = setParam(p, placed, value)) return *why;
+  }
+  return p;
 }
 
 }  // namespace
 
-std::variant<Graph, std::string> expand(const Graph& doc, const TemplateSource& source) {
-    model::ElementNames names(doc);
-    std::map<std::string, Placed> placed;  // reference id -> what it became
-    std::vector<Graph::Template> kept;
-    for (const auto& t : doc.templates()) {
-        if (!doc.isReference(t)) {
-            kept.push_back(t);
-            continue;
-        }
-        const std::string& name = *t.get("template");  // doc.conffile made sure it is there
-        auto tmpl = source(name);
-        if (auto* why = std::get_if<std::string>(&tmpl)) return "template " + name + ": " + *why;
-        auto p = place(std::get<Graph>(tmpl), t, names);
-        if (auto* why = std::get_if<std::string>(&p)) return "template " + name + ": " + *why;
-        placed[t.id] = std::get<Placed>(std::move(p));
+std::variant<Graph, std::string> expand(const Graph& doc,
+                                        const TemplateSource& source) {
+  model::ElementNames names(doc);
+  std::map<std::string, Placed> placed;  // reference id -> what it became
+  std::vector<Graph::Template> kept;
+  for (const auto& t : doc.templates()) {
+    if (!doc.isReference(t)) {
+      kept.push_back(t);
+      continue;
     }
+    const std::string& name =
+        *t.get("template");  // doc.conffile made sure it is there
+    auto tmpl = source(name);
+    if (auto* why = std::get_if<std::string>(&tmpl))
+      return "template " + name + ": " + *why;
+    auto p = place(std::get<Graph>(tmpl), t, names);
+    if (auto* why = std::get_if<std::string>(&p))
+      return "template " + name + ": " + *why;
+    placed[t.id] = std::get<Placed>(std::move(p));
+  }
 
-    // "<copy>" with "<member>.<rest>" reaches the member it placed.
-    auto reach = [&](std::string& element, std::string& rest) {
-        auto copy = placed.find(element);
-        if (copy == placed.end()) return true;
-        const auto split = model::splitMember(rest);
-        if (!split) return false;
-        auto member = copy->second.byInside.find(split->first);
-        if (member == copy->second.byInside.end()) return false;
-        element = member->second;
-        rest = split->second;
-        return true;
-    };
+  // "<copy>" with "<member>.<rest>" reaches the member it placed.
+  auto reach = [&](std::string& element, std::string& rest) {
+    auto copy = placed.find(element);
+    if (copy == placed.end()) return true;
+    const auto split = model::splitMember(rest);
+    if (!split) return false;
+    auto member = copy->second.byInside.find(split->first);
+    if (member == copy->second.byInside.end()) return false;
+    element = member->second;
+    rest = split->second;
+    return true;
+  };
 
-    Graph out;
-    Graph::Header header = doc.header();
-    header.next = names.next();
-    out.setHeader(header);
-    for (const auto& e : doc.elements()) out.add(e);
-    for (const auto& [id, p] : placed) {
-        for (const auto& e : p.elements) out.add(e);
-        for (const auto& l : p.links) out.add(l);
-    }
-    for (Graph::Link l : doc.links()) {
-        if (!reach(l.src.element, l.src.templateName) || !reach(l.sink.element, l.sink.name))
-            return "link " + model::displayName(l.src) + " -> " + model::displayName(l.sink) + " names a member its template does not have";
-        out.add(l);
-    }
-    for (Graph::Expose x : doc.exposed()) {
-        if (!reach(x.element, x.property)) return "expose '" + x.name + "' names a member its template does not have";
-        out.add(x);
-    }
-    for (const auto& t : kept) out.add(t);
-    return out;
+  Graph out;
+  Graph::Header header = doc.header();
+  header.next = names.next();
+  out.setHeader(header);
+  for (const auto& e : doc.elements()) out.add(e);
+  for (const auto& [id, p] : placed) {
+    for (const auto& e : p.elements) out.add(e);
+    for (const auto& l : p.links) out.add(l);
+  }
+  for (Graph::Link l : doc.links()) {
+    if (!reach(l.src.element, l.src.templateName) ||
+        !reach(l.sink.element, l.sink.name))
+      return "link " + model::displayName(l.src) + " -> " +
+             model::displayName(l.sink) +
+             " names a member its template does not have";
+    out.add(l);
+  }
+  for (Graph::Expose x : doc.exposed()) {
+    if (!reach(x.element, x.property))
+      return "expose '" + x.name +
+             "' names a member its template does not have";
+    out.add(x);
+  }
+  for (const auto& t : kept) out.add(t);
+  return out;
 }
 
 namespace {
 
 // Where a template is, when it is in that folder.
-std::string fileOf(const std::string& folder, const std::string& name) { return folder + "/" + os::safeName(name) + ".conf"; }
-
-// The folders that are looked in, the first one first.
-std::vector<std::string> searched(const std::string& folder, const std::vector<std::string>& libraries) {
-    std::vector<std::string> out;
-    if (!folder.empty()) out.push_back(folder + "/" + kTemplatesFolder);
-    out.insert(out.end(), libraries.begin(), libraries.end());
-    return out;
+std::string fileOf(const std::string& folder, const std::string& name) {
+  return folder + "/" + os::safeName(name) + ".conf";
 }
 
-TemplateSource fileSourceIn(const std::string& folder, const std::vector<std::string>& libraries,
+// The folders that are looked in, the first one first.
+std::vector<std::string> searched(const std::string& folder,
+                                  const std::vector<std::string>& libraries) {
+  std::vector<std::string> out;
+  if (!folder.empty()) out.push_back(folder + "/" + kTemplatesFolder);
+  out.insert(out.end(), libraries.begin(), libraries.end());
+  return out;
+}
+
+TemplateSource fileSourceIn(const std::string& folder,
+                            const std::vector<std::string>& libraries,
                             std::shared_ptr<std::vector<std::string>> opening) {
-    return [=](const std::string& name) -> std::variant<Graph, std::string> {
-        if (std::find(opening->begin(), opening->end(), name) != opening->end()) return std::string("it contains itself");
-        const std::vector<std::string> folders = searched(folder, libraries);
-        for (const std::string& dir : folders) {
-            const std::string path = fileOf(dir, name);
-            const auto text = os::readFile(path);
-            if (!text) continue;
-            auto read = readConf(*text);
-            if (auto* e = std::get_if<ConfError>(&read)) return path + ": " + e->text();
-            opening->push_back(name);
-            auto opened = expand(std::get<Graph>(read), fileSourceIn(os::folderOf(path), libraries, opening));
-            opening->pop_back();
-            return opened;
-        }
-        std::string looked;
-        for (const std::string& dir : folders) looked += (looked.empty() ? "" : ", ") + dir;
-        return "not found" + (looked.empty() ? ", the document is not saved and there is no library" : " in " + looked);
-    };
+  return [=](const std::string& name) -> std::variant<Graph, std::string> {
+    if (std::find(opening->begin(), opening->end(), name) != opening->end())
+      return std::string("it contains itself");
+    const std::vector<std::string> folders = searched(folder, libraries);
+    for (const std::string& dir : folders) {
+      const std::string path = fileOf(dir, name);
+      const auto text = os::readFile(path);
+      if (!text) continue;
+      auto read = readConf(*text);
+      if (auto* e = std::get_if<ConfError>(&read))
+        return path + ": " + e->text();
+      opening->push_back(name);
+      auto opened =
+          expand(std::get<Graph>(read),
+                 fileSourceIn(os::folderOf(path), libraries, opening));
+      opening->pop_back();
+      return opened;
+    }
+    std::string looked;
+    for (const std::string& dir : folders)
+      looked += (looked.empty() ? "" : ", ") + dir;
+    return "not found" +
+           (looked.empty()
+                ? ", the document is not saved and there is no library"
+                : " in " + looked);
+  };
 }
 
 }  // namespace
 
-TemplateSource fileSource(const std::string& folder, const std::vector<std::string>& libraries) {
-    return fileSourceIn(folder, libraries, std::make_shared<std::vector<std::string>>());
+TemplateSource fileSource(const std::string& folder,
+                          const std::vector<std::string>& libraries) {
+  return fileSourceIn(folder, libraries,
+                      std::make_shared<std::vector<std::string>>());
 }
 
-std::vector<TemplateFile> templateFiles(const std::string& folder, const std::vector<std::string>& libraries) {
-    std::map<std::string, TemplateFile> found;  // by file name: the one in the first folder is it
-    for (const std::string& dir : searched(folder, libraries)) {
-        for (const std::string& path : os::filesIn(dir, ".conf")) {
-            const auto read = readConf(os::readFile(path).value_or(""));
-            std::string name = path.substr(dir.size() + 1, path.size() - dir.size() - 1 - std::string(".conf").size());
-            if (auto* g = std::get_if<Graph>(&read); g && fileOf(dir, g->header().name) == path) name = g->header().name;
-            if (fileOf(dir, name) == path) found.emplace(fileOf("", name), TemplateFile{name, path});
-        }
+std::vector<TemplateFile> templateFiles(
+    const std::string& folder, const std::vector<std::string>& libraries) {
+  std::map<std::string, TemplateFile>
+      found;  // by file name: the one in the first folder is it
+  for (const std::string& dir : searched(folder, libraries)) {
+    for (const std::string& path : os::filesIn(dir, ".conf")) {
+      const auto read = readConf(os::readFile(path).value_or(""));
+      std::string name =
+          path.substr(dir.size() + 1, path.size() - dir.size() - 1 -
+                                          std::string(".conf").size());
+      if (auto* g = std::get_if<Graph>(&read);
+          g && fileOf(dir, g->header().name) == path)
+        name = g->header().name;
+      if (fileOf(dir, name) == path)
+        found.emplace(fileOf("", name), TemplateFile{name, path});
     }
-    std::vector<TemplateFile> out;
-    for (const auto& [file, f] : found) out.push_back(f);
-    return out;
+  }
+  std::vector<TemplateFile> out;
+  for (const auto& [file, f] : found) out.push_back(f);
+  return out;
 }
 
-std::optional<std::string> saveTemplate(const Graph& doc, const TemplateSource& source, const std::string& name, const std::string& library,
+std::optional<std::string> saveTemplate(const Graph& doc,
+                                        const TemplateSource& source,
+                                        const std::string& name,
+                                        const std::string& library,
                                         bool overwrite) {
-    if (name.empty()) return "the template has no name";
-    auto opened = expand(doc, source);
-    if (auto* why = std::get_if<std::string>(&opened)) return *why;
-    Graph& content = std::get<Graph>(opened);
-    if (content.elements().empty()) return "there is nothing in the document";
-    const std::string path = fileOf(library, name);
-    if (!overwrite && os::exists(path)) return "there is a template at " + path + " already";
-    Graph::Header header = content.header();
-    header.name = name;
-    content.setHeader(header);
-    return os::writeFileAtomic(path, writeConf(content));
+  if (name.empty()) return "the template has no name";
+  auto opened = expand(doc, source);
+  if (auto* why = std::get_if<std::string>(&opened)) return *why;
+  Graph& content = std::get<Graph>(opened);
+  if (content.elements().empty()) return "there is nothing in the document";
+  const std::string path = fileOf(library, name);
+  if (!overwrite && os::exists(path))
+    return "there is a template at " + path + " already";
+  Graph::Header header = content.header();
+  header.name = name;
+  content.setHeader(header);
+  return os::writeFileAtomic(path, writeConf(content));
 }
 
-std::optional<std::string> keepTemplates(const Graph& doc, const TemplateSource& source, const std::string& folder) {
-    const std::string to = folder + "/" + kTemplatesFolder;
-    for (const Graph::Template& t : doc.templates()) {
-        if (!doc.isReference(t)) continue;
-        const std::string& name = *t.get("template");
-        const auto content = source(name);
-        const std::string path = fileOf(to, name);
-        if (!std::holds_alternative<Graph>(content) || os::exists(path)) continue;
-        if (auto why = os::writeFileAtomic(path, writeConf(std::get<Graph>(content)))) return why;
-    }
-    return std::nullopt;
+std::optional<std::string> keepTemplates(const Graph& doc,
+                                         const TemplateSource& source,
+                                         const std::string& folder) {
+  const std::string to = folder + "/" + kTemplatesFolder;
+  for (const Graph::Template& t : doc.templates()) {
+    if (!doc.isReference(t)) continue;
+    const std::string& name = *t.get("template");
+    const auto content = source(name);
+    const std::string path = fileOf(to, name);
+    if (!std::holds_alternative<Graph>(content) || os::exists(path)) continue;
+    if (auto why =
+            os::writeFileAtomic(path, writeConf(std::get<Graph>(content))))
+      return why;
+  }
+  return std::nullopt;
 }
 
 }  // namespace gps::doc

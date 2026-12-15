@@ -16,51 +16,56 @@ volatile sig_atomic_t g_stop = 0;
 long g_forceEndMs = 0;
 
 void onStop(int) {
-    if (g_stop) return;
-    g_stop = 1;
-    itimerval cut{};
-    cut.it_value.tv_sec = g_forceEndMs / 1000;
-    cut.it_value.tv_usec = (g_forceEndMs % 1000) * 1000;
-    setitimer(ITIMER_REAL, &cut, nullptr);
+  if (g_stop) return;
+  g_stop = 1;
+  itimerval cut{};
+  cut.it_value.tv_sec = g_forceEndMs / 1000;
+  cut.it_value.tv_usec = (g_forceEndMs % 1000) * 1000;
+  setitimer(ITIMER_REAL, &cut, nullptr);
 }
 
 }  // namespace
 
 JsonOut::JsonOut() {
-    std::fflush(stdout);
-    saved_ = fcntl(1, F_DUPFD_CLOEXEC, 3);  // ours alone: a child that held it would keep our reader waiting
-    dup2(2, 1);
+  std::fflush(stdout);
+  saved_ = fcntl(
+      1, F_DUPFD_CLOEXEC,
+      3);  // ours alone: a child that held it would keep our reader waiting
+  dup2(2, 1);
 }
 
 void JsonOut::line(const std::string& json) {
-    const std::string text = json + "\n";
-    for (size_t done = 0; done < text.size();) {
-        const ssize_t n = write(saved_, text.data() + done, text.size() - done);
-        if (n <= 0) break;
-        done += static_cast<size_t>(n);
-    }
+  const std::string text = json + "\n";
+  for (size_t done = 0; done < text.size();) {
+    const ssize_t n = write(saved_, text.data() + done, text.size() - done);
+    if (n <= 0) break;
+    done += static_cast<size_t>(n);
+  }
 }
 
 void catchStopSignals(long forceEndMs) {
-    g_forceEndMs = forceEndMs;
-    struct sigaction action {};
-    action.sa_handler = onStop;
-    sigaction(SIGINT, &action, nullptr);
-    sigaction(SIGTERM, &action, nullptr);
+  g_forceEndMs = forceEndMs;
+  struct sigaction action{};
+  action.sa_handler = onStop;
+  sigaction(SIGINT, &action, nullptr);
+  sigaction(SIGTERM, &action, nullptr);
 }
 
 bool stopRequested() { return g_stop != 0; }
 
 std::string programFolder() {
-    char path[4096];
-    const ssize_t n = readlink("/proc/self/exe", path, sizeof path);  // argv[0] may be a name in PATH or a link
-    const std::string program(path, n > 0 ? static_cast<size_t>(n) : 0);
-    return program.substr(0, program.find_last_of('/'));
+  char path[4096];
+  const ssize_t n =
+      readlink("/proc/self/exe", path,
+               sizeof path);  // argv[0] may be a name in PATH or a link
+  const std::string program(path, n > 0 ? static_cast<size_t>(n) : 0);
+  return program.substr(0, program.find_last_of('/'));
 }
 
 bool inputEnded() {
-    pollfd in{0, POLLIN | POLLRDHUP, 0};
-    return poll(&in, 1, 0) == 1 && (in.revents & (POLLHUP | POLLRDHUP | POLLERR)) != 0;
+  pollfd in{0, POLLIN | POLLRDHUP, 0};
+  return poll(&in, 1, 0) == 1 &&
+         (in.revents & (POLLHUP | POLLRDHUP | POLLERR)) != 0;
 }
 
 }  // namespace gps::os

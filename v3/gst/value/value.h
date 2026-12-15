@@ -1,6 +1,7 @@
-// value.h – writes a property from text, but only a text that really is a value of that property; reads caps as values.
-// Secret (C2): text <-> typed value: GType names, ranges, what GStreamer would otherwise accept silently
-// (volume=5 ignored, -5 on an unsigned turned into 4294967291, "" turned into 0).
+// value.h – writes a property from text, but only a text that really is a value
+// of that property; reads caps as values. Secret (C2): text <-> typed value:
+// GType names, ranges, what GStreamer would otherwise accept silently (volume=5
+// ignored, -5 on an unsigned turned into 4294967291, "" turned into 0).
 #pragma once
 
 #include <map>
@@ -16,39 +17,52 @@
 
 namespace gps::gst {
 
-// nullopt when written; otherwise "<label>: '<text>' is not valid, <reason>" and the object is untouched.
-// label is the name shown for the property: "src.num-buffers", or "mix.sink_%u::xpos" for a pad property.
-std::optional<std::string> setProperty(GObject* object, const std::string& property, const std::string& text,
+// nullopt when written; otherwise "<label>: '<text>' is not valid, <reason>"
+// and the object is untouched. label is the name shown for the property:
+// "src.num-buffers", or "mix.sink_%u::xpos" for a pad property.
+std::optional<std::string> setProperty(GObject* object,
+                                       const std::string& property,
+                                       const std::string& text,
                                        const std::string& label);
 
-// The property's value now as text setProperty takes back; nullopt when there is no such property to read.
-std::optional<std::string> propertyText(GObject* object, const std::string& property);
+// The property's value now as text setProperty takes back; nullopt when there
+// is no such property to read.
+std::optional<std::string> propertyText(GObject* object,
+                                        const std::string& property);
 
 model::PadPresence presenceOf(GstPadPresence presence);
 
-// The template a pad came from; a pad without one counts as a Sometimes pad named after itself.
+// The template a pad came from; a pad without one counts as a Sometimes pad
+// named after itself.
 struct PadOrigin {
-    std::string templateName;
-    model::PadPresence presence;
+  std::string templateName;
+  model::PadPresence presence;
 };
 PadOrigin padOrigin(GstPad* pad);
 
-// What somebody wrote on an element or a pad, as text: the properties that can be written again and differ from those
-// of fresh, one just made the same way (null when it cannot be made). The declared default alone does not tell:
-// fakesink declares sync=true and starts with false. An element's values that differ from that default count too; one
-// without text joins warnings.
-std::map<std::string, std::string> changedProperties(GstElement* element, GstElement* fresh, std::vector<std::string>& warnings);
-std::map<std::string, std::string> changedProperties(GstPad* pad, GstPad* fresh);
+// What somebody wrote on an element or a pad, as text: the properties that can
+// be written again and differ from those of fresh, one just made the same way
+// (null when it cannot be made). The declared default alone does not tell:
+// fakesink declares sync=true and starts with false. An element's values that
+// differ from that default count too; one without text joins warnings.
+std::map<std::string, std::string> changedProperties(
+    GstElement* element, GstElement* fresh, std::vector<std::string>& warnings);
+std::map<std::string, std::string> changedProperties(GstPad* pad,
+                                                     GstPad* fresh);
 
-// A property spec as plain values: kind, type name, range, default, enum and flag values, flags.
+// A property spec as plain values: kind, type name, range, default, enum and
+// flag values, flags.
 model::PropertyInfo describe(GParamSpec* spec);
 
-// A new property spec named name with the target's type, range, default and mutability (boolean, numbers, string,
-// enum, flags); anything else, a missing target or a read-only one becomes a string with no default.
-// blurb is put before the target's own blurb. v2 gstgpsconf.cpp cloneSpec.
-GParamSpec* cloneSpec(const std::string& name, const std::string& blurb, GParamSpec* target);
+// A new property spec named name with the target's type, range, default and
+// mutability (boolean, numbers, string, enum, flags); anything else, a missing
+// target or a read-only one becomes a string with no default. blurb is put
+// before the target's own blurb. v2 gstgpsconf.cpp cloneSpec.
+GParamSpec* cloneSpec(const std::string& name, const std::string& blurb,
+                      GParamSpec* target);
 
-// Each structure of caps with its features and fields; empty for nullptr, ANY and EMPTY caps.
+// Each structure of caps with its features and fields; empty for nullptr, ANY
+// and EMPTY caps.
 std::vector<model::CapsStructure> structures(const GstCaps* caps);
 
 }  // namespace gps::gst

@@ -1,6 +1,8 @@
-// clients.h – the studio's MCP server registered with the AI clients of this machine.
-// Secret (C15): which clients there are, how each is noticed, where it keeps its servers and in what form, what else it
-// gets (the skills). Nothing else in a client's file is changed, and a file that cannot be read right is left alone.
+// clients.h – the studio's MCP server registered with the AI clients of this
+// machine. Secret (C15): which clients there are, how each is noticed, where it
+// keeps its servers and in what form, what else it gets (the skills). Nothing
+// else in a client's file is changed, and a file that cannot be read right is
+// left alone.
 #pragma once
 
 #include <optional>
@@ -9,23 +11,28 @@
 
 namespace gps::ai {
 
-struct ClientPlaces {        // absolute folders
-    std::string home;        // the user's
-    std::string agentPlugin;  // the skills' folder is in it; "": there are none
-    bool searchPath = true;  // a client's program on PATH counts as the client
+struct ClientPlaces {       // absolute folders
+  std::string home;         // the user's
+  std::string agentPlugin;  // the skills' folder is in it; "": there are none
+  bool searchPath = true;   // a client's program on PATH counts as the client
 };
 
 struct Client {
-    std::string id, displayName;  // "claude-code", "Claude Code"
-    std::string configPath;
-    bool detected = false;   // it is on this machine
-    bool installed = false;  // the studio is registered with it
+  std::string id, displayName;  // "claude-code", "Claude Code"
+  std::string configPath;
+  bool detected = false;   // it is on this machine
+  bool installed = false;  // the studio is registered with it
 };
 
-std::vector<Client> clients(const ClientPlaces& places);  // all that are known, in their order
+std::vector<Client> clients(
+    const ClientPlaces& places);  // all that are known, in their order
 
-// The string says why not. id: one of clients(); command: the server's program, a full path.
-std::optional<std::string> install(const std::string& id, const ClientPlaces& places, const std::string& command);
-std::optional<std::string> uninstall(const std::string& id, const ClientPlaces& places);
+// The string says why not. id: one of clients(); command: the server's program,
+// a full path.
+std::optional<std::string> install(const std::string& id,
+                                   const ClientPlaces& places,
+                                   const std::string& command);
+std::optional<std::string> uninstall(const std::string& id,
+                                     const ClientPlaces& places);
 
 }  // namespace gps::ai

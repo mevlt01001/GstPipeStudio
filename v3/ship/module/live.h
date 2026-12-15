@@ -1,5 +1,6 @@
-// live.h – ship.module's own part: the pipeline once built, the thread that listens to it, and how it ended.
-// It listens from the moment it is made, so there is no "started already?" to know; after stop() it is over and the
+// live.h – ship.module's own part: the pipeline once built, the thread that
+// listens to it, and how it ended. It listens from the moment it is made, so
+// there is no "started already?" to know; after stop() it is over and the
 // handle makes a new one.
 #pragma once
 
@@ -21,35 +22,41 @@
 namespace gps::ship {
 
 class Live {
-public:
-    using Log = std::function<void(int level, const std::string& text)>;  // called on the listening thread
-    static std::variant<std::shared_ptr<Live>, std::string> make(const Self& self, Log log);  // why not: what is missing
-    ~Live();  // stop()
+ public:
+  using Log = std::function<void(
+      int level, const std::string& text)>;  // called on the listening thread
+  static std::variant<std::shared_ptr<Live>, std::string> make(
+      const Self& self, Log log);  // why not: what is missing
+  ~Live();                         // stop()
 
-    std::optional<std::string> play();   // why not
-    std::optional<std::string> pause();  // why not
-    bool sendEos();                      // false: it was not started
-    std::optional<std::string> wait(std::int64_t ms);  // until EOS; why not: it failed, time is up, it was stopped. < 0: no limit
-    void stop();                         // NULL; no callback runs afterwards; wakes who waits. Not from a callback
+  std::optional<std::string> play();   // why not
+  std::optional<std::string> pause();  // why not
+  bool sendEos();                      // false: it was not started
+  std::optional<std::string> wait(
+      std::int64_t ms);  // until EOS; why not: it failed, time is up, it was
+                         // stopped. < 0: no limit
+  void stop();  // NULL; no callback runs afterwards; wakes who waits. Not from
+                // a callback
 
-    double elapsedMs() const;            // since it was started first, 0 before
-    gst::LivePipeline& pipeline() { return *pipe_; }
+  double elapsedMs() const;  // since it was started first, 0 before
+  gst::LivePipeline& pipeline() { return *pipe_; }
 
-private:
-    Live(std::unique_ptr<gst::LivePipeline> pipe, Log log);
-    std::optional<std::string> change(bool (gst::LivePipeline::*to)(), const char* failed);
-    void listen();
-    void end(const engine::RunResult& result);
+ private:
+  Live(std::unique_ptr<gst::LivePipeline> pipe, Log log);
+  std::optional<std::string> change(bool (gst::LivePipeline::*to)(),
+                                    const char* failed);
+  void listen();
+  void end(const engine::RunResult& result);
 
-    std::unique_ptr<gst::LivePipeline> pipe_;
-    Log log_;
-    std::mutex mutex_;  // of end_ and stopped_
-    std::condition_variable changed_;
-    std::optional<engine::RunResult> end_;  // the first one
-    bool stopped_ = false;
-    std::atomic<bool> quit_{false}, eosAsked_{false};
-    std::atomic<std::int64_t> startedNs_{0};
-    std::thread listener_;
+  std::unique_ptr<gst::LivePipeline> pipe_;
+  Log log_;
+  std::mutex mutex_;  // of end_ and stopped_
+  std::condition_variable changed_;
+  std::optional<engine::RunResult> end_;  // the first one
+  bool stopped_ = false;
+  std::atomic<bool> quit_{false}, eosAsked_{false};
+  std::atomic<std::int64_t> startedNs_{0};
+  std::thread listener_;
 };
 
 }  // namespace gps::ship

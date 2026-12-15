@@ -1,14 +1,17 @@
-// guides.cc – the guides beside the manual: writing a custom element, using a packaged pipeline. See table.h.
+// guides.cc – the guides beside the manual: writing a custom element, using a
+// packaged pipeline. See table.h.
 #include "ai/tools/table.h"
 #include "forge/spec/spec.h"
 
 namespace gps::ai {
 namespace {
 
-template <class E> std::string options() {
-    std::string out;
-    for (const std::string& name : forge::names<E>()) out += (out.empty() ? "`" : ", `") + name + "`";
-    return out;
+template <class E>
+std::string options() {
+  std::string out;
+  for (const std::string& name : forge::names<E>())
+    out += (out.empty() ? "`" : ", `") + name + "`";
+  return out;
 }
 
 const char* const kElement = R"(# Custom elements
@@ -102,21 +105,45 @@ The library is a GStreamer plugin too: `GST_PLUGIN_PATH=<outputDir> gst-launch-1
 GstPipeStudio makes the streaming engine, not the program's own windows: when a user wants those, hand over the library and the text of step 4.
 )";
 
-std::string row(const char* key, const std::string& says) { return "| `" + std::string(key) + "` | " + says + " |\n"; }
+std::string row(const char* key, const std::string& says) {
+  return "| `" + std::string(key) + "` | " + says + " |\n";
+}
 
 std::string keys() {
-    using namespace forge;
-    return "\n| Key | Says |\n|---|---|\n" +
-           row("archetype", "the kind of element: " + options<Archetype>() + ". `Auto` (when not given) goes by the ports: a `sink` and a `src` of raw video are a "
-               "`VideoFilter`, of raw audio an `AudioFilter`, of anything else a `Transform`; one port is a `Source` or a `Sink`; more, or other names, a `GeneralElement`") +
-           row("ports", "a list of `name`, `direction` " + options<Direction>() + ", `capsPreset` " + options<forge::Caps>() + ", `capsDetail` (raw formats: `RGBA` or `RGBA,NV12`; "
-               "of `CustomMime` the caps themselves), `presence` " + options<Presence>() + ", `inputMode` " + options<Input>() + " with `mailboxDefault` or `queueCapacity` and "
-               "`overflowPolicy` " + options<Overflow>()) +
-           row("properties", "a list of `name`, `type` " + options<PropertyType>() + ", `default`, `min`, `max` (all three as text), `blurb`, `mutability` (the state up to which it "
-               "can be set) " + options<Mutability>() + ", `controllable`") +
-           row("coordination", options<Coordination>() + "; of two or more `BoundedQueue` ports, with `toleranceMs`: whether a buffer of each is waited for") +
-           row("live", "of a source: true when it makes its data in real time (`clockSync` of a sink: it shows each buffer at its time)") +
-           "| `description`, `klass`, `author`, `version`, `license`, `uriProtocol` (of a source), `extraPkgConfig`, `extraFindPackages` | each a key of its own, text |\n";
+  using namespace forge;
+  return "\n| Key | Says |\n|---|---|\n" +
+         row("archetype",
+             "the kind of element: " + options<Archetype>() +
+                 ". `Auto` (when not given) goes by the ports: a `sink` and a "
+                 "`src` of raw video are a "
+                 "`VideoFilter`, of raw audio an `AudioFilter`, of anything "
+                 "else a `Transform`; one port is a `Source` or a `Sink`; "
+                 "more, or other names, a `GeneralElement`") +
+         row("ports", "a list of `name`, `direction` " + options<Direction>() +
+                          ", `capsPreset` " + options<forge::Caps>() +
+                          ", `capsDetail` (raw formats: `RGBA` or `RGBA,NV12`; "
+                          "of `CustomMime` the caps themselves), `presence` " +
+                          options<Presence>() + ", `inputMode` " +
+                          options<Input>() +
+                          " with `mailboxDefault` or `queueCapacity` and "
+                          "`overflowPolicy` " +
+                          options<Overflow>()) +
+         row("properties",
+             "a list of `name`, `type` " + options<PropertyType>() +
+                 ", `default`, `min`, `max` (all three as text), `blurb`, "
+                 "`mutability` (the state up to which it "
+                 "can be set) " +
+                 options<Mutability>() + ", `controllable`") +
+         row("coordination",
+             options<Coordination>() +
+                 "; of two or more `BoundedQueue` ports, with `toleranceMs`: "
+                 "whether a buffer of each is waited for") +
+         row("live",
+             "of a source: true when it makes its data in real time "
+             "(`clockSync` of a sink: it shows each buffer at its time)") +
+         "| `description`, `klass`, `author`, `version`, `license`, "
+         "`uriProtocol` (of a source), `extraPkgConfig`, `extraFindPackages` | "
+         "each a key of its own, text |\n";
 }
 
 }  // namespace

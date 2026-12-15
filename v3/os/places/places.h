@@ -1,6 +1,7 @@
 // places.h – where the programs' own files and the user's are.
-// Secret (C8): the folders' names, the environment variables that move them, and what stands when none is set. Read from
-// the environment at every call: only a gate calls it, and passes down what the modules need. Makes no folder.
+// Secret (C8): the folders' names, the environment variables that move them,
+// and what stands when none is set. Read from the environment at every call:
+// only a gate calls it, and passes down what the modules need. Makes no folder.
 #pragma once
 
 #include <string>
@@ -9,17 +10,19 @@
 namespace gps::os {
 
 struct Places {  // full paths
-    // Beside this program.
-    std::string worker;      // gps-engine-worker
-    std::string elementSdk;  // GPS_ELEMENT_SDK_DIR
-    std::string packageKit;  // GPS_PACKAGE_KIT_DIR
-    std::string agentPlugin;  // GPS_AGENT_PLUGIN_DIR: the skills for AI clients
-    std::string home;        // the user's own folder
-    // The user's: GPS_USER_DIR/{plugins,data/templates,state/mcp}, otherwise in XDG's data and state folders.
-    std::string plugins;    // custom elements
-    std::string templates;  // the template library
-    std::string mcpAudit;   // GPS_MCP_AUDIT_DIR
-    std::vector<std::string> templatePath;  // GPS_TEMPLATE_PATH: template folders to look in, whoever the user is
+  // Beside this program.
+  std::string worker;       // gps-engine-worker
+  std::string elementSdk;   // GPS_ELEMENT_SDK_DIR
+  std::string packageKit;   // GPS_PACKAGE_KIT_DIR
+  std::string agentPlugin;  // GPS_AGENT_PLUGIN_DIR: the skills for AI clients
+  std::string home;         // the user's own folder
+  // The user's: GPS_USER_DIR/{plugins,data/templates,state/mcp}, otherwise in
+  // XDG's data and state folders.
+  std::string plugins;                    // custom elements
+  std::string templates;                  // the template library
+  std::string mcpAudit;                   // GPS_MCP_AUDIT_DIR
+  std::vector<std::string> templatePath;  // GPS_TEMPLATE_PATH: template folders
+                                          // to look in, whoever the user is
 };
 
 Places places();

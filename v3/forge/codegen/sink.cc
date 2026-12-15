@@ -6,7 +6,10 @@ namespace gps::forge::codegen {
 
 const ArchetypeCode sink{
     "SinkElement",
-    [](const Spec& spec) -> std::string { return "    void configure() { clockSync().setEnabled(" + std::string(boolean(spec.clockSync)) + "); }\n"; },
+    [](const Spec& spec) -> std::string {
+      return "    void configure() { clockSync().setEnabled(" +
+             std::string(boolean(spec.clockSync)) + "); }\n";
+    },
     R"cpp(
     GstFlowReturn consume(Buffer& buffer) override {
         (void)buffer;  // Handle an incoming buffer here.

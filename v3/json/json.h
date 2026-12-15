@@ -1,6 +1,7 @@
-// json.h – writes and reads JSON text; no dependency, the output is always valid UTF-8.
-// Secret (C43): JSON syntax and escaping. Which keys a message has is wire's. The reader joined in step 2d (the
-// engine worker's protocol); carried over from v2 pipeline/wire/json.
+// json.h – writes and reads JSON text; no dependency, the output is always
+// valid UTF-8. Secret (C43): JSON syntax and escaping. Which keys a message has
+// is wire's. The reader joined in step 2d (the engine worker's protocol);
+// carried over from v2 pipeline/wire/json.
 #pragma once
 
 #include <optional>
@@ -13,49 +14,57 @@ namespace gps::json {
 struct Value;
 
 class Writer {
-public:
-    Writer& beginObject();
-    Writer& beginArray();
-    Writer& end();                          // closes the innermost object or array
-    Writer& key(const std::string& name);   // inside an object, followed by one value
-    Writer& string(const std::string& value);
-    Writer& number(double value);           // NaN and infinity become null
-    Writer& integer(long long value);
-    Writer& boolean(bool value);
-    Writer& null();
-    Writer& value(const Value& value);      // as it was read: a number as written, members in their order
-    Writer& raw(const std::string& json);   // JSON text written elsewhere
-    const std::string& str() const { return out_; }
+ public:
+  Writer& beginObject();
+  Writer& beginArray();
+  Writer& end();  // closes the innermost object or array
+  Writer& key(
+      const std::string& name);  // inside an object, followed by one value
+  Writer& string(const std::string& value);
+  Writer& number(double value);  // NaN and infinity become null
+  Writer& integer(long long value);
+  Writer& boolean(bool value);
+  Writer& null();
+  Writer& value(const Value& value);     // as it was read: a number as written,
+                                         // members in their order
+  Writer& raw(const std::string& json);  // JSON text written elsewhere
+  const std::string& str() const { return out_; }
 
-private:
-    void beforeValue();
-    std::string out_;
-    std::vector<bool> first_;  // one per open object or array: nothing written inside yet
-    std::vector<char> kind_;   // '{' or '['
-    bool afterKey_ = false;
+ private:
+  void beforeValue();
+  std::string out_;
+  std::vector<bool>
+      first_;  // one per open object or array: nothing written inside yet
+  std::vector<char> kind_;  // '{' or '['
+  bool afterKey_ = false;
 };
 
-// The text as the inside of a JSON string literal; invalid UTF-8 becomes U+FFFD.
+// The text as the inside of a JSON string literal; invalid UTF-8 becomes
+// U+FFFD.
 std::string escape(const std::string& text);
-// The same JSON for people to read and edit: a member or an item per line, four spaces deeper each level.
+// The same JSON for people to read and edit: a member or an item per line, four
+// spaces deeper each level.
 std::string indented(const std::string& json);
 
 // One parsed JSON value. A number keeps its text as written as well.
 struct Value {
-    enum class Type { Null, Bool, Number, String, Array, Object };
-    Type type = Type::Null;
-    bool boolean = false;
-    double number = 0;
-    std::string text;                                    // String; a Number as written
-    std::vector<Value> items;                            // Array
-    std::vector<std::pair<std::string, Value>> members;  // Object, in the order written
+  enum class Type { Null, Bool, Number, String, Array, Object };
+  Type type = Type::Null;
+  bool boolean = false;
+  double number = 0;
+  std::string text;          // String; a Number as written
+  std::vector<Value> items;  // Array
+  std::vector<std::pair<std::string, Value>>
+      members;  // Object, in the order written
 
-    const Value* find(const std::string& key) const;     // nullptr when the object has no such member
+  const Value* find(const std::string& key)
+      const;  // nullptr when the object has no such member
 };
 
 // nullopt when the text is not exactly one JSON value (at most 64 levels deep).
 std::optional<Value> parse(const std::string& text);
-// A JSON number read the same way whatever the process locale is; 0 when the text is no number.
+// A JSON number read the same way whatever the process locale is; 0 when the
+// text is no number.
 double number(const std::string& text);
 
 }  // namespace gps::json

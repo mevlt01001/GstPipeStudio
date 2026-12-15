@@ -1,5 +1,7 @@
-// policy.h – how long things may take, when a validation has seen enough, and what a run that met a problem ends as.
-// Secret (C18): the numbers and the verdicts. No GStreamer; every waiting time of a run or validation lives here only.
+// policy.h – how long things may take, when a validation has seen enough, and
+// what a run that met a problem ends as. Secret (C18): the numbers and the
+// verdicts. No GStreamer; every waiting time of a run or validation lives here
+// only.
 #pragma once
 
 #include <optional>
@@ -11,54 +13,72 @@
 
 namespace gps::engine::policy {
 
-constexpr long kEosWaitMs = 1500;        // after a stop request EOS gets this long to come back (v2 session.cpp:10)
-constexpr long kStopForceKillMs = 6000;  // a program asked to stop ends by then even if GStreamer hangs: kEosWaitMs, then what a heavy pipeline takes to come down
-constexpr long kStopPollMs = 20;         // how often a program looks whether it was asked to stop
+constexpr long kEosWaitMs = 1500;  // after a stop request EOS gets this long to
+                                   // come back (v2 session.cpp:10)
+constexpr long kStopForceKillMs =
+    6000;  // a program asked to stop ends by then even if GStreamer hangs:
+           // kEosWaitMs, then what a heavy pipeline takes to come down
+constexpr long kStopPollMs =
+    20;  // how often a program looks whether it was asked to stop
 constexpr long kMaxTimeoutMs = 86'400'000;
-constexpr long kMaxProbeMs = 10'000;     // how long an import may play what it imports
-static_assert(kStopForceKillMs > kEosWaitMs, "the forced end must leave EOS its time");
+constexpr long kMaxProbeMs =
+    10'000;  // how long an import may play what it imports
+static_assert(kStopForceKillMs > kEosWaitMs,
+              "the forced end must leave EOS its time");
 
 // A run time limit a user may give: 1 ms to one day.
 bool timeoutInRange(long ms);
 // The --timeout-ms text read as such a limit, or why it is not one.
 std::variant<long, std::string> timeoutFromText(const std::string& text);
 
-// How long an import may play: 0 (not at all) to kMaxProbeMs; why not, or nullopt.
+// How long an import may play: 0 (not at all) to kMaxProbeMs; why not, or
+// nullopt.
 std::optional<std::string> checkProbe(long ms);
 // The --probe-ms text read as such a time, or why it is not one.
 std::variant<long, std::string> probeFromText(const std::string& text);
 
-// What a run that met these ends as, nullopt while it met none. A planned pad that never came is the cause of what
-// follows it (a not-linked error, a free pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
+// What a run that met these ends as, nullopt while it met none. A planned pad
+// that never came is the cause of what follows it (a not-linked error, a free
+// pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
 std::optional<RunResult::End> verdict(bool padMissing, bool padFree);
 
 // ---- validation (v2 gstreamer/session.cpp update())
 
 constexpr long kDefaultValidateTimeoutMs = 10'000;
-constexpr long kUnknownGraceMs = 500;     // a dead end (unknown data) never prerolls; the others get this long after it
-constexpr long kLiveCapsGraceMs = 400;    // a live pipeline with all caps negotiated is done after this
-constexpr long kLiveIdleGraceMs = 1500;   // a live pipeline waiting for input, all links made, is done after this
+constexpr long kUnknownGraceMs =
+    500;  // a dead end (unknown data) never prerolls; the others get this long
+          // after it
+constexpr long kLiveCapsGraceMs =
+    400;  // a live pipeline with all caps negotiated is done after this
+constexpr long kLiveIdleGraceMs = 1500;  // a live pipeline waiting for input,
+                                         // all links made, is done after this
 
-// What the validation loop knows at one look; everything is measured from the start.
+// What the validation loop knows at one look; everything is measured from the
+// start.
 struct Settling {
-    double elapsedMs = 0;
-    bool live = false;                      // no preroll: ASYNC_DONE will not come
-    std::optional<double> unknownAtMs;      // when the last temporary end met unknown data
-    bool endsHaveCaps = false, allLinkedPadsHaveCaps = false, allPlannedLinksConnected = false;
-    bool refused = false;                   // a link was refused
-    bool fanout = false;                    // unqueuedMultiSinkFanout(plan)
+  double elapsedMs = 0;
+  bool live = false;  // no preroll: ASYNC_DONE will not come
+  std::optional<double>
+      unknownAtMs;  // when the last temporary end met unknown data
+  bool endsHaveCaps = false, allLinkedPadsHaveCaps = false,
+       allPlannedLinksConnected = false;
+  bool refused = false;  // a link was refused
+  bool fanout = false;   // unqueuedMultiSinkFanout(plan)
 };
 
 enum class Settled { No, UnknownDataGrace, LiveCaps, LiveIdle };
 
-// Whether the validation has seen enough without ASYNC_DONE or EOS, and why. Pad problems are decided before.
+// Whether the validation has seen enough without ASYNC_DONE or EOS, and why.
+// Pad problems are decided before.
 Settled settled(const Settling& s);
 
-// One element feeds two or more sinks without a queue on the way: GStreamer cannot preroll that (tee ! sink, sink).
-// "queue" is core plumbing, named like the temporary end's elements.
+// One element feeds two or more sinks without a queue on the way: GStreamer
+// cannot preroll that (tee ! sink, sink). "queue" is core plumbing, named like
+// the temporary end's elements.
 bool unqueuedMultiSinkFanout(const model::Plan& plan);
 
-// The plan could run as it is: validated ok, pads reported, nothing missing or refused, no src pad left open.
+// The plan could run as it is: validated ok, pads reported, nothing missing or
+// refused, no src pad left open.
 bool complete(const Report& report);
 
 }  // namespace gps::engine::policy

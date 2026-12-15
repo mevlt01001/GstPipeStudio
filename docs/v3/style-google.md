@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0, S1 ve S2 bitti (2026-12-15, §2.5, §2.6). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S3 bitti (2026-12-15, §2.5–§2.7). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -197,6 +197,22 @@ eksik olan doğrudan include: S6'daki `misc-include-cleaner --fix`'ten sonra `--
 S6 için not: include-cleaner, `gst.registry`'nin GStreamer sembollerini yüz başlık (`gst/base/gst.h`) üzerinden değil doğrudan
 `<gst/gst.h>`'den almasını istiyor. Yüz başlıklar `// IWYU pragma: export` ile işaretlenirse include-cleaner yüzü kabul eder.
 
+### 2.7 S3: biçim (2026-12-15)
+
+`v3/.clang-format` (§4.2) bütün v3'e uygulandı: 181 dosya, +19 332 / −13 579 satır; derleme ve 62 test geçti. Yolda çıkanlar:
+
+- **Ham dizgiler:** Google biçimi `R"cpp(...)cpp"` içini de C++ diye biçimliyor. `forge.codegen`'in şablonları kullanıcının özel
+  elemanının kaynağıdır; biçimlenince ürünün çıktısı değişti ve `gates.gps-mcp.cli_mcp_build` testi kırıldı. `RawStringFormats: []`
+  işe yaramıyor: clang-format Google'ın listesini **öğe öğe** eziyor (`--dump-config` gösterdi). Çözüm: `Cpp` girdisinin yedi
+  ayracının yedisi de v3'ün kullanmadığı `gps_off`. Doğrulama: biçimden önce ve sonra bütün ham dizgilerin metni aynı.
+- **Sürüm farkı:** 23.1.8, kapanan `}`'den sonraki yorumu 23.1.1'den farklı hizalıyor (3 yer). 23.1.8'in çıktısını 23.1.1 de kabul
+  ediyor; ağaç Docker'ın 23.1.8'iyle biçimlendi, iki sürüm de 0 yer diyor. Başvuru sürümü Docker/CI'ınki.
+- **Süslü parantez bulguları 182 → 609:** tek satırlık `if/else` ve `for`'lar satırlara bölündü; Google, tek satıra sığmayan gövdeye
+  süslü parantez ister. Gerçek bulgu; S6'da `--fix`.
+- Bir hata yaptım: biçim için `lint.sh --all --fix` çalıştırdım, o clang-tidy düzeltmelerini de uyguluyor. Ağaç `git checkout -- v3`
+  ile geri alındı (v3'te commit edilmemiş başka değişiklik yoktu), v3 dışında hiçbir şey değişmemişti. Yalnız biçim için:
+  `git ls-files 'v3/*.cc' 'v3/*.h' | xargs clang-format -i`.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -267,7 +283,7 @@ CheckOptions:
 Google'ın açtığı `bugprone-*`, `performance-*`, `misc-*`, `modernize-*`, `readability-*` grupları Google stilinin değil hata bulmanın
 parçası; göçten sonra ayrıca açılır (§8 soru 3).
 
-### 4.2 `v3/.clang-format`
+### 4.2 `v3/.clang-format` (S3'te yazıldı; geçerli olan dosyanın kendisi, ek olarak `RawStringFormats`, §2.7)
 
 ```yaml
 BasedOnStyle: Google
@@ -345,7 +361,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | S0 ✓ | Araçlar: Docker imajına LLVM 23 (clang-tidy, clang-format) ve clang-uml; `lint.sh`; cpptools ayarları; `CXX_CLANG_TIDY` süresi ölçülür | Dockerfile, `v3/scripts/lint.sh`, `.vscode/` |
 | S1 ✓ | Kural sahipleri: `gps_module()` haritayı ve izinleri üretir; `GPS_LINT`; `check_uses.py` küçülür, kullanılmayan DEPS'i bulur ve testlenir (bu belgedeki bozuk kopya denemeleri test olur) | `v3/cmake/`, `v3/scripts/` |
 | S2 ✓ | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları; S2a); yorumlardaki adlar ve `check_uses.py`'de dosya adı kuralı (S2b). Kullanıcıya verilen dosyalar (`<id>.cpp`, `example_host.cpp`, `src/pipeline.cpp`) ve v2'ye atıflar adını korur | dosya adları |
-| S3 | `.clang-format` Google; `clang-format -i` | yalnız biçim |
+| S3 ✓ | `.clang-format` Google; `clang-format -i` | yalnız biçim |
 | S4 | Koruyucular, lisans satırı | betikle |
 | S5 | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
 | S6 | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |

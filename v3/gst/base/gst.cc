@@ -6,43 +6,47 @@
 namespace gps::gst {
 
 bool init(int* argc, char*** argv, std::string* error) {
-    GError* e = nullptr;
-    if (gst_init_check(argc, argv, &e)) return true;
-    if (error) *error = e && e->message ? e->message : "no reason given";
-    g_clear_error(&e);
-    return false;
+  GError* e = nullptr;
+  if (gst_init_check(argc, argv, &e)) return true;
+  if (error) *error = e && e->message ? e->message : "no reason given";
+  g_clear_error(&e);
+  return false;
 }
 
-void scanPlugins(const std::string& folder) { gst_registry_scan_path(gst_registry_get(), folder.c_str()); }
+void scanPlugins(const std::string& folder) {
+  gst_registry_scan_path(gst_registry_get(), folder.c_str());
+}
 
 std::string take(gchar* text) {
-    std::string out = text ? text : "";
-    g_free(text);
-    return out;
+  std::string out = text ? text : "";
+  g_free(text);
+  return out;
 }
 
 std::string errorText(const GError* error, const gchar* debug) {
-    std::string text = error && error->message ? error->message : "unknown problem";
-    const std::string detail = debug ? debug : "";
-    const size_t nl = detail.rfind('\n');
-    if (nl != std::string::npos && nl + 1 < detail.size()) text += " (" + detail.substr(nl + 1) + ")";
-    return text;
+  std::string text =
+      error && error->message ? error->message : "unknown problem";
+  const std::string detail = debug ? debug : "";
+  const size_t nl = detail.rfind('\n');
+  if (nl != std::string::npos && nl + 1 < detail.size())
+    text += " (" + detail.substr(nl + 1) + ")";
+  return text;
 }
 
 GstPad* requestPad(GstElement* element, const std::string& name) {
 #if GST_CHECK_VERSION(1, 20, 0)
-    return gst_element_request_pad_simple(element, name.c_str());
+  return gst_element_request_pad_simple(element, name.c_str());
 #else
-    return gst_element_get_request_pad(element, name.c_str());
+  return gst_element_get_request_pad(element, name.c_str());
 #endif
 }
 
 bool deserialize(GValue* value, const std::string& text, GParamSpec* spec) {
 #if GST_CHECK_VERSION(1, 20, 0)
-    return gst_value_deserialize_with_pspec(value, text.c_str(), spec);
+  return gst_value_deserialize_with_pspec(value, text.c_str(), spec);
 #else
-    (void)spec;
-    return gst_value_deserialize(value, text.c_str());
+  (void)spec;
+  return gst_value_deserialize(value, text.c_str());
 #endif
 }
 

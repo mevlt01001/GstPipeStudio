@@ -1,0 +1,23 @@
+# v3/.clang-format – the Google C++ style of v3 (plan: docs/v3/style-google.md §4.2), as google-cloud-cpp sets it.
+BasedOnStyle: Google
+DerivePointerAlignment: false
+PointerAlignment: Left
+# Code inside R"cpp(...)cpp" is what forge.codegen gives users; formatting it would change the product's output.
+# clang-format overrides Google's list item by item, so all seven of its Cpp delimiters (cc ... C++) are replaced by
+# one v3 never uses.
+RawStringFormats:
+  - Language: Cpp
+    Delimiters: [gps_off, gps_off, gps_off, gps_off, gps_off, gps_off, gps_off]
+IncludeBlocks: Regroup
+# The related header first (clang-format finds it), then: C system, C++ standard, other libraries, this project.
+IncludeCategories:
+  - Regex: '^<(gst|glib|gio|Q)'
+    Priority: 3
+  - Regex: '^<(sys/)?[a-z_]+\.h>$'
+    Priority: 1
+  - Regex: '^<[a-z_]+>$'
+    Priority: 2
+  - Regex: '^<'
+    Priority: 3
+  - Regex: '^"'
+    Priority: 4
