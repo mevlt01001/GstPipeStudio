@@ -1,4 +1,4 @@
-gps_program(gates.gps-update gps-update SOURCES main.cpp
+gps_program(gates.gps-update gps-update SOURCES main.cc
             DEPS doc.planning model.plan engine.api engine.local engine.policy gst.base os.cli os.files wire)
 
 # Acceptance: v2's own CLI test, unchanged; it also starts gps-run from the same folder (its SIGTERM case).

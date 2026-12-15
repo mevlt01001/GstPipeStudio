@@ -1,4 +1,4 @@
-gps_program(gates.gps-mcp gps-mcp SOURCES main.cpp
+gps_program(gates.gps-mcp gps-mcp SOURCES main.cc
             DEPS ai.audit ai.clients ai.tools ai.transport doc.session engine.supervisor forge.store forge.workshop gst.base json os.cli os.files
                  os.places)
 target_compile_definitions(gps-mcp PRIVATE GPS_VERSION="${PROJECT_VERSION}")

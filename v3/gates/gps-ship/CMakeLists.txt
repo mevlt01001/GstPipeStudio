@@ -1,4 +1,4 @@
-gps_program(gates.gps-ship gps-ship SOURCES main.cpp
+gps_program(gates.gps-ship gps-ship SOURCES main.cc
             DEPS doc.planning engine.supervisor forge.store gst.base model.plan os.cli os.files os.places
                  ship.package wire)
 add_dependencies(gps-ship gps-engine-worker gpspackage)

@@ -1,4 +1,4 @@
-gps_plugin(gates.gstgpsconf gstgpsconf SOURCES plugin.cpp DEPS doc.conffile doc.planning gst.pipeline model.graph os.files)
+gps_plugin(gates.gstgpsconf gstgpsconf SOURCES plugin.cc DEPS doc.conffile doc.planning gst.pipeline model.graph os.files)
 
 # Acceptance: v2's own plugin test, unchanged (gst-inspect-1.0 and gst-launch-1.0 with GPS_PIPELINE_PATH).
 add_test(NAME gates.gstgpsconf.plugin

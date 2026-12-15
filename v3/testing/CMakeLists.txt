@@ -1,6 +1,6 @@
 # Plugins for the engine's tests, in ${CMAKE_BINARY_DIR}/testing: a folder no plugin path names.
 foreach(name sound unresolved crash two)
-    add_library(gpstest${name} MODULE plugin.cpp)
+    add_library(gpstest${name} MODULE plugin.cc)
     target_compile_definitions(gpstest${name} PRIVATE GPS_TEST_NAME=gpstest${name})
     target_link_libraries(gpstest${name} PRIVATE PkgConfig::GST)
     set_target_properties(gpstest${name} PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/testing)

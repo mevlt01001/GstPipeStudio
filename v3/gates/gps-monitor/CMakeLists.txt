@@ -1,4 +1,4 @@
-gps_program(gates.gps-monitor gps-monitor SOURCES main.cpp
+gps_program(gates.gps-monitor gps-monitor SOURCES main.cc
             DEPS doc.planning model.plan engine.api engine.local engine.policy gst.base os.cli os.files wire)
 
 # Acceptance: v2's own CLI test, unchanged (strict: its failed checks count); then what v2 left untested.

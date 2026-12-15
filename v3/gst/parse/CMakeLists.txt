@@ -1,2 +1,2 @@
-gps_module(gst.parse SOURCES parse.cpp DEPS doc.launchtext gst.base gst.value model.graph model.padkey model.plan)
-gps_test(gst.parse parse_test tests/parse_test.cpp LIBS PkgConfig::GST)
+gps_module(gst.parse SOURCES parse.cc DEPS doc.launchtext gst.base gst.value model.graph model.padkey model.plan)
+gps_test(gst.parse parse_test tests/parse_test.cc LIBS PkgConfig::GST)

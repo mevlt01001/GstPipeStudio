@@ -1,4 +1,4 @@
-gps_program(gates.gps-run gps-run SOURCES main.cpp
+gps_program(gates.gps-run gps-run SOURCES main.cc
             DEPS doc.planning model.plan engine.api engine.local engine.policy gst.base os.cli os.files wire)
 
 # Acceptance: v2's own CLI test, unchanged, against v3's gps-run; then what v2 left untested.

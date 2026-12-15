@@ -1,3 +1,3 @@
-gps_module(ship.package SOURCES package.cpp description.cpp documents.cpp
+gps_module(ship.package SOURCES package.cc description.cc documents.cc
            DEPS cppliteral engine.api model.catalog model.padkey model.plan os.files os.toolchain ship.manifest wire)
-gps_test(ship.package package_test tests/package_test.cpp)
+gps_test(ship.package package_test tests/package_test.cc)

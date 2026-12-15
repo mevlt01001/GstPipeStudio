@@ -1,4 +1,4 @@
-gps_module(ship.module SOURCES self.cpp live.cpp abi.cpp plugin.cpp
+gps_module(ship.module SOURCES self.cc live.cc abi.cc plugin.cc
            DEPS engine.api engine.metrics engine.verdict gst.base gst.pipeline model.plan ship.manifest wire
            LIBS ${CMAKE_DL_LIBS})
 target_include_directories(gps_ship_module PRIVATE ${GPS_REPO_ROOT}/sdk/runtime/include)  # abi.h, not its loader
@@ -19,7 +19,7 @@ endforeach()
 # Packages written by hand, one source and one GPS_TEST_<name> each, in ${CMAKE_BINARY_DIR}/ship-tests.
 foreach(name run filter missing refused fail late nofile bundled broken)
     string(TOUPPER ${name} upper)
-    add_library(gpspkg${name} MODULE tests/package.cpp)
+    add_library(gpspkg${name} MODULE tests/package.cc)
     target_compile_definitions(gpspkg${name} PRIVATE GPS_TEST_${upper})
     target_link_libraries(gpspkg${name} PRIVATE gps_ship_module)
     target_link_options(gpspkg${name} PRIVATE -Wl,-z,nodelete -Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/kit/exports.map)
@@ -33,7 +33,7 @@ add_custom_command(TARGET gpspkgbundled POST_BUILD
 add_dependencies(gpspkgbundled gpstestsound)
 
 # The host's side: sdk/runtime only.
-add_executable(module_test tests/module_test.cpp)
+add_executable(module_test tests/module_test.cc)
 target_link_libraries(module_test PRIVATE gps_runtime_sdk gps_testing)
 add_dependencies(module_test ${packages})
 add_test(NAME ship.module.module_test COMMAND module_test ${CMAKE_BINARY_DIR}/ship-tests)
