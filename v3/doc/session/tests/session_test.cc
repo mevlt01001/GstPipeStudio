@@ -41,6 +41,18 @@ Why AddElement(Session& s, const std::string& name,
   });
 }
 
+// Adds an element with a name of the document's own.
+Why Named(Session& s, const std::string& factory) {
+  return s.Edit([&](Graph& g) -> Why {
+    model::ElementNames names(g);
+    g.Add(Graph::Element{names.Fresh(factory), factory, "", {}, {}, {}});
+    model::Graph::Header header = g.header();
+    header.next = names.next();
+    g.SetHeader(header);
+    return std::nullopt;
+  });
+}
+
 Validation Validated(Session& s) {
   auto r = s.Validate(engine::CancelToken{});
   GPS_CHECK(std::holds_alternative<Validation>(r));
@@ -203,5 +215,66 @@ int main() {
   Session alone(engine, {});  // it runs from where it was saved
   GPS_CHECK(!alone.Open(folder.path() + "/else/l.conf") &&
             std::holds_alternative<Plan>(alone.Plan()));
+
+  std::puts(
+      "-- undo, redo: a change too; back where the file is: not modified");
+  Session u(engine, {});
+  GPS_CHECK(!u.CanUndo() && !u.CanRedo());
+  GPS_CHECK(!Named(u, "fakesink") && !Named(u, "videotestsrc"));
+  GPS_CHECK(u.graph().elements().size() == 2 && u.CanUndo());
+  GPS_CHECK(!u.Save(folder.path() + "/u2.conf", false) && !u.modified());
+  u.Undo();
+  GPS_CHECK(u.graph().elements().size() == 1 && u.modified() && u.CanRedo());
+  u.Redo();
+  GPS_CHECK(u.graph().elements().size() == 2 && !u.modified());
+  u.Redo();  // nothing to redo
+  GPS_CHECK(u.graph().elements().size() == 2);
+
+  std::puts("-- an undone name never returns");
+  u.Undo();
+  GPS_CHECK(!Named(u, "fakesink"));
+  GPS_CHECK(u.graph().Find("fakesink_2") && !u.graph().Find("fakesink_1") &&
+            !u.CanRedo());
+
+  std::puts("-- complete: of the validation, never of an old step");
+  GPS_CHECK(!u.Edit([](Graph& g) -> Why {
+    Graph played;
+    played.SetHeader(g.header());
+    played.Add(Graph::Element{"v", "videotestsrc", "", {}, {}, {}});
+    played.Add(Graph::Element{"k", "fakesink", "", {}, {}, {}});
+    played.Add(Graph::Link{{"v", "src", -1}, {"k", "sink"}, "", {}});
+    g = played;
+    return std::nullopt;
+  }));
+  GPS_CHECK(Validated(u).report.complete && u.graph().header().complete);
+  GPS_CHECK(!u.Save("", false) &&
+            Contains(os::ReadFile(u.path()).value_or(""), "complete=1"));
+  u.Undo();
+  GPS_CHECK(!u.validation() && !u.graph().header().complete);
+  GPS_CHECK(!u.Save("", false) &&
+            Contains(os::ReadFile(u.path()).value_or(""), "complete=0"));
+  u.Redo();  // the state the file had before: no validation says so now
+  GPS_CHECK(!u.graph().header().complete);
+
+  std::puts("-- two halves: a validation of a state that is gone is not kept");
+  auto started = u.StartValidation();
+  GPS_CHECK(std::holds_alternative<doc::ValidationJob>(started));
+  const auto job = std::get<doc::ValidationJob>(started);
+  GPS_CHECK(!AddElement(u, "late", "fakesink"));
+  GPS_CHECK(
+      !u.FinishValidation(job, doc::Play(engine, job, engine::CancelToken{})) &&
+      !u.validation());
+  u.Undo();  // back at the state it is of
+  GPS_CHECK(
+      u.FinishValidation(job, doc::Play(engine, job, engine::CancelToken{})) &&
+      u.validation() && u.graph().header().complete);
+  GPS_CHECK(std::get<Plan>(u.PlayedPlan()).elements.size() == 2);
+
+  std::puts("-- new: no file, no history, no validation");
+  u.New();
+  GPS_CHECK(u.path().empty() && !u.modified() && !u.validation() &&
+            !u.CanUndo() && u.graph().elements().empty());
+  GPS_CHECK(
+      !u.FinishValidation(job, doc::Play(engine, job, engine::CancelToken{})));
   return testing::Finish("session_test");
 }

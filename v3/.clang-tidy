@@ -31,7 +31,7 @@ CheckOptions:
   readability-identifier-naming.FunctionCase: CamelCase
   readability-identifier-naming.FunctionIgnoredRegexp: '^((gps|gst)_[a-z0-9_]+|answer|build_error|elements|folder|frame_fn|pad_origin|package|pads|places|port|prompt|property|range|resource|self|settled|spec|why)$'
   readability-identifier-naming.MethodCase: CamelCase
-  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|all|cancelled|count|current|elements|exact|exposed|folder|graph|header|kind|links|modified|next|path|pipeline|readiness|running|snapshot|str|templates|text|validation|why|answer|entry|link|outcome|pads|param|source|value)$'
+  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|all|at|cancelled|count|current|elements|exact|exposed|folder|graph|header|kind|links|modified|next|now|path|pipeline|readiness|running|snapshot|str|templates|text|validation|why|answer|entry|link|outcome|pads|param|source|value)$'
   readability-identifier-naming.VariableCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case
   readability-identifier-naming.ClassMemberCase: lower_case

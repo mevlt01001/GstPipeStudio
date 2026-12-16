@@ -127,8 +127,11 @@ std::variant<ValidationJob, std::string> StartValidation() const;  // the string
 std::optional<Validation> FinishValidation(const ValidationJob& job, engine::Report report);
 std::variant<model::Plan, std::string> PlayedPlan() const;  // Run's plan; one owner with StartValidation
 ```
-Arka planda yalnız `engine.Validate(job.played, {}, *token)` çalışır (`std::shared_ptr<engine::CancelToken>`, iş bitene dek yaşar).
-Bugünkü `Validate(cancel)` (MCP) bu iki yarıyla yazılır: `StartValidation` → `engine_.Validate` → `FinishValidation`; kural tek yerde.
+Arka planda yalnız `doc::Play(engine, job, *token)` çalışır (`std::shared_ptr<engine::CancelToken>`, iş bitene dek yaşar): `job.played`'i
+`engine.Validate`'e verir; çalınacak bir şey yoksa motoru çağırmadan söyler, `left` boş değilse `complete` yanlıştır (yalnız motoru ve işi
+kullanır, her iş parçacığından çağrılabilir). Bugünkü `Validate(cancel)` (MCP) bu üçüyle yazılır: `StartValidation` → `Play` →
+`FinishValidation`; kural tek yerde. **Yapıldı (2026-12-16):** `model.history` (+ `Reset`: Open ve New numarayı sürdürür; eski bir işin
+`at`'ı yeni belgeye uymaz) ve `doc.session`'ın büyümesi.
 
 ### 3.2 `doc.validationschedule`
 

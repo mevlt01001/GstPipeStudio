@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "doc/session/session.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <optional>
@@ -22,11 +23,17 @@
 namespace gps::doc {
 namespace {
 
-// The header's word that the document runs as it is.
-void SetComplete(model::Graph& graph, bool complete) {
-  model::Graph::Header header = graph.header();
-  header.complete = complete;
-  graph.SetHeader(header);
+// The part of whole a source leads to; an element that is not installed is
+// played, to hear it.
+model::Plan PlayedOf(const model::Plan& whole, engine::Engine& engine) {
+  return Reached(whole, [&, known = std::map<std::string, bool>()](
+                            const std::string& factory) mutable {
+    const auto it = known.find(factory);
+    if (it != known.end()) return it->second;
+    const auto answer = engine.Factory(factory);
+    const auto* info = std::get_if<model::FactoryInfo>(&answer);
+    return known[factory] = !info || info->entry.is_source;
+  });
 }
 
 // A relative path would be from this process's folder, which whoever names the
@@ -39,31 +46,81 @@ std::optional<std::string> PathProblem(const std::string& path) {
 
 }  // namespace
 
+engine::Report Play(engine::Engine& engine, const ValidationJob& job,
+                    const engine::CancelToken& cancel) {
+  engine::Report report;
+  if (job.played.elements.empty()) {
+    report.message = "there is nothing to play: no element is a source";
+  } else {
+    report = engine.Validate(job.played, {}, cancel);
+  }
+  if (!job.left.empty()) report.complete = false;  // they were not played
+  return report;
+}
+
 std::optional<std::string> Session::Edit(
     const std::function<std::optional<std::string>(model::Graph&)>& change) {
   model::Graph changed = graph_;
   if (auto why = change(changed)) return why;
   if (WriteConf(changed) == WriteConf(graph_)) return std::nullopt;
-  SetComplete(changed, false);
-  graph_ = std::move(changed);
-  modified_ = true;
+  next_ = std::max(next_, changed.header().next);
+  history_.Add(std::move(changed));
   validation_.reset();
+  Show();
   return std::nullopt;
+}
+
+void Session::Undo() {
+  if (!history_.CanUndo()) return;
+  history_.Undo();
+  validation_.reset();
+  Show();
+}
+
+void Session::Redo() {
+  if (!history_.CanRedo()) return;
+  history_.Redo();
+  validation_.reset();
+  Show();
+}
+
+void Session::New() {
+  path_.clear();
+  Start(model::Graph{});
+}
+
+void Session::Start(model::Graph graph) {
+  next_ = graph.header().next;
+  file_complete_ = graph.header().complete;
+  history_.Reset(std::move(graph));
+  file_at_ = history_.at();
+  validation_.reset();
+  Show();
+}
+
+void Session::Show() {
+  graph_ = history_.now();
+  model::Graph::Header header = graph_.header();
+  header.next = std::max(header.next, next_);
+  // Validation writes no step: an old step never says complete of itself.
+  header.complete = validation_ ? validation_->report.complete
+                                : history_.at() == file_at_ && file_complete_;
+  graph_.SetHeader(header);
 }
 
 std::optional<std::string> Session::Open(const std::string& path) {
   if (auto why = PathProblem(path)) return why;
   const bool empty = graph_.elements().empty() && graph_.templates().empty();
-  if (modified_ && !empty) return "the document has changes that are not saved";
+  if (modified() && !empty) {
+    return "the document has changes that are not saved";
+  }
   const std::string file = os::AbsolutePath(path);
   const auto text = os::ReadFile(file);
   if (!text) return "cannot read " + file;
   auto read = ReadConf(*text);
   if (auto* e = std::get_if<ConfError>(&read)) return file + ": " + e->text();
-  graph_ = std::get<model::Graph>(std::move(read));
+  Start(std::get<model::Graph>(std::move(read)));
   path_ = file;
-  modified_ = false;
-  validation_.reset();
   return std::nullopt;
 }
 
@@ -80,7 +137,8 @@ std::optional<std::string> Session::Save(const std::string& path,
   }
   if (auto why = os::WriteFileAtomic(file, WriteConf(graph_))) return why;
   path_ = file;
-  modified_ = false;
+  file_at_ = history_.at();
+  file_complete_ = graph_.header().complete;
   return std::nullopt;
 }
 
@@ -107,37 +165,41 @@ std::optional<std::string> Session::SaveTemplate(const std::string& name,
                            overwrite);
 }
 
+std::variant<model::Plan, std::string> Session::PlayedPlan() const {
+  const auto planned = Plan();
+  if (const auto* why = std::get_if<std::string>(&planned)) return *why;
+  return PlayedOf(std::get<model::Plan>(planned), engine_);
+}
+
+std::variant<ValidationJob, std::string> Session::StartValidation() const {
+  const auto planned = Plan();
+  if (const auto* why = std::get_if<std::string>(&planned)) return *why;
+  const model::Plan& whole = std::get<model::Plan>(planned);
+  ValidationJob job{history_.at(), PlayedOf(whole, engine_), {}};
+  for (const auto& e : whole.elements) {
+    if (!job.played.Find(e.name)) job.left.push_back(e.name);
+  }
+  return job;
+}
+
+std::optional<Validation> Session::FinishValidation(const ValidationJob& job,
+                                                    engine::Report report) {
+  if (job.at != history_.at()) return std::nullopt;  // of another document
+  validation_ = Validation{std::move(report), job.left};
+  Show();
+  return validation_;
+}
+
 std::variant<Validation, std::string> Session::Validate(
     const engine::CancelToken& cancel) {
-  const auto planned = Plan();
-  if (auto* why = std::get_if<std::string>(&planned)) return *why;
-  const model::Plan& whole = std::get<model::Plan>(planned);
-
-  const model::Plan played =
-      Reached(whole, [&, known = std::map<std::string, bool>()](
-                         const std::string& factory) mutable {
-        const auto it = known.find(factory);
-        if (it != known.end()) return it->second;
-        const auto answer = engine_.Factory(factory);
-        const auto* info = std::get_if<model::FactoryInfo>(&answer);
-        return known[factory] =
-                   !info || info->entry.is_source;  // one that is not installed
-                                                    // is played, to hear it
-      });
-  Validation v;
-  for (const auto& e : whole.elements) {
-    if (!played.Find(e.name)) v.left.push_back(e.name);
+  auto started = StartValidation();
+  if (auto* why = std::get_if<std::string>(&started)) return *why;
+  const ValidationJob& job = std::get<ValidationJob>(started);
+  engine::Report report = Play(engine_, job, cancel);
+  if (cancel.cancelled()) {  // half a validation is not one to keep
+    return Validation{std::move(report), job.left};
   }
-  if (played.elements.empty()) {
-    v.report.message = "there is nothing to play: no element is a source";
-  } else {
-    v.report = engine_.Validate(played, {}, cancel);
-  }
-  if (!v.left.empty()) v.report.complete = false;
-  if (cancel.cancelled()) return v;  // half a validation is not one to keep
-  validation_ = v;
-  SetComplete(graph_, v.report.complete);
-  return v;
+  return *FinishValidation(job, std::move(report));
 }
 
 }  // namespace gps::doc

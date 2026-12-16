@@ -1,10 +1,12 @@
-// session.h – one document at work: opened, changed, validated, saved.
+// session.h – one document at work: opened, changed, undone, validated, saved.
 // Secret: a document's life – the file it is in, whether it was changed since,
-// and whether what validation last said is still about it.
+// whether what validation last said is still about it, and what the file says
+// of it (complete; the number new names continue from).
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_DOC_SESSION_SESSION_H_
 #define GPS_V3_DOC_SESSION_SESSION_H_
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -15,6 +17,7 @@
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "model/graph/graph.h"
+#include "model/history/history.h"
 #include "model/plan/plan.h"
 
 namespace gps::doc {
@@ -25,17 +28,33 @@ struct Validation {
                                   // not played, so report.complete is false
 };
 
+// The half of a validation that runs off the GUI thread takes this.
+struct ValidationJob {
+  std::int64_t at = 0;            // the document state it is of
+  model::Plan played;             // what a source leads to; what Run plays
+  std::vector<std::string> left;  // the elements no source leads to
+};
+
+// The engine's half: plays job.played (with nothing to play, says so and does
+// not ask the engine). Uses only engine and job: any thread may call it.
+engine::Report Play(engine::Engine& engine, const ValidationJob& job,
+                    const engine::CancelToken& cancel);
+
 class Session {
  public:
   // The last library is the user's own: where a template is saved.
   Session(engine::Engine& engine, std::vector<std::string> template_libraries)
-      : engine_(engine), libraries_(std::move(template_libraries)) {}
+      : engine_(engine),
+        libraries_(std::move(template_libraries)),
+        history_(model::Graph{}) {}
 
   const model::Graph& graph() const { return graph_; }
   const std::string& path() const {
     return path_;
   }  // "": never opened or saved
-  bool modified() const { return modified_; }  // since it was opened or saved
+  bool modified() const {  // since it was opened or saved
+    return history_.at() != file_at_;
+  }
   const std::optional<Validation>& validation() const {
     return validation_;
   }  // the last one; none after a change
@@ -51,11 +70,27 @@ class Session {
       const std::string& path,
       bool overwrite);  // "": the file it is in; overwrite: another file that
                         // is there
+  void New();           // an empty document in no file; what was there is gone
+
+  // A step back or forth is a change too: it takes the validation away.
+  bool CanUndo() const { return history_.CanUndo(); }
+  bool CanRedo() const { return history_.CanRedo(); }
+  void Undo();
+  void Redo();
 
   std::variant<model::Plan, std::string> Plan()
       const;  // all of it, as it is run, saved and packaged; the string: why
               // there is none
-  // Plays the part a source leads to. The string: there is no plan.
+  // What validation and Run play: the part a source leads to. The string:
+  // there is no plan.
+  std::variant<model::Plan, std::string> PlayedPlan() const;
+  // A validation in two halves, both on the GUI thread, Play() between them:
+  // StartValidation, then FinishValidation with Play's report. Finish keeps it
+  // when the document is still the one it was of, and returns what it kept.
+  std::variant<ValidationJob, std::string> StartValidation() const;
+  std::optional<Validation> FinishValidation(const ValidationJob& job,
+                                             engine::Report report);
+  // All three, here (MCP). A cancelled one is not kept.
   std::variant<Validation, std::string> Validate(
       const engine::CancelToken& cancel);
 
@@ -68,13 +103,18 @@ class Session {
       bool overwrite) const;  // the document as one; the string: why not
 
  private:
-  std::string folder() const;  // "": it is in no file
+  std::string folder() const;      // "": it is in no file
+  void Start(model::Graph graph);  // a new history: graph, as its file says
+  void Show();  // graph_: history_.now() with what this keeps in its header
 
   engine::Engine& engine_;
   std::vector<std::string> libraries_;
-  model::Graph graph_;
+  model::History history_;
+  model::Graph graph_;  // shown; what is saved
   std::string path_;
-  bool modified_ = false;
+  std::int64_t file_at_ = 0;    // the state the file holds
+  bool file_complete_ = false;  // what the file says of it
+  int next_ = 0;  // the highest Header::next seen: an undone name never returns
   std::optional<Validation> validation_;
 };
 
