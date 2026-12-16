@@ -20,6 +20,7 @@
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "os/process/process.h"
 #include "wire/wire.h"
@@ -29,13 +30,6 @@ namespace {
 
 using supervised::Answer;
 using supervised::Worker;
-using Clock = std::chrono::steady_clock;
-
-double MsSince(Clock::time_point t) {
-  return std::chrono::duration<double, std::chrono::milliseconds::period>(
-             Clock::now() - t)
-      .count();
-}
 
 template <class T>
 std::variant<T, std::string> AnswerOf(const Answer& a) {
@@ -83,11 +77,11 @@ wire::Request request(wire::Request::Op op, const std::string& text = "") {
   return q;
 }
 
-Report failed(const std::string& why, Clock::time_point begin) {
+Report failed(const std::string& why, os::Moment begin) {
   Report r;
   r.status = Report::Status::kError;
   r.message = why;
-  r.ms = MsSince(begin);
+  r.ms = os::MsSince(begin);
   r.complete = policy::complete(r);
   return r;
 }
@@ -119,7 +113,7 @@ class SupervisedRun : public RunControl {
   RunResult play(const std::string& worker_path, const os::Env& env,
                  const wire::Request& q, std::int64_t watchdog_ms,
                  RunObserver& observer) {
-    const Clock::time_point begin = Clock::now();
+    const os::Moment begin = os::Now();
     RunResult r;
     auto started = Worker::start(worker_path, env);
     if (auto* why = std::get_if<std::string>(&started)) {
@@ -137,7 +131,7 @@ class SupervisedRun : public RunControl {
     }
     r.end = a.stopped ? RunResult::End::kInterrupted : RunResult::End::kError;
     r.message = a.frame ? a.frame->text() : a.failure;
-    r.ms = MsSince(begin);
+    r.ms = os::MsSince(begin);
     return r;
   }
 
@@ -256,7 +250,7 @@ void SupervisorEngine::refresh() {
 Report SupervisorEngine::validate(const model::Plan& plan,
                                   const ValidateOptions& options,
                                   const CancelToken& cancel) {
-  const Clock::time_point begin = Clock::now();
+  const os::Moment begin = os::Now();
   auto superseded = std::make_shared<std::atomic<bool>>(false);
   std::unique_ptr<Worker> worker;
   std::int64_t refreshed = 0;

@@ -30,22 +30,16 @@
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 
 namespace gps::engine {
 namespace {
 
 using End = RunResult::End;
-using Clock = std::chrono::steady_clock;
 
 constexpr int kBusPollMs = 50;  // how long one look at the bus waits
 constexpr size_t kMaxQueuedLines =
     10000;  // log lines held for the observer; beyond that the oldest go
-
-double since(Clock::time_point begin) {
-  return std::chrono::duration<double, std::chrono::milliseconds::period>(
-             Clock::now() - begin)
-      .count();
-}
 
 // Lines may come from GStreamer's streaming threads; the observer hears them on
 // the run's thread only.
@@ -106,15 +100,15 @@ class LocalRun : public RunControl {
 
  private:
   RunResult work() {
-    const Clock::time_point begin = Clock::now();
+    const os::Moment begin = os::Now();
     RunResult result = execute(begin);
-    result.ms = since(begin);
+    result.ms = os::MsSince(begin);
     lines_.DrainTo(*observer_);
     observer_->finished(result);
     return result;
   }
 
-  RunResult execute(Clock::time_point begin) {
+  RunResult execute(os::Moment begin) {
     if (auto e = model::check(plan_)) return {End::kError, e->message, "", 0};
     if (auto e = model::CheckValues(plan_, values_)) {
       return {End::kError, e->message, "", 0};
@@ -131,19 +125,21 @@ class LocalRun : public RunControl {
     if (auto problem = ProblemOf(pipe.snapshot(), false)) return *problem;
 
     RunResult result;
-    Clock::time_point last_sample = begin;
+    os::Moment last_sample = begin;
     auto sample = [&] {
-      last_sample = Clock::now();
+      last_sample = os::Now();
       lines_.DrainTo(*observer_);
-      observer_->sample(metrics::SampleOf(pipe.ReadMeter(), since(begin)));
+      observer_->sample(
+          metrics::SampleOf(pipe.ReadMeter(), os::MsSince(begin)));
     };
     pipe.play();
     std::optional<End>
         stopping;  // Interrupted or Timeout once EOS has been sent
-    Clock::time_point stop_since;
+    os::Moment stop_since;
     for (;;) {
       lines_.DrainTo(*observer_);
-      if (options_.measure && since(last_sample) >= metrics::kSampleEveryMs) {
+      if (options_.measure &&
+          os::MsSince(last_sample) >= metrics::kSampleEveryMs) {
         sample();
       }
       if (auto problem = ProblemOf(pipe.snapshot(), true)) {
@@ -155,7 +151,7 @@ class LocalRun : public RunControl {
         if (stopRequested_) {
           reason = End::kInterrupted;
         } else if (options_.timeout_ms > 0 &&
-                   since(begin) > options_.timeout_ms) {
+                   os::MsSince(begin) > options_.timeout_ms) {
           reason = End::kTimeout;
         }
         if (reason &&
@@ -165,9 +161,9 @@ class LocalRun : public RunControl {
         }
         if (reason) {
           stopping = reason;
-          stop_since = Clock::now();
+          stop_since = os::Now();
         }
-      } else if (since(stop_since) >
+      } else if (os::MsSince(stop_since) >
                  policy::kEosWaitMs) {  // the EOS never came back
         result.end = *stopping;
         break;
@@ -249,7 +245,7 @@ const char* SettledText(policy::Settled s) {
 // cancelled.
 void settle(gst::LivePipeline& pipe, const model::Plan& plan,
             std::int64_t timeout_ms, const CancelToken& cancel,
-            Clock::time_point begin, LineQueue& lines,
+            os::Moment begin, LineQueue& lines,
             const std::function<void(const std::string&)>& say, Report& r) {
   using Status = Report::Status;
   pipe.start();
@@ -257,7 +253,7 @@ void settle(gst::LivePipeline& pipe, const model::Plan& plan,
   std::optional<double> unknown_at;
   for (bool settled = false; !settled;) {
     lines.drain(say);
-    if (since(begin) > timeout_ms) {
+    if (os::MsSince(begin) > timeout_ms) {
       r.status = Status::kTimeout;
       r.message = "timed out: no buffer arrived within " +
                   std::to_string(timeout_ms) + " ms";
@@ -282,7 +278,7 @@ void settle(gst::LivePipeline& pipe, const model::Plan& plan,
     }
     const gst::Readiness ready = pipe.readiness();
     const policy::Settled why = policy::settled(
-        {since(begin), pipe.IsLive(), unknown_at, ready.ends_have_caps,
+        {os::MsSince(begin), pipe.IsLive(), unknown_at, ready.ends_have_caps,
          ready.all_linked_pads_have_caps, ready.all_planned_links_connected,
          !snap.refused_links.empty(), fanout});
     if (why != policy::Settled::kNo) {
@@ -297,7 +293,7 @@ void settle(gst::LivePipeline& pipe, const model::Plan& plan,
         settled = true;
         break;
       case gst::BusEvent::Kind::kUnknownData:
-        unknown_at = since(begin);
+        unknown_at = os::MsSince(begin);
         break;
       case gst::BusEvent::Kind::kError:
         SetProblem(r, Status::kError, event->text, event->element);
@@ -314,7 +310,7 @@ Report LocalEngine::validate(const model::Plan& plan,
                              const ValidateOptions& options,
                              const CancelToken& cancel) {
   using Status = Report::Status;
-  const Clock::time_point begin = Clock::now();
+  const os::Moment begin = os::Now();
   const std::int64_t timeout_ms = options.timeout_ms > 0
                                       ? options.timeout_ms
                                       : policy::kDefaultValidateTimeoutMs;
@@ -379,7 +375,7 @@ Report LocalEngine::validate(const model::Plan& plan,
                          {r.error_element, {}, r.message, true});
   }
   r.complete = policy::complete(r);
-  r.ms = since(begin);
+  r.ms = os::MsSince(begin);
   return r;
 }
 

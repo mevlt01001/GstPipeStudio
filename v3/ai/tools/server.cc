@@ -1,6 +1,5 @@
 // server.cc – the protocol's methods. See tools.h.
 // SPDX-License-Identifier: MIT
-#include <chrono>
 #include <cstdio>
 #include <functional>
 #include <iterator>
@@ -10,6 +9,7 @@
 #include "ai/tools/tools.h"
 #include "ai/transport/transport.h"
 #include "json/json.h"
+#include "os/clock/clock.h"
 
 namespace gps::ai {
 namespace {
@@ -135,16 +135,14 @@ Server::Outcome Server::outcome(const Request& request, const Stop& stop) {
 
 Reply Server::answer(const Request& request,
                      const std::function<bool()>& stop) {
-  const auto began = std::chrono::steady_clock::now();
+  const os::Moment began = os::Now();
   const Outcome o = outcome(request, stop);
   const std::string& method = request.method;
   if (method == "initialize" || method == "tools/call" ||
       method == "resources/read" || method == "prompts/get") {
-    const std::chrono::duration<double, std::chrono::milliseconds::period>
-        took = std::chrono::steady_clock::now() - began;
     const auto why =
         log_.record({clientName_, clientVersion_, "headless", method, o.target,
-                     request.line, ContentOf(o.reply), took.count(),
+                     request.line, ContentOf(o.reply), os::MsSince(began),
                      o.error.empty(), o.error});
     if (why && !logFailed_) {
       std::fprintf(stderr, "the audit log is not kept: %s\n", why->c_str());

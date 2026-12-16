@@ -27,6 +27,7 @@
 #include "engine/policy/policy.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
@@ -42,12 +43,6 @@ using Status = engine::Report::Status;
 using gps::testing::contains;
 
 namespace {
-
-double MsSince(std::chrono::steady_clock::time_point t) {
-  return std::chrono::duration<double, std::chrono::milliseconds::period>(
-             std::chrono::steady_clock::now() - t)
-      .count();
-}
 
 std::string script(const std::string& folder, const std::string& name,
                    const std::string& body) {
@@ -134,20 +129,21 @@ int main(int argc, char** argv) {
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
       cancel.cancel();
     });
-    auto begin = std::chrono::steady_clock::now();
+    auto begin = gps::os::Now();
     auto r = h.validate(open(), {}, cancel);
-    const double took = MsSince(begin);
+    const double took = gps::os::MsSince(begin);
     asker.join();
     GPS_CHECK(r.status == Status::kError &&
               contains(r.message, "stopped answering"));
     GPS_CHECK(took >= engine::policy::kStopForceKillMs - 100 &&
               took < engine::policy::kStopForceKillMs + 2500);
     Collect seen;
-    begin = std::chrono::steady_clock::now();
+    begin = gps::os::Now();
     auto run = RunOn(h, open(), seen, 100);
     GPS_CHECK(run.end == End::kInterrupted &&
               contains(run.message, "stopped answering") &&
-              MsSince(begin) < engine::policy::kStopForceKillMs + 2500);
+              gps::os::MsSince(begin) <
+                  engine::policy::kStopForceKillMs + 2500);
   }
 
   std::puts("-- a new validation supersedes the running one");
@@ -156,13 +152,13 @@ int main(int argc, char** argv) {
     std::thread older(
         [&] { first = e.validate(contract::live(), {5000, {}}, never); });
     std::this_thread::sleep_for(std::chrono::milliseconds(400));
-    const auto begin = std::chrono::steady_clock::now();
+    const auto begin = gps::os::Now();
     auto second = e.validate(open(), {}, never);
     older.join();
     GPS_CHECK(second.status == Status::kOk);
     GPS_CHECK(first.status == Status::kError &&
               contains(first.message, "asked to stop"));
-    GPS_CHECK(MsSince(begin) < 2000);
+    GPS_CHECK(gps::os::MsSince(begin) < 2000);
   }
 
   std::puts(
@@ -262,7 +258,7 @@ int main(int argc, char** argv) {
   std::puts("-- no worker program: every call says so at once");
   {
     engine::SupervisorEngine m({"/nonexistent/gps-engine-worker"});
-    const auto begin = std::chrono::steady_clock::now();
+    const auto begin = gps::os::Now();
     auto r = m.validate(open(), {}, never);
     GPS_CHECK(r.status == Status::kError &&
               contains(r.message, "could not start"));
@@ -271,7 +267,7 @@ int main(int argc, char** argv) {
     auto run = RunOn(m, open(), seen);
     GPS_CHECK(run.end == End::kError &&
               contains(run.message, "could not start") && seen.done);
-    GPS_CHECK(MsSince(begin) < 1000);
+    GPS_CHECK(gps::os::MsSince(begin) < 1000);
   }
 
   std::puts(

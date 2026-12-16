@@ -2,7 +2,6 @@
 // media file. See table.h.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -18,14 +17,12 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
 namespace {
-
-using Milliseconds =
-    std::chrono::duration<double, std::chrono::milliseconds::period>;
 
 constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 1500;
 constexpr double kReadMs = 10'000;  // how long a media file may be read
@@ -78,14 +75,11 @@ wire::Probe play(engine::Engine& engine, const model::Plan& plan, double ms,
   engine::RunOptions options;
   options.measure = true;
   const auto samples = std::make_shared<Samples>();
-  const auto began = std::chrono::steady_clock::now();
+  const os::Moment began = os::Now();
   engine::RunHandle run = engine.run(plan, {}, options, samples);
-  const auto result = run.WaitUntil(
-      [&] {
-        return stop() ||
-               std::chrono::steady_clock::now() - began >= Milliseconds(ms);
-      },
-      engine::policy::kStopPollMs);
+  const auto result =
+      run.WaitUntil([&] { return stop() || os::MsSince(began) >= ms; },
+                    engine::policy::kStopPollMs);
   return {result, samples->all()};
 }
 

@@ -26,6 +26,7 @@
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
@@ -448,7 +449,7 @@ void document() {
   std::puts(
       "-- measuring: it ends when the time is up, or when nobody waits for it");
   auto took = [&](const std::string& arguments, const ai::Stop& stop) {
-    const auto began = std::chrono::steady_clock::now();
+    const gps::os::Moment began = gps::os::Now();
     const std::string said =
         c.tool("probe_pipeline_metrics", arguments, false, stop);
     GPS_CHECK(
@@ -457,9 +458,7 @@ void document() {
             0) == 0 &&
         contains(said, "\"processingMs\":2") &&
         contains(said, "\"outputBuffers\":9"));
-    return std::chrono::duration<double, std::chrono::milliseconds::period>(
-               std::chrono::steady_clock::now() - began)
-        .count();
+    return gps::os::MsSince(began);
   };
   double ms = took(R"({"durationMs":1})", never);
   GPS_CHECK(ms >= 200 && ms < 1000);

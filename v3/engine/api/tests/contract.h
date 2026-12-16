@@ -27,6 +27,7 @@
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
@@ -175,13 +176,10 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
     auto observer = std::make_shared<Collect>();
     auto handle = e.run(recorder(out, "-1", true), {}, {}, observer);
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    const auto begin = std::chrono::steady_clock::now();
+    const gps::os::Moment begin = gps::os::Now();
     handle.stop();
     r = handle.wait();
-    const double took =
-        std::chrono::duration<double, std::chrono::milliseconds::period>(
-            std::chrono::steady_clock::now() - begin)
-            .count();
+    const double took = gps::os::MsSince(begin);
     GPS_CHECK_EQ(std::string(name(r.end)), std::string("interrupted"));
     GPS_CHECK(took < 2000);
     GPS_CHECK(FileSize(out) > 0 && FileSize(out) % kFrame == 0);
@@ -343,12 +341,9 @@ inline void ValidateCases(engine::Engine& e) {
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     cancel.cancel();
   });
-  const auto begin = std::chrono::steady_clock::now();
+  const gps::os::Moment begin = gps::os::Now();
   r = e.validate(live(), {5000, {}}, cancel);
-  const double took =
-      std::chrono::duration<double, std::chrono::milliseconds::period>(
-          std::chrono::steady_clock::now() - begin)
-          .count();
+  const double took = gps::os::MsSince(begin);
   asker.join();
   GPS_CHECK(r.status == Status::kError && contains(r.message, "asked to stop"));
   GPS_CHECK(took < 800);  // cancelled after 300 ms; within 500 ms of that

@@ -10,7 +10,6 @@
 #include <unistd.h>
 
 #include <cerrno>
-#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -20,19 +19,12 @@
 #include <variant>
 
 #include "engine/api/api.h"
+#include "os/clock/clock.h"
 #include "os/process/process.h"
 #include "wire/wire.h"
 
 namespace gps::engine::supervised {
 namespace {
-
-using Clock = std::chrono::steady_clock;
-
-std::int64_t MsSince(Clock::time_point t) {
-  return static_cast<std::int64_t>(
-      std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t)
-          .count());
-}
 
 const char* const kHung = "the engine worker stopped answering and was ended";
 
@@ -104,17 +96,18 @@ Answer Worker::ask(const wire::Request& request,
     if (log) log(line);
   };
   Answer a;
-  const Clock::time_point begin = Clock::now();
-  Clock::time_point term_at{};
+  const os::Moment begin = os::Now();
+  os::Moment term_at{};
   bool open = send(wire::ToJson(request) + "\n");
   while (open) {
-    if (!a.stopped && ((stop && stop()) ||
-                       (watchdog_ms > 0 && MsSince(begin) >= watchdog_ms))) {
+    if (!a.stopped &&
+        ((stop && stop()) ||
+         (watchdog_ms > 0 && os::MsSince(begin) >= watchdog_ms))) {
       process_->signal(SIGTERM);
       a.stopped = true;
-      term_at = Clock::now();
+      term_at = os::Now();
     }
-    if (a.stopped && MsSince(term_at) >= kKillAfterTermMs) {
+    if (a.stopped && os::MsSince(term_at) >= kKillAfterTermMs) {
       kill();
       a.failure = kHung;
       return a;
