@@ -25,16 +25,16 @@ class Meter {
   Meter& operator=(const Meter&) = delete;
   ~Meter();
 
-  void watch(const std::string& name,
+  void Watch(const std::string& name,
              _GstElement* element);  // an element and the pads it has now
   void WatchPad(
       const std::string& name,
       _GstPad* pad);  // a pad that came later; one it has already is ignored
-  void live();        // the pipeline is live: buffers have an age
-  void qos(const std::string& name,
+  void Live();        // the pipeline is live: buffers have an age
+  void Qos(const std::string& name,
            _GstMessage* message);  // a name it does not watch is ignored
   std::vector<model::MeterReading>
-  read();  // since the last read, in the order watched
+  Read();  // since the last read, in the order watched
 
  private:
   struct Impl;

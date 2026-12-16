@@ -36,15 +36,15 @@ namespace engine = gps::engine;
 namespace model = gps::model;
 namespace os = gps::os;
 using contract::Collect;
-using contract::el;
-using contract::ln;
+using contract::El;
+using contract::Ln;
 using End = engine::RunResult::End;
 using Status = engine::Report::Status;
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
-std::string script(const std::string& folder, const std::string& name,
+std::string Script(const std::string& folder, const std::string& name,
                    const std::string& body) {
   const std::string path = folder + "/" + name;
   std::ofstream(path) << "#!/bin/sh\n" << body;
@@ -52,21 +52,21 @@ std::string script(const std::string& folder, const std::string& name,
   return path;
 }
 
-model::Plan open() {
+model::Plan Open() {
   model::Plan p;
-  p.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}})};
+  p.elements = {El("v", "videotestsrc", {{"num-buffers", "3"}})};
   return p;
 }
 
 engine::RunResult RunOn(engine::Engine& e, const model::Plan& p, Collect& seen,
                         std::int64_t stop_after_ms = -1) {
   auto observer = std::shared_ptr<Collect>(&seen, [](Collect*) {});
-  auto handle = e.run(p, {}, {}, observer);
+  auto handle = e.Run(p, {}, {}, observer);
   if (stop_after_ms >= 0) {
     std::this_thread::sleep_for(std::chrono::milliseconds(stop_after_ms));
-    handle.stop();
+    handle.Stop();
   }
-  return handle.wait();
+  return handle.Wait();
 }
 
 }  // namespace
@@ -74,9 +74,9 @@ engine::RunResult RunOn(engine::Engine& e, const model::Plan& p, Collect& seen,
 int main(int argc, char** argv) {
   const char* worker_path = std::getenv("GPS_ENGINE_WORKER");
   GPS_CHECK(worker_path != nullptr);
-  if (!worker_path) return gps::testing::finish("supervisor_test");
+  if (!worker_path) return gps::testing::Finish("supervisor_test");
   os::TempFolder tmp("gps-v3-supervisor");
-  contract::prepare(tmp.path());
+  contract::Prepare(tmp.path());
   gst_init(&argc, &argv);  // this process only looks up a stock plugin's file
   engine::CancelToken never;
 
@@ -88,32 +88,32 @@ int main(int argc, char** argv) {
       "new worker");
   {
     engine::SupervisorEngine c(
-        {script(tmp.path(), "crash.sh",
+        {Script(tmp.path(), "crash.sh",
                 "read line\necho '{\"log\":\"one\"}'\nkill -SEGV $$\n")});
-    auto r = c.validate(open(), {}, never);
+    auto r = c.Validate(Open(), {}, never);
     GPS_CHECK(r.status == Status::kError &&
-              contains(r.message, "the engine worker crashed (signal 11)"));
-    auto f = c.factory("tee");
+              Contains(r.message, "the engine worker crashed (signal 11)"));
+    auto f = c.Factory("tee");
     GPS_CHECK(std::holds_alternative<std::string>(f) &&
-              contains(std::get<std::string>(f), "signal 11"));
-    GPS_CHECK(std::holds_alternative<std::string>(c.factory("tee")));
+              Contains(std::get<std::string>(f), "signal 11"));
+    GPS_CHECK(std::holds_alternative<std::string>(c.Factory("tee")));
     Collect seen;
-    auto run = RunOn(c, open(), seen);
-    GPS_CHECK(run.end == End::kError && contains(run.message, "signal 11") &&
+    auto run = RunOn(c, Open(), seen);
+    GPS_CHECK(run.end == End::kError && Contains(run.message, "signal 11") &&
               seen.done);
     GPS_CHECK(seen.lines.size() == 1 &&
               seen.lines[0] == "one");  // what it said before it died is heard
-    auto i = c.import("videotestsrc ! fakesink", 0);
+    auto i = c.Import("videotestsrc ! fakesink", 0);
     GPS_CHECK(std::holds_alternative<std::string>(i) &&
-              contains(std::get<std::string>(i), "signal 11"));
-    engine::SupervisorEngine m({script(
+              Contains(std::get<std::string>(i), "signal 11"));
+    engine::SupervisorEngine m({Script(
         tmp.path(), "sample.sh",
         "read line\necho "
         "'{\"sample\":{\"elapsedMs\":5,\"elements\":[{\"element\":\"v\","
         "\"outputBuffers\":3,\"ageMs\":null}]}}'\nkill -SEGV $$\n")});
     Collect measured;
-    run = RunOn(m, open(), measured);
-    GPS_CHECK(run.end == End::kError && contains(run.message, "signal 11"));
+    run = RunOn(m, Open(), measured);
+    GPS_CHECK(run.end == End::kError && Contains(run.message, "signal 11"));
     GPS_CHECK(measured.samples.size() == 1 &&
               measured.samples[0].elements.size() == 1 &&
               measured.samples[0].elements[0].output_buffers == 3 &&
@@ -122,26 +122,26 @@ int main(int argc, char** argv) {
 
   std::puts("-- a worker that ignores SIGTERM is killed");
   {
-    engine::SupervisorEngine h({script(
+    engine::SupervisorEngine h({Script(
         tmp.path(), "hung.sh", "trap '' TERM\nread line\nexec sleep 30\n")});
     engine::CancelToken cancel;
     std::thread asker([&] {
       std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      cancel.cancel();
+      cancel.Cancel();
     });
     auto begin = gps::os::Now();
-    auto r = h.validate(open(), {}, cancel);
+    auto r = h.Validate(Open(), {}, cancel);
     const double took = gps::os::MsSince(begin);
     asker.join();
     GPS_CHECK(r.status == Status::kError &&
-              contains(r.message, "stopped answering"));
+              Contains(r.message, "stopped answering"));
     GPS_CHECK(took >= engine::policy::kStopForceKillMs - 100 &&
               took < engine::policy::kStopForceKillMs + 2500);
     Collect seen;
     begin = gps::os::Now();
-    auto run = RunOn(h, open(), seen, 100);
+    auto run = RunOn(h, Open(), seen, 100);
     GPS_CHECK(run.end == End::kInterrupted &&
-              contains(run.message, "stopped answering") &&
+              Contains(run.message, "stopped answering") &&
               gps::os::MsSince(begin) <
                   engine::policy::kStopForceKillMs + 2500);
   }
@@ -150,14 +150,14 @@ int main(int argc, char** argv) {
   {
     engine::Report first;
     std::thread older(
-        [&] { first = e.validate(contract::live(), {5000, {}}, never); });
+        [&] { first = e.Validate(contract::Live(), {5000, {}}, never); });
     std::this_thread::sleep_for(std::chrono::milliseconds(400));
     const auto begin = gps::os::Now();
-    auto second = e.validate(open(), {}, never);
+    auto second = e.Validate(Open(), {}, never);
     older.join();
     GPS_CHECK(second.status == Status::kOk);
     GPS_CHECK(first.status == Status::kError &&
-              contains(first.message, "asked to stop"));
+              Contains(first.message, "asked to stop"));
     GPS_CHECK(gps::os::MsSince(begin) < 2000);
   }
 
@@ -165,7 +165,7 @@ int main(int argc, char** argv) {
       "-- a plugin file is loaded in a worker of its own with an empty "
       "registry");
   {
-    engine::SupervisorEngine p({script(
+    engine::SupervisorEngine p({Script(
         tmp.path(), "env.sh",
         "read line\nprintf '{\"error\":\"%s|%s|%s|%s\"}\\n' "
         "\"$GST_REGISTRY_1_0\" \"$LD_BIND_NOW\" "
@@ -176,8 +176,8 @@ int main(int argc, char** argv) {
         std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
     const size_t bar = seen.find('|');
     const std::string registry = seen.substr(0, bar);
-    GPS_CHECK(contains(registry, "gps-plugin-file-") &&
-              contains(registry, "/registry.bin"));
+    GPS_CHECK(Contains(registry, "gps-plugin-file-") &&
+              Contains(registry, "/registry.bin"));
     GPS_CHECK_EQ(seen.substr(bar), std::string("|1||"));
     GPS_CHECK(access(os::FolderOf(registry).c_str(), F_OK) !=
               0);  // its folder went with the call
@@ -202,19 +202,19 @@ int main(int argc, char** argv) {
   {
     const std::string starts = tmp.path() + "/starts";
     engine::SupervisorEngine p(
-        {script(tmp.path(), "counted.sh",
+        {Script(tmp.path(), "counted.sh",
                 "echo >> " + starts + "\nexec " + worker_path + "\n")});
     auto started = [&] { return contract::FileSize(starts); };
-    GPS_CHECK(!p.factories().empty());
+    GPS_CHECK(!p.Factories().empty());
     GPS_CHECK_EQ(started(), 1L);
     auto file = p.PluginFile(contract::TestPlugin("unresolved"));
     GPS_CHECK(std::holds_alternative<std::string>(file) &&
-              contains(std::get<std::string>(file), "gps_symbol_nobody_has"));
+              Contains(std::get<std::string>(file), "gps_symbol_nobody_has"));
     file = p.PluginFile(contract::TestPlugin("crash"));
     GPS_CHECK(std::holds_alternative<std::string>(file) &&
-              contains(std::get<std::string>(file), "crashed (signal 6)"));
+              Contains(std::get<std::string>(file), "crashed (signal 6)"));
     GPS_CHECK_EQ(started(), 3L);
-    GPS_CHECK(!p.factories().empty());
+    GPS_CHECK(!p.Factories().empty());
     GPS_CHECK_EQ(started(), 3L);  // the worker it started with answers
   }
 
@@ -227,46 +227,46 @@ int main(int argc, char** argv) {
     setenv("GST_PLUGIN_PATH_1_0", "", 1);
     engine::SupervisorEngine p({worker_path, {own}});
     model::Plan plan;
-    plan.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}}),
-                     el("x", "gpstestsound"), el("k", "fakesink")};
-    plan.links = {ln("v", "src", "x", "sink"), ln("x", "src", "k", "sink")};
-    GPS_CHECK(!contract::lists(p, "gpstestsound"));
+    plan.elements = {El("v", "videotestsrc", {{"num-buffers", "3"}}),
+                     El("x", "gpstestsound"), El("k", "fakesink")};
+    plan.links = {Ln("v", "src", "x", "sink"), Ln("x", "src", "k", "sink")};
+    GPS_CHECK(!contract::Lists(p, "gpstestsound"));
     auto file = p.PluginFile(contract::TestPlugin("sound"));
     auto* found = std::get_if<std::vector<model::FactoryEntry>>(&file);
     GPS_CHECK(found && found->size() == 1 &&
               (*found)[0].factory == "gpstestsound");
     GPS_CHECK(
-        !contract::lists(p, "gpstestsound"));  // it stayed in its own worker
+        !contract::Lists(p, "gpstestsound"));  // it stayed in its own worker
     engine::Report old;
     std::thread running(
-        [&] { old = p.validate(contract::live(), {1000, {}}, never); });
+        [&] { old = p.Validate(contract::Live(), {1000, {}}, never); });
     std::this_thread::sleep_for(
         std::chrono::milliseconds(500));  // its worker has the old registry
-    contract::drop(contract::TestPlugin("sound"), own);
-    p.refresh();
+    contract::Drop(contract::TestPlugin("sound"), own);
+    p.Refresh();
     running.join();
     GPS_CHECK(old.status == Status::kTimeout);
-    GPS_CHECK(p.validate(plan, {}, never).status == Status::kOk);
-    GPS_CHECK(contract::lists(p, "gpstestsound"));
+    GPS_CHECK(p.Validate(plan, {}, never).status == Status::kOk);
+    GPS_CHECK(contract::Lists(p, "gpstestsound"));
     Collect seen;
     GPS_CHECK(RunOn(p, plan, seen).end == End::kEos);
     GPS_CHECK(std::holds_alternative<model::Imported>(
-        p.import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0)));
-    contract::prepare(tmp.path());
+        p.Import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0)));
+    contract::Prepare(tmp.path());
   }
 
   std::puts("-- no worker program: every call says so at once");
   {
     engine::SupervisorEngine m({"/nonexistent/gps-engine-worker"});
     const auto begin = gps::os::Now();
-    auto r = m.validate(open(), {}, never);
+    auto r = m.Validate(Open(), {}, never);
     GPS_CHECK(r.status == Status::kError &&
-              contains(r.message, "could not start"));
-    GPS_CHECK(m.factories().empty());
+              Contains(r.message, "could not start"));
+    GPS_CHECK(m.Factories().empty());
     Collect seen;
-    auto run = RunOn(m, open(), seen);
+    auto run = RunOn(m, Open(), seen);
     GPS_CHECK(run.end == End::kError &&
-              contains(run.message, "could not start") && seen.done);
+              Contains(run.message, "could not start") && seen.done);
     GPS_CHECK(gps::os::MsSince(begin) < 1000);
   }
 
@@ -274,15 +274,15 @@ int main(int argc, char** argv) {
       "-- what a plugin prints to stdout is a log line, not a broken answer");
   {
     model::Plan p;
-    p.elements = {el("v", "videotestsrc", {{"num-buffers", "2"}}),
-                  el("k", "fakesink", {{"dump", "true"}})};
-    p.links = {ln("v", "src", "k", "sink",
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "2"}}),
+                  El("k", "fakesink", {{"dump", "true"}})};
+    p.links = {Ln("v", "src", "k", "sink",
                   "video/x-raw, width=(int)8, height=(int)8")};
     Collect seen;
     auto run = RunOn(e, p, seen);
     bool dumped = false;
-    for (const std::string& l : seen.lines) dumped |= contains(l, "00000000");
+    for (const std::string& l : seen.lines) dumped |= Contains(l, "00000000");
     GPS_CHECK(run.end == End::kEos && dumped);
   }
-  return gps::testing::finish("supervisor_test");
+  return gps::testing::Finish("supervisor_test");
 }

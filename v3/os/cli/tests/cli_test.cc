@@ -10,7 +10,7 @@
 
 namespace {
 
-int inheritable() {  // file descriptors a child would get, besides 0, 1 and 2
+int Inheritable() {  // file descriptors a child would get, besides 0, 1 and 2
   int n = 0;
   for (int fd = 3; fd < 256; ++fd) {
     const int flags = fcntl(fd, F_GETFD);
@@ -28,8 +28,8 @@ int main() {
   GPS_CHECK(gps::os::StopRequested());  // still alive: the forced end is a
                                         // minute away
 
-  const int before = inheritable();
+  const int before = Inheritable();
   gps::os::JsonOut out;
-  GPS_CHECK_EQ(inheritable(), before);
-  return gps::testing::finish("cli_test");
+  GPS_CHECK_EQ(Inheritable(), before);
+  return gps::testing::Finish("cli_test");
 }

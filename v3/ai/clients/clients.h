@@ -26,15 +26,15 @@ struct Client {
   bool installed = false;  // the studio is registered with it
 };
 
-std::vector<Client> clients(
+std::vector<Client> Clients(
     const ClientPlaces& places);  // all that are known, in their order
 
-// The string says why not. id: one of clients(); command: the server's program,
+// The string says why not. id: one of Clients(); command: the server's program,
 // a full path.
-std::optional<std::string> install(const std::string& id,
+std::optional<std::string> Install(const std::string& id,
                                    const ClientPlaces& places,
                                    const std::string& command);
-std::optional<std::string> uninstall(const std::string& id,
+std::optional<std::string> Uninstall(const std::string& id,
                                      const ClientPlaces& places);
 
 }  // namespace gps::ai

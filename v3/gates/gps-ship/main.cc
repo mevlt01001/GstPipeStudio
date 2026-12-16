@@ -50,12 +50,12 @@ struct Reply {
   std::string json;
 };
 
-Reply usage() {
+Reply Usage() {
   std::fprintf(stderr, "%s\n", kUsage);
   return {2, wire::ToJson(wire::ErrorReply{kUsage})};
 }
 
-Reply said(const ship::Outcome& outcome) {
+Reply Said(const ship::Outcome& outcome) {
   return {outcome.package ? 0 : 1, wire::ToJson(ship::ReplyTo(outcome))};
 }
 
@@ -68,17 +68,17 @@ Reply answer(const std::vector<std::string>& arguments) {
       const std::string& option = arguments[i++];
       options[option] = arguments[i];
     } else if (arguments[i].rfind("--", 0) == 0) {
-      return usage();
+      return Usage();
     } else {
       words.push_back(arguments[i]);
     }
   }
-  if (words.size() != 3) return usage();
+  if (words.size() != 3) return Usage();
 
   const os::Places own = os::places();
   auto planned = doc::PlanOfFile(words[0], own.template_path);
   if (auto* why = std::get_if<std::string>(&planned)) {
-    return said({std::nullopt, words[0] + ": " + *why, {}});
+    return Said({std::nullopt, words[0] + ": " + *why, {}});
   }
   ship::Order order{words[1],
                     options["--version"],
@@ -89,13 +89,13 @@ Reply answer(const std::vector<std::string>& arguments) {
   engine::SupervisorOptions engine_options{own.worker};
   if (!options["--plugins"].empty()) {
     const std::string root = os::AbsolutePath(options["--plugins"]);
-    engine_options.plugin_dirs = {forge::binaries(root)};
+    engine_options.plugin_dirs = {forge::Binaries(root)};
     order.modules = forge::Store(root).InstalledModules();
   }
   const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
   os::CatchStopSignals(kForceEndMs);
   engine::SupervisorEngine engine(engine_options);
-  return said(ship::package(
+  return Said(ship::package(
       engine, order, places,
       [](const std::string& line) {
         std::fprintf(stderr, "%s\n", line.c_str());
@@ -108,11 +108,11 @@ Reply answer(const std::vector<std::string>& arguments) {
 int main(int argc, char** argv) {
   os::JsonOut out;
   std::string why;
-  if (!gst::init(&argc, &argv, &why)) {  // doc.templates reads caps with it
+  if (!gst::Init(&argc, &argv, &why)) {  // doc.templates reads caps with it
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
   const Reply reply = answer(std::vector<std::string>(argv + 1, argv + argc));
-  out.line(reply.json);
+  out.Line(reply.json);
   return reply.exit;
 }

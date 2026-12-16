@@ -98,53 +98,53 @@ std::optional<Options> OptionsIn(const std::vector<std::string>& arguments) {
 
 using Ids = std::vector<std::string>;
 
-void print(const json::Writer& out) {
-  std::printf("%s\n", json::indented(out.str()).c_str());
+void Print(const json::Writer& out) {
+  std::printf("%s\n", json::Indented(out.str()).c_str());
 }
 
-void list(json::Writer& out, const char* key, const Ids& ids) {
-  out.key(key).BeginArray();
-  for (const std::string& id : ids) out.string(id);
-  out.end();
+void List(json::Writer& out, const char* key, const Ids& ids) {
+  out.Key(key).BeginArray();
+  for (const std::string& id : ids) out.String(id);
+  out.End();
 }
 
-int status(const ai::ClientPlaces& places) {
+int Status(const ai::ClientPlaces& places) {
   json::Writer out;
-  out.BeginObject().key("clients").BeginArray();
-  for (const ai::Client& c : ai::clients(places)) {
+  out.BeginObject().Key("clients").BeginArray();
+  for (const ai::Client& c : ai::Clients(places)) {
     out.BeginObject()
-        .key("id")
-        .string(c.id)
-        .key("displayName")
-        .string(c.display_name)
-        .key("configPath")
-        .string(c.config_path);
-    out.key("detected")
-        .boolean(c.detected)
-        .key("installed")
-        .boolean(c.installed)
-        .end();
+        .Key("id")
+        .String(c.id)
+        .Key("displayName")
+        .String(c.display_name)
+        .Key("configPath")
+        .String(c.config_path);
+    out.Key("detected")
+        .Boolean(c.detected)
+        .Key("installed")
+        .Boolean(c.installed)
+        .End();
   }
-  out.end().end();
-  print(out);
+  out.End().End();
+  Print(out);
   return 0;
 }
 
 // Registers one client or all of them (in: those that are here; out: those it
 // is registered with), or takes it out.
-int change(const std::string& which, bool in, const ai::ClientPlaces& places,
+int Change(const std::string& which, bool in, const ai::ClientPlaces& places,
            const std::string& command) {
   Ids changed, skipped;
   bool known = which == "all";
-  for (const ai::Client& c : ai::clients(places)) {
+  for (const ai::Client& c : ai::Clients(places)) {
     if (which != "all" && which != c.id) continue;
     known = true;
     if (which == "all" && !c.installed && !(in && c.detected)) {
       skipped.push_back(c.id);
       continue;
     }
-    if (const auto why = in ? ai::install(c.id, places, command)
-                            : ai::uninstall(c.id, places)) {
+    if (const auto why = in ? ai::Install(c.id, places, command)
+                            : ai::Uninstall(c.id, places)) {
       std::fprintf(stderr, "%s: %s\n", c.id.c_str(), why->c_str());
       return 1;
     }
@@ -155,24 +155,24 @@ int change(const std::string& which, bool in, const ai::ClientPlaces& places,
     return 2;
   }
   json::Writer out;
-  out.BeginObject().key("ok").boolean(true);
-  list(out, in ? "installed" : "removed", changed);
-  if (in) list(out, "skipped", skipped);
-  out.end();
-  print(out);
+  out.BeginObject().Key("ok").Boolean(true);
+  List(out, in ? "installed" : "removed", changed);
+  if (in) List(out, "skipped", skipped);
+  out.End();
+  Print(out);
   return 0;
 }
 
-int clients(const Options& options) {
+int Clients(const Options& options) {
   const os::Places own = os::places();
   const bool elsewhere = !options["--home"].empty();
   const ai::ClientPlaces places{
       elsewhere ? os::AbsolutePath(options["--home"]) : own.home,
       own.agent_plugin, !elsewhere};
-  if (options.status) return status(places);
+  if (options.status) return Status(places);
   const std::string& command = options["--command"];
   const bool in = !options["--install-client"].empty();
-  return change(
+  return Change(
       options[in ? "--install-client" : "--uninstall-client"], in, places,
       command.empty() || command == "gps-mcp" ? os::ProgramFolder() + "/gps-mcp"
                                               : command);
@@ -180,10 +180,10 @@ int clients(const Options& options) {
 
 // ---- the server
 
-int serve(const std::string& audit_folder) {
+int Serve(const std::string& audit_folder) {
   os::JsonOut out;
   std::string why;
-  if (!gst::init(nullptr, nullptr, &why)) {  // doc.templates reads caps with it
+  if (!gst::Init(nullptr, nullptr, &why)) {  // doc.templates reads caps with it
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
@@ -193,14 +193,14 @@ int serve(const std::string& audit_folder) {
   std::vector<std::string> libraries = places.template_path;
   libraries.push_back(places.templates);
   engine::SupervisorEngine engine(
-      {places.worker, {forge::binaries(places.plugins)}});
+      {places.worker, {forge::Binaries(places.plugins)}});
   doc::Session session(engine, libraries);
   ai::AuditLog log(audit_folder.empty() ? places.mcp_audit : audit_folder);
   forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
   ai::Server server({session, engine, workshop, places.package_kit}, log,
                     GPS_VERSION);
-  ai::serve(
-      0, [&](const std::string& line) { out.line(line); },
+  ai::Serve(
+      0, [&](const std::string& line) { out.Line(line); },
       [&](const ai::Request& request, const std::function<bool()>& stop) {
         return server.answer(request, stop);
       },
@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
   }
   if (options->status || !(*options)["--install-client"].empty() ||
       !(*options)["--uninstall-client"].empty()) {
-    return clients(*options);
+    return Clients(*options);
   }
-  return serve((*options)["--audit-dir"]);
+  return Serve((*options)["--audit-dir"]);
 }

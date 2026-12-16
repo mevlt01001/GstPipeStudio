@@ -41,22 +41,22 @@ void LogLine(const std::string& line) {
   std::fprintf(stderr, "%s\n", line.c_str());
 }
 
-int usage(os::JsonOut& out, const std::string& message) {
+int Usage(os::JsonOut& out, const std::string& message) {
   LogLine(message);
-  out.line(wire::ToJson(wire::ErrorReply{message}));
+  out.Line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
-int failed(os::JsonOut& out, const std::string& message) {
+int Failed(os::JsonOut& out, const std::string& message) {
   LogLine(message);
-  out.line(wire::ToJson(
+  out.Line(wire::ToJson(
       engine::RunResult{engine::RunResult::End::kError, message, "", 0}));
   return 1;
 }
 
 struct Stderr : engine::RunObserver {
-  void log(const std::string& line) override { LogLine(line); }
-  void finished(const engine::RunResult&) override {}
+  void Log(const std::string& line) override { LogLine(line); }
+  void Finished(const engine::RunResult&) override {}
 };
 
 }  // namespace
@@ -64,7 +64,7 @@ struct Stderr : engine::RunObserver {
 int main(int argc, char** argv) {
   os::JsonOut out;
   std::string why;
-  if (!gst::init(&argc, &argv, &why)) {
+  if (!gst::Init(&argc, &argv, &why)) {
     LogLine("GStreamer cannot start: " + why);
     return 2;
   }
@@ -78,10 +78,10 @@ int main(int argc, char** argv) {
     const std::string& a = args[i];
     if (a == "--timeout-ms") {
       if (i + 1 >= args.size()) {
-        return usage(out, "--timeout-ms needs a number of milliseconds");
+        return Usage(out, "--timeout-ms needs a number of milliseconds");
       }
       const auto ms = engine::policy::TimeoutFromText(args[i + 1]);
-      if (auto* why = std::get_if<std::string>(&ms)) return usage(out, *why);
+      if (auto* why = std::get_if<std::string>(&ms)) return Usage(out, *why);
       options.timeout_ms = std::get<std::int64_t>(ms);
       ++i;
     } else if (const size_t eq = a.find('=');
@@ -90,10 +90,10 @@ int main(int argc, char** argv) {
     } else if (path.empty() && a.rfind("--", 0) != 0) {
       path = a;
     } else {
-      return usage(out, kUsage);
+      return Usage(out, kUsage);
     }
   }
-  if (path.empty()) return usage(out, kUsage);
+  if (path.empty()) return Usage(out, kUsage);
 
   // The document, its plan, its parameters.
   const char* library =
@@ -101,19 +101,19 @@ int main(int argc, char** argv) {
                                          // here, passed down
   auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* why = std::get_if<std::string>(&planned)) {
-    return failed(out, path + ": " + *why);
+    return Failed(out, path + ": " + *why);
   }
   const model::Plan& plan = std::get<model::Plan>(planned);
-  if (auto e = model::CheckValues(plan, values)) return usage(out, e->message);
+  if (auto e = model::CheckValues(plan, values)) return Usage(out, e->message);
 
   // The run.
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
   engine::RunHandle handle =
-      engine.run(plan, values, options, std::make_shared<Stderr>());
+      engine.Run(plan, values, options, std::make_shared<Stderr>());
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.line(wire::ToJson(result));
+  out.Line(wire::ToJson(result));
   using End = engine::RunResult::End;
   return result.end == End::kEos ? 0 : result.end == End::kRefused ? 3 : 1;
 }

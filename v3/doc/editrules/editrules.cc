@@ -28,7 +28,7 @@ using model::SinkPadKey;
 using model::SrcPadKey;
 using Template = model::PadTemplateInfo;
 
-std::string joined(const std::vector<std::string>& names) {
+std::string Joined(const std::vector<std::string>& names) {
   std::string out;
   for (const std::string& n : names) out += (out.empty() ? "" : ", ") + n;
   return out;
@@ -59,10 +59,10 @@ auto LinkFrom(const Graph& g, const SrcPadKey& key) {
   return std::find_if(g.links().begin(), g.links().end(),
                       [&](const auto& l) { return l.src == key; });
 }
-bool linked(const Graph& g, const SrcPadKey& key) {
+bool Linked(const Graph& g, const SrcPadKey& key) {
   return LinkFrom(g, key) != g.links().end();
 }
-bool linked(const Graph& g, const SinkPadKey& key) {
+bool Linked(const Graph& g, const SinkPadKey& key) {
   return !key.IsRequestTemplate() &&
          std::any_of(g.links().begin(), g.links().end(),
                      [&](const auto& l) { return l.sink == key; });
@@ -70,7 +70,7 @@ bool linked(const Graph& g, const SinkPadKey& key) {
 
 int FirstFree(const Graph& g, const SrcPadKey& of) {
   int k = 0;
-  while (linked(g, {of.element, of.template_name, k})) ++k;
+  while (Linked(g, {of.element, of.template_name, k})) ++k;
   return k;
 }
 
@@ -82,7 +82,7 @@ bool LeadsTo(const Graph& g, const std::string& from, const std::string& to) {
   while (!todo.empty()) {
     const std::string at = todo.back();
     todo.pop_back();
-    if (!g.find(at) || !seen.insert(at).second) continue;
+    if (!g.Find(at) || !seen.insert(at).second) continue;
     if (at == to) return true;
     for (const auto& l : g.links()) {
       if (l.src.element == at) todo.push_back(l.sink.element);
@@ -91,7 +91,7 @@ bool LeadsTo(const Graph& g, const std::string& from, const std::string& to) {
   return false;
 }
 
-std::string ouroboros(const std::string& src, const std::string& sink) {
+std::string Ouroboros(const std::string& src, const std::string& sink) {
   if (src == sink) {
     return "Ouroboros!: You cannot link '" + src +
            "' back into itself — an element cannot eat its own tail!";
@@ -100,9 +100,9 @@ std::string ouroboros(const std::string& src, const std::string& sink) {
          "' creates a closed loop — pipelines cannot eat their own tail!";
 }
 
-void unlink(Graph& g, const SrcPadKey key) {
+void Unlink(Graph& g, const SrcPadKey key) {
   g.links().erase(LinkFrom(g, key));
-  Graph::Element* e = g.find(key.element);
+  Graph::Element* e = g.Find(key.element);
   if (!e || key.ordinal < 0) return;
   const auto asked = e->request_src.find(key.template_name);
   if (asked == e->request_src.end()) return;  // a Sometimes pad
@@ -120,11 +120,11 @@ void unlink(Graph& g, const SrcPadKey key) {
 std::variant<SrcPadKey, std::string> LinkedSrc(const Graph& g,
                                                const std::string& element,
                                                const std::string& pad) {
-  if (!g.find(element) && !ReferenceNamed(g, element)) {
+  if (!g.Find(element) && !ReferenceNamed(g, element)) {
     return NoElement(element);
   }
   const auto asked = model::SrcFromText(element, pad);
-  if (asked && linked(g, *asked)) return *asked;
+  if (asked && Linked(g, *asked)) return *asked;
   std::vector<SrcPadKey> found;
   std::vector<std::string> names;
   for (const auto& l : g.links()) {
@@ -140,14 +140,14 @@ std::variant<SrcPadKey, std::string> LinkedSrc(const Graph& g,
   if (found.empty()) {
     return element + " has no linked src pad" + (pad.empty() ? "" : " " + pad);
   }
-  return element + " has several linked src pads, name one: " + joined(names);
+  return element + " has several linked src pads, name one: " + Joined(names);
 }
 
 // ---- which pad a new link goes to
 
 // The template a pad's name means; "" lets it choose among those that are free
 // and fit one of the others.
-std::variant<Template, std::string> choose(
+std::variant<Template, std::string> Choose(
     const std::string& element, const std::vector<Template>& pads, bool src,
     const std::string& pad, const std::function<bool(const Template&)>& is_free,
     const std::vector<Template>& others) {
@@ -165,7 +165,7 @@ std::variant<Template, std::string> choose(
                t.name;
       }
     }
-    return element + " has no" + side + " " + pad + "; it has " + joined(names);
+    return element + " has no" + side + " " + pad + "; it has " + Joined(names);
   }
   std::vector<Template> can;
   for (const Template& t : pads) {
@@ -189,14 +189,14 @@ std::variant<Template, std::string> choose(
   if (fit.size() == 1) return fit[0];
   std::vector<std::string> names;
   for (const Template& t : fit.empty() ? can : fit) names.push_back(t.name);
-  return element + " has several" + side + "s, name one: " + joined(names);
+  return element + " has several" + side + "s, name one: " + Joined(names);
 }
 
 // ---- template copies
 
 // Takes the traces of something that is gone out of the template copies'
 // records.
-void forget(Graph& g, const std::string& name) {
+void Forget(Graph& g, const std::string& name) {
   for (Graph::Template& t : g.templates()) {
     auto& keys = t.keys;
     keys.erase(std::remove_if(keys.begin(), keys.end(),
@@ -213,14 +213,14 @@ void forget(Graph& g, const std::string& name) {
 // only that: a record that holds nothing would be a reference, and planning
 // would put the whole template back.
 void DropEmptyCopies(Graph& g, std::string id) {
-  while (!id.empty() && !g.holds(id)) {
+  while (!id.empty() && !g.Holds(id)) {
     auto t = std::find_if(g.templates().begin(), g.templates().end(),
                           [&](const auto& x) { return x.id == id; });
     if (t == g.templates().end()) return;
-    const std::string* parent = t->get("parent");
+    const std::string* parent = t->Get("parent");
     const std::string outer = parent ? *parent : "";
     g.templates().erase(t);
-    forget(g, id);
+    Forget(g, id);
     id = outer;
   }
 }
@@ -246,7 +246,7 @@ struct Editor::Node {
     }
     return out;
   }
-  const Graph::Expose* parameter(
+  const Graph::Expose* Parameter(
       const std::string& name) const {  // of a reference's template
     if (!content) return nullptr;
     for (const Graph::Expose& x : content->exposed()) {
@@ -279,18 +279,18 @@ struct Editor::Node {
   }
   Why ParameterProblem(const std::string& property,
                        const std::string& tmpl) const {
-    if (!content || parameter(property)) return std::nullopt;
+    if (!content || Parameter(property)) return std::nullopt;
     std::vector<std::string> names;
     for (const auto& x : content->exposed()) names.push_back(x.name);
     return "template " + tmpl + " has no parameter " + property + "; it has " +
-           (names.empty() ? "none" : joined(names));
+           (names.empty() ? "none" : Joined(names));
   }
 };
 
 std::vector<Template> OpenPads(const Graph& content, engine::Catalog& catalog) {
   std::vector<Template> out;
   for (const Graph::Element& e : content.elements()) {
-    const auto answer = catalog.factory(e.factory);
+    const auto answer = catalog.Factory(e.factory);
     const auto* info = std::get_if<model::FactoryInfo>(&answer);
     if (!info) continue;
     for (Template t : info->pad_templates) {
@@ -302,7 +302,7 @@ std::vector<Template> OpenPads(const Graph& content, engine::Catalog& catalog) {
                                   return l.src.element == e.name &&
                                          l.src.template_name == t.name;
                                 })
-              : linked(content, SinkPadKey{e.name, t.name});
+              : Linked(content, SinkPadKey{e.name, t.name});
       if (taken) continue;
       t.name = e.name + "." + t.name;
       out.push_back(std::move(t));
@@ -313,8 +313,8 @@ std::vector<Template> OpenPads(const Graph& content, engine::Catalog& catalog) {
 
 std::optional<Editor::Node> Editor::NodeOf(const std::string& name) const {
   Node node;
-  if ((node.element = graph_.find(name))) {
-    auto answer = catalog_.factory(node.element->factory);
+  if ((node.element = graph_.Find(name))) {
+    auto answer = catalog_.Factory(node.element->factory);
     if (auto* info = std::get_if<model::FactoryInfo>(&answer)) {
       node.all = info->pad_templates;
       node.info = std::move(*info);
@@ -324,7 +324,7 @@ std::optional<Editor::Node> Editor::NodeOf(const std::string& name) const {
   const Graph::Template* reference = ReferenceNamed(graph_, name);
   if (!reference) return std::nullopt;
   if (!templates_) return node;
-  auto content = templates_(*reference->get("template"));
+  auto content = templates_(*reference->Get("template"));
   if (auto* g = std::get_if<Graph>(&content)) {
     node.all = OpenPads(*g, catalog_);
     node.content = std::move(*g);
@@ -334,13 +334,13 @@ std::optional<Editor::Node> Editor::NodeOf(const std::string& name) const {
 
 // ---- elements
 
-std::variant<Editor::Added, std::string> Editor::add(const std::string& factory,
+std::variant<Editor::Added, std::string> Editor::Add(const std::string& factory,
                                                      const Values& properties) {
-  auto answer = catalog_.factory(factory);
+  auto answer = catalog_.Factory(factory);
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   model::ElementNames names(graph_);
   Graph::Element e;
-  e.name = names.fresh(factory);
+  e.name = names.Fresh(factory);
   e.factory = factory;
   e.props = properties;
   Node node;
@@ -349,7 +349,7 @@ std::variant<Editor::Added, std::string> Editor::add(const std::string& factory,
   for (const auto& p : properties) {
     if (auto why = node.PropertyProblem(e.name, p.first)) return *why;
   }
-  graph_.add(e);
+  graph_.Add(e);
   Graph::Header header = graph_.header();
   header.next = names.next();
   graph_.SetHeader(header);
@@ -368,32 +368,32 @@ std::variant<Editor::Added, std::string> Editor::AddTemplate(
     node.content = std::get<Graph>(std::move(content));
   }
   model::ElementNames names(graph_);
-  Graph::Template t{names.fresh(name), {{"template", name}}};
+  Graph::Template t{names.Fresh(name), {{"template", name}}};
   for (const auto& [parameter, value] : parameters) {
     if (auto why = node.ParameterProblem(parameter, name)) return *why;
     t.keys.emplace_back("prop." + parameter, value);
   }
-  graph_.add(t);
+  graph_.Add(t);
   Graph::Header header = graph_.header();
   header.next = names.next();
   graph_.SetHeader(header);
   return Added{{t.id}};
 }
 
-Editor::Added Editor::append(const Graph& other) {
+Editor::Added Editor::Append(const Graph& other) {
   model::ElementNames names(graph_);
   std::map<std::string, std::string> named;
   Added added;
   for (Graph::Element e : other.elements()) {
-    e.name = named[e.name] = names.fresh(e.factory);
+    e.name = named[e.name] = names.Fresh(e.factory);
     e.group.clear();
     added.names.push_back(e.name);
-    graph_.add(e);
+    graph_.Add(e);
   }
   for (Graph::Link l : other.links()) {
     l.src.element = named[l.src.element];
     l.sink.element = named[l.sink.element];
-    graph_.add(l);
+    graph_.Add(l);
   }
   Graph::Header header = graph_.header();
   header.next = names.next();
@@ -401,8 +401,8 @@ Editor::Added Editor::append(const Graph& other) {
   return added;
 }
 
-Why Editor::remove(const std::string& name, bool heal) {
-  const Graph::Element* element = graph_.find(name);
+Why Editor::Remove(const std::string& name, bool heal) {
+  const Graph::Element* element = graph_.Find(name);
   if (!element && !ReferenceNamed(graph_, name)) return NoElement(name);
   const std::string group = element ? element->group : "";
 
@@ -427,7 +427,7 @@ Why Editor::remove(const std::string& name, bool heal) {
     const auto l =
         std::find_if(graph_.links().begin(), graph_.links().end(), into);
     if (l == graph_.links().end()) break;
-    unlink(graph_, l->src);
+    Unlink(graph_, l->src);
   }
   auto drop = [](auto& list, auto gone) {
     list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
@@ -439,7 +439,7 @@ Why Editor::remove(const std::string& name, bool heal) {
   } else {
     drop(graph_.templates(), [&](const auto& t) { return t.id == name; });
   }
-  forget(graph_, name);
+  Forget(graph_, name);
   DropEmptyCopies(graph_, group);
   return std::nullopt;
 }
@@ -463,7 +463,7 @@ Why Editor::SetProperties(
           keys.end());
       if (!value && keys.size() < before) continue;
       if (auto why =
-              node->ParameterProblem(parameter, *reference.get("template"))) {
+              node->ParameterProblem(parameter, *reference.Get("template"))) {
         return why;
       }
       if (value) keys.emplace_back(key, *value);
@@ -479,11 +479,11 @@ Why Editor::SetProperties(
     if (auto why = node->PropertyProblem(element, property)) return why;
     if (value) after[property] = *value;
   }
-  graph_.find(element)->props = after;
+  graph_.Find(element)->props = after;
   return std::nullopt;
 }
 
-Why Editor::expose(const std::string& name, const std::string& element,
+Why Editor::Expose(const std::string& name, const std::string& element,
                    const std::string& asked) {
   if (!IsPlain(name)) {
     return "'" + name +
@@ -491,7 +491,7 @@ Why Editor::expose(const std::string& name, const std::string& element,
   }
   const auto node = NodeOf(element);
   if (!node) return NoElement(element);
-  const Graph::Expose* parameter = node->parameter(asked);
+  const Graph::Expose* parameter = node->Parameter(asked);
   const std::string property =
       parameter ? parameter->element + "." + parameter->property : asked;
   if (auto why = node->PropertyProblem(element, property)) return why;
@@ -500,7 +500,7 @@ Why Editor::expose(const std::string& name, const std::string& element,
     x = {name, element, property};
     return std::nullopt;
   }
-  graph_.add(Graph::Expose{name, element, property});
+  graph_.Add(Graph::Expose{name, element, property});
   return std::nullopt;
 }
 
@@ -529,11 +529,11 @@ std::variant<Editor::SrcEnd, std::string> Editor::FreeSrc(
   if (!node->PadsKnown()) {
     if (auto why = node->AsWritten(element, pad, "pad")) return *why;
   } else {
-    auto chosen = choose(
+    auto chosen = Choose(
         element, node->pads(true), true, key.template_name,
         [&](const Template& t) {
           return t.presence != PadPresence::kAlways ||
-                 !linked(graph_, SrcPadKey{element, t.name, -1});
+                 !Linked(graph_, SrcPadKey{element, t.name, -1});
         },
         others);
     if (auto* why = std::get_if<std::string>(&chosen)) return *why;
@@ -573,22 +573,22 @@ std::variant<SinkPadKey, std::string> Editor::FreeSink(
   if (!node->PadsKnown()) {
     if (auto why = node->AsWritten(element, pad, "pad")) return *why;
   } else {
-    auto chosen = choose(
+    auto chosen = Choose(
         element, node->pads(false), false, pad,
         [&](const Template& t) {
-          return !linked(graph_, SinkPadKey{element, t.name});
+          return !Linked(graph_, SinkPadKey{element, t.name});
         },
         others);
     if (auto* why = std::get_if<std::string>(&chosen)) return *why;
     key.name = std::get<Template>(chosen).name;
   }
-  if (linked(graph_, key)) {
+  if (Linked(graph_, key)) {
     return model::DisplayName(key) + " is linked already";
   }
   return key;
 }
 
-Why Editor::connect(const Ends& ends, const std::string& caps,
+Why Editor::Connect(const Ends& ends, const std::string& caps,
                     const Values& sink_pad_props) {
   const auto src =
       FreeSrc(ends.src, ends.src_pad, PadsOf(ends.sink, false, ends.sink_pad));
@@ -598,7 +598,7 @@ Why Editor::connect(const Ends& ends, const std::string& caps,
                PadsOf(ends.src, true, std::get<SrcEnd>(src).key.template_name));
   if (auto* why = std::get_if<std::string>(&sink)) return *why;
   if (LeadsTo(graph_, ends.sink, ends.src)) {
-    return ouroboros(ends.src, ends.sink);
+    return Ouroboros(ends.src, ends.sink);
   }
 
   for (const auto& p : sink_pad_props) {
@@ -609,18 +609,18 @@ Why Editor::connect(const Ends& ends, const std::string& caps,
 
   const auto& [key, request] = std::get<SrcEnd>(src);
   if (request) {
-    int& count = graph_.find(key.element)->request_src[key.template_name];
+    int& count = graph_.Find(key.element)->request_src[key.template_name];
     count = std::max(count, key.ordinal + 1);
   }
-  graph_.add(
+  graph_.Add(
       Graph::Link{key, std::get<SinkPadKey>(sink), caps, sink_pad_props});
   return std::nullopt;
 }
 
-Why Editor::disconnect(const std::string& element, const std::string& pad) {
+Why Editor::Disconnect(const std::string& element, const std::string& pad) {
   const auto key = LinkedSrc(graph_, element, pad);
   if (auto* why = std::get_if<std::string>(&key)) return *why;
-  unlink(graph_, std::get<SrcPadKey>(key));
+  Unlink(graph_, std::get<SrcPadKey>(key));
   return std::nullopt;
 }
 

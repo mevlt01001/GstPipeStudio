@@ -9,7 +9,7 @@
 
 namespace gps::gst {
 
-bool init(int* argc, char*** argv, std::string* error) {
+bool Init(int* argc, char*** argv, std::string* error) {
   GError* e = nullptr;
   if (gst_init_check(argc, argv, &e)) return true;
   if (error) *error = e && e->message ? e->message : "no reason given";
@@ -21,7 +21,7 @@ void ScanPlugins(const std::string& folder) {
   gst_registry_scan_path(gst_registry_get(), folder.c_str());
 }
 
-std::string take(gchar* text) {
+std::string Take(gchar* text) {
   std::string out = text ? text : "";
   g_free(text);
   return out;
@@ -46,7 +46,7 @@ GstPad* RequestPad(GstElement* element, const std::string& name) {
 #endif
 }
 
-bool deserialize(GValue* value, const std::string& text, GParamSpec* spec) {
+bool Deserialize(GValue* value, const std::string& text, GParamSpec* spec) {
 #if GST_CHECK_VERSION(1, 20, 0)
   return gst_value_deserialize_with_pspec(value, text.c_str(), spec);
 #else

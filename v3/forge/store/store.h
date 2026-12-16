@@ -33,21 +33,21 @@ enum class Installed {
   kOld,
   kCurrent
 };  // Old: not the module that was verified last
-const char* name(State state);  // "needs-build", "built", "outdated", "failed"
-const char* name(Installed installed);  // "no", "old", "current"
+const char* Name(State state);  // "needs-build", "built", "outdated", "failed"
+const char* Name(Installed installed);  // "no", "old", "current"
 
 struct Entry {
   Spec spec;
   std::string folder;
   std::string source;  // the file its author writes in; "" when binary_only
-  std::string module;  // its module's file name in binaries()
+  std::string module;  // its module's file name in Binaries()
   bool binary_only = false;  // a module that came without its source
   State state = State::kNeedsBuild;
   Installed installed = Installed::kNo;
   std::string error;  // of the last build
 };
 
-std::string binaries(
+std::string Binaries(
     const std::string& root);  // the folder of the installed modules, for
                                // GStreamer's plugin path
 
@@ -64,34 +64,34 @@ class Store {
  public:
   explicit Store(std::string root) : root_(std::move(root)) {}
 
-  std::vector<Entry> list() const;  // by id; a folder that is no element, or
+  std::vector<Entry> List() const;  // by id; a folder that is no element, or
                                     // whose plugin.json is wrong, is left out
-  std::optional<Entry> find(const std::string& id) const;
+  std::optional<Entry> Find(const std::string& id) const;
   std::map<std::string, std::string> InstalledModules()
       const;  // of those that can be used now: id -> its module's file
-  std::optional<std::string> text(
+  std::optional<std::string> Text(
       const std::string& id,
       const std::string& file) const;  // of one of its files
 
   // The string says why not; the folder then is as it was.
-  std::optional<std::string> add(const Spec& spec, const FileTexts& files);
-  std::optional<std::string> replace(
+  std::optional<std::string> Add(const Spec& spec, const FileTexts& files);
+  std::optional<std::string> Replace(
       const Spec& spec, const FileTexts& files);  // of an element that is there
   std::optional<std::string> SetText(
       const std::string& id, const std::string& file,
       const std::string& text);  // the same, of one file
 
   // Building: what it starts from, where it is made, what came of it.
-  std::string fingerprint(const std::string& id)
+  std::string Fingerprint(const std::string& id)
       const;  // of its sources; "" when they cannot be read
   std::string BuildFolder(const std::string& id) const;
   std::string BuiltModule(
       const std::string& id) const;  // the file a build makes
   std::string ModuleHash(
       const std::string& id) const;  // of that file; "" when it is not there
-  std::optional<std::string> record(const std::string& id, const Build& build);
-  std::optional<std::string> publish(
-      const std::string& id);  // puts the built module into binaries()
+  std::optional<std::string> Record(const std::string& id, const Build& build);
+  std::optional<std::string> Publish(
+      const std::string& id);  // puts the built module into Binaries()
 
   // Bringing elements in from elsewhere. The string says why not; nothing is
   // then left of it.
@@ -110,9 +110,9 @@ class Store {
   std::optional<Entry> EntryIn(const std::string& folder) const;
   bool ModuleTaken(const std::string& module) const;
   template <class Fill>
-  std::optional<std::string> make(const Spec& spec, const std::string& module,
+  std::optional<std::string> Make(const Spec& spec, const std::string& module,
                                   Fill fill);
-  std::optional<std::string> install(const std::string& module,
+  std::optional<std::string> Install(const std::string& module,
                                      const std::string& bytes);
 
   std::string root_;

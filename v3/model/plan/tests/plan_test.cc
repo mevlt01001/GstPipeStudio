@@ -7,14 +7,14 @@
 
 #include "testing/check.h"
 
-using gps::model::check;
+using gps::model::Check;
 using gps::model::CheckValues;
 using gps::model::Plan;
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
-Plan chain() {
+Plan Chain() {
   Plan p;
   p.elements = {{"src", "videotestsrc", {{"num-buffers", "3"}}, {}},
                 {"conv", "videoconvert", {}, {}},
@@ -26,63 +26,63 @@ Plan chain() {
 }
 
 std::string why(const Plan& p) {
-  const auto e = check(p);
+  const auto e = Check(p);
   return e ? e->message : "";
 }
 
 }  // namespace
 
 int main() {
-  GPS_CHECK(!check(chain()));
-  GPS_CHECK(chain() == chain());
+  GPS_CHECK(!Check(Chain()));
+  GPS_CHECK(Chain() == Chain());
 
-  Plan p = chain();
+  Plan p = Chain();
   p.elements[1].name = "a-b";
-  GPS_CHECK(contains(why(p), "bad element name"));
+  GPS_CHECK(Contains(why(p), "bad element name"));
 
-  p = chain();
+  p = Chain();
   p.elements[2].factory = "";
-  GPS_CHECK(contains(why(p), "no factory"));
+  GPS_CHECK(Contains(why(p), "no factory"));
 
-  p = chain();
+  p = Chain();
   p.elements[2].name = "src";
-  GPS_CHECK(contains(why(p), "two elements"));
+  GPS_CHECK(Contains(why(p), "two elements"));
 
-  p = chain();
+  p = Chain();
   p.links[1].sink.element = "nobody";
-  GPS_CHECK(contains(why(p), "missing element"));
+  GPS_CHECK(Contains(why(p), "missing element"));
 
-  p = chain();
+  p = Chain();
   p.links.push_back({{"src", "src"}, {"out", "sink"}, "", {}});
-  GPS_CHECK(contains(why(p), "src pad src.src has two links"));
+  GPS_CHECK(Contains(why(p), "src pad src.src has two links"));
 
   // An Always sink pad takes one link; a Request template takes many.
-  p = chain();
+  p = Chain();
   p.elements.push_back({"two", "videotestsrc", {}, {}});
   p.links.push_back({{"two", "src"}, {"out", "sink"}, "", {}});
-  GPS_CHECK(contains(why(p), "sink pad out.sink has two links"));
+  GPS_CHECK(Contains(why(p), "sink pad out.sink has two links"));
   p.links.back().sink = {"out", "sink_%u"};
   p.links[1].sink = {"out", "sink_%u"};
-  GPS_CHECK(!check(p));
+  GPS_CHECK(!Check(p));
 
-  p = chain();
+  p = Chain();
   p.links.push_back({{"out", "src"}, {"conv", "sink_%u"}, "", {}});
-  GPS_CHECK(contains(why(p), "cycle"));
+  GPS_CHECK(Contains(why(p), "cycle"));
 
-  p = chain();
+  p = Chain();
   p.params.push_back({"frames", "src", "pattern"});
-  GPS_CHECK(contains(why(p), "named twice"));
-  p = chain();
+  GPS_CHECK(Contains(why(p), "named twice"));
+  p = Chain();
   p.params[0].element = "nobody";
-  GPS_CHECK(contains(why(p), "missing element"));
+  GPS_CHECK(Contains(why(p), "missing element"));
 
-  p = chain();
+  p = Chain();
   p.elements[0].request_src["src_%u"] = -1;
-  GPS_CHECK(contains(why(p), "negative"));
+  GPS_CHECK(Contains(why(p), "negative"));
 
   // Values: only the names are checked here.
-  GPS_CHECK(!CheckValues(chain(), {{"frames", "abc"}}));
-  const auto unknown = CheckValues(chain(), {{"nope", "1"}});
-  GPS_CHECK(unknown && contains(unknown->message, "unknown parameter: nope"));
-  return gps::testing::finish("plan_test");
+  GPS_CHECK(!CheckValues(Chain(), {{"frames", "abc"}}));
+  const auto unknown = CheckValues(Chain(), {{"nope", "1"}});
+  GPS_CHECK(unknown && Contains(unknown->message, "unknown parameter: nope"));
+  return gps::testing::Finish("plan_test");
 }

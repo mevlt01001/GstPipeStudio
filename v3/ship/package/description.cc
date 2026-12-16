@@ -36,7 +36,7 @@ Param::Type TypeOf(const std::string& kind) {
   return Param::Type::kString;  // uint64 too: it does not fit into an int64
 }
 
-bool linked(const model::Plan& plan, const std::string& element,
+bool Linked(const model::Plan& plan, const std::string& element,
             const std::string& pad, bool is_src) {
   return std::any_of(
       plan.links.begin(), plan.links.end(), [&](const model::Plan::Link& l) {
@@ -47,7 +47,7 @@ bool linked(const model::Plan& plan, const std::string& element,
 
 }  // namespace
 
-std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
+std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
                                              const Order& order) {
   const model::Plan& plan = order.plan;
   Manifest manifest{order.name,
@@ -62,7 +62,7 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
   const bool inside =
       std::any_of(plan.elements.begin(), plan.elements.end(),
                   [&](const auto& e) { return e.factory == order.name; });
-  const Answer same = catalog.factory(order.name);
+  const Answer same = catalog.Factory(order.name);
   const auto* taken = std::get_if<model::FactoryInfo>(&same);
   if (inside || (taken && !IsOwnPackage(*taken, order.name))) {
     return "The name " + order.name + " is already a GStreamer element.";
@@ -74,7 +74,7 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
     const Answer& answer =
         known.count(e.factory)
             ? known.at(e.factory)
-            : known.emplace(e.factory, catalog.factory(e.factory))
+            : known.emplace(e.factory, catalog.Factory(e.factory))
                   .first->second;
     if (auto* why = std::get_if<std::string>(&answer)) {
       return e.name + ": " + *why;
@@ -87,7 +87,7 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
     }
     for (const model::PadTemplateInfo& pad : info.pad_templates) {
       if (pad.presence != model::PadPresence::kAlways ||
-          linked(plan, e.name, pad.name, pad.is_src)) {
+          Linked(plan, e.name, pad.name, pad.is_src)) {
         continue;
       }
       const std::string name = model::OpenName(e.name, pad.name);
@@ -100,7 +100,7 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
 
   for (const model::Plan::Param& p : plan.params) {
     const model::Plan::Element& element =
-        *plan.find(p.element);  // model::check saw to it
+        *plan.Find(p.element);  // model::check saw to it
     const auto& properties =
         std::get<model::FactoryInfo>(known.at(element.factory)).properties;
     const auto property =

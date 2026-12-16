@@ -50,26 +50,26 @@ class Editor {
   struct Added {
     std::vector<std::string> names;
   };
-  std::variant<Added, std::string> add(const std::string& factory,
+  std::variant<Added, std::string> Add(const std::string& factory,
                                        const Values& properties);
   std::variant<Added, std::string> AddTemplate(
       const std::string& name, const Values& parameters);  // a reference to it
-  Added append(const model::Graph& other);  // an imported document's elements,
+  Added Append(const model::Graph& other);  // an imported document's elements,
                                             // under new names, and its links
   // Its links, run-time parameters and traces in template copies go too. heal:
   // what it stood between is linked.
-  Why remove(const std::string& element, bool heal);
+  Why Remove(const std::string& element, bool heal);
   // nullopt: the default. Of a reference: its template's parameters.
   Why SetProperties(
       const std::string& element,
       const std::map<std::string, std::optional<std::string>>& values);
-  Why connect(
+  Why Connect(
       const Ends& ends, const std::string& caps,
       const Values& sink_pad_props = {});  // of the sink pad: compositor's xpos
   // By the src pad of the link; "" the element's only linked one. A Request pad
   // goes with its link, and the later ones of its template move down: a pad
   // left without a link would keep the pipeline from running.
-  Why disconnect(const std::string& element, const std::string& pad);
+  Why Disconnect(const std::string& element, const std::string& pad);
   Why SetCaps(const std::string& element, const std::string& pad,
               const std::string& caps);
   Why SetSinkPadProperties(
@@ -77,7 +77,7 @@ class Editor {
       const std::map<std::string, std::optional<std::string>>& values);
   // A known name: elsewhere now. Of a reference: "<member>.<property>", or one
   // of its template's parameters.
-  Why expose(const std::string& name, const std::string& element,
+  Why Expose(const std::string& name, const std::string& element,
              const std::string& property);
 
  private:

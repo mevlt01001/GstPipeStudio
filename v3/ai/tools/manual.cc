@@ -109,10 +109,10 @@ struct Resource {
   const char *uri, *name, *type;
   std::string (*read)(const Studio&, const Stop&);
 };
-std::string manual();
+std::string Manual();
 const Resource kResources[] = {
     {"gps://guide/driver-manual", "Driver Manual", "text/markdown",
-     [](const Studio&, const Stop&) { return manual(); }},
+     [](const Studio&, const Stop&) { return Manual(); }},
     {"gps://guide/element-sdk", "ElementSDK Guide", "text/markdown",
      [](const Studio&, const Stop&) { return ElementGuide(); }},
     {"gps://guide/runtime-sdk", "RuntimeSDK Guide", "text/markdown",
@@ -137,7 +137,7 @@ struct Prompt {
 };
 std::string TextOr(const json::Value& arguments, const char* name,
                    const char* otherwise) {
-  const std::string given = text(arguments, name);
+  const std::string given = Text(arguments, name);
   return given.empty() ? otherwise : given;
 }
 const Prompt kPrompts[] = {
@@ -189,15 +189,15 @@ const Prompt kPrompts[] = {
 
 // ---- the manual
 
-std::string manual() {
+std::string Manual() {
   std::string out = kBriefing;
   out += "\n## 4. Tools\n\n| Tool | Arguments | Does |\n|---|---|---|\n";
-  for (const Tool& t : tools()) {
+  for (const Tool& t : Tools()) {
     out += "| `" + t.name + "` | " + FieldsFor(t.arguments) + " | " + t.help +
            " |\n";
   }
   out += kOperations;
-  for (const Operation& o : operations()) {
+  for (const Operation& o : Operations()) {
     out += "| `" + o.name + "` | " + FieldsFor(o.arguments) + " | " + o.help +
            " |\n";
   }
@@ -220,7 +220,7 @@ std::string manual() {
 
 }  // namespace
 
-std::string briefing() {
+std::string Briefing() {
   return std::string(kBriefing) +
          "\nThe rest of this manual, with every tool, every operation and how "
          "pads are named: call `get_studio_manual` before "
@@ -239,27 +239,27 @@ std::vector<std::string> GuideTopics() {
 
 Answer GetStudioManual(const Studio& studio, const json::Value& arguments,
                        const Stop& stop) {
-  const std::string topic = text(arguments, "topic");
+  const std::string topic = Text(arguments, "topic");
   for (const Resource& r : kResources) {
     if (r.uri == kGuide + topic) return {r.read(studio, stop)};
   }
-  return {manual()};
+  return {Manual()};
 }
 
 std::string ResourceList() {
   json::Writer w;
-  w.BeginObject().key("resources").BeginArray();
+  w.BeginObject().Key("resources").BeginArray();
   for (const Resource& r : kResources) {
     w.BeginObject()
-        .key("uri")
-        .string(r.uri)
-        .key("name")
-        .string(r.name)
-        .key("mimeType")
-        .string(r.type)
-        .end();
+        .Key("uri")
+        .String(r.uri)
+        .Key("name")
+        .String(r.name)
+        .Key("mimeType")
+        .String(r.type)
+        .End();
   }
-  return w.end().end().str();
+  return w.End().End().str();
 }
 
 std::optional<std::string> resource(const Studio& studio,
@@ -268,42 +268,42 @@ std::optional<std::string> resource(const Studio& studio,
     if (uri != r.uri) continue;
     json::Writer w;
     w.BeginObject()
-        .key("contents")
+        .Key("contents")
         .BeginArray()
         .BeginObject()
-        .key("uri")
-        .string(uri)
-        .key("mimeType")
-        .string(r.type);
-    return w.key("text").string(r.read(studio, stop)).end().end().end().str();
+        .Key("uri")
+        .String(uri)
+        .Key("mimeType")
+        .String(r.type);
+    return w.Key("text").String(r.read(studio, stop)).End().End().End().str();
   }
   return std::nullopt;
 }
 
 std::string PromptList() {
   json::Writer w;
-  w.BeginObject().key("prompts").BeginArray();
+  w.BeginObject().Key("prompts").BeginArray();
   for (const Prompt& p : kPrompts) {
     w.BeginObject()
-        .key("name")
-        .string(p.name)
-        .key("description")
-        .string(p.help)
-        .key("arguments")
+        .Key("name")
+        .String(p.name)
+        .Key("description")
+        .String(p.help)
+        .Key("arguments")
         .BeginArray();
     for (const auto& [name, help] : p.arguments) {
       w.BeginObject()
-          .key("name")
-          .string(name)
-          .key("description")
-          .string(help)
-          .key("required")
-          .boolean(false)
-          .end();
+          .Key("name")
+          .String(name)
+          .Key("description")
+          .String(help)
+          .Key("required")
+          .Boolean(false)
+          .End();
     }
-    w.end().end();
+    w.End().End();
   }
-  return w.end().end().str();
+  return w.End().End().str();
 }
 
 std::optional<std::string> prompt(const std::string& name,
@@ -312,23 +312,23 @@ std::optional<std::string> prompt(const std::string& name,
     if (name != p.name) continue;
     json::Writer w;
     w.BeginObject()
-        .key("description")
-        .string(p.help)
-        .key("messages")
+        .Key("description")
+        .String(p.help)
+        .Key("messages")
         .BeginArray()
         .BeginObject()
-        .key("role")
-        .string("user");
-    return w.key("content")
+        .Key("role")
+        .String("user");
+    return w.Key("content")
         .BeginObject()
-        .key("type")
-        .string("text")
-        .key("text")
-        .string(p.text(arguments))
-        .end()
-        .end()
-        .end()
-        .end()
+        .Key("type")
+        .String("text")
+        .Key("text")
+        .String(p.text(arguments))
+        .End()
+        .End()
+        .End()
+        .End()
         .str();
   }
   return std::nullopt;

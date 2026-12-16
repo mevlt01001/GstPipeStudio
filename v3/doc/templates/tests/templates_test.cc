@@ -21,12 +21,12 @@
 
 namespace doc = gps::doc;
 namespace model = gps::model;
-using gps::testing::contains;
+using gps::testing::Contains;
 using model::Graph;
 
 namespace {
 
-Graph conf(const std::string& text) {
+Graph Conf(const std::string& text) {
   auto r = doc::ReadConf("[gstpipestudio]\nversion=1\n" + text);
   if (auto* e = std::get_if<doc::ConfError>(&r)) {
     std::printf("conf: %s\n", e->text().c_str());
@@ -44,20 +44,20 @@ const char* const kCam =
     "[expose:frames]\ntarget=v.num-buffers\n\n[expose:width]\ntarget=v.src."
     "caps.width\n";
 
-doc::TemplateSource library(std::map<std::string, std::string> files) {
+doc::TemplateSource Library(std::map<std::string, std::string> files) {
   return [files](const std::string& name) -> std::variant<Graph, std::string> {
     auto f = files.find(name);
     if (f == files.end()) return std::string("not found");
-    return conf(f->second);
+    return Conf(f->second);
   };
 }
 
 std::string ExpandError(const Graph& g, const doc::TemplateSource& s) {
-  auto r = doc::expand(g, s);
+  auto r = doc::Expand(g, s);
   return std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
 }
 
-void write(const std::string& path, const std::string& text) {
+void Write(const std::string& path, const std::string& text) {
   std::ofstream(path) << "[gstpipestudio]\nversion=1\n" << text;
 }
 
@@ -68,19 +68,19 @@ int main(int argc, char** argv) {
   std::puts(
       "-- a reference is placed: new names, parameters applied, member ends "
       "reached");
-  Graph doc = conf(
+  Graph doc = Conf(
       "[element:k]\nfactory=fakesink\n\n[template:cam#1]\ntemplate=cam\nprop."
       "frames=30\nprop.width=640\n\n"
       "[link:0]\nsrc=cam#1\nsrcpad=f.src\nsink=k\nsinkpad=sink\n\n[expose:n]"
       "\ntarget=cam#1.v.num-buffers\n");
-  auto r = doc::expand(doc, library({{"cam", kCam}}));
+  auto r = doc::Expand(doc, Library({{"cam", kCam}}));
   GPS_CHECK(std::holds_alternative<Graph>(r));
   if (auto* g = std::get_if<Graph>(&r)) {
     GPS_CHECK_EQ(g->elements().size(), size_t(3));
     GPS_CHECK(g->templates().empty());  // the reference became its content
-    const auto* v = g->find("videotestsrc_0");
+    const auto* v = g->Find("videotestsrc_0");
     GPS_CHECK(v && v->props.at("num-buffers") == "30" && v->group.empty());
-    GPS_CHECK(g->find("capsfilter_1"));
+    GPS_CHECK(g->Find("capsfilter_1"));
     bool inner = false, border = false;
     for (const auto& l : g->links()) {
       inner |= l.src.element == "videotestsrc_0" &&
@@ -101,8 +101,8 @@ int main(int argc, char** argv) {
   const char* own =
       "[element:f]\nfactory=capsfilter\nprop.caps=video/x-raw, width=(int)320, "
       "height=(int)240\n\n[expose:h]\ntarget=f.caps.height\n";
-  r = doc::expand(conf("[template:c#1]\ntemplate=own\nprop.h=\n"),
-                  library({{"own", own}}));
+  r = doc::Expand(Conf("[template:c#1]\ntemplate=own\nprop.h=\n"),
+                  Library({{"own", own}}));
   if (auto* g = std::get_if<Graph>(&r)) {
     GPS_CHECK_EQ(g->elements()[0].props.at("caps"),
                  std::string("video/x-raw, width=(int)320"));
@@ -110,31 +110,31 @@ int main(int argc, char** argv) {
   GPS_CHECK(std::holds_alternative<Graph>(r));
 
   std::puts("-- problems are named after the template");
-  GPS_CHECK(contains(
-      ExpandError(conf("[template:x#1]\ntemplate=none\n"), library({})),
+  GPS_CHECK(Contains(
+      ExpandError(Conf("[template:x#1]\ntemplate=none\n"), Library({})),
       "template none: not found"));
   GPS_CHECK(
-      contains(ExpandError(conf("[template:c#1]\ntemplate=cam\nprop.nope=1\n"),
-                           library({{"cam", kCam}})),
+      Contains(ExpandError(Conf("[template:c#1]\ntemplate=cam\nprop.nope=1\n"),
+                           Library({{"cam", kCam}})),
                "template cam: it has no parameter nope"));
-  GPS_CHECK(contains(
-      ExpandError(conf("[template:c#1]\ntemplate=cam\nprop.width=wide\n"),
-                  library({{"cam", kCam}})),
+  GPS_CHECK(Contains(
+      ExpandError(Conf("[template:c#1]\ntemplate=cam\nprop.width=wide\n"),
+                  Library({{"cam", kCam}})),
       "is not a gint"));
   GPS_CHECK(
-      contains(ExpandError(conf("[element:k]\nfactory=fakesink\n\n[template:"
+      Contains(ExpandError(Conf("[element:k]\nfactory=fakesink\n\n[template:"
                                 "c#1]\ntemplate=cam\n\n[link:0]\nsrc=c#"
                                 "1\nsrcpad=zz.src\nsink=k\nsinkpad=sink\n"),
-                           library({{"cam", kCam}})),
+                           Library({{"cam", kCam}})),
                "names a member its template does not have"));
 
   std::puts(
       "-- a copy whose members are in the document is bookkeeping, not a "
       "reference");
-  Graph inline_group = conf(
+  Graph inline_group = Conf(
       "[element:v]\nfactory=videotestsrc\ngroup=cam#1\n\n[template:cam#1]"
       "\ntemplate=cam\n");
-  r = doc::expand(inline_group, library({}));
+  r = doc::Expand(inline_group, Library({}));
   GPS_CHECK(std::holds_alternative<Graph>(r) &&
             std::get<Graph>(r).templates().size() == 1);
 
@@ -148,18 +148,18 @@ int main(int argc, char** argv) {
   mkdir(project.c_str(), 0700);
   mkdir((project + "/templates").c_str(), 0700);
   mkdir(lib.c_str(), 0700);
-  write(project + "/templates/cam.conf", kCam);
-  write(
+  Write(project + "/templates/cam.conf", kCam);
+  Write(
       lib + "/cam.conf",
       "[element:other]\nfactory=fakesink\n");  // shadowed by the project's own
-  write(lib + "/my_rig.conf",
+  Write(lib + "/my_rig.conf",
         "[template:c#1]\ntemplate=cam\n");  // "my rig" -> my_rig.conf; its cam:
                                             // lib/templates/, then lib
-  write(lib + "/loop.conf", "[template:l#1]\ntemplate=loop\n");
+  Write(lib + "/loop.conf", "[template:l#1]\ntemplate=loop\n");
   auto source = doc::FileSource(project, {lib});
   auto cam = source("cam");
   GPS_CHECK(std::holds_alternative<Graph>(cam) &&
-            std::get<Graph>(cam).find("v"));
+            std::get<Graph>(cam).Find("v"));
   auto rig = source("my rig");
   GPS_CHECK(std::holds_alternative<Graph>(rig));
   if (auto* g = std::get_if<Graph>(&rig)) {
@@ -168,16 +168,16 @@ int main(int argc, char** argv) {
   }
   auto loop = source("loop");
   GPS_CHECK(std::holds_alternative<std::string>(loop) &&
-            contains(std::get<std::string>(loop), "contains itself"));
+            Contains(std::get<std::string>(loop), "contains itself"));
   auto missing = source("nothing");
   GPS_CHECK(std::holds_alternative<std::string>(missing) &&
-            contains(std::get<std::string>(missing),
+            Contains(std::get<std::string>(missing),
                      "not found in " + project + "/templates, " + lib));
   auto unsaved =
       doc::FileSource("", {lib});  // the libraries only, not /templates
   GPS_CHECK(std::holds_alternative<Graph>(unsaved("cam")) &&
             std::get<std::string>(unsaved("nothing")) == "not found in " + lib);
-  GPS_CHECK(contains(std::get<std::string>(doc::FileSource("", {})("cam")),
+  GPS_CHECK(Contains(std::get<std::string>(doc::FileSource("", {})("cam")),
                      "not found, the document is not saved"));
 
   std::puts("-- the library: listed, saved into, kept beside a document");
@@ -200,12 +200,12 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(listed(""),
                std::string("broken=/lib/broken.conf cam=/lib/cam.conf "
                            "loop=/lib/loop.conf my rig=/lib/my_rig.conf "));
-  const Graph rigs = conf(
+  const Graph rigs = Conf(
       "[element:k]\nfactory=fakesink\n\n[template:c#1]\ntemplate=cam\nprop."
       "frames=9\n\n"
       "[link:0]\nsrc=c#1\nsrcpad=f.src\nsink=k\nsinkpad=sink\n\n[template:x#1]"
       "\ntemplate=nothing\n");
-  GPS_CHECK(contains(
+  GPS_CHECK(Contains(
       doc::SaveTemplate(rigs, source, "whole", lib, false).value_or(""),
       "template nothing: not found"));
   Graph good = rigs;
@@ -215,16 +215,16 @@ int main(int argc, char** argv) {
   GPS_CHECK(std::holds_alternative<Graph>(whole));
   if (auto* g = std::get_if<Graph>(&whole)) {
     GPS_CHECK(g->header().name == "whole rig" && g->templates().empty() &&
-              g->find("videotestsrc_0") && g->links().size() == 2);
+              g->Find("videotestsrc_0") && g->links().size() == 2);
   }
   GPS_CHECK_EQ(
       doc::SaveTemplate(good, source, "whole/rig", lib, false).value_or(""),
       "there is a template at " + lib + "/whole_rig.conf already");
   GPS_CHECK(!doc::SaveTemplate(good, source, "whole rig", lib, true));
   GPS_CHECK(
-      contains(doc::SaveTemplate(Graph{}, source, "x", lib, false).value_or(""),
+      Contains(doc::SaveTemplate(Graph{}, source, "x", lib, false).value_or(""),
                "nothing in the document"));
-  GPS_CHECK(contains(
+  GPS_CHECK(Contains(
       doc::SaveTemplate(good, source, "", lib, false).value_or(""), "no name"));
 
   const std::string away = std::string(base) + "/away";
@@ -234,10 +234,10 @@ int main(int argc, char** argv) {
   GPS_CHECK(
       std::holds_alternative<Graph>(doc::FileSource(away, {})("cam")) &&
       std::get<Graph>(doc::FileSource(away, {})("cam")).exposed().size() == 2);
-  write(away + "/templates/cam.conf", "[element:mine]\nfactory=fakesink\n");
+  Write(away + "/templates/cam.conf", "[element:mine]\nfactory=fakesink\n");
   GPS_CHECK(!doc::KeepTemplates(rigs, source, away) &&
             std::get<Graph>(doc::FileSource(away, {})("cam"))
-                .find("mine"));  // what is there stays
+                .Find("mine"));  // what is there stays
   std::system(("rm -rf " + std::string(base)).c_str());
-  return gps::testing::finish("templates_test");
+  return gps::testing::Finish("templates_test");
 }

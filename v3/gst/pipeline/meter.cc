@@ -54,13 +54,13 @@ struct Meter::Impl {
   std::list<Probe> probes;
   std::set<GstPad*> probed;
 
-  Node* find(const std::string& name) {
+  Node* Find(const std::string& name) {
     auto at = std::find_if(nodes.begin(), nodes.end(),
                            [&](const Node& n) { return n.name == name; });
     return at == nodes.end() ? nullptr : &*at;
   }
 
-  void attach(Node& node, GstPad* pad) {
+  void Attach(Node& node, GstPad* pad) {
     std::lock_guard<std::mutex> lock(probes_mutex);
     if (!probed.insert(pad).second) return;
     Probe& p = probes.emplace_back();
@@ -148,7 +148,7 @@ Meter::~Meter() {
   for (Impl::Node& n : impl_->nodes) gst_object_unref(n.element);
 }
 
-void Meter::watch(const std::string& name, GstElement* element) {
+void Meter::Watch(const std::string& name, GstElement* element) {
   Impl::Node& node = impl_->nodes.emplace_back();
   node.name = name;
   node.element = GST_ELEMENT(gst_object_ref(element));
@@ -162,19 +162,19 @@ void Meter::watch(const std::string& name, GstElement* element) {
   }
   GST_OBJECT_UNLOCK(element);
   for (GstPad* pad : pads) {
-    impl_->attach(node, pad);
+    impl_->Attach(node, pad);
     gst_object_unref(pad);
   }
 }
 
 void Meter::WatchPad(const std::string& name, GstPad* pad) {
-  if (Impl::Node* node = impl_->find(name)) impl_->attach(*node, pad);
+  if (Impl::Node* node = impl_->Find(name)) impl_->Attach(*node, pad);
 }
 
-void Meter::live() { impl_->live = true; }
+void Meter::Live() { impl_->live = true; }
 
-void Meter::qos(const std::string& name, GstMessage* message) {
-  Impl::Node* node = impl_->find(name);
+void Meter::Qos(const std::string& name, GstMessage* message) {
+  Impl::Node* node = impl_->Find(name);
   if (!node) return;
   GstFormat format = GST_FORMAT_UNDEFINED;
   guint64 processed = G_MAXUINT64, dropped = G_MAXUINT64;
@@ -193,7 +193,7 @@ void Meter::qos(const std::string& name, GstMessage* message) {
   last = {processed, dropped};
 }
 
-std::vector<model::MeterReading> Meter::read() {
+std::vector<model::MeterReading> Meter::Read() {
   std::vector<model::MeterReading> all;
   for (Impl::Node& n : impl_->nodes) {
     model::MeterReading& r = all.emplace_back();

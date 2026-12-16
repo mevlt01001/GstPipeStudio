@@ -37,5 +37,5 @@ int main() {
   GPS_CHECK(b.pending_ms == -1 && b.queue_ms == -1);
 
   GPS_CHECK(engine::metrics::SampleOf({}, 1).elements.empty());
-  return gps::testing::finish("metrics_test");
+  return gps::testing::Finish("metrics_test");
 }

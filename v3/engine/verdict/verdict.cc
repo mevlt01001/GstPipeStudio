@@ -21,7 +21,7 @@ std::string MissingText(const model::SrcPadKey& pad) {
 
 namespace {
 
-RunResult missing(const model::SrcPadKey& pad) {
+RunResult Missing(const model::SrcPadKey& pad) {
   return {End::kError, MissingText(pad), pad.element, 0};
 }
 
@@ -32,9 +32,9 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
     return RunResult{End::kError, s.failure->message, s.failure->element, 0};
   }
   const auto end =
-      policy::verdict(!s.missing_pads.empty(), !s.free_src_pads.empty());
+      policy::Verdict(!s.missing_pads.empty(), !s.free_src_pads.empty());
   if (!end) return std::nullopt;
-  if (*end == End::kError) return missing(s.missing_pads.front());
+  if (*end == End::kError) return Missing(s.missing_pads.front());
   const model::SrcPadKey& pad = s.free_src_pads.front();
   for (const gst::LinkRefusal& r : s.refused_links) {
     if (r.src == pad) {
@@ -62,7 +62,7 @@ std::optional<RunResult> EndOf(const gst::BusEvent& event,
   }
   if (event.kind != gst::BusEvent::Kind::kError) return std::nullopt;
   if (!s.missing_pads.empty()) {
-    return missing(
+    return Missing(
         s.missing_pads
             .front());  // a pad that never came usually ends in not-linked
   }

@@ -47,10 +47,10 @@ class PluginLoad {
   // or leaves a folder of the variable.
   void DependOnFiles(const std::string& path_variable,
                      const std::string& suffix);
-  std::optional<std::string> define(
+  std::optional<std::string> Define(
       const BinDefinition&
           definition);                 // why not, when it cannot be an element
-  void warn(const std::string& text);  // on GStreamer's debug log
+  void Warn(const std::string& text);  // on GStreamer's debug log
 
  private:
   void* plugin_;

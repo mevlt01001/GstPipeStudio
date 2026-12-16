@@ -23,7 +23,7 @@ std::variant<model::Plan, model::PlanError> PlanOf(const model::Graph& graph) {
   // document is only bookkeeping; its elements run as they are.
   for (const model::Graph::Template& t : graph.templates()) {
     if (graph.IsReference(t)) {
-      return model::PlanError{"template " + *t.get("template") +
+      return model::PlanError{"template " + *t.Get("template") +
                               ": the reference was not opened"};
     }
   }
@@ -38,14 +38,14 @@ std::variant<model::Plan, model::PlanError> PlanOf(const model::Graph& graph) {
   for (const auto& x : graph.exposed()) {
     plan.params.push_back({x.name, x.element, x.property});
   }
-  if (auto error = model::check(plan)) return *error;
+  if (auto error = model::Check(plan)) return *error;
   return plan;
 }
 
 std::variant<model::Plan, std::string> PlanOfDocument(
     const model::Graph& graph, const std::string& folder,
     const std::vector<std::string>& libraries) {
-  auto opened = expand(graph, FileSource(folder, libraries));
+  auto opened = Expand(graph, FileSource(folder, libraries));
   if (auto* why = std::get_if<std::string>(&opened)) return *why;
   auto planned = PlanOf(std::get<model::Graph>(opened));
   if (auto* e = std::get_if<model::PlanError>(&planned)) return e->message;
@@ -67,7 +67,7 @@ std::variant<model::Plan, std::string> PlanOfFile(
   return PlanOfConf(*text, os::FolderOf(path), libraries);
 }
 
-model::Plan reached(
+model::Plan Reached(
     const model::Plan& plan,
     const std::function<bool(const std::string& factory)>& is_source) {
   std::set<std::string> in;

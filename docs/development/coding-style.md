@@ -60,7 +60,8 @@ a rule no tool checks is a review item. The plan, the measurements and the decis
 | A module includes only the headers of its `DEPS` and `LIBS` | the module map CMake writes from `DEPS` and `LIBS`, read by clang's layering check |
 | File names, the job line, the license line, include guards, levels without cycles, no unused `DEPS`, GStreamer only in `gst.*` | `v3/scripts/check_uses.py` |
 
-- Names: types and functions `PascalCase` (`snake_case` for a function whose `PascalCase` name is a type's), variables
+- Names: types and functions `PascalCase`; `snake_case` only for accessors, `set_*` mutators and a function whose `PascalCase`
+  name is a type's. clang-tidy cannot tell an accessor, so `v3/.clang-tidy` lists them by name: add a new one there. Variables
   `snake_case`, class members with a trailing `_`, constants and enumerators `kName`, macros `GPS_`.
 - External contracts keep their names: the command line, JSON keys, `.conf` files, MCP names, the `sdk/` faces and the files
   generated for users (`<id>.cpp`, `example_host.cpp`, `src/pipeline.cpp`).

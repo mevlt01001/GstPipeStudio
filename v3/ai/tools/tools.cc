@@ -26,7 +26,7 @@ bool IsText(const json::Value& v, bool or_null) {
 }
 
 // What the argument must be, when this is not it.
-std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
+std::optional<std::string> Wrong(const Argument& a, const json::Value& v) {
   switch (a.type) {
     case Type::kText:
       if (!IsText(v, a.nullable)) return "text";
@@ -71,17 +71,17 @@ std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
 
 void TypeOf(json::Writer& w, bool text,
             bool nullable) {  // of a value that is written as text
-  w.key("type");
+  w.Key("type");
   if (!text) {
-    w.string("string");
+    w.String("string");
     return;
   }
-  w.BeginArray().string("string").string("number").string("boolean");
-  if (nullable) w.string("null");
-  w.end();
+  w.BeginArray().String("string").String("number").String("boolean");
+  if (nullable) w.String("null");
+  w.End();
 }
 
-void schema(json::Writer& w, const std::vector<Argument>& arguments);
+void Schema(json::Writer& w, const std::vector<Argument>& arguments);
 
 // One field of any operation, with what it means in each: no schema per
 // operation, because not every client reads one.
@@ -93,7 +93,7 @@ std::vector<Argument> FieldsOfAll() {
   };
   std::vector<Field> fields;
   Argument op{"op", Type::kText, "what to do", kRequired};
-  for (const Operation& o : operations()) {
+  for (const Operation& o : Operations()) {
     op.one_of.push_back(o.name);
     for (const Argument& a : o.arguments) {
       if (a.help.empty()) continue;
@@ -130,51 +130,51 @@ void SchemaOf(json::Writer& w, const Argument& a) {
       TypeOf(w, a.nullable, a.nullable);
       break;
     case Type::kNumber:
-      w.key("type").string("number");
+      w.Key("type").String("number");
       break;
     case Type::kFlag:
-      w.key("type").string("boolean");
+      w.Key("type").String("boolean");
       break;
     case Type::kObject:
-      w.key("type").string("object").key("additionalProperties").BeginObject();
+      w.Key("type").String("object").Key("additionalProperties").BeginObject();
       TypeOf(w, true, a.nullable);
-      w.end();
+      w.End();
       break;
     case Type::kJson:
-      w.key("type").string("object");
+      w.Key("type").String("object");
       break;
     case Type::kOperations:
-      w.key("type").string("array").key("items");
-      schema(w, FieldsOfAll());
+      w.Key("type").String("array").Key("items");
+      Schema(w, FieldsOfAll());
       break;
   }
   if (!a.one_of.empty()) {
-    w.key("enum").BeginArray();
-    for (const std::string& o : a.one_of) w.string(o);
-    w.end();
+    w.Key("enum").BeginArray();
+    for (const std::string& o : a.one_of) w.String(o);
+    w.End();
   }
-  w.key("description").string(a.help).end();
+  w.Key("description").String(a.help).End();
 }
 
-void schema(json::Writer& w, const std::vector<Argument>& arguments) {
-  w.BeginObject().key("type").string("object").key("properties").BeginObject();
+void Schema(json::Writer& w, const std::vector<Argument>& arguments) {
+  w.BeginObject().Key("type").String("object").Key("properties").BeginObject();
   for (const Argument& a : arguments) {
     if (a.help.empty()) continue;
-    w.key(a.name);
+    w.Key(a.name);
     SchemaOf(w, a);
   }
-  w.end().key("required").BeginArray();
+  w.End().Key("required").BeginArray();
   for (const Argument& a : arguments) {
-    if (a.required) w.string(a.name);
+    if (a.required) w.String(a.name);
   }
-  w.end().end();
+  w.End().End();
 }
 
 }  // namespace
 
 // ---- the table
 
-const std::vector<Tool>& tools() {
+const std::vector<Tool>& Tools() {
   static const std::vector<Tool> kAll{
       {"get_studio_manual",
        "The manual: how pipelines are built here, every tool and every "
@@ -349,7 +349,7 @@ const std::vector<Tool>& tools() {
 
 // ---- a call
 
-std::optional<std::string> problem(const std::vector<Argument>& takes,
+std::optional<std::string> Problem(const std::vector<Argument>& takes,
                                    const json::Value& given) {
   for (const auto& [name, value] : given.members) {
     const auto a =
@@ -364,18 +364,18 @@ std::optional<std::string> problem(const std::vector<Argument>& takes,
              (all.empty() ? "none" : all);
     }
     if (value.type == Is::kNull && !a->nullable) continue;
-    if (auto must = wrong(*a, value)) return name + " must be " + *must;
+    if (auto must = Wrong(*a, value)) return name + " must be " + *must;
   }
   for (const Argument& a : takes) {
-    if (a.required && !ai::given(given, a.name.c_str())) {
+    if (a.required && !ai::Given(given, a.name.c_str())) {
       return a.name + " is missing";
     }
   }
   return std::nullopt;
 }
 
-const json::Value* given(const json::Value& arguments, const char* name) {
-  const json::Value* v = arguments.find(name);
+const json::Value* Given(const json::Value& arguments, const char* name) {
+  const json::Value* v = arguments.Find(name);
   return v && v->type != Is::kNull ? v : nullptr;
 }
 
@@ -384,19 +384,19 @@ std::string TextOf(const json::Value& value) {
   return value.text;
 }
 
-std::string text(const json::Value& arguments, const char* name) {
-  const json::Value* v = given(arguments, name);
+std::string Text(const json::Value& arguments, const char* name) {
+  const json::Value* v = Given(arguments, name);
   return v ? TextOf(*v) : "";
 }
 
-double number(const json::Value& arguments, const char* name,
+double Number(const json::Value& arguments, const char* name,
               double otherwise) {
-  const json::Value* v = given(arguments, name);
+  const json::Value* v = Given(arguments, name);
   return v ? v->number : otherwise;
 }
 
-bool flag(const json::Value& arguments, const char* name, bool otherwise) {
-  const json::Value* v = given(arguments, name);
+bool Flag(const json::Value& arguments, const char* name, bool otherwise) {
+  const json::Value* v = Given(arguments, name);
   return v ? v->boolean : otherwise;
 }
 
@@ -404,25 +404,25 @@ bool flag(const json::Value& arguments, const char* name, bool otherwise) {
 
 std::string ToolList() {
   json::Writer w;
-  w.BeginObject().key("tools").BeginArray();
-  for (const Tool& t : tools()) {
+  w.BeginObject().Key("tools").BeginArray();
+  for (const Tool& t : Tools()) {
     w.BeginObject()
-        .key("name")
-        .string(t.name)
-        .key("description")
-        .string(t.help)
-        .key("inputSchema");
-    schema(w, t.arguments);
+        .Key("name")
+        .String(t.name)
+        .Key("description")
+        .String(t.help)
+        .Key("inputSchema");
+    Schema(w, t.arguments);
     if (!t.changes) {
-      w.key("annotations")
+      w.Key("annotations")
           .BeginObject()
-          .key("readOnlyHint")
-          .boolean(true)
-          .end();
+          .Key("readOnlyHint")
+          .Boolean(true)
+          .End();
     }
-    w.end();
+    w.End();
   }
-  return w.end().end().str();
+  return w.End().End().str();
 }
 
 std::string FieldsFor(const std::vector<Argument>& takes) {

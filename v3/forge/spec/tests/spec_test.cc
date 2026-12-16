@@ -20,7 +20,7 @@ using gps::forge::Archetype;
 using gps::forge::BoolOf;
 using gps::forge::Caps;
 using gps::forge::CapsText;
-using gps::forge::category;
+using gps::forge::Category;
 using gps::forge::Coordination;
 using gps::forge::Direction;
 using gps::forge::Input;
@@ -29,16 +29,16 @@ using gps::forge::Mutability;
 using gps::forge::Overflow;
 using gps::forge::Port;
 using gps::forge::Presence;
-using gps::forge::problem;
+using gps::forge::Problem;
 using gps::forge::Property;
 using gps::forge::PropertyType;
 using gps::forge::RangeOf;
-using gps::forge::resolved;
+using gps::forge::Resolved;
 using gps::forge::SourceFile;
 using gps::forge::Spec;
 using gps::forge::SpecOf;
-using gps::forge::write;
-using gps::json::number;
+using gps::forge::Write;
+using gps::json::Number;
 
 namespace {
 
@@ -47,7 +47,7 @@ std::string WhyNot(const std::string& text) {
   return std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
 }
 
-Spec read(const std::string& text) {
+Spec Read(const std::string& text) {
   auto r = SpecOf(text);
   if (auto* why = std::get_if<std::string>(&r)) {
     std::printf("   %s\n", why->c_str());
@@ -56,11 +56,11 @@ Spec read(const std::string& text) {
   return std::holds_alternative<Spec>(r) ? std::get<Spec>(r) : Spec{};
 }
 
-std::string text(const Spec& spec) {
+std::string Text(const Spec& spec) {
   json::Writer w;
   w.BeginObject();
-  write(w, spec);
-  w.end();
+  Write(w, spec);
+  w.End();
   return w.str();
 }
 
@@ -73,7 +73,7 @@ Port port(const std::string& name, Direction direction,
   return p;
 }
 
-Spec filter() {
+Spec Filter() {
   Spec s;
   s.id = "my_filter";
   s.long_name = "My filter";
@@ -81,7 +81,7 @@ Spec filter() {
   return s;
 }
 
-Property number(PropertyType type, const std::string& value = "",
+Property Number(PropertyType type, const std::string& value = "",
                 const std::string& min = "", const std::string& max = "") {
   Property p;
   p.name = "p";
@@ -96,7 +96,7 @@ Property number(PropertyType type, const std::string& value = "",
 
 int main() {
   {  // every field there and back
-    Spec s = filter();
+    Spec s = Filter();
     s.description = "\"Quoted\" ğ\n";
     s.klass = "Filter/Effect/Video";
     s.author = "Me", s.version = "2", s.license = "MIT";
@@ -114,24 +114,24 @@ int main() {
     Port late = port("late", Direction::kSrc);
     late.presence = Presence::kSometimes;
     s.ports = {in, in2, late};
-    Property p = number(PropertyType::kDouble, "0.5", "0", "1");
+    Property p = Number(PropertyType::kDouble, "0.5", "0", "1");
     p.nick = "P", p.blurb = "B", p.mutability = Mutability::kReady,
     p.controllable = true;
     s.properties = {p};
     s.extra_pkg_config = {"opencv4"};
     s.extra_find_packages = {"OpenCV"};
-    const std::string json = text(s);
-    GPS_CHECK_EQ(text(read(json)), json);
+    const std::string json = Text(s);
+    GPS_CHECK_EQ(Text(Read(json)), json);
     for (const char* part :
          {"\"schema\":1", "\"capsPreset\":\"CustomMime\"",
           "\"inputMode\":\"BoundedQueue\"", "\"default\":\"0.5\"",
           "\"overflowPolicy\":\"DropOldest\"", "\"presence\":\"Sometimes\"",
           "\"mutability\":\"Ready\"", "\"toleranceMs\":7"}) {
-      GPS_CHECK(testing::contains(json, part));
+      GPS_CHECK(testing::Contains(json, part));
     }
   }
   {  // what is left out
-    const Spec s = read(
+    const Spec s = Read(
         R"({"id":"a","longName":"A","ports":[{"name":"sink"},{"name":"src","direction":"Src"}],"properties":[{"name":"p"}]})");
     GPS_CHECK(s.author == "GstPipeStudio" && s.version == "0.1.0" &&
               s.license == "LGPL" && s.tolerance_ms == 20 && !s.live);
@@ -276,53 +276,53 @@ int main() {
          }},
         {"Invalid, reserved or duplicate property name: name",
          [](Spec& s) {
-           s.properties = {number(PropertyType::kInt)};
+           s.properties = {Number(PropertyType::kInt)};
            s.properties[0].name = "name";
          }},
         {"Invalid, reserved or duplicate property name: a-b",
          [](Spec& s) {
-           s.properties = {number(PropertyType::kInt),
-                           number(PropertyType::kInt)};
+           s.properties = {Number(PropertyType::kInt),
+                           Number(PropertyType::kInt)};
            s.properties[0].name = "a_b", s.properties[1].name = "a-b";
          }},
         {"Check the default, minimum and maximum for property p.",
          [](Spec& s) {
-           s.properties = {number(PropertyType::kInt, "5", "6")};
+           s.properties = {Number(PropertyType::kInt, "5", "6")};
          }},
         {"Check the default, minimum and maximum for property p.",
          [](Spec& s) {
-           s.properties = {number(PropertyType::kBool, "maybe")};
+           s.properties = {Number(PropertyType::kBool, "maybe")};
          }},
         {"Invalid dependency name: x) execute_process(",
          [](Spec& s) { s.extra_pkg_config = {"x) execute_process("}; }},
         {"Invalid dependency name: -x",
          [](Spec& s) { s.extra_find_packages = {"-x"}; }},
     };
-    GPS_CHECK(!problem(filter()));
+    GPS_CHECK(!Problem(Filter()));
     for (const Case& c : cases) {
-      Spec s = filter();
+      Spec s = Filter();
       c.break_it(s);
-      const auto why = problem(s);
+      const auto why = Problem(s);
       GPS_CHECK(why && why->rfind(c.why, 0) == 0);
       if (!why || why->rfind(c.why, 0) != 0) {
         std::printf("   wanted: %s\n   got: %s\n", c.why,
                     why ? why->c_str() : "nothing");
       }
     }
-    Spec s = filter();  // and what is allowed
+    Spec s = Filter();  // and what is allowed
     s.ports[0].name = "sink_%u", s.ports[0].presence = Presence::kRequest;
     s.extra_find_packages = {"Open.CV-4+"};
-    GPS_CHECK(!problem(s));
-    s = filter();
+    GPS_CHECK(!Problem(s));
+    s = Filter();
     s.ports.erase(s.ports.begin());
     s.uri_protocol = "x+y.z-1";
-    GPS_CHECK(!problem(s));
+    GPS_CHECK(!Problem(s));
   }
   {  // Auto
     auto kind = [](std::vector<Port> ports) {
-      Spec s = filter();
+      Spec s = Filter();
       s.ports = std::move(ports);
-      return resolved(s);
+      return Resolved(s);
     };
     const Port sink = port("sink", Direction::kSink),
                src = port("src", Direction::kSrc);
@@ -339,9 +339,9 @@ int main() {
     Port queued = sink;
     queued.input = Input::kBoundedQueue;
     GPS_CHECK(kind({queued, src}) == Archetype::kGeneralElement);
-    Spec s = filter();
+    Spec s = Filter();
     s.archetype = Archetype::kTransform;
-    GPS_CHECK(resolved(s) == Archetype::kTransform);
+    GPS_CHECK(Resolved(s) == Archetype::kTransform);
   }
   {  // caps and category
     Port p = port("sink", Direction::kSink);
@@ -355,39 +355,39 @@ int main() {
     GPS_CHECK_EQ(CapsText(p), std::string("application/octet-stream"));
     p.caps = Caps::kAny;
     GPS_CHECK_EQ(CapsText(p), std::string("ANY"));
-    Spec s = filter();
-    GPS_CHECK_EQ(category(s), std::string("Filter"));
+    Spec s = Filter();
+    GPS_CHECK_EQ(Category(s), std::string("Filter"));
     s.ports.pop_back();
-    GPS_CHECK_EQ(category(s), std::string("Sink"));
+    GPS_CHECK_EQ(Category(s), std::string("Sink"));
     s.klass = "Codec";
-    GPS_CHECK_EQ(category(s), std::string("Codec"));
+    GPS_CHECK_EQ(Category(s), std::string("Codec"));
   }
   {  // numbers
-    auto i = RangeOf(number(PropertyType::kInt, " +5 "));
+    auto i = RangeOf(Number(PropertyType::kInt, " +5 "));
     GPS_CHECK(i && std::get<std::int64_t>(i->value) == 5 &&
               std::get<std::int64_t>(i->min) == INT32_MIN &&
               std::get<std::int64_t>(i->max) == INT32_MAX);
-    auto u = RangeOf(number(PropertyType::kUInt64, "18446744073709551615"));
+    auto u = RangeOf(Number(PropertyType::kUInt64, "18446744073709551615"));
     GPS_CHECK(u && std::get<std::uint64_t>(u->value) == UINT64_MAX &&
               std::get<std::uint64_t>(u->min) == 0);
-    auto f = RangeOf(number(PropertyType::kFloat, "0.1"));
+    auto f = RangeOf(Number(PropertyType::kFloat, "0.1"));
     GPS_CHECK(f && std::get<double>(f->value) == static_cast<double>(0.1f) &&
               std::get<double>(f->max) == static_cast<double>(FLT_MAX) &&
               std::get<double>(f->min) == -static_cast<double>(FLT_MAX));
-    auto d = RangeOf(number(PropertyType::kDouble, "1e300", "-1", ""));
+    auto d = RangeOf(Number(PropertyType::kDouble, "1e300", "-1", ""));
     GPS_CHECK(d && std::get<double>(d->value) == 1e300 &&
               std::get<double>(d->min) == -1 &&
               std::get<double>(d->max) == DBL_MAX);
-    GPS_CHECK(RangeOf(number(PropertyType::kInt64, "-9223372036854775808")));
+    GPS_CHECK(RangeOf(Number(PropertyType::kInt64, "-9223372036854775808")));
     for (const Property& bad :
-         {number(PropertyType::kInt, "2147483648"),
-          number(PropertyType::kUInt, "-1"), number(PropertyType::kInt, "1.5"),
-          number(PropertyType::kInt, "0x10"),
-          number(PropertyType::kFloat, "1e39"),
-          number(PropertyType::kDouble, "nan"),
-          number(PropertyType::kDouble, "1,5"),
-          number(PropertyType::kInt, "0", "1"),
-          number(PropertyType::kInt, "9", "", "8")}) {
+         {Number(PropertyType::kInt, "2147483648"),
+          Number(PropertyType::kUInt, "-1"), Number(PropertyType::kInt, "1.5"),
+          Number(PropertyType::kInt, "0x10"),
+          Number(PropertyType::kFloat, "1e39"),
+          Number(PropertyType::kDouble, "nan"),
+          Number(PropertyType::kDouble, "1,5"),
+          Number(PropertyType::kInt, "0", "1"),
+          Number(PropertyType::kInt, "9", "", "8")}) {
       GPS_CHECK(!RangeOf(bad));
     }
     GPS_CHECK(BoolOf(" TRUE ") == true && BoolOf("1") == true &&
@@ -395,5 +395,5 @@ int main() {
   }
   GPS_CHECK_EQ(SourceFile("a"), std::string("a.cpp"));
   GPS_CHECK_EQ(ModuleFile("a"), std::string("libgsta.so"));
-  return gps::testing::finish("spec_test");
+  return gps::testing::Finish("spec_test");
 }

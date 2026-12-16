@@ -20,7 +20,7 @@ class InBin {
  public:
   // The plan's elements in bin, their values written, the pads that exist now
   // linked; later pads as they come.
-  static std::variant<std::unique_ptr<InBin>, BuildError> build(
+  static std::variant<std::unique_ptr<InBin>, BuildError> Build(
       _GstBin* bin, const model::Plan& plan, LogFn log);
   InBin(const InBin&) = delete;
   InBin& operator=(const InBin&) = delete;

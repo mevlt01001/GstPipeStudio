@@ -45,13 +45,13 @@ extern const char* const kInstallTools;
 // Blocks until it is built, failed or stopped. line hears each line as it
 // comes; stop is asked all the while, and true ends the build with everything
 // it started. Both may be empty.
-BuildResult build(const CMakeBuild& what,
+BuildResult Build(const CMakeBuild& what,
                   const std::function<void(const std::string&)>& line,
                   const std::function<bool()>& stop);
 std::vector<Diagnostic> DiagnosticsOf(const std::string& output);
 // The last lines of the output, after a newline, when the build failed and no
 // diagnostic is an error: what CMake or the linker said. Otherwise "".
-std::string unexplained(const BuildResult& result);
+std::string Unexplained(const BuildResult& result);
 
 }  // namespace gps::os
 

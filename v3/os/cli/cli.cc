@@ -38,7 +38,7 @@ JsonOut::JsonOut() {
   dup2(2, 1);
 }
 
-void JsonOut::line(const std::string& json) {
+void JsonOut::Line(const std::string& json) {
   const std::string text = json + "\n";
   for (size_t done = 0; done < text.size();) {
     const ssize_t n = write(saved_, text.data() + done, text.size() - done);

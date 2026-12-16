@@ -91,28 +91,28 @@ struct Spec {
 // Reads and checks a definition; the string says why it is none.
 std::variant<Spec, std::string> SpecOf(const std::string& text);
 std::variant<Spec, std::string> SpecOf(const json::Value& object);
-void write(json::Writer& out,
+void Write(json::Writer& out,
            const Spec& spec);  // the members of plugin.json, inside an object
                                // the caller opened
 
-std::optional<std::string> problem(
+std::optional<std::string> Problem(
     const Spec& spec);  // the first rule it breaks
 std::optional<std::string> IdProblem(const std::string& id);
 
 // An option's name in plugin.json, in the order of its enumeration; gps_elem's
 // enumerators have the same names.
 template <class E>
-const std::vector<std::string>& names();
+const std::vector<std::string>& Names();
 template <class E>
 const std::string& NameOf(E option) {
-  return names<E>()[static_cast<size_t>(option)];
+  return Names<E>()[static_cast<size_t>(option)];
 }
 
 // What a definition means.
-Archetype resolved(const Spec& spec);  // Auto decided by the ports
-bool has(const Spec& spec, Direction direction);
+Archetype Resolved(const Spec& spec);  // Auto decided by the ports
+bool Has(const Spec& spec, Direction direction);
 std::string CapsText(const Port& port);
-std::string category(
+std::string Category(
     const Spec& spec);  // its klass, or Source, Sink or Filter by its ports
 
 // A property's default as a value of its type; nullopt when the text is none.

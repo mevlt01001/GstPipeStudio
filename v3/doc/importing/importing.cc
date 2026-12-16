@@ -63,12 +63,12 @@ model::Graph GraphOf(const Imported& imported) {
   header.next = folded.next;
   graph.SetHeader(header);
   for (const Plan::Element& e : folded.plan.elements) {
-    graph.add(model::Graph::Element{e.name, e.factory, "", e.props,
+    graph.Add(model::Graph::Element{e.name, e.factory, "", e.props,
                                     e.request_src,
                                     folded.request_sink[e.name]});
   }
   for (const Plan::Link& l : folded.plan.links) {
-    graph.add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
+    graph.Add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
   }
   return graph;
 }

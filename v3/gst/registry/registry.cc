@@ -17,7 +17,7 @@
 namespace gps::gst {
 namespace {
 
-std::string text(const char* t) { return t ? t : ""; }
+std::string Text(const char* t) { return t ? t : ""; }
 
 // GObject's, GstObject's and GstPad's own properties (name, parent, direction,
 // ...) are not the plan's business.
@@ -32,7 +32,7 @@ std::vector<model::PropertyInfo> ClassProperties(GObjectClass* klass) {
   GParamSpec** specs = g_object_class_list_properties(klass, &n);
   std::vector<model::PropertyInfo> out;
   for (guint i = 0; i < n; ++i) {
-    if (!OwnedByBase(specs[i])) out.push_back(describe(specs[i]));
+    if (!OwnedByBase(specs[i])) out.push_back(Describe(specs[i]));
   }
   g_free(specs);
   std::sort(out.begin(), out.end(),
@@ -44,11 +44,11 @@ model::FactoryEntry EntryOf(GstElementFactory* factory) {
   model::FactoryEntry e;
   GstPluginFeature* feature = GST_PLUGIN_FEATURE(factory);
   e.factory = gst_plugin_feature_get_name(feature);
-  e.plugin = text(gst_plugin_feature_get_plugin_name(feature));
+  e.plugin = Text(gst_plugin_feature_get_plugin_name(feature));
   e.rank = static_cast<int>(gst_plugin_feature_get_rank(feature));
-  e.klass = text(
+  e.klass = Text(
       gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_KLASS));
-  e.long_name = text(
+  e.long_name = Text(
       gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_LONGNAME));
   bool has_sink = false, has_src = false;
   for (const GList* t = gst_element_factory_get_static_pad_templates(factory);
@@ -70,7 +70,7 @@ model::FactoryEntry EntryOf(GstElementFactory* factory) {
   }
   e.is_source = !has_sink;  // the role, decided here only
   e.is_sink = has_sink && !has_src;
-  e.nvidia = nvidia::badge(e.plugin, e.factory);
+  e.nvidia = nvidia::Badge(e.plugin, e.factory);
   return e;
 }
 
@@ -86,8 +86,8 @@ model::PadTemplateInfo TemplateOf(const GstStaticPadTemplate* stat,
       tmpl ? gst_pad_template_get_caps(tmpl)
            : gst_static_caps_get(
                  &const_cast<GstStaticPadTemplate*>(stat)->static_caps);
-  t.caps = take(gst_caps_to_string(caps));
-  t.structures = structures(caps);
+  t.caps = Take(gst_caps_to_string(caps));
+  t.structures = Structures(caps);
   gst_caps_unref(caps);
   if (tmpl) {
     GType pad_type = G_TYPE_NONE;
@@ -103,7 +103,7 @@ model::PadTemplateInfo TemplateOf(const GstStaticPadTemplate* stat,
 
 }  // namespace
 
-std::vector<model::FactoryEntry> factories() {
+std::vector<model::FactoryEntry> Factories() {
   std::vector<model::FactoryEntry> out;
   GList* all = gst_registry_get_feature_list(gst_registry_get(),
                                              GST_TYPE_ELEMENT_FACTORY);
@@ -116,7 +116,7 @@ std::vector<model::FactoryEntry> factories() {
   return out;
 }
 
-std::variant<model::FactoryInfo, std::string> factory(const std::string& name) {
+std::variant<model::FactoryInfo, std::string> Factory(const std::string& name) {
   GstElementFactory* found = gst_element_factory_find(name.c_str());
   if (!found) {
     return "element '" + name +
@@ -132,10 +132,10 @@ std::variant<model::FactoryInfo, std::string> factory(const std::string& name) {
   gpointer klass = g_type_class_ref(gst_element_factory_get_element_type(f));
   model::FactoryInfo info;
   info.entry = EntryOf(f);
-  info.description = text(
+  info.description = Text(
       gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_DESCRIPTION));
   info.author =
-      text(gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_AUTHOR));
+      Text(gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_AUTHOR));
   for (const GList* t = gst_element_factory_get_static_pad_templates(f); t;
        t = t->next) {
     info.pad_templates.push_back(
@@ -148,7 +148,7 @@ std::variant<model::FactoryInfo, std::string> factory(const std::string& name) {
   return info;
 }
 
-std::variant<std::vector<std::string>, std::string> compatible(
+std::variant<std::vector<std::string>, std::string> Compatible(
     const std::string& caps_text) {
   GstCaps* caps = nullptr;
   if (!caps_text.empty()) {
@@ -214,9 +214,9 @@ std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
   return out;
 }
 
-void refresh() { gst_update_registry(); }
+void Refresh() { gst_update_registry(); }
 
-model::VersionInfo version() {
+model::VersionInfo Version() {
   guint major, minor, micro, nano;
   gst_version(&major, &minor, &micro, &nano);
   model::VersionInfo v;
@@ -224,7 +224,7 @@ model::VersionInfo version() {
                      std::to_string(micro),
                  static_cast<int>(major), static_cast<int>(minor),
                  static_cast<int>(micro)};
-  const auto all = factories();
+  const auto all = Factories();
   for (const auto& e : all) v.nvidia.elements += e.nvidia ? 1 : 0;
   v.nvidia.present = v.nvidia.elements > 0;
   GList* plugins = gst_registry_get_plugin_list(gst_registry_get());

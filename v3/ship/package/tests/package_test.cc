@@ -32,11 +32,11 @@ using gps::ship::GuideText;
 using gps::ship::Manifest;
 using gps::ship::Order;
 using gps::ship::Outcome;
-using gps::ship::package;
+using gps::ship::Package;
 using gps::ship::Param;
 using gps::ship::Places;
 using gps::ship::Port;
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
@@ -46,25 +46,25 @@ struct FakeCatalog : engine::Catalog {
   std::function<void(const std::string&)> while_loading;
   std::map<std::string, int> asked;
 
-  model::FactoryInfo& add(const std::string& name) {
+  model::FactoryInfo& Add(const std::string& name) {
     model::FactoryInfo& info = known[name];
     info.entry.factory = name;
     info.entry.plugin = name + "plugin";
     return info;
   }
-  model::VersionInfo version() override { return {}; }
-  std::vector<model::FactoryEntry> factories() override { return {}; }
-  std::variant<model::FactoryInfo, std::string> factory(
+  model::VersionInfo Version() override { return {}; }
+  std::vector<model::FactoryEntry> Factories() override { return {}; }
+  std::variant<model::FactoryInfo, std::string> Factory(
       const std::string& name) override {
     ++asked[name];
     if (known.count(name)) return known.at(name);
     return "no " + name;
   }
-  std::variant<std::vector<std::string>, std::string> compatible(
+  std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string&) override {
     return std::string();
   }
-  std::variant<model::ParsedCaps, std::string> caps(
+  std::variant<model::ParsedCaps, std::string> Caps(
       const std::string&) override {
     return std::string();
   }
@@ -76,10 +76,10 @@ struct FakeCatalog : engine::Catalog {
     e.factory = plugin;
     return std::vector<model::FactoryEntry>{e};
   }
-  void refresh() override {}
+  void Refresh() override {}
 };
 
-model::PadTemplateInfo pad(
+model::PadTemplateInfo Pad(
     const std::string& name, bool is_src,
     model::PadPresence presence = model::PadPresence::kAlways) {
   model::PadTemplateInfo p;
@@ -102,7 +102,7 @@ model::PropertyInfo property(const std::string& name, const std::string& kind,
   return p;
 }
 
-void script(const std::string& path, const std::string& body) {
+void Script(const std::string& path, const std::string& body) {
   std::ofstream(path) << "#!/bin/sh\n" << body;
   chmod(path.c_str(), 0755);
 }
@@ -115,12 +115,12 @@ int main() {
                     out = tmp.path() + "/out", seen = tmp.path() + "/seen";
   for (const char* tool : {"pkg-config", "c++"}) {
     GPS_CHECK(!os::WriteFileAtomic(tools + "/" + tool, ""));
-    script(tools + "/" + tool, "");
+    Script(tools + "/" + tool, "");
   }
   // cmake -S <source> -B <build> ...: keeps the source for this test; cmake
   // --build <build>: makes the library
   auto compiler = [&](const std::string& body) {
-    script(tools + "/cmake", "[ \"$1\" = --build ] || { /bin/rm -rf " + seen +
+    Script(tools + "/cmake", "[ \"$1\" = --build ] || { /bin/rm -rf " + seen +
                                  "; /bin/cp -r $2 " + seen +
                                  "; echo \"$@\" > " + seen +
                                  "/args; exit 0; }\n" + body);
@@ -132,7 +132,7 @@ int main() {
   setenv("PATH", tools.c_str(), 1);
 
   FakeCatalog catalog;
-  catalog.add("src").pad_templates = {pad("src", true)};
+  catalog.Add("src").pad_templates = {Pad("src", true)};
   catalog.known["src"].properties = {property("flag", "boolean"),
                                      property("i", "int"),
                                      property("u", "uint"),
@@ -143,11 +143,11 @@ int main() {
                                      property("e", "enum"),
                                      property("made", "int", true, true),
                                      property("shown", "int", false)};
-  catalog.add("filter").pad_templates = {pad("sink", false), pad("src", true)};
-  catalog.add("sink").pad_templates = {pad("sink", false)};
-  catalog.add("mux").pad_templates = {
-      pad("sink_%u", false, model::PadPresence::kRequest), pad("src", true),
-      pad("extra", true, model::PadPresence::kSometimes)};
+  catalog.Add("filter").pad_templates = {Pad("sink", false), Pad("src", true)};
+  catalog.Add("sink").pad_templates = {Pad("sink", false)};
+  catalog.Add("mux").pad_templates = {
+      Pad("sink_%u", false, model::PadPresence::kRequest), Pad("src", true),
+      Pad("extra", true, model::PadPresence::kSometimes)};
 
   Order order;
   order.name = "demo";
@@ -157,7 +157,7 @@ int main() {
   auto pack = [&] { return package(catalog, order, places, {}, {}); };
   auto why_not = [&] {
     const Outcome o = pack();
-    GPS_CHECK(o.package ? o.message.empty() : !os::exists(out));
+    GPS_CHECK(o.package ? o.message.empty() : !os::Exists(out));
     return o.message;
   };
   auto named = [&](const std::string& name) {
@@ -169,10 +169,10 @@ int main() {
   // before any program is started
   GPS_CHECK_EQ(named(""), std::string("Module name cannot be empty."));
   for (const char* bad : {"123bad", "BadUpper", "a-b", "_a", "é", "a b"}) {
-    GPS_CHECK(contains(named(bad), "must start with a lowercase letter"));
+    GPS_CHECK(Contains(named(bad), "must start with a lowercase letter"));
   }
   for (const char* good : {"a", "a_1", "cam2_gst"}) {
-    GPS_CHECK(contains(named(good), "kit was not found"));  // the next question
+    GPS_CHECK(Contains(named(good), "kit was not found"));  // the next question
   }
   GPS_CHECK_EQ(named("gstdemo"),
                std::string("Module name must not start with \"gst\"."));
@@ -185,13 +185,13 @@ int main() {
                  std::string("Cannot export an empty pipeline."));
     Order wrong = order;
     wrong.plan.links.push_back(wrong.plan.links[0]);
-    GPS_CHECK(contains(package(catalog, wrong, places, {}, {}).message,
+    GPS_CHECK(Contains(package(catalog, wrong, places, {}, {}).message,
                        "has two links"));
   }
   for (const char* file : {"runtime/include/gps_runtime/abi.h",
                            "runtime/include/gps_runtime/pipeline.hpp",
                            "runtime/src/pipeline.cpp", "package.cmake"}) {
-    GPS_CHECK(contains(why_not(), "The package kit was not found."));
+    GPS_CHECK(Contains(why_not(), "The package kit was not found."));
     GPS_CHECK(!os::WriteFileAtomic(kit + "/" + file, file));
   }
   GPS_CHECK(catalog.asked.empty());
@@ -199,7 +199,7 @@ int main() {
   // the name
   GPS_CHECK_EQ(named("mux"),
                std::string("The name mux is already a GStreamer element."));
-  model::FactoryInfo& old = catalog.add("demo");  // a package made before
+  model::FactoryInfo& old = catalog.Add("demo");  // a package made before
   old.entry.plugin = "demo", old.entry.klass = "Generic/Bin",
   old.author = "GstPipeStudio";
   const std::string taken = "The name demo is already a GStreamer element.";
@@ -216,7 +216,7 @@ int main() {
   // the elements
   order.plan.elements.push_back({"n", "none", {}, {}});
   GPS_CHECK_EQ(why_not(), std::string("n: no none"));
-  catalog.add("none").entry.plugin = "gpsconf";
+  catalog.Add("none").entry.plugin = "gpsconf";
   GPS_CHECK_EQ(why_not(),
                std::string("n is another pipeline file used as an "
                            "element; use it as a template instead."));
@@ -234,26 +234,26 @@ int main() {
   compiler("echo 'demo.cpp:3:1: error: no'; exit 1\n");
   Outcome o = pack();
   GPS_CHECK(!o.package && o.message == "Module compilation failed." &&
-            o.diagnostics.size() == 1 && !os::exists(out));
-  script(tools + "/cmake", "exit 1\n");
-  GPS_CHECK(contains(why_not(), "CMake configuration failed.\n$ "));
-  script(tools + "/pkg-config", "exit 1\n");
-  GPS_CHECK(contains(
+            o.diagnostics.size() == 1 && !os::Exists(out));
+  Script(tools + "/cmake", "exit 1\n");
+  GPS_CHECK(Contains(why_not(), "CMake configuration failed.\n$ "));
+  Script(tools + "/pkg-config", "exit 1\n");
+  GPS_CHECK(Contains(
       why_not(),
       "The GStreamer development packages are missing.\nsudo apt install "));
-  os::remove(tools + "/pkg-config");
+  os::Remove(tools + "/pkg-config");
   GPS_CHECK(
-      contains(why_not(),
+      Contains(why_not(),
                "Packaging needs CMake, a C++ compiler and pkg-config.\nsudo "
                "apt install "));
-  script(tools + "/pkg-config", "");
+  Script(tools + "/pkg-config", "");
   compiler(make);
   GPS_CHECK_EQ(package(catalog, order, places, {}, [] { return true; }).message,
                std::string("The packaging was stopped."));
 
   // the library
   catalog.plugin = "";
-  GPS_CHECK(contains(why_not(), "cannot load "));
+  GPS_CHECK(Contains(why_not(), "cannot load "));
   catalog.plugin = "other";
   GPS_CHECK_EQ(why_not(),
                std::string("The module did not register the element demo."));
@@ -264,7 +264,7 @@ int main() {
   GPS_CHECK_EQ(
       package(catalog, order, places, {}, [&] { return asked; }).message,
       std::string("The packaging was stopped."));
-  GPS_CHECK(!os::exists(out));
+  GPS_CHECK(!os::Exists(out));
 
   // a package: what is in it, what it says, what was compiled
   const std::string mine = tmp.path() + "/libgstmine.so",
@@ -295,7 +295,7 @@ int main() {
               [&](const std::string& l) { lines.push_back(l); }, {});
   GPS_CHECK_EQ(o.message, std::string());
   GPS_CHECK(o.package && !lines.empty());
-  if (!o.package) return testing::finish("package_test");
+  if (!o.package) return testing::Finish("package_test");
   GPS_CHECK_EQ(
       beside,
       std::string("mine"));  // the library was loaded as it lies in the package
@@ -346,14 +346,14 @@ int main() {
   const std::string source = os::ReadFile(seen + "/demo.cpp").value_or(""),
                     cmake = os::ReadFile(seen + "/CMakeLists.txt").value_or("");
   GPS_CHECK(
-      contains(source,
+      Contains(source,
                "#include \"module.h\"\n\nGPS_PACKAGED_PIPELINE(demo,\n    "
                "\"{\\\"name\\\":\\\"demo\\\""));
-  GPS_CHECK(contains(source, "\"{\\\"elements\\\":["));
-  GPS_CHECK(contains(cmake,
+  GPS_CHECK(Contains(source, "\"{\\\"elements\\\":["));
+  GPS_CHECK(Contains(cmake,
                      "include(${GPS_PACKAGE_KIT_DIR}/"
                      "package.cmake)\ngps_packaged_pipeline(demo demo.cpp)\n"));
-  GPS_CHECK(contains(os::ReadFile(seen + "/args").value_or(""),
+  GPS_CHECK(Contains(os::ReadFile(seen + "/args").value_or(""),
                      "-DGPS_PACKAGE_KIT_DIR=" + kit));
 
   // the guide
@@ -367,15 +367,15 @@ int main() {
         "-lpthread",
         "gst-launch-1.0 demo", "   - f_src (setFrameCallback): src caps",
         "   - f_sink (pushFrame): sink caps", "## Threads"}) {
-    GPS_CHECK(contains(guide, part));
+    GPS_CHECK(Contains(guide, part));
   }
   Manifest odd;
   odd.name = "odd";
   odd.params = {{"a", "e", "p", "x|y\nz", Param::Type::kString}};
-  GPS_CHECK(contains(GuideText(odd), "`x\\|y z` |\n") &&
-            contains(GuideText(odd), "_None (self-contained pipeline)_"));
-  GPS_CHECK(contains(GuideText(Manifest{}), "_None_\n") &&
-            !contains(GuideText(Manifest{}), "3. Wire"));
+  GPS_CHECK(Contains(GuideText(odd), "`x\\|y z` |\n") &&
+            Contains(GuideText(odd), "_None (self-contained pipeline)_"));
+  GPS_CHECK(Contains(GuideText(Manifest{}), "_None_\n") &&
+            !Contains(GuideText(Manifest{}), "3. Wire"));
 
   // again into the same folder: what is not the package's stays; the library
   // comes last
@@ -386,14 +386,14 @@ int main() {
   GPS_CHECK(o.package && o.package->manifest.version == "2" &&
             o.package->manifest.description ==
                 "Compiled GstPipeStudio pipeline: demo");
-  GPS_CHECK(os::exists(out + "/mine.txt") &&
-            os::exists(out + "/plugins/other.so"));
-  os::remove(out + "/src");
+  GPS_CHECK(os::Exists(out + "/mine.txt") &&
+            os::Exists(out + "/plugins/other.so"));
+  os::Remove(out + "/src");
   GPS_CHECK(
       !os::WriteFileAtomic(out + "/src", "a file where a folder must be") &&
       !os::WriteFileAtomic(out + "/libdemo.so", "the old one"));
   o = pack();
-  GPS_CHECK(!o.package && contains(o.message, "cannot copy "));
+  GPS_CHECK(!o.package && Contains(o.message, "cannot copy "));
   GPS_CHECK_EQ(os::ReadFile(out + "/libdemo.so").value_or(""),
                std::string("the old one"));
 
@@ -401,9 +401,9 @@ int main() {
   order.plan.elements = {{"a", "filter", {}, {}}, {"a_b", "odd", {}, {}}};
   order.plan.params.clear();
   order.plan.links.clear();
-  catalog.known["filter"].pad_templates = {pad("b_c", true)};
-  catalog.add("odd").pad_templates = {pad("c", true)};
+  catalog.known["filter"].pad_templates = {Pad("b_c", true)};
+  catalog.Add("odd").pad_templates = {Pad("c", true)};
   GPS_CHECK_EQ(pack().message,
                std::string("Two open pads would both be called a_b_c."));
-  return testing::finish("package_test");
+  return testing::Finish("package_test");
 }

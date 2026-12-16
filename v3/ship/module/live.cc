@@ -33,14 +33,14 @@ std::int64_t NowNs() {
 
 }  // namespace
 
-std::variant<std::shared_ptr<Live>, std::string> Live::make(const Self& self,
+std::variant<std::shared_ptr<Live>, std::string> Live::Make(const Self& self,
                                                             Log log) {
   gst::Options options;
   options.meter = true;
   for (const Port& p : self.manifest.ports) {
     options.host_ports.push_back({p.name, p.element, p.pad, p.is_src, p.caps});
   }
-  auto created = gst::LivePipeline::create(self.plan, options);
+  auto created = gst::LivePipeline::Create(self.plan, options);
   if (created.error) return created.error->message;
   if (auto problem = engine::ProblemOf(created.pipeline->snapshot(), false)) {
     return problem->message;
@@ -51,12 +51,12 @@ std::variant<std::shared_ptr<Live>, std::string> Live::make(const Self& self,
 
 Live::Live(std::unique_ptr<gst::LivePipeline> pipe, Log log)
     : pipe_(std::move(pipe)), log_(std::move(log)) {
-  listener_ = std::thread([this] { listen(); });
+  listener_ = std::thread([this] { Listen(); });
 }
 
-Live::~Live() { stop(); }
+Live::~Live() { Stop(); }
 
-std::optional<std::string> Live::change(bool (gst::LivePipeline::*to)(),
+std::optional<std::string> Live::Change(bool (gst::LivePipeline::*to)(),
                                         const char* failed) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -72,12 +72,12 @@ std::optional<std::string> Live::change(bool (gst::LivePipeline::*to)(),
   return end_ && !end_->message.empty() ? end_->message : failed;
 }
 
-std::optional<std::string> Live::play() {
-  return change(&gst::LivePipeline::play,
+std::optional<std::string> Live::Play() {
+  return Change(&gst::LivePipeline::Play,
                 "Failed to transition pipeline to PLAYING");
 }
-std::optional<std::string> Live::pause() {
-  return change(&gst::LivePipeline::pause,
+std::optional<std::string> Live::Pause() {
+  return Change(&gst::LivePipeline::Pause,
                 "Failed to transition pipeline to PAUSED");
 }
 
@@ -89,7 +89,7 @@ bool Live::SendEos() {
   return true;
 }
 
-std::optional<std::string> Live::wait(std::int64_t ms) {
+std::optional<std::string> Live::Wait(std::int64_t ms) {
   std::unique_lock<std::mutex> lock(mutex_);
   const auto over = [this] { return end_ || stopped_; };
   if (ms < 0) {
@@ -102,14 +102,14 @@ std::optional<std::string> Live::wait(std::int64_t ms) {
   return end_->message;
 }
 
-void Live::stop() {
+void Live::Stop() {
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (stopped_) return;
     stopped_ = true;
   }
   changed_.notify_all();
-  pipe_->stop();
+  pipe_->Stop();
   quit_ = true;
   listener_.join();
 }
@@ -120,11 +120,11 @@ double Live::ElapsedMs() const {
 }
 
 // The same verdicts a run gets from engine.local.
-void Live::listen() {
+void Live::Listen() {
   while (!quit_) {
     if (eosAsked_ && pipe_->SendEos()) eosAsked_ = false;
     if (auto problem = engine::ProblemOf(pipe_->snapshot(), true)) {
-      end(*problem);
+      End(*problem);
     }
     const auto event = pipe_->PollBus(kPollMs);
     if (!event) continue;
@@ -136,12 +136,12 @@ void Live::listen() {
         result = problem;
       }
     }
-    if (result) end(*result);
+    if (result) End(*result);
   }
 }
 
 // On the listening thread only.
-void Live::end(const engine::RunResult& result) {
+void Live::End(const engine::RunResult& result) {
   if (end_) return;
   if (result.end != End::kEos) {
     log_(3, result.message);  // first: who waits finds it said

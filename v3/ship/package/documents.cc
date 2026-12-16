@@ -12,7 +12,7 @@ namespace gps::ship {
 namespace {
 
 // A text inside a Markdown table's cell, as code; "" stays empty.
-std::string code(const std::string& text) {
+std::string Code(const std::string& text) {
   if (text.empty()) return "";
   std::string out = "`";
   for (const char c : text) {
@@ -22,7 +22,7 @@ std::string code(const std::string& text) {
   return out + "`";
 }
 
-std::string row(const std::vector<std::string>& cells) {
+std::string Row(const std::vector<std::string>& cells) {
   std::string out = "|";
   for (const std::string& cell : cells) out += " " + cell + " |";
   return out + "\n";
@@ -74,24 +74,24 @@ std::string GuideText(const Manifest& m) {
   if (m.params.empty()) {
     doc += "_None_\n";
   } else {
-    doc += row({"Name", "Target Element", "Property", "Type", "Default"}) +
-           row({"---", "---", "---", "---", "---"});
+    doc += Row({"Name", "Target Element", "Property", "Type", "Default"}) +
+           Row({"---", "---", "---", "---", "---"});
   }
   for (const Param& p : m.params) {
-    doc += row({code(p.name), code(p.element), code(p.property), NameOf(p.type),
-                code(p.default_value)});
+    doc += Row({Code(p.name), Code(p.element), Code(p.property), NameOf(p.type),
+                Code(p.default_value)});
   }
 
   doc += "\n## Boundary Ports\n\n";
   if (m.ports.empty()) {
     doc += "_None (self-contained pipeline)_\n";
   } else {
-    doc += row({"Port Name", "Direction", "Element.Pad", "Caps"}) +
-           row({"---", "---", "---", "---"});
+    doc += Row({"Port Name", "Direction", "Element.Pad", "Caps"}) +
+           Row({"---", "---", "---", "---"});
   }
   for (const Port& p : m.ports) {
-    doc += row({code(p.name), p.is_src ? "`src (output)`" : "`sink (input)`",
-                code(p.element + "." + p.pad), code(p.caps)});
+    doc += Row({Code(p.name), p.is_src ? "`src (output)`" : "`sink (input)`",
+                Code(p.element + "." + p.pad), Code(p.caps)});
   }
 
   doc +=

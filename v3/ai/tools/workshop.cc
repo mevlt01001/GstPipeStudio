@@ -15,7 +15,7 @@
 namespace gps::ai {
 namespace {
 
-Answer said(const wire::ElementReply& reply) {
+Answer Said(const wire::ElementReply& reply) {
   const bool ok = reply.status == "ok";
   if (!ok && reply.id.empty()) {
     return {reply.message, false};  // nothing but why not
@@ -27,51 +27,51 @@ Answer said(const wire::ElementReply& reply) {
 
 Answer ListCustomPlugins(const Studio& studio, const json::Value&,
                          const Stop&) {
-  return {wire::ToJson(forge::ListOf(studio.workshop.list()))};
+  return {wire::ToJson(forge::ListOf(studio.workshop.List()))};
 }
 
 Answer ScaffoldCustomPlugin(const Studio& studio, const json::Value& arguments,
                             const Stop&) {
-  const json::Value& given = *arguments.find("spec");
+  const json::Value& given = *arguments.Find("spec");
   const auto read = given.type == json::Value::Type::kObject
                         ? forge::SpecOf(given)
                         : forge::SpecOf(given.text);
   if (auto* why = std::get_if<std::string>(&read)) return {*why, false};
   const auto& spec = std::get<forge::Spec>(read);
-  for (const forge::Entry& e : studio.workshop.list()) {
+  for (const forge::Entry& e : studio.workshop.List()) {
     if (e.spec.id == spec.id) {
-      return said(forge::ReplyTo(studio.workshop.update(spec.id, spec)));
+      return Said(forge::ReplyTo(studio.workshop.Update(spec.id, spec)));
     }
   }
-  return said(forge::ReplyTo(studio.workshop.create(spec)));
+  return Said(forge::ReplyTo(studio.workshop.Create(spec)));
 }
 
 Answer GetCustomPluginCode(const Studio& studio, const json::Value& arguments,
                            const Stop&) {
-  const std::string id = text(arguments, "id");
+  const std::string id = Text(arguments, "id");
   const auto source = studio.workshop.source(id);
   if (auto* why = std::get_if<std::string>(&source)) return {*why, false};
   json::Writer w;
-  w.BeginObject().key("id").string(id).key("path").string(
+  w.BeginObject().Key("id").String(id).Key("path").String(
       std::get<forge::Source>(source).path);
   return {
-      w.key("code").string(std::get<forge::Source>(source).text).end().str()};
+      w.Key("code").String(std::get<forge::Source>(source).text).End().str()};
 }
 
 Answer UpdateCustomPluginCode(const Studio& studio,
                               const json::Value& arguments, const Stop&) {
-  return said(forge::ReplyTo(studio.workshop.SetSource(
-      text(arguments, "id"), text(arguments, "source"))));
+  return Said(forge::ReplyTo(studio.workshop.SetSource(
+      Text(arguments, "id"), Text(arguments, "source"))));
 }
 
 Answer BuildCustomPlugin(const Studio& studio, const json::Value& arguments,
                          const Stop& stop) {
-  const std::string id = text(arguments, "id");
-  const auto built = forge::ReplyTo(studio.workshop.build(id, {}, stop), id);
-  if (built.status != "ok" || stop()) return said(built);
-  auto installed = forge::ReplyTo(studio.workshop.install(id), id);
+  const std::string id = Text(arguments, "id");
+  const auto built = forge::ReplyTo(studio.workshop.Build(id, {}, stop), id);
+  if (built.status != "ok" || stop()) return Said(built);
+  auto installed = forge::ReplyTo(studio.workshop.Install(id), id);
   installed.diagnostics = built.diagnostics;
-  return said(installed);
+  return Said(installed);
 }
 
 }  // namespace gps::ai

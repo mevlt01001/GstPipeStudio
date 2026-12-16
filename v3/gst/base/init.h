@@ -10,7 +10,7 @@ namespace gps::gst {
 
 // gst_init_check: reads and removes the --gst-* options of argv. False with the
 // reason when GStreamer cannot start.
-bool init(int* argc, char*** argv, std::string* error);
+bool Init(int* argc, char*** argv, std::string* error);
 
 // The plugins in folder and below can be used in this process from now on.
 void ScanPlugins(const std::string& folder);

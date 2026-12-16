@@ -54,7 +54,7 @@ std::map<std::string, std::string> ChangedProperties(GstPad* pad,
 
 // A property spec as plain values: kind, type name, range, default, enum and
 // flag values, flags.
-model::PropertyInfo describe(GParamSpec* spec);
+model::PropertyInfo Describe(GParamSpec* spec);
 
 // A new property spec named name with the target's type, range, default and
 // mutability (boolean, numbers, string, enum, flags); anything else, a missing
@@ -65,7 +65,7 @@ GParamSpec* CloneSpec(const std::string& name, const std::string& blurb,
 
 // Each structure of caps with its features and fields; empty for nullptr, ANY
 // and EMPTY caps.
-std::vector<model::CapsStructure> structures(const GstCaps* caps);
+std::vector<model::CapsStructure> Structures(const GstCaps* caps);
 
 }  // namespace gps::gst
 

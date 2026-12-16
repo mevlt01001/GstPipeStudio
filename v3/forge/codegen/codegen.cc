@@ -18,11 +18,11 @@ namespace gps::forge {
 namespace {
 
 using codegen::ArchetypeCode;
-using codegen::boolean;
-using codegen::quoted;
+using codegen::Boolean;
+using codegen::Quoted;
 
 const ArchetypeCode& CodeOf(const Spec& spec) {
-  switch (resolved(spec)) {
+  switch (Resolved(spec)) {
     case Archetype::kVideoFilter:
       return codegen::kVideoFilter;
     case Archetype::kAudioFilter:
@@ -40,7 +40,7 @@ const ArchetypeCode& CodeOf(const Spec& spec) {
   return codegen::kGeneral;
 }
 
-std::string joined(const std::vector<std::string>& parts, const char* between) {
+std::string Joined(const std::vector<std::string>& parts, const char* between) {
   std::string out;
   for (const std::string& part : parts) {
     out += (out.empty() ? "" : between) + part;
@@ -50,14 +50,14 @@ std::string joined(const std::vector<std::string>& parts, const char* between) {
 
 // ---- what the definition owns
 
-std::string member(const Property& p) {
+std::string Member(const Property& p) {
   std::string name = p.name;
   std::replace(name.begin(), name.end(), '-', '_');
   return "prop_" + name + "_";
 }
 
 std::string PortLine(const Port& p) {
-  const std::string same = quoted(p.name) + ", " + codegen::caps(p) +
+  const std::string same = Quoted(p.name) + ", " + codegen::Caps(p) +
                            ", Presence::" + NameOf(p.presence);
   if (p.direction == Direction::kSrc) {
     return "        b.addSrcPort(" + same + ");\n";
@@ -68,53 +68,53 @@ std::string PortLine(const Port& p) {
 }
 
 std::string PropertyLines(const Property& p) {
-  return "        b.properties.prop(" + quoted(p.name) +
-         ", &CustomElement::" + member(p) + ", " +
-         joined(codegen::ValuesOf(p), ", ") +
+  return "        b.properties.prop(" + Quoted(p.name) +
+         ", &CustomElement::" + Member(p) + ", " +
+         Joined(codegen::ValuesOf(p), ", ") +
          ")\n"
          "            .nick(" +
-         quoted(p.nick.empty() ? p.name : p.nick) + ").blurb(" +
-         quoted(p.blurb) +
+         Quoted(p.nick.empty() ? p.name : p.nick) + ").blurb(" +
+         Quoted(p.blurb) +
          ")\n"
          "            .mutability(Mutability::" +
-         NameOf(p.mutability) + ").controllable(" + boolean(p.controllable) +
+         NameOf(p.mutability) + ").controllable(" + Boolean(p.controllable) +
          ");\n";
 }
 
-std::string description(const Spec& spec) {
+std::string Description(const Spec& spec) {
   std::string text =
       "    static constexpr const char* pluginDescription = " +
-      quoted(spec.description.empty() ? spec.long_name : spec.description) +
+      Quoted(spec.description.empty() ? spec.long_name : spec.description) +
       ";\n"
       "    static constexpr const char* pluginVersion = " +
-      quoted(spec.version) +
+      Quoted(spec.version) +
       ";\n"
       "    static constexpr const char* pluginLicense = " +
-      quoted(spec.license) +
+      Quoted(spec.license) +
       ";\n\n"
       "    static void describe(ElementClassBuilder& b) {\n"
       "        b.setMetadata(" +
-      quoted(spec.long_name) + ", " + quoted(category(spec)) +
-      ", pluginDescription, " + quoted(spec.author) + ");\n";
+      Quoted(spec.long_name) + ", " + Quoted(Category(spec)) +
+      ", pluginDescription, " + Quoted(spec.author) + ");\n";
   for (const Port& p : spec.ports) text += PortLine(p);
   for (const Property& p : spec.properties) text += PropertyLines(p);
   if (!spec.uri_protocol.empty()) {
     text += "        b.enableUriHandler(GST_URI_SRC, {" +
-            quoted(spec.uri_protocol) + "});\n";
+            Quoted(spec.uri_protocol) + "});\n";
   }
   return text + "    }\n" + CodeOf(spec).options(spec);
 }
 
-std::string members(const Spec& spec) {
+std::string Members(const Spec& spec) {
   std::string text;
   for (const Property& p : spec.properties) {
-    text += std::string("    ") + codegen::TypeOf(p) + " " + member(p) + " = " +
+    text += std::string("    ") + codegen::TypeOf(p) + " " + Member(p) + " = " +
             codegen::ValuesOf(p).front() + ";\n";
   }
   return text;
 }
 
-std::string dependencies(const Spec& spec) {
+std::string Dependencies(const Spec& spec) {
   std::string out;
   for (const std::string& name : spec.extra_find_packages) {
     const std::string target = name + "::" + name;
@@ -127,7 +127,7 @@ std::string dependencies(const Spec& spec) {
   if (!spec.extra_pkg_config.empty()) {
     out +=
         "pkg_check_modules(PLUGIN_DEPS REQUIRED IMPORTED_TARGET " +
-        joined(spec.extra_pkg_config, " ") +
+        Joined(spec.extra_pkg_config, " ") +
         ")\n"
         "target_link_libraries(custom_plugin PRIVATE PkgConfig::PLUGIN_DEPS)\n";
   }
@@ -140,16 +140,16 @@ struct Region {
   std::string prefix, marker;  // the comment sign, the name
   std::string (*body)(const Spec&);
 
-  std::string line(const char* word) const {
+  std::string Line(const char* word) const {
     return prefix + " " + word + " " + marker;
   }
-  std::string whole(const Spec& spec) const {
-    return line("BEGIN") + "\n" + body(spec) + line("END") + "\n";
+  std::string Whole(const Spec& spec) const {
+    return Line("BEGIN") + "\n" + body(spec) + Line("END") + "\n";
   }
 };
-const Region kDescription{"//", "GPS_PLUGIN_SPEC", description};
-const Region kMembers{"//", "GPS_PLUGIN_PROPERTIES", members};
-const Region kDependencies{"#", "GPS_PLUGIN_DEPENDENCIES", dependencies};
+const Region kDescription{"//", "GPS_PLUGIN_SPEC", Description};
+const Region kMembers{"//", "GPS_PLUGIN_PROPERTIES", Members};
+const Region kDependencies{"#", "GPS_PLUGIN_DEPENDENCIES", Dependencies};
 
 struct Line {
   size_t begin, end;  // end: its newline, or the end of the text
@@ -170,10 +170,10 @@ std::vector<Line> LinesSaying(const std::string& said,
 }
 
 // Puts the region's new body into text; the answer says why it could not.
-std::optional<std::string> renew(const Region& region, const Spec& spec,
+std::optional<std::string> Renew(const Region& region, const Spec& spec,
                                  std::string& text) {
-  const auto begins = LinesSaying(region.line("BEGIN"), text),
-             ends = LinesSaying(region.line("END"), text);
+  const auto begins = LinesSaying(region.Line("BEGIN"), text),
+             ends = LinesSaying(region.Line("END"), text);
   if (begins.empty() || ends.empty()) {
     return "Restore the " + region.marker +
            " markers before editing the specification.";
@@ -230,15 +230,15 @@ std::string SourceOf(const Spec& spec) {
           " {\npublic:\n"
           "    explicit CustomElement(GstElement* raw) : " +
           base + "(raw) { configure(); }\n\n") +
-         kDescription.whole(spec) + "\nprivate:\n" + code.starter + "\n" +
-         kMembers.whole(spec) +
+         kDescription.Whole(spec) + "\nprivate:\n" + code.starter + "\n" +
+         kMembers.Whole(spec) +
          "};\n}  // namespace\n\nGPS_ELEM_DEFINE_PLUGIN(" + spec.id +
          ", CustomElement::pluginDescription, CustomElement::pluginVersion, "
          "CustomElement::pluginLicense,\n"
          "    \"GstPipeStudio\", "
          "\"https://github.com/mevlt01001/GstPipeStudio\", {\n"
          "    return registerElement<CustomElement>(plugin, " +
-         quoted(spec.id) + ");\n})\n";
+         Quoted(spec.id) + ");\n})\n";
 }
 
 std::string CmakeOf(const Spec& spec) {
@@ -259,12 +259,12 @@ std::string CmakeOf(const Spec& spec) {
          "target_compile_options(custom_plugin PRIVATE -Wall -Wextra)\n"
          "target_link_options(custom_plugin PRIVATE -Wl,--no-undefined)\n"
          "target_link_libraries(custom_plugin PRIVATE " +
-         kSdkPackage + "::Plugin)\n\n" + kDependencies.whole(spec);
+         kSdkPackage + "::Plugin)\n\n" + kDependencies.Whole(spec);
 }
 
 }  // namespace
 
-Files generate(const Spec& spec) { return {SourceOf(spec), CmakeOf(spec)}; }
+Files Generate(const Spec& spec) { return {SourceOf(spec), CmakeOf(spec)}; }
 
 const std::vector<std::string>& PkgConfigPackages() {
   static const std::vector<std::string> kPackages{
@@ -273,12 +273,12 @@ const std::vector<std::string>& PkgConfigPackages() {
   return kPackages;
 }
 
-std::variant<Files, std::string> regenerate(const Spec& spec,
+std::variant<Files, std::string> Regenerate(const Spec& spec,
                                             const Files& now) {
   Files next = now;
-  if (auto why = renew(kDescription, spec, next.source)) return *why;
-  if (auto why = renew(kMembers, spec, next.source)) return *why;
-  if (auto why = renew(kDependencies, spec, next.cmake)) return *why;
+  if (auto why = Renew(kDescription, spec, next.source)) return *why;
+  if (auto why = Renew(kMembers, spec, next.source)) return *why;
+  if (auto why = Renew(kDependencies, spec, next.cmake)) return *why;
   return next;
 }
 

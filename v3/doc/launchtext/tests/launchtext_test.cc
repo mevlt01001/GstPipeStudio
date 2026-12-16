@@ -41,5 +41,5 @@ int main() {
   GPS_CHECK(!LooksLikeLaunch("what a day!"));
   GPS_CHECK(!LooksLikeLaunch("say 'a ! b'"));
   GPS_CHECK(!LooksLikeLaunch(""));
-  return gps::testing::finish("launchtext_test");
+  return gps::testing::Finish("launchtext_test");
 }

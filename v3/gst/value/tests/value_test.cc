@@ -12,11 +12,11 @@
 #include "gst/value/caps.h"
 #include "testing/check.h"
 
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
-std::optional<std::string> write(const char* factory,
+std::optional<std::string> Write(const char* factory,
                                  const std::string& property,
                                  const std::string& text) {
   GstElement* e = gst_element_factory_make(factory, "e");
@@ -25,21 +25,21 @@ std::optional<std::string> write(const char* factory,
   return r;
 }
 
-void refused(const char* factory, const std::string& property,
+void Refused(const char* factory, const std::string& property,
              const std::string& text, const std::string& part) {
-  const auto r = write(factory, property, text);
+  const auto r = Write(factory, property, text);
   const std::string prefix =
       "e." + property + ": '" + text + "' is not valid, ";
-  GPS_CHECK(r && r->rfind(prefix, 0) == 0 && contains(*r, part));
-  if (!r || !contains(*r, part)) {
+  GPS_CHECK(r && r->rfind(prefix, 0) == 0 && Contains(*r, part));
+  if (!r || !Contains(*r, part)) {
     std::printf("   %s.%s=%s -> %s\n", factory, property.c_str(), text.c_str(),
                 r ? r->c_str() : "(written)");
   }
 }
 
-void accepted(const char* factory, const std::string& property,
+void Accepted(const char* factory, const std::string& property,
               const std::string& text) {
-  const auto r = write(factory, property, text);
+  const auto r = Write(factory, property, text);
   GPS_CHECK(!r);
   if (r) std::printf("   %s\n", r->c_str());
 }
@@ -48,32 +48,32 @@ void accepted(const char* factory, const std::string& property,
 
 int main(int argc, char** argv) {
   gst_init(&argc, &argv);
-  refused("audiotestsrc", "volume", "5", "allowed range is 0 to 1");
-  refused("audiotestsrc", "volume", "-1", "0 to 1");
-  refused("queue", "max-size-buffers", "-5", "negative number");
-  refused("queue", "max-size-time", "-1", "negative number");
-  refused("videotestsrc", "num-buffers", "", "empty text");
-  refused("videotestsrc", "num-buffers", "   ", "empty text");
-  refused("audiotestsrc", "volume", "", "empty text");
-  refused("videotestsrc", "is-live", "", "empty text");
-  refused("videotestsrc", "pattern", "", "empty text");
-  refused("videotestsrc", "pattern", "nonsense", "cannot be read as");
-  refused("videotestsrc", "num-buffers", "abc", "cannot be read as");
-  refused("videotestsrc", "num-buffers", "99999999999", "");
-  refused("videotestsrc", "is-live", "maybe", "cannot be read as");
-  refused("videotestsrc", "no-such-property", "1", "no such property");
-  refused("videotestsrc", "name", "other", "GstObject");
-  refused("queue", "current-level-buffers", "3", "read-only");
+  Refused("audiotestsrc", "volume", "5", "allowed range is 0 to 1");
+  Refused("audiotestsrc", "volume", "-1", "0 to 1");
+  Refused("queue", "max-size-buffers", "-5", "negative number");
+  Refused("queue", "max-size-time", "-1", "negative number");
+  Refused("videotestsrc", "num-buffers", "", "empty text");
+  Refused("videotestsrc", "num-buffers", "   ", "empty text");
+  Refused("audiotestsrc", "volume", "", "empty text");
+  Refused("videotestsrc", "is-live", "", "empty text");
+  Refused("videotestsrc", "pattern", "", "empty text");
+  Refused("videotestsrc", "pattern", "nonsense", "cannot be read as");
+  Refused("videotestsrc", "num-buffers", "abc", "cannot be read as");
+  Refused("videotestsrc", "num-buffers", "99999999999", "");
+  Refused("videotestsrc", "is-live", "maybe", "cannot be read as");
+  Refused("videotestsrc", "no-such-property", "1", "no such property");
+  Refused("videotestsrc", "name", "other", "GstObject");
+  Refused("queue", "current-level-buffers", "3", "read-only");
 
-  accepted("audiotestsrc", "volume", "0.5");
-  accepted("audiotestsrc", "volume", "1");
-  accepted("queue", "max-size-buffers", "0");
-  accepted("videotestsrc", "pattern", "ball");
-  accepted("videotestsrc", "pattern", "18");
-  accepted("videotestsrc", "pattern", "Moving ball");
-  accepted("videotestsrc", "is-live", "false");
-  accepted("videotestsrc", "num-buffers", "-1");
-  accepted("filesrc", "location",
+  Accepted("audiotestsrc", "volume", "0.5");
+  Accepted("audiotestsrc", "volume", "1");
+  Accepted("queue", "max-size-buffers", "0");
+  Accepted("videotestsrc", "pattern", "ball");
+  Accepted("videotestsrc", "pattern", "18");
+  Accepted("videotestsrc", "pattern", "Moving ball");
+  Accepted("videotestsrc", "is-live", "false");
+  Accepted("videotestsrc", "num-buffers", "-1");
+  Accepted("filesrc", "location",
            "");  // a string may be empty; filesrc fails at run time, not here
 
   // A refused value leaves the object as it was.
@@ -93,7 +93,7 @@ int main(int argc, char** argv) {
   GstCaps* caps = gst_caps_from_string(
       "video/x-raw(memory:NVMM), format=(string){ NV12, RGBA }, width=(int)[ "
       "1, 4096 ], framerate=(fraction)30/1; audio/x-raw");
-  const auto s = gps::gst::structures(caps);
+  const auto s = gps::gst::Structures(caps);
   gst_caps_unref(caps);
   GPS_CHECK_EQ(s.size(), size_t(2));
   if (s.size() == 2) {
@@ -111,9 +111,9 @@ int main(int argc, char** argv) {
     GPS_CHECK(s[1].features.empty() && s[1].fields.empty());
   }
   GstCaps* any = gst_caps_new_any();
-  GPS_CHECK(gps::gst::structures(any).empty());
+  GPS_CHECK(gps::gst::Structures(any).empty());
   gst_caps_unref(any);
-  GPS_CHECK(gps::gst::structures(nullptr).empty());
+  GPS_CHECK(gps::gst::Structures(nullptr).empty());
   // SetCapsField: a template's caps-field parameter (v2 templates.cpp setParam)
   std::string c = "video/x-raw, width=(int)320, format=(string)I420";
   GPS_CHECK(!gps::gst::SetCapsField(c, "width", "640"));
@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(!gps::gst::SetCapsField(c, "format", ""));
   GPS_CHECK_EQ(c, std::string("video/x-raw, width=(int)640"));
   GPS_CHECK(!gps::gst::SetCapsField(c, "note", "a b"));
-  GPS_CHECK(contains(c, "note=(string)\"a\\ b\""));
+  GPS_CHECK(Contains(c, "note=(string)\"a\\ b\""));
   std::string empty;
   GPS_CHECK(gps::gst::SetCapsField(empty, "width", "1").has_value());
   // CloneSpec: a .conf parameter as a property of its own, typed like its
@@ -138,7 +138,7 @@ int main(int argc, char** argv) {
     GParamSpec* c = gps::gst::CloneSpec("frames", "src.num-buffers: ", n);
     GPS_CHECK(G_IS_PARAM_SPEC_INT(c) && G_PARAM_SPEC_INT(c)->minimum == -1 &&
               G_PARAM_SPEC_INT(c)->default_value == -1);
-    GPS_CHECK(contains(g_param_spec_get_blurb(c), "src.num-buffers: "));
+    GPS_CHECK(Contains(g_param_spec_get_blurb(c), "src.num-buffers: "));
     GParamSpec* e = gps::gst::CloneSpec(
         "pattern", "",
         g_object_class_find_property(G_OBJECT_GET_CLASS(v), "pattern"));
@@ -169,5 +169,5 @@ int main(int argc, char** argv) {
                  std::string("7"));
     gst_object_unref(k);
   }
-  return gps::testing::finish("value_test");
+  return gps::testing::Finish("value_test");
 }

@@ -54,5 +54,5 @@ int main() {
   }
   const auto bare = ManifestOf("{\"name\":\"x\"}");
   GPS_CHECK(bare && bare->params.empty() && bare->ports.empty());
-  return gps::testing::finish("manifest_test");
+  return gps::testing::Finish("manifest_test");
 }

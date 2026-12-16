@@ -43,7 +43,7 @@ std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text) {
   return ms;
 }
 
-std::optional<RunResult::End> verdict(bool pad_missing, bool pad_free) {
+std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free) {
   if (pad_missing) return RunResult::End::kError;
   if (pad_free) return RunResult::End::kRefused;
   return std::nullopt;
@@ -86,7 +86,7 @@ bool UnqueuedMultiSinkFanout(const model::Plan& plan) {
         const std::string current = todo.back();
         todo.pop_back();
         if (!seen.insert(current).second) continue;
-        const model::Plan::Element* node = plan.find(current);
+        const model::Plan::Element* node = plan.Find(current);
         if (!node || node->factory == "queue") continue;
         const auto next = links_from(current);
         reaches = next.empty();
@@ -99,7 +99,7 @@ bool UnqueuedMultiSinkFanout(const model::Plan& plan) {
   return false;
 }
 
-bool complete(const Report& r) {
+bool Complete(const Report& r) {
   if (r.status != Report::Status::kOk || r.pads.empty() || !r.missing.empty() ||
       !r.refused.empty()) {
     return false;

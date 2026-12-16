@@ -15,7 +15,7 @@ namespace gps::forge::codegen {
 namespace {
 
 // As printf's %.<digits>g, whatever the locale.
-std::string general(double value, int digits) {
+std::string General(double value, int digits) {
   char text[64];
   const auto end = std::to_chars(text, text + sizeof text, value,
                                  std::chars_format::general, digits)
@@ -31,7 +31,7 @@ struct Literal {
     const int digits = property.type == PropertyType::kFloat
                            ? std::numeric_limits<float>::max_digits10
                            : std::numeric_limits<double>::max_digits10;
-    return "static_cast<" + type + ">(" + general(value, digits) + ")";
+    return "static_cast<" + type + ">(" + General(value, digits) + ")";
   }
   std::string operator()(std::uint64_t value) const {
     return type + "{" + std::to_string(value) + "ULL}";
@@ -49,12 +49,12 @@ struct Literal {
 
 }  // namespace
 
-const char* boolean(bool value) { return value ? "true" : "false"; }
-std::string number(float value) {
-  return general(value, std::numeric_limits<float>::max_digits10);
+const char* Boolean(bool value) { return value ? "true" : "false"; }
+std::string Number(float value) {
+  return General(value, std::numeric_limits<float>::max_digits10);
 }
-std::string caps(const Port& port) {
-  return "readCaps(" + quoted(CapsText(port)) + ")";
+std::string Caps(const Port& port) {
+  return "readCaps(" + Quoted(CapsText(port)) + ")";
 }
 
 const char* TypeOf(const Property& property) {
@@ -81,10 +81,10 @@ const char* TypeOf(const Property& property) {
 
 std::vector<std::string> ValuesOf(const Property& property) {
   if (property.type == PropertyType::kString) {
-    return {"std::string(" + quoted(property.default_value) + ")"};
+    return {"std::string(" + Quoted(property.default_value) + ")"};
   }
   if (property.type == PropertyType::kBool) {
-    return {boolean(BoolOf(property.default_value).value_or(false))};
+    return {Boolean(BoolOf(property.default_value).value_or(false))};
   }
   const auto range = RangeOf(property);
   if (!range) return {"{}"};  // a definition that forge.spec refuses

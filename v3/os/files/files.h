@@ -29,7 +29,7 @@ std::string FolderOf(const std::string& path);
 // The path from the root, without ".", ".." and a slash at the end; nothing
 // needs to be there. "" stays "".
 std::string AbsolutePath(const std::string& path);
-bool exists(
+bool Exists(
     const std::string& path);  // anything at all, a broken symbolic link too
 bool IsFolder(const std::string& path);
 // The size of the file in bytes, or why it has none: "No such file or
@@ -43,7 +43,7 @@ std::optional<std::string> MakeFolder(const std::string& path);
 // "cannot copy <from>: <why>".
 std::optional<std::string> CopyFile(const std::string& from,
                                     const std::string& to);
-void remove(const std::string& path);  // a file, or a folder with everything in
+void Remove(const std::string& path);  // a file, or a folder with everything in
                                        // it; nothing when it is not there
 // When a file was last written, in whole seconds; 0 when there is none.
 std::int64_t WrittenAt(const std::string& path);

@@ -10,7 +10,7 @@
 
 namespace gps::nvidia {
 
-bool badge(const std::string& plugin, const std::string& factory);
+bool Badge(const std::string& plugin, const std::string& factory);
 
 }  // namespace gps::nvidia
 

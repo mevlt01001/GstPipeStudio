@@ -18,7 +18,7 @@
 
 namespace doc = gps::doc;
 namespace model = gps::model;
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
@@ -37,7 +37,7 @@ const char* const kText =
     "\n[template:t1]\ntemplate=Mixer\nrevision=3\nlocal.mix=mixer\nparam.alpha="
     "mix.background\n";
 
-model::Graph read(const std::string& text) {
+model::Graph Read(const std::string& text) {
   auto r = doc::ReadConf(text);
   if (auto* e = std::get_if<doc::ConfError>(&r)) {
     std::printf("unexpected error: %s\n", e->text().c_str());
@@ -63,61 +63,61 @@ std::string FileText(const std::string& path) {
 
 int main() {
   // The text v2 writes is a fixed point; every field survives.
-  const model::Graph g = read(kText);
+  const model::Graph g = Read(kText);
   GPS_CHECK_EQ(doc::WriteConf(g), std::string(kText));
   GPS_CHECK_EQ(g.header().name, std::string("demo robot"));
   GPS_CHECK(g.header().complete);
-  GPS_CHECK_EQ(g.find("src")->props.at("note"),
+  GPS_CHECK_EQ(g.Find("src")->props.at("note"),
                std::string("line1\nline2\\end"));
-  GPS_CHECK_EQ(g.find("src")->props.at("location"),
+  GPS_CHECK_EQ(g.Find("src")->props.at("location"),
                std::string("/data/my file=1.avi"));
-  GPS_CHECK_EQ(g.find("tee_1")->request_src.at("src_%u"), 2);
+  GPS_CHECK_EQ(g.Find("tee_1")->request_src.at("src_%u"), 2);
   GPS_CHECK(g.links()[1].src == (model::SrcPadKey{"tee_1", "src_%u", 1}));
   GPS_CHECK_EQ(g.links()[1].sink_pad_props.at("alpha"), std::string("0.5"));
   GPS_CHECK_EQ(g.exposed()[0].property, std::string("location"));
-  GPS_CHECK_EQ(*g.templates()[0].get("param.alpha"),
+  GPS_CHECK_EQ(*g.templates()[0].Get("param.alpha"),
                std::string("mix.background"));
 
   // CRLF, comments, unknown keys and sections (old positions included) are
   // read.
-  const model::Graph old = read(
+  const model::Graph old = Read(
       "# saved by "
       "v2\r\n[gstpipestudio]\r\nversion=1\r\n[element:a_7]\r\nfactory="
       "fakesink\r\nx=12\r\ny=3\r\n[future]\r\nk=v\r\n");
   GPS_CHECK_EQ(old.elements().size(), size_t(1));
   GPS_CHECK_EQ(old.header().next, 8);  // new names continue after a_7
-  GPS_CHECK(!contains(doc::WriteConf(old), "x="));
+  GPS_CHECK(!Contains(doc::WriteConf(old), "x="));
 
   // Errors name their line.
-  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=2\n"),
+  GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=2\n"),
                      "line 1: unsupported version"));
-  GPS_CHECK(contains(ErrorOf("[element:a]\nfactory=fakesink\n"),
+  GPS_CHECK(Contains(ErrorOf("[element:a]\nfactory=fakesink\n"),
                      "missing [gstpipestudio]"));
-  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a\n"),
+  GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a\n"),
                      "line 3: unclosed"));
-  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\njunk\n"),
+  GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=1\njunk\n"),
                      "line 3: expected key=value"));
-  GPS_CHECK(contains(ErrorOf("k=v\n[gstpipestudio]\nversion=1\n"),
+  GPS_CHECK(Contains(ErrorOf("k=v\n[gstpipestudio]\nversion=1\n"),
                      "line 1: key before"));
-  GPS_CHECK(contains(
+  GPS_CHECK(Contains(
       ErrorOf("[gstpipestudio]\nversion=1\n[element:a-b]\nfactory=x\n"),
       "line 3: bad element name"));
-  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a]\n"),
+  GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a]\n"),
                      "element without factory"));
   GPS_CHECK(
-      contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a]\nfactory=x\n["
+      Contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a]\nfactory=x\n["
                        "element:a]\nfactory=y\n"),
                "line 5: a second element"));
-  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[link:0]\nsrc=a\n"),
+  GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=1\n[link:0]\nsrc=a\n"),
                      "link needs"));
-  GPS_CHECK(contains(
+  GPS_CHECK(Contains(
       ErrorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=nodot\n"),
       "expose needs"));
   GPS_CHECK(
-      contains(ErrorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=a.b\n["
+      Contains(ErrorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=a.b\n["
                        "expose:p]\ntarget=a.c\n"),
                "line 5: a second parameter"));
-  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[template:t]\n"),
+  GPS_CHECK(Contains(ErrorOf("[gstpipestudio]\nversion=1\n[template:t]\n"),
                      "needs a name"));
 
   // Every example the user keeps reads, and its written form is a fixed point.
@@ -135,11 +135,11 @@ int main() {
         continue;
       }
       const std::string once = doc::WriteConf(std::get<model::Graph>(r));
-      GPS_CHECK_EQ(doc::WriteConf(read(once)), once);
+      GPS_CHECK_EQ(doc::WriteConf(Read(once)), once);
       ++examples;
     }
     closedir(dir);
   }
   GPS_CHECK(examples > 0);
-  return gps::testing::finish("conffile_test");
+  return gps::testing::Finish("conffile_test");
 }

@@ -16,15 +16,15 @@ constexpr Param::Type kTypes[] = {Param::Type::kString, Param::Type::kBool,
                                   Param::Type::kInt64, Param::Type::kDouble};
 
 // A text member of an object, "" when it has none.
-std::string text(const json::Value& object, const char* key) {
-  const json::Value* v = object.find(key);
+std::string Text(const json::Value& object, const char* key) {
+  const json::Value* v = object.Find(key);
   return v && v->type == json::Value::Type::kString ? v->text : "";
 }
 
-const std::vector<json::Value>& items(const json::Value& object,
+const std::vector<json::Value>& Items(const json::Value& object,
                                       const char* key) {
   static const std::vector<json::Value> kNone;
-  const json::Value* v = object.find(key);
+  const json::Value* v = object.Find(key);
   return v ? v->items : kNone;
 }
 
@@ -47,58 +47,58 @@ const char* NameOf(Param::Type type) {
 std::string ToJson(const Manifest& m) {
   json::Writer w;
   w.BeginObject()
-      .key("name")
-      .string(m.name)
-      .key("version")
-      .string(m.version)
-      .key("description")
-      .string(m.description);
-  w.key("params").BeginArray();
+      .Key("name")
+      .String(m.name)
+      .Key("version")
+      .String(m.version)
+      .Key("description")
+      .String(m.description);
+  w.Key("params").BeginArray();
   for (const Param& p : m.params) {
     w.BeginObject()
-        .key("name")
-        .string(p.name)
-        .key("element")
-        .string(p.element)
-        .key("property")
-        .string(p.property);
-    w.key("type")
-        .string(NameOf(p.type))
-        .key("default")
-        .string(p.default_value)
-        .end();
+        .Key("name")
+        .String(p.name)
+        .Key("element")
+        .String(p.element)
+        .Key("property")
+        .String(p.property);
+    w.Key("type")
+        .String(NameOf(p.type))
+        .Key("default")
+        .String(p.default_value)
+        .End();
   }
-  w.end().key("ports").BeginArray();
+  w.End().Key("ports").BeginArray();
   for (const Port& p : m.ports) {
     w.BeginObject()
-        .key("name")
-        .string(p.name)
-        .key("element")
-        .string(p.element)
-        .key("pad")
-        .string(p.pad);
-    w.key("isSrc").boolean(p.is_src).key("caps").string(p.caps).end();
+        .Key("name")
+        .String(p.name)
+        .Key("element")
+        .String(p.element)
+        .Key("pad")
+        .String(p.pad);
+    w.Key("isSrc").Boolean(p.is_src).Key("caps").String(p.caps).End();
   }
-  return w.end().end().str();
+  return w.End().End().str();
 }
 
 std::optional<Manifest> ManifestOf(const std::string& json) {
-  const auto v = json::parse(json);
-  if (!v || text(*v, "name").empty()) return std::nullopt;
+  const auto v = json::Parse(json);
+  if (!v || Text(*v, "name").empty()) return std::nullopt;
   Manifest m{
-      text(*v, "name"), text(*v, "version"), text(*v, "description"), {}, {}};
-  for (const json::Value& p : items(*v, "params")) {
-    Param param{text(p, "name"), text(p, "element"), text(p, "property"),
-                text(p, "default")};
+      Text(*v, "name"), Text(*v, "version"), Text(*v, "description"), {}, {}};
+  for (const json::Value& p : Items(*v, "params")) {
+    Param param{Text(p, "name"), Text(p, "element"), Text(p, "property"),
+                Text(p, "default")};
     for (Param::Type t : kTypes) {
-      if (text(p, "type") == NameOf(t)) param.type = t;
+      if (Text(p, "type") == NameOf(t)) param.type = t;
     }
     m.params.push_back(std::move(param));
   }
-  for (const json::Value& p : items(*v, "ports")) {
-    const json::Value* is_src = p.find("isSrc");
-    m.ports.push_back({text(p, "name"), text(p, "element"), text(p, "pad"),
-                       is_src && is_src->boolean, text(p, "caps")});
+  for (const json::Value& p : Items(*v, "ports")) {
+    const json::Value* is_src = p.Find("isSrc");
+    m.ports.push_back({Text(p, "name"), Text(p, "element"), Text(p, "pad"),
+                       is_src && is_src->boolean, Text(p, "caps")});
   }
   return m;
 }

@@ -50,7 +50,7 @@ struct Tool {
   bool changes;  // the document or files; playing a pipeline may (a filesink)
   Run* run;
 };
-const std::vector<Tool>& tools();
+const std::vector<Tool>& Tools();
 
 struct Editing;
 struct Operation {
@@ -59,22 +59,22 @@ struct Operation {
   std::function<std::optional<std::string>(Editing&, const json::Value&)>
       run;  // why not
 };
-const std::vector<Operation>& operations();
+const std::vector<Operation>& Operations();
 
 // ---- a call
 
 // Why it cannot be one, or nullopt: an argument nobody knows, a missing one, a
 // wrong type.
-std::optional<std::string> problem(const std::vector<Argument>& takes,
+std::optional<std::string> Problem(const std::vector<Argument>& takes,
                                    const json::Value& given);
 
-const json::Value* given(const json::Value& arguments,
+const json::Value* Given(const json::Value& arguments,
                          const char* name);  // nullptr: not there, or null
-std::string text(const json::Value& arguments,
+std::string Text(const json::Value& arguments,
                  const char* name);  // "" when it is not given
 std::string TextOf(const json::Value& value);
-double number(const json::Value& arguments, const char* name, double otherwise);
-bool flag(const json::Value& arguments, const char* name, bool otherwise);
+double Number(const json::Value& arguments, const char* name, double otherwise);
+bool Flag(const json::Value& arguments, const char* name, bool otherwise);
 
 // ---- what a client is told
 
@@ -101,7 +101,7 @@ std::string RuntimeGuide();
 std::vector<std::string> GuideTopics();  // what get_studio_manual takes
 
 std::string
-briefing();  // what a client needs from the start; the manual has the rest
+Briefing();  // what a client needs from the start; the manual has the rest
 std::string ResourceList();
 std::optional<std::string> resource(
     const Studio& studio, const std::string& uri,

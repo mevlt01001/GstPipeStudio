@@ -74,7 +74,7 @@ struct Frames::Port {
       frame.duration_ns = GST_BUFFER_DURATION(buffer);
     }
     if (GstCaps* caps = gst_pad_get_current_caps(pad)) {
-      frame.caps = take(gst_caps_to_string(caps));
+      frame.caps = Take(gst_caps_to_string(caps));
       gst_caps_unref(caps);
     }
     fn(frame);
@@ -102,14 +102,14 @@ Frames::Frames(const std::vector<HostPort>& ports, model::Plan& plan) {
 
 Frames::~Frames() = default;
 
-bool Frames::owns(const std::string& element) const {
+bool Frames::Owns(const std::string& element) const {
   for (const auto& [name, port] : ports_) {
     if (EndName(port->what) == element) return true;
   }
   return false;
 }
 
-void Frames::attach(
+void Frames::Attach(
     const std::function<GstElement*(const std::string&)>& by_name) {
   for (auto& [name, port] : ports_) {
     port->end = by_name(EndName(port->what));
@@ -123,7 +123,7 @@ void Frames::attach(
   }
 }
 
-std::optional<std::string> Frames::push(const std::string& name,
+std::optional<std::string> Frames::Push(const std::string& name,
                                         const Frame& frame) {
   const auto it = ports_.find(name);
   if (it == ports_.end() || it->second->what.is_src) {
@@ -158,7 +158,7 @@ void Frames::OnFrame(const std::string& name, FrameFn fn) {
   it->second->fn = std::move(fn);
 }
 
-void Frames::end() {
+void Frames::End() {
   for (auto& [name, port] : ports_) {
     if (port->what.is_src) continue;
     GstFlowReturn flow = GST_FLOW_OK;

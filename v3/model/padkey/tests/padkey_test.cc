@@ -77,5 +77,5 @@ int main() {
              std::make_pair(std::string("dec"), std::string("caps.width"))));
   GPS_CHECK(!gps::model::SplitMember("src") &&
             !gps::model::SplitMember(".src") && !gps::model::SplitMember("q."));
-  return gps::testing::finish("padkey_test");
+  return gps::testing::Finish("padkey_test");
 }

@@ -36,7 +36,7 @@ std::variant<T, std::string> AnswerOf(const Answer& a) {
   if (!a.frame) return a.failure;
   if (a.frame->kind() == wire::Frame::Kind::kError) return a.frame->text();
   T out;
-  a.frame->read(out);
+  a.frame->Read(out);
   return out;
 }
 
@@ -46,16 +46,16 @@ std::variant<T, std::string> AskFresh(const std::string& worker_path,
                                       const os::Env& env,
                                       const wire::Request& q,
                                       std::int64_t watchdog_ms) {
-  auto started = Worker::start(worker_path, env);
+  auto started = Worker::Start(worker_path, env);
   if (auto* why = std::get_if<std::string>(&started)) return *why;
   return AnswerOf<T>(
-      std::get<std::unique_ptr<Worker>>(started)->ask(q, {}, {}, watchdog_ms));
+      std::get<std::unique_ptr<Worker>>(started)->Ask(q, {}, {}, watchdog_ms));
 }
 
 // Every worker's environment but PluginFile's: these plugin folders before the
 // inherited ones. GStreamer does not look at GST_PLUGIN_PATH when
 // GST_PLUGIN_PATH_1_0 is set, even to nothing.
-os::Env searching(const std::vector<std::string>& plugin_dirs) {
+os::Env Searching(const std::vector<std::string>& plugin_dirs) {
   if (plugin_dirs.empty()) return {};
   const char* inherited = std::getenv("GST_PLUGIN_PATH_1_0");
   if (!inherited) inherited = std::getenv("GST_PLUGIN_PATH");
@@ -70,19 +70,19 @@ os::Env searching(const std::vector<std::string>& plugin_dirs) {
   return {{"GST_PLUGIN_PATH_1_0", path}};
 }
 
-wire::Request request(wire::Request::Op op, const std::string& text = "") {
+wire::Request Request(wire::Request::Op op, const std::string& text = "") {
   wire::Request q;
   q.op = op;
   q.text = text;
   return q;
 }
 
-Report failed(const std::string& why, os::Moment begin) {
+Report Failed(const std::string& why, os::Moment begin) {
   Report r;
   r.status = Report::Status::kError;
   r.message = why;
   r.ms = os::MsSince(begin);
-  r.complete = policy::complete(r);
+  r.complete = policy::Complete(r);
   return r;
 }
 
@@ -95,38 +95,38 @@ class SupervisedRun : public RunControl {
                 std::shared_ptr<RunObserver> observer)
       : ended_(std::async(std::launch::async, [this, worker_path, env, q,
                                                watchdog_ms, observer] {
-          RunResult result = play(worker_path, env, q, watchdog_ms, *observer);
-          observer->finished(result);
+          RunResult result = Play(worker_path, env, q, watchdog_ms, *observer);
+          observer->Finished(result);
           return result;
         })) {}
   SupervisedRun(const SupervisedRun&) = delete;
   SupervisedRun& operator=(const SupervisedRun&) = delete;
-  ~SupervisedRun() override { wait(); }
-  void stop() override { stop_ = true; }
+  ~SupervisedRun() override { Wait(); }
+  void Stop() override { stop_ = true; }
   bool WaitFor(std::int64_t ms) override {
     return ended_.wait_for(std::chrono::milliseconds(ms)) ==
            std::future_status::ready;
   }
-  RunResult wait() override { return ended_.get(); }
+  RunResult Wait() override { return ended_.get(); }
 
  private:
-  RunResult play(const std::string& worker_path, const os::Env& env,
+  RunResult Play(const std::string& worker_path, const os::Env& env,
                  const wire::Request& q, std::int64_t watchdog_ms,
                  RunObserver& observer) {
     const os::Moment begin = os::Now();
     RunResult r;
-    auto started = Worker::start(worker_path, env);
+    auto started = Worker::Start(worker_path, env);
     if (auto* why = std::get_if<std::string>(&started)) {
       r.message = *why;
       return r;
     }
     auto& worker = std::get<std::unique_ptr<Worker>>(started);
-    const Answer a = worker->ask(
-        q, [&](const std::string& l) { observer.log(l); },
+    const Answer a = worker->Ask(
+        q, [&](const std::string& l) { observer.Log(l); },
         [this] { return stop_.load(); }, watchdog_ms,
-        [&](const MetricsSample& s) { observer.sample(s); });
+        [&](const MetricsSample& s) { observer.Sample(s); });
     if (a.frame && a.frame->kind() == wire::Frame::Kind::kResult &&
-        a.frame->read(r)) {
+        a.frame->Read(r)) {
       return r;
     }
     r.end = a.stopped ? RunResult::End::kInterrupted : RunResult::End::kError;
@@ -155,15 +155,15 @@ struct SupervisorEngine::Impl {
       0;  // how many times: a validator from before the last one is not kept
 
   template <class T>
-  std::variant<T, std::string> query(const wire::Request& q) {
+  std::variant<T, std::string> Query(const wire::Request& q) {
     std::lock_guard<std::mutex> lock(registry_mutex);
-    if (!registry || !registry->alive()) {
+    if (!registry || !registry->Alive()) {
       registry.reset();
-      auto started = Worker::start(options.worker_path, env);
+      auto started = Worker::Start(options.worker_path, env);
       if (auto* why = std::get_if<std::string>(&started)) return *why;
       registry = std::move(std::get<std::unique_ptr<Worker>>(started));
     }
-    const Answer a = registry->ask(q, {}, {}, supervised::kQueryTimeoutMs);
+    const Answer a = registry->Ask(q, {}, {}, supervised::kQueryTimeoutMs);
     if (!a.frame || a.stopped) registry.reset();
     return AnswerOf<T>(a);
   }
@@ -172,44 +172,44 @@ struct SupervisorEngine::Impl {
 SupervisorEngine::SupervisorEngine(SupervisorOptions options)
     : impl_(std::make_unique<Impl>()) {
   impl_->options = std::move(options);
-  impl_->env = searching(impl_->options.plugin_dirs);
+  impl_->env = Searching(impl_->options.plugin_dirs);
 }
 SupervisorEngine::~SupervisorEngine() = default;
 
-model::VersionInfo SupervisorEngine::version() {
+model::VersionInfo SupervisorEngine::Version() {
   auto r =
-      impl_->query<model::VersionInfo>(request(wire::Request::Op::kVersion));
+      impl_->Query<model::VersionInfo>(Request(wire::Request::Op::kVersion));
   return std::holds_alternative<model::VersionInfo>(r)
              ? std::get<model::VersionInfo>(r)
              : model::VersionInfo{};
 }
 
-std::vector<model::FactoryEntry> SupervisorEngine::factories() {
+std::vector<model::FactoryEntry> SupervisorEngine::Factories() {
   auto r =
-      impl_->query<wire::FactoryList>(request(wire::Request::Op::kFactories));
+      impl_->Query<wire::FactoryList>(Request(wire::Request::Op::kFactories));
   return std::holds_alternative<wire::FactoryList>(r)
              ? std::get<wire::FactoryList>(r).elements
              : std::vector<model::FactoryEntry>{};
 }
 
-std::variant<model::FactoryInfo, std::string> SupervisorEngine::factory(
+std::variant<model::FactoryInfo, std::string> SupervisorEngine::Factory(
     const std::string& name) {
-  return impl_->query<model::FactoryInfo>(
-      request(wire::Request::Op::kFactory, name));
+  return impl_->Query<model::FactoryInfo>(
+      Request(wire::Request::Op::kFactory, name));
 }
 
 std::variant<std::vector<std::string>, std::string>
-SupervisorEngine::compatible(const std::string& caps) {
-  auto r = impl_->query<wire::CompatibleFactories>(
-      request(wire::Request::Op::kCompatible, caps));
+SupervisorEngine::Compatible(const std::string& caps) {
+  auto r = impl_->Query<wire::CompatibleFactories>(
+      Request(wire::Request::Op::kCompatible, caps));
   if (auto* why = std::get_if<std::string>(&r)) return *why;
   return std::get<wire::CompatibleFactories>(r).factories;
 }
 
-std::variant<model::ParsedCaps, std::string> SupervisorEngine::caps(
+std::variant<model::ParsedCaps, std::string> SupervisorEngine::Caps(
     const std::string& text) {
-  return impl_->query<model::ParsedCaps>(
-      request(wire::Request::Op::kCaps, text));
+  return impl_->Query<model::ParsedCaps>(
+      Request(wire::Request::Op::kCaps, text));
 }
 
 std::variant<std::vector<model::FactoryEntry>, std::string>
@@ -229,13 +229,13 @@ SupervisorEngine::PluginFile(const std::string& path) {
                     {"GST_PLUGIN_PATH", ""}};
   auto r =
       AskFresh<wire::FactoryList>(impl_->options.worker_path, env,
-                                  request(wire::Request::Op::kPluginFile, path),
+                                  Request(wire::Request::Op::kPluginFile, path),
                                   supervised::kQueryTimeoutMs);
   if (auto* why = std::get_if<std::string>(&r)) return *why;
   return std::get<wire::FactoryList>(r).elements;
 }
 
-void SupervisorEngine::refresh() {
+void SupervisorEngine::Refresh() {
   std::unique_ptr<Worker> registry,
       validator;  // they end after the locks: that may take a while
   {
@@ -247,7 +247,7 @@ void SupervisorEngine::refresh() {
   ++impl_->refreshed;
 }
 
-Report SupervisorEngine::validate(const model::Plan& plan,
+Report SupervisorEngine::Validate(const model::Plan& plan,
                                   const ValidateOptions& options,
                                   const CancelToken& cancel) {
   const os::Moment begin = os::Now();
@@ -264,25 +264,25 @@ Report SupervisorEngine::validate(const model::Plan& plan,
     worker = std::move(impl_->idle_validator);
     refreshed = impl_->refreshed;
   }
-  if (worker && !worker->alive()) worker.reset();
+  if (worker && !worker->Alive()) worker.reset();
   if (!worker) {
-    auto started = Worker::start(impl_->options.worker_path, impl_->env);
+    auto started = Worker::Start(impl_->options.worker_path, impl_->env);
     if (auto* why = std::get_if<std::string>(&started)) {
-      return failed(*why, begin);
+      return Failed(*why, begin);
     }
     worker = std::move(std::get<std::unique_ptr<Worker>>(started));
   }
-  wire::Request q = request(wire::Request::Op::kValidate);
+  wire::Request q = Request(wire::Request::Op::kValidate);
   q.plan = plan;
   q.timeout_ms = options.timeout_ms > 0 ? options.timeout_ms
                                         : policy::kDefaultValidateTimeoutMs;
-  const Answer a = worker->ask(
+  const Answer a = worker->Ask(
       q, options.log, [&] { return cancel.cancelled() || *superseded; },
       q.timeout_ms + supervised::kWatchdogGraceMs);
   std::lock_guard<std::mutex> lock(impl_->validate_mutex);
   if (impl_->validating == superseded) impl_->validating.reset();
   auto r = AnswerOf<Report>(a);
-  if (auto* why = std::get_if<std::string>(&r)) return failed(*why, begin);
+  if (auto* why = std::get_if<std::string>(&r)) return Failed(*why, begin);
   const bool current = impl_->refreshed == refreshed;
   if (!a.stopped && current && !impl_->idle_validator) {
     impl_->idle_validator = std::move(worker);  // clean: kept for the next one
@@ -290,11 +290,11 @@ Report SupervisorEngine::validate(const model::Plan& plan,
   return std::get<Report>(r);
 }
 
-RunHandle SupervisorEngine::run(const model::Plan& plan,
+RunHandle SupervisorEngine::Run(const model::Plan& plan,
                                 const model::ParamValues& values,
                                 const RunOptions& options,
                                 std::shared_ptr<RunObserver> observer) {
-  wire::Request q = request(wire::Request::Op::kRun);
+  wire::Request q = Request(wire::Request::Op::kRun);
   q.plan = plan;
   q.values = values;
   q.timeout_ms = options.timeout_ms;
@@ -310,12 +310,12 @@ RunHandle SupervisorEngine::run(const model::Plan& plan,
                                                    std::move(observer)));
 }
 
-std::variant<model::Imported, std::string> SupervisorEngine::import(
+std::variant<model::Imported, std::string> SupervisorEngine::Import(
     const std::string& launch_text, std::int64_t probe_ms) {
   if (auto why = policy::CheckProbe(probe_ms)) {
     return *why;  // before the watchdog counts on it
   }
-  wire::Request q = request(wire::Request::Op::kImport, launch_text);
+  wire::Request q = Request(wire::Request::Op::kImport, launch_text);
   q.timeout_ms = probe_ms;
   return AskFresh<model::Imported>(impl_->options.worker_path, impl_->env, q,
                                    probe_ms + supervised::kQueryTimeoutMs);

@@ -27,15 +27,15 @@ namespace {
 constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 1500;
 constexpr double kReadMs = 10'000;  // how long a media file may be read
 
-Answer no(const std::string& why) { return {why, false}; }
+Answer No(const std::string& why) { return {why, false}; }
 
 // What a run's samples come to: the times of the last whole one (the one before
 // its end's, which holds only the rest, often nothing), the counts of all
 // together.
 class Samples : public engine::RunObserver {
  public:
-  void log(const std::string&) override {}
-  void sample(const engine::MetricsSample& sample) override {
+  void Log(const std::string&) override {}
+  void Sample(const engine::MetricsSample& sample) override {
     std::lock_guard<std::mutex> lock(mutex_);
     before_ = last_.empty() ? sample.elements : last_;
     last_ = sample.elements;
@@ -50,7 +50,7 @@ class Samples : public engine::RunObserver {
       }
     }
   }
-  void finished(const engine::RunResult&) override {}
+  void Finished(const engine::RunResult&) override {}
   std::vector<engine::ElementMetrics> all() {
     std::lock_guard<std::mutex> lock(mutex_);
     for (size_t i = 0; i < before_.size() && i < sum_.size(); ++i) {
@@ -70,13 +70,13 @@ class Samples : public engine::RunObserver {
   std::vector<engine::ElementMetrics> before_, last_, sum_;
 };
 
-wire::Probe play(engine::Engine& engine, const model::Plan& plan, double ms,
+wire::Probe Play(engine::Engine& engine, const model::Plan& plan, double ms,
                  const Stop& stop) {
   engine::RunOptions options;
   options.measure = true;
   const auto samples = std::make_shared<Samples>();
   const os::Moment began = os::Now();
-  engine::RunHandle run = engine.run(plan, {}, options, samples);
+  engine::RunHandle run = engine.Run(plan, {}, options, samples);
   const auto result =
       run.WaitUntil([&] { return stop() || os::MsSince(began) >= ms; },
                     engine::policy::kStopPollMs);
@@ -89,24 +89,24 @@ Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
                             const Stop& stop) {
   const model::Graph& g = studio.session.graph();
   if (g.elements().empty() && g.templates().empty()) {
-    return no("Cannot probe empty pipeline");
+    return No("Cannot probe empty pipeline");
   }
-  const auto planned = studio.session.plan();
-  if (auto* why = std::get_if<std::string>(&planned)) return no(*why);
-  const double ms = std::clamp(number(arguments, "durationMs", kProbeMs),
+  const auto planned = studio.session.Plan();
+  if (auto* why = std::get_if<std::string>(&planned)) return No(*why);
+  const double ms = std::clamp(Number(arguments, "durationMs", kProbeMs),
                                kMinProbeMs, kMaxProbeMs);
   return {wire::ToJson(
-      play(studio.engine, std::get<model::Plan>(planned), ms, stop))};
+      Play(studio.engine, std::get<model::Plan>(planned), ms, stop))};
 }
 
 // The file is taken apart into its streams, and each is read to its end.
 Answer InspectMedia(const Studio& studio, const json::Value& arguments,
                     const Stop& stop) {
   wire::Media media;
-  media.path = text(arguments, "path");
+  media.path = Text(arguments, "path");
   const auto size = os::SizeOf(media.path);
   if (const auto* why = std::get_if<std::string>(&size)) {
-    return no("cannot read " + media.path + ": " + *why);
+    return No("cannot read " + media.path + ": " + *why);
   }
   media.bytes = static_cast<std::uint64_t>(std::get<std::int64_t>(size));
 
@@ -115,7 +115,7 @@ Answer InspectMedia(const Studio& studio, const json::Value& arguments,
                    {"streams", "parsebin", {}, {}}};
   plan.links = {{{"file", "src", -1}, {"streams", "sink"}, "", {}}};
   const engine::Report seen =
-      studio.engine.validate(plan, {}, engine::CancelToken(stop));
+      studio.engine.Validate(plan, {}, engine::CancelToken(stop));
   for (const engine::PadReport& pad : seen.pads) {
     const auto key = model::SrcFromText(pad.element, pad.identity);
     if (pad.element != "streams" || !pad.is_src || !key) continue;
@@ -126,11 +126,11 @@ Answer InspectMedia(const Studio& studio, const json::Value& arguments,
     media.streams.push_back({pad.caps, 0});
   }
   if (media.streams.empty()) {
-    return no(media.path + (seen.message.empty() ? ": no media was found in it"
+    return No(media.path + (seen.message.empty() ? ": no media was found in it"
                                                  : ": " + seen.message));
   }
 
-  const wire::Probe read = play(studio.engine, plan, kReadMs, stop);
+  const wire::Probe read = Play(studio.engine, plan, kReadMs, stop);
   media.result = read.result;
   for (size_t i = 0; i + 2 < read.elements.size() && i < media.streams.size();
        ++i) {

@@ -23,7 +23,7 @@ using model::Plan;
 namespace {
 
 // a chain of elements, each one's src linked to the next one's sink
-Plan chain(const std::vector<Plan::Element>& elements) {
+Plan Chain(const std::vector<Plan::Element>& elements) {
   Plan p;
   p.elements = elements;
   for (size_t i = 1; i < elements.size(); ++i) {
@@ -35,10 +35,10 @@ Plan chain(const std::vector<Plan::Element>& elements) {
   return p;
 }
 
-std::unique_ptr<gst::LivePipeline> make(const Plan& plan, bool meter = true) {
+std::unique_ptr<gst::LivePipeline> Make(const Plan& plan, bool meter = true) {
   gst::Options o;
   o.meter = meter;
-  auto made = gst::LivePipeline::create(plan, o);
+  auto made = gst::LivePipeline::Create(plan, o);
   GPS_CHECK(made.pipeline != nullptr);
   return std::move(made.pipeline);
 }
@@ -46,9 +46,9 @@ std::unique_ptr<gst::LivePipeline> make(const Plan& plan, bool meter = true) {
 // Plays until EOS, or until enough() of a reading; the readings add up in `sum`
 // (the two "now" values are the last).
 template <class Enough>
-bool play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
+bool Play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
           Enough enough) {
-  p.play();
+  p.Play();
   const auto end =
       std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
   for (bool eos = false; std::chrono::steady_clock::now() < end;) {
@@ -68,7 +68,7 @@ bool play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
   }
   return false;
 }
-bool never(const std::vector<MeterReading>&) { return false; }
+bool Never(const std::vector<MeterReading>&) { return false; }
 
 }  // namespace
 
@@ -77,11 +77,11 @@ int main(int argc, char** argv) {
 
   std::puts("-- buffers in and out, cycles; plan order");
   {
-    auto p = make(chain({{"v", "videotestsrc", {{"num-buffers", "10"}}, {}},
+    auto p = Make(Chain({{"v", "videotestsrc", {{"num-buffers", "10"}}, {}},
                          {"i", "identity", {}, {}},
                          {"k", "fakesink", {}, {}}}));
     std::vector<MeterReading> sum;
-    GPS_CHECK(play(*p, sum, 5000, never));
+    GPS_CHECK(Play(*p, sum, 5000, Never));
     GPS_CHECK_EQ(sum.size(), 3u);
     GPS_CHECK(sum[0].element == "v" && sum[0].in == 0 && sum[0].out == 10);
     GPS_CHECK(sum[1].element == "i" && sum[1].in == 10 && sum[1].out == 10 &&
@@ -94,27 +94,27 @@ int main(int argc, char** argv) {
 
   std::puts("-- a queue's level; a live source's buffers have an age");
   {
-    auto p = make(chain({{"v", "videotestsrc", {{"is-live", "true"}}, {}},
+    auto p = Make(Chain({{"v", "videotestsrc", {{"is-live", "true"}}, {}},
                          {"q", "queue", {}, {}},
                          {"k", "fakesink", {}, {}}}));
     std::vector<MeterReading> sum;
     GPS_CHECK(
-        play(*p, sum, 3000, [](const auto& s) { return s[0].age_count > 0; }));
+        Play(*p, sum, 3000, [](const auto& s) { return s[0].age_count > 0; }));
     GPS_CHECK(sum[1].queue_ms >= 0 && sum[0].queue_ms < 0);
   }
 
   std::puts("-- pads that come while it plays, src and sink");
   {
-    Plan p = chain({{"v", "videotestsrc", {{"num-buffers", "10"}}, {}},
+    Plan p = Chain({{"v", "videotestsrc", {{"num-buffers", "10"}}, {}},
                     {"e", "jpegenc", {}, {}},
                     {"d", "decodebin", {}, {}}});
     p.elements.push_back({"mix", "compositor", {}, {}});
     p.elements.push_back({"k", "fakesink", {}, {}});
     p.links.push_back({{"d", "src_%u", 0}, {"mix", "sink_%u"}, "", {}});
     p.links.push_back({{"mix", "src", -1}, {"k", "sink"}, "", {}});
-    auto live = make(p);
+    auto live = Make(p);
     std::vector<MeterReading> sum;
-    GPS_CHECK(play(*live, sum, 5000, never));
+    GPS_CHECK(Play(*live, sum, 5000, Never));
     GPS_CHECK(sum[2].out == 10 && sum[3].in == 10);
   }
 
@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
       "-- a sink that drops late buffers tells so "
       "(examples/monitoring/03-qos-drops.conf)");
   {
-    auto p = make(chain(
+    auto p = Make(Chain(
         {{"v", "videotestsrc", {{"is-live", "true"}}, {}},
          {"q", "queue", {{"max-size-buffers", "5"}}, {}},
          {"i", "identity", {{"sleep-time", "80000"}}, {}},
@@ -131,18 +131,18 @@ int main(int argc, char** argv) {
           {{"sync", "true"}, {"qos", "true"}, {"max-lateness", "1000000"}},
           {}}}));
     std::vector<MeterReading> sum;
-    GPS_CHECK(play(*p, sum, 5000,
+    GPS_CHECK(Play(*p, sum, 5000,
                    [](const auto& s) { return s[3].qos_dropped > 0; }));
   }
 
   std::puts("-- not asked for: nothing is counted");
   {
-    auto p = make(chain({{"v", "videotestsrc", {{"num-buffers", "3"}}, {}},
+    auto p = Make(Chain({{"v", "videotestsrc", {{"num-buffers", "3"}}, {}},
                          {"k", "fakesink", {}, {}}}),
                   false);
     std::vector<MeterReading> sum;
-    GPS_CHECK(play(*p, sum, 5000, never));
+    GPS_CHECK(Play(*p, sum, 5000, Never));
     GPS_CHECK(sum.empty());
   }
-  return gps::testing::finish("meter_test");
+  return gps::testing::Finish("meter_test");
 }

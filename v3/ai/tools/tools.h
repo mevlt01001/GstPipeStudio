@@ -42,7 +42,7 @@ class Server {
     std::string error = {};  // "": it went well
   };
   Outcome outcome(const Request& request, const std::function<bool()>& stop);
-  std::string initialize(const json::Value& params);
+  std::string Initialize(const json::Value& params);
 
   Studio studio_;
   AuditLog& log_;

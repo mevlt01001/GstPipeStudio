@@ -16,10 +16,10 @@ namespace os = gps::os;
 namespace testing = gps::testing;
 using gps::ai::Client;
 using gps::ai::ClientPlaces;
-using gps::ai::clients;
-using gps::ai::install;
-using gps::ai::uninstall;
-using testing::contains;
+using gps::ai::Clients;
+using gps::ai::Install;
+using gps::ai::Uninstall;
+using testing::Contains;
 
 namespace {
 
@@ -41,17 +41,17 @@ int main() {
   };
   auto state = [&] {
     std::string out;
-    for (const Client& c : clients(places)) {
+    for (const Client& c : Clients(places)) {
       out += std::string(out.empty() ? "" : " ") + (c.detected ? "d" : "-") +
              (c.installed ? "i" : "-");
     }
     return out;
   };
   auto set = [&](const std::string& id) {
-    return install(id, places, kCommand).value_or("");
+    return Install(id, places, kCommand).value_or("");
   };
   auto unset = [&](const std::string& id) {
-    return uninstall(id, places).value_or("");
+    return Uninstall(id, places).value_or("");
   };
   const std::string server =
       "\"gstpipestudio\": {\n            \"command\": \"/opt/gps "
@@ -60,13 +60,13 @@ int main() {
   std::puts("-- a machine with none of them");
   GPS_CHECK_EQ(state(), std::string("-- -- -- --"));
   for (const char* id : kAll) GPS_CHECK_EQ(unset(id), std::string());
-  GPS_CHECK(!os::exists(places.home));  // nothing to take out: nothing is made
+  GPS_CHECK(!os::Exists(places.home));  // nothing to take out: nothing is made
   for (const char* id : kAll) GPS_CHECK_EQ(set(id), std::string());
   GPS_CHECK_EQ(state(), std::string("di di di di"));
   for (const char* name :
        {".gemini/config/mcp_config.json",
         ".config/Claude/claude_desktop_config.json", ".claude.json"}) {
-    GPS_CHECK(contains(file(name), server));
+    GPS_CHECK(Contains(file(name), server));
   }
   GPS_CHECK_EQ(file(".codex/config.toml"),
                std::string("[mcp_servers.gstpipestudio]\ncommand = \"/opt/gps "
@@ -74,9 +74,9 @@ int main() {
   for (const char* id : kAll) GPS_CHECK_EQ(unset(id), std::string());
   GPS_CHECK_EQ(state(), std::string("d- d- d- d-"));
   GPS_CHECK(set("none") == "there is no client none" &&
-            contains(install("codex", places, "").value_or(""), "not named"));
+            Contains(Install("codex", places, "").value_or(""), "not named"));
   GPS_CHECK_EQ(
-      clients(places)[2].display_name + "|" + clients(places)[2].config_path,
+      Clients(places)[2].display_name + "|" + Clients(places)[2].config_path,
       "Claude Code|" + places.home + "/.claude.json");
 
   std::puts("-- JSON: what else is there stays, and in its order");
@@ -87,15 +87,15 @@ int main() {
                std::string("d- d- d- d-"));  // an entry with no command
   GPS_CHECK_EQ(set("claude-code"), std::string());
   const std::string after = file(".claude.json");
-  GPS_CHECK(contains(
+  GPS_CHECK(Contains(
       after,
       "{\n    \"z\": 12345678901234567890,\n    \"a\": [\n        1.50,\n      "
       "  \"ü\"\n    ],\n    \"mcpServers\": {\n        \"other\": {"));
   GPS_CHECK(
-      contains(after,
+      Contains(after,
                "\"env\": {\n                \"K\": \"v\"\n            },\n   "
                "         \"command\": \"/opt") &&
-      contains(after, "\"b\": null"));
+      Contains(after, "\"b\": null"));
   struct stat st{};
   GPS_CHECK(stat((places.home + "/.claude.json").c_str(), &st) == 0 &&
             (st.st_mode & 0777) == 0600);
@@ -105,25 +105,25 @@ int main() {
   GPS_CHECK(set("claude-code").empty() &&
             file(".claude.json") == mine);  // nothing to change: not written
   GPS_CHECK(unset("claude-code").empty() &&
-            !contains(file(".claude.json"), "gstpipestudio"));
+            !Contains(file(".claude.json"), "gstpipestudio"));
 
   std::puts("-- a file that is not right is not touched");
   for (const char* bad :
        {"{broken", "[1]", "// a comment\n{}", R"({"mcpServers": []})",
         R"({"mcpServers": {"gstpipestudio": "x"}})"}) {
     put(".claude.json", bad);
-    GPS_CHECK(contains(set("claude-code"), "it was left as it is"));
+    GPS_CHECK(Contains(set("claude-code"), "it was left as it is"));
     GPS_CHECK_EQ(file(".claude.json"), std::string(bad));
-    GPS_CHECK(!clients(places)[2].installed);
+    GPS_CHECK(!Clients(places)[2].installed);
   }
   put(".claude.json", " \n");  // an empty one is
-  GPS_CHECK(set("claude-code").empty() && clients(places)[2].installed);
+  GPS_CHECK(set("claude-code").empty() && Clients(places)[2].installed);
 
   std::puts("-- Antigravity's old place");
   put(".gemini/config/plugins/gstpipestudio/mcp_config.json", mine);
   GPS_CHECK(
       set("antigravity").empty() &&
-      !contains(file(".gemini/config/plugins/gstpipestudio/mcp_config.json"),
+      !Contains(file(".gemini/config/plugins/gstpipestudio/mcp_config.json"),
                 "command"));
 
   std::puts("-- TOML: one line of it");
@@ -148,7 +148,7 @@ int main() {
                before + "\n" + rest.substr(1) + "\n");
   put(".codex/config.toml",
       before + "[mcp_servers.gstpipestudio]\nenabled = true");
-  GPS_CHECK(clients(places)[3].installed == false && set("codex").empty());
+  GPS_CHECK(Clients(places)[3].installed == false && set("codex").empty());
   GPS_CHECK_EQ(file(".codex/config.toml"),
                before +
                    "[mcp_servers.gstpipestudio]\ncommand = \"/opt/gps "
@@ -171,14 +171,14 @@ int main() {
     GPS_CHECK(file(folder + "gstpipestudio-one/SKILL.md") == "one/SKILL.md" &&
               file(folder + "gstpipestudio-one/more/a.txt") ==
                   "one/more/a.txt");
-    GPS_CHECK(!os::exists(places.home + "/" + folder + "gstpipestudio-none"));
+    GPS_CHECK(!os::Exists(places.home + "/" + folder + "gstpipestudio-none"));
     GPS_CHECK_EQ(unset(id), std::string());
-    GPS_CHECK(!os::exists(places.home + "/" + folder + "gstpipestudio-one") &&
+    GPS_CHECK(!os::Exists(places.home + "/" + folder + "gstpipestudio-one") &&
               file(folder + "user/SKILL.md") == "theirs");
   }
   ClientPlaces without = places;
   without.agent_plugin = "";
-  GPS_CHECK(!install("codex", without, kCommand) &&
-            !os::exists(places.home + "/.agents/skills/gstpipestudio-one"));
-  return testing::finish("clients_test");
+  GPS_CHECK(!Install("codex", without, kCommand) &&
+            !os::Exists(places.home + "/.agents/skills/gstpipestudio-one"));
+  return testing::Finish("clients_test");
 }

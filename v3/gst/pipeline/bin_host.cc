@@ -67,7 +67,7 @@ bool ValidPropertyName(const std::string& name) {
 // that is possible now.
 GParamSpec* TargetSpec(const model::Plan& plan,
                        const model::Plan::Param& param) {
-  const model::Plan::Element* element = plan.find(param.element);
+  const model::Plan::Element* element = plan.Find(param.element);
   GstElementFactory* factory =
       element ? gst_element_factory_find(element->factory.c_str()) : nullptr;
   if (!factory) return nullptr;
@@ -217,7 +217,7 @@ void InstanceInit(GTypeInstance* instance, gpointer g_class) {
   const Definition* d = static_cast<HostClass*>(g_class)->definition;
   if (d->bin.prepare) d->bin.prepare();
   auto built =
-      InBin::build(GST_BIN(self), d->bin.plan, [self](const std::string& line) {
+      InBin::Build(GST_BIN(self), d->bin.plan, [self](const std::string& line) {
         GST_DEBUG_OBJECT(self, "%s", line.c_str());
       });
   if (auto* error = std::get_if<BuildError>(&built)) {
@@ -248,7 +248,7 @@ void PluginLoad::DependOnFiles(const std::string& path_variable,
       suffix.c_str(), GST_PLUGIN_DEPENDENCY_FLAG_FILE_NAME_IS_SUFFIX);
 }
 
-std::optional<std::string> PluginLoad::define(const BinDefinition& definition) {
+std::optional<std::string> PluginLoad::Define(const BinDefinition& definition) {
   std::string type = definition.type;
   for (char& c : type) {
     if (!g_ascii_isalnum(c) && c != '_' && c != '-') c = '_';
@@ -272,7 +272,7 @@ std::optional<std::string> PluginLoad::define(const BinDefinition& definition) {
   return std::nullopt;
 }
 
-void PluginLoad::warn(const std::string& text) {
+void PluginLoad::Warn(const std::string& text) {
   GST_WARNING("%s", text.c_str());
 }
 

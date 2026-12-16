@@ -11,12 +11,12 @@
 
 namespace gps::os {
 
-// From construction on, fd 1 is stderr; only line() reaches the real stdout.
+// From construction on, fd 1 is stderr; only Line() reaches the real stdout.
 // One per process, made first.
 class JsonOut {
  public:
   JsonOut();
-  void line(const std::string& json);  // the text and a newline, written whole
+  void Line(const std::string& json);  // the text and a newline, written whole
 
  private:
   int saved_ = 1;

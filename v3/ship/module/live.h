@@ -1,6 +1,6 @@
 // live.h – ship.module's own part: the pipeline once built, the thread that
 // listens to it, and how it ended. It listens from the moment it is made, so
-// there is no "started already?" to know; after stop() it is over and the
+// there is no "started already?" to know; after Stop() it is over and the
 // handle makes a new one.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_SHIP_MODULE_LIVE_H_
@@ -27,19 +27,19 @@ class Live {
  public:
   using Log = std::function<void(
       int level, const std::string& text)>;  // called on the listening thread
-  static std::variant<std::shared_ptr<Live>, std::string> make(
+  static std::variant<std::shared_ptr<Live>, std::string> Make(
       const Self& self, Log log);  // why not: what is missing
   Live(const Live&) = delete;
   Live& operator=(const Live&) = delete;
-  ~Live();  // stop()
+  ~Live();  // Stop()
 
-  std::optional<std::string> play();   // why not
-  std::optional<std::string> pause();  // why not
+  std::optional<std::string> Play();   // why not
+  std::optional<std::string> Pause();  // why not
   bool SendEos();                      // false: it was not started
-  std::optional<std::string> wait(
+  std::optional<std::string> Wait(
       std::int64_t ms);  // until EOS; why not: it failed, time is up, it was
                          // stopped. < 0: no limit
-  void stop();  // NULL; no callback runs afterwards; wakes who waits. Not from
+  void Stop();  // NULL; no callback runs afterwards; wakes who waits. Not from
                 // a callback
 
   double ElapsedMs() const;  // since it was started first, 0 before
@@ -47,10 +47,10 @@ class Live {
 
  private:
   Live(std::unique_ptr<gst::LivePipeline> pipe, Log log);
-  std::optional<std::string> change(bool (gst::LivePipeline::*to)(),
+  std::optional<std::string> Change(bool (gst::LivePipeline::*to)(),
                                     const char* failed);
-  void listen();
-  void end(const engine::RunResult& result);
+  void Listen();
+  void End(const engine::RunResult& result);
 
   std::unique_ptr<gst::LivePipeline> pipe_;
   Log log_;

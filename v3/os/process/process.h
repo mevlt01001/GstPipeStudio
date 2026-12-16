@@ -27,14 +27,14 @@ struct Launch {
   int in = -1, out = -1,
       err = -1;  // what the child gets as fd 0, 1 and 2; -1 = /dev/null. They
                  // stay the caller's to close
-  bool own_group = false;  // a process group of its own: signal() and the
+  bool own_group = false;  // a process group of its own: Signal() and the
                            // destructor reach its children too
 };
 
 class Process {
  public:
   // Returns once the program runs; the string says why it could not.
-  static std::variant<std::unique_ptr<Process>, std::string> start(
+  static std::variant<std::unique_ptr<Process>, std::string> Start(
       const Launch& launch);
   ~Process();  // ends it with SIGKILL if it still runs; always reaped
   Process(const Process&) = delete;
@@ -42,7 +42,7 @@ class Process {
 
   bool WaitExit(std::int64_t ms);  // true: it has ended; waits at most ms, -1 =
                                    // as long as it takes
-  void signal(int number);         // nothing once it has ended
+  void Signal(int number);         // nothing once it has ended
   // How it ended: "crashed (signal 11)", "exited unexpectedly (code 1)". After
   // WaitExit() said true.
   std::string ExitText() const;
@@ -63,10 +63,10 @@ std::string FindProgram(const std::string& name);
 // Whole lines out of a non-blocking file descriptor.
 class Lines {
  public:
-  bool read(int fd);  // takes what there is now; false at the end of the input
+  bool Read(int fd);  // takes what there is now; false at the end of the input
   std::optional<std::string>
-  next();              // the next whole line, without its newline
-  std::string rest();  // takes the last line that had no newline
+  Next();              // the next whole line, without its newline
+  std::string Rest();  // takes the last line that had no newline
 
  private:
   std::string text_;

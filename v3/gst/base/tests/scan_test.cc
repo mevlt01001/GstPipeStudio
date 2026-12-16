@@ -11,7 +11,7 @@
 
 int main(int argc, char** argv) {
   std::string error;
-  GPS_CHECK(gps::gst::init(&argc, &argv, &error));
+  GPS_CHECK(gps::gst::Init(&argc, &argv, &error));
   auto known = [] {
     GstElementFactory* f = gst_element_factory_find("gpstestsound");
     if (f) gst_object_unref(f);
@@ -27,5 +27,5 @@ int main(int argc, char** argv) {
       folder + "/inner/libgpstestsound.so"));  // makes the folders
   gps::gst::ScanPlugins(folder);
   GPS_CHECK(known());
-  return gps::testing::finish("scan_test");
+  return gps::testing::Finish("scan_test");
 }

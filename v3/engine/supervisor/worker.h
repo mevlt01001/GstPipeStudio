@@ -42,19 +42,19 @@ struct Answer {
 
 class Worker {
  public:
-  static std::variant<std::unique_ptr<Worker>, std::string> start(
+  static std::variant<std::unique_ptr<Worker>, std::string> Start(
       const std::string& path, const os::Env& env);
   ~Worker();  // its input closed, then SIGTERM, then SIGKILL after
               // kKillAfterTermMs; always reaped
   Worker(const Worker&) = delete;
   Worker& operator=(const Worker&) = delete;
 
-  bool alive();
+  bool Alive();
   // Sends the request and reads until its result or error line. Log lines and
   // stderr lines go to log, a run's samples to sample (both may be empty). When
   // stop() turns true or watchdog_ms (0 = none) passes, SIGTERM is sent and the
   // answer still waited for, kKillAfterTermMs at most.
-  Answer ask(const wire::Request& request,
+  Answer Ask(const wire::Request& request,
              const std::function<void(const std::string&)>& log,
              const std::function<bool()>& stop, std::int64_t watchdog_ms,
              const std::function<void(const MetricsSample&)>& sample = {});
@@ -62,8 +62,8 @@ class Worker {
  private:
   Worker(std::unique_ptr<os::Process> process, int io, int err)
       : process_(std::move(process)), io_(io), err_(err) {}
-  bool send(const std::string& text);
-  void kill();
+  bool Send(const std::string& text);
+  void Kill();
 
   std::unique_ptr<os::Process> process_;
   int io_, err_;

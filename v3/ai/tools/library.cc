@@ -15,71 +15,71 @@ namespace gps::ai {
 
 Answer ListTemplates(const Studio& studio, const json::Value&, const Stop&) {
   json::Writer w;
-  w.BeginObject().key("templates").BeginArray();
+  w.BeginObject().Key("templates").BeginArray();
   const auto source = studio.session.templates();
   for (const doc::TemplateFile& f : studio.session.TemplateFiles()) {
-    w.BeginObject().key("name").string(f.name).key("path").string(f.path);
+    w.BeginObject().Key("name").String(f.name).Key("path").String(f.path);
     const auto content = source(f.name);
     if (auto* why = std::get_if<std::string>(&content)) {
-      w.key("error").string(*why).end();
+      w.Key("error").String(*why).End();
       continue;
     }
     const auto& graph = std::get<model::Graph>(content);
-    w.key("elements").BeginArray();
-    for (const auto& e : graph.elements()) w.string(e.factory);
-    w.end().key("parameters").BeginArray();
-    for (const auto& x : graph.exposed()) w.string(x.name);
-    w.end().end();
+    w.Key("elements").BeginArray();
+    for (const auto& e : graph.elements()) w.String(e.factory);
+    w.End().Key("parameters").BeginArray();
+    for (const auto& x : graph.exposed()) w.String(x.name);
+    w.End().End();
   }
-  return {w.end().end().str()};
+  return {w.End().End().str()};
 }
 
 Answer InspectTemplate(const Studio& studio, const json::Value& arguments,
                        const Stop&) {
-  const std::string name = text(arguments, "template");
+  const std::string name = Text(arguments, "template");
   const auto content = studio.session.templates()(name);
   if (auto* why = std::get_if<std::string>(&content)) {
     return {"template " + name + ": " + *why, false};
   }
   const auto& graph = std::get<model::Graph>(content);
   json::Writer w;
-  w.BeginObject().key("name").string(name).key("pads").BeginArray();
+  w.BeginObject().Key("name").String(name).Key("pads").BeginArray();
   for (const auto& pad : doc::OpenPads(graph, studio.engine)) {
     w.BeginObject()
-        .key("name")
-        .string(pad.name)
-        .key("direction")
-        .string(pad.is_src ? "src" : "sink")
-        .key("caps")
-        .string(pad.caps)
-        .end();
+        .Key("name")
+        .String(pad.name)
+        .Key("direction")
+        .String(pad.is_src ? "src" : "sink")
+        .Key("caps")
+        .String(pad.caps)
+        .End();
   }
-  w.end().key("parameters").BeginArray();
+  w.End().Key("parameters").BeginArray();
   for (const auto& x : graph.exposed()) {
     w.BeginObject()
-        .key("name")
-        .string(x.name)
-        .key("sets")
-        .string(x.element + "." + x.property)
-        .end();
+        .Key("name")
+        .String(x.name)
+        .Key("sets")
+        .String(x.element + "." + x.property)
+        .End();
   }
-  return {w.end().key("graph").raw(wire::ToJson(graph)).end().str()};
+  return {w.End().Key("graph").Raw(wire::ToJson(graph)).End().str()};
 }
 
 Answer SaveTemplate(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
-  const std::string name = text(arguments, "name");
+  const std::string name = Text(arguments, "name");
   if (auto why = studio.session.SaveTemplate(
-          name, flag(arguments, "overwrite", false))) {
+          name, Flag(arguments, "overwrite", false))) {
     return {*why, false};
   }
   json::Writer w;
   return {w.BeginObject()
-              .key("ok")
-              .boolean(true)
-              .key("name")
-              .string(name)
-              .end()
+              .Key("ok")
+              .Boolean(true)
+              .Key("name")
+              .String(name)
+              .End()
               .str()};
 }
 

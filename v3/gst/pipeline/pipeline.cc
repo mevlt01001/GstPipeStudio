@@ -41,10 +41,10 @@ const char* const kFakesinkFactory = "fakesink";
 const char* const kEndSinkPad = "sink";  // of the queue and of the fakesink
 
 std::string CapsText(const GstCaps* caps) {
-  return caps ? take(gst_caps_to_string(caps)) : "";
+  return caps ? Take(gst_caps_to_string(caps)) : "";
 }
 
-std::string cut(const std::string& text, size_t length = 160) {
+std::string Cut(const std::string& text, size_t length = 160) {
   return text.size() <= length ? text : text.substr(0, length) + "...";
 }
 
@@ -56,13 +56,13 @@ std::string WhyRefused(GstPad* src, GstPad* sink, const GstCaps* filter) {
   GstCaps* b = gst_pad_query_caps(sink, nullptr);
   std::string why;
   if (!gst_caps_can_intersect(a, b)) {
-    why = "caps do not match: [" + cut(CapsText(a)) + "] and [" +
-          cut(CapsText(b)) + "]";
+    why = "caps do not match: [" + Cut(CapsText(a)) + "] and [" +
+          Cut(CapsText(b)) + "]";
   } else if (filter) {
     GstCaps* both = gst_caps_intersect(a, b);
     if (!gst_caps_can_intersect(both, filter)) {
-      why = "the chosen caps [" + cut(CapsText(filter)) +
-            "] do not fit, the pads accept [" + cut(CapsText(both)) + "]";
+      why = "the chosen caps [" + Cut(CapsText(filter)) +
+            "] do not fit, the pads accept [" + Cut(CapsText(both)) + "]";
     }
     gst_caps_unref(both);
   }
@@ -83,7 +83,7 @@ std::vector<GstPad*> PadsOf(GstElement* element,
   return out;
 }
 
-bool comes(GstPadPresence how, GstElement* element,
+bool Comes(GstPadPresence how, GstElement* element,
            const std::string& template_name) {
   GstPadTemplate* t =
       element ? gst_element_class_get_pad_template(
@@ -164,7 +164,7 @@ struct LivePipeline::Impl {
   std::vector<LinkRefusal> refused;
   std::optional<BuildError> failure;
 
-  void say(const std::string& line) const {
+  void Say(const std::string& line) const {
     if (!log) return;
     char stamp[32];
     std::snprintf(stamp, sizeof stamp, "%8.1f ms  ",
@@ -172,9 +172,9 @@ struct LivePipeline::Impl {
     log(stamp + line);
   }
 
-  void fail(const std::string& element, const std::string& message) {
+  void Fail(const std::string& element, const std::string& message) {
     std::lock_guard<std::recursive_mutex> lock(mutex);
-    say("problem " + element + ": " + message);
+    Say("problem " + element + ": " + message);
     if (!failure) {
       failure = BuildError{
           element,
@@ -203,12 +203,12 @@ struct LivePipeline::Impl {
                                p->element + "." + p->property)) {
       return BuildError{p->element, *bad};
     }
-    say("parameter: " + name + " -> " + p->element + "." + p->property + " = " +
+    Say("parameter: " + name + " -> " + p->element + "." + p->property + " = " +
         text);
     return std::nullopt;
   }
 
-  std::optional<BuildError> build(const Options& options) {
+  std::optional<BuildError> Build(const Options& options) {
     frames = std::make_unique<Frames>(options.host_ports, plan);
 
     // 1. Every element first: a link target must exist before the first pad is
@@ -227,14 +227,14 @@ struct LivePipeline::Impl {
         return BuildError{pe.name, pe.name + ": unable to create element '" +
                                        pe.factory + "'"};
       }
-      say("element: " + pe.name + " (" + pe.factory + ")");
+      Say("element: " + pe.name + " (" + pe.factory + ")");
       for (const auto& kv : pe.props) {
         if (auto bad = SetProperty(G_OBJECT(element), kv.first, kv.second,
                                    pe.name + "." + kv.first)) {
           gst_object_unref(element);
           return BuildError{pe.name, *bad};
         }
-        say("property: " + pe.name + "." + kv.first + " = " + kv.second);
+        Say("property: " + pe.name + "." + kv.first + " = " + kv.second);
       }
       if (!gst_bin_add(GST_BIN(pipeline), element)) {
         return BuildError{pe.name,
@@ -251,8 +251,8 @@ struct LivePipeline::Impl {
     // 3. One handler serves every kind of src pad.
     if (options.meter) meter = std::make_unique<Meter>(pipeline);
     for (auto& node : nodes) {
-      if (meter && !frames->owns(node.first)) {
-        meter->watch(node.first, node.second);
+      if (meter && !frames->Owns(node.first)) {
+        meter->Watch(node.first, node.second);
       }
       g_signal_connect(node.second, "pad-added", G_CALLBACK(OnPadAdded), this);
       g_signal_connect(node.second, "no-more-pads", G_CALLBACK(OnNoMorePads),
@@ -273,12 +273,12 @@ struct LivePipeline::Impl {
         for (int i = 0; i < request.second; ++i) {
           GstElement* element = ByName(pe.name);
           GstPad* pad = RequestPadOrNumbered(
-              element, request.first, [this](const std::string& l) { say(l); });
+              element, request.first, [this](const std::string& l) { Say(l); });
           if (!pad) {
             return BuildError{pe.name, pe.name + ": unable to request pad '" +
                                            request.first + "'"};
           }
-          say("request pad: " + pe.name + "." + GST_PAD_NAME(pad));
+          Say("request pad: " + pe.name + "." + GST_PAD_NAME(pad));
           OnSrcPad(element, pad);  // pad-added fired already; the handled set
                                    // drops the repeat
           gst_object_unref(pad);
@@ -287,7 +287,7 @@ struct LivePipeline::Impl {
     }
     ReserveSinks();
     if (free_pad_mode == FreePadMode::kGhostFree) GhostFreeSinks();
-    frames->attach([this](const std::string& name) { return ByName(name); });
+    frames->Attach([this](const std::string& name) { return ByName(name); });
     CheckNamed();
     std::lock_guard<std::recursive_mutex> lock(mutex);
     return failure;
@@ -301,13 +301,13 @@ struct LivePipeline::Impl {
     for (const model::Plan::Link& l : plan.links) {
       GstElement* sink = ByName(l.sink.element);
       if (arrived.count(l.src) ||
-          !comes(GST_PAD_SOMETIMES, ByName(l.src.element),
+          !Comes(GST_PAD_SOMETIMES, ByName(l.src.element),
                  l.src.template_name) ||
-          !comes(GST_PAD_REQUEST, sink, l.sink.name)) {
+          !Comes(GST_PAD_REQUEST, sink, l.sink.name)) {
         continue;
       }
       if (GstPad* pad = RequestPadOrNumbered(
-              sink, l.sink.name, [this](const std::string& s) { say(s); })) {
+              sink, l.sink.name, [this](const std::string& s) { Say(s); })) {
         reserved[&l] = pad;
       }
     }
@@ -324,7 +324,7 @@ struct LivePipeline::Impl {
 
   static void OnNoMorePads(GstElement* element, gpointer self) {
     Impl* impl = static_cast<Impl*>(self);
-    impl->say(std::string("no-more-pads: ") + GST_OBJECT_NAME(element));
+    impl->Say(std::string("no-more-pads: ") + GST_OBJECT_NAME(element));
     impl->CheckNumbered(GST_OBJECT_NAME(element));
   }
 
@@ -350,7 +350,7 @@ struct LivePipeline::Impl {
     arrived.insert(info.key);
     pads.push_back(info);
     PadInfo& stored = pads.back();
-    say("src pad: " + element_name + "." + pad_name + " [" +
+    Say("src pad: " + element_name + "." + pad_name + " [" +
         model::PadText(info.key) + "]");
 
     const model::Plan::Link* wanted = nullptr;
@@ -365,7 +365,7 @@ struct LivePipeline::Impl {
             pipeline));  // else a capsfilter made by the link stays in NULL
         return;
       }
-      if (result == Link::kFailed) return;  // fail() told why
+      if (result == Link::kFailed) return;  // Fail() told why
       // refused: the pad stays free, so it is treated like any other free pad
     }
     if (free_pad_mode == FreePadMode::kTemporaryEnd) {
@@ -373,11 +373,11 @@ struct LivePipeline::Impl {
       return;
     }
     if (free_pad_mode == FreePadMode::kGhostFree) {
-      ghost(element_name, stored.pad);
+      Ghost(element_name, stored.pad);
       return;
     }
     free_pads.push_back(info.key);
-    say("free src pad: " + model::DisplayName(info.key));
+    Say("free src pad: " + model::DisplayName(info.key));
   }
 
   // queue ! typefind ! fakesink in a bin of its own, behind a free src pad: it
@@ -394,7 +394,7 @@ struct LivePipeline::Impl {
         if (e) gst_object_unref(e);
       }
       gst_object_unref(bin);
-      fail(info.key.element,
+      Fail(info.key.element,
            "unable to build a temporary end: queue, typefind or fakesink is "
            "missing");
       return;
@@ -411,16 +411,16 @@ struct LivePipeline::Impl {
     info.end = static_cast<int>(ends.size()) - 1;
     gst_bin_add(GST_BIN(pipeline), bin);
     if (GST_PAD_LINK_FAILED(gst_pad_link(info.pad, ghost))) {
-      fail(info.key.element, "unable to link a temporary end to " +
+      Fail(info.key.element, "unable to link a temporary end to " +
                                  info.key.element + "." +
                                  GST_PAD_NAME(info.pad));
       return;
     }
     gst_element_sync_state_with_parent(bin);
-    say("temporary end: " + name);
+    Say("temporary end: " + name);
   }
 
-  void ghost(const std::string& element, GstPad* pad) {
+  void Ghost(const std::string& element, GstPad* pad) {
     const std::string name = model::OpenName(element, GST_PAD_NAME(pad));
     // The bin's class may have announced it (BinDefinition::pads).
     GstPadTemplate* announced = gst_element_class_get_pad_template(
@@ -430,10 +430,10 @@ struct LivePipeline::Impl {
                           : gst_ghost_pad_new(name.c_str(), pad);
     gst_pad_set_active(g, TRUE);
     if (!gst_element_add_pad(pipeline, g)) {
-      fail(element, "unable to add the ghost pad " + name);
+      Fail(element, "unable to add the ghost pad " + name);
       return;
     }
-    say("ghost pad: " + name);
+    Say("ghost pad: " + name);
   }
 
   // The Always sink pads no planned link goes to. One whose link waits for a
@@ -447,7 +447,7 @@ struct LivePipeline::Impl {
             [&](const model::Plan::Link& l) { return l.sink == key; });
         if (!planned &&
             pad_origin(pad).presence == model::PadPresence::kAlways) {
-          ghost(node.first, pad);
+          Ghost(node.first, pad);
         }
         gst_object_unref(pad);
       }
@@ -461,7 +461,7 @@ struct LivePipeline::Impl {
     for (PadInfo& p : pads) {
       if (p.end < 0 || GST_OBJECT(ends[p.end].typefind) != src) continue;
       p.unknown_data = true;
-      say("unknown data: " + model::DisplayName(p.key));
+      Say("unknown data: " + model::DisplayName(p.key));
       return true;
     }
     return false;
@@ -558,7 +558,7 @@ struct LivePipeline::Impl {
         if (read_from != info.pad) gst_object_unref(read_from);
         GstCaps* allowed = gst_pad_get_allowed_caps(info.pad);
         r.allowed = CapsText(allowed);
-        r.allowed_structures = structures(allowed);
+        r.allowed_structures = Structures(allowed);
         if (allowed) gst_caps_unref(allowed);
         out.push_back(std::move(r));
       }
@@ -588,18 +588,18 @@ struct LivePipeline::Impl {
         model::DisplayName(info.key) + " -> " + model::DisplayName(l.sink);
     GstElement* sink_element = ByName(l.sink.element);
     if (!sink_element) {
-      fail(info.key.element, label + ": the target element does not exist");
+      Fail(info.key.element, label + ": the target element does not exist");
       return Link::kFailed;
     }
     auto refuse = [&](const std::string& reason, bool at_sink = false) {
       refused.push_back({info.key, l.sink, reason, at_sink});
-      say("refused: " + label + ": " + reason);
+      Say("refused: " + label + ": " + reason);
       return Link::kRefused;
     };
 
     // A Request template asks for a new pad now; every other name must exist
     // already.
-    const bool requested = comes(GST_PAD_REQUEST, sink_element, l.sink.name);
+    const bool requested = Comes(GST_PAD_REQUEST, sink_element, l.sink.name);
     GstPad* sink_pad = nullptr;
     if (auto r = reserved.extract(&l)) {
       sink_pad = r.mapped();
@@ -607,7 +607,7 @@ struct LivePipeline::Impl {
       sink_pad =
           requested
               ? RequestPadOrNumbered(sink_element, l.sink.name,
-                                     [this](const std::string& s) { say(s); })
+                                     [this](const std::string& s) { Say(s); })
               : gst_element_get_static_pad(sink_element, l.sink.name.c_str());
     }
     if (!sink_pad) {
@@ -622,12 +622,12 @@ struct LivePipeline::Impl {
       if (auto bad =
               SetProperty(G_OBJECT(sink_pad), kv.first, kv.second,
                           model::DisplayName(l.sink) + "::" + kv.first)) {
-        fail(l.sink.element, *bad);
+        Fail(l.sink.element, *bad);
         if (requested) gst_element_release_request_pad(sink_element, sink_pad);
         gst_object_unref(sink_pad);
         return Link::kFailed;
       }
-      say("pad property: " + l.sink.element + "." + GST_PAD_NAME(sink_pad) +
+      Say("pad property: " + l.sink.element + "." + GST_PAD_NAME(sink_pad) +
           "::" + kv.first + " = " + kv.second);
     }
 
@@ -635,7 +635,7 @@ struct LivePipeline::Impl {
         l.caps.empty() ? nullptr : gst_caps_from_string(l.caps.c_str());
     Link result = Link::kDone;
     if (!l.caps.empty() && !filter) {
-      result = refuse("the caps text cannot be read: " + cut(l.caps));
+      result = refuse("the caps text cannot be read: " + Cut(l.caps));
     } else if (!gst_element_link_pads_filtered(
                    ByName(info.key.element), GST_PAD_NAME(info.pad),
                    sink_element, GST_PAD_NAME(sink_pad), filter)) {
@@ -645,7 +645,7 @@ struct LivePipeline::Impl {
       gst_element_release_request_pad(sink_element, sink_pad);
     }
     if (result == Link::kDone) {
-      say("link: " + label + (l.caps.empty() ? "" : " [" + cut(l.caps) + "]"));
+      Say("link: " + label + (l.caps.empty() ? "" : " [" + Cut(l.caps) + "]"));
     }
     if (filter) gst_caps_unref(filter);
     gst_object_unref(sink_pad);
@@ -658,7 +658,7 @@ struct LivePipeline::Impl {
       return;
     }
     missing.push_back(key);
-    say(std::string(how) + model::DisplayName(key));
+    Say(std::string(how) + model::DisplayName(key));
   }
 
   // Always pads exist from the start: a planned one that is not there is
@@ -706,7 +706,7 @@ struct LivePipeline::Impl {
     return name;
   }
 
-  void stop() {
+  void Stop() {
     {
       std::lock_guard<std::recursive_mutex> lock(mutex);
       if (stopped) return;
@@ -723,7 +723,7 @@ struct LivePipeline::Impl {
   Impl(const Impl&) = delete;
   Impl& operator=(const Impl&) = delete;
   ~Impl() {
-    if (pipeline) stop();
+    if (pipeline) Stop();
     meter.reset();  // after NULL: no streaming thread is inside a probe or a
                     // frame callback any more
     frames.reset();
@@ -740,7 +740,7 @@ struct LivePipeline::Impl {
   }
 };
 
-LivePipeline::CreateResult LivePipeline::create(const model::Plan& plan,
+LivePipeline::CreateResult LivePipeline::Create(const model::Plan& plan,
                                                 const Options& options,
                                                 LogFn log) {
   auto impl = std::make_unique<Impl>();
@@ -749,7 +749,7 @@ LivePipeline::CreateResult LivePipeline::create(const model::Plan& plan,
   impl->log = std::move(log);
   impl->pipeline = gst_pipeline_new("gps-pipeline");
   impl->bus = gst_element_get_bus(impl->pipeline);
-  if (auto error = impl->build(options)) return {nullptr, error};
+  if (auto error = impl->Build(options)) return {nullptr, error};
   return {std::unique_ptr<LivePipeline>(new LivePipeline(std::move(impl))),
           std::nullopt};
 }
@@ -757,7 +757,7 @@ LivePipeline::CreateResult LivePipeline::create(const model::Plan& plan,
 LivePipeline::LivePipeline(std::unique_ptr<Impl> impl)
     : impl_(std::move(impl)) {}
 
-std::variant<std::unique_ptr<InBin>, BuildError> InBin::build(
+std::variant<std::unique_ptr<InBin>, BuildError> InBin::Build(
     _GstBin* bin, const model::Plan& plan, LogFn log) {
   auto impl = std::make_unique<LivePipeline::Impl>();
   impl->plan = plan;
@@ -765,7 +765,7 @@ std::variant<std::unique_ptr<InBin>, BuildError> InBin::build(
   impl->log = std::move(log);
   impl->pipeline = GST_ELEMENT(bin);
   impl->owns_pipeline = false;
-  if (auto error = impl->build(Options{})) return *error;
+  if (auto error = impl->Build(Options{})) return *error;
   return std::unique_ptr<InBin>(new InBin(std::move(impl)));
 }
 
@@ -775,34 +775,34 @@ InBin::~InBin() = default;
 
 LivePipeline::~LivePipeline() = default;
 
-bool LivePipeline::play() {
-  impl_->say("PLAYING");
+bool LivePipeline::Play() {
+  impl_->Say("PLAYING");
   const GstStateChangeReturn change =
       gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING);
   if (impl_->meter && change == GST_STATE_CHANGE_NO_PREROLL) {
-    impl_->meter->live();
+    impl_->meter->Live();
   }
   return change != GST_STATE_CHANGE_FAILURE;
 }
 
-bool LivePipeline::pause() {
-  impl_->say("PAUSED");
+bool LivePipeline::Pause() {
+  impl_->Say("PAUSED");
   return gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED) !=
          GST_STATE_CHANGE_FAILURE;
 }
 
-void LivePipeline::start() {
+void LivePipeline::Start() {
   const GstStateChangeReturn paused =
       gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED);
   impl_->live = paused == GST_STATE_CHANGE_NO_PREROLL;
   if (paused == GST_STATE_CHANGE_FAILURE) {
-    impl_->say("PAUSED was refused, waiting for the bus message");
+    impl_->Say("PAUSED was refused, waiting for the bus message");
     return;
   }
-  impl_->say(impl_->live ? "PLAYING (live)" : "PLAYING");
+  impl_->Say(impl_->live ? "PLAYING (live)" : "PLAYING");
   if (gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
-    impl_->say("PLAYING was refused, waiting for the bus message");
+    impl_->Say("PLAYING was refused, waiting for the bus message");
   }
 }
 
@@ -818,7 +818,7 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
   if (GST_MESSAGE_TYPE(msg) ==
       GST_MESSAGE_QOS) {  // back at once: a stream of these must not hold the
                           // caller up
-    impl_->meter->qos(impl_->PlanElementOf(GST_MESSAGE_SRC(msg)), msg);
+    impl_->meter->Qos(impl_->PlanElementOf(GST_MESSAGE_SRC(msg)), msg);
     gst_message_unref(msg);
     return std::nullopt;
   }
@@ -829,12 +829,12 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
         GST_OBJECT(impl_->pipeline);  // a child's preroll says nothing yet
     gst_message_unref(msg);
     if (!own) return std::nullopt;
-    impl_->say("bus: ASYNC_DONE");
+    impl_->Say("bus: ASYNC_DONE");
     event.kind = BusEvent::Kind::kAsyncDone;
     return event;
   }
   if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_EOS) {
-    impl_->say("bus: EOS");
+    impl_->Say("bus: EOS");
   } else {
     GError* error = nullptr;
     gchar* debug = nullptr;
@@ -848,7 +848,7 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
     event.element = impl_->PlanElementOf(GST_MESSAGE_SRC(msg));
     event.text = ErrorText(error, debug);
     event.message = event.element + ": " + event.text;
-    impl_->say(std::string("bus: ") + (is_error ? "ERROR " : "WARNING ") +
+    impl_->Say(std::string("bus: ") + (is_error ? "ERROR " : "WARNING ") +
                event.message);
     if (is_error && impl_->MarkUnknownData(GST_MESSAGE_SRC(msg))) {
       event.kind = BusEvent::Kind::kUnknownData;
@@ -862,15 +862,15 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
 
 bool LivePipeline::SendEos() {
   impl_->frames
-      ->end();  // in any state: an end is only one more thing in their queue
+      ->End();  // in any state: an end is only one more thing in their queue
   // Still waiting for the first buffer: there is nothing to finish, and EOS
   // into a stalled pipeline can block.
   if (gst_element_get_state(impl_->pipeline, nullptr, nullptr, 0) ==
       GST_STATE_CHANGE_ASYNC) {
-    impl_->say("not sending EOS: the pipeline has not started");
+    impl_->Say("not sending EOS: the pipeline has not started");
     return false;
   }
-  impl_->say("sending EOS");
+  impl_->Say("sending EOS");
   return gst_element_send_event(impl_->pipeline, gst_event_new_eos());
 }
 
@@ -891,7 +891,7 @@ Readiness LivePipeline::readiness() const {
 std::vector<PadState> LivePipeline::pads() const { return impl_->PadStates(); }
 
 std::vector<model::MeterReading> LivePipeline::ReadMeter() {
-  return impl_->meter ? impl_->meter->read()
+  return impl_->meter ? impl_->meter->Read()
                       : std::vector<model::MeterReading>{};
 }
 
@@ -907,15 +907,15 @@ std::optional<std::string> LivePipeline::param(const std::string& name) const {
   return element ? PropertyText(G_OBJECT(element), p->property) : std::nullopt;
 }
 
-std::optional<std::string> LivePipeline::push(const std::string& sink_port,
+std::optional<std::string> LivePipeline::Push(const std::string& sink_port,
                                               const Frame& frame) {
-  return impl_->frames->push(sink_port, frame);
+  return impl_->frames->Push(sink_port, frame);
 }
 
 void LivePipeline::OnFrame(const std::string& src_port, FrameFn fn) {
   impl_->frames->OnFrame(src_port, std::move(fn));
 }
 
-void LivePipeline::stop() { impl_->stop(); }
+void LivePipeline::Stop() { impl_->Stop(); }
 
 }  // namespace gps::gst

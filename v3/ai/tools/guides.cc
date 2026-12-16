@@ -10,9 +10,9 @@ namespace gps::ai {
 namespace {
 
 template <class E>
-std::string options() {
+std::string Options() {
   std::string out;
-  for (const std::string& name : forge::names<E>()) {
+  for (const std::string& name : forge::Names<E>()) {
     out += (out.empty() ? "`" : ", `") + name + "`";
   }
   return out;
@@ -109,11 +109,11 @@ The library is a GStreamer plugin too: `GST_PLUGIN_PATH=<outputDir> gst-launch-1
 GstPipeStudio makes the streaming engine, not the program's own windows: when a user wants those, hand over the library and the text of step 4.
 )";
 
-std::string row(const char* key, const std::string& says) {
+std::string Row(const char* key, const std::string& says) {
   return "| `" + std::string(key) + "` | " + says + " |\n";
 }
 
-std::string keys() {
+std::string Keys() {
   using gps::forge::Archetype;
   using gps::forge::Coordination;
   using gps::forge::Direction;
@@ -123,33 +123,33 @@ std::string keys() {
   using gps::forge::Presence;
   using gps::forge::PropertyType;
   return "\n| Key | Says |\n|---|---|\n" +
-         row("archetype",
-             "the kind of element: " + options<Archetype>() +
+         Row("archetype",
+             "the kind of element: " + Options<Archetype>() +
                  ". `Auto` (when not given) goes by the ports: a `sink` and a "
                  "`src` of raw video are a "
                  "`VideoFilter`, of raw audio an `AudioFilter`, of anything "
                  "else a `Transform`; one port is a `Source` or a `Sink`; "
                  "more, or other names, a `GeneralElement`") +
-         row("ports", "a list of `name`, `direction` " + options<Direction>() +
-                          ", `capsPreset` " + options<forge::Caps>() +
+         Row("ports", "a list of `name`, `direction` " + Options<Direction>() +
+                          ", `capsPreset` " + Options<forge::Caps>() +
                           ", `capsDetail` (raw formats: `RGBA` or `RGBA,NV12`; "
                           "of `CustomMime` the caps themselves), `presence` " +
-                          options<Presence>() + ", `inputMode` " +
-                          options<Input>() +
+                          Options<Presence>() + ", `inputMode` " +
+                          Options<Input>() +
                           " with `mailboxDefault` or `queueCapacity` and "
                           "`overflowPolicy` " +
-                          options<Overflow>()) +
-         row("properties",
-             "a list of `name`, `type` " + options<PropertyType>() +
+                          Options<Overflow>()) +
+         Row("properties",
+             "a list of `name`, `type` " + Options<PropertyType>() +
                  ", `default`, `min`, `max` (all three as text), `blurb`, "
                  "`mutability` (the state up to which it "
                  "can be set) " +
-                 options<Mutability>() + ", `controllable`") +
-         row("coordination",
-             options<Coordination>() +
+                 Options<Mutability>() + ", `controllable`") +
+         Row("coordination",
+             Options<Coordination>() +
                  "; of two or more `BoundedQueue` ports, with `toleranceMs`: "
                  "whether a buffer of each is waited for") +
-         row("live",
+         Row("live",
              "of a source: true when it makes its data in real time "
              "(`clockSync` of a sink: it shows each buffer at its time)") +
          "| `description`, `klass`, `author`, `version`, `license`, "
@@ -159,7 +159,7 @@ std::string keys() {
 
 }  // namespace
 
-std::string ElementGuide() { return kElement + keys() + kExample; }
+std::string ElementGuide() { return kElement + Keys() + kExample; }
 std::string RuntimeGuide() { return kRuntime; }
 
 }  // namespace gps::ai

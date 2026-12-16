@@ -90,13 +90,13 @@ std::optional<std::string> SetParam(Placed& p, const Graph::Expose& param,
          " is not in the template";
 }
 
-std::variant<Placed, std::string> place(const Graph& tmpl,
+std::variant<Placed, std::string> Place(const Graph& tmpl,
                                         const Graph::Template& ref,
                                         model::ElementNames& names) {
   Placed p;
   for (const auto& e : tmpl.elements()) {
     Graph::Element copy = e;
-    copy.name = names.fresh(e.factory);
+    copy.name = names.Fresh(e.factory);
     copy.group.clear();
     p.by_inside[e.name] = copy.name;
     p.elements.push_back(std::move(copy));
@@ -122,7 +122,7 @@ std::variant<Placed, std::string> place(const Graph& tmpl,
 
 }  // namespace
 
-std::variant<Graph, std::string> expand(const Graph& doc,
+std::variant<Graph, std::string> Expand(const Graph& doc,
                                         const TemplateSource& source) {
   model::ElementNames names(doc);
   std::map<std::string, Placed> placed;  // reference id -> what it became
@@ -133,12 +133,12 @@ std::variant<Graph, std::string> expand(const Graph& doc,
       continue;
     }
     const std::string& name =
-        *t.get("template");  // doc.conffile made sure it is there
+        *t.Get("template");  // doc.conffile made sure it is there
     auto tmpl = source(name);
     if (auto* why = std::get_if<std::string>(&tmpl)) {
       return "template " + name + ": " + *why;
     }
-    auto p = place(std::get<Graph>(tmpl), t, names);
+    auto p = Place(std::get<Graph>(tmpl), t, names);
     if (auto* why = std::get_if<std::string>(&p)) {
       return "template " + name + ": " + *why;
     }
@@ -162,10 +162,10 @@ std::variant<Graph, std::string> expand(const Graph& doc,
   Graph::Header header = doc.header();
   header.next = names.next();
   out.SetHeader(header);
-  for (const auto& e : doc.elements()) out.add(e);
+  for (const auto& e : doc.elements()) out.Add(e);
   for (const auto& [id, p] : placed) {
-    for (const auto& e : p.elements) out.add(e);
-    for (const auto& l : p.links) out.add(l);
+    for (const auto& e : p.elements) out.Add(e);
+    for (const auto& l : p.links) out.Add(l);
   }
   for (Graph::Link l : doc.links()) {
     if (!reach(l.src.element, l.src.template_name) ||
@@ -174,16 +174,16 @@ std::variant<Graph, std::string> expand(const Graph& doc,
              model::DisplayName(l.sink) +
              " names a member its template does not have";
     }
-    out.add(l);
+    out.Add(l);
   }
   for (Graph::Expose x : doc.exposed()) {
     if (!reach(x.element, x.property)) {
       return "expose '" + x.name +
              "' names a member its template does not have";
     }
-    out.add(x);
+    out.Add(x);
   }
-  for (const auto& t : kept) out.add(t);
+  for (const auto& t : kept) out.Add(t);
   return out;
 }
 
@@ -195,7 +195,7 @@ std::string FileOf(const std::string& folder, const std::string& name) {
 }
 
 // The folders that are looked in, the first one first.
-std::vector<std::string> searched(const std::string& folder,
+std::vector<std::string> Searched(const std::string& folder,
                                   const std::vector<std::string>& libraries) {
   std::vector<std::string> out;
   if (!folder.empty()) out.push_back(folder + "/" + kTemplatesFolder);
@@ -210,7 +210,7 @@ TemplateSource FileSourceIn(const std::string& folder,
     if (std::find(opening->begin(), opening->end(), name) != opening->end()) {
       return std::string("it contains itself");
     }
-    const std::vector<std::string> folders = searched(folder, libraries);
+    const std::vector<std::string> folders = Searched(folder, libraries);
     for (const std::string& dir : folders) {
       const std::string path = FileOf(dir, name);
       const auto text = os::ReadFile(path);
@@ -221,7 +221,7 @@ TemplateSource FileSourceIn(const std::string& folder,
       }
       opening->push_back(name);
       auto opened =
-          expand(std::get<Graph>(read),
+          Expand(std::get<Graph>(read),
                  FileSourceIn(os::FolderOf(path), libraries, opening));
       opening->pop_back();
       return opened;
@@ -249,7 +249,7 @@ std::vector<TemplateFile> TemplateFiles(
     const std::string& folder, const std::vector<std::string>& libraries) {
   std::map<std::string, TemplateFile>
       found;  // by file name: the one in the first folder is it
-  for (const std::string& dir : searched(folder, libraries)) {
+  for (const std::string& dir : Searched(folder, libraries)) {
     for (const std::string& path : os::FilesIn(dir, ".conf")) {
       const auto read = ReadConf(os::ReadFile(path).value_or(""));
       std::string name =
@@ -275,12 +275,12 @@ std::optional<std::string> SaveTemplate(const Graph& doc,
                                         const std::string& library,
                                         bool overwrite) {
   if (name.empty()) return "the template has no name";
-  auto opened = expand(doc, source);
+  auto opened = Expand(doc, source);
   if (auto* why = std::get_if<std::string>(&opened)) return *why;
   Graph& content = std::get<Graph>(opened);
   if (content.elements().empty()) return "there is nothing in the document";
   const std::string path = FileOf(library, name);
-  if (!overwrite && os::exists(path)) {
+  if (!overwrite && os::Exists(path)) {
     return "there is a template at " + path + " already";
   }
   Graph::Header header = content.header();
@@ -295,10 +295,10 @@ std::optional<std::string> KeepTemplates(const Graph& doc,
   const std::string to = folder + "/" + kTemplatesFolder;
   for (const Graph::Template& t : doc.templates()) {
     if (!doc.IsReference(t)) continue;
-    const std::string& name = *t.get("template");
+    const std::string& name = *t.Get("template");
     const auto content = source(name);
     const std::string path = FileOf(to, name);
-    if (!std::holds_alternative<Graph>(content) || os::exists(path)) continue;
+    if (!std::holds_alternative<Graph>(content) || os::Exists(path)) continue;
     if (auto why =
             os::WriteFileAtomic(path, WriteConf(std::get<Graph>(content)))) {
       return why;

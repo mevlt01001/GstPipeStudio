@@ -34,7 +34,7 @@ struct FakeEngine : engine::Engine {
 
   // pads: "sink|<src_%u?"; '<' a src pad, '?' at the end Request, '~'
   // Sometimes, else Always. properties: "-name" read-only.
-  void knows(const std::string& factory, const std::string& pads,
+  void Knows(const std::string& factory, const std::string& pads,
              const std::vector<std::string>& properties = {}) {
     model::FactoryInfo info;
     info.entry.factory = factory;
@@ -64,42 +64,42 @@ struct FakeEngine : engine::Engine {
     known[factory] = info;
   }
 
-  std::variant<model::FactoryInfo, std::string> factory(
+  std::variant<model::FactoryInfo, std::string> Factory(
       const std::string& name) override {
     const auto it = known.find(name);
     if (it == known.end()) return "factory " + name + " was not found";
     return it->second;
   }
-  engine::Report validate(const model::Plan& plan,
+  engine::Report Validate(const model::Plan& plan,
                           const engine::ValidateOptions&,
                           const engine::CancelToken& cancel) override {
     return on_validate ? on_validate(plan, cancel) : engine::Report{};
   }
 
-  std::vector<model::FactoryEntry> factories() override {
+  std::vector<model::FactoryEntry> Factories() override {
     std::vector<model::FactoryEntry> out;
     for (const auto& [name, info] : known) out.push_back(info.entry);
     return out;
   }
-  engine::RunHandle run(
+  engine::RunHandle Run(
       const model::Plan& plan, const model::ParamValues&,
       const engine::RunOptions& options,
       std::shared_ptr<engine::RunObserver> observer) override {
     return on_run ? on_run(plan, options, std::move(observer))
                   : engine::RunHandle(nullptr);
   }
-  std::variant<model::Imported, std::string> import(const std::string& text,
+  std::variant<model::Imported, std::string> Import(const std::string& text,
                                                     std::int64_t) override {
     return on_import ? on_import(text) : "fake";
   }
 
   // Not asked by any of them.
-  model::VersionInfo version() override { return {}; }
-  std::variant<std::vector<std::string>, std::string> compatible(
+  model::VersionInfo Version() override { return {}; }
+  std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string&) override {
     return std::string("fake");
   }
-  std::variant<model::ParsedCaps, std::string> caps(
+  std::variant<model::ParsedCaps, std::string> Caps(
       const std::string&) override {
     return std::string("fake");
   }
@@ -107,7 +107,7 @@ struct FakeEngine : engine::Engine {
       const std::string&) override {
     return std::string("fake");
   }
-  void refresh() override {}
+  void Refresh() override {}
 };
 
 }  // namespace gps::testing

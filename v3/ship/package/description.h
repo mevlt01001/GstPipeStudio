@@ -15,7 +15,7 @@ namespace gps::ship {
 
 // Asks about the name and every element; the string says why the plan cannot be
 // packaged.
-std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
+std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
                                              const Order& order);
 
 }  // namespace gps::ship

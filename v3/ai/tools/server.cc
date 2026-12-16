@@ -23,30 +23,30 @@ const char* const kVersions[] = {
 std::string ToolResult(const Answer& answer) {
   json::Writer w;
   w.BeginObject()
-      .key("content")
+      .Key("content")
       .BeginArray()
       .BeginObject()
-      .key("type")
-      .string("text")
-      .key("text")
-      .string(answer.text)
-      .end()
-      .end();
-  return w.key("isError").boolean(!answer.ok).end().str();
+      .Key("type")
+      .String("text")
+      .Key("text")
+      .String(answer.text)
+      .End()
+      .End();
+  return w.Key("isError").Boolean(!answer.ok).End().str();
 }
 
-Answer call(const Studio& studio, const std::string& name,
+Answer Call(const Studio& studio, const std::string& name,
             const json::Value& params, const Stop& stop) {
-  for (const Tool& t : tools()) {
+  for (const Tool& t : Tools()) {
     if (t.name != name) continue;
     json::Value none;
     none.type = json::Value::Type::kObject;
-    const json::Value* sent = given(params, "arguments");
+    const json::Value* sent = Given(params, "arguments");
     const json::Value& arguments = sent ? *sent : none;
     if (arguments.type != json::Value::Type::kObject) {
       return {name + ": arguments must be an object", false};
     }
-    if (auto why = problem(t.arguments, arguments)) {
+    if (auto why = Problem(t.arguments, arguments)) {
       return {name + ": " + *why, false};
     }
     Answer answer = t.run(studio, arguments, stop);
@@ -61,43 +61,43 @@ std::string ContentOf(const Reply& reply) {
   if (reply.code == 0) return reply.result;
   json::Writer w;
   return w.BeginObject()
-      .key("code")
-      .integer(reply.code)
-      .key("message")
-      .string(reply.why)
-      .end()
+      .Key("code")
+      .Integer(reply.code)
+      .Key("message")
+      .String(reply.why)
+      .End()
       .str();
 }
 
 }  // namespace
 
-std::string Server::initialize(const json::Value& params) {
-  if (const json::Value* client = given(params, "clientInfo")) {
-    if (given(*client, "name")) clientName_ = text(*client, "name");
-    clientVersion_ = text(*client, "version");
+std::string Server::Initialize(const json::Value& params) {
+  if (const json::Value* client = Given(params, "clientInfo")) {
+    if (Given(*client, "name")) clientName_ = Text(*client, "name");
+    clientVersion_ = Text(*client, "version");
   }
   std::string version = std::end(kVersions)[-1];
   for (const char* known : kVersions) {
-    if (text(params, "protocolVersion") == known) version = known;
+    if (Text(params, "protocolVersion") == known) version = known;
   }
   json::Writer w;
   w.BeginObject()
-      .key("protocolVersion")
-      .string(version)
-      .key("capabilities")
+      .Key("protocolVersion")
+      .String(version)
+      .Key("capabilities")
       .BeginObject();
   for (const char* offered : {"tools", "resources", "prompts"}) {
-    w.key(offered).BeginObject().end();
+    w.Key(offered).BeginObject().End();
   }
-  w.end()
-      .key("serverInfo")
+  w.End()
+      .Key("serverInfo")
       .BeginObject()
-      .key("name")
-      .string("gps-mcp")
-      .key("version")
-      .string(version_)
-      .end();
-  return w.key("instructions").string(briefing()).end().str();
+      .Key("name")
+      .String("gps-mcp")
+      .Key("version")
+      .String(version_)
+      .End();
+  return w.Key("instructions").String(Briefing()).End().str();
 }
 
 Server::Outcome Server::outcome(const Request& request, const Stop& stop) {
@@ -108,24 +108,24 @@ Server::Outcome Server::outcome(const Request& request, const Stop& stop) {
     return Outcome{{"", code, why}, target, why};
   };
 
-  if (method == "initialize") return {result(initialize(params)), ""};
+  if (method == "initialize") return {result(Initialize(params)), ""};
   if (method == "tools/list") return {result(ToolList()), ""};
   if (method == "resources/list") return {result(ResourceList()), ""};
   if (method == "prompts/list") return {result(PromptList()), ""};
   if (method == "tools/call") {
-    const std::string name = text(params, "name");
-    const Answer answer = call(studio_, name, params, stop);
+    const std::string name = Text(params, "name");
+    const Answer answer = Call(studio_, name, params, stop);
     return {result(ToolResult(answer)), name, answer.ok ? "" : answer.text};
   }
   if (method == "resources/read") {
-    const std::string uri = text(params, "uri");
+    const std::string uri = Text(params, "uri");
     const auto content = resource(studio_, uri, stop);
     return content ? Outcome{result(*content), uri}
                    : error(kBadParams, uri, "Unknown resource: " + uri);
   }
   if (method == "prompts/get") {
-    const std::string name = text(params, "name");
-    const json::Value* arguments = given(params, "arguments");
+    const std::string name = Text(params, "name");
+    const json::Value* arguments = Given(params, "arguments");
     const auto content = prompt(name, arguments ? *arguments : json::Value{});
     return content ? Outcome{result(*content), name}
                    : error(kBadParams, name, "Unknown prompt: " + name);
@@ -141,7 +141,7 @@ Reply Server::answer(const Request& request,
   if (method == "initialize" || method == "tools/call" ||
       method == "resources/read" || method == "prompts/get") {
     const auto why =
-        log_.record({clientName_, clientVersion_, "headless", method, o.target,
+        log_.Record({clientName_, clientVersion_, "headless", method, o.target,
                      request.line, ContentOf(o.reply), os::MsSince(began),
                      o.error.empty(), o.error});
     if (why && !logFailed_) {

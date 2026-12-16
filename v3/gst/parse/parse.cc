@@ -103,7 +103,7 @@ bool HasSometimesTemplate(const Held<GstElement>& element) {
 
 // Plays the pipeline until its first error, its end or the time is up:
 // decodebin and the like make their pads then.
-void probe(GstElement* root, std::int64_t ms, Warnings& warnings) {
+void Probe(GstElement* root, std::int64_t ms, Warnings& warnings) {
   if (gst_element_set_state(root, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
     warnings.push_back(
@@ -162,7 +162,7 @@ std::vector<GstElement*> FlowOrder(const Elements& by_name) {
 // pad's zorder) compares equal too.
 class Fresh {
  public:
-  GstElement* element(GstElement* like) {
+  GstElement* Element(GstElement* like) {
     Held<GstElement>& made = made_[like];
     GstElementFactory* factory = gst_element_get_factory(like);
     if (!made && factory) {
@@ -172,9 +172,9 @@ class Fresh {
     }
     return made.get();
   }
-  Held<GstPad> pad(GstElement* owner, GstPad* like,
+  Held<GstPad> Pad(GstElement* owner, GstPad* like,
                    model::PadPresence presence) {
-    GstElement* e = element(owner);
+    GstElement* e = Element(owner);
     if (!e) return nullptr;
     return Held<GstPad>(
         presence == model::PadPresence::kRequest
@@ -218,7 +218,7 @@ void ReadPads(GstElement* e, model::Plan::Element& made,
     }
     const PadOrigin sink = pad_origin(peer.pad.get());
     const Held<GstPad> fresh_sink =
-        fresh.pad(target->first, peer.pad.get(), sink.presence);
+        fresh.Pad(target->first, peer.pad.get(), sink.presence);
     out.plan.links.push_back(
         {model::SrcKeyOf(made.name, NameOf(pad.get()), origin.template_name,
                          always, ordinal),
@@ -253,11 +253,11 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
       written;  // read before playing changes any
   for (const auto& e : elements) {
     written[e.get()] =
-        ChangedProperties(e.get(), fresh.element(e.get()), out.warnings);
+        ChangedProperties(e.get(), fresh.Element(e.get()), out.warnings);
   }
   if (probe_ms > 0 &&
       std::any_of(elements.begin(), elements.end(), HasSometimesTemplate)) {
-    probe(root.get(), probe_ms, out.warnings);
+    Probe(root.get(), probe_ms, out.warnings);
     elements = ElementsOf(root.get());
   }
 
@@ -272,11 +272,11 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
     }
     model::Plan::Element made;
     made.factory = NameOf(factory);
-    made.name = names[e] = new_names.fresh(made.factory);
+    made.name = names[e] = new_names.Fresh(made.factory);
     const auto known = written.find(e);
     made.props = known != written.end()
                      ? known->second
-                     : ChangedProperties(e, fresh.element(e), out.warnings);
+                     : ChangedProperties(e, fresh.Element(e), out.warnings);
     out.plan.elements.push_back(std::move(made));
   }
   for (size_t i = 0; i < order.size(); ++i) {

@@ -25,12 +25,13 @@ CheckOptions:
   readability-identifier-naming.EnumCase: CamelCase
   readability-identifier-naming.TypeAliasCase: CamelCase
   readability-identifier-naming.TemplateParameterCase: CamelCase
-  # google-cloud-cpp: aNy_CasE. v3: PascalCase, or snake_case for accessors and names that would hide a type;
-  # never camelCase. C entry points (gps_, gst_) keep their C names.
+  # google-cloud-cpp: aNy_CasE. v3: PascalCase; snake_case only for accessors and mutators (set_*) and for a name whose
+  # PascalCase would hide a type (Google). clang-tidy cannot tell an accessor, so both are listed by name; a new one
+  # is added here. C entry points (gps_, gst_) keep their C names. Never camelCase.
   readability-identifier-naming.FunctionCase: CamelCase
-  readability-identifier-naming.FunctionIgnoredRegexp: '^([a-z][a-z0-9_]*|(gps|gst)_[a-z0-9_]+)$'
+  readability-identifier-naming.FunctionIgnoredRegexp: '^((gps|gst)_[a-z0-9_]+|answer|build_error|elements|folder|frame_fn|pad_origin|package|pads|places|port|prompt|property|range|resource|self|settled|spec|why)$'
   readability-identifier-naming.MethodCase: CamelCase
-  readability-identifier-naming.MethodIgnoredRegexp: '^[a-z][a-z0-9_]*$'
+  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|all|cancelled|count|current|elements|exact|exposed|folder|graph|header|kind|links|modified|next|path|pipeline|readiness|snapshot|str|templates|text|validation|why|answer|entry|link|outcome|pads|param|source|value)$'
   readability-identifier-naming.VariableCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case
   readability-identifier-naming.ClassMemberCase: lower_case

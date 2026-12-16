@@ -14,5 +14,5 @@ int main() {
   const double ms = gps::os::MsSince(begin);
   GPS_CHECK(ms >= 20 && ms < 5000);
   GPS_CHECK(gps::os::MsSince(gps::os::Now()) < ms);
-  return gps::testing::finish("clock_test");
+  return gps::testing::Finish("clock_test");
 }

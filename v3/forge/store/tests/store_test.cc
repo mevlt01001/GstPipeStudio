@@ -20,10 +20,10 @@
 namespace json = gps::json;
 namespace os = gps::os;
 namespace testing = gps::testing;
-using gps::forge::binaries;
+using gps::forge::Binaries;
 using gps::forge::Entry;
 using gps::forge::Installed;
-using gps::forge::name;
+using gps::forge::Name;
 using gps::forge::Port;
 using gps::forge::Spec;
 using gps::forge::State;
@@ -40,9 +40,9 @@ Spec spec(const std::string& id) {
   return s;
 }
 
-std::string ids(const Store& store) {
+std::string Ids(const Store& store) {
   std::string out;
-  for (const Entry& e : store.list()) out += e.spec.id + " ";
+  for (const Entry& e : store.List()) out += e.spec.id + " ";
   return out;
 }
 
@@ -52,31 +52,31 @@ int main() {
   os::TempFolder tmp("gps-v3-store");
   const std::string root = tmp.path() + "/plugins";
   Store store(root);
-  GPS_CHECK(store.list().empty() &&
-            !os::exists(root));  // looking makes nothing
+  GPS_CHECK(store.List().empty() &&
+            !os::Exists(root));  // looking makes nothing
 
-  GPS_CHECK(!store.add(spec("zoom"),
+  GPS_CHECK(!store.Add(spec("zoom"),
                        {{"zoom.cpp", "code"}, {"CMakeLists.txt", "make"}}));
-  GPS_CHECK(!store.add(spec("blur"), {{"blur.cpp", "b"}}));
-  GPS_CHECK_EQ(ids(store), std::string("blur zoom "));
-  const auto zoom = store.find("zoom");
+  GPS_CHECK(!store.Add(spec("blur"), {{"blur.cpp", "b"}}));
+  GPS_CHECK_EQ(Ids(store), std::string("blur zoom "));
+  const auto zoom = store.Find("zoom");
   GPS_CHECK(zoom && zoom->spec.long_name == "Element zoom" &&
             zoom->folder == root + "/zoom" &&
             zoom->source == root + "/zoom/zoom.cpp" &&
             zoom->module == "libgstzoom.so" && !zoom->binary_only);
-  GPS_CHECK(store.text("zoom", "zoom.cpp") == std::string("code") &&
-            !store.text("zoom", "none"));
+  GPS_CHECK(store.Text("zoom", "zoom.cpp") == std::string("code") &&
+            !store.Text("zoom", "none"));
   GPS_CHECK(
-      testing::contains(store.text("zoom", "plugin.json").value_or(""),
+      testing::Contains(store.Text("zoom", "plugin.json").value_or(""),
                         "\n    \"id\": \"zoom\",\n"));  // for people to read
-  GPS_CHECK(!store.find("none") && !store.find("../plugins/zoom"));
+  GPS_CHECK(!store.Find("none") && !store.Find("../plugins/zoom"));
 
-  GPS_CHECK_EQ(store.add(spec("zoom"), {}).value_or(""),
+  GPS_CHECK_EQ(store.Add(spec("zoom"), {}).value_or(""),
                std::string("The factory ID zoom is already in use."));
   auto write = [&](const std::string& path, const std::string& text) {
     GPS_CHECK(!os::WriteFileAtomic(root + "/" + path, text));
   };
-  const std::string manifest = *store.text("zoom", "plugin.json");
+  const std::string manifest = *store.Text("zoom", "plugin.json");
   auto manifest_of = [&](const std::string& id, const std::string& more) {
     std::string text = manifest;
     text.replace(text.find("\"zoom\""), 6, "\"" + id + "\"" + more);
@@ -91,9 +91,9 @@ int main() {
   write("escape/plugin.json", manifest_of("escape", ",\"module\":\"../x.so\""));
   write("loose", "a file");
   GPS_CHECK(symlink("zoom", (root + "/link").c_str()) == 0);
-  GPS_CHECK_EQ(ids(store), std::string("blur zoom "));
+  GPS_CHECK_EQ(Ids(store), std::string("blur zoom "));
   GPS_CHECK_EQ(
-      store.add(spec("empty"), {}).value_or(""),
+      store.Add(spec("empty"), {}).value_or(""),
       std::string(
           "The factory ID empty is already in use."));  // a folder of that name
 
@@ -101,93 +101,93 @@ int main() {
   write("imported/plugin.json",
         manifest_of("imported",
                     ",\"binaryOnly\":true,\"module\":\"libgstshared.so\""));
-  const auto imported = store.find("imported");
+  const auto imported = store.Find("imported");
   GPS_CHECK(imported && imported->binary_only &&
             imported->module == "libgstshared.so" && imported->source.empty());
   GPS_CHECK_EQ(
-      store.add(spec("shared"), {}).value_or(""),
+      store.Add(spec("shared"), {}).value_or(""),
       std::string("The module name libgstshared.so is already in use."));
-  GPS_CHECK(!os::exists(root + "/shared"));
+  GPS_CHECK(!os::Exists(root + "/shared"));
 
   // a change: all of it or nothing
   Spec next = spec("zoom");
   next.long_name = "Zoom 2";
-  GPS_CHECK(!store.replace(
+  GPS_CHECK(!store.Replace(
       next, {{"zoom.cpp", "code 2"}, {"CMakeLists.txt", "make 2"}}));
-  GPS_CHECK(store.find("zoom")->spec.long_name == "Zoom 2" &&
-            store.text("zoom", "zoom.cpp") == std::string("code 2"));
+  GPS_CHECK(store.Find("zoom")->spec.long_name == "Zoom 2" &&
+            store.Text("zoom", "zoom.cpp") == std::string("code 2"));
   next.long_name = "Zoom 3";
-  GPS_CHECK(testing::contains(
-      store.replace(next, {{"zoom.cpp", "code 3"}, {"missing.txt", "x"}})
+  GPS_CHECK(testing::Contains(
+      store.Replace(next, {{"zoom.cpp", "code 3"}, {"missing.txt", "x"}})
           .value_or(""),
       "missing.txt"));
-  GPS_CHECK(store.find("zoom")->spec.long_name == "Zoom 2" &&
-            store.text("zoom", "zoom.cpp") == std::string("code 2") &&
-            store.text("zoom", "CMakeLists.txt") == std::string("make 2"));
+  GPS_CHECK(store.Find("zoom")->spec.long_name == "Zoom 2" &&
+            store.Text("zoom", "zoom.cpp") == std::string("code 2") &&
+            store.Text("zoom", "CMakeLists.txt") == std::string("make 2"));
 
   if (geteuid() != 0) {  // a folder that cannot be written in: said, and
                          // nothing half made is left
     chmod(root.c_str(), 0555);
-    GPS_CHECK(store.add(spec("late"), {}).has_value());
+    GPS_CHECK(store.Add(spec("late"), {}).has_value());
     chmod(root.c_str(), 0755);
   }
   for (const std::string& folder : os::FoldersIn(root)) {
-    GPS_CHECK(!testing::contains(folder, ".new"));
+    GPS_CHECK(!testing::Contains(folder, ".new"));
   }
-  GPS_CHECK_EQ(binaries("/r"), std::string("/r/.bin"));
+  GPS_CHECK_EQ(Binaries("/r"), std::string("/r/.bin"));
 
   {  // building: what state a folder is in
     const std::string own = tmp.path() + "/building";
     Store s(own);
     GPS_CHECK(
-        !s.add(spec("el"), {{"el.cpp", "code"}, {"CMakeLists.txt", "make"}}));
+        !s.Add(spec("el"), {{"el.cpp", "code"}, {"CMakeLists.txt", "make"}}));
     auto put = [&](const std::string& path, const std::string& text) {
       GPS_CHECK(!os::WriteFileAtomic(own + "/" + path, text));
     };
     auto is = [&](State state, Installed installed) {
-      const auto e = s.find("el");
+      const auto e = s.Find("el");
       const bool ok = e && e->state == state && e->installed == installed;
       if (e && !ok) {
-        std::printf("   is: %s, %s\n", name(e->state), name(e->installed));
+        std::printf("   is: %s, %s\n", Name(e->state), Name(e->installed));
       }
       return ok;
     };
     const std::string not_yet = "Build el before installing it.",
-                      first = s.fingerprint("el");
-    GPS_CHECK(first.size() == 16 && s.fingerprint("none").empty());
+                      first = s.Fingerprint("el");
+    GPS_CHECK(first.size() == 16 && s.Fingerprint("none").empty());
     GPS_CHECK(is(State::kNeedsBuild, Installed::kNo));
-    GPS_CHECK_EQ(s.publish("el").value_or(""), not_yet);
+    GPS_CHECK_EQ(s.Publish("el").value_or(""), not_yet);
 
     // what is a source and what is not
     put("el/build/x.o", "1"), put("el/.git/HEAD", "1"), put("el/.hidden", "1");
-    GPS_CHECK_EQ(s.fingerprint("el"), first);
+    GPS_CHECK_EQ(s.Fingerprint("el"), first);
     put("el/sub/build/x.h", "1");
-    const std::string second = s.fingerprint("el");
+    const std::string second = s.Fingerprint("el");
     GPS_CHECK(second != first);
     put("el/sub/build/x.h", "2");
-    GPS_CHECK(s.fingerprint("el") != second);
+    GPS_CHECK(s.Fingerprint("el") != second);
     put("el/sub/build/x.h", "1");
-    GPS_CHECK_EQ(s.fingerprint("el"), second);
+    GPS_CHECK_EQ(s.Fingerprint("el"), second);
 
     // a module that was built but not verified is not installed
     put("el/build/libgstel.so", "module 1");
     GPS_CHECK(s.BuiltModule("el") == own + "/el/build/libgstel.so" &&
               is(State::kNeedsBuild, Installed::kNo));
-    GPS_CHECK_EQ(s.publish("el").value_or(""), not_yet);
-    GPS_CHECK(!s.record("el", {"", "", "it broke", "out"}));
+    GPS_CHECK_EQ(s.Publish("el").value_or(""), not_yet);
+    GPS_CHECK(!s.Record("el", {"", "", "it broke", "out"}));
     GPS_CHECK(is(State::kFailed, Installed::kNo) &&
-              s.find("el")->error == "it broke");
-    GPS_CHECK_EQ(s.publish("el").value_or(""), not_yet);
+              s.Find("el")->error == "it broke");
+    GPS_CHECK_EQ(s.Publish("el").value_or(""), not_yet);
 
-    GPS_CHECK(!s.record("el", {second, s.ModuleHash("el"), "",
+    GPS_CHECK(!s.Record("el", {second, s.ModuleHash("el"), "",
                                std::string(300 * 1024, 'x') + "end"}));
-    GPS_CHECK_EQ(s.fingerprint("el"), second);  // the record is no source
+    GPS_CHECK_EQ(s.Fingerprint("el"), second);  // the record is no source
     const auto record =
-        json::parse(os::ReadFile(own + "/el/.build-status.json").value_or(""));
-    GPS_CHECK(record && record->find("output")->text.size() == 256 * 1024 &&
-              record->find("output")->text.substr(256 * 1024 - 3) == "end");
+        json::Parse(os::ReadFile(own + "/el/.build-status.json").value_or(""));
+    GPS_CHECK(record && record->Find("output")->text.size() == 256 * 1024 &&
+              record->Find("output")->text.substr(256 * 1024 - 3) == "end");
     GPS_CHECK(is(State::kBuilt, Installed::kNo));
-    GPS_CHECK(!s.publish("el"));
+    GPS_CHECK(!s.Publish("el"));
     const std::string module = own + "/.bin/libgstel.so";
     GPS_CHECK(is(State::kBuilt, Installed::kCurrent) &&
               os::ReadFile(module) == std::string("module 1"));
@@ -195,22 +195,22 @@ int main() {
     put("el/build/libgstel.so",
         "other!!!");  // built by hand: not what was verified
     GPS_CHECK(is(State::kOutdated, Installed::kCurrent));
-    GPS_CHECK_EQ(s.publish("el").value_or(""), not_yet);
+    GPS_CHECK_EQ(s.Publish("el").value_or(""), not_yet);
     put("el/build/libgstel.so", "module 1");
     put("el/el.cpp", "code 2");
     GPS_CHECK(is(State::kOutdated, Installed::kCurrent));
-    GPS_CHECK_EQ(s.publish("el").value_or(""), not_yet);
+    GPS_CHECK_EQ(s.Publish("el").value_or(""), not_yet);
 
     // a new module: who has the old one open keeps it, and its second is always
     // a later one
     put("el/build/libgstel.so", "module 2");
     GPS_CHECK(
-        !s.record("el", {s.fingerprint("el"), s.ModuleHash("el"), "", ""}));
+        !s.Record("el", {s.Fingerprint("el"), s.ModuleHash("el"), "", ""}));
     GPS_CHECK(is(State::kBuilt, Installed::kOld));
     std::ifstream open(module);
     const std::int64_t ahead = os::WrittenAt(module) + 1000;
     os::SetWrittenAt(module, ahead);
-    GPS_CHECK(!s.publish("el") && is(State::kBuilt, Installed::kCurrent));
+    GPS_CHECK(!s.Publish("el") && is(State::kBuilt, Installed::kCurrent));
     GPS_CHECK_EQ(os::WrittenAt(module), ahead + 1);
     std::string old;
     std::getline(open, old);
@@ -229,7 +229,7 @@ int main() {
                       from = tmp.path() + "/from";
     Store s(own), other(from);
     GPS_CHECK(
-        !other.add(spec("el"), {{"el.cpp", "code"},
+        !other.Add(spec("el"), {{"el.cpp", "code"},
                                 {"CMakeLists.txt", "make"},
                                 {"sub/a.h", "h"},
                                 {"build/x.o", "o"},
@@ -237,10 +237,10 @@ int main() {
     const auto there = s.DefinitionIn(from + "/el");
     GPS_CHECK(std::holds_alternative<Spec>(there));
     GPS_CHECK(!s.AddFolder(std::get<Spec>(there), from + "/el"));
-    GPS_CHECK(s.text("el", "el.cpp") == std::string("code") &&
-              s.text("el", "sub/a.h") == std::string("h"));
-    GPS_CHECK(!os::exists(own + "/el/build") &&
-              s.find("el")->state ==
+    GPS_CHECK(s.Text("el", "el.cpp") == std::string("code") &&
+              s.Text("el", "sub/a.h") == std::string("h"));
+    GPS_CHECK(!os::Exists(own + "/el/build") &&
+              s.Find("el")->state ==
                   State::kNeedsBuild);  // not its build, nor what came of it
     GPS_CHECK_EQ(s.AddFolder(std::get<Spec>(there), from + "/el").value_or(""),
                  std::string("The factory ID el is already in use."));
@@ -252,29 +252,29 @@ int main() {
     };
     GPS_CHECK_EQ(why(from + "/none"),
                  "cannot read " + from + "/none/plugin.json");
-    os::remove(from + "/el/el.cpp");
+    os::Remove(from + "/el/el.cpp");
     GPS_CHECK(
-        testing::contains(why(from + "/el"), "Choose a plugin source folder"));
-    GPS_CHECK(!other.add(spec("linked"),
+        testing::Contains(why(from + "/el"), "Choose a plugin source folder"));
+    GPS_CHECK(!other.Add(spec("linked"),
                          {{"linked.cpp", "code"}, {"CMakeLists.txt", "make"}}));
     GPS_CHECK(symlink("/etc/passwd", (from + "/linked/extra").c_str()) == 0);
-    GPS_CHECK(testing::contains(
+    GPS_CHECK(testing::Contains(
         s.AddFolder(std::get<Spec>(s.DefinitionIn(from + "/linked")),
                     from + "/linked")
             .value_or(""),
         "require regular files: " + from + "/linked/extra"));
-    GPS_CHECK(!os::exists(own + "/linked"));
+    GPS_CHECK(!os::Exists(own + "/linked"));
 
     // a module with two factories: both or none
     const std::string module = tmp.path() + "/libgsttwo.so";
     GPS_CHECK(!os::WriteFileAtomic(module, "two"));
     GPS_CHECK(s.AddModule({spec("one"), spec("el")}, module).value_or("") ==
               "The factory ID el is already in use.");
-    GPS_CHECK(!os::exists(own + "/one") &&
-              !os::exists(own + "/.bin/libgsttwo.so"));
+    GPS_CHECK(!os::Exists(own + "/one") &&
+              !os::Exists(own + "/.bin/libgsttwo.so"));
     GPS_CHECK(!s.AddModule({spec("one"), spec("two")}, module));
     for (const char* id : {"one", "two"}) {
-      const auto e = s.find(id);
+      const auto e = s.Find(id);
       GPS_CHECK(e && e->binary_only && e->module == "libgsttwo.so" &&
                 e->source.empty() && e->state == State::kBuilt &&
                 e->installed == Installed::kCurrent);
@@ -285,12 +285,12 @@ int main() {
     GPS_CHECK_EQ(
         s.ModuleProblem("/x/two.so").value_or(""),
         std::string("Choose a GStreamer module named libgst<name>.so."));
-    os::remove(own + "/.bin/libgsttwo.so");
-    GPS_CHECK(s.find("one")->state == State::kNeedsBuild &&
+    os::Remove(own + "/.bin/libgsttwo.so");
+    GPS_CHECK(s.Find("one")->state == State::kNeedsBuild &&
               s.ModuleProblem(module));  // its elements still have the name
     GPS_CHECK_EQ(
         s.AddModule({spec("x")}, tmp.path() + "/libgstnone.so").value_or(""),
         "cannot read " + tmp.path() + "/libgstnone.so");
   }
-  return testing::finish("store_test");
+  return testing::Finish("store_test");
 }

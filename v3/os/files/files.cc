@@ -195,7 +195,7 @@ std::string AbsolutePath(const std::string& path) {
   return out.empty() ? "/" : out;
 }
 
-bool exists(const std::string& path) {
+bool Exists(const std::string& path) {
   struct stat st{};
   return lstat(path.c_str(), &st) == 0;
 }
@@ -235,7 +235,7 @@ std::optional<std::string> CopyFile(const std::string& from,
              : std::nullopt;
 }
 
-void remove(const std::string& path) {
+void Remove(const std::string& path) {
   nftw(
       path.c_str(),
       [](const char* one, const struct stat*, int, FTW*) {
@@ -323,7 +323,7 @@ TempFolder::TempFolder(const std::string& prefix, const std::string& parent) {
 
 std::optional<std::string> TempFolder::KeepAs(const std::string& path) {
   if (path_.empty()) return "cannot make " + path;
-  const int why = exists(path)                                    ? EEXIST
+  const int why = Exists(path)                                    ? EEXIST
                   : std::rename(path_.c_str(), path.c_str()) != 0 ? errno
                                                                   : 0;
   if (why != 0) return "cannot make " + path + ": " + std::strerror(why);
@@ -332,7 +332,7 @@ std::optional<std::string> TempFolder::KeepAs(const std::string& path) {
 }
 
 TempFolder::~TempFolder() {
-  if (!path_.empty()) remove(path_);
+  if (!path_.empty()) Remove(path_);
 }
 
 }  // namespace gps::os

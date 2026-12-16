@@ -19,11 +19,11 @@ struct Files {
   std::string cmake;   // kCMakeFile
 };
 
-Files generate(const Spec& spec);
+Files Generate(const Spec& spec);
 // The same files for a changed definition: only the marked regions are new. The
 // string says what is wrong with the markers. The id and the kind of element
 // must be those the files were made with.
-std::variant<Files, std::string> regenerate(const Spec& spec, const Files& now);
+std::variant<Files, std::string> Regenerate(const Spec& spec, const Files& now);
 
 // What the CMake file needs to be built: a CMake package, and what that one
 // asks pkg-config for.

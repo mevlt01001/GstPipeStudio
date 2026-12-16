@@ -39,20 +39,20 @@ void LogLine(const std::string& line) {
   std::fprintf(stderr, "%s\n", line.c_str());
 }
 
-int usage(os::JsonOut& out, const std::string& message) {
+int Usage(os::JsonOut& out, const std::string& message) {
   LogLine(message);
-  out.line(wire::ToJson(wire::ErrorReply{message}));
+  out.Line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
 struct Print : engine::RunObserver {
   explicit Print(os::JsonOut& out) : out(out) {}
   os::JsonOut& out;
-  void log(const std::string& line) override { LogLine(line); }
-  void sample(const engine::MetricsSample& s) override {
-    out.line(wire::ToJson(s));
+  void Log(const std::string& line) override { LogLine(line); }
+  void Sample(const engine::MetricsSample& s) override {
+    out.Line(wire::ToJson(s));
   }
-  void finished(const engine::RunResult&) override {}
+  void Finished(const engine::RunResult&) override {}
 };
 
 }  // namespace
@@ -60,7 +60,7 @@ struct Print : engine::RunObserver {
 int main(int argc, char** argv) {
   os::JsonOut out;
   std::string why;
-  if (!gst::init(&argc, &argv, &why)) {
+  if (!gst::Init(&argc, &argv, &why)) {
     LogLine("GStreamer cannot start: " + why);
     return 2;
   }
@@ -72,33 +72,33 @@ int main(int argc, char** argv) {
   for (size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--timeout-ms") {
       if (i + 1 >= args.size()) {
-        return usage(out, "--timeout-ms needs a number of milliseconds");
+        return Usage(out, "--timeout-ms needs a number of milliseconds");
       }
       const auto ms = engine::policy::TimeoutFromText(args[++i]);
-      if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
+      if (auto* bad = std::get_if<std::string>(&ms)) return Usage(out, *bad);
       options.timeout_ms = std::get<std::int64_t>(ms);
     } else if (path.empty() && args[i].rfind("--", 0) != 0) {
       path = args[i];
     } else {
-      return usage(out, kUsage);
+      return Usage(out, kUsage);
     }
   }
-  if (path.empty()) return usage(out, kUsage);
+  if (path.empty()) return Usage(out, kUsage);
 
   const char* library =
       std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
                                          // here, passed down
   const auto planned =
       doc::PlanOfFile(path, os::PathList(library ? library : ""));
-  if (auto* bad = std::get_if<std::string>(&planned)) return usage(out, *bad);
+  if (auto* bad = std::get_if<std::string>(&planned)) return Usage(out, *bad);
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
-  engine::RunHandle handle = engine.run(std::get<model::Plan>(planned), {},
+  engine::RunHandle handle = engine.Run(std::get<model::Plan>(planned), {},
                                         options, std::make_shared<Print>(out));
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.line(wire::ToJson(result));
+  out.Line(wire::ToJson(result));
   using End = engine::RunResult::End;
   return result.end == End::kError || result.end == End::kRefused ? 1 : 0;
 }

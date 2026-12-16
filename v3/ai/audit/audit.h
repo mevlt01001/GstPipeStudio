@@ -28,7 +28,7 @@ class AuditLog {
   explicit AuditLog(std::string folder) : folder_(std::move(folder)) {}
   // Adds it, under the next number, with the time and this process. nullopt, or
   // why it could not.
-  std::optional<std::string> record(const Entry& entry);
+  std::optional<std::string> Record(const Entry& entry);
 
  private:
   std::string folder_;

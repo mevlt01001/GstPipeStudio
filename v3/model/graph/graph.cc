@@ -9,32 +9,32 @@
 
 namespace gps::model {
 
-const std::string* Graph::Template::get(const std::string& key) const {
+const std::string* Graph::Template::Get(const std::string& key) const {
   for (const auto& kv : keys) {
     if (kv.first == key) return &kv.second;
   }
   return nullptr;
 }
 
-const Graph::Element* Graph::find(const std::string& name) const {
+const Graph::Element* Graph::Find(const std::string& name) const {
   for (const Element& e : elements_) {
     if (e.name == name) return &e;
   }
   return nullptr;
 }
 
-bool Graph::holds(const std::string& copy) const {
+bool Graph::Holds(const std::string& copy) const {
   return std::any_of(elements_.begin(), elements_.end(),
                      [&](const Element& e) { return e.group == copy; }) ||
          std::any_of(templates_.begin(), templates_.end(),
                      [&](const Template& t) {
-                       const std::string* parent = t.get("parent");
+                       const std::string* parent = t.Get("parent");
                        return parent && *parent == copy;
                      });
 }
 
 bool Graph::IsReference(const Template& copy) const {
-  return !copy.get("parent") && !holds(copy.id);
+  return !copy.Get("parent") && !Holds(copy.id);
 }
 
 ElementNames::ElementNames(const Graph& doc) : next_(doc.header().next) {
@@ -44,7 +44,7 @@ ElementNames::ElementNames(const Graph& doc) : next_(doc.header().next) {
   }
 }
 
-std::string ElementNames::fresh(const std::string& factory) {
+std::string ElementNames::Fresh(const std::string& factory) {
   std::string base;
   for (char c : factory) {
     base += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';

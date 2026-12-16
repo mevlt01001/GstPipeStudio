@@ -95,7 +95,7 @@ int main() {
                 "cannot make " + place + ": File exists");
     }
     GPS_CHECK(gps::os::ReadFile(place + "/f") == std::string("x") &&
-              !gps::os::exists(left));
+              !gps::os::Exists(left));
     GPS_CHECK(!gps::os::WriteFileAtomic(root + "/a/f", "x") &&
               !gps::os::WriteFileAtomic(root + "/.hidden/f", "x"));
     GPS_CHECK(symlink("b", (root + "/link").c_str()) == 0 &&
@@ -103,8 +103,8 @@ int main() {
     GPS_CHECK(gps::os::FoldersIn(root) ==
               std::vector<std::string>({root + "/a", root + "/b"}));
     GPS_CHECK(gps::os::FoldersIn(root + "/none").empty());
-    GPS_CHECK(gps::os::exists(root + "/broken") &&
-              !gps::os::exists(root + "/none"));
+    GPS_CHECK(gps::os::Exists(root + "/broken") &&
+              !gps::os::Exists(root + "/none"));
     GPS_CHECK_EQ(gps::os::AbsolutePath(""), std::string());
     GPS_CHECK_EQ(gps::os::AbsolutePath("/a//b/./c/../"), std::string("/a/b"));
     GPS_CHECK_EQ(gps::os::AbsolutePath("/../x/.."), std::string("/"));
@@ -163,11 +163,11 @@ int main() {
     gps::os::SetWrittenAt(place + "/f", 1234);
     GPS_CHECK(gps::os::WrittenAt(place + "/f") == 1234 &&
               gps::os::WrittenAt(root + "/none") == 0);
-    gps::os::remove(root + "/link");  // the link, not what it points at
-    gps::os::remove(root + "/a");
-    gps::os::remove(root + "/none");
-    GPS_CHECK(!gps::os::exists(root + "/link") &&
-              !gps::os::exists(root + "/a") && gps::os::exists(place + "/f"));
+    gps::os::Remove(root + "/link");  // the link, not what it points at
+    gps::os::Remove(root + "/a");
+    gps::os::Remove(root + "/none");
+    GPS_CHECK(!gps::os::Exists(root + "/link") &&
+              !gps::os::Exists(root + "/a") && gps::os::Exists(place + "/f"));
   }
   {
     gps::os::TempFolder t("gps-files-make");
@@ -183,5 +183,5 @@ int main() {
   GPS_CHECK_EQ(gps::os::AbsolutePath("/"), std::string("/"));
   GPS_CHECK(gps::os::AbsolutePath("x").size() > 2 &&
             gps::os::AbsolutePath("x")[0] == '/');
-  return gps::testing::finish("files_test");
+  return gps::testing::Finish("files_test");
 }

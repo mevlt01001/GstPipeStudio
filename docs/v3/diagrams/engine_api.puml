@@ -50,9 +50,9 @@ abstract C_0018002792955903834558 {
 ..
 +operator=(const engine::RunObserver &) = deleted : engine::RunObserver &
 ..
-{abstract} +finished(const engine::RunResult & result) = 0 : void
-{abstract} +log(const std::string & line) = 0 : void
-+sample(const engine::MetricsSample &) : void
+{abstract} +Finished(const engine::RunResult & result) = 0 : void
+{abstract} +Log(const std::string & line) = 0 : void
++Sample(const engine::MetricsSample &) : void
 __
 }
 abstract "engine::RunControl" as C_0008003477826628786486
@@ -63,9 +63,9 @@ abstract C_0008003477826628786486 {
 ..
 +operator=(const engine::RunControl &) = deleted : engine::RunControl &
 ..
+{abstract} +Stop() = 0 : void
+{abstract} +Wait() = 0 : engine::RunResult
 {abstract} +WaitFor(std::int64_t ms) = 0 : bool
-{abstract} +stop() = 0 : void
-{abstract} +wait() = 0 : engine::RunResult
 __
 }
 class "engine::RunHandle" as C_0011764215084859727250
@@ -78,9 +78,9 @@ class C_0011764215084859727250 {
 +operator=(engine::RunHandle &&) noexcept = default : engine::RunHandle &
 +operator=(const engine::RunHandle &) = deleted : engine::RunHandle &
 ..
++Stop() : void
++Wait() : engine::RunResult
 +WaitUntil(const std::function<bool ()> & should_stop, std::int64_t poll_ms) : engine::RunResult
-+stop() : void
-+wait() : engine::RunResult
 __
 -control_ : std::unique_ptr<RunControl>
 }
@@ -94,7 +94,7 @@ class "engine::CancelToken" as C_0005957102893750596137
 class C_0005957102893750596137 {
 +CancelToken(std::function<bool ()> also = = {}) : void
 ..
-+cancel() : void
++Cancel() : void
 +cancelled() const : bool
 __
 -also_ : std::function<bool ()>
@@ -159,9 +159,9 @@ abstract C_0007140826797601946394 {
 ..
 +operator=(const engine::Runner &) = deleted : engine::Runner &
 ..
-{abstract} +import(const std::string & launch_text, std::int64_t probe_ms) = 0 : std::variant<model::Imported,std::string>
-{abstract} +run(const model::Plan & plan, const model::ParamValues & values, const engine::RunOptions & options, std::shared_ptr<RunObserver> observer) = 0 : engine::RunHandle
-{abstract} +validate(const model::Plan & plan, const engine::ValidateOptions & options, const engine::CancelToken & cancel) = 0 : engine::Report
+{abstract} +Import(const std::string & launch_text, std::int64_t probe_ms) = 0 : std::variant<model::Imported,std::string>
+{abstract} +Run(const model::Plan & plan, const model::ParamValues & values, const engine::RunOptions & options, std::shared_ptr<RunObserver> observer) = 0 : engine::RunHandle
+{abstract} +Validate(const model::Plan & plan, const engine::ValidateOptions & options, const engine::CancelToken & cancel) = 0 : engine::Report
 __
 }
 abstract "engine::Catalog" as C_0005878886866149411299
@@ -172,13 +172,13 @@ abstract C_0005878886866149411299 {
 ..
 +operator=(const engine::Catalog &) = deleted : engine::Catalog &
 ..
+{abstract} +Caps(const std::string & text) = 0 : std::variant<model::ParsedCaps,std::string>
+{abstract} +Compatible(const std::string & caps) = 0 : std::variant<std::vector<std::string>,std::string>
+{abstract} +Factories() = 0 : std::vector<model::FactoryEntry>
+{abstract} +Factory(const std::string & name) = 0 : std::variant<model::FactoryInfo,std::string>
 {abstract} +PluginFile(const std::string & path) = 0 : std::variant<std::vector<model::FactoryEntry>,std::string>
-{abstract} +caps(const std::string & text) = 0 : std::variant<model::ParsedCaps,std::string>
-{abstract} +compatible(const std::string & caps) = 0 : std::variant<std::vector<std::string>,std::string>
-{abstract} +factories() = 0 : std::vector<model::FactoryEntry>
-{abstract} +factory(const std::string & name) = 0 : std::variant<model::FactoryInfo,std::string>
-{abstract} +refresh() = 0 : void
-{abstract} +version() = 0 : model::VersionInfo
+{abstract} +Refresh() = 0 : void
+{abstract} +Version() = 0 : model::VersionInfo
 __
 }
 class "engine::Engine" as C_0005588971136073397932

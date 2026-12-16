@@ -11,10 +11,10 @@
 
 namespace gps::forge::codegen {
 
-inline std::string quoted(const std::string& text) { return CppLiteral(text); }
-const char* boolean(bool value);
-std::string number(float value);
-std::string caps(const Port& port);  // readCaps("...")
+inline std::string Quoted(const std::string& text) { return CppLiteral(text); }
+const char* Boolean(bool value);
+std::string Number(float value);
+std::string Caps(const Port& port);  // readCaps("...")
 
 const char* TypeOf(const Property& property);  // "int32_t"
 // The property's default; a number's minimum and maximum after it.

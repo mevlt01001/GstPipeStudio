@@ -4,13 +4,13 @@
 // SIGKILL escalation. Five lifetimes (docs/v3/module-guide.md §7,
 // step2-isolation-validation.md §6):
 //   - registry questions: one long-lived worker, one question at a time,
-//   started again after a crash or refresh();
+//   started again after a crash or Refresh();
 //   - PluginFile: a fresh worker each time, with an empty temporary registry
 //   and no plugin path;
 //   - import: a fresh worker each time;
 //   - validate: one worker, used again after a clean answer; cancelled,
 //   superseded, timed out, crashed or older than
-//     the last refresh() -> ended;
+//     the last Refresh() -> ended;
 //   - run: a worker of its own per RunHandle.
 // A crash, a hang or a cancel is no new status: an error with its own message.
 // SPDX-License-Identifier: MIT
@@ -45,24 +45,24 @@ class SupervisorEngine final : public Engine {
   SupervisorEngine(const SupervisorEngine&) = delete;
   SupervisorEngine& operator=(const SupervisorEngine&) = delete;
 
-  // version() and factories() are empty when no worker could answer.
-  model::VersionInfo version() override;
-  std::vector<model::FactoryEntry> factories() override;
-  std::variant<model::FactoryInfo, std::string> factory(
+  // Version() and Factories() are empty when no worker could answer.
+  model::VersionInfo Version() override;
+  std::vector<model::FactoryEntry> Factories() override;
+  std::variant<model::FactoryInfo, std::string> Factory(
       const std::string& name) override;
-  std::variant<std::vector<std::string>, std::string> compatible(
+  std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string& caps) override;
-  std::variant<model::ParsedCaps, std::string> caps(
+  std::variant<model::ParsedCaps, std::string> Caps(
       const std::string& text) override;
   std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
       const std::string& path) override;
-  void refresh() override;
-  Report validate(const model::Plan& plan, const ValidateOptions& options,
+  void Refresh() override;
+  Report Validate(const model::Plan& plan, const ValidateOptions& options,
                   const CancelToken& cancel) override;
-  RunHandle run(const model::Plan& plan, const model::ParamValues& values,
+  RunHandle Run(const model::Plan& plan, const model::ParamValues& values,
                 const RunOptions& options,
                 std::shared_ptr<RunObserver> observer) override;
-  std::variant<model::Imported, std::string> import(
+  std::variant<model::Imported, std::string> Import(
       const std::string& launch_text, std::int64_t probe_ms) override;
 
  private:

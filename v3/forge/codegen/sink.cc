@@ -12,7 +12,7 @@ const ArchetypeCode kSink{
     "SinkElement",
     [](const Spec& spec) -> std::string {
       return "    void configure() { clockSync().setEnabled(" +
-             std::string(boolean(spec.clock_sync)) + "); }\n";
+             std::string(Boolean(spec.clock_sync)) + "); }\n";
     },
     R"cpp(
     GstFlowReturn consume(Buffer& buffer) override {

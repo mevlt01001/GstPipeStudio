@@ -17,7 +17,7 @@ bool NvidiaName(const std::string& name) {
 
 }  // namespace
 
-bool badge(const std::string& plugin, const std::string& factory) {
+bool Badge(const std::string& plugin, const std::string& factory) {
   return NvidiaName(plugin) || NvidiaName(factory);
 }
 

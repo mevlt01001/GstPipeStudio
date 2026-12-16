@@ -26,7 +26,7 @@ namespace gps::forge {
 struct WorkshopOptions {  // absolute folders
   std::string root;       // the elements'
   std::string sdk;        // gps_elem's, with cmake/<package>Config.cmake; only
-                          // build() needs it
+                          // Build() needs it
 };
 
 struct BuildReport {
@@ -47,21 +47,21 @@ struct Installation {
 
 class Workshop {
  public:
-  // The catalog must look for plugins in binaries(root).
+  // The catalog must look for plugins in Binaries(root).
   Workshop(engine::Catalog& catalog, WorkshopOptions options)
       : catalog_(catalog),
         options_(std::move(options)),
         store_(options_.root) {}
 
-  std::vector<Entry> list() const { return store_.list(); }
+  std::vector<Entry> List() const { return store_.List(); }
   std::map<std::string, std::string> InstalledModules() const {
     return store_.InstalledModules();
   }  // id -> its module's file
 
   // A string answer says why not; nothing has then changed, but where said
   // otherwise.
-  std::variant<Entry, std::string> create(const Spec& spec);
-  std::variant<Entry, std::string> update(const std::string& id,
+  std::variant<Entry, std::string> Create(const Spec& spec);
+  std::variant<Entry, std::string> Update(const std::string& id,
                                           const Spec& spec);
   std::variant<Source, std::string> source(const std::string& id) const;
   std::variant<Entry, std::string> SetSource(const std::string& id,
@@ -70,12 +70,12 @@ class Workshop {
   // Compiles it and loads the module in a process of its own; nothing is
   // installed. Blocks; line and stop as in os::build. A module that was
   // installed goes on working whatever comes of it.
-  BuildReport build(const std::string& id,
+  BuildReport Build(const std::string& id,
                     const std::function<void(const std::string&)>& line,
                     const std::function<bool()>& stop);
   // Installs what was built; the catalog then knows its factory. A factory that
   // is not seen after all stays installed.
-  std::variant<Installation, std::string> install(const std::string& id);
+  std::variant<Installation, std::string> Install(const std::string& id);
 
   std::variant<Entry, std::string> ImportFolder(
       const std::string& folder);  // sources, copied; not built yet
@@ -85,10 +85,10 @@ class Workshop {
 
  private:
   std::variant<Entry, std::string> entry(const std::string& id) const;
-  std::optional<std::string> taken(
+  std::optional<std::string> Taken(
       const std::vector<std::string>&
           ids);  // which of them GStreamer already has
-  std::optional<std::string> verify(const std::string& id,
+  std::optional<std::string> Verify(const std::string& id,
                                     const std::string& module);
 
   engine::Catalog& catalog_;
@@ -98,7 +98,7 @@ class Workshop {
 
 // ---- the same as gps-element's answers (wire's): "ok", or "error" and why
 
-wire::ElementReply failure(const std::string& why);
+wire::ElementReply Failure(const std::string& why);
 wire::ElementReply ReplyTo(const std::variant<Entry, std::string>& answer);
 wire::ElementReply ReplyTo(
     const std::variant<Installation, std::string>& answer,

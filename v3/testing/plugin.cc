@@ -42,7 +42,7 @@ void pass_init(Pass*) {
 #endif
 }
 
-gboolean init(GstPlugin* plugin) {
+gboolean Init(GstPlugin* plugin) {
 #ifdef GPS_TEST_CRASH
   std::abort();
 #endif
@@ -60,5 +60,5 @@ gboolean init(GstPlugin* plugin) {
 
 #define PACKAGE "gps-tests"
 GST_PLUGIN_DEFINE(GST_VERSION_MAJOR, GST_VERSION_MINOR, GPS_TEST_NAME,
-                  "GstPipeStudio test plugin", init, "1", "LGPL", PACKAGE,
+                  "GstPipeStudio test plugin", Init, "1", "LGPL", PACKAGE,
                   "tests")

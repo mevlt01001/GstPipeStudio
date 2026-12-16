@@ -39,7 +39,7 @@ std::optional<std::string> PathProblem(const std::string& path) {
 
 }  // namespace
 
-std::optional<std::string> Session::edit(
+std::optional<std::string> Session::Edit(
     const std::function<std::optional<std::string>(model::Graph&)>& change) {
   model::Graph changed = graph_;
   if (auto why = change(changed)) return why;
@@ -51,7 +51,7 @@ std::optional<std::string> Session::edit(
   return std::nullopt;
 }
 
-std::optional<std::string> Session::open(const std::string& path) {
+std::optional<std::string> Session::Open(const std::string& path) {
   if (auto why = PathProblem(path)) return why;
   const bool empty = graph_.elements().empty() && graph_.templates().empty();
   if (modified_ && !empty) return "the document has changes that are not saved";
@@ -67,12 +67,12 @@ std::optional<std::string> Session::open(const std::string& path) {
   return std::nullopt;
 }
 
-std::optional<std::string> Session::save(const std::string& path,
+std::optional<std::string> Session::Save(const std::string& path,
                                          bool overwrite) {
   const std::string& asked = path.empty() ? path_ : path;
   if (auto why = PathProblem(asked)) return why;
   const std::string file = os::AbsolutePath(asked);
-  if (file != path_ && !overwrite && os::exists(file)) {
+  if (file != path_ && !overwrite && os::Exists(file)) {
     return "there is a file at " + file + " already";
   }
   if (auto why = KeepTemplates(graph_, templates(), os::FolderOf(file))) {
@@ -84,7 +84,7 @@ std::optional<std::string> Session::save(const std::string& path,
   return std::nullopt;
 }
 
-std::variant<model::Plan, std::string> Session::plan() const {
+std::variant<model::Plan, std::string> Session::Plan() const {
   return PlanOfDocument(graph_, folder(), libraries_);
 }
 
@@ -107,18 +107,18 @@ std::optional<std::string> Session::SaveTemplate(const std::string& name,
                            overwrite);
 }
 
-std::variant<Validation, std::string> Session::validate(
+std::variant<Validation, std::string> Session::Validate(
     const engine::CancelToken& cancel) {
-  const auto planned = plan();
+  const auto planned = Plan();
   if (auto* why = std::get_if<std::string>(&planned)) return *why;
   const model::Plan& whole = std::get<model::Plan>(planned);
 
   const model::Plan played =
-      reached(whole, [&, known = std::map<std::string, bool>()](
+      Reached(whole, [&, known = std::map<std::string, bool>()](
                          const std::string& factory) mutable {
         const auto it = known.find(factory);
         if (it != known.end()) return it->second;
-        const auto answer = engine_.factory(factory);
+        const auto answer = engine_.Factory(factory);
         const auto* info = std::get_if<model::FactoryInfo>(&answer);
         return known[factory] =
                    !info || info->entry.is_source;  // one that is not installed
@@ -126,12 +126,12 @@ std::variant<Validation, std::string> Session::validate(
       });
   Validation v;
   for (const auto& e : whole.elements) {
-    if (!played.find(e.name)) v.left.push_back(e.name);
+    if (!played.Find(e.name)) v.left.push_back(e.name);
   }
   if (played.elements.empty()) {
     v.report.message = "there is nothing to play: no element is a source";
   } else {
-    v.report = engine_.validate(played, {}, cancel);
+    v.report = engine_.Validate(played, {}, cancel);
   }
   if (!v.left.empty()) v.report.complete = false;
   if (cancel.cancelled()) return v;  // half a validation is not one to keep

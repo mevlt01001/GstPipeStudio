@@ -42,8 +42,8 @@ int main() {
     in.request_sink["m_1"]["sink_%u"] = 3;
     in.next = 2;
     in.warnings = {"w"};
-    const auto frame = gps::wire::Frame::of(gps::wire::ResultLine(in));
-    GPS_CHECK(frame && frame->read(back));
+    const auto frame = gps::wire::Frame::Of(gps::wire::ResultLine(in));
+    GPS_CHECK(frame && frame->Read(back));
     GPS_CHECK(back.native_name == in.native_name && back.plan == in.plan &&
               back.request_sink == in.request_sink && back.next == 2 &&
               back.warnings == in.warnings);
@@ -70,21 +70,21 @@ int main() {
             "\"pendingMs\":null,\"processingCycles\":0,\"dropRatePercent\":"
             "null,\"qosProcessed\":0,\"qosDropped\":0,"
             "\"inputBuffers\":7,\"outputBuffers\":0}]}"));
-    const auto frame = gps::wire::Frame::of(gps::wire::SampleLine(s));
+    const auto frame = gps::wire::Frame::Of(gps::wire::SampleLine(s));
     gps::engine::MetricsSample back;
     GPS_CHECK(frame && frame->kind() == gps::wire::Frame::Kind::kSample &&
-              frame->read(back));
+              frame->Read(back));
     GPS_CHECK_EQ(gps::wire::ToJson(back), gps::wire::ToJson(s));
   }
 
   {  // gps-mcp: a document as it is shown
     gps::model::Graph g;
-    g.add(gps::model::Graph::Element{
+    g.Add(gps::model::Graph::Element{
         "t", "tee", "", {{"p", "1"}}, {{"src_%u", 1}}, {{"unused", 1}}});
-    g.add(gps::model::Graph::Link{
+    g.Add(gps::model::Graph::Link{
         {"t", "src_%u", 0}, {"m", "sink_%u"}, "video/x-raw", {{"xpos", "5"}}});
-    g.add(gps::model::Graph::Expose{"x", "t", "p"});
-    g.add(gps::model::Graph::Template{"cam#1",
+    g.Add(gps::model::Graph::Expose{"x", "t", "p"});
+    g.Add(gps::model::Graph::Template{"cam#1",
                                       {{"template", "cam"}, {"prop.a", "b"}}});
     GPS_CHECK_EQ(
         gps::wire::ToJson(g),
@@ -102,7 +102,7 @@ int main() {
         gps::wire::ToJson(gps::wire::Probe{{End::kInterrupted, "", "", 5}, {}}),
         std::string("{\"status\":\"interrupted\",\"message\":\"\",\"ms\":5,"
                     "\"elements\":[]}"));
-    GPS_CHECK(gps::testing::contains(
+    GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(gps::wire::Validation{{}, {"k"}}),
         "\"complete\":false,\"left\":[\"k\"]}"));
     GPS_CHECK_EQ(gps::wire::ToJson(gps::wire::FoundElements{{}, 3}),
@@ -171,13 +171,13 @@ int main() {
                                        {},
                                        true},
                                       {}});
-    GPS_CHECK(testing::contains(
+    GPS_CHECK(testing::Contains(
         text,
         "\"pads\":[{\"element\":\"dm\",\"pad\":\"good\",\"caps\":\"image/"
         "jpeg\"},{\"element\":\"dm\",\"pad\":\"video_00\",\"identity\":"));
-    GPS_CHECK(testing::contains(text, std::string(599, 'x') + "…\",\"caps\"") &&
-              !testing::contains(text, "taken") &&
-              !testing::contains(text, "allowedStructures"));
+    GPS_CHECK(testing::Contains(text, std::string(599, 'x') + "…\",\"caps\"") &&
+              !testing::Contains(text, "taken") &&
+              !testing::Contains(text, "allowedStructures"));
   }
 
   // gps-inspect's caps answer has one shape for both outcomes
@@ -210,10 +210,10 @@ int main() {
   GPS_CHECK(!wire::RequestOf("{\"op\":\"fly\"}") && !wire::RequestOf("{}") &&
             !wire::RequestOf("not json"));
 
-  auto frame = wire::Frame::of(wire::ResultLine(r));
+  auto frame = wire::Frame::Of(wire::ResultLine(r));
   engine::Report r2;
   GPS_CHECK(frame && frame->kind() == wire::Frame::Kind::kResult &&
-            frame->read(r2));
+            frame->Read(r2));
   GPS_CHECK_EQ(wire::ToJson(r2), wire::ToJson(r));
   GPS_CHECK(r2.refused.size() == 1 &&
             r2.refused[0].reason == "caps do not match" &&
@@ -221,17 +221,17 @@ int main() {
   GPS_CHECK(r2.missing.size() == 1 &&
             (r2.missing[0] == model::SrcPadKey{"dm", "audio_%u", 0}));
 
-  frame = wire::Frame::of(
+  frame = wire::Frame::Of(
       wire::ResultLine(engine::RunResult{End::kError, "m", "src", 4}));
   engine::RunResult rr;
-  GPS_CHECK(frame && frame->read(rr) && rr.end == End::kError &&
+  GPS_CHECK(frame && frame->Read(rr) && rr.end == End::kError &&
             rr.element == "src" && rr.message == "m" && rr.ms == 4);
-  frame = wire::Frame::of(wire::LogLine("PLAYING"));
+  frame = wire::Frame::Of(wire::LogLine("PLAYING"));
   GPS_CHECK(frame && frame->kind() == wire::Frame::Kind::kLog &&
-            frame->text() == "PLAYING" && !frame->read(rr));
-  frame = wire::Frame::of(wire::ErrorLine("no such element"));
+            frame->text() == "PLAYING" && !frame->Read(rr));
+  frame = wire::Frame::Of(wire::ErrorLine("no such element"));
   GPS_CHECK(frame && frame->kind() == wire::Frame::Kind::kError &&
             frame->text() == "no such element");
-  GPS_CHECK(!wire::Frame::of("{\"other\":1}"));
-  return gps::testing::finish("wire_test");
+  GPS_CHECK(!wire::Frame::Of("{\"other\":1}"));
+  return gps::testing::Finish("wire_test");
 }

@@ -208,14 +208,14 @@ std::string ResultLine(const T& result);
 class Frame {
  public:
   enum class Kind { kLog, kSample, kError, kResult };
-  static std::optional<Frame> of(
+  static std::optional<Frame> Of(
       const std::string& line);  // nullopt: not a frame
   Kind kind() const { return kind_; }
   const std::string& text() const {
     return text_;
   }  // the log line or the error
   template <class T>
-  bool read(T& out) const;  // a result line's value (the types ResultLine
+  bool Read(T& out) const;  // a result line's value (the types ResultLine
                             // writes) or a sample's
 
  private:

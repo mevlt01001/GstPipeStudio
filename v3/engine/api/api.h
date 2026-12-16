@@ -67,10 +67,10 @@ class RunObserver {
   RunObserver(const RunObserver&) = delete;
   RunObserver& operator=(const RunObserver&) = delete;
   virtual ~RunObserver() = default;
-  virtual void log(const std::string& line) = 0;
-  virtual void sample(const MetricsSample&) {
+  virtual void Log(const std::string& line) = 0;
+  virtual void Sample(const MetricsSample&) {
   }  // with RunOptions::measure; the last one comes before finished
-  virtual void finished(const RunResult& result) = 0;
+  virtual void Finished(const RunResult& result) = 0;
 };
 
 // What an engine keeps per run; the engine implements it, users hold a
@@ -81,10 +81,10 @@ class RunControl {
   RunControl(const RunControl&) = delete;
   RunControl& operator=(const RunControl&) = delete;
   virtual ~RunControl() = default;
-  virtual void stop() = 0;  // ask the run to end; it ends as Interrupted
+  virtual void Stop() = 0;  // ask the run to end; it ends as Interrupted
   virtual bool WaitFor(std::int64_t ms) = 0;  // true when the run has ended,
                                               // waiting at most ms for it
-  virtual RunResult wait() = 0;               // blocks until the run has ended
+  virtual RunResult Wait() = 0;               // blocks until the run has ended
 };
 
 // One run. Move-only; destroying it stops the run and waits for it.
@@ -98,22 +98,22 @@ class RunHandle {
   RunHandle& operator=(const RunHandle&) = delete;
   ~RunHandle() {
     if (control_) {
-      control_->stop();
-      control_->wait();
+      control_->Stop();
+      control_->Wait();
     }
   }
-  void stop() { control_->stop(); }
-  RunResult wait() { return control_->wait(); }
+  void Stop() { control_->Stop(); }
+  RunResult Wait() { return control_->Wait(); }
   // Waits, and stops the run the first time should_stop() is true; it is asked
   // every poll_ms (engine.policy).
   RunResult WaitUntil(const std::function<bool()>& should_stop,
                       std::int64_t poll_ms) {
     for (bool asked = false; !control_->WaitFor(poll_ms);) {
       if (asked || !should_stop()) continue;
-      control_->stop();
+      control_->Stop();
       asked = true;
     }
-    return control_->wait();
+    return control_->Wait();
   }
 
  private:
@@ -135,7 +135,7 @@ class CancelToken {
  public:
   explicit CancelToken(std::function<bool()> also = {})
       : also_(std::move(also)) {}
-  void cancel() { asked_ = true; }
+  void Cancel() { asked_ = true; }
   bool cancelled() const { return asked_ || (also_ && also_()); }
 
  private:
@@ -188,17 +188,17 @@ class Runner {
   virtual ~Runner() = default;
   // Blocks until the plan settled, failed, timed out or was cancelled; never
   // throws.
-  virtual Report validate(const model::Plan& plan,
+  virtual Report Validate(const model::Plan& plan,
                           const ValidateOptions& options,
                           const CancelToken& cancel) = 0;
-  virtual RunHandle run(const model::Plan& plan,
+  virtual RunHandle Run(const model::Plan& plan,
                         const model::ParamValues& values,
                         const RunOptions& options,
                         std::shared_ptr<RunObserver> observer) = 0;
   // A gst-launch description as a plan that model::check accepts; the string
   // says why it is none. probe_ms > 0 plays it for that long (engine.policy
   // gives the range), so that links of pads that come while playing are found.
-  virtual std::variant<model::Imported, std::string> import(
+  virtual std::variant<model::Imported, std::string> Import(
       const std::string& launch_text, std::int64_t probe_ms) = 0;
 };
 
@@ -211,21 +211,21 @@ class Catalog {
   Catalog(const Catalog&) = delete;
   Catalog& operator=(const Catalog&) = delete;
   virtual ~Catalog() = default;
-  virtual model::VersionInfo version() = 0;
-  virtual std::vector<model::FactoryEntry> factories() = 0;  // sorted by name
-  virtual std::variant<model::FactoryInfo, std::string> factory(
+  virtual model::VersionInfo Version() = 0;
+  virtual std::vector<model::FactoryEntry> Factories() = 0;  // sorted by name
+  virtual std::variant<model::FactoryInfo, std::string> Factory(
       const std::string& name) = 0;
   // Factories whose sink accepts the caps, best rank first; "" = every factory
   // with a sink template.
-  virtual std::variant<std::vector<std::string>, std::string> compatible(
+  virtual std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string& caps) = 0;
-  virtual std::variant<model::ParsedCaps, std::string> caps(
+  virtual std::variant<model::ParsedCaps, std::string> Caps(
       const std::string& text) = 0;
   // The factories a plugin file registers, loaded where it cannot harm
   // (engine.supervisor: a fresh process).
   virtual std::variant<std::vector<model::FactoryEntry>, std::string>
   PluginFile(const std::string& path) = 0;
-  virtual void refresh() = 0;  // plugins changed on disk: the answers and the
+  virtual void Refresh() = 0;  // plugins changed on disk: the answers and the
                                // plans from now on know them
 };
 

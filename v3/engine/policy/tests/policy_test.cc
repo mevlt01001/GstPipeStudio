@@ -18,12 +18,12 @@ using S = policy::Settled;
 
 namespace {
 
-Plan::Link ln(const std::string& src, const std::string& sink) {
+Plan::Link Ln(const std::string& src, const std::string& sink) {
   return {{src, "src", -1}, {sink, "sink"}, "", {}};
 }
 
 // tee t with two branches; `queued` puts a queue on the first.
-Plan fanout(bool queue_both) {
+Plan Fanout(bool queue_both) {
   Plan p;
   p.elements = {{"v", "videotestsrc", {}, {}},
                 {"t", "tee", {}, {}},
@@ -31,11 +31,11 @@ Plan fanout(bool queue_both) {
                 {"q2", queue_both ? "queue" : "identity", {}, {}},
                 {"k1", "fakesink", {}, {}},
                 {"k2", "fakesink", {}, {}}};
-  p.links = {ln("v", "t"),
+  p.links = {Ln("v", "t"),
              {{"t", "src_%u", 0}, {"q1", "sink"}, "", {}},
              {{"t", "src_%u", 1}, {"q2", "sink"}, "", {}},
-             ln("q1", "k1"),
-             ln("q2", "k2")};
+             Ln("q1", "k1"),
+             Ln("q2", "k2")};
   return p;
 }
 
@@ -47,12 +47,12 @@ int main() {
   GPS_CHECK(policy::TimeoutInRange(1));
   GPS_CHECK(policy::TimeoutInRange(policy::kMaxTimeoutMs));
   GPS_CHECK(!policy::TimeoutInRange(policy::kMaxTimeoutMs + 1));
-  GPS_CHECK(!policy::verdict(false, false));
-  GPS_CHECK(*policy::verdict(true, true) == RunResult::End::kError);
-  GPS_CHECK(*policy::verdict(false, true) == RunResult::End::kRefused);
+  GPS_CHECK(!policy::Verdict(false, false));
+  GPS_CHECK(*policy::Verdict(true, true) == RunResult::End::kError);
+  GPS_CHECK(*policy::Verdict(false, true) == RunResult::End::kRefused);
   GPS_CHECK(std::get<long>(policy::TimeoutFromText("1000")) == 1000);
   for (const char* bad : {"", "0", "-5", "x", "10x", "86400001"}) {
-    GPS_CHECK(gps::testing::contains(
+    GPS_CHECK(gps::testing::Contains(
         std::get<std::string>(policy::TimeoutFromText(bad)),
         "is not valid, use a whole number from 1 to 86400000"));
   }
@@ -101,23 +101,23 @@ int main() {
   GPS_CHECK(policy::settled(live) ==
             S::kNo);  // not live: only ASYNC_DONE or EOS ends it
 
-  GPS_CHECK(policy::UnqueuedMultiSinkFanout(fanout(false)));
-  GPS_CHECK(!policy::UnqueuedMultiSinkFanout(fanout(true)));
+  GPS_CHECK(policy::UnqueuedMultiSinkFanout(Fanout(false)));
+  GPS_CHECK(!policy::UnqueuedMultiSinkFanout(Fanout(true)));
 
   Report r;
-  GPS_CHECK(!policy::complete(r));  // no pads reported
+  GPS_CHECK(!policy::Complete(r));  // no pads reported
   PadReport src;
   src.is_src = true;
   src.linked = true;
   r.pads = {src};
-  GPS_CHECK(policy::complete(r));
+  GPS_CHECK(policy::Complete(r));
   r.pads[0].temporary_end = true;
-  GPS_CHECK(!policy::complete(r));
+  GPS_CHECK(!policy::Complete(r));
   r.pads[0].temporary_end = false;
   r.refused = {{{"v", "src", -1}, {"k", "sink"}, "no"}};
-  GPS_CHECK(!policy::complete(r));
+  GPS_CHECK(!policy::Complete(r));
   r.refused.clear();
   r.status = Report::Status::kTimeout;
-  GPS_CHECK(!policy::complete(r));
-  return gps::testing::finish("policy_test");
+  GPS_CHECK(!policy::Complete(r));
+  return gps::testing::Finish("policy_test");
 }

@@ -63,7 +63,7 @@ const char* KnownParam(const char* name) {
   return nullptr;
 }
 
-void copy(const std::string& text, char* out, size_t cap) {
+void Copy(const std::string& text, char* out, size_t cap) {
   if (!out || cap == 0) return;
   const size_t n = std::min(text.size(), cap - 1);
   std::memcpy(out, text.data(), n);
@@ -88,7 +88,7 @@ struct GpsPipelineHandle {
     return live;
   }
 
-  void log(int level, const std::string& text) {
+  void Log(int level, const std::string& text) {
     GpsRuntimeLogCallback call;
     void* user;
     {
@@ -101,9 +101,9 @@ struct GpsPipelineHandle {
 
   // A fresh pipeline in place of the last one, with what the host has set so
   // far; it plays nothing yet.
-  bool build() {
-    auto made = Live::make(*g_self, [this](int level, const std::string& text) {
-      log(level, text);
+  bool Build() {
+    auto made = Live::Make(*g_self, [this](int level, const std::string& text) {
+      Log(level, text);
     });
     std::lock_guard<std::mutex> lock(state);
     auto* fresh = std::get_if<std::shared_ptr<Live>>(&made);
@@ -133,7 +133,7 @@ template <class Work>
 int answer(char* err, size_t cap, const Work& work) {
   const std::optional<std::string> why = work();
   if (!why) return 1;
-  copy(*why, err, cap);
+  Copy(*why, err, cap);
   return 0;
 }
 template <class Work>
@@ -143,54 +143,54 @@ int answer(const Work& work) {
 
 using Why = std::optional<std::string>;
 
-GpsPipelineHandle* create(char* err, size_t cap) {
+GpsPipelineHandle* Create(char* err, size_t cap) {
   GpsPipelineHandle* made = nullptr;
   answer(err, cap, [&]() -> Why {
     std::string why;
-    if (!gps::gst::init(nullptr, nullptr, &why)) {
+    if (!gps::gst::Init(nullptr, nullptr, &why)) {
       return "GStreamer cannot start: " + why;
     }
     gps::ship::ShowBundledPlugins();
     auto handle = std::make_unique<GpsPipelineHandle>();
-    if (!handle->build()) return handle->why();
+    if (!handle->Build()) return handle->why();
     made = handle.release();
     return std::nullopt;
   });
   return made;
 }
 
-void destroy(GpsPipelineHandle* h) {
+void Destroy(GpsPipelineHandle* h) {
   if (!h) return;
   answer([&]() -> Why {
-    if (auto live = h->current()) live->stop();
+    if (auto live = h->current()) live->Stop();
     delete h;
     return std::nullopt;
   });
 }
 
-Why change(GpsPipelineHandle* h, Why (Live::*to)()) {
+Why Change(GpsPipelineHandle* h, Why (Live::*to)()) {
   if (!h) return "";
   std::lock_guard<std::mutex> lock(h->control);
   const auto live = h->current();
   return live ? (live.get()->*to)() : h->why();
 }
 
-int start(GpsPipelineHandle* h, char* err, size_t cap) {
-  return answer(err, cap, [&] { return change(h, &Live::play); });
+int Start(GpsPipelineHandle* h, char* err, size_t cap) {
+  return answer(err, cap, [&] { return Change(h, &Live::Play); });
 }
 
-int pause(GpsPipelineHandle* h, char* err, size_t cap) {
-  return answer(err, cap, [&] { return change(h, &Live::pause); });
+int Pause(GpsPipelineHandle* h, char* err, size_t cap) {
+  return answer(err, cap, [&] { return Change(h, &Live::Pause); });
 }
 
-int stop(GpsPipelineHandle* h) {
+int Stop(GpsPipelineHandle* h) {
   return answer([&]() -> Why {
     if (!h) return "";
     std::lock_guard<std::mutex> lock(h->control);
     if (const auto live = h->current()) {
-      live->stop();  // what waits on it is told; the next start is of a new one
+      live->Stop();  // what waits on it is told; the next start is of a new one
     }
-    return h->build() ? std::nullopt : Why("");
+    return h->Build() ? std::nullopt : Why("");
   });
 }
 
@@ -205,7 +205,7 @@ int WaitForEos(GpsPipelineHandle* h, int64_t timeout_ms, char* err,
                size_t cap) {
   return answer(err, cap, [&]() -> Why {
     const auto live = h ? h->current() : nullptr;
-    return live ? live->wait(timeout_ms) : Why(h ? h->why() : "");
+    return live ? live->Wait(timeout_ms) : Why(h ? h->why() : "");
   });
 }
 
@@ -233,7 +233,7 @@ int GetParam(GpsPipelineHandle* h, const char* name, char* out, size_t cap) {
     const auto live = h && KnownParam(name) ? h->current() : nullptr;
     const auto value = live ? live->pipeline().param(name) : std::nullopt;
     if (!value) return "";
-    copy(*value, out, cap);
+    Copy(*value, out, cap);
     return std::nullopt;
   });
 }
@@ -253,7 +253,7 @@ int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
     frame.size = size;
     frame.pts_ns = pts_ns;
     if (caps) frame.caps = caps;
-    return live->pipeline().push(port, frame);
+    return live->pipeline().Push(port, frame);
   });
 }
 
@@ -326,11 +326,11 @@ struct Module {  // the manifest as the C tables; its texts are the Self's
             params.size(),
             ports.data(),
             ports.size(),
-            create,
-            destroy,
-            start,
-            pause,
-            stop,
+            Create,
+            Destroy,
+            Start,
+            Pause,
+            Stop,
             SendEos,
             WaitForEos,
             SetParam,

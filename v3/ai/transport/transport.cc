@@ -31,21 +31,21 @@ constexpr int kBadJson = -32700, kBadRequest = -32600, kBadParams = -32602;
 
 using Type = json::Value::Type;
 
-std::string message(const json::Value& id, const Reply& reply) {
+std::string Message(const json::Value& id, const Reply& reply) {
   json::Writer w;
-  w.BeginObject().key("jsonrpc").string("2.0").key("id").value(id);
+  w.BeginObject().Key("jsonrpc").String("2.0").Key("id").value(id);
   if (reply.code == 0) {
-    w.key("result").raw(reply.result);
+    w.Key("result").Raw(reply.result);
   } else {
-    w.key("error")
+    w.Key("error")
         .BeginObject()
-        .key("code")
-        .integer(reply.code)
-        .key("message")
-        .string(reply.why)
-        .end();
+        .Key("code")
+        .Integer(reply.code)
+        .Key("message")
+        .String(reply.why)
+        .End();
   }
-  return w.end().str();
+  return w.End().str();
 }
 
 class Conversation {
@@ -55,8 +55,8 @@ class Conversation {
       : out_(out), handler_(handler), stop_(stop) {}
 
   // The reading thread's.
-  void take(const std::string& line);
-  void close();  // nothing more comes
+  void Take(const std::string& line);
+  void Close();  // nothing more comes
 
   // The answering thread's: until it is closed and nothing waits, or stop().
   void AnswerAll();
@@ -67,16 +67,16 @@ class Conversation {
     Request request;
     std::shared_ptr<std::atomic<bool>> cancelled =
         std::make_shared<std::atomic<bool>>(false);
-    bool is(const json::Value& other) const {
+    bool Is(const json::Value& other) const {
       return id.type == other.type && id.text == other.text &&
              request.method != "initialize";  // that one cannot be cancelled
     }
   };
 
-  void cancel(const json::Value& id);
-  void say(const json::Value& id, const Reply& reply) {
+  void Cancel(const json::Value& id);
+  void Say(const json::Value& id, const Reply& reply) {
     std::lock_guard<std::mutex> lock(outMutex_);
-    out_(message(id, reply));
+    out_(Message(id, reply));
   }
 
   const std::function<void(const std::string&)>& out_;
@@ -91,31 +91,31 @@ class Conversation {
   bool closed_ = false;
 };
 
-void Conversation::take(const std::string& line) {
+void Conversation::Take(const std::string& line) {
   if (line.find_first_not_of(" \t\r") == std::string::npos) return;
   const json::Value none;
-  const auto said = json::parse(line);
-  if (!said) return say(none, {"", kBadJson, "Parse error"});
-  const json::Value* method = said->find("method");
-  const json::Value* id = said->find("id");
+  const auto said = json::Parse(line);
+  if (!said) return Say(none, {"", kBadJson, "Parse error"});
+  const json::Value* method = said->Find("method");
+  const json::Value* id = said->Find("id");
   if (!method || method->type != Type::kString ||
       (id && id->type != Type::kString && id->type != Type::kNumber)) {
-    return say(none, {"", kBadRequest, "Invalid request"});
+    return Say(none, {"", kBadRequest, "Invalid request"});
   }
-  const json::Value* params = said->find("params");
+  const json::Value* params = said->Find("params");
   if (params && params->type != Type::kObject) {
-    if (id) say(*id, {"", kBadParams, "params must be an object"});
+    if (id) Say(*id, {"", kBadParams, "params must be an object"});
     return;
   }
   if (!id) {  // a notification
     const json::Value* about =
         params && method->text == "notifications/cancelled"
-            ? params->find("requestId")
+            ? params->Find("requestId")
             : nullptr;
-    if (about) cancel(*about);
+    if (about) Cancel(*about);
     return;
   }
-  if (method->text == "ping") return say(*id, {"{}", 0, ""});
+  if (method->text == "ping") return Say(*id, {"{}", 0, ""});
 
   Job job;
   job.id = *id;
@@ -128,15 +128,15 @@ void Conversation::take(const std::string& line) {
   more_.notify_one();
 }
 
-void Conversation::cancel(const json::Value& id) {
+void Conversation::Cancel(const json::Value& id) {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (running_ && running_->is(id)) *running_->cancelled = true;
+  if (running_ && running_->Is(id)) *running_->cancelled = true;
   for (auto job = waiting_.begin(); job != waiting_.end();) {
-    job = job->is(id) ? waiting_.erase(job) : job + 1;
+    job = job->Is(id) ? waiting_.erase(job) : job + 1;
   }
 }
 
-void Conversation::close() {
+void Conversation::Close() {
   std::lock_guard<std::mutex> lock(mutex_);
   closed_ = true;
   more_.notify_one();
@@ -159,13 +159,13 @@ void Conversation::AnswerAll() {
       std::lock_guard<std::mutex> lock(mutex_);
       running_.reset();
     }
-    if (!*job.cancelled) say(job.id, reply);
+    if (!*job.cancelled) Say(job.id, reply);
   }
 }
 
 }  // namespace
 
-void serve(int in, const std::function<void(const std::string&)>& out,
+void Serve(int in, const std::function<void(const std::string&)>& out,
            const Handler& handler, const std::function<bool()>& stop) {
   Conversation conversation(out, handler, stop);
   std::thread answering([&] { conversation.AnswerAll(); });
@@ -179,7 +179,7 @@ void serve(int in, const std::function<void(const std::string&)>& out,
     const ssize_t n = ::read(in, part, sizeof part);
     if (n < 0 && errno == EINTR) continue;
     if (n <= 0) {
-      conversation.take(text);  // a last line without its newline
+      conversation.Take(text);  // a last line without its newline
       break;
     }
     size_t from = text.size();
@@ -187,11 +187,11 @@ void serve(int in, const std::function<void(const std::string&)>& out,
     size_t start = 0;
     for (size_t end; (end = text.find('\n', from)) != std::string::npos;
          start = from = end + 1) {
-      conversation.take(text.substr(start, end - start));
+      conversation.Take(text.substr(start, end - start));
     }
     text.erase(0, start);
   }
-  conversation.close();
+  conversation.Close();
   answering.join();
 }
 

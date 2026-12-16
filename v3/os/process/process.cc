@@ -31,7 +31,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-std::vector<std::string> environment(const Env& set) {
+std::vector<std::string> Environment(const Env& set) {
   std::vector<std::string> out;
   for (char** e = environ; e && *e; ++e) {
     const std::string entry = *e;
@@ -44,7 +44,7 @@ std::vector<std::string> environment(const Env& set) {
   return out;
 }
 
-std::vector<char*> pointers(std::vector<std::string>& texts) {
+std::vector<char*> Pointers(std::vector<std::string>& texts) {
   std::vector<char*> out;
   for (std::string& t : texts) out.push_back(t.data());
   out.push_back(nullptr);
@@ -58,8 +58,8 @@ struct Fd {
   explicit Fd(int fd) : fd(fd) {}
   Fd(const Fd&) = delete;
   Fd& operator=(const Fd&) = delete;
-  ~Fd() { shut(); }
-  void shut() {
+  ~Fd() { Shut(); }
+  void Shut() {
     if (fd >= 0) close(fd);
     fd = -1;
   }
@@ -67,16 +67,16 @@ struct Fd {
 
 // A copy at 3 or above: dup2 onto 0, 1 and 2 then never meets its own source,
 // nor another one of them.
-int above(int fd) { return fcntl(fd, F_DUPFD_CLOEXEC, 3); }
+int Above(int fd) { return fcntl(fd, F_DUPFD_CLOEXEC, 3); }
 
 }  // namespace
 
-std::variant<std::unique_ptr<Process>, std::string> Process::start(
+std::variant<std::unique_ptr<Process>, std::string> Process::Start(
     const Launch& launch) {
   auto failed = [](int why) { return std::string(std::strerror(why)); };
   std::vector<std::string> arguments = launch.argv,
-                           entries = environment(launch.env);
-  const std::vector<char*> argv = pointers(arguments), envp = pointers(entries);
+                           entries = Environment(launch.env);
+  const std::vector<char*> argv = Pointers(arguments), envp = Pointers(entries);
   if (arguments.empty()) return failed(ENOENT);
 
   const Fd null(open("/dev/null", O_RDWR | O_CLOEXEC));
@@ -84,14 +84,14 @@ std::variant<std::unique_ptr<Process>, std::string> Process::start(
   const int wanted[3] = {launch.in, launch.out, launch.err};
   Fd ends[3];
   for (int i = 0; i < 3; ++i) {
-    ends[i].fd = above(wanted[i] < 0 ? null.fd : wanted[i]);
+    ends[i].fd = Above(wanted[i] < 0 ? null.fd : wanted[i]);
     if (ends[i].fd < 0) return failed(errno);
   }
   int both[2];  // the child writes why execve failed; one that worked closes it
   if (pipe2(both, O_CLOEXEC) != 0) return failed(errno);
   Fd heard(both[0]), low(both[1]);
-  Fd told(above(low.fd));
-  low.shut();
+  Fd told(Above(low.fd));
+  low.Shut();
   if (told.fd < 0) return failed(errno);
 
   const pid_t pid = fork();
@@ -104,7 +104,7 @@ std::variant<std::unique_ptr<Process>, std::string> Process::start(
     _exit(127);
   }
   if (pid < 0) return failed(errno);
-  told.shut();
+  told.Shut();
   int why = 0;
   ssize_t n;
   while ((n = ::read(heard.fd, &why, sizeof why)) < 0 && errno == EINTR) {
@@ -118,7 +118,7 @@ std::variant<std::unique_ptr<Process>, std::string> Process::start(
 
 Process::~Process() {
   if (WaitExit(0)) return;
-  signal(SIGKILL);
+  Signal(SIGKILL);
   WaitExit(-1);
 }
 
@@ -138,7 +138,7 @@ bool Process::WaitExit(std::int64_t ms) {
   return true;
 }
 
-void Process::signal(int number) {
+void Process::Signal(int number) {
   if (!reaped_) kill(ownGroup_ ? -pid_ : pid_, number);
 }
 
@@ -168,7 +168,7 @@ std::string FindProgram(const std::string& name) {
   return "";
 }
 
-bool Lines::read(int fd) {
+bool Lines::Read(int fd) {
   char chunk[65536];
   for (;;) {
     const ssize_t n = ::read(fd, chunk, sizeof chunk);
@@ -182,7 +182,7 @@ bool Lines::read(int fd) {
   }
 }
 
-std::optional<std::string> Lines::next() {
+std::optional<std::string> Lines::Next() {
   const size_t end = text_.find('\n');
   if (end == std::string::npos) return std::nullopt;
   std::string line = text_.substr(0, end);
@@ -190,6 +190,6 @@ std::optional<std::string> Lines::next() {
   return line;
 }
 
-std::string Lines::rest() { return std::exchange(text_, {}); }
+std::string Lines::Rest() { return std::exchange(text_, {}); }
 
 }  // namespace gps::os

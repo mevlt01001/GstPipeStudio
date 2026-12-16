@@ -35,7 +35,7 @@ using Handler = std::function<Reply(const Request& request,
 // newline, never two at a time. Returns when the input ended and everything
 // asked was answered, or, after stop() turned true, when the request being
 // answered is.
-void serve(int in, const std::function<void(const std::string&)>& out,
+void Serve(int in, const std::function<void(const std::string&)>& out,
            const Handler& handler, const std::function<bool()>& stop);
 
 }  // namespace gps::ai

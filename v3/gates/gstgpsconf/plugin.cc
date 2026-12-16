@@ -27,16 +27,16 @@ namespace os = gps::os;
 
 const char* const kSuffix = ".conf";
 
-std::vector<std::string> folders(const char* variable) {
+std::vector<std::string> Folders(const char* variable) {
   const char* value = std::getenv(variable);
   return os::PathList(value ? value : "");
 }
 
-void load(gst::PluginLoad& plugin) {
+void Load(gst::PluginLoad& plugin) {
   plugin.DependOnFiles("GPS_PIPELINE_PATH", kSuffix);
-  const std::vector<std::string> libraries = folders("GPS_TEMPLATE_PATH");
+  const std::vector<std::string> libraries = Folders("GPS_TEMPLATE_PATH");
   std::vector<std::pair<std::string, std::string>> found;  // element name, file
-  for (const std::string& dir : folders("GPS_PIPELINE_PATH")) {
+  for (const std::string& dir : Folders("GPS_PIPELINE_PATH")) {
     for (const std::string& file : os::FilesIn(dir, kSuffix)) {
       const std::string name = file.substr(dir.size() + 1);
       found.emplace_back(
@@ -49,23 +49,23 @@ void load(gst::PluginLoad& plugin) {
     auto planned = text ? doc::PlanOfConf(*text, os::FolderOf(file), libraries)
                         : std::string("cannot read the file");
     if (auto* why = std::get_if<std::string>(&planned)) {
-      plugin.warn(file + " skipped: " + *why);
+      plugin.Warn(file + " skipped: " + *why);
       continue;
     }
     const std::string long_name = std::get<model::Graph>(doc::ReadConf(*text))
                                       .header()
                                       .name;  // read once already
-    auto why = plugin.define({name,
+    auto why = plugin.Define({name,
                               "GstGpsConf_" + name,
                               long_name,
                               "GstPipeStudio pipeline from " + file,
                               std::get<model::Plan>(planned),
                               {},
                               nullptr});
-    if (why) plugin.warn(file + " skipped: " + *why);
+    if (why) plugin.Warn(file + " skipped: " + *why);
   }
 }
 
 }  // namespace
 
-GPS_GST_PLUGIN(gpsconf, "GstPipeStudio .conf files as elements", "3.0", load)
+GPS_GST_PLUGIN(gpsconf, "GstPipeStudio .conf files as elements", "3.0", Load)

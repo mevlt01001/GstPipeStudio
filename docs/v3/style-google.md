@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0–S8 bitti (2026-12-16, §2.5–§2.12). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S8 bitti, S9'un tanım ve inceleme yarısı bitti (2026-12-16, §2.5–§2.13). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -312,6 +312,34 @@ Derleme ve 62 test geçti; biçim iki sürümde 0; değişen dizgi metinleri yal
 - Docker'da (DeepStream imajı) iki test düşüyor, ana makinede geçiyor: `os.toolchain.toolchain_test` (derleyici çağrısı
   5 sn'yi aşıyor, 2 yerine 4 sonuç) ve `gst.pipeline.meter_test` ("oynarken gelen pad'ler"). S7'den önce de vardı; ayrı iş.
 
+### 2.13 S9: 7. adımın tanımı (2026-12-16)
+
+- `docs/v3/step7-gui.md` Google adlarıyla yeniden yazıldı (§9): `PascalCase` yöntemler, `snake_case` erişimciler ve üyeler, `kName`,
+  `std::int64_t`, süreler `std::chrono`, an `os::Moment`. `doc.validationschedule` `os.clock`'u kullanır (L1).
+- Carbon (`gemini-4-carbon-medium`) READY-WITH-FIXES, 13 bulgu; hepsi işlendi (tanımın §10'u, `evidence/carbon-step7-review.md`).
+  En büyükleri: doğrulama GUI'de iki yarıda (Session tek iş parçacıklı), Qt'nin araç zinciriyle buluşması (§9.3: `gps_program` `LIBS`,
+  moc ayrı hedefte, harita Qt'nin geçişli bağımlılıklarını izler, `GPS_REQUIRE_QT`), v2'nin 35 ms beklemesi ve Run kapısı.
+- Tanımın §9.2'sindeki soru (tek kelimelik küçük yöntemler) §2.14'te çözüldü.
+
+### 2.14 S5b: tek kelimelik adlar (2026-12-16)
+
+S5'in `FunctionIgnoredRegexp`/`MethodIgnoredRegexp`'i (`'^[a-z][a-z0-9_]*$'`) her tek kelimelik küçük adı `snake_case` sayıyordu; erişimci
+olmayan 140 yöntem ve 226 serbest fonksiyon küçük kalmıştı. Kullanıcının kararıyla (2026-12-16) çevrildi:
+
+- **Kural:** clang-tidy erişimciyi tanıyamaz (`ConstMethodCase` diye bir seçenek yok), bu yüzden izinler adıyla yazıldı. Yöntemde küçük
+  harf yalnız `set_*`, erişimciler (`all`, `cancelled`, `count`, `current`, `elements`, `exact`, `exposed`, `folder`, `graph`, `header`,
+  `kind`, `links`, `modified`, `next`, `path`, `pipeline`, `readiness`, `snapshot`, `str`, `templates`, `text`, `validation`, `why`) ve
+  PascalCase'i bir türü gizleyecek adlar (`answer`, `entry`, `link`, `outcome`, `pads`, `param`, `source`, `value`); serbest fonksiyonda
+  yalnız C giriş noktaları (`gps_`, `gst_`) ve tür gizleyecek adlar (`package`, `spec`, `port`, `property`, `range`, `settled`...).
+  Yeni bir erişimci `v3/.clang-tidy`'ye eklenir.
+- **Yöntem:** Docker'da yalnız ad denetimiyle `--export-fixes`; erişimci ve tür çakışmaları süzüldü; `clang-apply-replacements`.
+  Tuzak: PyYAML 1.1 `No` adını `false` okuyup yazdı; düzeltmeler `BaseLoader` ile (her değer dizgi) yeniden yazıldı.
+- **Elle:** clang-tidy'nin bıraktıkları: sanal yöntemlerin `.cc`'deki tanımları (`LocalEngine`, `SupervisorEngine`), şablon
+  özelleştirmeleri ve aşırı yükleme kümeleri (`spec.cc`'nin `Names<>`/`Fields`/`Get`'i, `wire.cc`'nin `Fields`/`Get`/`Read<>`'i),
+  `auto` parametreli lambdaların içi, `GPS_CHECK` makrosunun gövdesi, 16 yorum. `ship::package` tür çakışması yüzünden küçük kaldı.
+- Sonuç: 280 ad, 155 dosya; dizgi metinleri değişmedi (HEAD ile karşılaştırıldı); ana makinede 63 test geçti; `lint.sh --all` 0 bulgu,
+  0 biçim; diyagramlar yeniden üretildi.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -467,7 +495,7 @@ değişikliği PR'da görünür. Ayrı betik: `lint.sh` denetler, `diagrams.sh` 
 | S6 ✓ | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
 | S7 ✓ | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
 | S8 ✓ | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |
-| S9 | 7. adımın tanımı yeni adlarla; Carbon incelemesi; sonra 7a | |
+| S9 ½ | 7. adımın tanımı yeni adlarla ✓; Carbon incelemesi ✓; sonra 7a (§9.2'nin cevabından sonra) | `docs/v3/step7-gui.md` |
 
 S2–S6 bittikten sonra `lint.sh --all` sıfır uyarı verir ve `WarningsAsErrors` açılır; ondan önce uyarı sayısı her adımda düşer.
 

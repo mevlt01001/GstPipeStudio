@@ -29,7 +29,7 @@ using TemplateSource = std::function<std::variant<model::Graph, std::string>(
 // "element.property", "element.caps.<field>" (the element's caps property, else
 // its one src link's caps) or "element.<srcpad>.caps.<field>" (that pad's
 // link); "" removes. Errors read "template <name>: <why>".
-std::variant<model::Graph, std::string> expand(const model::Graph& doc,
+std::variant<model::Graph, std::string> Expand(const model::Graph& doc,
                                                const TemplateSource& source);
 
 // Template files: <folder>/templates/<safe name>.conf, then each library folder

@@ -39,7 +39,7 @@ size_t Utf8Length(const std::string& text, size_t i) {
 
 }  // namespace
 
-std::string escape(const std::string& text) {
+std::string Escape(const std::string& text) {
   std::string out;
   out.reserve(text.size() + 8);
   for (size_t i = 0; i < text.size();) {
@@ -74,7 +74,7 @@ std::string escape(const std::string& text) {
   return out;
 }
 
-std::string indented(const std::string& json) {
+std::string Indented(const std::string& json) {
   std::string out;
   size_t depth = 0;
   bool text = false;  // inside a string
@@ -136,7 +136,7 @@ Writer& Writer::BeginArray() {
   return *this;
 }
 
-Writer& Writer::end() {
+Writer& Writer::End() {
   if (kind_.empty()) return *this;
   out_ += kind_.back() == '{' ? '}' : ']';
   kind_.pop_back();
@@ -144,20 +144,20 @@ Writer& Writer::end() {
   return *this;
 }
 
-Writer& Writer::key(const std::string& name) {
+Writer& Writer::Key(const std::string& name) {
   BeforeValue();
-  out_ += '"' + escape(name) + "\":";
+  out_ += '"' + Escape(name) + "\":";
   afterKey_ = true;
   return *this;
 }
 
-Writer& Writer::string(const std::string& value) {
+Writer& Writer::String(const std::string& value) {
   BeforeValue();
-  out_ += '"' + escape(value) + '"';
+  out_ += '"' + Escape(value) + '"';
   return *this;
 }
 
-Writer& Writer::number(double value) {
+Writer& Writer::Number(double value) {
   BeforeValue();
   if (!std::isfinite(value)) {
     out_ += "null";
@@ -171,25 +171,25 @@ Writer& Writer::number(double value) {
   return *this;
 }
 
-Writer& Writer::integer(std::int64_t value) {
+Writer& Writer::Integer(std::int64_t value) {
   BeforeValue();
   out_ += std::to_string(value);
   return *this;
 }
 
-Writer& Writer::boolean(bool value) {
+Writer& Writer::Boolean(bool value) {
   BeforeValue();
   out_ += value ? "true" : "false";
   return *this;
 }
 
-Writer& Writer::null() {
+Writer& Writer::Null() {
   BeforeValue();
   out_ += "null";
   return *this;
 }
 
-Writer& Writer::raw(const std::string& json) {
+Writer& Writer::Raw(const std::string& json) {
   BeforeValue();
   out_ += json;
   return *this;
@@ -199,30 +199,30 @@ Writer& Writer::value(const Value& value) {
   using Type = Value::Type;
   switch (value.type) {
     case Type::kNull:
-      return null();
+      return Null();
     case Type::kBool:
-      return boolean(value.boolean);
+      return Boolean(value.boolean);
     case Type::kNumber:
-      return raw(value.text);
+      return Raw(value.text);
     case Type::kString:
-      return string(value.text);
+      return String(value.text);
     case Type::kArray:
       BeginArray();
       for (const Value& item : value.items) this->value(item);
-      return end();
+      return End();
     case Type::kObject:
       BeginObject();
       for (const auto& member : value.members) {
-        key(member.first).value(member.second);
+        Key(member.first).value(member.second);
       }
-      return end();
+      return End();
   }
   return *this;
 }
 
 // ---- reading
 
-double number(const std::string& text) {
+double Number(const std::string& text) {
   std::istringstream in(text);
   in.imbue(std::locale::classic());  // a Qt program runs with the user's locale
   double value = 0;
@@ -230,7 +230,7 @@ double number(const std::string& text) {
   return in.fail() ? 0 : value;
 }
 
-const Value* Value::find(const std::string& key) const {
+const Value* Value::Find(const std::string& key) const {
   for (const auto& member : members) {
     if (member.first == key) return &member.second;
   }
@@ -243,25 +243,25 @@ class Parser {
  public:
   explicit Parser(const std::string& text) : text_(text) {}
 
-  bool document(Value* out) {
+  bool Document(Value* out) {
     if (!value(out, 0)) return false;
-    space();
+    Space();
     return at_ == text_.size();
   }
 
  private:
   static constexpr int kMaxDepth = 64;
 
-  void space() {
+  void Space() {
     while (at_ < text_.size() && std::strchr(" \t\r\n", text_[at_])) ++at_;
   }
-  bool take(char c) {
-    space();
+  bool Take(char c) {
+    Space();
     if (at_ >= text_.size() || text_[at_] != c) return false;
     ++at_;
     return true;
   }
-  bool word(const char* w) {
+  bool Word(const char* w) {
     size_t n = std::strlen(w);
     if (text_.compare(at_, n, w) != 0) return false;
     at_ += n;
@@ -270,59 +270,59 @@ class Parser {
 
   bool value(Value* out, int depth) {
     if (depth > kMaxDepth) return false;
-    space();
+    Space();
     if (at_ >= text_.size()) return false;
     char c = text_[at_];
-    if (c == '{') return object(out, depth);
-    if (c == '[') return array(out, depth);
+    if (c == '{') return Object(out, depth);
+    if (c == '[') return Array(out, depth);
     if (c == '"') {
       out->type = Value::Type::kString;
-      return string(&out->text);
+      return String(&out->text);
     }
-    if (word("true")) {
+    if (Word("true")) {
       out->type = Value::Type::kBool;
       out->boolean = true;
       return true;
     }
-    if (word("false")) {
+    if (Word("false")) {
       out->type = Value::Type::kBool;
       return true;
     }
-    if (word("null")) {
+    if (Word("null")) {
       out->type = Value::Type::kNull;
       return true;
     }
-    return number(out);
+    return Number(out);
   }
 
-  bool object(Value* out, int depth) {
+  bool Object(Value* out, int depth) {
     out->type = Value::Type::kObject;
     ++at_;
-    if (take('}')) return true;
+    if (Take('}')) return true;
     do {
       std::pair<std::string, Value> member;
-      space();
-      if (!string(&member.first) || !take(':') ||
+      Space();
+      if (!String(&member.first) || !Take(':') ||
           !value(&member.second, depth + 1)) {
         return false;
       }
       out->members.push_back(std::move(member));
-    } while (take(','));
-    return take('}');
+    } while (Take(','));
+    return Take('}');
   }
 
-  bool array(Value* out, int depth) {
+  bool Array(Value* out, int depth) {
     out->type = Value::Type::kArray;
     ++at_;
-    if (take(']')) return true;
+    if (Take(']')) return true;
     do {
       out->items.emplace_back();
       if (!value(&out->items.back(), depth + 1)) return false;
-    } while (take(','));
-    return take(']');
+    } while (Take(','));
+    return Take(']');
   }
 
-  bool number(Value* out) {
+  bool Number(Value* out) {
     size_t start = at_;
     while (at_ < text_.size() && std::strchr("+-0123456789.eE", text_[at_])) {
       ++at_;
@@ -330,11 +330,11 @@ class Parser {
     if (at_ == start) return false;
     out->type = Value::Type::kNumber;
     out->text = text_.substr(start, at_ - start);
-    out->number = gps::json::number(out->text);
+    out->number = gps::json::Number(out->text);
     return true;
   }
 
-  bool hex4(unsigned* out) {
+  bool Hex4(unsigned* out) {
     if (at_ + 4 > text_.size()) return false;
     *out = 0;
     for (int i = 0; i < 4; ++i) {
@@ -353,7 +353,7 @@ class Parser {
     return true;
   }
 
-  static void utf8(unsigned cp, std::string* out) {
+  static void Utf8(unsigned cp, std::string* out) {
     if (cp < 0x80) {
       *out += static_cast<char>(cp);
     } else if (cp < 0x800) {
@@ -371,7 +371,7 @@ class Parser {
     }
   }
 
-  bool string(std::string* out) {
+  bool String(std::string* out) {
     if (at_ >= text_.size() || text_[at_] != '"') return false;
     ++at_;
     while (at_ < text_.size()) {
@@ -406,15 +406,15 @@ class Parser {
           break;
         case 'u': {
           unsigned cp;
-          if (!hex4(&cp)) return false;
+          if (!Hex4(&cp)) return false;
           if (cp >= 0xD800 && cp <= 0xDBFF) {  // a surrogate pair
             unsigned low;
-            if (!word("\\u") || !hex4(&low) || low < 0xDC00 || low > 0xDFFF) {
+            if (!Word("\\u") || !Hex4(&low) || low < 0xDC00 || low > 0xDFFF) {
               return false;
             }
             cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
           }
-          utf8(cp, out);
+          Utf8(cp, out);
           break;
         }
         default:
@@ -430,9 +430,9 @@ class Parser {
 
 }  // namespace
 
-std::optional<Value> parse(const std::string& text) {
+std::optional<Value> Parse(const std::string& text) {
   Value out;
-  if (!Parser(text).document(&out)) return std::nullopt;
+  if (!Parser(text).Document(&out)) return std::nullopt;
   return out;
 }
 

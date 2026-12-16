@@ -17,7 +17,7 @@ using gps::forge::Caps;
 using gps::forge::Coordination;
 using gps::forge::Direction;
 using gps::forge::Files;
-using gps::forge::generate;
+using gps::forge::Generate;
 using gps::forge::Input;
 using gps::forge::Mutability;
 using gps::forge::Overflow;
@@ -25,9 +25,9 @@ using gps::forge::Port;
 using gps::forge::Presence;
 using gps::forge::Property;
 using gps::forge::PropertyType;
-using gps::forge::regenerate;
+using gps::forge::Regenerate;
 using gps::forge::Spec;
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
@@ -60,7 +60,7 @@ Property property(const std::string& name, PropertyType type,
   return p;
 }
 
-std::string replaced(std::string text, const std::string& what,
+std::string Replaced(std::string text, const std::string& what,
                      const std::string& with) {
   for (size_t at = 0; (at = text.find(what, at)) != std::string::npos;
        at += with.size()) {
@@ -70,7 +70,7 @@ std::string replaced(std::string text, const std::string& what,
 }
 
 std::string WhyNot(const Spec& s, const Files& now) {
-  auto r = regenerate(s, now);
+  auto r = Regenerate(s, now);
   return std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
 }
 
@@ -91,17 +91,17 @@ int main() {
         {spec({sink}), "SinkElement"},
         {spec({in, src}), "Element"}};
     for (const auto& [s, base] : cases) {
-      const Files f = generate(s);
-      GPS_CHECK(contains(
+      const Files f = Generate(s);
+      GPS_CHECK(Contains(
           f.source,
           std::string("class CustomElement final : public ") + base + " {"));
-      GPS_CHECK(contains(f.source, "GPS_ELEM_DEFINE_PLUGIN(my_el,") &&
-                contains(f.source,
+      GPS_CHECK(Contains(f.source, "GPS_ELEM_DEFINE_PLUGIN(my_el,") &&
+                Contains(f.source,
                          "registerElement<CustomElement>(plugin, \"my_el\")"));
       GPS_CHECK(
-          contains(f.cmake, "add_library(custom_plugin MODULE my_el.cpp)") &&
-          contains(f.cmake, "OUTPUT_NAME gstmy_el "));
-      auto again = regenerate(s, f);  // the same definition changes nothing
+          Contains(f.cmake, "add_library(custom_plugin MODULE my_el.cpp)") &&
+          Contains(f.cmake, "OUTPUT_NAME gstmy_el "));
+      auto again = Regenerate(s, f);  // the same definition changes nothing
       GPS_CHECK(std::holds_alternative<Files>(again) &&
                 std::get<Files>(again).source == f.source &&
                 std::get<Files>(again).cmake == f.cmake);
@@ -121,7 +121,7 @@ int main() {
         property("s", PropertyType::kString, "x\ny")};
     s.properties[0].mutability = Mutability::kReady,
     s.properties[0].controllable = true;
-    const std::string text = generate(s).source;
+    const std::string text = Generate(s).source;
     for (const char* part :
          {R"("\"\304\236\\\"1")",
           "b.properties.prop(\"a-b\", &CustomElement::prop_a_b_, int32_t{5LL}, "
@@ -137,7 +137,7 @@ int main() {
           "static_cast<double>(0.10000000000000001)",
           "    bool prop_t_ = true;",
           "    std::string prop_s_ = std::string(\"x\\012y\");"}) {
-      GPS_CHECK(contains(text, part));
+      GPS_CHECK(Contains(text, part));
     }
   }
   {  // ports, coordination and dependencies
@@ -153,7 +153,7 @@ int main() {
     Spec s = spec({a, b, request, late, box});
     s.extra_pkg_config = {"one", "two"};
     s.extra_find_packages = {"OpenCV"};
-    std::string text = generate(s).source;
+    std::string text = Generate(s).source;
     for (const char* part :
          {"b.addSinkPort(\"b\", readCaps(\"video/x-raw\"), Presence::Always, "
           "InputMode::BoundedQueue, 2, OverflowPolicy::DropOldest);",
@@ -164,59 +164,59 @@ int main() {
           "5)));",
           "std::vector<std::unique_ptr<TaskDriver>> drivers_;",
           "primaryInput() { return \"a\"; }"}) {
-      GPS_CHECK(contains(text, part));
+      GPS_CHECK(Contains(text, part));
     }
-    GPS_CHECK(!contains(text, "barrier_"));
+    GPS_CHECK(!Contains(text, "barrier_"));
     s.coordination = Coordination::kPtsWindow;
-    text = generate(s).source;
+    text = Generate(s).source;
     GPS_CHECK(
-        contains(text,
+        Contains(text,
                  "barrier_.setPorts({sinkPort(\"a\"), sinkPort(\"b\")});") &&
-        contains(text, "PtsWindow{20 * GST_MSECOND}") &&
-        !contains(text, "drivers_"));
-    const std::string cmake = generate(s).cmake;
-    GPS_CHECK(contains(cmake, "find_package(OpenCV REQUIRED)\n") &&
-              contains(cmake, "IMPORTED_TARGET one two)\n"));
+        Contains(text, "PtsWindow{20 * GST_MSECOND}") &&
+        !Contains(text, "drivers_"));
+    const std::string cmake = Generate(s).cmake;
+    GPS_CHECK(Contains(cmake, "find_package(OpenCV REQUIRED)\n") &&
+              Contains(cmake, "IMPORTED_TARGET one two)\n"));
   }
   {  // a changed definition: the author's code stays, the regions are new
     Spec s = spec({sink, src});
-    Files f = generate(s);
+    Files f = Generate(s);
     f.source =
-        replaced(f.source, "(void)frame;", "mine(frame);") + "// the end\n";
+        Replaced(f.source, "(void)frame;", "mine(frame);") + "// the end\n";
     f.cmake += "# mine\n";
     s.long_name = "New name";
     s.properties = {property("level", PropertyType::kInt, "3")};
     s.extra_pkg_config = {"opencv4"};
-    auto r = regenerate(s, f);
+    auto r = Regenerate(s, f);
     GPS_CHECK(std::holds_alternative<Files>(r));
     const Files next = std::get<Files>(r);
-    GPS_CHECK(contains(next.source, "mine(frame);") &&
-              contains(next.source, "// the end\n") &&
-              contains(next.source, "\"New name\"") &&
-              !contains(next.source, "My element") &&
-              contains(next.source, "prop_level_ = int32_t{3LL}"));
-    GPS_CHECK(contains(next.cmake, "opencv4") &&
-              contains(next.cmake, "# mine\n"));
-    GPS_CHECK(std::get<Files>(regenerate(spec({sink, src}), next)).source ==
+    GPS_CHECK(Contains(next.source, "mine(frame);") &&
+              Contains(next.source, "// the end\n") &&
+              Contains(next.source, "\"New name\"") &&
+              !Contains(next.source, "My element") &&
+              Contains(next.source, "prop_level_ = int32_t{3LL}"));
+    GPS_CHECK(Contains(next.cmake, "opencv4") &&
+              Contains(next.cmake, "# mine\n"));
+    GPS_CHECK(std::get<Files>(Regenerate(spec({sink, src}), next)).source ==
               f.source);  // and back
 
-    Files dos{replaced(f.source, "\n", "\r\n"),
-              replaced(f.cmake, "\n", "\r\n")};
-    r = regenerate(s, dos);
+    Files dos{Replaced(f.source, "\n", "\r\n"),
+              Replaced(f.cmake, "\n", "\r\n")};
+    r = Regenerate(s, dos);
     GPS_CHECK(std::holds_alternative<Files>(r) &&
               std::get<Files>(r).source ==
-                  replaced(next.source, "\n", "\r\n") &&
-              std::get<Files>(r).cmake == replaced(next.cmake, "\n", "\r\n"));
+                  Replaced(next.source, "\n", "\r\n") &&
+              std::get<Files>(r).cmake == Replaced(next.cmake, "\n", "\r\n"));
 
     const std::string restore =
                           "Restore the GPS_PLUGIN_SPEC markers before editing "
                           "the specification.",
                       pair = "Use exactly one ordered pair of GPS_PLUGIN_";
     GPS_CHECK_EQ(
-        WhyNot(s, {replaced(f.source, "// END GPS_PLUGIN_SPEC", "// end"),
+        WhyNot(s, {Replaced(f.source, "// END GPS_PLUGIN_SPEC", "// end"),
                    f.cmake}),
         restore);
-    GPS_CHECK_EQ(WhyNot(s, {replaced(f.source, "// BEGIN GPS_PLUGIN_SPEC",
+    GPS_CHECK_EQ(WhyNot(s, {Replaced(f.source, "// BEGIN GPS_PLUGIN_SPEC",
                                      " // BEGIN GPS_PLUGIN_SPEC"),
                             f.cmake}),
                  restore);  // not a whole line
@@ -232,5 +232,5 @@ int main() {
         std::string("Restore the GPS_PLUGIN_DEPENDENCIES markers before "
                     "editing the specification."));
   }
-  return gps::testing::finish("codegen_test");
+  return gps::testing::Finish("codegen_test");
 }

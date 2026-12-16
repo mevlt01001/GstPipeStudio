@@ -48,7 +48,7 @@ struct Plan {
   std::vector<Link> links;
   std::vector<Param> params;
 
-  const Element* find(const std::string& name) const;
+  const Element* Find(const std::string& name) const;
   const Param* param(const std::string& name) const;
   bool operator==(const Plan& o) const {
     return elements == o.elements && links == o.links && params == o.params;
@@ -76,7 +76,7 @@ struct PlanError {
 // The structure rules, without GStreamer: unique valid names, non-empty
 // factories and pads, links between existing elements, one link per src pad and
 // per Always sink pad, no cycle, unique parameter names on existing elements.
-std::optional<PlanError> check(const Plan& plan);
+std::optional<PlanError> Check(const Plan& plan);
 // Names a value for a parameter the plan does not have. Whether the value fits
 // is gst.value's to say.
 std::optional<PlanError> CheckValues(const Plan& plan,

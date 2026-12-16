@@ -39,7 +39,7 @@ std::variant<model::Plan, std::string> PlanOfFile(
 // The part of a plan that a source leads to: what is worth playing while the
 // document is being edited. An element nothing reaches yet never gets a buffer,
 // and the whole plan would wait for it.
-model::Plan reached(
+model::Plan Reached(
     const model::Plan& plan,
     const std::function<bool(const std::string& factory)>& is_source);
 

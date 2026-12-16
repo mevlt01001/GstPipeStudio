@@ -44,7 +44,7 @@ std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text);
 // What a run that met these ends as, nullopt while it met none. A planned pad
 // that never came is the cause of what follows it (a not-linked error, a free
 // pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
-std::optional<RunResult::End> verdict(bool pad_missing, bool pad_free);
+std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free);
 
 // ---- validation (v2 gstreamer/session.cpp update())
 
@@ -84,7 +84,7 @@ bool UnqueuedMultiSinkFanout(const model::Plan& plan);
 
 // The plan could run as it is: validated ok, pads reported, nothing missing or
 // refused, no src pad left open.
-bool complete(const Report& report);
+bool Complete(const Report& report);
 
 }  // namespace gps::engine::policy
 

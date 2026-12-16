@@ -45,7 +45,7 @@ constexpr size_t kMaxQueuedLines =
 // the run's thread only.
 class LineQueue {
  public:
-  void push(const std::string& line) {
+  void Push(const std::string& line) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (lines_.size() >= kMaxQueuedLines) {
       lines_.pop_front();
@@ -54,7 +54,7 @@ class LineQueue {
     lines_.push_back(line);
   }
   template <class Fn>
-  void drain(const Fn& log) {
+  void Drain(const Fn& log) {
     std::deque<std::string> lines;
     size_t dropped = 0;
     {
@@ -66,7 +66,7 @@ class LineQueue {
     for (const std::string& l : lines) log(l);
   }
   void DrainTo(RunObserver& observer) {
-    drain([&](const std::string& l) { observer.log(l); });
+    Drain([&](const std::string& l) { observer.Log(l); });
   }
 
  private:
@@ -83,41 +83,41 @@ class LocalRun : public RunControl {
         values_(std::move(values)),
         options_(options),
         observer_(std::move(observer)) {
-    ended_ = std::async(std::launch::async, [this] { return work(); });
+    ended_ = std::async(std::launch::async, [this] { return Work(); });
   }
   LocalRun(const LocalRun&) = delete;
   LocalRun& operator=(const LocalRun&) = delete;
   ~LocalRun() override {
-    stop();
-    wait();
+    Stop();
+    Wait();
   }
-  void stop() override { stopRequested_ = true; }
+  void Stop() override { stopRequested_ = true; }
   bool WaitFor(std::int64_t ms) override {
     return ended_.wait_for(std::chrono::milliseconds(ms)) ==
            std::future_status::ready;
   }
-  RunResult wait() override { return ended_.get(); }
+  RunResult Wait() override { return ended_.get(); }
 
  private:
-  RunResult work() {
+  RunResult Work() {
     const os::Moment begin = os::Now();
-    RunResult result = execute(begin);
+    RunResult result = Execute(begin);
     result.ms = os::MsSince(begin);
     lines_.DrainTo(*observer_);
-    observer_->finished(result);
+    observer_->Finished(result);
     return result;
   }
 
-  RunResult execute(os::Moment begin) {
-    if (auto e = model::check(plan_)) return {End::kError, e->message, "", 0};
+  RunResult Execute(os::Moment begin) {
+    if (auto e = model::Check(plan_)) return {End::kError, e->message, "", 0};
     if (auto e = model::CheckValues(plan_, values_)) {
       return {End::kError, e->message, "", 0};
     }
     gst::Options gopts;
     gopts.param_values = values_;
     gopts.meter = options_.measure;
-    auto created = gst::LivePipeline::create(
-        plan_, gopts, [this](const std::string& l) { lines_.push(l); });
+    auto created = gst::LivePipeline::Create(
+        plan_, gopts, [this](const std::string& l) { lines_.Push(l); });
     if (created.error) {
       return {End::kError, created.error->message, created.error->element, 0};
     }
@@ -129,10 +129,10 @@ class LocalRun : public RunControl {
     auto sample = [&] {
       last_sample = os::Now();
       lines_.DrainTo(*observer_);
-      observer_->sample(
+      observer_->Sample(
           metrics::SampleOf(pipe.ReadMeter(), os::MsSince(begin)));
     };
-    pipe.play();
+    pipe.Play();
     std::optional<End>
         stopping;  // Interrupted or Timeout once EOS has been sent
     os::Moment stop_since;
@@ -181,7 +181,7 @@ class LocalRun : public RunControl {
       pipe.CheckMissing();  // it may have ended before the loop looked
       if (auto problem = ProblemOf(pipe.snapshot(), true)) result = *problem;
     }
-    pipe.stop();
+    pipe.Stop();
     return result;
   }
 
@@ -243,16 +243,16 @@ const char* SettledText(policy::Settled s) {
 
 // The loop: start, then look until the plan settled, failed, timed out or was
 // cancelled.
-void settle(gst::LivePipeline& pipe, const model::Plan& plan,
+void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
             std::int64_t timeout_ms, const CancelToken& cancel,
             os::Moment begin, LineQueue& lines,
             const std::function<void(const std::string&)>& say, Report& r) {
   using Status = Report::Status;
-  pipe.start();
+  pipe.Start();
   const bool fanout = policy::UnqueuedMultiSinkFanout(plan);
   std::optional<double> unknown_at;
   for (bool settled = false; !settled;) {
-    lines.drain(say);
+    lines.Drain(say);
     if (os::MsSince(begin) > timeout_ms) {
       r.status = Status::kTimeout;
       r.message = "timed out: no buffer arrived within " +
@@ -306,7 +306,7 @@ void settle(gst::LivePipeline& pipe, const model::Plan& plan,
 
 }  // namespace
 
-Report LocalEngine::validate(const model::Plan& plan,
+Report LocalEngine::Validate(const model::Plan& plan,
                              const ValidateOptions& options,
                              const CancelToken& cancel) {
   using Status = Report::Status;
@@ -320,19 +320,19 @@ Report LocalEngine::validate(const model::Plan& plan,
     if (options.log) options.log(l);
   };
   Report r;
-  if (auto e = model::check(plan)) {
+  if (auto e = model::Check(plan)) {
     SetProblem(r, Status::kError, e->message);
   } else {
     gst::Options gopts;
     gopts.free_pads = gst::FreePadMode::kTemporaryEnd;
-    auto created = gst::LivePipeline::create(
-        plan, gopts, [&](const std::string& l) { lines.push(l); });
+    auto created = gst::LivePipeline::Create(
+        plan, gopts, [&](const std::string& l) { lines.Push(l); });
     if (created.error) {
       SetProblem(r, Status::kError, created.error->message,
                  created.error->element);
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
-      settle(pipe, plan, timeout_ms, cancel, begin, lines, say, r);
+      Settle(pipe, plan, timeout_ms, cancel, begin, lines, say, r);
       if (r.status == Status::kOk) {
         pipe.CheckMissing();
         if (!pipe.snapshot().missing_pads.empty()) {
@@ -366,32 +366,32 @@ Report LocalEngine::validate(const model::Plan& plan,
       for (const gst::PadState& p : pipe.pads()) {
         r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it
       }
-      pipe.stop();
+      pipe.Stop();
     }
   }
-  lines.drain(say);
+  lines.Drain(say);
   if (r.status != Status::kOk && !r.error_element.empty()) {
     r.diagnostics.insert(r.diagnostics.begin(),
                          {r.error_element, {}, r.message, true});
   }
-  r.complete = policy::complete(r);
+  r.complete = policy::Complete(r);
   r.ms = os::MsSince(begin);
   return r;
 }
 
-model::VersionInfo LocalEngine::version() { return gst::version(); }
-std::vector<model::FactoryEntry> LocalEngine::factories() {
-  return gst::factories();
+model::VersionInfo LocalEngine::Version() { return gst::Version(); }
+std::vector<model::FactoryEntry> LocalEngine::Factories() {
+  return gst::Factories();
 }
-std::variant<model::FactoryInfo, std::string> LocalEngine::factory(
+std::variant<model::FactoryInfo, std::string> LocalEngine::Factory(
     const std::string& name) {
-  return gst::factory(name);
+  return gst::Factory(name);
 }
-std::variant<std::vector<std::string>, std::string> LocalEngine::compatible(
+std::variant<std::vector<std::string>, std::string> LocalEngine::Compatible(
     const std::string& caps) {
-  return gst::compatible(caps);
+  return gst::Compatible(caps);
 }
-std::variant<model::ParsedCaps, std::string> LocalEngine::caps(
+std::variant<model::ParsedCaps, std::string> LocalEngine::Caps(
     const std::string& text) {
   return gst::ParseCaps(text);
 }
@@ -399,9 +399,9 @@ std::variant<std::vector<model::FactoryEntry>, std::string>
 LocalEngine::PluginFile(const std::string& path) {
   return gst::PluginFile(path);
 }
-void LocalEngine::refresh() { gst::refresh(); }
+void LocalEngine::Refresh() { gst::Refresh(); }
 
-RunHandle LocalEngine::run(const model::Plan& plan,
+RunHandle LocalEngine::Run(const model::Plan& plan,
                            const model::ParamValues& values,
                            const RunOptions& options,
                            std::shared_ptr<RunObserver> observer) {
@@ -409,12 +409,12 @@ RunHandle LocalEngine::run(const model::Plan& plan,
       std::make_unique<LocalRun>(plan, values, options, std::move(observer)));
 }
 
-std::variant<model::Imported, std::string> LocalEngine::import(
+std::variant<model::Imported, std::string> LocalEngine::Import(
     const std::string& launch_text, std::int64_t probe_ms) {
   if (auto why = policy::CheckProbe(probe_ms)) return *why;
   auto imported = gst::ParseLaunch(launch_text, probe_ms);
   if (const auto* it = std::get_if<model::Imported>(&imported)) {
-    if (auto e = model::check(it->plan)) return e->message;
+    if (auto e = model::Check(it->plan)) return e->message;
   }
   return imported;
 }

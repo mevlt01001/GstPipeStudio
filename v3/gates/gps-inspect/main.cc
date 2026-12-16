@@ -52,15 +52,15 @@ auto same = [](const auto& v) { return v; };
 const Command kCommands[]{
     {"version", "", NoOperands,
      [](engine::Catalog& c, const Arguments&) {
-       return wire::ToJson(c.version());
+       return wire::ToJson(c.Version());
      }},
     {"list", "", NoOperands,
      [](engine::Catalog& c, const Arguments&) {
-       return wire::ToJson(wire::FactoryList{c.factories()});
+       return wire::ToJson(wire::FactoryList{c.Factories()});
      }},
     {"element", " <factory>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
-       return answer(c.factory(a[1]), same);
+       return answer(c.Factory(a[1]), same);
      }},
     {"plugin-file", " <module>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
@@ -73,16 +73,16 @@ const Command kCommands[]{
      },
      [](engine::Catalog& c, const Arguments& a) {
        return answer(
-           c.compatible(NoOperands(a) ? "" : a[2]),
+           c.Compatible(NoOperands(a) ? "" : a[2]),
            [](const auto& names) { return wire::CompatibleFactories{names}; });
      }},
     {"caps", " <caps>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
-       return wire::ToJson(c.caps(a[1]));
+       return wire::ToJson(c.Caps(a[1]));
      }},
 };
 
-std::string usage() {
+std::string Usage() {
   std::string text = "gps-inspect";
   const char* separator = " ";
   for (const Command& c : kCommands) {
@@ -94,7 +94,7 @@ std::string usage() {
 
 int UsageError(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
-  out.line(wire::ToJson(wire::ErrorReply{message}));
+  out.Line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
@@ -104,16 +104,16 @@ int main(int argc, char** argv) {
   os::JsonOut out;
   const bool asks_version = argc == 2 && std::string(argv[1]) == "version";
   std::string why;
-  if (!gst::init(&argc, &argv, &why)) {
+  if (!gst::Init(&argc, &argv, &why)) {
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     if (!asks_version) return 2;
-    out.line(
+    out.Line(
         wire::ToJson(wire::ErrorReply{"GStreamer cannot start: " + why +
                                       ". Check that GStreamer is installed."}));
     return 1;
   }
   const Arguments args(argv + 1, argv + argc);
-  if (args.empty()) return UsageError(out, usage());
+  if (args.empty()) return UsageError(out, Usage());
   const auto command =
       std::find_if(std::begin(kCommands), std::end(kCommands),
                    [&](const Command& c) { return args.front() == c.name; });
@@ -122,6 +122,6 @@ int main(int argc, char** argv) {
                       "unknown command or missing argument: " + args.front());
   }
   engine::LocalEngine engine;
-  out.line(command->reply(engine, args));
+  out.Line(command->reply(engine, args));
   return 0;
 }

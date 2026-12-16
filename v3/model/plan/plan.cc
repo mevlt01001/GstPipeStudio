@@ -22,11 +22,11 @@ bool ValidName(const std::string& name) {
   });
 }
 
-PlanError error(const std::string& message) { return PlanError{message}; }
+PlanError Error(const std::string& message) { return PlanError{message}; }
 
 }  // namespace
 
-const Plan::Element* Plan::find(const std::string& name) const {
+const Plan::Element* Plan::Find(const std::string& name) const {
   for (const Element& e : elements) {
     if (e.name == name) return &e;
   }
@@ -40,20 +40,20 @@ const Plan::Param* Plan::param(const std::string& name) const {
   return nullptr;
 }
 
-std::optional<PlanError> check(const Plan& plan) {
+std::optional<PlanError> Check(const Plan& plan) {
   std::map<std::string, size_t> index;
   for (size_t i = 0; i < plan.elements.size(); ++i) {
     const Plan::Element& e = plan.elements[i];
-    if (!ValidName(e.name)) return error("bad element name '" + e.name + "'");
+    if (!ValidName(e.name)) return Error("bad element name '" + e.name + "'");
     if (e.factory.empty()) {
-      return error("element " + e.name + " has no factory");
+      return Error("element " + e.name + " has no factory");
     }
     if (!index.emplace(e.name, i).second) {
-      return error("two elements are named " + e.name);
+      return Error("two elements are named " + e.name);
     }
     for (const auto& r : e.request_src) {
       if (r.second < 0) {
-        return error("element " + e.name +
+        return Error("element " + e.name +
                      ": a request pad count cannot be negative");
       }
     }
@@ -68,14 +68,14 @@ std::optional<PlanError> check(const Plan& plan) {
                to = index.find(l.sink.element);
     if (from == index.end() || to == index.end() ||
         l.src.template_name.empty() || l.sink.name.empty()) {
-      return error("link " + l.src.element + " -> " + l.sink.element +
+      return Error("link " + l.src.element + " -> " + l.sink.element +
                    " names a missing element or an empty pad");
     }
     if (!src_pads.insert(l.src).second) {
-      return error("src pad " + DisplayName(l.src) + " has two links");
+      return Error("src pad " + DisplayName(l.src) + " has two links");
     }
     if (!l.sink.IsRequestTemplate() && !sink_pads.insert(l.sink).second) {
-      return error("sink pad " + DisplayName(l.sink) + " has two links");
+      return Error("sink pad " + DisplayName(l.sink) + " has two links");
     }
     downstream[from->second].push_back(to->second);
     ++incoming[to->second];
@@ -92,16 +92,16 @@ std::optional<PlanError> check(const Plan& plan) {
     }
   }
   if (ready.size() != plan.elements.size()) {
-    return error("the links make a cycle");
+    return Error("the links make a cycle");
   }
 
   std::set<std::string> names;
   for (const Plan::Param& p : plan.params) {
     if (p.name.empty() || !names.insert(p.name).second) {
-      return error("parameter '" + p.name + "' is empty or named twice");
+      return Error("parameter '" + p.name + "' is empty or named twice");
     }
     if (!index.count(p.element) || p.property.empty()) {
-      return error("parameter '" + p.name +
+      return Error("parameter '" + p.name +
                    "' names a missing element or property");
     }
   }
@@ -112,7 +112,7 @@ std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values) {
   for (const auto& v : values) {
     if (!plan.param(v.first)) {
-      return error("unknown parameter: " + v.first +
+      return Error("unknown parameter: " + v.first +
                    ", the plan exposes no such name");
     }
   }

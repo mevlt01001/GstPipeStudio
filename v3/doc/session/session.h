@@ -42,21 +42,21 @@ class Session {
 
   // These say why not; nullopt: done. A refused one leaves everything as it
   // was.
-  std::optional<std::string> edit(
+  std::optional<std::string> Edit(
       const std::function<std::optional<std::string>(model::Graph&)>&
           change);  // all of it or nothing
-  std::optional<std::string> open(
+  std::optional<std::string> Open(
       const std::string& path);  // not over changes that are not saved
-  std::optional<std::string> save(
+  std::optional<std::string> Save(
       const std::string& path,
       bool overwrite);  // "": the file it is in; overwrite: another file that
                         // is there
 
-  std::variant<model::Plan, std::string> plan()
+  std::variant<model::Plan, std::string> Plan()
       const;  // all of it, as it is run, saved and packaged; the string: why
               // there is none
   // Plays the part a source leads to. The string: there is no plan.
-  std::variant<Validation, std::string> validate(
+  std::variant<Validation, std::string> Validate(
       const engine::CancelToken& cancel);
 
   // The templates the document may refer to: those beside its file, then the

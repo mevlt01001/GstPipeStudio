@@ -76,7 +76,7 @@ struct LinkRefusal {
 
 struct Snapshot {
   std::optional<BuildError>
-      failure;  // the first problem a pad handler met after create()
+      failure;  // the first problem a pad handler met after Create()
   std::vector<model::SrcPadKey>
       missing_pads;  // planned src pads that never appeared (see CheckMissing)
   std::vector<model::SrcPadKey> free_src_pads;  // src pads left without a link
@@ -127,17 +127,17 @@ class LivePipeline {
   // Creates every element, writes values and parameters, links every pad that
   // exists now. Pads that appear later are linked as they come. A link
   // GStreamer refuses is reported in snapshot(), not here.
-  static CreateResult create(const model::Plan& plan, const Options& options,
+  static CreateResult Create(const model::Plan& plan, const Options& options,
                              LogFn log = {});
 
-  ~LivePipeline();  // stop()
+  ~LivePipeline();  // Stop()
   LivePipeline(const LivePipeline&) = delete;
   LivePipeline& operator=(const LivePipeline&) = delete;
 
-  bool play();   // false when GStreamer refused at once; the bus tells why
-  bool pause();  // the same
-  void start();  // PAUSED, then PLAYING; a validation's start (see IsLive)
-  bool IsLive() const;  // start() found a live pipeline (no preroll)
+  bool Play();   // false when GStreamer refused at once; the bus tells why
+  bool Pause();  // the same
+  void Start();  // PAUSED, then PLAYING; a validation's start (see IsLive)
+  bool IsLive() const;  // Start() found a live pipeline (no preroll)
   std::optional<BusEvent> PollBus(
       int timeout_ms);  // nullopt when nothing came in time
   bool SendEos();  // false while the pipeline is still starting: ask again (the
@@ -146,7 +146,7 @@ class LivePipeline {
   Snapshot snapshot() const;  // safe from any thread
   Readiness readiness() const;  // safe from any thread
   std::vector<PadState> pads()
-      const;  // every pad in plan order, src before sink; read it before stop()
+      const;  // every pad in plan order, src before sink; read it before Stop()
   std::vector<model::MeterReading>
   ReadMeter();  // since the last call, plan order; empty without Options::meter
 
@@ -155,14 +155,14 @@ class LivePipeline {
       const std::string& text);  // why not; at any time
   std::optional<std::string> param(
       const std::string& name) const;  // its value now; nullopt: unknown
-  std::optional<std::string> push(
+  std::optional<std::string> Push(
       const std::string& sink_port,
       const Frame& frame);  // why not; from any thread
   void OnFrame(const std::string& src_port,
-               FrameFn fn);  // called on a GStreamer thread, not after stop();
+               FrameFn fn);  // called on a GStreamer thread, not after Stop();
                              // empty: nobody
 
-  void stop();  // NULL; afterwards no handler runs; idempotent
+  void Stop();  // NULL; afterwards no handler runs; idempotent
 
  private:
   friend class InBin;

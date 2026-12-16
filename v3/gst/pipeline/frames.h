@@ -29,14 +29,14 @@ class Frames {
   Frames& operator=(const Frames&) = delete;
   ~Frames();
 
-  bool owns(const std::string& element)
+  bool Owns(const std::string& element)
       const;  // a plan element that is one of the ports' ends
-  void attach(const std::function<_GstElement*(const std::string&)>&
+  void Attach(const std::function<_GstElement*(const std::string&)>&
                   by_name);  // the plan is built: the ends are live now
 
-  std::optional<std::string> push(const std::string& port, const Frame& frame);
+  std::optional<std::string> Push(const std::string& port, const Frame& frame);
   void OnFrame(const std::string& port, FrameFn fn);
-  void end();  // no more frames come in
+  void End();  // no more frames come in
 
  private:
   struct Port;

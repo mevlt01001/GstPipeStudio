@@ -21,7 +21,7 @@
 
 namespace engine = gps::engine;
 namespace model = gps::model;
-using gps::testing::contains;
+using gps::testing::Contains;
 using model::Plan;
 using Status = engine::Report::Status;
 using Presence = model::PadPresence;
@@ -30,13 +30,13 @@ namespace {
 
 std::string g_dir;  // v2's fixtures: av.avi, video_only.avi, random.bin
 
-Plan::Element el(const std::string& name, const std::string& factory,
+Plan::Element El(const std::string& name, const std::string& factory,
                  std::map<std::string, std::string> props = {},
                  std::map<std::string, int> request_src = {}) {
   return {name, factory, std::move(props), std::move(request_src)};
 }
 
-Plan::Link ln(const std::string& src, const std::string& src_pad,
+Plan::Link Ln(const std::string& src, const std::string& src_pad,
               const std::string& sink, const std::string& sink_pad,
               const std::string& caps = "",
               std::map<std::string, std::string> pad_props = {}) {
@@ -48,16 +48,16 @@ Plan::Link ln(const std::string& src, const std::string& src_pad,
 
 std::string g_log;
 
-engine::Report validate(const Plan& plan, std::int64_t timeout_ms = 10000) {
+engine::Report Validate(const Plan& plan, std::int64_t timeout_ms = 10000) {
   engine::LocalEngine e;
   engine::CancelToken cancel;
   g_log.clear();
-  return e.validate(
+  return e.Validate(
       plan, {timeout_ms, [](const std::string& l) { g_log += l + "\n"; }},
       cancel);
 }
 
-const engine::PadReport* pad(const engine::Report& r,
+const engine::PadReport* Pad(const engine::Report& r,
                              const std::string& element,
                              const std::string& identity, bool src = true) {
   for (const auto& p : r.pads) {
@@ -68,7 +68,7 @@ const engine::PadReport* pad(const engine::Report& r,
   return nullptr;
 }
 
-bool starts(const std::string& text, const std::string& head) {
+bool Starts(const std::string& text, const std::string& head) {
   return text.rfind(head, 0) == 0;
 }
 
@@ -81,38 +81,38 @@ std::string RefusedText(const engine::Report& r, size_t i) {
 void ChainAndDemux() {
   std::puts("-- chain: a free src pad gets a temporary end and its caps");
   Plan p;
-  p.elements = {el("src", "videotestsrc", {{"num-buffers", "5"}}),
-                el("conv", "videoconvert")};
-  p.links = {ln("src", "src", "conv", "sink")};
-  auto r = validate(p);
+  p.elements = {El("src", "videotestsrc", {{"num-buffers", "5"}}),
+                El("conv", "videoconvert")};
+  p.links = {Ln("src", "src", "conv", "sink")};
+  auto r = Validate(p);
   GPS_CHECK(r.status == Status::kOk);
-  const auto* end = pad(r, "conv", "src");
+  const auto* end = Pad(r, "conv", "src");
   GPS_CHECK(end && end->temporary_end && !end->linked &&
-            starts(end->caps, "video/x-raw") &&
+            Starts(end->caps, "video/x-raw") &&
             end->presence == Presence::kAlways);
   GPS_CHECK(end && !end->allowed_structures.empty());
-  GPS_CHECK(pad(r, "conv", "sink", false) &&
-            pad(r, "conv", "sink", false)->linked);
+  GPS_CHECK(Pad(r, "conv", "sink", false) &&
+            Pad(r, "conv", "sink", false)->linked);
   GPS_CHECK(!r.complete);
-  p.elements.push_back(el("out", "fakesink"));
-  p.links.push_back(ln("conv", "src", "out", "sink"));
-  r = validate(p);
+  p.elements.push_back(El("out", "fakesink"));
+  p.links.push_back(Ln("conv", "src", "out", "sink"));
+  r = Validate(p);
   GPS_CHECK(r.status == Status::kOk && r.complete);
-  GPS_CHECK(contains(g_log, "PLAYING"));
+  GPS_CHECK(Contains(g_log, "PLAYING"));
 
   std::puts("-- demux: Sometimes pads by template and ordinal");
   Plan d;
-  d.elements = {el("file", "filesrc", {{"location", g_dir + "/av.avi"}}),
-                el("dm", "avidemux")};
-  d.links = {ln("file", "src", "dm", "sink")};
-  r = validate(d);
+  d.elements = {El("file", "filesrc", {{"location", g_dir + "/av.avi"}}),
+                El("dm", "avidemux")};
+  d.links = {Ln("file", "src", "dm", "sink")};
+  r = Validate(d);
   GPS_CHECK(r.status == Status::kOk);
-  const auto* v = pad(r, "dm", "video_%u#0");
+  const auto* v = Pad(r, "dm", "video_%u#0");
   GPS_CHECK(v && v->temporary_end && v->presence == Presence::kSometimes &&
-            v->template_name == "video_%u" && starts(v->caps, "image/jpeg"));
-  GPS_CHECK(pad(r, "dm", "audio_%u#0") &&
-            starts(pad(r, "dm", "audio_%u#0")->caps, "audio/x-raw"));
-  GPS_CHECK(contains(g_log, "temporary end"));
+            v->template_name == "video_%u" && Starts(v->caps, "image/jpeg"));
+  GPS_CHECK(Pad(r, "dm", "audio_%u#0") &&
+            Starts(Pad(r, "dm", "audio_%u#0")->caps, "audio/x-raw"));
+  GPS_CHECK(Contains(g_log, "temporary end"));
 }
 
 void RequestPads() {
@@ -120,122 +120,122 @@ void RequestPads() {
       "-- tee requestSrc=2, then a compositor with two Request sinks, a caps "
       "choice and a pad property");
   Plan p;
-  p.elements = {el("src", "videotestsrc", {{"num-buffers", "5"}}),
-                el("t", "tee", {}, {{"src_%u", 2}})};
-  p.links = {ln("src", "src", "t", "sink")};
-  auto r = validate(p);
+  p.elements = {El("src", "videotestsrc", {{"num-buffers", "5"}}),
+                El("t", "tee", {}, {{"src_%u", 2}})};
+  p.links = {Ln("src", "src", "t", "sink")};
+  auto r = Validate(p);
   GPS_CHECK(r.status == Status::kOk);
-  GPS_CHECK(pad(r, "t", "src_%u#0") &&
-            pad(r, "t", "src_%u#0")->presence == Presence::kRequest);
-  GPS_CHECK(pad(r, "t", "src_%u#1") && !pad(r, "t", "src_%u#2"));
+  GPS_CHECK(Pad(r, "t", "src_%u#0") &&
+            Pad(r, "t", "src_%u#0")->presence == Presence::kRequest);
+  GPS_CHECK(Pad(r, "t", "src_%u#1") && !Pad(r, "t", "src_%u#2"));
 
   Plan m;
-  m.elements = {el("a", "videotestsrc", {{"num-buffers", "5"}}),
-                el("b", "videotestsrc", {{"num-buffers", "5"}}),
-                el("mix", "compositor"), el("out", "fakesink")};
+  m.elements = {El("a", "videotestsrc", {{"num-buffers", "5"}}),
+                El("b", "videotestsrc", {{"num-buffers", "5"}}),
+                El("mix", "compositor"), El("out", "fakesink")};
   m.links = {
-      ln("a", "src", "mix", "sink_%u"),
-      ln("b", "src", "mix", "sink_%u",
+      Ln("a", "src", "mix", "sink_%u"),
+      Ln("b", "src", "mix", "sink_%u",
          "video/x-raw, width=(int)160, height=(int)120", {{"xpos", "50"}}),
-      ln("mix", "src", "out", "sink")};
-  r = validate(m);
+      Ln("mix", "src", "out", "sink")};
+  r = Validate(m);
   GPS_CHECK(r.status == Status::kOk && r.complete && r.refused.empty());
-  GPS_CHECK(pad(r, "b", "src") &&
-            contains(pad(r, "b", "src")->caps, "width=(int)160"));
+  GPS_CHECK(Pad(r, "b", "src") &&
+            Contains(Pad(r, "b", "src")->caps, "width=(int)160"));
   int linked_sinks = 0;
   for (const auto& pr : r.pads) {
     linked_sinks += pr.element == "mix" && !pr.is_src && pr.linked &&
                     pr.identity == "sink_%u";
   }
   GPS_CHECK_EQ(linked_sinks, 2);
-  GPS_CHECK(contains(g_log, "::xpos = 50"));
+  GPS_CHECK(Contains(g_log, "::xpos = 50"));
 
   std::puts(
       "-- a tee without src pads: GStreamer's not-linked, nothing special");
   Plan none;
-  none.elements = {el("src", "videotestsrc", {{"num-buffers", "5"}}),
-                   el("t", "tee")};
-  none.links = {ln("src", "src", "t", "sink")};
-  r = validate(none);
+  none.elements = {El("src", "videotestsrc", {{"num-buffers", "5"}}),
+                   El("t", "tee")};
+  none.links = {Ln("src", "src", "t", "sink")};
+  r = Validate(none);
   GPS_CHECK(r.status == Status::kError && r.error_element == "src" &&
-            contains(r.message, "not-linked"));
+            Contains(r.message, "not-linked"));
   GPS_CHECK(!r.diagnostics.empty() && r.diagnostics.front().element == "src");
 }
 
 void SecondSinkAndUnknownData() {
   std::puts("-- a free second Always sink does not make a plan incomplete");
   Plan p;
-  p.elements = {el("v", "videotestsrc", {{"num-buffers", "5"}}),
-                el("ov", "cc708overlay"), el("out", "fakesink")};
-  p.links = {ln("v", "src", "ov", "video_sink"),
-             ln("ov", "src", "out", "sink")};
-  auto r = validate(p);
+  p.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                El("ov", "cc708overlay"), El("out", "fakesink")};
+  p.links = {Ln("v", "src", "ov", "video_sink"),
+             Ln("ov", "src", "out", "sink")};
+  auto r = Validate(p);
   GPS_CHECK(r.status == Status::kOk && r.complete);
-  GPS_CHECK(pad(r, "ov", "cc_sink", false) &&
-            !pad(r, "ov", "cc_sink", false)->linked);
+  GPS_CHECK(Pad(r, "ov", "cc_sink", false) &&
+            !Pad(r, "ov", "cc_sink", false)->linked);
 
   std::puts("-- unknown data, alone and next to a healthy branch");
   Plan u;
-  u.elements = {el("f", "filesrc", {{"location", g_dir + "/random.bin"}})};
-  r = validate(u);
+  u.elements = {El("f", "filesrc", {{"location", g_dir + "/random.bin"}})};
+  r = Validate(u);
   GPS_CHECK(r.status == Status::kOk && !r.complete);
-  GPS_CHECK(pad(r, "f", "src") && pad(r, "f", "src")->unknown_data &&
-            pad(r, "f", "src")->caps.empty());
-  u.elements.push_back(el("v", "videotestsrc", {{"num-buffers", "5"}}));
-  u.elements.push_back(el("k", "fakesink"));
-  u.links = {ln("v", "src", "k", "sink")};
-  r = validate(u, 5000);
+  GPS_CHECK(Pad(r, "f", "src") && Pad(r, "f", "src")->unknown_data &&
+            Pad(r, "f", "src")->caps.empty());
+  u.elements.push_back(El("v", "videotestsrc", {{"num-buffers", "5"}}));
+  u.elements.push_back(El("k", "fakesink"));
+  u.links = {Ln("v", "src", "k", "sink")};
+  r = Validate(u, 5000);
   GPS_CHECK(r.status == Status::kOk && r.ms < 3000);
-  GPS_CHECK(pad(r, "v", "src") && pad(r, "v", "src")->linked &&
-            !pad(r, "v", "src")->unknown_data);
+  GPS_CHECK(Pad(r, "v", "src") && Pad(r, "v", "src")->linked &&
+            !Pad(r, "v", "src")->unknown_data);
 
   std::puts(
       "-- a known file is not unknown; its caps are read at the end's "
       "fakesink");
   Plan k;
-  k.elements = {el("f", "filesrc", {{"location", g_dir + "/av.avi"}})};
-  r = validate(k);
-  GPS_CHECK(pad(r, "f", "src") && !pad(r, "f", "src")->unknown_data &&
-            pad(r, "f", "src")->caps == "video/x-msvideo");
+  k.elements = {El("f", "filesrc", {{"location", g_dir + "/av.avi"}})};
+  r = Validate(k);
+  GPS_CHECK(Pad(r, "f", "src") && !Pad(r, "f", "src")->unknown_data &&
+            Pad(r, "f", "src")->caps == "video/x-msvideo");
 }
 
-void problems() {
+void Problems() {
   std::puts("-- wrong file, unknown factory");
   Plan w;
   w.elements = {
-      el("src", "filesrc", {{"location", g_dir + "/does-not-exist.avi"}}),
-      el("dm", "avidemux")};
-  w.links = {ln("src", "src", "dm", "sink")};
-  auto r = validate(w);
+      El("src", "filesrc", {{"location", g_dir + "/does-not-exist.avi"}}),
+      El("dm", "avidemux")};
+  w.links = {Ln("src", "src", "dm", "sink")};
+  auto r = Validate(w);
   GPS_CHECK(r.status == Status::kError && r.error_element == "src" &&
-            contains(r.message, "No such file"));
+            Contains(r.message, "No such file"));
   Plan x;
-  x.elements = {el("v", "videotestsrc"), el("x", "no_such_factory_xyz")};
-  x.links = {ln("v", "src", "x", "sink")};
-  r = validate(x);
+  x.elements = {El("v", "videotestsrc"), El("x", "no_such_factory_xyz")};
+  x.links = {Ln("v", "src", "x", "sink")};
+  r = Validate(x);
   GPS_CHECK(r.status == Status::kError && r.error_element == "x" &&
-            contains(r.message, "no_such_factory_xyz") && r.pads.empty());
+            Contains(r.message, "no_such_factory_xyz") && r.pads.empty());
 
   std::puts(
       "-- pad-missing: answered at no-more-pads, and an Always name that does "
       "not exist");
   Plan m;
   m.elements = {
-      el("file", "filesrc", {{"location", g_dir + "/video_only.avi"}}),
-      el("dm", "avidemux"), el("q", "queue"), el("k", "fakesink")};
-  m.links = {ln("file", "src", "dm", "sink"),
-             ln("dm", "audio_%u#0", "q", "sink"), ln("q", "src", "k", "sink")};
-  r = validate(m, 8000);
+      El("file", "filesrc", {{"location", g_dir + "/video_only.avi"}}),
+      El("dm", "avidemux"), El("q", "queue"), El("k", "fakesink")};
+  m.links = {Ln("file", "src", "dm", "sink"),
+             Ln("dm", "audio_%u#0", "q", "sink"), Ln("q", "src", "k", "sink")};
+  r = Validate(m, 8000);
   GPS_CHECK(r.status == Status::kPadMissing && r.missing.size() == 1 &&
             r.ms < 3000);
   GPS_CHECK(!r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "dm.audio_%u#0");
-  GPS_CHECK(contains(r.message, "the plan needs pad dm.audio_%u#0"));
+  GPS_CHECK(Contains(r.message, "the plan needs pad dm.audio_%u#0"));
   Plan n;
-  n.elements = {el("v", "videotestsrc", {{"num-buffers", "5"}}),
-                el("k", "fakesink")};
-  n.links = {ln("v", "nope", "k", "sink")};
-  r = validate(n, 5000);
+  n.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                El("k", "fakesink")};
+  n.links = {Ln("v", "nope", "k", "sink")};
+  r = Validate(n, 5000);
   GPS_CHECK(r.status == Status::kPadMissing && !r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "v.nope");
 }
@@ -245,36 +245,36 @@ void RefusedLinks() {
       "-- refused: the pad stays free and gets an end; a waiting sink times "
       "out naming the refusal");
   Plan p;
-  p.elements = {el("v", "videotestsrc", {{"num-buffers", "5"}}),
-                el("k", "fakesink", {{"async", "false"}})};
-  p.links = {ln("v", "src", "k", "sink", "audio/x-raw")};
-  auto r = validate(p);
+  p.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                El("k", "fakesink", {{"async", "false"}})};
+  p.links = {Ln("v", "src", "k", "sink", "audio/x-raw")};
+  auto r = Validate(p);
   GPS_CHECK(r.status == Status::kOk && !r.complete && r.refused.size() == 1);
   GPS_CHECK(!r.refused.empty() &&
-            starts(RefusedText(r, 0), "v.src -> k.sink: ") &&
-            contains(RefusedText(r, 0), "audio/x-raw"));
-  GPS_CHECK(pad(r, "v", "src") && pad(r, "v", "src")->temporary_end &&
-            starts(pad(r, "v", "src")->caps, "video/x-raw"));
+            Starts(RefusedText(r, 0), "v.src -> k.sink: ") &&
+            Contains(RefusedText(r, 0), "audio/x-raw"));
+  GPS_CHECK(Pad(r, "v", "src") && Pad(r, "v", "src")->temporary_end &&
+            Starts(Pad(r, "v", "src")->caps, "video/x-raw"));
   Plan s;
-  s.elements = {el("v", "videotestsrc", {{"num-buffers", "5"}}),
-                el("k", "fakesink")};
-  s.links = {ln("v", "src", "k", "sink", "audio/x-raw")};
-  r = validate(s, 1200);
+  s.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                El("k", "fakesink")};
+  s.links = {Ln("v", "src", "k", "sink", "audio/x-raw")};
+  r = Validate(s, 1200);
   GPS_CHECK(r.status == Status::kTimeout && r.refused.size() == 1 &&
-            contains(r.message, "refused link"));
+            Contains(r.message, "refused link"));
   Plan t;
-  t.elements = {el("v", "videotestsrc", {{"num-buffers", "5"}}),
-                el("k", "fakesink", {{"async", "false"}})};
-  t.links = {ln("v", "src", "k", "sink", "video/x-raw, width=(int")};
-  r = validate(t);
+  t.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                El("k", "fakesink", {{"async", "false"}})};
+  t.links = {Ln("v", "src", "k", "sink", "video/x-raw, width=(int")};
+  r = Validate(t);
   GPS_CHECK(r.refused.size() == 1 &&
-            contains(RefusedText(r, 0), "cannot be read"));
+            Contains(RefusedText(r, 0), "cannot be read"));
   std::puts("-- a refused Request sink is released again");
   Plan m;
-  m.elements = {el("a", "audiotestsrc", {{"num-buffers", "5"}}),
-                el("mix", "compositor")};
-  m.links = {ln("a", "src", "mix", "sink_%u")};
-  r = validate(m, 1500);
+  m.elements = {El("a", "audiotestsrc", {{"num-buffers", "5"}}),
+                El("mix", "compositor")};
+  m.links = {Ln("a", "src", "mix", "sink_%u")};
+  r = Validate(m, 1500);
   GPS_CHECK(r.refused.size() == 1);
   int mix_sinks = 0;
   for (const auto& pr : r.pads) mix_sinks += pr.element == "mix" && !pr.is_src;
@@ -285,35 +285,35 @@ void TimingAndLive() {
   std::puts(
       "-- tee straight into two sinks times out; a queue per branch settles");
   Plan p;
-  p.elements = {el("v", "videotestsrc", {{"num-buffers", "30"}}),
-                el("t", "tee", {}, {{"src_%u", 2}}), el("k1", "fakesink"),
-                el("k2", "fakesink")};
-  p.links = {ln("v", "src", "t", "sink"), ln("t", "src_%u#0", "k1", "sink"),
-             ln("t", "src_%u#1", "k2", "sink")};
-  auto r = validate(p, 1500);
+  p.elements = {El("v", "videotestsrc", {{"num-buffers", "30"}}),
+                El("t", "tee", {}, {{"src_%u", 2}}), El("k1", "fakesink"),
+                El("k2", "fakesink")};
+  p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "k1", "sink"),
+             Ln("t", "src_%u#1", "k2", "sink")};
+  auto r = Validate(p, 1500);
   GPS_CHECK(r.status == Status::kTimeout && r.ms >= 1500 && r.ms < 4500 &&
             !r.pads.empty());
-  GPS_CHECK(contains(r.message, "1500"));
-  p.elements.insert(p.elements.end(), {el("q1", "queue"), el("q2", "queue")});
-  p.links = {ln("v", "src", "t", "sink"), ln("t", "src_%u#0", "q1", "sink"),
-             ln("t", "src_%u#1", "q2", "sink"), ln("q1", "src", "k1", "sink"),
-             ln("q2", "src", "k2", "sink")};
-  r = validate(p, 5000);
+  GPS_CHECK(Contains(r.message, "1500"));
+  p.elements.insert(p.elements.end(), {El("q1", "queue"), El("q2", "queue")});
+  p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "q1", "sink"),
+             Ln("t", "src_%u#1", "q2", "sink"), Ln("q1", "src", "k1", "sink"),
+             Ln("q2", "src", "k2", "sink")};
+  r = Validate(p, 5000);
   GPS_CHECK(r.status == Status::kOk && r.complete);
 
   std::puts("-- a live source waiting for input settles as ok");
   Plan u;
-  u.elements = {el("u", "udpsrc", {{"port", "0"}}), el("k", "fakesink")};
-  u.links = {ln("u", "src", "k", "sink")};
-  r = validate(u, 6000);
+  u.elements = {El("u", "udpsrc", {{"port", "0"}}), El("k", "fakesink")};
+  u.links = {Ln("u", "src", "k", "sink")};
+  r = Validate(u, 6000);
   GPS_CHECK(r.status == Status::kOk && r.complete && r.ms < 4000);
 
   std::puts("-- cancel ends it at once with v2's words");
   engine::LocalEngine e;
   engine::CancelToken cancel;
-  cancel.cancel();
+  cancel.Cancel();
   p.links.pop_back();
-  r = e.validate(p, {600000, {}}, cancel);
+  r = e.Validate(p, {600000, {}}, cancel);
   GPS_CHECK(r.status == Status::kError &&
             r.message ==
                 "stopped before the pipeline settled, "
@@ -321,18 +321,18 @@ void TimingAndLive() {
 
   std::puts("-- two validations in one process leak nothing into each other");
   Plan d;
-  d.elements = {el("file", "filesrc", {{"location", g_dir + "/av.avi"}}),
-                el("dm", "avidemux")};
-  d.links = {ln("file", "src", "dm", "sink")};
-  const auto first = validate(d);
+  d.elements = {El("file", "filesrc", {{"location", g_dir + "/av.avi"}}),
+                El("dm", "avidemux")};
+  d.links = {Ln("file", "src", "dm", "sink")};
+  const auto first = Validate(d);
   Plan o;
-  o.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}}),
-                el("conv", "videoconvert")};
-  o.links = {ln("v", "src", "conv", "sink")};
-  const auto between = validate(o);
-  const auto second = validate(d);
+  o.elements = {El("v", "videotestsrc", {{"num-buffers", "3"}}),
+                El("conv", "videoconvert")};
+  o.links = {Ln("v", "src", "conv", "sink")};
+  const auto between = Validate(o);
+  const auto second = Validate(d);
   GPS_CHECK(first.pads.size() == second.pads.size() &&
-            !pad(second, "conv", "src") && !pad(between, "dm", "audio_%u#0"));
+            !Pad(second, "conv", "src") && !Pad(between, "dm", "audio_%u#0"));
 }
 
 }  // namespace
@@ -351,9 +351,9 @@ int main(int argc, char** argv) {
   ChainAndDemux();
   RequestPads();
   SecondSinkAndUnknownData();
-  problems();
+  Problems();
   RefusedLinks();
   TimingAndLive();
   std::system(("rm -rf " + g_dir).c_str());
-  return gps::testing::finish("validate_test");
+  return gps::testing::Finish("validate_test");
 }

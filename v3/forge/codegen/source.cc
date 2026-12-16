@@ -10,7 +10,7 @@ namespace gps::forge::codegen {
 namespace {
 
 // The caps a new source starts with, as far as its port allows them.
-const char* example(const Spec& spec) {
+const char* Example(const Spec& spec) {
   switch (spec.ports.front().caps) {
     case Caps::kVideoRaw:
       return "video/x-raw,width=64,height=64,framerate=30/"
@@ -24,15 +24,15 @@ const char* example(const Spec& spec) {
   }
 }
 
-std::string options(const Spec& spec) {
+std::string Options(const Spec& spec) {
   std::string text =
       "    void configure() { setLiveSource(" +
-      std::string(boolean(spec.live)) +
+      std::string(Boolean(spec.live)) +
       "); }\n"
       "    bool start() override {\n        index_ = 0;\n        auto* src = "
       "srcPort(\"src\");\n"
       "        auto example = src->templateCaps().intersect(readCaps(" +
-      quoted(example(spec)) +
+      Quoted(Example(spec)) +
       "));\n"
       "        if (example.isEmpty()) example = src->templateCaps();\n"
       "        example = example.fixate();\n"
@@ -50,7 +50,7 @@ std::string options(const Spec& spec) {
          "    bool setUri(const std::string& value, std::string& error) "
          "override {\n"
          "        if (value.rfind(" +
-         quoted(spec.uri_protocol + "://") +
+         Quoted(spec.uri_protocol + "://") +
          ", 0) != 0) {\n"
          "            error = \"Invalid URI scheme\";\n            return "
          "false;\n        }\n"
@@ -60,7 +60,7 @@ std::string options(const Spec& spec) {
 
 }  // namespace
 
-const ArchetypeCode kSource{"SourceElement", options, R"cpp(
+const ArchetypeCode kSource{"SourceElement", Options, R"cpp(
     GstFlowReturn produce(SrcPort& src) override {
         if (index_ == 3) return GST_FLOW_EOS;
         Buffer buffer = Buffer::allocate(bytes_);

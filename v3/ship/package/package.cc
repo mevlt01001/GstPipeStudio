@@ -50,21 +50,21 @@ std::optional<std::string> NameProblem(const std::string& name) {
 }
 
 // What can be said without starting a program.
-std::optional<std::string> problem(const Order& order) {
+std::optional<std::string> Problem(const Order& order) {
   if (auto why = NameProblem(order.name)) return why;
   if (order.plan.elements.empty()) return "Cannot export an empty pipeline.";
-  if (auto why = model::check(order.plan)) return why->message;
+  if (auto why = model::Check(order.plan)) return why->message;
   return std::nullopt;
 }
 
-std::optional<std::string> problem(const Places& places) {
+std::optional<std::string> Problem(const Places& places) {
   if (places.folder.empty()) return "Output directory cannot be empty.";
   std::vector<std::string> kit{"package.cmake"};
   for (const char* file : kRuntime) {
     kit.push_back(std::string("runtime/") + file);
   }
   for (const std::string& file : kit) {
-    if (!os::exists(places.kit + "/" + file)) {
+    if (!os::Exists(places.kit + "/" + file)) {
       return "The package kit was not found. Reinstall GstPipeStudio or set "
              "GPS_PACKAGE_KIT_DIR to the kit directory.";
     }
@@ -72,7 +72,7 @@ std::optional<std::string> problem(const Places& places) {
   return std::nullopt;
 }
 
-std::string failure(os::BuildResult::End end) {
+std::string Failure(os::BuildResult::End end) {
   using End = os::BuildResult::End;
   switch (end) {
     case End::kOk:
@@ -127,9 +127,9 @@ Outcome package(engine::Catalog& catalog, const Order& order,
     out.message = why;
     return out;
   };
-  if (auto why = problem(order)) return failed(*why);
-  if (auto why = problem(places)) return failed(*why);
-  const auto described = describe(catalog, order);
+  if (auto why = Problem(order)) return failed(*why);
+  if (auto why = Problem(places)) return failed(*why);
+  const auto described = Describe(catalog, order);
   if (auto* why = std::get_if<std::string>(&described)) return failed(*why);
   const Manifest& manifest = std::get<Manifest>(described);
 
@@ -157,14 +157,14 @@ Outcome package(engine::Catalog& catalog, const Order& order,
       return failed(*why);
     }
   }
-  const auto built = os::build({source,
+  const auto built = os::Build({source,
                                 made,
                                 {{"GPS_PACKAGE_KIT_DIR", places.kit}},
                                 {"gstreamer-1.0", "gstreamer-base-1.0"}},
                                line, stop);
   out.diagnostics = built.diagnostics;
   if (built.end != os::BuildResult::End::kOk) {
-    return failed(failure(built.end) + os::unexplained(built));
+    return failed(Failure(built.end) + os::Unexplained(built));
   }
   files.push_back({made + "/" + library,
                    library});  // the last one: who sees it sees all it needs
@@ -180,7 +180,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                   ".");
   }
 
-  if (stop && stop()) return failed(failure(os::BuildResult::End::kStopped));
+  if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
   Package result{places.folder + "/" + library,
                  places.folder + "/INTEGRATION.md",
                  places.folder + "/example_host.cpp", manifest};
@@ -226,8 +226,8 @@ wire::ShipReply ReplyTo(const Outcome& outcome) {
 
 std::variant<Guide, std::string> GuideOf(engine::Catalog& catalog,
                                          const Order& order) {
-  if (auto why = problem(order)) return *why;
-  const auto described = describe(catalog, order);
+  if (auto why = Problem(order)) return *why;
+  const auto described = Describe(catalog, order);
   if (auto* why = std::get_if<std::string>(&described)) return *why;
   return Guide{GuideText(std::get<Manifest>(described))};
 }

@@ -22,11 +22,11 @@
 namespace os = gps::os;
 namespace testing = gps::testing;
 using End = os::BuildResult::End;
-using gps::testing::contains;
+using gps::testing::Contains;
 
 namespace {
 
-void script(const std::string& path, const std::string& body) {
+void Script(const std::string& path, const std::string& body) {
   std::ofstream(path) << "#!/bin/sh\n" << body;
   chmod(path.c_str(), 0755);
 }
@@ -46,7 +46,7 @@ int main() {
   auto hear = [&](const std::string& l) { lines.push_back(l); };
   auto build = [&] {
     lines.clear();
-    return os::build(project, hear, {});
+    return os::Build(project, hear, {});
   };
   auto has = [&](const std::string& line) {
     for (const std::string& l : lines) {
@@ -57,19 +57,19 @@ int main() {
 
   // a program that is missing is named, one after another
   GPS_CHECK(build().end == End::kMissingTool && has("cmake was not found"));
-  script(tools + "/cmake",
+  Script(tools + "/cmake",
          "echo \"cmake $LC_ALL\"; for a; do echo \"<$a>\" >> " + said +
              "; done\n");
   GPS_CHECK(build().end == End::kMissingTool &&
             has("pkg-config was not found"));
-  script(tools + "/pkg-config", "echo no package 'two' >&2; exit 1\n");
+  Script(tools + "/pkg-config", "echo no package 'two' >&2; exit 1\n");
   GPS_CHECK(build().end == End::kMissingTool && has("c++ was not found"));
-  script(tools + "/c++", "");
+  Script(tools + "/c++", "");
 
   GPS_CHECK(build().end == End::kMissingPackages && has("no package two") &&
             has("$ " + tools + "/pkg-config --exists --print-errors one two"));
-  GPS_CHECK(!os::exists(said));  // and cmake was not started
-  script(tools + "/pkg-config", "exit 0\n");
+  GPS_CHECK(!os::Exists(said));  // and cmake was not started
+  Script(tools + "/pkg-config", "exit 0\n");
 
   auto r = build();
   GPS_CHECK(r.end == End::kOk && r.diagnostics.empty() && has("cmake C"));
@@ -80,27 +80,27 @@ int main() {
       "<--build>\n<" + folder + ">\n<--parallel>\n<4>\n";
   GPS_CHECK_EQ(os::ReadFile(said).value_or(""),
                configure + "<-G>\n<Unix Makefiles>\n" + compile);
-  script(tools + "/ninja", "");
+  Script(tools + "/ninja", "");
   unlink(said.c_str());
   build();
-  GPS_CHECK(contains(os::ReadFile(said).value_or(""), "<-G>\n<Ninja>\n"));
+  GPS_CHECK(Contains(os::ReadFile(said).value_or(""), "<-G>\n<Ninja>\n"));
   std::ofstream(folder + "/CMakeCache.txt") << "x";
   unlink(said.c_str());
   build();
   GPS_CHECK_EQ(os::ReadFile(said).value_or(""),
                configure + compile);  // the folder has its generator
 
-  script(tools + "/cmake", "[ \"$1\" = --build ] || { echo bad; exit 1; }\n");
+  Script(tools + "/cmake", "[ \"$1\" = --build ] || { echo bad; exit 1; }\n");
   GPS_CHECK(build().end == End::kConfigureFailed && has("bad"));
-  script(tools + "/cmake",
+  Script(tools + "/cmake",
          "[ \"$1\" = --build ] || exit 0\nprintf 'a.cpp:3:5: error: "
          "no\\r\\na.cpp:4: warning: hm'; exit 2\n");
   r = build();
   GPS_CHECK(r.end == End::kCompileFailed && has("a.cpp:3:5: error: no") &&
             has("a.cpp:4: warning: hm") && r.diagnostics.size() == 2);
-  script(tools + "/cmake", "kill -SEGV $$\n");
+  Script(tools + "/cmake", "kill -SEGV $$\n");
   GPS_CHECK(build().end == End::kConfigureFailed);
-  script(tools + "/cmake", "");
+  Script(tools + "/cmake", "");
   chmod((tools + "/cmake").c_str(), 0755);
   std::ofstream(tools + "/cmake") << "#!/nonexistent/sh\n";
   GPS_CHECK(build().end == End::kConfigureFailed &&
@@ -108,13 +108,13 @@ int main() {
 
   {  // stopped: everything it started ends too, also what ignores SIGTERM
     const std::string pids = tmp.path() + "/pids";
-    script(tools + "/cmake",
+    Script(tools + "/cmake",
            "echo begun\n/bin/sh -c \"trap '' TERM; echo \\$\\$ >> " + pids +
                "; /bin/sleep 30 & echo \\$! >> " + pids +
                "; wait; /bin/sleep 30\" &\nwait\n");
     const auto begin = std::chrono::steady_clock::now();
     lines.clear();
-    r = os::build(project, hear, [&] {
+    r = os::Build(project, hear, [&] {
       return std::count(lines.begin(), lines.end(), "begun") > 0 &&
              os::ReadFile(pids).value_or("").size() > 8;
     });
@@ -133,7 +133,7 @@ int main() {
     GPS_CHECK_EQ(count, 2);
   }
   {  // something left running does not keep the build from ending
-    script(tools + "/cmake", "/bin/sleep 3 &\nexit 0\n");
+    Script(tools + "/cmake", "/bin/sleep 3 &\nexit 0\n");
     const auto begin = std::chrono::steady_clock::now();
     GPS_CHECK(build().end == End::kOk);
     GPS_CHECK(std::chrono::steady_clock::now() - begin <
@@ -164,5 +164,5 @@ int main() {
         "x.cpp:1:1: error: " +
         std::string(5'000'000, 'x'));  // no limit on a line's length
   }
-  return testing::finish("toolchain_test");
+  return testing::Finish("toolchain_test");
 }

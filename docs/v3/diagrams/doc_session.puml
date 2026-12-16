@@ -9,18 +9,18 @@ class "doc::Session" as C_0015692005555645138032
 class C_0015692005555645138032 {
 +Session(engine::Engine & engine, std::vector<std::string> template_libraries) : void
 ..
++Edit(const std::function<std::optional<std::string> (model::Graph &)> & change) : std::optional<std::string>
++Open(const std::string & path) : std::optional<std::string>
++Plan() const : std::variant<model::Plan,std::string>
++Save(const std::string & path, bool overwrite) : std::optional<std::string>
 +SaveTemplate(const std::string & name, bool overwrite) const : std::optional<std::string>
 +TemplateFiles() const : std::vector<TemplateFile>
-+edit(const std::function<std::optional<std::string> (model::Graph &)> & change) : std::optional<std::string>
++Validate(const engine::CancelToken & cancel) : std::variant<Validation,std::string>
 -folder() const : std::string
 +graph() const : const model::Graph &
 +modified() const : bool
-+open(const std::string & path) : std::optional<std::string>
 +path() const : const std::string &
-+plan() const : std::variant<model::Plan,std::string>
-+save(const std::string & path, bool overwrite) : std::optional<std::string>
 +templates() const : doc::TemplateSource
-+validate(const engine::CancelToken & cancel) : std::variant<Validation,std::string>
 +validation() const : const std::optional<Validation> &
 __
 -engine_ : engine::Engine &

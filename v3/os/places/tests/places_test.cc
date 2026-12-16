@@ -66,5 +66,5 @@ int main() {
   GPS_CHECK(p.template_path == (std::vector<S>{"/a", "/b"}));
   setenv("GPS_MCP_AUDIT_DIR", "/audit", 1);
   GPS_CHECK_EQ(places().mcp_audit, S("/audit"));
-  return gps::testing::finish("places_test");
+  return gps::testing::Finish("places_test");
 }

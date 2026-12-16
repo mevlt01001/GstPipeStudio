@@ -12,5 +12,5 @@ int main() {
   GPS_CHECK_EQ(gps::CppLiteral("x\n1\t\x7f"),
                std::string(R"("x\0121\011\177")"));
   GPS_CHECK_EQ(gps::CppLiteral("\xc3\xbc"), std::string(R"("\303\274")"));
-  return gps::testing::finish("cppliteral_test");
+  return gps::testing::Finish("cppliteral_test");
 }

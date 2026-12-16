@@ -46,18 +46,18 @@ struct Reply {
   std::string json;
 };
 
-Reply usage() {
+Reply Usage() {
   std::fprintf(stderr, "%s\n", kUsage);
   return {2, wire::ToJson(wire::ErrorReply{kUsage})};
 }
 
-Reply said(const wire::ElementReply& reply) {
+Reply Said(const wire::ElementReply& reply) {
   return {reply.status == "ok" ? 0 : 1, wire::ToJson(reply)};
 }
 
-Reply built(forge::Workshop& workshop, const std::string& id) {
+Reply Built(forge::Workshop& workshop, const std::string& id) {
   os::CatchStopSignals(kForceEndMs);
-  return said(forge::ReplyTo(workshop.build(
+  return Said(forge::ReplyTo(workshop.Build(
                                  id,
                                  [](const std::string& line) {
                                    std::fprintf(stderr, "%s\n", line.c_str());
@@ -66,14 +66,14 @@ Reply built(forge::Workshop& workshop, const std::string& id) {
                              id));
 }
 
-Reply imported(forge::Workshop& workshop, const std::string& given) {
+Reply Imported(forge::Workshop& workshop, const std::string& given) {
   const std::string path = os::AbsolutePath(given);
-  return said(os::IsFolder(path)
+  return Said(os::IsFolder(path)
                   ? forge::ReplyTo(workshop.ImportFolder(path))
                   : forge::ReplyTo(workshop.ImportModule(path), ""));
 }
 
-std::variant<forge::Spec, std::string> definition(const std::string& path) {
+std::variant<forge::Spec, std::string> Definition(const std::string& path) {
   const auto text = os::ReadFile(path);
   if (!text) return "cannot read " + path;
   return forge::SpecOf(*text);
@@ -82,24 +82,24 @@ std::variant<forge::Spec, std::string> definition(const std::string& path) {
 Reply answer(forge::Workshop& workshop, const Words& words) {
   const std::string command = words.empty() ? "" : words[0];
   if (command == "list" && words.size() == 1) {
-    return {0, wire::ToJson(forge::ListOf(workshop.list()))};
+    return {0, wire::ToJson(forge::ListOf(workshop.List()))};
   }
-  if (command == "build" && words.size() == 2) return built(workshop, words[1]);
+  if (command == "build" && words.size() == 2) return Built(workshop, words[1]);
   if (command == "install" && words.size() == 2) {
-    return said(forge::ReplyTo(workshop.install(words[1]), words[1]));
+    return Said(forge::ReplyTo(workshop.Install(words[1]), words[1]));
   }
   if (command == "import" && words.size() == 2) {
-    return imported(workshop, words[1]);
+    return Imported(workshop, words[1]);
   }
   const bool create = command == "new" && words.size() == 2;
-  if (!create && !(command == "update" && words.size() == 3)) return usage();
-  const auto spec = definition(words.back());
+  if (!create && !(command == "update" && words.size() == 3)) return Usage();
+  const auto spec = Definition(words.back());
   if (auto* why = std::get_if<std::string>(&spec)) {
-    return said(forge::failure(*why));
+    return Said(forge::Failure(*why));
   }
-  return said(forge::ReplyTo(
-      create ? workshop.create(std::get<forge::Spec>(spec))
-             : workshop.update(words[1], std::get<forge::Spec>(spec))));
+  return Said(forge::ReplyTo(
+      create ? workshop.Create(std::get<forge::Spec>(spec))
+             : workshop.Update(words[1], std::get<forge::Spec>(spec))));
 }
 
 Reply answer(const Words& arguments) {
@@ -110,15 +110,15 @@ Reply answer(const Words& arguments) {
     if (arguments[i] == "--plugins" && i + 1 < arguments.size()) {
       root = arguments[++i];
     } else if (arguments[i].rfind("--", 0) == 0) {
-      return usage();
+      return Usage();
     } else {
       words.push_back(arguments[i]);
     }
   }
-  if (root.empty()) return usage();
+  if (root.empty()) return Usage();
   root = os::AbsolutePath(root);  // it goes into GStreamer's plugin path, which
                                   // a relative one would spoil
-  engine::SupervisorEngine engine({places.worker, {forge::binaries(root)}});
+  engine::SupervisorEngine engine({places.worker, {forge::Binaries(root)}});
   forge::Workshop workshop(engine, {root, places.element_sdk});
   return answer(workshop, words);
 }
@@ -128,6 +128,6 @@ Reply answer(const Words& arguments) {
 int main(int argc, char** argv) {
   os::JsonOut out;
   const Reply reply = answer(Words(argv + 1, argv + argc));
-  out.line(reply.json);
+  out.Line(reply.json);
   return reply.exit;
 }

@@ -21,25 +21,25 @@ namespace gps::engine {
 
 class LocalEngine : public Engine {
  public:
-  model::VersionInfo version() override;
-  std::vector<model::FactoryEntry> factories() override;
-  std::variant<model::FactoryInfo, std::string> factory(
+  model::VersionInfo Version() override;
+  std::vector<model::FactoryEntry> Factories() override;
+  std::variant<model::FactoryInfo, std::string> Factory(
       const std::string& name) override;
-  std::variant<std::vector<std::string>, std::string> compatible(
+  std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string& caps) override;
-  std::variant<model::ParsedCaps, std::string> caps(
+  std::variant<model::ParsedCaps, std::string> Caps(
       const std::string& text) override;
   std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
       const std::string& path) override;  // in this process
-  void refresh()
+  void Refresh()
       override;  // a plugin already loaded stays as it was: engine.supervisor
                  // sees its new file, this one cannot
-  Report validate(const model::Plan& plan, const ValidateOptions& options,
+  Report Validate(const model::Plan& plan, const ValidateOptions& options,
                   const CancelToken& cancel) override;
-  RunHandle run(const model::Plan& plan, const model::ParamValues& values,
+  RunHandle Run(const model::Plan& plan, const model::ParamValues& values,
                 const RunOptions& options,
                 std::shared_ptr<RunObserver> observer) override;
-  std::variant<model::Imported, std::string> import(
+  std::variant<model::Imported, std::string> Import(
       const std::string& launch_text, std::int64_t probe_ms) override;
 };
 

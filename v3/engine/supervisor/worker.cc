@@ -30,7 +30,7 @@ const char* const kHung = "the engine worker stopped answering and was ended";
 
 }  // namespace
 
-std::variant<std::unique_ptr<Worker>, std::string> Worker::start(
+std::variant<std::unique_ptr<Worker>, std::string> Worker::Start(
     const std::string& path, const os::Env& env) {
   int io[2], err[2];
   if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, io) != 0) {
@@ -43,7 +43,7 @@ std::variant<std::unique_ptr<Worker>, std::string> Worker::start(
     return std::string("the engine worker could not start: ") +
            std::strerror(why);
   }
-  auto started = os::Process::start({{path}, env, io[1], io[1], err[1]});
+  auto started = os::Process::Start({{path}, env, io[1], io[1], err[1]});
   close(io[1]), close(err[1]);
   if (auto* why = std::get_if<std::string>(&started)) {
     close(io[0]), close(err[0]);
@@ -59,20 +59,20 @@ std::variant<std::unique_ptr<Worker>, std::string> Worker::start(
 Worker::~Worker() {
   close(io_);  // an idle worker ends at the end of its input
   if (!process_->WaitExit(200)) {
-    process_->signal(SIGTERM);
-    if (!process_->WaitExit(kKillAfterTermMs)) kill();
+    process_->Signal(SIGTERM);
+    if (!process_->WaitExit(kKillAfterTermMs)) Kill();
   }
   close(err_);
 }
 
-void Worker::kill() {
-  process_->signal(SIGKILL);
+void Worker::Kill() {
+  process_->Signal(SIGKILL);
   process_->WaitExit(-1);
 }
 
-bool Worker::alive() { return !process_->WaitExit(0); }
+bool Worker::Alive() { return !process_->WaitExit(0); }
 
-bool Worker::send(const std::string& text) {
+bool Worker::Send(const std::string& text) {
   for (size_t done = 0; done < text.size();) {
     const ssize_t n =
         ::send(io_, text.data() + done, text.size() - done, MSG_NOSIGNAL);
@@ -88,7 +88,7 @@ bool Worker::send(const std::string& text) {
   return true;
 }
 
-Answer Worker::ask(const wire::Request& request,
+Answer Worker::Ask(const wire::Request& request,
                    const std::function<void(const std::string&)>& log,
                    const std::function<bool()>& stop, std::int64_t watchdog_ms,
                    const std::function<void(const MetricsSample&)>& sample) {
@@ -98,34 +98,34 @@ Answer Worker::ask(const wire::Request& request,
   Answer a;
   const os::Moment begin = os::Now();
   os::Moment term_at{};
-  bool open = send(wire::ToJson(request) + "\n");
+  bool open = Send(wire::ToJson(request) + "\n");
   while (open) {
     if (!a.stopped &&
         ((stop && stop()) ||
          (watchdog_ms > 0 && os::MsSince(begin) >= watchdog_ms))) {
-      process_->signal(SIGTERM);
+      process_->Signal(SIGTERM);
       a.stopped = true;
       term_at = os::Now();
     }
     if (a.stopped && os::MsSince(term_at) >= kKillAfterTermMs) {
-      kill();
+      Kill();
       a.failure = kHung;
       return a;
     }
     pollfd fds[2] = {{io_, POLLIN, 0}, {err_, POLLIN, 0}};
     poll(fds, 2, static_cast<int>(kPollSliceMs));
-    said_.read(err_);
-    while (auto line = said_.next()) say(*line);
-    open = out_.read(io_);
+    said_.Read(err_);
+    while (auto line = said_.Next()) say(*line);
+    open = out_.Read(io_);
     while (!a.frame) {
-      const auto line = out_.next();
+      const auto line = out_.Next();
       if (!line) break;
-      auto frame = wire::Frame::of(*line);
+      auto frame = wire::Frame::Of(*line);
       if (frame && frame->kind() == wire::Frame::Kind::kLog) {
         say(frame->text());
       } else if (frame && frame->kind() == wire::Frame::Kind::kSample) {
         MetricsSample s;
-        if (sample && frame->read(s)) sample(s);
+        if (sample && frame->Read(s)) sample(s);
       } else if (frame) {
         a.frame = std::move(frame);
       } else {
@@ -136,10 +136,10 @@ Answer Worker::ask(const wire::Request& request,
   }
   // Its output ended without an answer: it is gone or going. What it said last
   // is in its stderr.
-  if (!process_->WaitExit(kKillAfterTermMs)) kill();
-  said_.read(err_);
-  while (auto line = said_.next()) say(*line);
-  if (const std::string last = said_.rest(); !last.empty()) say(last);
+  if (!process_->WaitExit(kKillAfterTermMs)) Kill();
+  said_.Read(err_);
+  while (auto line = said_.Next()) say(*line);
+  if (const std::string last = said_.Rest(); !last.empty()) say(last);
   a.failure = a.stopped ? kHung : "the engine worker " + process_->ExitText();
   return a;
 }
