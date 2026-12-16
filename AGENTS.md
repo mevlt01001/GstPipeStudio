@@ -57,3 +57,10 @@ Full verification before finishing (always `-j4`):
 ```sh
 docker/dev.sh deepstream 'cmake --build build-docker-deepstream -j4 && cd build-docker-deepstream && ctest -j4 --output-on-failure'
 ```
+
+v3 (`v3/`, Google C++ style, [coding style](docs/development/coding-style.md#v3-the-google-c-style)): build, every test, and
+`lint.sh` (format, clang-tidy, layering, `check_uses.py`; 0 findings):
+
+```sh
+docker/dev.sh deepstream 'cmake -S v3 -B build-docker-v3 -G Ninja && cmake --build build-docker-v3 -j4 && (cd build-docker-v3 && ctest -j4 --output-on-failure) && GPS_BUILD=build-docker-v3 v3/scripts/lint.sh --all'
+```

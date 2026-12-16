@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0–S6 bitti (2026-12-16, §2.5–§2.10). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S7 bitti (2026-12-16, §2.5–§2.11). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -290,6 +290,14 @@ Derleme ve 62 test geçti; biçim iki sürümde 0 yer; clang-tidy 2 501 bulgu (i
 
 Derleme ve 62 test geçti; biçim iki sürümde 0; değişen dizgi metinleri yalnız testlerde ve `os.files`'ın yeni kodunda.
 
+### 2.11 S7: belgeler (2026-12-16)
+
+- `docs/development/coding-style.md`: "v3: the Google C++ style" bölümü (kural → sahibi tablosu, adlar, dış sözleşmeler, `lint.sh`);
+  belgenin C++17, biçim ve ad kuralları artık açıkça v2'nin.
+- `AGENTS.md` §3: v3'ün doğrulama komutu (Docker'da derleme, bütün testler, `lint.sh --all`).
+- `.git-blame-ignore-revs`: S2a (taşıma), S3 (biçim), S4 (koruyucular), S5 (adlar). GitHub dosyayı kendiliğinden okur; yerelde
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -442,7 +450,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | S4 ✓ | Koruyucular, lisans satırı | betikle |
 | S5 ✓ | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
 | S6 ✓ | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
-| S7 | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
+| S7 ✓ | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
 | S8 | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |
 | S9 | 7. adımın tanımı yeni adlarla; Carbon incelemesi; sonra 7a | |
 

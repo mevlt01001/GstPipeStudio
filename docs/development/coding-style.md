@@ -1,4 +1,7 @@
-# GstPipeStudio C++17 and Qt coding style
+# GstPipeStudio coding style
+
+The rules below hold for all of the repository. Where v3 (`v3/`) differs, [v3: the Google C++ style](#v3-the-google-c-style) says so;
+the C++17, formatting and naming rules here are v2's (`gstpipestudio/`).
 
 ## Responsibility and dependency direction
 
@@ -39,9 +42,31 @@
 
 ## Formatting and review
 
-- Follow the root `.clang-format` and `.editorconfig`. Use four-space indentation, a 140-column C++ limit, left-aligned pointer markers, `PascalCase` types, `camelCase` functions and variables, and a trailing underscore on private data members. Keep existing public naming contracts and GStreamer C entry points.
+- v2: follow the root `.clang-format` and `.editorconfig`. Use four-space indentation, a 140-column C++ limit, left-aligned pointer markers, `PascalCase` types, `camelCase` functions and variables, and a trailing underscore on private data members. Keep existing public naming contracts and GStreamer C entry points.
 - Keep functions at one level of responsibility and name the states they handle. Prefer a scoped enum for a closed state set. Write comments for constraints such as pad identity or ownership and remove comments made stale by the change.
 - Cover regressions at the smallest relevant boundary. Exercise a shared graph rule through each entry point that changed, and test async cancellation, stale results, or partial writes when the change touches those paths. Run the prescribed Docker build and test commands in [AGENTS.md](../../AGENTS.md).
+
+## v3: the Google C++ style
+
+v3 follows the [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html) in full. A tool owns each rule, and
+a rule no tool checks is a review item. The plan, the measurements and the decisions are in
+[docs/v3/style-google.md](../v3/style-google.md).
+
+| Rule | Owner |
+| --- | --- |
+| C++20, no exceptions (`-fno-exceptions`) | `v3/CMakeLists.txt`, `gps_cxx()` in `v3/cmake/module.cmake` |
+| Format: 2 spaces, 80 columns | `v3/.clang-format` |
+| Names; include what you use; no `<filesystem>`, `<ratio>`, `<cfenv>`; `int64_t`, not `long`; no `using namespace`; copy operations stated; `override` | `v3/.clang-tidy` (every finding is an error) |
+| A module includes only the headers of its `DEPS` and `LIBS` | the module map CMake writes from `DEPS` and `LIBS`, read by clang's layering check |
+| File names, the job line, the license line, include guards, levels without cycles, no unused `DEPS`, GStreamer only in `gst.*` | `v3/scripts/check_uses.py` |
+
+- Names: types and functions `PascalCase` (`snake_case` for a function whose `PascalCase` name is a type's), variables
+  `snake_case`, class members with a trailing `_`, constants and enumerators `kName`, macros `GPS_`.
+- External contracts keep their names: the command line, JSON keys, `.conf` files, MCP names, the `sdk/` faces and the files
+  generated for users (`<id>.cpp`, `example_host.cpp`, `src/pipeline.cpp`).
+- Run `v3/scripts/lint.sh` (the files changed since `HEAD`) or `v3/scripts/lint.sh --all` before a commit; `GPS_LINT=ON`
+  runs the same checks while CMake builds. The tools are in the Docker development image
+  (`scripts/check_lint_tools.sh`).
 
 ## Changes to these rules
 
@@ -49,6 +74,7 @@ Propose a change to this style or the root repository instructions in a dedicate
 
 ## References
 
+- [Google C++ Style Guide](https://google.github.io/styleguide/cppguide.html), v3's style.
 - [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines) rules C.2, C.9, C.120–C.129 and R.1–R.21.
 - [Composition Root](https://blog.ploeh.dk/2011/07/28/CompositionRoot/) by Mark Seemann.
 - [Qt Object Trees and Ownership](https://doc.qt.io/qt-6/objecttrees.html) and [Signals and Slots](https://doc.qt.io/qt-6/signalsandslots.html).
