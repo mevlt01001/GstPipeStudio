@@ -1,0 +1,54 @@
+# .clang-uml – the diagrams of v3's docs, made from the code (v3/scripts/diagrams.sh, docs/v3/style-google.md §4.5).
+# Paths are relative to this folder; diagrams.sh gives the build folder (compile_commands.json) with -d.
+compilation_database_dir: ../build-v3
+output_directory: ../docs/v3/diagrams
+add_compile_flags:
+  - -fno-cxx-modules
+diagrams:
+  # Folders are modules; an arrow is a use of a type (not every DEPS: free functions draw no arrow).
+  v3_modules:
+    type: package
+    package_type: directory
+    glob:
+      - "**/*.cc"
+    include:
+      paths:
+        - .
+    exclude:
+      paths:
+        - testing
+        - "*/tests"
+        - "*/*/tests"
+    using_namespace: gps
+  # Which file includes which, in the doc/ subtree.
+  doc_include:
+    type: include
+    glob:
+      - doc/**/*.cc
+    include:
+      paths:
+        - doc
+    exclude:
+      paths:
+        - "doc/*/tests"
+  # engine.api is header only: its classes are read through a user of it.
+  engine_api:
+    type: class
+    glob:
+      - engine/local/local.cc
+    include:
+      paths:
+        - engine/api
+      namespaces:
+        - gps
+    using_namespace: gps
+  doc_session:
+    type: class
+    glob:
+      - doc/session/session.cc
+    include:
+      paths:
+        - doc/session
+      namespaces:
+        - gps
+    using_namespace: gps

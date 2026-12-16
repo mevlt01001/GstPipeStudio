@@ -1,0 +1,71 @@
+name: v3 Check
+
+# v3 (v3/, Google C++ style): build, every test, lint.sh --all (format, clang-tidy, layering, check_uses.py)
+# and the diagrams of docs/v3/diagrams/ kept with the code. The same commands as AGENTS.md's v3 verification.
+on:
+  push:
+    branches: [main, dev/arch]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - v3/**
+      - sdk/**
+      - docs/v3/diagrams/**
+      - scripts/check_gst.sh
+      - scripts/check_build_tools.sh
+      - scripts/check_lint_tools.sh
+      - .github/workflows/v3-check.yaml
+
+concurrency:
+  group: v3-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  Check:
+    name: v3 on Ubuntu 22.04 (x86_64)
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 45
+    steps:
+      - name: Install Base Dependencies
+        run: |
+          apt-get update
+          env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git ca-certificates
+
+      - uses: actions/checkout@v4
+
+      - name: GStreamer Setup
+        run: scripts/check_gst.sh
+
+      - name: Build Tools Setup
+        run: scripts/check_build_tools.sh
+
+      - name: Lint Tools Setup (LLVM 23, clang-uml)
+        run: scripts/check_lint_tools.sh
+
+      - name: Build
+        run: |
+          cmake -S v3 -B build-v3 -G Ninja
+          cmake --build build-v3 -j4
+
+      - name: Test
+        run: ctest --test-dir build-v3 -j4 --output-on-failure
+
+      - name: Lint
+        run: v3/scripts/lint.sh --all
+
+      - name: Diagrams
+        run: v3/scripts/diagrams.sh --check
+
+      - name: Upload review artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-check
+          path: |
+            docs/v3/diagrams/
+            build-v3/lint-findings.txt
+            build-v3/Testing/Temporary/LastTest.log

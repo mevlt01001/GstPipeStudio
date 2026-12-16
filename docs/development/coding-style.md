@@ -67,6 +67,9 @@ a rule no tool checks is a review item. The plan, the measurements and the decis
 - Run `v3/scripts/lint.sh` (the files changed since `HEAD`) or `v3/scripts/lint.sh --all` before a commit; `GPS_LINT=ON`
   runs the same checks while CMake builds. The tools are in the Docker development image
   (`scripts/check_lint_tools.sh`).
+- `v3/scripts/diagrams.sh` makes the PlantUML diagrams of `docs/v3/diagrams/` from the code (`v3/.clang-uml`); commit
+  them with the change that moved them. CI (`.github/workflows/v3-check.yaml`) runs the build, the tests, `lint.sh --all`
+  and `diagrams.sh --check`.
 
 ## Changes to these rules
 

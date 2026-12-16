@@ -1,0 +1,212 @@
+@startuml
+class "engine::RunOptions" as C_0011979360686058085971
+class C_0011979360686058085971 {
+__
++measure : bool
++timeout_ms : std::int64_t
+}
+class "engine::RunResult" as C_0006030612541680684986
+class C_0006030612541680684986 {
+__
++element : std::string
++end : engine::RunResult::End
++message : std::string
++ms : double
+}
+enum "engine::RunResult::End" as C_0012660720434696273932
+enum C_0012660720434696273932 {
+kEos
+kInterrupted
+kTimeout
+kError
+kRefused
+}
+class "engine::ElementMetrics" as C_0000586631436881922049
+class C_0000586631436881922049 {
+__
++age_ms : double
++drop_rate_percent : double
++element : std::string
++input_buffers : std::uint64_t
++output_buffers : std::uint64_t
++pending_ms : double
++processing_cycles : std::uint64_t
++processing_ms : double
++qos_dropped : std::uint64_t
++qos_processed : std::uint64_t
++queue_ms : double
+}
+class "engine::MetricsSample" as C_0003472098405653911115
+class C_0003472098405653911115 {
+__
++elapsed_ms : double
++elements : std::vector<ElementMetrics>
+}
+abstract "engine::RunObserver" as C_0018002792955903834558
+abstract C_0018002792955903834558 {
++RunObserver() = default : void
++RunObserver(const engine::RunObserver &) = deleted : void
++~RunObserver() constexpr = default : void
+..
++operator=(const engine::RunObserver &) = deleted : engine::RunObserver &
+..
+{abstract} +finished(const engine::RunResult & result) = 0 : void
+{abstract} +log(const std::string & line) = 0 : void
++sample(const engine::MetricsSample &) : void
+__
+}
+abstract "engine::RunControl" as C_0008003477826628786486
+abstract C_0008003477826628786486 {
++RunControl() = default : void
++RunControl(const engine::RunControl &) = deleted : void
++~RunControl() constexpr = default : void
+..
++operator=(const engine::RunControl &) = deleted : engine::RunControl &
+..
+{abstract} +WaitFor(std::int64_t ms) = 0 : bool
+{abstract} +stop() = 0 : void
+{abstract} +wait() = 0 : engine::RunResult
+__
+}
+class "engine::RunHandle" as C_0011764215084859727250
+class C_0011764215084859727250 {
++RunHandle(std::unique_ptr<RunControl> control) : void
++RunHandle(engine::RunHandle &&) noexcept = default : void
++RunHandle(const engine::RunHandle &) = deleted : void
++~RunHandle() : void
+..
++operator=(engine::RunHandle &&) noexcept = default : engine::RunHandle &
++operator=(const engine::RunHandle &) = deleted : engine::RunHandle &
+..
++WaitUntil(const std::function<bool ()> & should_stop, std::int64_t poll_ms) : engine::RunResult
++stop() : void
++wait() : engine::RunResult
+__
+-control_ : std::unique_ptr<RunControl>
+}
+class "engine::ValidateOptions" as C_0002513534532223702921
+class C_0002513534532223702921 {
+__
++log : std::function<void (const std::string &)>
++timeout_ms : std::int64_t
+}
+class "engine::CancelToken" as C_0005957102893750596137
+class C_0005957102893750596137 {
++CancelToken(std::function<bool ()> also = = {}) : void
+..
++cancel() : void
++cancelled() const : bool
+__
+-also_ : std::function<bool ()>
+-asked_ : std::atomic<bool>
+}
+class "engine::PadReport" as C_0014120836780385304711
+class C_0014120836780385304711 {
+__
++allowed : std::string
++allowed_structures : std::vector<model::CapsStructure>
++caps : std::string
++element : std::string
++identity : std::string
++is_src : bool
++linked : bool
++pad : std::string
++presence : model::PadPresence
++template_name : std::string
++temporary_end : bool
++unknown_data : bool
+}
+class "engine::LinkRefusal" as C_0015113277354225932323
+class C_0015113277354225932323 {
+__
++reason : std::string
++sink : model::SinkPadKey
++src : model::SrcPadKey
+}
+class "engine::Diagnostic" as C_0004196573140795463361
+class C_0004196573140795463361 {
+__
++element : std::string
++is_error : bool
++message : std::string
++pad : std::string
+}
+class "engine::Report" as C_0001398735235587151967
+class C_0001398735235587151967 {
+__
++complete : bool
++diagnostics : std::vector<Diagnostic>
++error_element : std::string
++message : std::string
++missing : std::vector<model::SrcPadKey>
++ms : double
++pads : std::vector<PadReport>
++refused : std::vector<LinkRefusal>
++status : engine::Report::Status
+}
+enum "engine::Report::Status" as C_0016870293496196571196
+enum C_0016870293496196571196 {
+kOk
+kError
+kTimeout
+kPadMissing
+}
+abstract "engine::Runner" as C_0007140826797601946394
+abstract C_0007140826797601946394 {
++Runner() = default : void
++Runner(const engine::Runner &) = deleted : void
++~Runner() constexpr = default : void
+..
++operator=(const engine::Runner &) = deleted : engine::Runner &
+..
+{abstract} +import(const std::string & launch_text, std::int64_t probe_ms) = 0 : std::variant<model::Imported,std::string>
+{abstract} +run(const model::Plan & plan, const model::ParamValues & values, const engine::RunOptions & options, std::shared_ptr<RunObserver> observer) = 0 : engine::RunHandle
+{abstract} +validate(const model::Plan & plan, const engine::ValidateOptions & options, const engine::CancelToken & cancel) = 0 : engine::Report
+__
+}
+abstract "engine::Catalog" as C_0005878886866149411299
+abstract C_0005878886866149411299 {
++Catalog() = default : void
++Catalog(const engine::Catalog &) = deleted : void
++~Catalog() constexpr = default : void
+..
++operator=(const engine::Catalog &) = deleted : engine::Catalog &
+..
+{abstract} +PluginFile(const std::string & path) = 0 : std::variant<std::vector<model::FactoryEntry>,std::string>
+{abstract} +caps(const std::string & text) = 0 : std::variant<model::ParsedCaps,std::string>
+{abstract} +compatible(const std::string & caps) = 0 : std::variant<std::vector<std::string>,std::string>
+{abstract} +factories() = 0 : std::vector<model::FactoryEntry>
+{abstract} +factory(const std::string & name) = 0 : std::variant<model::FactoryInfo,std::string>
+{abstract} +refresh() = 0 : void
+{abstract} +version() = 0 : model::VersionInfo
+__
+}
+class "engine::Engine" as C_0005588971136073397932
+class C_0005588971136073397932 {
+__
+}
+C_0006030612541680684986 o-- C_0012660720434696273932 : +end
+C_0012660720434696273932 --+ C_0006030612541680684986
+C_0003472098405653911115 o-- C_0000586631436881922049 : +elements
+C_0018002792955903834558 ..> C_0003472098405653911115
+C_0018002792955903834558 ..> C_0006030612541680684986
+C_0008003477826628786486 ..> C_0006030612541680684986
+C_0011764215084859727250 ..> C_0006030612541680684986
+C_0011764215084859727250 o-- C_0008003477826628786486 : -control_
+C_0001398735235587151967 o-- C_0016870293496196571196 : +status
+C_0001398735235587151967 o-- C_0014120836780385304711 : +pads
+C_0001398735235587151967 o-- C_0015113277354225932323 : +refused
+C_0001398735235587151967 o-- C_0004196573140795463361 : +diagnostics
+C_0016870293496196571196 --+ C_0001398735235587151967
+C_0007140826797601946394 ..> C_0002513534532223702921
+C_0007140826797601946394 ..> C_0005957102893750596137
+C_0007140826797601946394 ..> C_0001398735235587151967
+C_0007140826797601946394 ..> C_0011979360686058085971
+C_0007140826797601946394 ..> C_0018002792955903834558
+C_0007140826797601946394 ..> C_0011764215084859727250
+C_0005878886866149411299 <|-- C_0005588971136073397932
+C_0007140826797601946394 <|-- C_0005588971136073397932
+
+'Generated with clang-uml, version 0.7.0
+'LLVM version Ubuntu clang version 15.0.7
+@enduml

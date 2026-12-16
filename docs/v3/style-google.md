@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0–S7 bitti (2026-12-16, §2.5–§2.11). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S8 bitti (2026-12-16, §2.5–§2.12). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -298,6 +298,20 @@ Derleme ve 62 test geçti; biçim iki sürümde 0; değişen dizgi metinleri yal
 - `.git-blame-ignore-revs`: S2a (taşıma), S3 (biçim), S4 (koruyucular), S5 (adlar). GitHub dosyayı kendiliğinden okur; yerelde
   `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
+### 2.12 S8: diyagramlar ve CI (2026-12-16)
+
+- `v3/.clang-uml`: `v3_modules` (package), `doc_include` (include), `engine_api` ve `doc_session` (class; yalnız `gps`
+  türleri). `engine.api` yalnız başlık: sınıfları `engine/local/local.cc` üzerinden okunur. Testler ve `testing/` dışarıda.
+- `v3/scripts/diagrams.sh [--check]`: Docker'da 4 iş parçacığıyla ~32 sn. Çıktı kararlı (iki çalıştırma aynı), mutlak yol ya da
+  tarih yok; bu yüzden CI eskimiş diyagramı yakalayabilir.
+- Yalnız PlantUML metni: SVG için PlantUML (Java) gerekir, imajda yok (`dot` var). GitHub `.puml` dosyasını çizmez; görmek için
+  VS Code'un PlantUML eklentisi ya da sonradan imaja PlantUML (kurulum izni ister).
+- `.github/workflows/v3-check.yaml`: `ubuntu:22.04` kabında `check_gst.sh`, `check_build_tools.sh`, `check_lint_tools.sh`;
+  sonra derleme, `ctest`, `lint.sh --all`, `diagrams.sh --check`; diyagramlar ve bulgular artifact. GitHub'da henüz
+  çalışmadı (push yok).
+- Docker'da (DeepStream imajı) iki test düşüyor, ana makinede geçiyor: `os.toolchain.toolchain_test` (derleyici çağrısı
+  5 sn'yi aşıyor, 2 yerine 4 sonuç) ve `gst.pipeline.meter_test` ("oynarken gelen pad'ler"). S7'den önce de vardı; ayrı iş.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -419,7 +433,8 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | `<modül>_include` | `include` | istenen modül (ör. `doc`) |
 | `engine_api`, `doc_session` | `class` | sözleşme modüllerinin yüzü |
 
-Çıktı `docs/v3/diagrams/` (PlantUML + SVG); `lint.sh --diagrams` ve CI üretir. Diyagram değişikliği PR'da görünür.
+Çıktı `docs/v3/diagrams/` (PlantUML); `v3/scripts/diagrams.sh` üretir, CI `--check` ile eskimişse başarısız olur. Diyagram
+değişikliği PR'da görünür. Ayrı betik: `lint.sh` denetler, `diagrams.sh` üretir (bir betik, bir iş).
 
 ## 5. Google kuralları ve v3'ün bugünkü hâli
 
@@ -451,7 +466,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | S5 ✓ | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
 | S6 ✓ | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
 | S7 ✓ | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
-| S8 | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |
+| S8 ✓ | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |
 | S9 | 7. adımın tanımı yeni adlarla; Carbon incelemesi; sonra 7a | |
 
 S2–S6 bittikten sonra `lint.sh --all` sıfır uyarı verir ve `WarningsAsErrors` açılır; ondan önce uyarı sayısı her adımda düşer.
