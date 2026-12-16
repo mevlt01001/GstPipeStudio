@@ -27,6 +27,13 @@ enable_testing()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0>=1.20 gstreamer-base-1.0>=1.20)
+# The studio's window (qtui, ui.*, gates/gstpipestudio) needs Qt 6; without it the engine and the tools are still built.
+option(GPS_REQUIRE_QT "Fail when Qt 6 is not found instead of leaving the studio out (Docker, CI)" OFF)
+if(GPS_REQUIRE_QT)
+    find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Test)
+else()
+    find_package(Qt6 6.5 QUIET COMPONENTS Widgets Test)
+endif()
 
 add_library(gps_testing INTERFACE)
 target_include_directories(gps_testing INTERFACE ${GPS_V3_ROOT})
@@ -45,6 +52,11 @@ foreach(m json cppliteral os/cli os/clock os/files os/process os/places os/toolc
         add_subdirectory(${m})
     endif()
 endforeach()
+if(Qt6_FOUND)
+    foreach(m qtui)
+        add_subdirectory(${m})
+    endforeach()
+endif()
 
 gps_write_module_map()
 

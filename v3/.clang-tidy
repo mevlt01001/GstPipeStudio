@@ -31,7 +31,7 @@ CheckOptions:
   readability-identifier-naming.FunctionCase: CamelCase
   readability-identifier-naming.FunctionIgnoredRegexp: '^((gps|gst)_[a-z0-9_]+|answer|build_error|elements|folder|frame_fn|pad_origin|package|pads|places|port|prompt|property|range|resource|self|settled|spec|why)$'
   readability-identifier-naming.MethodCase: CamelCase
-  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|all|cancelled|count|current|elements|exact|exposed|folder|graph|header|kind|links|modified|next|path|pipeline|readiness|snapshot|str|templates|text|validation|why|answer|entry|link|outcome|pads|param|source|value)$'
+  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|all|cancelled|count|current|elements|exact|exposed|folder|graph|header|kind|links|modified|next|path|pipeline|readiness|running|snapshot|str|templates|text|validation|why|answer|entry|link|outcome|pads|param|source|value)$'
   readability-identifier-naming.VariableCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case
   readability-identifier-naming.ClassMemberCase: lower_case
@@ -56,8 +56,9 @@ CheckOptions:
   # Header guards (check_uses.py), and the macros GStreamer reads by name (GST_PLUGIN_DEFINE, GST_DEBUG).
   readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(GPS_[A-Z0-9_]+_H_|PACKAGE|GST_CAT_DEFAULT)$'
   # GStreamer and GLib are included only through their umbrella headers (<gst/gst.h>, <glib.h>); include-cleaner would
-  # ask for their inner headers, so it leaves their symbols and headers alone; so too glibc's private bits/ headers.
-  misc-include-cleaner.IgnoreHeaders: 'gstreamer-1\.0/gst/.*;glib-2\.0/.*;bits/.*'
+  # ask for their inner headers, so it leaves their symbols and headers alone; so too glibc's private bits/ headers, and
+  # Qt's lower-case inner headers (<QWidget> is written; qwidget.h holds it).
+  misc-include-cleaner.IgnoreHeaders: 'gstreamer-1\.0/gst/.*;glib-2\.0/.*;bits/.*;Qt[A-Za-z0-9]+/q[a-z0-9_]+\.h'
   # The standard headers Google bans. A library's headers (GStreamer, GLib, Qt) are the layering check's: a module
   # includes them only with the library in its LIBS (v3/cmake/module.cmake).
   portability-restrict-system-includes.Includes: '*,-filesystem,-ratio,-cfenv'

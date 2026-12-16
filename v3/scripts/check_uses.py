@@ -13,6 +13,7 @@ cannot say:
 2. DEPS name declared modules, each included by a file of the module (misc-include-cleaner makes every use a direct
    include), with no cycle; level = 1 + the highest level used (0 when it uses nothing).
 3. GStreamer is a library of gst.* modules only (LIBS PkgConfig::GST), and of their headers only GST_FACES include it.
+   Qt (Qt6::*) is a library of the studio's window only: qtui, ui.* and gates.gstpipestudio, and of their tests.
 4. Every C++ file of v3 starts with its job line (// <file name> – <job>), its top comment ends with the license line,
    and a header is guarded as Google's: #ifndef/#define GPS_<PATH>_ right after that comment, #endif  // GPS_<PATH>_
    last (v3/doc/session/session.h -> GPS_V3_DOC_SESSION_SESSION_H_).
@@ -23,7 +24,9 @@ import sys
 
 GST_LIB = "PkgConfig::GST"
 GST_FACES = {"gst/base/gst.h", "gst/value/value.h"}
+QT_MODULE = re.compile(r"qtui|ui\.[\w.-]+|gates\.gstpipestudio")
 DECL = re.compile(r"gps_(?:module|program|plugin)\(\s*([\w.-]+)(.*?)\)", re.S)
+TEST_DECL = re.compile(r"gps_test\(\s*([\w.-]+)(.*?)\)", re.S)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
 KEYWORDS = ("SOURCES", "DEPS", "LIBS", "TEST_DEPS")
 CXX = (".h", ".cc", ".cpp", ".cxx", ".c", ".hpp", ".hh", ".hxx")
@@ -69,7 +72,12 @@ def modules(root):
                 elif key:
                     lists[key].append(word)
             found[name] = {"folder": os.path.relpath(folder, root), "deps": lists["DEPS"], "libs": lists["LIBS"],
-                           "test_deps": lists["TEST_DEPS"]}
+                           "test_deps": lists["TEST_DEPS"], "test_libs": []}
+        for name, rest in TEST_DECL.findall(text):
+            words = rest.split()
+            libs = words[words.index("LIBS") + 1:] if "LIBS" in words else []
+            if name in found:
+                found[name]["test_libs"] += [w for w in libs if w not in ("DEPS", "ENV")]
     return found
 
 
@@ -101,6 +109,10 @@ def check(root):
                 problems.append(f"{name}: inside module {by_folder[parent]}; inner folders hold no code")
         if GST_LIB in m["libs"] and not name.startswith("gst."):
             problems.append(f"{name}: LIBS {GST_LIB}; GStreamer belongs to gst.* modules")
+        if not QT_MODULE.fullmatch(name):
+            for lib in m["libs"] + m["test_libs"]:
+                if lib.startswith("Qt6::"):
+                    problems.append(f"{name}: LIBS {lib}; Qt belongs to qtui, ui.* and gates.gstpipestudio")
 
     for name, m in mods.items():
         included = set()

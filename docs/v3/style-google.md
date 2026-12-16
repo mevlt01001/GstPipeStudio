@@ -340,6 +340,20 @@ olmayan 140 yöntem ve 226 serbest fonksiyon küçük kalmıştı. Kullanıcın�
 - Sonuç: 280 ad, 155 dosya; dizgi metinleri değişmedi (HEAD ile karşılaştırıldı); ana makinede 63 test geçti; `lint.sh --all` 0 bulgu,
   0 biçim; diyagramlar yeniden üretildi.
 
+### 2.15 7a'nın ilk commit'i: Qt araç zincirinde (2026-12-16)
+
+- **CMake:** `find_package(Qt6 6.5 COMPONENTS Widgets Test)`; bulunmazsa `qtui` ve sonraki pencere modülleri atlanır, `GPS_REQUIRE_QT=ON`
+  (Docker, CI, AGENTS'ın v3 komutu) atlamak yerine durur. `gps_program` `LIBS` alır.
+- **Modül haritası:** `gps_map_uses` kütüphanenin kullandıklarını da izler (`Qt6::Widgets` → `Gui`, `Core`, `Platform`...; `*Private`
+  ve üreteç ifadeleri dışarıda). Başka bir kütüphanenin klasörünü içeren üst klasör (Qt'nin `include/`'u) kimsenin değildir; yoksa her
+  Qt modülü (kullanılmayanlar da) açılırdı. GStreamer'ın haritası değişmedi.
+- **`misc-include-cleaner`:** `IgnoreHeaders`'a Qt'nin küçük harfli iç başlıkları (`QtWidgets/qwidget.h`); `<QWidget>` yazılır.
+- **`check_uses.py` kural 3:** `Qt6::*` yalnız `qtui`, `ui.*`, `gates.gstpipestudio` ve testlerinde (`gps_test`'in `LIBS`'i de okunur); testi var.
+- **CI:** `v3-check.yaml` Qt'yi `check_qt.sh` ve `pr-check.yaml`'daki önbellekle kurar, `-DGPS_REQUIRE_QT=ON` ile derler.
+- **`qtui`:** `Theme` (v2'nin koyu renkleri, Fusion, DejaVu Sans) ve `Background` (iş bir iş parçacığında, `done` GUI'de; nesne giderken işi
+  bekler ve `done`'u çağırmaz). `-fno-exceptions` ile derlendi; iki testi geçti; lint 0 bulgu. `running` erişimci listesine eklendi.
+- **Sonraya:** moc (`qt6_wrap_cpp`, clang-tidy'siz ayrı hedef) ilk `Q_OBJECT`'le; ana makinede Qt yok, Qt'li her şey Docker'da denenir.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |

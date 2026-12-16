@@ -2,6 +2,7 @@
 #
 #   gps_module(<name> [SOURCES ...] [DEPS <module> ...] [LIBS <external> ...] [TEST_DEPS <module> ...])
 #   gps_test(<module> <test-name> <source> [DEPS <module> ...] [LIBS <external> ...] [ENV ...])
+#   gps_program(<name> <executable> SOURCES ... DEPS ... [LIBS ...])   (a gate)
 #
 # <name> is the module's dotted name (model.padkey); its target is gps_<name with _> (gps_model_padkey). TEST_DEPS:
 # what its tests/ headers use beyond the module's own uses, when other modules' tests include them (engine/api/tests).
@@ -14,18 +15,31 @@
 # GPS_LINT=ON runs clang-tidy with the layering check on every v3 target while it builds; v3/scripts/lint.sh runs
 # the same without a build.
 
-# gps_map_uses(<out> <libs>): the map modules of the libraries a block uses; each one is written once at the end.
+# gps_map_uses(<out> <libs>): the map modules of the libraries a block uses, and of the libraries they use in turn
+# (Qt6::Widgets uses Qt6::Gui and Qt6::Core, whose headers its user includes too); each is written once at the end.
 function(gps_map_uses out)
     set(uses "")
-    foreach(l IN LISTS ARGN)
-        if(TARGET ${l})
-            string(REPLACE "::" "." m "lib.${l}")
-            list(APPEND uses ${m})
-            set_property(GLOBAL APPEND PROPERTY GPS_MAP_LIBS ${m})
-            get_target_property(dirs ${l} INTERFACE_INCLUDE_DIRECTORIES)   # read here: an imported target is local
-            set_property(GLOBAL PROPERTY GPS_MAP_DIRS_${m} ${dirs})
+    set(todo ${ARGN})
+    while(todo)
+        list(POP_FRONT todo l)
+        if(NOT TARGET ${l} OR l MATCHES "Private$")
+            continue()
         endif()
-    endforeach()
+        string(REPLACE "::" "." m "lib.${l}")
+        if(m IN_LIST uses)
+            continue()
+        endif()
+        list(APPEND uses ${m})
+        set_property(GLOBAL APPEND PROPERTY GPS_MAP_LIBS ${m})
+        get_target_property(dirs ${l} INTERFACE_INCLUDE_DIRECTORIES)   # read here: an imported target is local
+        list(FILTER dirs EXCLUDE REGEX "\\$<")                         # generator expressions: private headers
+        set_property(GLOBAL PROPERTY GPS_MAP_DIRS_${m} ${dirs})
+        get_target_property(next ${l} INTERFACE_LINK_LIBRARIES)
+        if(next)
+            list(FILTER next EXCLUDE REGEX "\\$<")
+            list(APPEND todo ${next})
+        endif()
+    endwhile()
     set(${out} ${uses} PARENT_SCOPE)
 endfunction()
 
@@ -79,6 +93,19 @@ function(gps_write_module_map)
     get_property(libs GLOBAL PROPERTY GPS_MAP_LIBS)
     list(REMOVE_DUPLICATES libs)
     set(owned ${CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES})   # the C and C++ standard headers belong to no library
+    set(all_dirs "")
+    foreach(m IN LISTS libs)
+        get_property(dirs GLOBAL PROPERTY GPS_MAP_DIRS_${m})
+        list(APPEND all_dirs ${dirs})
+    endforeach()
+    foreach(d IN LISTS all_dirs)          # a folder above another library's (Qt's include/ above include/QtWidgets)
+        foreach(other IN LISTS all_dirs)  # would open every library in it, the ones not used too: it is no one's
+            string(FIND "${other}" "${d}/" at)
+            if(at EQUAL 0)
+                list(APPEND owned ${d})
+            endif()
+        endforeach()
+    endforeach()
     foreach(m IN LISTS libs)
         string(APPEND text "module \"${m}\" {\n")
         get_property(dirs GLOBAL PROPERTY GPS_MAP_DIRS_${m})
@@ -178,9 +205,10 @@ function(gps_test module name source)
     endif()
 endfunction()
 
-# gps_program(<dotted name> <executable> SOURCES ... DEPS ...): a gate, a program that wires modules and holds no rule.
+# gps_program(<dotted name> <executable> SOURCES ... DEPS ... [LIBS ...]): a gate, a program that wires modules and holds
+# no rule; LIBS: the libraries it includes itself (the studio's Qt application).
 function(gps_program name exe)
-    cmake_parse_arguments(P "" "" "SOURCES;DEPS" ${ARGN})
+    cmake_parse_arguments(P "" "" "SOURCES;DEPS;LIBS" ${ARGN})
     set(deps "")
     foreach(d IN LISTS P_DEPS)
         gps_target(dt ${d})
@@ -188,8 +216,9 @@ function(gps_program name exe)
     endforeach()
     add_executable(${exe} ${P_SOURCES})
     gps_cxx(${exe})
-    target_link_libraries(${exe} PRIVATE ${deps})
-    gps_map_block(${name} "" "${P_DEPS}")
+    target_link_libraries(${exe} PRIVATE ${deps} ${P_LIBS})
+    gps_map_uses(libs ${P_LIBS})
+    gps_map_block(${name} "" "${P_DEPS};${libs}")
     gps_lint(${exe} ${name})
 endfunction()
 

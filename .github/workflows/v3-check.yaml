@@ -14,6 +14,8 @@ on:
       - scripts/check_gst.sh
       - scripts/check_build_tools.sh
       - scripts/check_lint_tools.sh
+      - scripts/check_qt.sh
+      - examples/**
       - .github/workflows/v3-check.yaml
 
 concurrency:
@@ -40,6 +42,15 @@ jobs:
       - name: GStreamer Setup
         run: scripts/check_gst.sh
 
+      - name: Qt Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt/6.8.3
+          key: qt-6.8.3-v2-ubuntu22.04-x86_64
+
+      - name: Qt Setup
+        run: scripts/check_qt.sh
+
       - name: Build Tools Setup
         run: scripts/check_build_tools.sh
 
@@ -48,7 +59,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S v3 -B build-v3 -G Ninja
+          cmake -S v3 -B build-v3 -G Ninja -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3" -DGPS_REQUIRE_QT=ON
           cmake --build build-v3 -j4
 
       - name: Test

@@ -62,7 +62,7 @@ Hepsinin kapsamı "pipeline tasarlamak ve gözlemek"tir (ürün kapısı).
 | `doc.environment` | whether the engine can be used, and why not | C36: neyin sorulduğu, en düşük GStreamer sürümü | `doc/` | engine.api, model.catalog | L3 |
 | `commands` | the studio's commands: names, keys, and why one is off | C34: komut kümesi ve etkinlik kuralları | kök | — | L0 |
 | `layoutengine` | where each box of a graph is drawn | C13: yerleşim algoritması (7a: katmanlı; sonra ELK, aynı arayüzle) | kök | — | L0 |
-| `qtui` | what every screen shares in Qt | C17: tema, ortak sorular (Prompt), işi GUI iş parçacığı dışında yapıp sonucu ona getirmek | kök | engine.api (iptal), Qt | L3 |
+| `qtui` | what every screen shares in Qt | C17: tema, ortak sorular (Prompt), işi GUI iş parçacığı dışında yapıp sonucu ona getirmek | kök | Qt (iptal `CancelToken`'la çağıranın işi) | L0 |
 | `ui.canvas` | the document drawn and edited by hand | C37 (kanvas): kutular, pad'ler, bağlar, seçim, sürükleyerek bağlama | `ui/` | qtui, layoutengine, model.graph, model.catalog, model.padkey, Qt | L4 |
 | `ui.drawer` | the element list and the properties of what is selected | C37 (çekmece): arama, özellik editörleri | `ui/` | qtui, model.catalog, model.caps, model.graph, model.padkey, Qt | L4 |
 | `ui.panes` | validation and log | C37 (paneller) | `ui/` | qtui, doc.session (`Validation`), engine.api, model.padkey, Qt | L6 |
@@ -309,9 +309,10 @@ S5'in ad kuralı (`'^[a-z][a-z0-9_]*$'`) tek kelimelik küçük adları `snake_c
 sayılan erişimcilere (`graph`, `path`, `elements`...), `set_*`'e ve PascalCase'i bir türü gizleyecek adlara (`package`, `spec`, `entry`...)
 tanıyor; yeni bir erişimci oraya eklenir. Ayrıntı `style-google.md` §2.14.
 
-### 9.3 Qt'nin araçlarla buluşması (7a'nın ilk commit'i, `qtui`'den önce)
+### 9.3 Qt'nin araçlarla buluşması (7a'nın ilk commit'i, `qtui`'yle birlikte)
 
-Carbon'un 2., 10. ve 12. bulguları; çözüm `style-google.md`'ye de yazılır:
+Carbon'un 2., 10. ve 12. bulguları; çözüm `style-google.md`'ye de yazılır. **Yapıldı (2026-12-16):** 1, 3, 4, 5, 7, 8 — `qtui`
+(`Theme`, `Background`) zinciri kanıtladı. **İlk `Q_OBJECT`'le (`ui.canvas`):** 2 ve 6. **`ui.window`'la:** 9. `Prompt` `ui.window`'la gelir.
 
 1. **CMake:** `gps_program` `LIBS` alır ve `gps_map_uses`'ı çağırır (bugün yalnız `SOURCES;DEPS`, `v3/cmake/module.cmake:182-194`).
    `find_package(Qt6 COMPONENTS Widgets Test)`; `GPS_REQUIRE_QT` seçeneği.

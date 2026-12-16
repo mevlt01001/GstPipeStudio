@@ -88,6 +88,18 @@ class CheckUsesTest(unittest.TestCase):
         self.assertIn("b.y: LIBS PkgConfig::GST; GStreamer belongs to gst.* modules",
                       problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x LIBS PkgConfig::GST)\n"}))
 
+    def test_qt_only_in_the_studio_window(self):
+        ok = {"qtui/CMakeLists.txt": "gps_module(qtui SOURCES theme.cc LIBS Qt6::Widgets)\n"
+                                     "gps_test(qtui theme_test tests/theme_test.cc LIBS Qt6::Test)\n",
+              "ui/canvas/CMakeLists.txt": "gps_module(ui.canvas SOURCES canvas.cc LIBS Qt6::Widgets)\n",
+              "gates/gstpipestudio/CMakeLists.txt": "gps_program(gates.gstpipestudio gstpipestudio SOURCES main.cc "
+                                                    "LIBS Qt6::Widgets)\n"}
+        self.assertEqual(problems(ok), [])
+        found = problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x LIBS Qt6::Core)\n"
+                                               "gps_test(b.y y_test tests/y_test.cc LIBS Qt6::Test)\n"})
+        self.assertEqual(found, ["b.y: LIBS Qt6::Core; Qt belongs to qtui, ui.* and gates.gstpipestudio",
+                                 "b.y: LIBS Qt6::Test; Qt belongs to qtui, ui.* and gates.gstpipestudio"])
+
     def test_gstreamer_only_in_face_headers(self):
         found = problems({"gst/base/other.h": "#include <gst/gst.h>\n", "gst/base/tests/fake.h": "#include <gst/gst.h>\n"})
         self.assertEqual(found, ["gst/base/other.h: includes <gst/gst.h>; only gst/base/gst.h, gst/value/value.h show "

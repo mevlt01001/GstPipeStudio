@@ -58,7 +58,7 @@ a rule no tool checks is a review item. The plan, the measurements and the decis
 | Format: 2 spaces, 80 columns | `v3/.clang-format` |
 | Names; include what you use; no `<filesystem>`, `<ratio>`, `<cfenv>`; `int64_t`, not `long`; no `using namespace`; copy operations stated; `override` | `v3/.clang-tidy` (every finding is an error) |
 | A module includes only the headers of its `DEPS` and `LIBS` | the module map CMake writes from `DEPS` and `LIBS`, read by clang's layering check |
-| File names, the job line, the license line, include guards, levels without cycles, no unused `DEPS`, GStreamer only in `gst.*` | `v3/scripts/check_uses.py` |
+| File names, the job line, the license line, include guards, levels without cycles, no unused `DEPS`, GStreamer only in `gst.*`, Qt only in `qtui`, `ui.*` and `gates.gstpipestudio` | `v3/scripts/check_uses.py` |
 
 - Names: types and functions `PascalCase`; `snake_case` only for accessors, `set_*` mutators and a function whose `PascalCase`
   name is a type's. clang-tidy cannot tell an accessor, so `v3/.clang-tidy` lists them by name: add a new one there. Variables

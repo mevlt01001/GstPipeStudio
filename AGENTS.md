@@ -63,5 +63,5 @@ v3 (`v3/`, Google C++ style, [coding style](docs/development/coding-style.md#v3-
 (commit them when they change); CI runs the same (`.github/workflows/v3-check.yaml`):
 
 ```sh
-docker/dev.sh deepstream 'cmake -S v3 -B build-docker-v3 -G Ninja && cmake --build build-docker-v3 -j4 && (cd build-docker-v3 && ctest -j4 --output-on-failure) && GPS_BUILD=build-docker-v3 v3/scripts/lint.sh --all && GPS_BUILD=build-docker-v3 v3/scripts/diagrams.sh'
+docker/dev.sh deepstream 'cmake -S v3 -B build-docker-v3 -G Ninja -DGPS_REQUIRE_QT=ON && cmake --build build-docker-v3 -j4 && (cd build-docker-v3 && ctest -j4 --output-on-failure) && GPS_BUILD=build-docker-v3 v3/scripts/lint.sh --all && GPS_BUILD=build-docker-v3 v3/scripts/diagrams.sh'
 ```
