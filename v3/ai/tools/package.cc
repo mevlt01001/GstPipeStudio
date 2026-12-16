@@ -3,7 +3,13 @@
 // SPDX-License-Identifier: MIT
 #include "ship/package/package.h"
 
+#include <string>
+#include <utility>
+#include <variant>
+
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
+#include "model/plan/plan.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
@@ -24,16 +30,18 @@ std::variant<ship::Order, std::string> OrderOf(const Studio& studio,
 Answer ExportPipelineSo(const Studio& studio, const json::Value& arguments,
                         const Stop& stop) {
   const std::string folder = text(arguments, "outputDir");
-  if (!folder.empty() && folder[0] != '/')
+  if (!folder.empty() && folder[0] != '/') {
     return {"outputDir " + folder + " is not a full path; it must start with /",
             false};
+  }
   const auto order = OrderOf(studio, arguments);
   if (auto* why = std::get_if<std::string>(&order)) return {*why, false};
   const auto outcome =
       ship::package(studio.engine, std::get<ship::Order>(order),
                     {studio.package_kit, folder}, {}, stop);
-  if (!outcome.package && outcome.diagnostics.empty())
+  if (!outcome.package && outcome.diagnostics.empty()) {
     return {outcome.message, false};
+  }
   return {wire::ToJson(ship::ReplyTo(outcome)), outcome.package.has_value()};
 }
 

@@ -11,22 +11,24 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
+#include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "os/process/process.h"
 #include "wire/wire.h"
 
 namespace gps::engine::supervised {
 
-constexpr long kPollSliceMs =
+constexpr std::int64_t kPollSliceMs =
     20;  // how often a wait looks at stop and the clock
-constexpr long kKillAfterTermMs =
+constexpr std::int64_t kKillAfterTermMs =
     policy::kStopForceKillMs +
     500;  // a worker ends itself by then; a hung one is killed
-constexpr long kWatchdogGraceMs =
+constexpr std::int64_t kWatchdogGraceMs =
     2000;  // a validation's watchdog: its timeout and this
-constexpr long kQueryTimeoutMs =
+constexpr std::int64_t kQueryTimeoutMs =
     30000;  // the registry's questions, plugin files included; an import
             // besides its probe
 
@@ -54,7 +56,7 @@ class Worker {
   // answer still waited for, kKillAfterTermMs at most.
   Answer ask(const wire::Request& request,
              const std::function<void(const std::string&)>& log,
-             const std::function<bool()>& stop, long watchdog_ms,
+             const std::function<bool()>& stop, std::int64_t watchdog_ms,
              const std::function<void(const MetricsSample&)>& sample = {});
 
  private:

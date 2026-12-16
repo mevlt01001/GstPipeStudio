@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0–S5 bitti (2026-12-15, §2.5–§2.9). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S6 bitti (2026-12-16, §2.5–§2.10). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -256,6 +256,40 @@ değişmedi); `clang-apply-replacements` uyguladı: 0 çakışma, 176 dosya. Ad 
 Derleme ve 62 test geçti; biçim iki sürümde 0 yer; clang-tidy 2 501 bulgu (include 1 698, süslü parantez 615, `long` 101,
 `using namespace` 48, özel üyeler 32, `<filesystem>` 7): S6'nın işi.
 
+### 2.10 S6: Google'ın geri kalanı (2026-12-16)
+
+`lint.sh --all`: 2 501 bulgu → **0**; `.clang-tidy`'de `WarningsAsErrors: '*'` açıldı. Docker'da `GPS_LINT=ON` derlemesi 79 sn, 0 bulgu.
+
+- **Include'lar:** `misc-include-cleaner --fix` dosya dosya (birlikte uygulanınca aynı yere iki ekleme çakışıyordu). GStreamer ve
+  GLib yalnız şemsiye başlıklarıyla (`<gst/gst.h>`) içerilir, glibc'nin `bits/` başlıkları da özeldir: `IgnoreHeaders` ile denetim dışı.
+  `bin_host.cc` yüz başlığı (`gst/base/gst.h`) yalnız GStreamer için içerir: `// IWYU pragma: keep`. Doğrudan içerme 6 eksik DEPS'i
+  ortaya çıkardı (`ai.tools`, `engine.supervisor`, `gates.gstgpsconf`, üç test); `gps_test()` bunun için `DEPS` aldı. `--unused`
+  artık kural: kullanılmayan DEPS bir sorun (tek bulgu, `gates.gstgpsconf`'un `model.graph`'ı, silindi).
+- **Süslü parantez:** `--fix`.
+- **`using namespace` (48):** `using namespace gps;` → kullandığı her alt ad alanına bir takma ad (`namespace doc = gps::doc;`, Google
+  `.cc`'de izin verir); iç ad alanını açan 12 dosyada derleyicinin önerdiği adlar `using gps::model::Graph;` olarak yazıldı.
+  `forge.codegen`'in kullanıcıya yazdığı `<id>.cpp` şablonundaki satır kaldı (dış sözleşme).
+- **`long` (101):** yalnız clang-tidy'nin gösterdiği yerlerde `std::int64_t`/`std::uint64_t` (yorum ve dizgilerdeki "long" değişmedi).
+  Linux x86-64'te `int64_t` zaten `long`: davranış aynı.
+- **`<filesystem>` (7 dosya):** `os.files` POSIX'e geçti (`realpath`, `mkdir`, `opendir`, sözcüksel `AbsolutePath`); öncesinde
+  `AbsolutePath`'in `.`, `..`, `//` davranışı eski kodla teste bağlandı. `os.files` `SizeOf` aldı (`ai.tools` medya dosyası için);
+  testler `TempFolder`, `MakeFolder`, `CopyFile`, `remove` kullanır. `engine/api/tests/contract.h` başka modüllerin testlerinin
+  başlığı: `gps_module()` bunun için `TEST_DEPS` aldı (`check_uses.py` bilir ve denetler).
+- **`<ratio>`:** yalnız `std::milli` getiriyordu; `std::chrono::milliseconds::period` aynı tür. Beş modülün her biri kendi "t'den
+  beri ms" yardımcısını yazıyor: DRY sorunu, ayrı iş.
+- **Özel üyeler (16 sınıf):** kaynak sahipleri ve arayüzler kopyalanamaz (`= delete`); Google'ın "ne kopyalanır ne taşınır" biçimi
+  yalnız kopyayı siler, denetimin `AllowMissingMoveFunctionsWhenCopyIsDeleted` seçeneği bunu kabul eder.
+- **C++20:** `CMAKE_CXX_STANDARD 20` (SDK kendi C++17'sinde kalır). Tek kırılma: silinmiş kurucusu olan yapı artık küme değil
+  (`audit.cc`'nin `File`'ı kurucu aldı). clang, C++20'de modül haritasındaki başlıkları modül olarak almaya kalkıyor:
+  katman denetimine `-fno-cxx-modules` eklendi (Google da C++20 modüllerini yasaklar).
+- **İstisnasızlık:** `gps_cxx()` her `gps_*` hedefine ve `testing/` eklentilerine `-fno-exceptions` verir; SDK ve kullanıcının ya da
+  ana programın yerine geçen kod (`ship/module`'ün `gpspkg*`, `module_test`) derleyicinin varsayılanında kalır. İki `catch` kalktı:
+  `ai.transport` bir işleyicinin istisnasını "internal error" yanıtına çeviriyordu (testiyle birlikte kalktı), `ship.module`'ün C
+  ABI'si istisnayı dışarı sızdırmıyordu. Artık beklenmeyen bir istisna (libstdc++'nın `bad_alloc`'u) programı bitirir. İki `std::stoi`
+  zaten en çok 8 rakamla korunuyor.
+
+Derleme ve 62 test geçti; biçim iki sürümde 0; değişen dizgi metinleri yalnız testlerde ve `os.files`'ın yeni kodunda.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -268,7 +302,7 @@ Derleme ve 62 test geçti; biçim iki sürümde 0 yer; clang-tidy 2 501 bulgu (i
 | DEPS'te döngü yok; seviyeler; klasör = ad | `check_uses.py` | CMake `DEPS` |
 | `<filesystem>`/`<ratio>`/`<cfenv>` | clang-tidy `portability-restrict-system-includes` | `v3/.clang-tidy` |
 | Dosya adı (`.cc`, küçük harf), koruyucu, lisans satırı | `check_uses.py` | dosyalar (S2, S4) |
-| DEPS'te yazılı ama kullanılmayan bağımlılık | `check_uses.py --unused` (S6'dan sonra kural) | include satırları |
+| DEPS'te yazılı ama kullanılmayan bağımlılık | `check_uses.py` (S6'dan beri kural) | include satırları |
 | Yargı isteyenler (fonksiyon uzunluğu, `auto`, yorumlar, çıktı parametreleri) | inceleme (Carbon listesi) | — |
 
 **Tek sahip: CMake.** Harita elle yazılmaz; `gps_module()`, `gps_test()`, `gps_program()`, `gps_plugin()` yapılandırma sırasında
@@ -383,17 +417,17 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 
 | Kural | v3 bugün | Ne yapılır | Kim denetler |
 |---|---|---|---|
-| C++20 | C++17 | `CMAKE_CXX_STANDARD 20` (GCC 11, Qt 6.8 yeterli) | derleyici |
+| C++20 | S6 ✓ | `CMAKE_CXX_STANDARD 20` (GCC 11, Qt 6.8 yeterli) | derleyici |
 | `.cc` / `.h`, küçük harf | `.cpp`, 120 dosya | `git mv` (ayrı commit) | check_uses.py |
 | `#define` koruyucu `GPS_V3_<YOL>_<DOSYA>_H_` | S4 ✓ (62 başlık) | betikle | check_uses.py |
 | 2 boşluk, 80 sütun | 4 boşluk, 140 sütun | `clang-format -i` (§2.4) | clang-format |
 | Adlar (§4.1) | camelCase; 7 065 uyarı | `clang-tidy --fix` + çakışmada `snake_case` (§2.2) | clang-tidy |
-| İstisna yok | 4 `throw`, 2 `catch` (5 dosya) | hata dönüşüne; `-fno-exceptions` | derleyici |
-| `<filesystem>` yasak | 2 üretim dosyası (`os.files`, `ai.tools/playing`) + 5 test | POSIX'e; sahibi zaten `os.files` | clang-tidy |
-| `using namespace` yok | 48 | nitelikli adlar | clang-tidy |
-| `long` yok, `int64_t` | 344 uyarı | `int64_t` | clang-tidy |
-| Kullandığını doğrudan içer | 1 698 uyarı | `--fix` | clang-tidy |
-| `override`/`final`, `explicit` | denetlenmiyor | `--fix` | clang-tidy |
+| İstisna yok | S6 ✓ (2 `catch` kalktı) | hata dönüşüne; `-fno-exceptions` (`gps_cxx()`) | derleyici |
+| `<filesystem>` yasak | S6 ✓ (`os.files` POSIX'e geçti; diğerleri `os.files`'ı kullanır) | POSIX'e; sahibi zaten `os.files` | clang-tidy |
+| `using namespace` yok | S6 ✓ | ad takma adları ve `using` bildirimleri | clang-tidy |
+| `long` yok, `int64_t` | S6 ✓ | `std::int64_t` | clang-tidy |
+| Kullandığını doğrudan içer | S6 ✓ | `--fix` | clang-tidy |
+| `override`/`final`, `explicit` | S6 ✓ (bulgu yoktu) | `--fix` | clang-tidy |
 | Lisans satırı | S4 ✓ (182 dosya) | AGENTS'ın iş satırı ilk satırda kalır; `// SPDX-License-Identifier: MIT` dosyanın baştaki yorumunu kapatır | check_uses.py |
 | `unsigned` yalnız bit deseni; statik ömürlü nesneler önemsiz yıkılabilir | 30 `unsigned`; diğeri bilinmiyor | elle | inceleme |
 
@@ -407,7 +441,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | S3 ✓ | `.clang-format` Google; `clang-format -i` | yalnız biçim |
 | S4 ✓ | Koruyucular, lisans satırı | betikle |
 | S5 ✓ | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
-| S6 | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
+| S6 ✓ | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
 | S7 | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
 | S8 | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |
 | S9 | 7. adımın tanımı yeni adlarla; Carbon incelemesi; sonra 7a | |

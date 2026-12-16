@@ -10,6 +10,7 @@
 // arguments, wires the modules and turns their answer into an exit code; it
 // holds no rule.
 // SPDX-License-Identifier: MIT
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <variant>
@@ -26,7 +27,10 @@
 
 namespace {
 
-using namespace gps;
+namespace engine = gps::engine;
+namespace forge = gps::forge;
+namespace os = gps::os;
+namespace wire = gps::wire;
 
 const char* const kUsage =
     "gps-element [--plugins <folder>] new <definition.json> | update <id> "
@@ -34,7 +38,7 @@ const char* const kUsage =
     " | build <id> | install <id> | import <folder or .so>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
-constexpr long kForceEndMs = 5000;
+constexpr std::int64_t kForceEndMs = 5000;
 
 using Words = std::vector<std::string>;
 struct Reply {
@@ -77,18 +81,22 @@ std::variant<forge::Spec, std::string> definition(const std::string& path) {
 
 Reply answer(forge::Workshop& workshop, const Words& words) {
   const std::string command = words.empty() ? "" : words[0];
-  if (command == "list" && words.size() == 1)
+  if (command == "list" && words.size() == 1) {
     return {0, wire::ToJson(forge::ListOf(workshop.list()))};
+  }
   if (command == "build" && words.size() == 2) return built(workshop, words[1]);
-  if (command == "install" && words.size() == 2)
+  if (command == "install" && words.size() == 2) {
     return said(forge::ReplyTo(workshop.install(words[1]), words[1]));
-  if (command == "import" && words.size() == 2)
+  }
+  if (command == "import" && words.size() == 2) {
     return imported(workshop, words[1]);
+  }
   const bool create = command == "new" && words.size() == 2;
   if (!create && !(command == "update" && words.size() == 3)) return usage();
   const auto spec = definition(words.back());
-  if (auto* why = std::get_if<std::string>(&spec))
+  if (auto* why = std::get_if<std::string>(&spec)) {
     return said(forge::failure(*why));
+  }
   return said(forge::ReplyTo(
       create ? workshop.create(std::get<forge::Spec>(spec))
              : workshop.update(words[1], std::get<forge::Spec>(spec))));
@@ -99,12 +107,13 @@ Reply answer(const Words& arguments) {
   const os::Places places = os::places();
   std::string root = places.plugins;
   for (size_t i = 0; i < arguments.size(); ++i) {
-    if (arguments[i] == "--plugins" && i + 1 < arguments.size())
+    if (arguments[i] == "--plugins" && i + 1 < arguments.size()) {
       root = arguments[++i];
-    else if (arguments[i].rfind("--", 0) == 0)
+    } else if (arguments[i].rfind("--", 0) == 0) {
       return usage();
-    else
+    } else {
       words.push_back(arguments[i]);
+    }
   }
   if (root.empty()) return usage();
   root = os::AbsolutePath(root);  // it goes into GStreamer's plugin path, which

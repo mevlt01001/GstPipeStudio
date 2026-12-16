@@ -4,11 +4,41 @@
 #include "forge/spec/spec.h"
 
 #include <cfloat>
+#include <cstdint>
+#include <cstdio>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
+#include "json/json.h"
 #include "testing/check.h"
 
-using namespace gps;
-using namespace gps::forge;
+namespace json = gps::json;
+namespace testing = gps::testing;
+using gps::forge::Archetype;
+using gps::forge::BoolOf;
+using gps::forge::Caps;
+using gps::forge::CapsText;
+using gps::forge::category;
+using gps::forge::Coordination;
+using gps::forge::Direction;
+using gps::forge::Input;
+using gps::forge::ModuleFile;
+using gps::forge::Mutability;
+using gps::forge::Overflow;
+using gps::forge::Port;
+using gps::forge::Presence;
+using gps::forge::problem;
+using gps::forge::Property;
+using gps::forge::PropertyType;
+using gps::forge::RangeOf;
+using gps::forge::resolved;
+using gps::forge::SourceFile;
+using gps::forge::Spec;
+using gps::forge::SpecOf;
+using gps::forge::write;
+using gps::json::number;
 
 namespace {
 
@@ -19,8 +49,9 @@ std::string WhyNot(const std::string& text) {
 
 Spec read(const std::string& text) {
   auto r = SpecOf(text);
-  if (auto* why = std::get_if<std::string>(&r))
+  if (auto* why = std::get_if<std::string>(&r)) {
     std::printf("   %s\n", why->c_str());
+  }
   GPS_CHECK(std::holds_alternative<Spec>(r));
   return std::holds_alternative<Spec>(r) ? std::get<Spec>(r) : Spec{};
 }
@@ -95,8 +126,9 @@ int main() {
          {"\"schema\":1", "\"capsPreset\":\"CustomMime\"",
           "\"inputMode\":\"BoundedQueue\"", "\"default\":\"0.5\"",
           "\"overflowPolicy\":\"DropOldest\"", "\"presence\":\"Sometimes\"",
-          "\"mutability\":\"Ready\"", "\"toleranceMs\":7"})
+          "\"mutability\":\"Ready\"", "\"toleranceMs\":7"}) {
       GPS_CHECK(testing::contains(json, part));
+    }
   }
   {  // what is left out
     const Spec s = read(
@@ -272,9 +304,10 @@ int main() {
       c.break_it(s);
       const auto why = problem(s);
       GPS_CHECK(why && why->rfind(c.why, 0) == 0);
-      if (!why || why->rfind(c.why, 0) != 0)
+      if (!why || why->rfind(c.why, 0) != 0) {
         std::printf("   wanted: %s\n   got: %s\n", c.why,
                     why ? why->c_str() : "nothing");
+      }
     }
     Spec s = filter();  // and what is allowed
     s.ports[0].name = "sink_%u", s.ports[0].presence = Presence::kRequest;
@@ -354,8 +387,9 @@ int main() {
           number(PropertyType::kDouble, "nan"),
           number(PropertyType::kDouble, "1,5"),
           number(PropertyType::kInt, "0", "1"),
-          number(PropertyType::kInt, "9", "", "8")})
+          number(PropertyType::kInt, "9", "", "8")}) {
       GPS_CHECK(!RangeOf(bad));
+    }
     GPS_CHECK(BoolOf(" TRUE ") == true && BoolOf("1") == true &&
               BoolOf("") == false && BoolOf("0") == false && !BoolOf("yes"));
   }

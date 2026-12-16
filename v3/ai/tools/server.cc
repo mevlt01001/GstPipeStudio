@@ -2,8 +2,14 @@
 // SPDX-License-Identifier: MIT
 #include <chrono>
 #include <cstdio>
+#include <functional>
+#include <iterator>
+#include <string>
 
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
+#include "ai/transport/transport.h"
+#include "json/json.h"
 
 namespace gps::ai {
 namespace {
@@ -37,10 +43,12 @@ Answer call(const Studio& studio, const std::string& name,
     none.type = json::Value::Type::kObject;
     const json::Value* sent = given(params, "arguments");
     const json::Value& arguments = sent ? *sent : none;
-    if (arguments.type != json::Value::Type::kObject)
+    if (arguments.type != json::Value::Type::kObject) {
       return {name + ": arguments must be an object", false};
-    if (auto why = problem(t.arguments, arguments))
+    }
+    if (auto why = problem(t.arguments, arguments)) {
       return {name + ": " + *why, false};
+    }
     Answer answer = t.run(studio, arguments, stop);
     if (!answer.ok) answer.text = name + ": " + answer.text;
     return answer;
@@ -78,8 +86,9 @@ std::string Server::initialize(const json::Value& params) {
       .string(version)
       .key("capabilities")
       .BeginObject();
-  for (const char* offered : {"tools", "resources", "prompts"})
+  for (const char* offered : {"tools", "resources", "prompts"}) {
     w.key(offered).BeginObject().end();
+  }
   w.end()
       .key("serverInfo")
       .BeginObject()
@@ -131,14 +140,15 @@ Reply Server::answer(const Request& request,
   const std::string& method = request.method;
   if (method == "initialize" || method == "tools/call" ||
       method == "resources/read" || method == "prompts/get") {
-    const std::chrono::duration<double, std::milli> took =
-        std::chrono::steady_clock::now() - began;
+    const std::chrono::duration<double, std::chrono::milliseconds::period>
+        took = std::chrono::steady_clock::now() - began;
     const auto why =
         log_.record({clientName_, clientVersion_, "headless", method, o.target,
                      request.line, ContentOf(o.reply), took.count(),
                      o.error.empty(), o.error});
-    if (why && !logFailed_)
+    if (why && !logFailed_) {
       std::fprintf(stderr, "the audit log is not kept: %s\n", why->c_str());
+    }
     logFailed_ = logFailed_ || why;
   }
   return o.reply;

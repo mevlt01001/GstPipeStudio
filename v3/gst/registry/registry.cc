@@ -4,9 +4,14 @@
 #include "gst/registry/registry.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <string>
+#include <variant>
+#include <vector>
 
 #include "gst/base/gst.h"
 #include "gst/value/value.h"
+#include "model/catalog/catalog.h"
 #include "nvidia/badge/badge.h"
 
 namespace gps::gst {
@@ -102,8 +107,9 @@ std::vector<model::FactoryEntry> factories() {
   std::vector<model::FactoryEntry> out;
   GList* all = gst_registry_get_feature_list(gst_registry_get(),
                                              GST_TYPE_ELEMENT_FACTORY);
-  for (GList* l = all; l; l = l->next)
+  for (GList* l = all; l; l = l->next) {
     out.push_back(EntryOf(GST_ELEMENT_FACTORY(l->data)));
+  }
   gst_plugin_feature_list_free(all);
   std::sort(out.begin(), out.end(),
             [](const auto& a, const auto& b) { return a.factory < b.factory; });
@@ -112,14 +118,16 @@ std::vector<model::FactoryEntry> factories() {
 
 std::variant<model::FactoryInfo, std::string> factory(const std::string& name) {
   GstElementFactory* found = gst_element_factory_find(name.c_str());
-  if (!found)
+  if (!found) {
     return "element '" + name +
            "' was not found, its plugin may not be installed";
+  }
   GstPluginFeature* loaded = gst_plugin_feature_load(GST_PLUGIN_FEATURE(found));
   gst_object_unref(found);
-  if (!loaded)
+  if (!loaded) {
     return "unable to load the plugin of element '" + name +
            "', its libraries may be missing";
+  }
   GstElementFactory* f = GST_ELEMENT_FACTORY(loaded);
   gpointer klass = g_type_class_ref(gst_element_factory_get_element_type(f));
   model::FactoryInfo info;
@@ -129,10 +137,11 @@ std::variant<model::FactoryInfo, std::string> factory(const std::string& name) {
   info.author =
       text(gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_AUTHOR));
   for (const GList* t = gst_element_factory_get_static_pad_templates(f); t;
-       t = t->next)
+       t = t->next) {
     info.pad_templates.push_back(
         TemplateOf(static_cast<const GstStaticPadTemplate*>(t->data),
                    GST_ELEMENT_CLASS(klass)));
+  }
   info.properties = ClassProperties(G_OBJECT_CLASS(klass));
   g_type_class_unref(klass);
   gst_object_unref(loaded);
@@ -171,8 +180,9 @@ std::variant<std::vector<std::string>, std::string> compatible(
   fit = g_list_sort(
       fit, gst_plugin_feature_rank_compare_func);  // rank first, then name
   std::vector<std::string> out;
-  for (GList* l = fit; l; l = l->next)
+  for (GList* l = fit; l; l = l->next) {
     out.push_back(gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(l->data)));
+  }
   gst_plugin_feature_list_free(fit);
   return out;
 }
@@ -190,13 +200,15 @@ std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
   GList* features = gst_registry_get_feature_list_by_plugin(
       gst_registry_get(), gst_plugin_get_name(plugin));
   for (GList* item = features; item; item = item->next) {
-    if (GST_IS_ELEMENT_FACTORY(item->data))
+    if (GST_IS_ELEMENT_FACTORY(item->data)) {
       out.push_back(EntryOf(GST_ELEMENT_FACTORY(item->data)));
+    }
   }
   gst_plugin_feature_list_free(features);
   gst_object_unref(plugin);
-  if (out.empty())
+  if (out.empty()) {
     return std::string("The module did not register any element factories.");
+  }
   std::sort(out.begin(), out.end(),
             [](const auto& a, const auto& b) { return a.factory < b.factory; });
   return out;

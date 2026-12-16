@@ -3,8 +3,13 @@
 #include "ai/clients/clients.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <optional>
+#include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "json/json.h"
 #include "os/files/files.h"
@@ -104,8 +109,9 @@ Value empty(Value::Type type) {
 // The object's member, made if it is not there; nullptr: it is something else
 // than an object.
 Value* ObjectIn(Value& object, const std::string& key) {
-  if (!MemberOf(object, key))
+  if (!MemberOf(object, key)) {
     object.members.emplace_back(key, empty(Value::Type::kObject));
+  }
   Value* member = MemberOf(object, key);
   return member->type == Value::Type::kObject ? member : nullptr;
 }
@@ -114,8 +120,9 @@ std::variant<Value, Why> ObjectOf(const std::string& path,
                                   const std::string& text) {
   if (blankless(text).empty()) return empty(Value::Type::kObject);
   auto read = json::parse(text);
-  if (!read || read->type != Value::Type::kObject)
+  if (!read || read->type != Value::Type::kObject) {
     return Why(path + " is not a JSON object; it was left as it is");
+  }
   return std::move(*read);
 }
 
@@ -145,14 +152,17 @@ Why SetJson(const std::string& path, const std::string& command) {
   }
   Value* servers = ObjectIn(root, kServers);
   Value* server = servers ? ObjectIn(*servers, kServer) : nullptr;
-  if (!server)
+  if (!server) {
     return path + ": \"" + kServers +
            "\" is not what it should be; it was left as it is";
-  if (!MemberOf(*server, "command"))
+  }
+  if (!MemberOf(*server, "command")) {
     server->members.emplace_back("command", Value{});
+  }
   Value& to = *MemberOf(*server, "command");
-  if (to.type == Value::Type::kString && to.text == command)
+  if (to.type == Value::Type::kString && to.text == command) {
     return std::nullopt;
+  }
   to = empty(Value::Type::kString);
   to.text = command;
   return write(path, was, written(root));
@@ -161,8 +171,9 @@ Why SetJson(const std::string& path, const std::string& command) {
 bool InJson(const std::string& text) {
   auto root = json::parse(text);
   Value* at = root ? &*root : nullptr;
-  for (const char* key : {kServers, kServer, "command"})
+  for (const char* key : {kServers, kServer, "command"}) {
     at = at ? MemberOf(*at, key) : nullptr;
+  }
   return at && !blankless(at->text).empty();
 }
 
@@ -218,8 +229,9 @@ bool IsCommand(const std::string& line) {
 
 std::string quoted(const std::string& text) {
   std::string out = "\"";
-  for (const char c : text)
+  for (const char c : text) {
     out += std::string(c == '"' || c == '\\' ? "\\" : "") + c;
+  }
   return out + "\"";
 }
 
@@ -228,8 +240,9 @@ Lines WithCommand(Lines lines, const std::string& command) {
   if (!lines.empty() && lines.back().back() != '\n') lines.back() += '\n';
   const size_t section = SectionIn(lines);
   if (section == lines.size()) {
-    if (!lines.empty() && !blankless(lines.back()).empty())
+    if (!lines.empty() && !blankless(lines.back()).empty()) {
       lines.push_back("\n");
+    }
     lines.push_back("[" + kSection + "]\n");
     lines.push_back(line);
     return lines;
@@ -238,10 +251,11 @@ Lines WithCommand(Lines lines, const std::string& command) {
              end = lines.begin() +
                    static_cast<std::ptrdiff_t>(EndOf(lines, section));
   const auto at = std::find_if(begin, end, IsCommand);
-  if (at != end)
+  if (at != end) {
     *at = line;
-  else
+  } else {
     lines.insert(begin, line);
+  }
   return lines;
 }
 
@@ -254,9 +268,11 @@ Lines without(Lines lines) {  // the section and those in it
     }
     lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(i),
                 lines.begin() + static_cast<std::ptrdiff_t>(EndOf(lines, i)));
-    if (i == lines.size())
-      while (!lines.empty() && blankless(lines.back()).empty())
+    if (i == lines.size()) {
+      while (!lines.empty() && blankless(lines.back()).empty()) {
         lines.pop_back();
+      }
+    }
   }
   return lines;
 }
@@ -292,18 +308,21 @@ Why CopySkills(const std::string& agent_plugin, const std::string& to) {
     if (!os::exists(skill + "/SKILL.md")) continue;
     const auto tree = os::TreeOf(skill);
     if (!tree) return "cannot read " + skill;
-    for (const std::string& file : tree->files)
-      if (auto why =
-              os::CopyFile(skill + "/" + file, to + "/" + kSkillPrefix +
-                                                   NameOf(skill) + "/" + file))
+    for (const std::string& file : tree->files) {
+      if (auto why = os::CopyFile(
+              skill + "/" + file,
+              to + "/" + kSkillPrefix + NameOf(skill) + "/" + file)) {
         return why;
+      }
+    }
   }
   return std::nullopt;
 }
 
 void RemoveSkills(const std::string& from) {
-  for (const std::string& folder : os::FoldersIn(from))
+  for (const std::string& folder : os::FoldersIn(from)) {
     if (NameOf(folder).rfind(kSkillPrefix, 0) == 0) os::remove(folder);
+  }
 }
 
 Why set(const std::string& id, const ClientPlaces& places,
@@ -311,16 +330,18 @@ Why set(const std::string& id, const ClientPlaces& places,
   const Kind* kind = KindOf(id);
   if (!kind) return "there is no client " + id;
   const std::string home = places.home + "/", path = home + kind->config;
-  if (auto why = kind->toml ? SetToml(path, command) : SetJson(path, command))
+  if (auto why = kind->toml ? SetToml(path, command) : SetJson(path, command)) {
     return why;
+  }
   if (*kind->before) {
     if (auto why = SetJson(home + kind->before, "")) return why;
   }
   if (!*kind->skills) return std::nullopt;
-  if (!command.empty())
+  if (!command.empty()) {
     return places.agent_plugin.empty()
                ? std::nullopt
                : CopySkills(places.agent_plugin, home + kind->skills);
+  }
   RemoveSkills(home + kind->skills);
   return std::nullopt;
 }

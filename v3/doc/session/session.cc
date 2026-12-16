@@ -2,11 +2,21 @@
 // SPDX-License-Identifier: MIT
 #include "doc/session/session.h"
 
+#include <functional>
 #include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "doc/conffile/conffile.h"
 #include "doc/planning/planning.h"
+#include "doc/templates/templates.h"
+#include "engine/api/api.h"
 #include "model/catalog/catalog.h"
+#include "model/graph/graph.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
 
 namespace gps::doc {
@@ -62,10 +72,12 @@ std::optional<std::string> Session::save(const std::string& path,
   const std::string& asked = path.empty() ? path_ : path;
   if (auto why = PathProblem(asked)) return why;
   const std::string file = os::AbsolutePath(asked);
-  if (file != path_ && !overwrite && os::exists(file))
+  if (file != path_ && !overwrite && os::exists(file)) {
     return "there is a file at " + file + " already";
-  if (auto why = KeepTemplates(graph_, templates(), os::FolderOf(file)))
+  }
+  if (auto why = KeepTemplates(graph_, templates(), os::FolderOf(file))) {
     return why;  // so that it runs from there
+  }
   if (auto why = os::WriteFileAtomic(file, WriteConf(graph_))) return why;
   path_ = file;
   modified_ = false;
@@ -116,10 +128,11 @@ std::variant<Validation, std::string> Session::validate(
   for (const auto& e : whole.elements) {
     if (!played.find(e.name)) v.left.push_back(e.name);
   }
-  if (played.elements.empty())
+  if (played.elements.empty()) {
     v.report.message = "there is nothing to play: no element is a source";
-  else
+  } else {
     v.report = engine_.validate(played, {}, cancel);
+  }
   if (!v.left.empty()) v.report.complete = false;
   if (cancel.cancelled()) return v;  // half a validation is not one to keep
   validation_ = v;

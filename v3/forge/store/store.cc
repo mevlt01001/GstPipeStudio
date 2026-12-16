@@ -3,9 +3,17 @@
 #include "forge/store/store.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <map>
+#include <optional>
 #include <regex>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
+#include "forge/spec/spec.h"
 #include "json/json.h"
 #include "os/files/files.h"
 
@@ -31,13 +39,15 @@ bool ModuleNameValid(const std::string& name) {
 class Hash {
  public:
   void add(const std::string& bytes) {
-    for (const char c : bytes)
+    for (const char c : bytes) {
       value_ = (value_ ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+    }
   }
   std::string text() const {
     std::string out;
-    for (int shift = 60; shift >= 0; shift -= 4)
+    for (int shift = 60; shift >= 0; shift -= 4) {
       out += "0123456789abcdef"[value_ >> shift & 15];
+    }
     return out;
   }
 
@@ -66,8 +76,9 @@ std::string TextOf(const Manifest& manifest) {
   json::Writer out;
   out.BeginObject();
   write(out, manifest.spec);
-  if (manifest.binary_only)
+  if (manifest.binary_only) {
     out.key(kBinaryOnly).boolean(true).key(kModule).string(manifest.module);
+  }
   out.end();
   return json::indented(out.str());
 }
@@ -152,8 +163,9 @@ std::optional<Entry> Store::EntryIn(const std::string& folder) const {
   auto read = ManifestIn(folder);
   const auto* manifest = std::get_if<Manifest>(&read);
   if (!manifest || manifest->spec.id != NameOf(folder) ||
-      !ModuleNameValid(manifest->module))
+      !ModuleNameValid(manifest->module)) {
     return std::nullopt;
+  }
   const std::string& id = manifest->spec.id;
   const Build build = RecordIn(folder);
   const std::string installed = binaries(root_) + "/" + manifest->module;
@@ -164,44 +176,51 @@ std::optional<Entry> Store::EntryIn(const std::string& folder) const {
   e.binary_only = manifest->binary_only;
   e.error = build.error;
   if (e.binary_only) {
-    if (os::exists(installed))
+    if (os::exists(installed)) {
       e.state = State::kBuilt, e.installed = Installed::kCurrent;
+    }
     return e;
   }
   e.source = folder + "/" + SourceFile(id);
-  if (os::exists(installed))
+  if (os::exists(installed)) {
     e.installed = HashOfFile(installed) == build.module ? Installed::kCurrent
                                                         : Installed::kOld;
-  if (!build.error.empty())
+  }
+  if (!build.error.empty()) {
     e.state = State::kFailed;
-  else if (build.fingerprint.empty())
+  } else if (build.fingerprint.empty()) {
     e.state = State::kNeedsBuild;
-  else
+  } else {
     e.state = build.fingerprint == fingerprint(id) && !build.module.empty() &&
                       build.module == ModuleHash(id)
                   ? State::kBuilt
                   : State::kOutdated;
+  }
   return e;
 }
 
 std::vector<Entry> Store::list() const {
   std::vector<Entry> out;
-  for (const std::string& folder : os::FoldersIn(root_))
+  for (const std::string& folder : os::FoldersIn(root_)) {
     if (auto entry = EntryIn(folder)) out.push_back(std::move(*entry));
+  }
   return out;
 }
 
 std::optional<Entry> Store::find(const std::string& id) const {
-  for (const std::string& folder : os::FoldersIn(root_))
+  for (const std::string& folder : os::FoldersIn(root_)) {
     if (NameOf(folder) == id) return EntryIn(folder);
+  }
   return std::nullopt;
 }
 
 std::map<std::string, std::string> Store::InstalledModules() const {
   std::map<std::string, std::string> out;
-  for (const Entry& e : list())
-    if (e.installed != Installed::kNo)
+  for (const Entry& e : list()) {
+    if (e.installed != Installed::kNo) {
       out[e.spec.id] = binaries(root_) + "/" + e.module;
+    }
+  }
   return out;
 }
 
@@ -223,28 +242,33 @@ bool Store::ModuleTaken(const std::string& module) const {
 template <class Fill>
 std::optional<std::string> Store::make(const Spec& spec,
                                        const std::string& module, Fill fill) {
-  if (os::exists(FolderOf(spec.id)))
+  if (os::exists(FolderOf(spec.id))) {
     return "The factory ID " + spec.id + " is already in use.";
-  if (module.empty() && ModuleTaken(ModuleFile(spec.id)))
+  }
+  if (module.empty() && ModuleTaken(ModuleFile(spec.id))) {
     return "The module name " + ModuleFile(spec.id) + " is already in use.";
+  }
   os::TempFolder staged(".new", root_);
   if (staged.path().empty()) return "Unable to create a folder in " + root_;
   if (auto why = fill(staged.path())) return why;
   if (auto why = os::WriteFileAtomic(staged.path() + "/" + kManifest,
-                                     TextOf({spec, !module.empty(), module})))
+                                     TextOf({spec, !module.empty(), module}))) {
     return why;
+  }
   return staged.KeepAs(FolderOf(spec.id));
 }
 
 std::optional<std::string> Store::add(const Spec& spec,
                                       const FileTexts& files) {
-  return make(spec, "",
-              [&](const std::string& folder) -> std::optional<std::string> {
-                for (const auto& [file, text] : files)
-                  if (auto why = os::WriteFileAtomic(folder + "/" + file, text))
-                    return why;
-                return std::nullopt;
-              });
+  return make(
+      spec, "", [&](const std::string& folder) -> std::optional<std::string> {
+        for (const auto& [file, text] : files) {
+          if (auto why = os::WriteFileAtomic(folder + "/" + file, text)) {
+            return why;
+          }
+        }
+        return std::nullopt;
+      });
 }
 
 std::optional<std::string> Store::SetText(const std::string& id,
@@ -268,8 +292,9 @@ std::optional<std::string> Store::replace(const Spec& spec,
       old.emplace_back(file, *was);
       continue;
     }
-    for (const auto& [before, bytes] : old)
+    for (const auto& [before, bytes] : old) {
       if (const auto also = put(before, bytes)) *why += "; " + *also;
+    }
     return why;
   }
   return std::nullopt;
@@ -290,8 +315,9 @@ std::string Store::ModuleHash(const std::string& id) const {
 // The paths of an element's own files: not what a build made.
 static std::vector<std::string> sources(const os::Tree& tree) {
   std::vector<std::string> out;
-  for (const std::string& path : tree.files)
+  for (const std::string& path : tree.files) {
     if (path.rfind("build/", 0) != 0) out.push_back(path);
+  }
   return out;
 }
 
@@ -333,8 +359,9 @@ std::optional<std::string> Store::publish(const std::string& id) {
   // The bytes that are written are those that were verified, whatever happens
   // to the file meanwhile.
   if (!entry || entry->state != State::kBuilt || !bytes ||
-      HashOf(*bytes) != RecordIn(entry->folder).module)
+      HashOf(*bytes) != RecordIn(entry->folder).module) {
     return "Build " + id + " before installing it.";
+  }
   return install(entry->module, *bytes);
 }
 
@@ -344,9 +371,10 @@ std::optional<std::string> Store::publish(const std::string& id) {
 std::optional<std::string> Store::install(const std::string& module,
                                           const std::string& bytes) {
   const std::string path = binaries(root_) + "/" + module;
-  const long before = os::WrittenAt(path);
-  if (auto why = os::WriteFileAtomic(path, bytes))
+  const std::int64_t before = os::WrittenAt(path);
+  if (auto why = os::WriteFileAtomic(path, bytes)) {
     return "Unable to install plugin module: " + *why;
+  }
   if (os::WrittenAt(path) <= before) os::SetWrittenAt(path, before + 1);
   return std::nullopt;
 }
@@ -360,10 +388,11 @@ std::variant<Spec, std::string> Store::DefinitionIn(
   const auto& manifest = std::get<Manifest>(read);
   if (manifest.binary_only ||
       !os::exists(folder + "/" + SourceFile(manifest.spec.id)) ||
-      !os::exists(folder + "/" + kCMakeFile))
+      !os::exists(folder + "/" + kCMakeFile)) {
     return std::string(
         "Choose a plugin source folder with its manifest, CMakeLists.txt and "
         "C++ file.");
+  }
   return manifest.spec;
 }
 
@@ -371,24 +400,29 @@ std::optional<std::string> Store::AddFolder(const Spec& spec,
                                             const std::string& folder) {
   const auto tree = os::TreeOf(folder);
   if (!tree) return "cannot read " + folder;
-  if (!tree->links.empty())
+  if (!tree->links.empty()) {
     return "Plugin exports and imports require regular files: " + folder + "/" +
            tree->links.front();
+  }
   return make(
       spec, "", [&](const std::string& made) -> std::optional<std::string> {
-        for (const std::string& path : sources(*tree))
-          if (auto why = os::CopyFile(folder + "/" + path, made + "/" + path))
+        for (const std::string& path : sources(*tree)) {
+          if (auto why = os::CopyFile(folder + "/" + path, made + "/" + path)) {
             return why;
+          }
+        }
         return std::nullopt;
       });
 }
 
 std::optional<std::string> Store::ModuleProblem(const std::string& file) const {
   const std::string module = NameOf(file);
-  if (!ModuleNameValid(module))
+  if (!ModuleNameValid(module)) {
     return "Choose a GStreamer module named libgst<name>.so.";
-  if (os::exists(binaries(root_) + "/" + module) || ModuleTaken(module))
+  }
+  if (os::exists(binaries(root_) + "/" + module) || ModuleTaken(module)) {
     return "A module named " + module + " already exists.";
+  }
   return std::nullopt;
 }
 
@@ -408,8 +442,9 @@ std::optional<std::string> Store::AddModule(const std::vector<Spec>& specs,
     made.push_back(FolderOf(spec.id));
   }
   if (!why) why = install(NameOf(file), *bytes);
-  if (why)
+  if (why) {
     for (const std::string& folder : made) os::remove(folder);
+  }
   return why;
 }
 

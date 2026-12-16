@@ -4,6 +4,9 @@
 
 #include <stdlib.h>
 
+#include <string>
+#include <vector>
+
 #include "testing/check.h"
 
 using gps::os::Places;
@@ -14,8 +17,9 @@ int main() {
   for (const char* name :
        {"GPS_USER_DIR", "GPS_MCP_AUDIT_DIR", "GPS_ELEMENT_SDK_DIR",
         "GPS_PACKAGE_KIT_DIR", "GPS_AGENT_PLUGIN_DIR", "GPS_TEMPLATE_PATH",
-        "XDG_DATA_HOME", "XDG_STATE_HOME"})
+        "XDG_DATA_HOME", "XDG_STATE_HOME"}) {
     unsetenv(name);
+  }
   setenv("HOME", "/home/someone", 1);
 
   Places p = places();

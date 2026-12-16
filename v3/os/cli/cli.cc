@@ -3,18 +3,21 @@
 #include "os/cli/cli.h"
 
 #include <fcntl.h>
-#include <poll.h>
 #include <signal.h>
+#include <sys/poll.h>
 #include <sys/time.h>
+#include <sys/types.h>
 #include <unistd.h>
 
+#include <cstdint>
 #include <cstdio>
+#include <string>
 
 namespace gps::os {
 namespace {
 
 volatile sig_atomic_t g_stop = 0;
-long g_force_end_ms = 0;
+std::int64_t g_force_end_ms = 0;
 
 void OnStop(int) {
   if (g_stop) return;
@@ -44,7 +47,7 @@ void JsonOut::line(const std::string& json) {
   }
 }
 
-void CatchStopSignals(long force_end_ms) {
+void CatchStopSignals(std::int64_t force_end_ms) {
   g_force_end_ms = force_end_ms;
   struct sigaction action{};
   action.sa_handler = OnStop;

@@ -1,7 +1,10 @@
 // audiofilter.cc – an element that changes audio frames in place; see
 // archetype.h.
 // SPDX-License-Identifier: MIT
+#include <string>
+
 #include "forge/codegen/archetype.h"
+#include "forge/spec/spec.h"
 
 namespace gps::forge::codegen {
 

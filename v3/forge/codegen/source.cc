@@ -1,7 +1,10 @@
 // source.cc – an element that makes buffers; see archetype.h.
 // SPDX-License-Identifier: MIT
+#include <string>
+
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
+#include "forge/spec/spec.h"
 
 namespace gps::forge::codegen {
 namespace {

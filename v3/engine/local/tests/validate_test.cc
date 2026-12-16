@@ -2,16 +2,25 @@
 // gstreamer/tests/update_test.cpp's scenarios, on the engine in this process.
 // engine.supervisor (step 2d) must pass the same cases.
 // SPDX-License-Identifier: MIT
+#include <stdlib.h>
+
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
+#include <utility>
 
 #include <gst/gst.h>
 
+#include "engine/api/api.h"
 #include "engine/local/local.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace engine = gps::engine;
+namespace model = gps::model;
 using gps::testing::contains;
 using model::Plan;
 using Status = engine::Report::Status;
@@ -39,7 +48,7 @@ Plan::Link ln(const std::string& src, const std::string& src_pad,
 
 std::string g_log;
 
-engine::Report validate(const Plan& plan, long timeout_ms = 10000) {
+engine::Report validate(const Plan& plan, std::int64_t timeout_ms = 10000) {
   engine::LocalEngine e;
   engine::CancelToken cancel;
   g_log.clear();
@@ -52,8 +61,9 @@ const engine::PadReport* pad(const engine::Report& r,
                              const std::string& element,
                              const std::string& identity, bool src = true) {
   for (const auto& p : r.pads) {
-    if (p.element == element && p.identity == identity && p.is_src == src)
+    if (p.element == element && p.identity == identity && p.is_src == src) {
       return &p;
+    }
   }
   return nullptr;
 }
@@ -133,9 +143,10 @@ void RequestPads() {
   GPS_CHECK(pad(r, "b", "src") &&
             contains(pad(r, "b", "src")->caps, "width=(int)160"));
   int linked_sinks = 0;
-  for (const auto& pr : r.pads)
+  for (const auto& pr : r.pads) {
     linked_sinks += pr.element == "mix" && !pr.is_src && pr.linked &&
                     pr.identity == "sink_%u";
+  }
   GPS_CHECK_EQ(linked_sinks, 2);
   GPS_CHECK(contains(g_log, "::xpos = 50"));
 
@@ -334,8 +345,9 @@ int main(int argc, char** argv) {
   g_dir = dir;
   if (std::system(
           (std::string(script) + " " + g_dir + " >/dev/null 2>&1").c_str()) !=
-      0)
+      0) {
     return 2;
+  }
   ChainAndDemux();
   RequestPads();
   SecondSinkAndUnknownData();

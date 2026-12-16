@@ -2,12 +2,22 @@
 // table.h.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <map>
+#include <optional>
+#include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
 #include "doc/editrules/editrules.h"
 #include "doc/importing/importing.h"
+#include "doc/session/session.h"
+#include "engine/api/api.h"
+#include "json/json.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "wire/wire.h"
@@ -36,7 +46,7 @@ using doc::Why;
 using Type = Argument::Type;
 
 constexpr bool kRequired = true;
-constexpr long kImportProbeMs =
+constexpr std::int64_t kImportProbeMs =
     1000;  // add_gst_launch plays what it adds, to find pads that come later
 
 Answer no(const std::string& why) { return {why, false}; }
@@ -69,8 +79,9 @@ doc::Values PropertiesOf(const json::Value& op, const char* field) {
   doc::Values properties;
   if (const json::Value* all = given(op, field)) {
     for (const auto& [name, value] : all->members) {
-      if (value.type != json::Value::Type::kNull)
+      if (value.type != json::Value::Type::kNull) {
         properties[name] = TextOf(value);
+      }
     }
   }
   return properties;
@@ -127,10 +138,12 @@ Why SetProperty(Editing& e, const json::Value& op) {
   const json::Value* several = given(op, "properties");
   const json::Value* value = op.find("value");
   const std::string property = text(op, "property");
-  if (several ? value || !property.empty() : property.empty())
+  if (several ? value || !property.empty() : property.empty()) {
     return "give either property and value, or properties";
-  if (!several && !value)
+  }
+  if (!several && !value) {
     return "value is missing; null is the property's default";
+  }
   const Changes values =
       several ? ChangesIn(*several) : Changes{{property, ChangeTo(*value)}};
   for (const auto& v : values) {
@@ -143,8 +156,10 @@ Why AddLaunch(Editing& e, const json::Value& op) {
   const auto answer = e.engine.import(text(op, "description"), kImportProbeMs);
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   const auto& imported = std::get<model::Imported>(answer);
-  for (const std::string& name : e.editor.append(doc::GraphOf(imported)).names)
+  for (const std::string& name :
+       e.editor.append(doc::GraphOf(imported)).names) {
     e.created.push_back(name);
+  }
   e.warnings.insert(e.warnings.end(), imported.warnings.begin(),
                     imported.warnings.end());
   return std::nullopt;
@@ -164,8 +179,9 @@ Why done(Editing& editing, const json::Value& op, size_t number) {
   const Operation* operation = OperationNamed(name);
   if (!operation) {
     std::string all;
-    for (const Operation& o : operations())
+    for (const Operation& o : operations()) {
       all += (all.empty() ? "" : ", ") + o.name;
+    }
     return where +
            (name.empty() ? "has no op" : "unknown operation \"" + name + "\"") +
            "; there are " + all;
@@ -322,10 +338,11 @@ Answer GetPipelineState(const Studio& studio, const json::Value&, const Stop&) {
       .key("modified")
       .boolean(s.modified());
   w.key("validation");
-  if (s.validation())
+  if (s.validation()) {
     w.raw(ValidationJson(*s.validation()));
-  else
+  } else {
     w.null();
+  }
   return {w.end().str()};
 }
 
@@ -346,8 +363,9 @@ Answer EditPipeline(const Studio& studio, const json::Value& arguments,
       const bool reference =
           std::any_of(graph.templates().begin(), graph.templates().end(),
                       [&](const auto& t) { return t.id == name; });
-      if (reference || graph.find(name))
+      if (reference || graph.find(name)) {
         created.push_back(name);  // it was not removed again
+      }
     }
     warnings = editing.warnings;
     return std::nullopt;
@@ -365,9 +383,10 @@ Answer EditPipeline(const Studio& studio, const json::Value& arguments,
 
 Answer ValidatePipeline(const Studio& studio, const json::Value&,
                         const Stop& stop) {
-  if (IsEmpty(studio.session.graph()))
+  if (IsEmpty(studio.session.graph())) {
     return {
         R"({"status":"empty","message":"Pipeline is empty","complete":false,"diagnostics":[],"pads":[]})"};
+  }
   const auto answer = studio.session.validate(engine::CancelToken(stop));
   if (auto* why = std::get_if<std::string>(&answer)) return no(*why);
   return {ValidationJson(std::get<doc::Validation>(answer))};
@@ -391,8 +410,9 @@ Answer OpenPipeline(const Studio& studio, const json::Value& arguments,
 Answer SavePipeline(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
   if (auto why = studio.session.save(text(arguments, "path"),
-                                     flag(arguments, "overwrite", false)))
+                                     flag(arguments, "overwrite", false))) {
     return no(*why);
+  }
   json::Writer w;
   return {
       w.BeginObject().key("path").string(studio.session.path()).end().str()};

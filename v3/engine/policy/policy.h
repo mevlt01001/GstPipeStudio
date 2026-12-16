@@ -15,29 +15,31 @@
 
 namespace gps::engine::policy {
 
-constexpr long kEosWaitMs = 1500;  // after a stop request EOS gets this long to
-                                   // come back (v2 session.cpp:10)
-constexpr long kStopForceKillMs =
+constexpr std::int64_t kEosWaitMs =
+    1500;  // after a stop request EOS gets this long to
+           // come back (v2 session.cpp:10)
+constexpr std::int64_t kStopForceKillMs =
     6000;  // a program asked to stop ends by then even if GStreamer hangs:
            // kEosWaitMs, then what a heavy pipeline takes to come down
-constexpr long kStopPollMs =
+constexpr std::int64_t kStopPollMs =
     20;  // how often a program looks whether it was asked to stop
-constexpr long kMaxTimeoutMs = 86'400'000;
-constexpr long kMaxProbeMs =
+constexpr std::int64_t kMaxTimeoutMs = 86'400'000;
+constexpr std::int64_t kMaxProbeMs =
     10'000;  // how long an import may play what it imports
 static_assert(kStopForceKillMs > kEosWaitMs,
               "the forced end must leave EOS its time");
 
 // A run time limit a user may give: 1 ms to one day.
-bool TimeoutInRange(long ms);
+bool TimeoutInRange(std::int64_t ms);
 // The --timeout-ms text read as such a limit, or why it is not one.
-std::variant<long, std::string> TimeoutFromText(const std::string& text);
+std::variant<std::int64_t, std::string> TimeoutFromText(
+    const std::string& text);
 
 // How long an import may play: 0 (not at all) to kMaxProbeMs; why not, or
 // nullopt.
-std::optional<std::string> CheckProbe(long ms);
+std::optional<std::string> CheckProbe(std::int64_t ms);
 // The --probe-ms text read as such a time, or why it is not one.
-std::variant<long, std::string> ProbeFromText(const std::string& text);
+std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text);
 
 // What a run that met these ends as, nullopt while it met none. A planned pad
 // that never came is the cause of what follows it (a not-linked error, a free
@@ -46,14 +48,15 @@ std::optional<RunResult::End> verdict(bool pad_missing, bool pad_free);
 
 // ---- validation (v2 gstreamer/session.cpp update())
 
-constexpr long kDefaultValidateTimeoutMs = 10'000;
-constexpr long kUnknownGraceMs =
+constexpr std::int64_t kDefaultValidateTimeoutMs = 10'000;
+constexpr std::int64_t kUnknownGraceMs =
     500;  // a dead end (unknown data) never prerolls; the others get this long
           // after it
-constexpr long kLiveCapsGraceMs =
+constexpr std::int64_t kLiveCapsGraceMs =
     400;  // a live pipeline with all caps negotiated is done after this
-constexpr long kLiveIdleGraceMs = 1500;  // a live pipeline waiting for input,
-                                         // all links made, is done after this
+constexpr std::int64_t kLiveIdleGraceMs =
+    1500;  // a live pipeline waiting for input,
+           // all links made, is done after this
 
 // What the validation loop knows at one look; everything is measured from the
 // start.

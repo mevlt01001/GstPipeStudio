@@ -9,6 +9,7 @@
 #ifndef GPS_V3_FORGE_SPEC_SPEC_H_
 #define GPS_V3_FORGE_SPEC_SPEC_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>

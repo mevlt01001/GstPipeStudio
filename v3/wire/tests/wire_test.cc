@@ -3,6 +3,14 @@
 // SPDX-License-Identifier: MIT
 #include "wire/wire.h"
 
+#include <string>
+#include <variant>
+
+#include "engine/api/api.h"
+#include "model/caps/caps.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
 using End = gps::engine::RunResult::End;
@@ -101,7 +109,10 @@ int main() {
                  std::string("{\"elements\":[],\"total\":3}"));
   }
 
-  using namespace gps;
+  namespace engine = gps::engine;
+  namespace model = gps::model;
+  namespace testing = gps::testing;
+  namespace wire = gps::wire;
   engine::Report r;
   r.status = engine::Report::Status::kPadMissing;
   r.message = "m";

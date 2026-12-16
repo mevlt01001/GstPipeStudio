@@ -12,6 +12,7 @@
 #include <string>
 #include <variant>
 
+#include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "gst/base/init.h"
@@ -20,7 +21,10 @@
 
 namespace {
 
-using namespace gps;
+namespace engine = gps::engine;
+namespace gst = gps::gst;
+namespace os = gps::os;
+namespace wire = gps::wire;
 
 class Out {
  public:

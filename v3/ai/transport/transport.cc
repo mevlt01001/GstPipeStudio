@@ -2,18 +2,24 @@
 // SPDX-License-Identifier: MIT
 #include "ai/transport/transport.h"
 
-#include <poll.h>
+#include <sys/poll.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <atomic>
 #include <cerrno>
 #include <condition_variable>
+#include <cstddef>
 #include <deque>
-#include <exception>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <thread>
+#include <utility>
+
+#include "json/json.h"
 
 namespace gps::ai {
 namespace {
@@ -21,17 +27,16 @@ namespace {
 constexpr int kLookMs = 50;  // how often the reader looks whether it must stop
 
 // JSON-RPC 2.0's errors.
-constexpr int kBadJson = -32700, kBadRequest = -32600, kBadParams = -32602,
-              kInternal = -32603;
+constexpr int kBadJson = -32700, kBadRequest = -32600, kBadParams = -32602;
 
 using Type = json::Value::Type;
 
 std::string message(const json::Value& id, const Reply& reply) {
   json::Writer w;
   w.BeginObject().key("jsonrpc").string("2.0").key("id").value(id);
-  if (reply.code == 0)
+  if (reply.code == 0) {
     w.key("result").raw(reply.result);
-  else
+  } else {
     w.key("error")
         .BeginObject()
         .key("code")
@@ -39,6 +44,7 @@ std::string message(const json::Value& id, const Reply& reply) {
         .key("message")
         .string(reply.why)
         .end();
+  }
   return w.end().str();
 }
 
@@ -93,8 +99,9 @@ void Conversation::take(const std::string& line) {
   const json::Value* method = said->find("method");
   const json::Value* id = said->find("id");
   if (!method || method->type != Type::kString ||
-      (id && id->type != Type::kString && id->type != Type::kNumber))
+      (id && id->type != Type::kString && id->type != Type::kNumber)) {
     return say(none, {"", kBadRequest, "Invalid request"});
+  }
   const json::Value* params = said->find("params");
   if (params && params->type != Type::kObject) {
     if (id) say(*id, {"", kBadParams, "params must be an object"});
@@ -124,8 +131,9 @@ void Conversation::take(const std::string& line) {
 void Conversation::cancel(const json::Value& id) {
   std::lock_guard<std::mutex> lock(mutex_);
   if (running_ && running_->is(id)) *running_->cancelled = true;
-  for (auto job = waiting_.begin(); job != waiting_.end();)
+  for (auto job = waiting_.begin(); job != waiting_.end();) {
     job = job->is(id) ? waiting_.erase(job) : job + 1;
+  }
 }
 
 void Conversation::close() {
@@ -145,12 +153,8 @@ void Conversation::AnswerAll() {
       waiting_.pop_front();
       running_ = job;
     }
-    Reply reply;
-    try {
-      reply = handler_(job.request, [&] { return *job.cancelled || stop_(); });
-    } catch (const std::exception& e) {
-      reply = {"", kInternal, e.what()};
-    }
+    const Reply reply =
+        handler_(job.request, [&] { return *job.cancelled || stop_(); });
     {
       std::lock_guard<std::mutex> lock(mutex_);
       running_.reset();
@@ -182,8 +186,9 @@ void serve(int in, const std::function<void(const std::string&)>& out,
     text.append(part, static_cast<size_t>(n));
     size_t start = 0;
     for (size_t end; (end = text.find('\n', from)) != std::string::npos;
-         start = from = end + 1)
+         start = from = end + 1) {
       conversation.take(text.substr(start, end - start));
+    }
     text.erase(0, start);
   }
   conversation.close();

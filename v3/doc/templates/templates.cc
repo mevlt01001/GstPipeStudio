@@ -4,12 +4,19 @@
 #include "doc/templates/templates.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "doc/conffile/conffile.h"
 #include "gst/value/caps.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
 #include "os/files/files.h"
 
 namespace gps::doc {
@@ -33,8 +40,9 @@ std::string* CapsTextOf(Placed& p, const std::string& element,
   if (pad.empty()) {
     for (auto& e : p.elements) {
       if (e.name != element) continue;
-      if (auto own = e.props.find("caps"); own != e.props.end())
+      if (auto own = e.props.find("caps"); own != e.props.end()) {
         return &own->second;
+      }
     }
     std::string* only = nullptr;
     int count = 0;
@@ -60,19 +68,22 @@ std::optional<std::string> SetParam(Placed& p, const Graph::Expose& param,
       at + 5 < prop.size()) {
     const std::string pad = at == 0 ? "" : prop.substr(0, at - 1);
     std::string* caps = CapsTextOf(p, param.element, pad);
-    if (!caps)
+    if (!caps) {
       return "parameter " + param.name + ": " + param.element +
              " has no caps to hold " + prop;
-    if (auto why = gst::SetCapsField(*caps, prop.substr(at + 5), value))
+    }
+    if (auto why = gst::SetCapsField(*caps, prop.substr(at + 5), value)) {
       return "parameter " + param.name + ": " + *why;
+    }
     return std::nullopt;
   }
   for (auto& e : p.elements) {
     if (e.name != param.element) continue;
-    if (value.empty())
+    if (value.empty()) {
       e.props.erase(prop);
-    else
+    } else {
       e.props[prop] = value;
+    }
     return std::nullopt;
   }
   return "parameter " + param.name + ": its element " + param.element +
@@ -124,11 +135,13 @@ std::variant<Graph, std::string> expand(const Graph& doc,
     const std::string& name =
         *t.get("template");  // doc.conffile made sure it is there
     auto tmpl = source(name);
-    if (auto* why = std::get_if<std::string>(&tmpl))
+    if (auto* why = std::get_if<std::string>(&tmpl)) {
       return "template " + name + ": " + *why;
+    }
     auto p = place(std::get<Graph>(tmpl), t, names);
-    if (auto* why = std::get_if<std::string>(&p))
+    if (auto* why = std::get_if<std::string>(&p)) {
       return "template " + name + ": " + *why;
+    }
     placed[t.id] = std::get<Placed>(std::move(p));
   }
 
@@ -156,16 +169,18 @@ std::variant<Graph, std::string> expand(const Graph& doc,
   }
   for (Graph::Link l : doc.links()) {
     if (!reach(l.src.element, l.src.template_name) ||
-        !reach(l.sink.element, l.sink.name))
+        !reach(l.sink.element, l.sink.name)) {
       return "link " + model::DisplayName(l.src) + " -> " +
              model::DisplayName(l.sink) +
              " names a member its template does not have";
+    }
     out.add(l);
   }
   for (Graph::Expose x : doc.exposed()) {
-    if (!reach(x.element, x.property))
+    if (!reach(x.element, x.property)) {
       return "expose '" + x.name +
              "' names a member its template does not have";
+    }
     out.add(x);
   }
   for (const auto& t : kept) out.add(t);
@@ -192,16 +207,18 @@ TemplateSource FileSourceIn(const std::string& folder,
                             const std::vector<std::string>& libraries,
                             std::shared_ptr<std::vector<std::string>> opening) {
   return [=](const std::string& name) -> std::variant<Graph, std::string> {
-    if (std::find(opening->begin(), opening->end(), name) != opening->end())
+    if (std::find(opening->begin(), opening->end(), name) != opening->end()) {
       return std::string("it contains itself");
+    }
     const std::vector<std::string> folders = searched(folder, libraries);
     for (const std::string& dir : folders) {
       const std::string path = FileOf(dir, name);
       const auto text = os::ReadFile(path);
       if (!text) continue;
       auto read = ReadConf(*text);
-      if (auto* e = std::get_if<ConfError>(&read))
+      if (auto* e = std::get_if<ConfError>(&read)) {
         return path + ": " + e->text();
+      }
       opening->push_back(name);
       auto opened =
           expand(std::get<Graph>(read),
@@ -210,8 +227,9 @@ TemplateSource FileSourceIn(const std::string& folder,
       return opened;
     }
     std::string looked;
-    for (const std::string& dir : folders)
+    for (const std::string& dir : folders) {
       looked += (looked.empty() ? "" : ", ") + dir;
+    }
     return "not found" +
            (looked.empty()
                 ? ", the document is not saved and there is no library"
@@ -238,10 +256,12 @@ std::vector<TemplateFile> TemplateFiles(
           path.substr(dir.size() + 1, path.size() - dir.size() - 1 -
                                           std::string(".conf").size());
       if (auto* g = std::get_if<Graph>(&read);
-          g && FileOf(dir, g->header().name) == path)
+          g && FileOf(dir, g->header().name) == path) {
         name = g->header().name;
-      if (FileOf(dir, name) == path)
+      }
+      if (FileOf(dir, name) == path) {
         found.emplace(FileOf("", name), TemplateFile{name, path});
+      }
     }
   }
   std::vector<TemplateFile> out;
@@ -260,8 +280,9 @@ std::optional<std::string> SaveTemplate(const Graph& doc,
   Graph& content = std::get<Graph>(opened);
   if (content.elements().empty()) return "there is nothing in the document";
   const std::string path = FileOf(library, name);
-  if (!overwrite && os::exists(path))
+  if (!overwrite && os::exists(path)) {
     return "there is a template at " + path + " already";
+  }
   Graph::Header header = content.header();
   header.name = name;
   content.SetHeader(header);
@@ -279,8 +300,9 @@ std::optional<std::string> KeepTemplates(const Graph& doc,
     const std::string path = FileOf(to, name);
     if (!std::holds_alternative<Graph>(content) || os::exists(path)) continue;
     if (auto why =
-            os::WriteFileAtomic(path, WriteConf(std::get<Graph>(content))))
+            os::WriteFileAtomic(path, WriteConf(std::get<Graph>(content)))) {
       return why;
+    }
   }
   return std::nullopt;
 }

@@ -3,11 +3,16 @@
 #include "gst/pipeline/bin_host.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <variant>
 #include <vector>
 
-#include "gst/base/gst.h"
+#include "gst/base/gst.h"  // IWYU pragma: keep (GStreamer itself)
 #include "gst/pipeline/inbin.h"
+#include "gst/pipeline/pipeline.h"
 #include "gst/value/value.h"
+#include "model/plan/plan.h"
 
 GST_DEBUG_CATEGORY_STATIC(gps_bin_host);
 #define GST_CAT_DEFAULT gps_bin_host
@@ -103,9 +108,10 @@ void SetProp(GObject* object, guint id, const GValue* value, GParamSpec*) {
   // The same check as a run: the target's own spec decides (gst.value).
   if (auto bad =
           SetProperty(G_OBJECT(child), slot->param.property, text ? text : "",
-                      slot->param.element + "." + slot->param.property))
+                      slot->param.element + "." + slot->param.property)) {
     GST_WARNING_OBJECT(object, "parameter %s: %s", slot->param.name.c_str(),
                        bad->c_str());
+  }
   g_free(text);
   gst_object_unref(child);
 }
@@ -124,13 +130,14 @@ void GetProp(GObject* object, guint id, GValue* value, GParamSpec*) {
     g_value_init(&current, target->value_type);
     g_object_get_property(G_OBJECT(child), slot->param.property.c_str(),
                           &current);
-    if (G_VALUE_TYPE(&current) == G_VALUE_TYPE(value))
+    if (G_VALUE_TYPE(&current) == G_VALUE_TYPE(value)) {
       g_value_copy(&current, value);
-    else
+    } else {
       g_value_take_string(
           value,
           gst_value_serialize(
               &current));  // a string parameter standing in for another type
+    }
     g_value_unset(&current);
   }
   if (child) gst_object_unref(child);
@@ -213,10 +220,11 @@ void InstanceInit(GTypeInstance* instance, gpointer g_class) {
       InBin::build(GST_BIN(self), d->bin.plan, [self](const std::string& line) {
         GST_DEBUG_OBJECT(self, "%s", line.c_str());
       });
-  if (auto* error = std::get_if<BuildError>(&built))
+  if (auto* error = std::get_if<BuildError>(&built)) {
     *self->error = error->message;
-  else
+  } else {
     self->built = std::get<std::unique_ptr<InBin>>(built).release();
+  }
 }
 
 PluginInit g_init = nullptr;
@@ -245,8 +253,9 @@ std::optional<std::string> PluginLoad::define(const BinDefinition& definition) {
   for (char& c : type) {
     if (!g_ascii_isalnum(c) && c != '_' && c != '-') c = '_';
   }
-  if (g_type_from_name(type.c_str()))
+  if (g_type_from_name(type.c_str())) {
     return "element '" + definition.name + "' is already defined";
+  }
   GTypeInfo info = {};
   info.class_size = sizeof(HostClass);
   info.class_init = ClassInit;
@@ -257,8 +266,9 @@ std::optional<std::string> PluginLoad::define(const BinDefinition& definition) {
   const GType gtype = g_type_register_static(GST_TYPE_BIN, type.c_str(), &info,
                                              static_cast<GTypeFlags>(0));
   if (!gst_element_register(static_cast<GstPlugin*>(plugin_),
-                            definition.name.c_str(), GST_RANK_NONE, gtype))
+                            definition.name.c_str(), GST_RANK_NONE, gtype)) {
     return "could not register element '" + definition.name + "'";
+  }
   return std::nullopt;
 }
 

@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 #include "engine/metrics/metrics.h"
 
+#include "model/meter/meter.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace engine = gps::engine;
+namespace model = gps::model;
 
 int main() {
   model::MeterReading busy;

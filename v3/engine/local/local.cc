@@ -5,11 +5,20 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <future>
+#include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
+#include "engine/api/api.h"
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
 #include "engine/verdict/verdict.h"
@@ -17,6 +26,10 @@
 #include "gst/pipeline/pipeline.h"
 #include "gst/registry/registry.h"
 #include "gst/value/caps.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 
 namespace gps::engine {
 namespace {
@@ -29,7 +42,8 @@ constexpr size_t kMaxQueuedLines =
     10000;  // log lines held for the observer; beyond that the oldest go
 
 double since(Clock::time_point begin) {
-  return std::chrono::duration<double, std::milli>(Clock::now() - begin)
+  return std::chrono::duration<double, std::chrono::milliseconds::period>(
+             Clock::now() - begin)
       .count();
 }
 
@@ -77,12 +91,14 @@ class LocalRun : public RunControl {
         observer_(std::move(observer)) {
     ended_ = std::async(std::launch::async, [this] { return work(); });
   }
+  LocalRun(const LocalRun&) = delete;
+  LocalRun& operator=(const LocalRun&) = delete;
   ~LocalRun() override {
     stop();
     wait();
   }
   void stop() override { stopRequested_ = true; }
-  bool WaitFor(long ms) override {
+  bool WaitFor(std::int64_t ms) override {
     return ended_.wait_for(std::chrono::milliseconds(ms)) ==
            std::future_status::ready;
   }
@@ -100,15 +116,17 @@ class LocalRun : public RunControl {
 
   RunResult execute(Clock::time_point begin) {
     if (auto e = model::check(plan_)) return {End::kError, e->message, "", 0};
-    if (auto e = model::CheckValues(plan_, values_))
+    if (auto e = model::CheckValues(plan_, values_)) {
       return {End::kError, e->message, "", 0};
+    }
     gst::Options gopts;
     gopts.param_values = values_;
     gopts.meter = options_.measure;
     auto created = gst::LivePipeline::create(
         plan_, gopts, [this](const std::string& l) { lines_.push(l); });
-    if (created.error)
+    if (created.error) {
       return {End::kError, created.error->message, created.error->element, 0};
+    }
     gst::LivePipeline& pipe = *created.pipeline;
     if (auto problem = ProblemOf(pipe.snapshot(), false)) return *problem;
 
@@ -125,18 +143,21 @@ class LocalRun : public RunControl {
     Clock::time_point stop_since;
     for (;;) {
       lines_.DrainTo(*observer_);
-      if (options_.measure && since(last_sample) >= metrics::kSampleEveryMs)
+      if (options_.measure && since(last_sample) >= metrics::kSampleEveryMs) {
         sample();
+      }
       if (auto problem = ProblemOf(pipe.snapshot(), true)) {
         result = *problem;
         break;
       }
       if (!stopping) {
         std::optional<End> reason;
-        if (stopRequested_)
+        if (stopRequested_) {
           reason = End::kInterrupted;
-        else if (options_.timeout_ms > 0 && since(begin) > options_.timeout_ms)
+        } else if (options_.timeout_ms > 0 &&
+                   since(begin) > options_.timeout_ms) {
           reason = End::kTimeout;
+        }
         if (reason &&
             !pipe.SendEos()) {  // nothing started yet: nothing to finish
           result.end = *reason;
@@ -226,9 +247,9 @@ const char* SettledText(policy::Settled s) {
 
 // The loop: start, then look until the plan settled, failed, timed out or was
 // cancelled.
-void settle(gst::LivePipeline& pipe, const model::Plan& plan, long timeout_ms,
-            const CancelToken& cancel, Clock::time_point begin,
-            LineQueue& lines,
+void settle(gst::LivePipeline& pipe, const model::Plan& plan,
+            std::int64_t timeout_ms, const CancelToken& cancel,
+            Clock::time_point begin, LineQueue& lines,
             const std::function<void(const std::string&)>& say, Report& r) {
   using Status = Report::Status;
   pipe.start();
@@ -294,9 +315,9 @@ Report LocalEngine::validate(const model::Plan& plan,
                              const CancelToken& cancel) {
   using Status = Report::Status;
   const Clock::time_point begin = Clock::now();
-  const long timeout_ms = options.timeout_ms > 0
-                              ? options.timeout_ms
-                              : policy::kDefaultValidateTimeoutMs;
+  const std::int64_t timeout_ms = options.timeout_ms > 0
+                                      ? options.timeout_ms
+                                      : policy::kDefaultValidateTimeoutMs;
   LineQueue lines;  // GStreamer's threads speak too; the caller hears every
                     // line on its own thread
   auto say = [&](const std::string& l) {
@@ -318,8 +339,9 @@ Report LocalEngine::validate(const model::Plan& plan,
       settle(pipe, plan, timeout_ms, cancel, begin, lines, say, r);
       if (r.status == Status::kOk) {
         pipe.CheckMissing();
-        if (!pipe.snapshot().missing_pads.empty())
+        if (!pipe.snapshot().missing_pads.empty()) {
           r.status = Status::kPadMissing;
+        }
       }
       const gst::Snapshot snap = pipe.snapshot();
       r.missing = snap.missing_pads;
@@ -331,27 +353,31 @@ Report LocalEngine::validate(const model::Plan& plan,
                 : Diagnostic{f.src.element, model::PadText(f.src),
                              RefusalText(f), true});
       }
-      for (const model::SrcPadKey& m : snap.missing_pads)
+      for (const model::SrcPadKey& m : snap.missing_pads) {
         r.diagnostics.push_back(
             {m.element, model::PadText(m), model::DisplayName(m), false});
+      }
       if (r.status == Status::kPadMissing) {
         r.message = MissingText(r.missing.front());
         r.error_element.clear();
       }
       // A refused link often starves a sink, and a sink without input never
       // prerolls.
-      if (r.status == Status::kTimeout && !snap.refused_links.empty())
+      if (r.status == Status::kTimeout && !snap.refused_links.empty()) {
         r.message +=
             "; refused link: " + RefusalText(snap.refused_links.front());
-      for (const gst::PadState& p : pipe.pads())
+      }
+      for (const gst::PadState& p : pipe.pads()) {
         r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it
+      }
       pipe.stop();
     }
   }
   lines.drain(say);
-  if (r.status != Status::kOk && !r.error_element.empty())
+  if (r.status != Status::kOk && !r.error_element.empty()) {
     r.diagnostics.insert(r.diagnostics.begin(),
                          {r.error_element, {}, r.message, true});
+  }
   r.complete = policy::complete(r);
   r.ms = since(begin);
   return r;
@@ -388,7 +414,7 @@ RunHandle LocalEngine::run(const model::Plan& plan,
 }
 
 std::variant<model::Imported, std::string> LocalEngine::import(
-    const std::string& launch_text, long probe_ms) {
+    const std::string& launch_text, std::int64_t probe_ms) {
   if (auto why = policy::CheckProbe(probe_ms)) return *why;
   auto imported = gst::ParseLaunch(launch_text, probe_ms);
   if (const auto* it = std::get_if<model::Imported>(&imported)) {

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #include "nvidia/badge/badge.h"
 
+#include <string>
+
 namespace gps::nvidia {
 namespace {
 

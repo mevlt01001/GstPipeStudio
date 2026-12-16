@@ -3,6 +3,10 @@
 #include "model/padkey/padkey.h"
 
 #include <cctype>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <utility>
 
 namespace gps::model {
 
@@ -22,8 +26,9 @@ std::optional<SrcPadKey> SrcFromText(const std::string& element,
   // is an Always pad's own name.
   bool numbered = hash != std::string::npos && hash > 0 &&
                   hash + 1 < text.size() && text.size() - hash <= 9;
-  for (size_t i = hash + 1; numbered && i < text.size(); ++i)
+  for (size_t i = hash + 1; numbered && i < text.size(); ++i) {
     numbered = std::isdigit(static_cast<unsigned char>(text[i])) != 0;
+  }
   if (!numbered) return SrcPadKey{element, text, -1};
   return SrcPadKey{element, text.substr(0, hash),
                    std::stoi(text.substr(hash + 1))};
@@ -52,8 +57,9 @@ std::string DisplayName(const SinkPadKey& key) {
 std::optional<std::pair<std::string, std::string>> SplitMember(
     const std::string& text) {
   const size_t dot = text.find('.');
-  if (dot == std::string::npos || dot == 0 || dot + 1 == text.size())
+  if (dot == std::string::npos || dot == 0 || dot + 1 == text.size()) {
     return std::nullopt;
+  }
   return std::make_pair(text.substr(0, dot), text.substr(dot + 1));
 }
 
@@ -68,15 +74,17 @@ bool IsTemplateName(const std::string& pad_name) {
 bool FitsTemplate(const std::string& pad_name,
                   const std::string& template_name) {
   const size_t slot = template_name.find('%');
-  if (slot == std::string::npos || slot + 1 >= template_name.size())
+  if (slot == std::string::npos || slot + 1 >= template_name.size()) {
     return pad_name == template_name;
+  }
   if (pad_name.compare(0, slot, template_name, 0, slot) != 0) return false;
   const bool number = template_name[slot + 1] != 's';
   const std::string rest = template_name.substr(slot + 2);
   for (size_t end = slot;
        end < pad_name.size();) {  // one character more in the slot each time
-    if (number && !std::isdigit(static_cast<unsigned char>(pad_name[end])))
+    if (number && !std::isdigit(static_cast<unsigned char>(pad_name[end]))) {
       return false;
+    }
     if (FitsTemplate(pad_name.substr(++end), rest)) return true;
   }
   return false;

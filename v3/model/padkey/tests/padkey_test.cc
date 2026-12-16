@@ -3,9 +3,19 @@
 // SPDX-License-Identifier: MIT
 #include "model/padkey/padkey.h"
 
+#include <utility>
+
 #include "testing/check.h"
 
-using namespace gps::model;
+using gps::model::DisplayName;
+using gps::model::ExpandSlot;
+using gps::model::PadPresence;
+using gps::model::PadText;
+using gps::model::SinkKeyOf;
+using gps::model::SinkPadKey;
+using gps::model::SrcFromText;
+using gps::model::SrcKeyOf;
+using gps::model::SrcPadKey;
 
 int main() {
   // An Always pad is its name; a numbered pad is template + arrival order.
@@ -58,8 +68,9 @@ int main() {
   GPS_CHECK(FitsTemplate("recv_rtp_src_0_77_96", "recv_rtp_src_%u_%u_%u") &&
             FitsTemplate("sink", "sink"));
   for (const char* other :
-       {"sink_", "sink_x", "sink_3x", "src_3", "sink", "xsink_3"})
+       {"sink_", "sink_x", "sink_3x", "src_3", "sink", "xsink_3"}) {
     GPS_CHECK(!FitsTemplate(other, "sink_%u"));
+  }
   GPS_CHECK((gps::model::SplitMember("q.src_%u") ==
              std::make_pair(std::string("q"), std::string("src_%u"))));
   GPS_CHECK((gps::model::SplitMember("dec.caps.width") ==

@@ -4,18 +4,23 @@
 #include "os/toolchain/toolchain.h"
 
 #include <signal.h>
+#include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
+#include <string>
+#include <vector>
 
 #include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace os = gps::os;
+namespace testing = gps::testing;
 using End = os::BuildResult::End;
 using gps::testing::contains;
 
@@ -44,8 +49,9 @@ int main() {
     return os::build(project, hear, {});
   };
   auto has = [&](const std::string& line) {
-    for (const std::string& l : lines)
+    for (const std::string& l : lines) {
       if (l == line) return true;
+    }
     return false;
   };
 
@@ -119,8 +125,9 @@ int main() {
     int count = 0;
     for (pid_t pid; all >> pid; ++count) {
       bool gone = false;
-      for (int i = 0; i < 50 && !(gone = kill(pid, 0) != 0); ++i)
+      for (int i = 0; i < 50 && !(gone = kill(pid, 0) != 0); ++i) {
         usleep(20'000);
+      }
       GPS_CHECK(gone);
     }
     GPS_CHECK_EQ(count, 2);

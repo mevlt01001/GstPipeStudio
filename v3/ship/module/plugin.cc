@@ -2,6 +2,7 @@
 // package's name.
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/bin_host.h"
+#include "ship/manifest/manifest.h"
 #include "ship/module/module.h"
 #include "ship/module/self.h"
 

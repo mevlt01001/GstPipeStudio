@@ -25,6 +25,8 @@ class Frames {
  public:
   // Adds the ports' elements and links to plan, which is built next.
   Frames(const std::vector<HostPort>& ports, model::Plan& plan);
+  Frames(const Frames&) = delete;
+  Frames& operator=(const Frames&) = delete;
   ~Frames();
 
   bool owns(const std::string& element)

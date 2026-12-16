@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <string>
 
 namespace gps::model {
 
@@ -37,14 +39,16 @@ bool Graph::IsReference(const Template& copy) const {
 
 ElementNames::ElementNames(const Graph& doc) : next_(doc.header().next) {
   for (const Graph::Element& e : doc.elements()) used_.insert(e.name);
-  for (const Graph::Template& t : doc.templates())
+  for (const Graph::Template& t : doc.templates()) {
     used_.insert(t.id);  // a link names either
+  }
 }
 
 std::string ElementNames::fresh(const std::string& factory) {
   std::string base;
-  for (char c : factory)
+  for (char c : factory) {
     base += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
+  }
   for (;;) {
     std::string name = base + "_" + std::to_string(next_++);
     if (used_.insert(name).second) return name;
@@ -53,8 +57,9 @@ std::string ElementNames::fresh(const std::string& factory) {
 
 int SuffixOf(const std::string& name) {
   const size_t u = name.rfind('_');
-  if (u == std::string::npos || u + 1 >= name.size() || name.size() - u > 9)
+  if (u == std::string::npos || u + 1 >= name.size() || name.size() - u > 9) {
     return -1;
+  }
   for (size_t i = u + 1; i < name.size(); ++i) {
     if (!std::isdigit(static_cast<unsigned char>(name[i]))) return -1;
   }

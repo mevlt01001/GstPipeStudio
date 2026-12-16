@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace gps::os {
@@ -31,6 +32,9 @@ std::string AbsolutePath(const std::string& path);
 bool exists(
     const std::string& path);  // anything at all, a broken symbolic link too
 bool IsFolder(const std::string& path);
+// The size of the file in bytes, or why it has none: "No such file or
+// directory", "Is a directory".
+std::variant<std::int64_t, std::string> SizeOf(const std::string& path);
 // Makes the folder and those it is in. nullopt when it is there, otherwise
 // "cannot make <path>: <why>".
 std::optional<std::string> MakeFolder(const std::string& path);
@@ -42,8 +46,8 @@ std::optional<std::string> CopyFile(const std::string& from,
 void remove(const std::string& path);  // a file, or a folder with everything in
                                        // it; nothing when it is not there
 // When a file was last written, in whole seconds; 0 when there is none.
-long WrittenAt(const std::string& path);
-void SetWrittenAt(const std::string& path, long seconds);
+std::int64_t WrittenAt(const std::string& path);
+void SetWrittenAt(const std::string& path, std::int64_t seconds);
 // A search path "a:b::c" as its folders, empty parts left out
 // (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
 std::vector<std::string> PathList(const std::string& text);

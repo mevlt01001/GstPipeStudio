@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MIT
 #include "gst/base/gst.h"
 
+#include <cstddef>
+#include <string>
+
 #include "gst/base/init.h"
 
 namespace gps::gst {
@@ -29,8 +32,9 @@ std::string ErrorText(const GError* error, const gchar* debug) {
       error && error->message ? error->message : "unknown problem";
   const std::string detail = debug ? debug : "";
   const size_t nl = detail.rfind('\n');
-  if (nl != std::string::npos && nl + 1 < detail.size())
+  if (nl != std::string::npos && nl + 1 < detail.size()) {
     text += " (" + detail.substr(nl + 1) + ")";
+  }
   return text;
 }
 

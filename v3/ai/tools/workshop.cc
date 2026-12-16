@@ -3,8 +3,13 @@
 // SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 
+#include <variant>
+
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
 #include "forge/spec/spec.h"
+#include "forge/store/store.h"
+#include "json/json.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
@@ -12,8 +17,9 @@ namespace {
 
 Answer said(const wire::ElementReply& reply) {
   const bool ok = reply.status == "ok";
-  if (!ok && reply.id.empty())
+  if (!ok && reply.id.empty()) {
     return {reply.message, false};  // nothing but why not
+  }
   return {wire::ToJson(reply), ok};
 }
 
@@ -33,8 +39,9 @@ Answer ScaffoldCustomPlugin(const Studio& studio, const json::Value& arguments,
   if (auto* why = std::get_if<std::string>(&read)) return {*why, false};
   const auto& spec = std::get<forge::Spec>(read);
   for (const forge::Entry& e : studio.workshop.list()) {
-    if (e.spec.id == spec.id)
+    if (e.spec.id == spec.id) {
       return said(forge::ReplyTo(studio.workshop.update(spec.id, spec)));
+    }
   }
   return said(forge::ReplyTo(studio.workshop.create(spec)));
 }

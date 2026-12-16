@@ -5,11 +5,20 @@
 #define GPS_V3_ENGINE_API_TESTS_FAKE_H_
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "engine/api/api.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 
 namespace gps::testing {
 
@@ -38,10 +47,11 @@ struct FakeEngine : engine::Engine {
       if (t.name.back() == '~') t.presence = model::PadPresence::kSometimes;
       if (t.presence != model::PadPresence::kAlways) t.name.pop_back();
       t.is_src = t.name[0] == '<';
-      if (t.is_src)
+      if (t.is_src) {
         t.name.erase(0, 1);
-      else
+      } else {
         info.entry.is_source = false;
+      }
       info.pad_templates.push_back(t);
       at = bar + 1;
     }
@@ -79,7 +89,7 @@ struct FakeEngine : engine::Engine {
                   : engine::RunHandle(nullptr);
   }
   std::variant<model::Imported, std::string> import(const std::string& text,
-                                                    long) override {
+                                                    std::int64_t) override {
     return on_import ? on_import(text) : "fake";
   }
 

@@ -15,6 +15,7 @@
 #include <variant>
 #include <vector>
 
+#include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "gst/base/init.h"
 #include "os/cli/cli.h"
@@ -22,14 +23,18 @@
 
 namespace {
 
-using namespace gps;
+namespace engine = gps::engine;
+namespace gst = gps::gst;
+namespace os = gps::os;
+namespace wire = gps::wire;
 using Arguments = std::vector<std::string>;
 
 // An answer, or the error reply when the engine says why not.
 template <class T, class Wrap>
 std::string answer(const std::variant<T, std::string>& r, Wrap wrap) {
-  if (auto* why = std::get_if<std::string>(&r))
+  if (auto* why = std::get_if<std::string>(&r)) {
     return wire::ToJson(wire::ErrorReply{*why});
+  }
   return wire::ToJson(wrap(std::get<T>(r)));
 }
 
@@ -112,9 +117,10 @@ int main(int argc, char** argv) {
   const auto command =
       std::find_if(std::begin(kCommands), std::end(kCommands),
                    [&](const Command& c) { return args.front() == c.name; });
-  if (command == std::end(kCommands) || !command->accepts(args))
+  if (command == std::end(kCommands) || !command->accepts(args)) {
     return UsageError(out,
                       "unknown command or missing argument: " + args.front());
+  }
   engine::LocalEngine engine;
   out.line(command->reply(engine, args));
   return 0;

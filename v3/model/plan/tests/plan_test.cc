@@ -3,9 +3,13 @@
 // SPDX-License-Identifier: MIT
 #include "model/plan/plan.h"
 
+#include <string>
+
 #include "testing/check.h"
 
-using namespace gps::model;
+using gps::model::check;
+using gps::model::CheckValues;
+using gps::model::Plan;
 using gps::testing::contains;
 
 namespace {

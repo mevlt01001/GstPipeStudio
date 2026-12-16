@@ -3,17 +3,22 @@
 #include "os/toolchain/toolchain.h"
 
 #include <fcntl.h>
-#include <poll.h>
 #include <signal.h>
+#include <sys/poll.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "os/files/files.h"
 #include "os/process/process.h"
@@ -30,7 +35,7 @@ using Clock = std::chrono::steady_clock;
 using End = BuildResult::End;
 
 constexpr int kPollMs = 20;  // how often stop is asked
-constexpr long kKillAfterTermMs = 2000;
+constexpr std::int64_t kKillAfterTermMs = 2000;
 constexpr int kTailLines = 20;  // of an output that is shown to say why
 const char* const kJobs = "4";  // compilers at a time: one may need a gigabyte
 
@@ -68,10 +73,11 @@ class Building {
     launch.own_group = true;
     auto started = Process::start(launch);
     close(ends[1]);
-    if (auto* why = std::get_if<std::string>(&started))
+    if (auto* why = std::get_if<std::string>(&started)) {
       say(*why);
-    else if (hear(*std::get<std::unique_ptr<Process>>(started), ends[0]))
+    } else if (hear(*std::get<std::unique_ptr<Process>>(started), ends[0])) {
       result.end = End::kOk;
+    }
     close(ends[0]);
     return result.end == End::kOk;
   }
@@ -96,8 +102,9 @@ class Building {
         end(process, listen);
         return false;
       }
-      if (!listen())
+      if (!listen()) {
         process.WaitExit(kPollMs);  // it closed its output and is about to end
+      }
     }
     listen();  // not until the output ends: something it left running may hold
                // it
@@ -111,9 +118,11 @@ class Building {
   template <class Listen>
   void end(Process& process, Listen listen) {
     process.signal(SIGTERM);
-    for (const auto begin = Clock::now(); listen();)
-      if (Clock::now() - begin > std::chrono::milliseconds(kKillAfterTermMs))
+    for (const auto begin = Clock::now(); listen();) {
+      if (Clock::now() - begin > std::chrono::milliseconds(kKillAfterTermMs)) {
         break;
+      }
+    }
     process.signal(SIGKILL);
     process.WaitExit(-1);
   }
@@ -132,10 +141,13 @@ std::optional<Diagnostic> DiagnosticOf(const std::string& line) {
   auto number = [&](int& into) {  // ":<digits>"
     size_t i = at + 1;
     if (at >= line.size() || line[at] != ':' || i >= line.size() ||
-        !digit(line[i]))
+        !digit(line[i])) {
       return false;
-    for (into = 0; i < line.size() && digit(line[i]) && into < 100'000'000; ++i)
+    }
+    for (into = 0; i < line.size() && digit(line[i]) && into < 100'000'000;
+         ++i) {
       into = into * 10 + (line[i] - '0');
+    }
     at = i;
     return true;
   };
@@ -160,8 +172,9 @@ std::optional<Diagnostic> DiagnosticOf(const std::string& line) {
           d.file = line.substr(0, colon);
           d.severity = severity;
           d.message = line.substr(at);
-          while (!d.message.empty() && space(d.message.back()))
+          while (!d.message.empty() && space(d.message.back())) {
             d.message.pop_back();
+          }
           return d;
         }
       }
@@ -177,8 +190,9 @@ std::vector<Diagnostic> DiagnosticsOf(const std::string& output) {
   std::vector<Diagnostic> out;
   for (size_t begin = 0; begin < output.size();) {
     const size_t end = std::min(output.find('\n', begin), output.size());
-    if (auto d = DiagnosticOf(output.substr(begin, end - begin)))
+    if (auto d = DiagnosticOf(output.substr(begin, end - begin))) {
       out.push_back(std::move(*d));
+    }
     begin = end + 1;
   }
   return out;
@@ -190,13 +204,15 @@ std::string unexplained(const BuildResult& result) {
        result.end != BuildResult::End::kCompileFailed) ||
       std::any_of(all.begin(), all.end(), [](const Diagnostic& d) {
         return d.severity == "error" || d.severity == "fatal error";
-      }))
+      })) {
     return "";
+  }
   const std::string text =
       "\n" + result.output.substr(0, result.output.find_last_not_of('\n') + 1);
   size_t at = text.size();
-  for (int lines = 0; at != 0 && lines < kTailLines; ++lines)
+  for (int lines = 0; at != 0 && lines < kTailLines; ++lines) {
     at = text.rfind('\n', at - 1);
+  }
   return text.substr(at);
 }
 
@@ -220,8 +236,9 @@ BuildResult build(const CMakeBuild& what,
   std::vector<std::string> configure{
       cmake, "-S",       what.source,
       "-B",  what.build, "-DCMAKE_BUILD_TYPE=RelWithDebInfo"};
-  for (const auto& [name, value] : what.variables)
+  for (const auto& [name, value] : what.variables) {
     configure.push_back("-D" + name + "=" + value);
+  }
   if (!exists(what.build + "/CMakeCache.txt")) {  // the generator of a build
                                                   // folder cannot change
     configure.push_back("-G");
@@ -233,8 +250,9 @@ BuildResult build(const CMakeBuild& what,
                           {{cmake, "--build", what.build, "--parallel", kJobs},
                            End::kCompileFailed}};
   if (what.packages.empty()) steps.erase(steps.begin());
-  for (const Step& step : steps)
+  for (const Step& step : steps) {
     if (!building.play(step)) break;
+  }
   building.result.diagnostics = DiagnosticsOf(building.result.output);
   return building.result;
 }

@@ -1,14 +1,15 @@
 # module.cmake – declares one v3 module: one folder, one target, its uses (DEPS) and its tests.
 #
-#   gps_module(<name> [SOURCES ...] [DEPS <module> ...] [LIBS <external> ...])
-#   gps_test(<module> <test-name> <source> [LIBS <external> ...] [ENV ...])
+#   gps_module(<name> [SOURCES ...] [DEPS <module> ...] [LIBS <external> ...] [TEST_DEPS <module> ...])
+#   gps_test(<module> <test-name> <source> [DEPS <module> ...] [LIBS <external> ...] [ENV ...])
 #
-# <name> is the module's dotted name (model.padkey); its target is gps_<name with _> (gps_model_padkey).
+# <name> is the module's dotted name (model.padkey); its target is gps_<name with _> (gps_model_padkey). TEST_DEPS:
+# what its tests/ headers use beyond the module's own uses, when other modules' tests include them (engine/api/tests).
 # Every module includes headers as "<folder>/<file>.h" from the v3 root. DEPS and LIBS are the one place that says
 # whose headers a module may include: gps_write_module_map() writes them as a clang module map, and clang's layering
 # check (-fmodules-decluse, run by clang-tidy) refuses any other include (docs/v3/style-google.md §1.3).
 #   modules.map   module "<name>" { header <its .h> use <DEPS> use "lib.<LIBS target>" }
-#                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test LIBS, "testing", "<DEPS>.tests" }
+#                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test DEPS and LIBS, "testing", "<DEPS>.tests" }
 #                 module "lib.<target>" { one umbrella per include folder of the target, the compiler's own excluded }
 # GPS_LINT=ON runs clang-tidy with the layering check on every v3 target while it builds; v3/scripts/lint.sh runs
 # the same without a build.
@@ -43,11 +44,18 @@ function(gps_map_block name headers uses)
     set_property(GLOBAL APPEND_STRING PROPERTY GPS_MAP "${text}")
 endfunction()
 
+# gps_cxx(<target>): how v3's own code is compiled, beyond the C++ standard (v3/CMakeLists.txt): Google's no
+# exceptions. The SDK and the code that plays a user's or a host's part (ship/module's tests) keep the compiler's.
+function(gps_cxx target)
+    target_compile_options(${target} PRIVATE -fno-exceptions)
+endfunction()
+
 # gps_lint(<target> <map name>): with GPS_LINT, clang-tidy checks the target's files as part of <map name>.
 function(gps_lint target name)
     if(GPS_LINT)
-        set_property(TARGET ${target} PROPERTY CXX_CLANG_TIDY ${GPS_CLANG_TIDY} --extra-arg=-fmodules-decluse
-                     --extra-arg=-fmodule-name=${name} --extra-arg=-fmodule-map-file=${GPS_MODULE_MAP})
+        set_property(TARGET ${target} PROPERTY CXX_CLANG_TIDY ${GPS_CLANG_TIDY} --extra-arg=-fno-cxx-modules  # lint.sh
+                     --extra-arg=-fmodules-decluse --extra-arg=-fmodule-name=${name}
+                     --extra-arg=-fmodule-map-file=${GPS_MODULE_MAP})
     endif()
 endfunction()
 
@@ -93,7 +101,7 @@ function(gps_target out name)
 endfunction()
 
 function(gps_module name)
-    cmake_parse_arguments(M "" "" "SOURCES;DEPS;LIBS" ${ARGN})
+    cmake_parse_arguments(M "" "" "SOURCES;DEPS;LIBS;TEST_DEPS" ${ARGN})
     gps_target(target ${name})
     set(deps "")
     foreach(d IN LISTS M_DEPS)
@@ -102,6 +110,7 @@ function(gps_module name)
     endforeach()
     if(M_SOURCES)
         add_library(${target} STATIC ${M_SOURCES})
+        gps_cxx(${target})
         target_include_directories(${target} PUBLIC ${GPS_V3_ROOT})
         target_link_libraries(${target} PUBLIC ${deps} ${M_LIBS})
     else()
@@ -116,6 +125,7 @@ function(gps_module name)
     set_property(GLOBAL PROPERTY GPS_MAP_DIR_${name} ${CMAKE_CURRENT_SOURCE_DIR})
     set_property(GLOBAL PROPERTY GPS_MAP_DEPS_${name} ${M_DEPS})
     set_property(GLOBAL PROPERTY GPS_MAP_USES_${name} ${M_DEPS} ${libs})
+    set_property(GLOBAL APPEND PROPERTY GPS_MAP_TEST_USES_${name} ${M_TEST_DEPS})
     if(M_SOURCES)
         gps_lint(${target} ${name})
     endif()
@@ -148,12 +158,18 @@ function(gps_objects out module)
 endfunction()
 
 function(gps_test module name source)
-    cmake_parse_arguments(T "" "" "ENV;LIBS" ${ARGN})
+    cmake_parse_arguments(T "" "" "ENV;DEPS;LIBS" ${ARGN})
     gps_target(target ${module})
     add_executable(${name} ${source})
-    target_link_libraries(${name} PRIVATE ${target} gps_testing ${T_LIBS})
+    gps_cxx(${name})
+    set(deps "")
+    foreach(d IN LISTS T_DEPS)                                 # what only the test uses, not the module
+        gps_target(dt ${d})
+        list(APPEND deps ${dt})
+    endforeach()
+    target_link_libraries(${name} PRIVATE ${target} gps_testing ${deps} ${T_LIBS})
     gps_map_uses(libs ${T_LIBS})
-    set_property(GLOBAL APPEND PROPERTY GPS_MAP_TEST_USES_${module} ${libs})
+    set_property(GLOBAL APPEND PROPERTY GPS_MAP_TEST_USES_${module} ${T_DEPS} ${libs})
     gps_lint(${name} ${module}.tests)
     add_test(NAME ${module}.${name} COMMAND ${name})
     set_tests_properties(${module}.${name} PROPERTIES LABELS ${module} TIMEOUT 60)
@@ -171,6 +187,7 @@ function(gps_program name exe)
         list(APPEND deps ${dt})
     endforeach()
     add_executable(${exe} ${P_SOURCES})
+    gps_cxx(${exe})
     target_link_libraries(${exe} PRIVATE ${deps})
     gps_map_block(${name} "" "${P_DEPS}")
     gps_lint(${exe} ${name})
@@ -186,6 +203,7 @@ function(gps_plugin name lib)
         list(APPEND deps ${dt})
     endforeach()
     add_library(${lib} MODULE ${P_SOURCES})
+    gps_cxx(${lib})
     target_link_libraries(${lib} PRIVATE ${deps})
     gps_map_block(${name} "" "${P_DEPS}")
     gps_lint(${lib} ${name})

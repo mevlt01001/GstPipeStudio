@@ -6,6 +6,7 @@
 // 2 usage, a bad file, or GStreamer cannot start. A gate: it reads arguments,
 // wires the modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -14,16 +15,23 @@
 #include <vector>
 
 #include "doc/planning/planning.h"
+#include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "gst/base/init.h"
+#include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "wire/wire.h"
 
 namespace {
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace engine = gps::engine;
+namespace gst = gps::gst;
+namespace model = gps::model;
+namespace os = gps::os;
+namespace wire = gps::wire;
 
 const char* const kUsage = "gps-monitor <pipeline.conf> [--timeout-ms N]";
 
@@ -63,11 +71,12 @@ int main(int argc, char** argv) {
   std::string path;
   for (size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--timeout-ms") {
-      if (i + 1 >= args.size())
+      if (i + 1 >= args.size()) {
         return usage(out, "--timeout-ms needs a number of milliseconds");
+      }
       const auto ms = engine::policy::TimeoutFromText(args[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
-      options.timeout_ms = std::get<long>(ms);
+      options.timeout_ms = std::get<std::int64_t>(ms);
     } else if (path.empty() && args[i].rfind("--", 0) != 0) {
       path = args[i];
     } else {

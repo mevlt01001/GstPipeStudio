@@ -3,11 +3,16 @@
 // SPDX-License-Identifier: MIT
 #include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "gps_runtime/abi.h"
 #include "gps_runtime/pipeline.hpp"
 #include "testing/check.h"
 

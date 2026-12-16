@@ -3,22 +3,33 @@
 #include "engine/supervisor/worker.h"
 
 #include <fcntl.h>
-#include <poll.h>
 #include <signal.h>
+#include <sys/poll.h>
 #include <sys/socket.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <cstring>
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <variant>
+
+#include "engine/api/api.h"
+#include "os/process/process.h"
+#include "wire/wire.h"
 
 namespace gps::engine::supervised {
 namespace {
 
 using Clock = std::chrono::steady_clock;
 
-long MsSince(Clock::time_point t) {
-  return static_cast<long>(
+std::int64_t MsSince(Clock::time_point t) {
+  return static_cast<std::int64_t>(
       std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t)
           .count());
 }
@@ -30,9 +41,10 @@ const char* const kHung = "the engine worker stopped answering and was ended";
 std::variant<std::unique_ptr<Worker>, std::string> Worker::start(
     const std::string& path, const os::Env& env) {
   int io[2], err[2];
-  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, io) != 0)
+  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, io) != 0) {
     return std::string("the engine worker could not start: ") +
            std::strerror(errno);
+  }
   if (pipe2(err, O_CLOEXEC) != 0) {
     const int why = errno;
     close(io[0]), close(io[1]);
@@ -86,7 +98,7 @@ bool Worker::send(const std::string& text) {
 
 Answer Worker::ask(const wire::Request& request,
                    const std::function<void(const std::string&)>& log,
-                   const std::function<bool()>& stop, long watchdog_ms,
+                   const std::function<bool()>& stop, std::int64_t watchdog_ms,
                    const std::function<void(const MetricsSample&)>& sample) {
   auto say = [&](const std::string& line) {
     if (log) log(line);

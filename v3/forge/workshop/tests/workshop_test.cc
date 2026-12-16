@@ -4,18 +4,37 @@
 // SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 
+#include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <map>
+#include <string>
+#include <variant>
+#include <vector>
 
+#include "engine/api/api.h"
+#include "forge/spec/spec.h"
+#include "forge/store/store.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
-using namespace gps::forge;
+namespace engine = gps::engine;
+namespace model = gps::model;
+namespace os = gps::os;
+namespace testing = gps::testing;
+using gps::forge::Entry;
+using gps::forge::Installation;
+using gps::forge::name;
+using gps::forge::Port;
+using gps::forge::Spec;
+using gps::forge::State;
+using gps::forge::Workshop;
 using gps::testing::contains;
 
 namespace {
@@ -37,8 +56,9 @@ struct FakeCatalog : engine::Catalog {
   std::vector<model::FactoryEntry> factories() override { return all; }
   std::variant<model::FactoryInfo, std::string> factory(
       const std::string& name) override {
-    for (const auto& e : all)
+    for (const auto& e : all) {
       if (e.factory == name) return model::FactoryInfo{};
+    }
     return "no " + name;
   }
   std::variant<std::vector<std::string>, std::string> compatible(

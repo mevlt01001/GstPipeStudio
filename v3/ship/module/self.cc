@@ -4,11 +4,14 @@
 
 #include <dlfcn.h>
 
+#include <cstddef>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "gst/base/init.h"
+#include "ship/manifest/manifest.h"
 #include "wire/wire.h"
 
 namespace gps::ship {
@@ -28,8 +31,9 @@ void ShowBundledPlugins() {
   std::call_once(once, [] {
     Dl_info here{};
     if (!dladdr(reinterpret_cast<const void*>(&ShowBundledPlugins), &here) ||
-        !here.dli_fname)
+        !here.dli_fname) {
       return;
+    }
     const std::string file = here.dli_fname;
     const size_t slash = file.rfind('/');
     gst::ScanPlugins(

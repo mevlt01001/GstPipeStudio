@@ -3,8 +3,19 @@
 #include "ship/module/live.h"
 
 #include <chrono>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
 
+#include "engine/api/api.h"
 #include "engine/verdict/verdict.h"
+#include "gst/pipeline/pipeline.h"
+#include "ship/manifest/manifest.h"
+#include "ship/module/self.h"
 
 namespace gps::ship {
 namespace {
@@ -26,12 +37,14 @@ std::variant<std::shared_ptr<Live>, std::string> Live::make(const Self& self,
                                                             Log log) {
   gst::Options options;
   options.meter = true;
-  for (const Port& p : self.manifest.ports)
+  for (const Port& p : self.manifest.ports) {
     options.host_ports.push_back({p.name, p.element, p.pad, p.is_src, p.caps});
+  }
   auto created = gst::LivePipeline::create(self.plan, options);
   if (created.error) return created.error->message;
-  if (auto problem = engine::ProblemOf(created.pipeline->snapshot(), false))
+  if (auto problem = engine::ProblemOf(created.pipeline->snapshot(), false)) {
     return problem->message;
+  }
   return std::shared_ptr<Live>(
       new Live(std::move(created.pipeline), std::move(log)));
 }
@@ -47,8 +60,9 @@ std::optional<std::string> Live::change(bool (gst::LivePipeline::*to)(),
                                         const char* failed) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (end_)
+    if (end_) {
       return "The pipeline has ended; stop it before starting it again.";
+    }
   }
   std::int64_t never = 0;
   startedNs_.compare_exchange_strong(never, NowNs());
@@ -69,18 +83,20 @@ std::optional<std::string> Live::pause() {
 
 bool Live::SendEos() {
   if (!startedNs_) return false;
-  if (!pipe_->SendEos())
+  if (!pipe_->SendEos()) {
     eosAsked_ = true;  // still starting: the listener asks again
+  }
   return true;
 }
 
 std::optional<std::string> Live::wait(std::int64_t ms) {
   std::unique_lock<std::mutex> lock(mutex_);
   const auto over = [this] { return end_ || stopped_; };
-  if (ms < 0)
+  if (ms < 0) {
     changed_.wait(lock, over);
-  else if (!changed_.wait_for(lock, std::chrono::milliseconds(ms), over))
+  } else if (!changed_.wait_for(lock, std::chrono::milliseconds(ms), over)) {
     return "Timed out waiting for EOS";
+  }
   if (!end_) return "The pipeline was stopped.";
   if (end_->end == End::kEos) return std::nullopt;
   return end_->message;
@@ -107,16 +123,18 @@ double Live::ElapsedMs() const {
 void Live::listen() {
   while (!quit_) {
     if (eosAsked_ && pipe_->SendEos()) eosAsked_ = false;
-    if (auto problem = engine::ProblemOf(pipe_->snapshot(), true))
+    if (auto problem = engine::ProblemOf(pipe_->snapshot(), true)) {
       end(*problem);
+    }
     const auto event = pipe_->PollBus(kPollMs);
     if (!event) continue;
     if (event->kind == gst::BusEvent::Kind::kWarning) log_(2, event->message);
     auto result = engine::EndOf(*event, pipe_->snapshot());
     if (result && result->end == End::kEos) {
       pipe_->CheckMissing();
-      if (auto problem = engine::ProblemOf(pipe_->snapshot(), true))
+      if (auto problem = engine::ProblemOf(pipe_->snapshot(), true)) {
         result = problem;
+      }
     }
     if (result) end(*result);
   }
@@ -125,8 +143,9 @@ void Live::listen() {
 // On the listening thread only.
 void Live::end(const engine::RunResult& result) {
   if (end_) return;
-  if (result.end != End::kEos)
+  if (result.end != End::kEos) {
     log_(3, result.message);  // first: who waits finds it said
+  }
   {
     std::lock_guard<std::mutex> lock(mutex_);
     end_ = result;

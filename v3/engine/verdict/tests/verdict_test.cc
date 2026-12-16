@@ -2,9 +2,17 @@
 // SPDX-License-Identifier: MIT
 #include "engine/verdict/verdict.h"
 
+#include <optional>
+#include <string>
+
+#include "engine/api/api.h"
+#include "gst/pipeline/pipeline.h"
+#include "model/padkey/padkey.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace engine = gps::engine;
+namespace gst = gps::gst;
+namespace model = gps::model;
 using End = engine::RunResult::End;
 using Kind = gst::BusEvent::Kind;
 using gps::testing::contains;
@@ -48,7 +56,8 @@ int main() {
   check(engine::EndOf(error, {}), End::kError, "k: words", "k");
   check(engine::EndOf(error, s), End::kError, "needs pad dm.audio_%u#0", "dm");
   check(engine::EndOf({Kind::kEos, "", "", ""}, {}), End::kEos, "", "");
-  for (Kind k : {Kind::kWarning, Kind::kAsyncDone, Kind::kUnknownData})
+  for (Kind k : {Kind::kWarning, Kind::kAsyncDone, Kind::kUnknownData}) {
     GPS_CHECK(!engine::EndOf({k, "e", "t", "m"}, s));
+  }
   return gps::testing::finish("verdict_test");
 }

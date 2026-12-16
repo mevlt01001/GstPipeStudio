@@ -6,16 +6,36 @@
 #include <stdlib.h>
 
 #include <chrono>
-#include <filesystem>
+#include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <thread>
+#include <utility>
+#include <variant>
 
+#include "ai/audit/audit.h"
 #include "ai/tools/table.h"
+#include "ai/transport/transport.h"
+#include "doc/session/session.h"
+#include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
+#include "forge/workshop/workshop.h"
+#include "json/json.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
+#include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace ai = gps::ai;
+namespace doc = gps::doc;
+namespace engine = gps::engine;
+namespace forge = gps::forge;
+namespace json = gps::json;
+namespace model = gps::model;
+namespace testing = gps::testing;
 using ai::Reply;
 using ai::Request;
 using testing::contains;
@@ -28,7 +48,7 @@ struct Run : engine::RunControl {  // plays until it is stopped
   explicit Run(std::shared_ptr<engine::RunObserver> o)
       : observer(std::move(o)) {}
   void stop() override { stopped = true; }
-  bool WaitFor(long ms) override {
+  bool WaitFor(std::int64_t ms) override {
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
     return stopped;
   }
@@ -53,14 +73,8 @@ struct Deaf : engine::RunObserver {
   void finished(const engine::RunResult&) override {}
 };
 
-class Folder {  // a temporary one
- public:
-  Folder() { GPS_CHECK(mkdtemp(path_)); }
-  ~Folder() { std::filesystem::remove_all(path_); }
-  std::string path() const { return path_; }
-
- private:
-  char path_[40] = "/tmp/gps-tools-XXXXXX";
+struct Folder : gps::os::TempFolder {  // a temporary one
+  Folder() : TempFolder("gps-tools") { GPS_CHECK(!path().empty()); }
 };
 
 struct Client {
@@ -113,8 +127,9 @@ struct Client {
               v->find("content")->items.size() == 1);
     if (!v || !v->find("content")) return "";
     const std::string text = v->find("content")->items[0].find("text")->text;
-    if (v->find("isError")->boolean != failed)
+    if (v->find("isError")->boolean != failed) {
       std::printf("   said: %s\n", text.c_str());
+    }
     GPS_CHECK_EQ(v->find("isError")->boolean, failed);
     return text;
   }
@@ -140,12 +155,13 @@ void protocol() {
   for (const auto& [asked, given] :
        {std::pair<std::string, std::string>{"2024-11-05", "2024-11-05"},
         {"2025-03-26", "2025-03-26"},
-        {"1999", "2025-06-18"}})
+        {"1999", "2025-06-18"}}) {
     GPS_CHECK_EQ(
         c.result("initialize", "{\"protocolVersion\":\"" + asked + "\"}")
             .find("protocolVersion")
             ->text,
         given);
+  }
   const auto hello = c.result(
       "initialize", "{\"clientInfo\":{\"name\":\"me\",\"version\":\"2\"}}");
   GPS_CHECK(hello.find("serverInfo")->find("name")->text == "gps-mcp" &&
@@ -159,10 +175,12 @@ void protocol() {
   GPS_CHECK_EQ(c.ask("nothing").code, -32601);
 
   std::puts("-- the manual names everything");
-  for (const auto& t : ai::tools())
+  for (const auto& t : ai::tools()) {
     GPS_CHECK(contains(manual, "| `" + t.name + "` |"));
-  for (const auto& o : ai::operations())
+  }
+  for (const auto& o : ai::operations()) {
     GPS_CHECK(contains(manual, "| `" + o.name + "` |"));
+  }
   GPS_CHECK(contains(manual,
                      "| `remove_element` | `element`; optional `autoHeal` |") &&
             contains(manual, "validate (`validate_pipeline`)"));
@@ -237,15 +255,18 @@ void protocol() {
     for (const auto& [field, schema] : fields) {
       GPS_CHECK(!schema.find("description")->text.empty());
       GPS_CHECK(field != "x" && field != "alias");
-      if (field == "op")
+      if (field == "op") {
         GPS_CHECK_EQ(schema.find("enum")->items.size(),
                      ai::operations().size());
-      if (field == "value")
+      }
+      if (field == "value") {
         GPS_CHECK_EQ(schema.find("type")->items.size(), size_t{4});
-      if (field == "srcPad")
+      }
+      if (field == "srcPad") {
         GPS_CHECK(contains(schema.find("description")->text, "connect: ") &&
                   contains(schema.find("description")->text,
                            "disconnect, set_link_caps, set_sink_pad_props: "));
+      }
     }
   }
 
@@ -340,8 +361,9 @@ void arguments() {
     const std::string said =
         c.NoEdit(R"([{"op":"add_element","factory":"videotestsrc","id":"a"},)" +
                  op + "]");
-    if (!contains(said, "edit_pipeline: op[1] " + why))
+    if (!contains(said, "edit_pipeline: op[1] " + why)) {
       std::printf("   said: %s\n", said.c_str());
+    }
     GPS_CHECK(contains(said, "edit_pipeline: op[1] " + why));
   }
   GPS_CHECK_EQ(c.tool("get_pipeline_state"), before);
@@ -435,7 +457,7 @@ void document() {
             0) == 0 &&
         contains(said, "\"processingMs\":2") &&
         contains(said, "\"outputBuffers\":9"));
-    return std::chrono::duration<double, std::milli>(
+    return std::chrono::duration<double, std::chrono::milliseconds::period>(
                std::chrono::steady_clock::now() - began)
         .count();
   };
@@ -591,12 +613,14 @@ void elements() {
           "scaffold_custom_plugin: The element definition is not valid JSON."));
   GPS_CHECK_EQ(c.no("scaffold_custom_plugin", R"({"spec":[]})"),
                std::string("scaffold_custom_plugin: spec must be an object"));
-  for (const char* tool : {"get_custom_plugin_code",
-                           "update_custom_plugin_code", "build_custom_plugin"})
+  for (const char* tool :
+       {"get_custom_plugin_code", "update_custom_plugin_code",
+        "build_custom_plugin"}) {
     GPS_CHECK(
         contains(c.no(tool, std::string(R"({"id":"none")") +
                                 (tool[0] == 'u' ? R"(,"source":""})" : "}")),
                  "There is no plugin none."));
+  }
   GPS_CHECK(contains(c.no("build_custom_plugin", R"({"id":"tint"})"),
                      "GpsElementSdkConfig.cmake was not found"));
 
@@ -718,8 +742,9 @@ void catalog() {
     info.entry.klass = klass;
     info.pad_templates[0].caps = caps;
   };
-  for (const char* name : {"testsrcbin", "nvtestsrc", "testsrc"})
+  for (const char* name : {"testsrcbin", "nvtestsrc", "testsrc"}) {
     knows(name, "Source/Video");
+  }
   knows("other", "Makes a TestSrc");
   knows("gpu", "Filter", "video/x-raw(memory:NVMM)");
   c.engine.known["testsrc"].entry.is_source = true;
@@ -727,8 +752,9 @@ void catalog() {
   auto found = [&](const std::string& arguments) {
     const auto v = json::parse(c.tool("search_elements", arguments));
     std::string names;
-    for (const auto& e : v->find("elements")->items)
+    for (const auto& e : v->find("elements")->items) {
       names += e.find("factory")->text + " ";
+    }
     return names + v->find("total")->text;
   };
   GPS_CHECK_EQ(found(R"({"query":"TestSrc"})"),

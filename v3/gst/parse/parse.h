@@ -17,7 +17,7 @@ namespace gps::gst {
 // that the links they bring are there; what goes wrong then is a warning. The
 // string says why the description is no pipeline.
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
-                                                       long probe_ms);
+                                                       std::int64_t probe_ms);
 
 }  // namespace gps::gst
 

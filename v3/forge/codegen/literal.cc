@@ -3,7 +3,13 @@
 #include "forge/codegen/literal.h"
 
 #include <charconv>
+#include <cstdint>
 #include <limits>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "forge/spec/spec.h"
 
 namespace gps::forge::codegen {
 namespace {
@@ -74,10 +80,12 @@ const char* TypeOf(const Property& property) {
 }
 
 std::vector<std::string> ValuesOf(const Property& property) {
-  if (property.type == PropertyType::kString)
+  if (property.type == PropertyType::kString) {
     return {"std::string(" + quoted(property.default_value) + ")"};
-  if (property.type == PropertyType::kBool)
+  }
+  if (property.type == PropertyType::kBool) {
     return {boolean(BoolOf(property.default_value).value_or(false))};
+  }
   const auto range = RangeOf(property);
   if (!range) return {"{}"};  // a definition that forge.spec refuses
   const Literal literal{property};

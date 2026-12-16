@@ -6,15 +6,20 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <cstdio>
 #include <set>
 #include <sstream>
+#include <string>
 #include <vector>
 
 #include "json/json.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace ai = gps::ai;
+namespace json = gps::json;
+namespace os = gps::os;
+namespace testing = gps::testing;
 
 namespace {
 

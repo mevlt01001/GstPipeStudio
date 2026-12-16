@@ -3,7 +3,12 @@
 // SPDX-License-Identifier: MIT
 #include "doc/importing/importing.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <vector>
+
+#include "model/graph/graph.h"
+#include "model/plan/plan.h"
 
 namespace gps::doc {
 namespace {
@@ -19,8 +24,9 @@ bool FoldCapsFilter(Imported& imported) {
     const Plan::Element& e = elements[i];
     const auto caps = e.props.find("caps");
     if (e.factory != "capsfilter" || e.props.size() != 1 ||
-        caps == e.props.end() || caps->second.empty())
+        caps == e.props.end() || caps->second.empty()) {
       continue;
+    }
     if (!e.request_src.empty() || imported.request_sink.count(e.name)) continue;
     std::vector<size_t> in, out;
     for (size_t l = 0; l < links.size(); ++l) {
@@ -31,13 +37,14 @@ bool FoldCapsFilter(Imported& imported) {
     Plan::Link& kept = links[in[0]];
     const Plan::Link& gone = links[out[0]];
     if (!kept.caps.empty() || !kept.sink_pad_props.empty() ||
-        !gone.caps.empty())
+        !gone.caps.empty()) {
       continue;  // a link holds one caps
+    }
     kept.caps = caps->second;
     kept.sink = gone.sink;
     kept.sink_pad_props = gone.sink_pad_props;
-    links.erase(links.begin() + static_cast<long>(out[0]));
-    elements.erase(elements.begin() + static_cast<long>(i));
+    links.erase(links.begin() + static_cast<std::int64_t>(out[0]));
+    elements.erase(elements.begin() + static_cast<std::int64_t>(i));
     return true;
   }
   return false;
@@ -55,12 +62,14 @@ model::Graph GraphOf(const Imported& imported) {
   header.name = folded.native_name;
   header.next = folded.next;
   graph.SetHeader(header);
-  for (const Plan::Element& e : folded.plan.elements)
+  for (const Plan::Element& e : folded.plan.elements) {
     graph.add(model::Graph::Element{e.name, e.factory, "", e.props,
                                     e.request_src,
                                     folded.request_sink[e.name]});
-  for (const Plan::Link& l : folded.plan.links)
+  }
+  for (const Plan::Link& l : folded.plan.links) {
     graph.add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
+  }
   return graph;
 }
 

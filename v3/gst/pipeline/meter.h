@@ -21,6 +21,8 @@ namespace gps::gst {
 class Meter {
  public:
   explicit Meter(_GstElement* pipeline);  // its clock tells the age of a buffer
+  Meter(const Meter&) = delete;
+  Meter& operator=(const Meter&) = delete;
   ~Meter();
 
   void watch(const std::string& name,

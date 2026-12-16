@@ -48,8 +48,9 @@ gboolean init(GstPlugin* plugin) {
 #endif
 #ifdef GPS_TEST_TWO
   if (!gst_element_register(plugin, G_STRINGIFY(GPS_TEST_NAME) "_more",
-                            GST_RANK_NONE, pass_get_type()))
+                            GST_RANK_NONE, pass_get_type())) {
     return FALSE;
+  }
 #endif
   return gst_element_register(plugin, G_STRINGIFY(GPS_TEST_NAME), GST_RANK_NONE,
                               pass_get_type());

@@ -177,12 +177,12 @@ struct Request {
     kImport
   };
   Op op = Op::kVersion;
-  std::string text;           // factory: its name; compatible, caps: caps text;
-                              // pluginFile: the file; import: the description
-  model::Plan plan;           // validate, run
-  long timeout_ms = 0;        // validate, run; import: its probe
-  model::ParamValues values;  // run
-  bool measure = false;       // run: with sample lines
+  std::string text;  // factory: its name; compatible, caps: caps text;
+                     // pluginFile: the file; import: the description
+  model::Plan plan;  // validate, run
+  std::int64_t timeout_ms = 0;  // validate, run; import: its probe
+  model::ParamValues values;    // run
+  bool measure = false;         // run: with sample lines
 };
 std::string ToJson(const Request& request);
 std::optional<Request> RequestOf(

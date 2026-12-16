@@ -2,9 +2,16 @@
 // SPDX-License-Identifier: MIT
 #include "ship/manifest/manifest.h"
 
+#include <cstddef>
+
 #include "testing/check.h"
 
-using namespace gps::ship;
+using gps::ship::Manifest;
+using gps::ship::ManifestOf;
+using gps::ship::NameOf;
+using gps::ship::Param;
+using gps::ship::Port;
+using gps::ship::ToJson;
 
 int main() {
   Manifest m;
@@ -42,8 +49,9 @@ int main() {
     }
   }
   GPS_CHECK_EQ(std::string(NameOf(Param::Type::kInt64)), std::string("int64"));
-  for (const char* bad : {"", "nonsense", "[]", "{}", "{\"name\":7}"})
+  for (const char* bad : {"", "nonsense", "[]", "{}", "{\"name\":7}"}) {
     GPS_CHECK(!ManifestOf(bad));
+  }
   const auto bare = ManifestOf("{\"name\":\"x\"}");
   GPS_CHECK(bare && bare->params.empty() && bare->ports.empty());
   return gps::testing::finish("manifest_test");

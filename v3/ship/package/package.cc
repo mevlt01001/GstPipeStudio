@@ -3,11 +3,20 @@
 #include "ship/package/package.h"
 
 #include <algorithm>
+#include <functional>
+#include <optional>
+#include <string>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "cppliteral/cppliteral.h"
+#include "engine/api/api.h"
 #include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
+#include "os/toolchain/toolchain.h"
+#include "ship/manifest/manifest.h"
 #include "ship/package/description.h"
 #include "ship/package/documents.h"
 #include "wire/wire.h"
@@ -28,13 +37,15 @@ std::optional<std::string> NameProblem(const std::string& name) {
   const auto lower = [](char c) { return c >= 'a' && c <= 'z'; };
   if (!lower(name[0]) || !std::all_of(name.begin(), name.end(), [&](char c) {
         return lower(c) || (c >= '0' && c <= '9') || c == '_';
-      }))
+      })) {
     return "Module name must start with a lowercase letter and contain only "
            "lowercase letters, digits, and underscores.";
-  if (name.rfind("gst", 0) == 0)
+  }
+  if (name.rfind("gst", 0) == 0) {
     return "Module name must not start with \"gst\".";  // GStreamer's loader
-                                                        // takes it off
-                                                        // lib<name>.so
+  }
+  // takes it off
+  // lib<name>.so
   return std::nullopt;
 }
 
@@ -49,12 +60,14 @@ std::optional<std::string> problem(const Order& order) {
 std::optional<std::string> problem(const Places& places) {
   if (places.folder.empty()) return "Output directory cannot be empty.";
   std::vector<std::string> kit{"package.cmake"};
-  for (const char* file : kRuntime)
+  for (const char* file : kRuntime) {
     kit.push_back(std::string("runtime/") + file);
+  }
   for (const std::string& file : kit) {
-    if (!os::exists(places.kit + "/" + file))
+    if (!os::exists(places.kit + "/" + file)) {
       return "The package kit was not found. Reinstall GstPipeStudio or set "
              "GPS_PACKAGE_KIT_DIR to the kit directory.";
+    }
   }
   return std::nullopt;
 }
@@ -89,8 +102,9 @@ std::optional<std::string> WriteSources(const std::string& folder,
           folder + "/" + m.name + ".cpp",
           "#include \"module.h\"\n\nGPS_PACKAGED_PIPELINE(" + m.name +
               ",\n    " + CppLiteral(ToJson(m)) + ",\n    " +
-              CppLiteral(wire::ToJson(plan)) + ")\n"))
+              CppLiteral(wire::ToJson(plan)) + ")\n")) {
     return why;
+  }
   return os::WriteFileAtomic(
       folder + "/CMakeLists.txt",
       "cmake_minimum_required(VERSION 3.16)\n"
@@ -126,19 +140,22 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   const std::string source = work.path() + "/source",
                     made = work.path() + "/build",
                     library = "lib" + manifest.name + ".so";
-  if (auto why = WriteSources(source, manifest, order.plan))
+  if (auto why = WriteSources(source, manifest, order.plan)) {
     return failed(*why);
+  }
   std::vector<std::pair<std::string, std::string>>
       files;  // from -> its place in the package
-  for (const char* file : kRuntime)
+  for (const char* file : kRuntime) {
     files.push_back({places.kit + "/runtime/" + file, file});
+  }
   for (const auto& element : order.plan.elements) {
     const auto module = order.modules.find(element.factory);
     if (module == order.modules.end()) continue;
     files.push_back({module->second, "plugins/" + FileName(module->second)});
-    if (auto why =
-            os::CopyFile(files.back().first, made + "/" + files.back().second))
+    if (auto why = os::CopyFile(files.back().first,
+                                made + "/" + files.back().second)) {
       return failed(*why);
+    }
   }
   const auto built = os::build({source,
                                 made,
@@ -146,8 +163,9 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                                 {"gstreamer-1.0", "gstreamer-base-1.0"}},
                                line, stop);
   out.diagnostics = built.diagnostics;
-  if (built.end != os::BuildResult::End::kOk)
+  if (built.end != os::BuildResult::End::kOk) {
     return failed(failure(built.end) + os::unexplained(built));
+  }
   files.push_back({made + "/" + library,
                    library});  // the last one: who sees it sees all it needs
 
@@ -157,22 +175,26 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   if (std::none_of(elements.begin(), elements.end(),
                    [&](const model::FactoryEntry& e) {
                      return e.factory == manifest.name;
-                   }))
+                   })) {
     return failed("The module did not register the element " + manifest.name +
                   ".");
+  }
 
   if (stop && stop()) return failed(failure(os::BuildResult::End::kStopped));
   Package result{places.folder + "/" + library,
                  places.folder + "/INTEGRATION.md",
                  places.folder + "/example_host.cpp", manifest};
-  if (auto why = os::WriteFileAtomic(result.guide, GuideText(manifest)))
+  if (auto why = os::WriteFileAtomic(result.guide, GuideText(manifest))) {
     return failed(*why);
+  }
   if (auto why =
-          os::WriteFileAtomic(result.example, ExampleText(manifest.name)))
+          os::WriteFileAtomic(result.example, ExampleText(manifest.name))) {
     return failed(*why);
+  }
   for (const auto& [from, place] : files) {
-    if (auto why = os::CopyFile(from, places.folder + "/" + place))
+    if (auto why = os::CopyFile(from, places.folder + "/" + place)) {
       return failed(*why);
+    }
   }
   out.package = std::move(result);
   return out;
@@ -182,20 +204,23 @@ wire::ShipReply ReplyTo(const Outcome& outcome) {
   wire::ShipReply reply;
   reply.status = outcome.package ? "ok" : "error";
   reply.message = outcome.message;
-  for (const os::Diagnostic& d : outcome.diagnostics)
+  for (const os::Diagnostic& d : outcome.diagnostics) {
     reply.diagnostics.push_back(
         {d.file, d.line, d.column, d.severity, d.message});
+  }
   if (!outcome.package) return reply;
   const Manifest& m = outcome.package->manifest;
   reply.name = m.name;
   reply.library = outcome.package->library;
   reply.guide = outcome.package->guide;
   reply.example = outcome.package->example;
-  for (const Param& p : m.params)
+  for (const Param& p : m.params) {
     reply.params.push_back(
         {p.name, p.element, p.property, NameOf(p.type), p.default_value});
-  for (const Port& p : m.ports)
+  }
+  for (const Port& p : m.ports) {
     reply.ports.push_back({p.name, p.element, p.pad, p.caps, p.is_src});
+  }
   return reply;
 }
 

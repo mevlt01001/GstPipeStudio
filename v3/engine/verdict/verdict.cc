@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: MIT
 #include "engine/verdict/verdict.h"
 
+#include <optional>
+#include <string>
+
+#include "engine/api/api.h"
 #include "engine/policy/policy.h"
+#include "gst/pipeline/pipeline.h"
+#include "model/padkey/padkey.h"
 
 namespace gps::engine {
 
@@ -22,20 +28,22 @@ RunResult missing(const model::SrcPadKey& pad) {
 }  // namespace
 
 std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
-  if (s.failure)
+  if (s.failure) {
     return RunResult{End::kError, s.failure->message, s.failure->element, 0};
+  }
   const auto end =
       policy::verdict(!s.missing_pads.empty(), !s.free_src_pads.empty());
   if (!end) return std::nullopt;
   if (*end == End::kError) return missing(s.missing_pads.front());
   const model::SrcPadKey& pad = s.free_src_pads.front();
   for (const gst::LinkRefusal& r : s.refused_links) {
-    if (r.src == pad)
+    if (r.src == pad) {
       return RunResult{End::kRefused,
                        "link " + model::DisplayName(r.src) + " -> " +
                            model::DisplayName(r.sink) +
                            " was refused: " + r.reason,
                        pad.element, 0};
+    }
   }
   return RunResult{
       End::kRefused,
@@ -49,13 +57,15 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
 
 std::optional<RunResult> EndOf(const gst::BusEvent& event,
                                const gst::Snapshot& s) {
-  if (event.kind == gst::BusEvent::Kind::kEos)
+  if (event.kind == gst::BusEvent::Kind::kEos) {
     return RunResult{End::kEos, "", "", 0};
+  }
   if (event.kind != gst::BusEvent::Kind::kError) return std::nullopt;
-  if (!s.missing_pads.empty())
+  if (!s.missing_pads.empty()) {
     return missing(
         s.missing_pads
             .front());  // a pad that never came usually ends in not-linked
+  }
   return RunResult{End::kError, event.message, event.element, 0};
 }
 

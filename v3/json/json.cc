@@ -3,10 +3,14 @@
 #include "json/json.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <locale>
+#include <optional>
 #include <sstream>
+#include <string>
+#include <utility>
 
 namespace gps::json {
 namespace {
@@ -40,21 +44,21 @@ std::string escape(const std::string& text) {
   out.reserve(text.size() + 8);
   for (size_t i = 0; i < text.size();) {
     const unsigned char c = static_cast<unsigned char>(text[i]);
-    if (c == '"')
+    if (c == '"') {
       out += "\\\"", ++i;
-    else if (c == '\\')
+    } else if (c == '\\') {
       out += "\\\\", ++i;
-    else if (c == '\n')
+    } else if (c == '\n') {
       out += "\\n", ++i;
-    else if (c == '\r')
+    } else if (c == '\r') {
       out += "\\r", ++i;
-    else if (c == '\t')
+    } else if (c == '\t') {
       out += "\\t", ++i;
-    else if (c == '\b')
+    } else if (c == '\b') {
       out += "\\b", ++i;
-    else if (c == '\f')
+    } else if (c == '\f') {
       out += "\\f", ++i;
-    else if (c < 0x20 || c == 0x7F) {
+    } else if (c < 0x20 || c == 0x7F) {
       char buf[8];
       std::snprintf(buf, sizeof buf, "\\u%04x", c);
       out += buf;
@@ -86,10 +90,11 @@ std::string indented(const std::string& json) {
       text = true;
     } else if (c == '{' || c == '[') {
       out += c;
-      if (i + 1 < json.size() && (json[i + 1] == '}' || json[i + 1] == ']'))
+      if (i + 1 < json.size() && (json[i + 1] == '}' || json[i + 1] == ']')) {
         out += json[++i];
-      else
+      } else {
         ++depth, line();
+      }
     } else if (c == '}' || c == ']') {
       --depth, line();
       out += c;
@@ -166,7 +171,7 @@ Writer& Writer::number(double value) {
   return *this;
 }
 
-Writer& Writer::integer(long long value) {
+Writer& Writer::integer(std::int64_t value) {
   BeforeValue();
   out_ += std::to_string(value);
   return *this;
@@ -207,8 +212,9 @@ Writer& Writer::value(const Value& value) {
       return end();
     case Type::kObject:
       BeginObject();
-      for (const auto& member : value.members)
+      for (const auto& member : value.members) {
         key(member.first).value(member.second);
+      }
       return end();
   }
   return *this;
@@ -297,8 +303,9 @@ class Parser {
       std::pair<std::string, Value> member;
       space();
       if (!string(&member.first) || !take(':') ||
-          !value(&member.second, depth + 1))
+          !value(&member.second, depth + 1)) {
         return false;
+      }
       out->members.push_back(std::move(member));
     } while (take(','));
     return take('}');
@@ -317,8 +324,9 @@ class Parser {
 
   bool number(Value* out) {
     size_t start = at_;
-    while (at_ < text_.size() && std::strchr("+-0123456789.eE", text_[at_]))
+    while (at_ < text_.size() && std::strchr("+-0123456789.eE", text_[at_])) {
       ++at_;
+    }
     if (at_ == start) return false;
     out->type = Value::Type::kNumber;
     out->text = text_.substr(start, at_ - start);
@@ -332,14 +340,15 @@ class Parser {
     for (int i = 0; i < 4; ++i) {
       char c = text_[at_++];
       *out <<= 4;
-      if (c >= '0' && c <= '9')
+      if (c >= '0' && c <= '9') {
         *out |= c - '0';
-      else if (c >= 'a' && c <= 'f')
+      } else if (c >= 'a' && c <= 'f') {
         *out |= c - 'a' + 10;
-      else if (c >= 'A' && c <= 'F')
+      } else if (c >= 'A' && c <= 'F') {
         *out |= c - 'A' + 10;
-      else
+      } else {
         return false;
+      }
     }
     return true;
   }
@@ -400,8 +409,9 @@ class Parser {
           if (!hex4(&cp)) return false;
           if (cp >= 0xD800 && cp <= 0xDBFF) {  // a surrogate pair
             unsigned low;
-            if (!word("\\u") || !hex4(&low) || low < 0xDC00 || low > 0xDFFF)
+            if (!word("\\u") || !hex4(&low) || low < 0xDC00 || low > 0xDFFF) {
               return false;
+            }
             cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
           }
           utf8(cp, out);

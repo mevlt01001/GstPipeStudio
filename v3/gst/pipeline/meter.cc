@@ -5,13 +5,20 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <list>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <set>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <gst/base/gstbasesrc.h>
 #include <gst/gst.h>
+
+#include "model/meter/meter.h"
 
 namespace gps::gst {
 
@@ -77,9 +84,10 @@ struct Meter::Impl {
     GstClockTime running = GST_CLOCK_TIME_NONE;
     {
       std::lock_guard<std::mutex> lock(p.segment_mutex);
-      if (p.segment.format == GST_FORMAT_TIME)
+      if (p.segment.format == GST_FORMAT_TIME) {
         running = gst_segment_to_running_time(&p.segment, GST_FORMAT_TIME,
                                               GST_BUFFER_PTS(buffer));
+      }
     }
     if (!GST_CLOCK_TIME_IS_VALID(running)) return -1;
     GstClock* clock = gst_element_get_clock(pipeline);
@@ -144,12 +152,14 @@ void Meter::watch(const std::string& name, GstElement* element) {
   Impl::Node& node = impl_->nodes.emplace_back();
   node.name = name;
   node.element = GST_ELEMENT(gst_object_ref(element));
-  if (GST_IS_BASE_SRC(element) && gst_base_src_is_live(GST_BASE_SRC(element)))
+  if (GST_IS_BASE_SRC(element) && gst_base_src_is_live(GST_BASE_SRC(element))) {
     impl_->live = true;
+  }
   std::vector<GstPad*> pads;
   GST_OBJECT_LOCK(element);
-  for (GList* l = element->pads; l; l = l->next)
+  for (GList* l = element->pads; l; l = l->next) {
     pads.push_back(GST_PAD(gst_object_ref(l->data)));
+  }
   GST_OBJECT_UNLOCK(element);
   for (GstPad* pad : pads) {
     impl_->attach(node, pad);
@@ -170,8 +180,9 @@ void Meter::qos(const std::string& name, GstMessage* message) {
   guint64 processed = G_MAXUINT64, dropped = G_MAXUINT64;
   gst_message_parse_qos_stats(message, &format, &processed, &dropped);
   if (format != GST_FORMAT_BUFFERS || processed == G_MAXUINT64 ||
-      dropped == G_MAXUINT64)
+      dropped == G_MAXUINT64) {
     return;
+  }
   // A message carries its sender's counts since the start; one lower than the
   // last began again.
   std::lock_guard<std::mutex> lock(node->qos_mutex);
@@ -193,9 +204,10 @@ std::vector<model::MeterReading> Meter::read() {
     r.processing_total_us = n.processing_total_us.exchange(0);
     r.age_count = n.age_count.exchange(0);
     r.age_total_us = n.age_total_us.exchange(0);
-    if (const std::int64_t since = n.pending_since_us; since && n.has_src_pad)
+    if (const std::int64_t since = n.pending_since_us; since && n.has_src_pad) {
       r.pending_ms =
           std::max<std::int64_t>(0, g_get_monotonic_time() - since) / 1000.0;
+    }
     GParamSpec* level = g_object_class_find_property(
         G_OBJECT_GET_CLASS(n.element), "current-level-time");
     if (level && level->value_type == G_TYPE_UINT64) {

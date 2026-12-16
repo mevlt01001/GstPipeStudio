@@ -3,9 +3,17 @@
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/frames.h"
 
+#include <functional>
+#include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "gst/base/gst.h"
+#include "gst/pipeline/pipeline.h"
+#include "model/plan/plan.h"
 
 namespace gps::gst {
 namespace {
@@ -62,8 +70,9 @@ struct Frames::Port {
     frame.data = map.data;
     frame.size = map.size;
     if (GST_BUFFER_PTS_IS_VALID(buffer)) frame.pts_ns = GST_BUFFER_PTS(buffer);
-    if (GST_BUFFER_DURATION_IS_VALID(buffer))
+    if (GST_BUFFER_DURATION_IS_VALID(buffer)) {
       frame.duration_ns = GST_BUFFER_DURATION(buffer);
+    }
     if (GstCaps* caps = gst_pad_get_current_caps(pad)) {
       frame.caps = take(gst_caps_to_string(caps));
       gst_caps_unref(caps);
@@ -104,27 +113,30 @@ void Frames::attach(
     const std::function<GstElement*(const std::string&)>& by_name) {
   for (auto& [name, port] : ports_) {
     port->end = by_name(EndName(port->what));
-    if (port->what.is_src)
+    if (port->what.is_src) {
       g_signal_connect(port->end, "handoff", G_CALLBACK(Port::OnHandoff),
                        port.get());
-    else
+    } else {
       port->SetCaps(port->what.caps);  // a range or ANY is left out: GStreamer
-                                       // would choose a format of its own
+    }
+    // would choose a format of its own
   }
 }
 
 std::optional<std::string> Frames::push(const std::string& name,
                                         const Frame& frame) {
   const auto it = ports_.find(name);
-  if (it == ports_.end() || it->second->what.is_src)
+  if (it == ports_.end() || it->second->what.is_src) {
     return "unknown sink port: " + name;
+  }
   if (frame.size > 0 && !frame.data) return "the frame has no data";
   Port& port = *it->second;
   std::lock_guard<std::mutex> lock(
       port.mutex);  // caps and the frame they belong to stay together
   if (!frame.caps.empty() && frame.caps != port.caps &&
-      !port.SetCaps(frame.caps))
+      !port.SetCaps(frame.caps)) {
     return "the frame's caps are not one exact format: " + frame.caps;
+  }
   GstBuffer* buffer = gst_buffer_new_allocate(nullptr, frame.size, nullptr);
   if (!buffer) return "no memory for the frame";
   gst_buffer_fill(buffer, 0, frame.data, frame.size);
@@ -133,8 +145,9 @@ std::optional<std::string> Frames::push(const std::string& name,
   GstFlowReturn flow = GST_FLOW_ERROR;
   g_signal_emit_by_name(port.end, "push-buffer", buffer, &flow);
   gst_buffer_unref(buffer);
-  if (flow != GST_FLOW_OK)
+  if (flow != GST_FLOW_OK) {
     return std::string("appsrc push-buffer failed: ") + gst_flow_get_name(flow);
+  }
   return std::nullopt;
 }
 

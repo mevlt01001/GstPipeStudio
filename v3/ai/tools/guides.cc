@@ -1,6 +1,8 @@
 // guides.cc – the guides beside the manual: writing a custom element, using a
 // packaged pipeline. See table.h.
 // SPDX-License-Identifier: MIT
+#include <string>
+
 #include "ai/tools/table.h"
 #include "forge/spec/spec.h"
 
@@ -10,8 +12,9 @@ namespace {
 template <class E>
 std::string options() {
   std::string out;
-  for (const std::string& name : forge::names<E>())
+  for (const std::string& name : forge::names<E>()) {
     out += (out.empty() ? "`" : ", `") + name + "`";
+  }
   return out;
 }
 
@@ -111,7 +114,14 @@ std::string row(const char* key, const std::string& says) {
 }
 
 std::string keys() {
-  using namespace forge;
+  using gps::forge::Archetype;
+  using gps::forge::Coordination;
+  using gps::forge::Direction;
+  using gps::forge::Input;
+  using gps::forge::Mutability;
+  using gps::forge::Overflow;
+  using gps::forge::Presence;
+  using gps::forge::PropertyType;
   return "\n| Key | Says |\n|---|---|\n" +
          row("archetype",
              "the kind of element: " + options<Archetype>() +

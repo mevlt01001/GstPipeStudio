@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_uses.py – the uses structure of v3 (Parnas) as declared in CMake: names, levels, no cycle; file heads.
 
-  check_uses.py <v3-root> [--levels] [--unused]
+  check_uses.py <v3-root> [--levels]
 
 Which headers a file may include is the compiler's to check: CMake writes DEPS and LIBS as a clang module map and
 clang's layering check refuses the rest (v3/cmake/module.cmake, v3/scripts/lint.sh). This script checks what the map
@@ -10,14 +10,12 @@ cannot say:
 1. Every module is declared by gps_module(<name> ... DEPS ... LIBS ...) in <folder>/CMakeLists.txt; its folder is the
    dotted name with '/' (model.padkey -> model/padkey); lint.sh finds a file's module by this rule. Inner folders
    hold no code. Its C++ files are named as Google's: lower case, '_' between words, .cc or .h.
-2. DEPS name declared modules, with no cycle; level = 1 + the highest level used (0 when it uses nothing).
+2. DEPS name declared modules, each included by a file of the module (misc-include-cleaner makes every use a direct
+   include), with no cycle; level = 1 + the highest level used (0 when it uses nothing).
 3. GStreamer is a library of gst.* modules only (LIBS PkgConfig::GST), and of their headers only GST_FACES include it.
 4. Every C++ file of v3 starts with its job line (// <file name> – <job>), its top comment ends with the license line,
    and a header is guarded as Google's: #ifndef/#define GPS_<PATH>_ right after that comment, #endif  // GPS_<PATH>_
    last (v3/doc/session/session.h -> GPS_V3_DOC_SESSION_SESSION_H_).
-
---unused lists the DEPS that no file of the module includes. A module may still use them through another header
-until misc-include-cleaner makes every use a direct include (docs/v3/style-google.md S6); then this becomes a rule.
 """
 import os
 import re
@@ -27,7 +25,7 @@ GST_LIB = "PkgConfig::GST"
 GST_FACES = {"gst/base/gst.h", "gst/value/value.h"}
 DECL = re.compile(r"gps_(?:module|program|plugin)\(\s*([\w.-]+)(.*?)\)", re.S)
 INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.M)
-KEYWORDS = ("SOURCES", "DEPS", "LIBS")
+KEYWORDS = ("SOURCES", "DEPS", "LIBS", "TEST_DEPS")
 CXX = (".h", ".cc", ".cpp", ".cxx", ".c", ".hpp", ".hh", ".hxx")
 FILE_NAME = re.compile(r"[a-z0-9_]+\.(cc|h)")
 LICENSE = "// SPDX-License-Identifier: MIT"
@@ -70,7 +68,8 @@ def modules(root):
                     key = word
                 elif key:
                     lists[key].append(word)
-            found[name] = {"folder": os.path.relpath(folder, root), "deps": lists["DEPS"], "libs": lists["LIBS"]}
+            found[name] = {"folder": os.path.relpath(folder, root), "deps": lists["DEPS"], "libs": lists["LIBS"],
+                           "test_deps": lists["TEST_DEPS"]}
     return found
 
 
@@ -85,7 +84,7 @@ def files_of(root, module):
 
 
 def check(root):
-    """(problems, levels, unused) of the tree at root."""
+    """(modules, problems, levels) of the tree at root."""
     mods = modules(root)
     problems = []
     by_folder = {m["folder"]: name for name, m in mods.items()}
@@ -93,16 +92,16 @@ def check(root):
     for name, m in mods.items():
         if m["folder"] != name.replace(".", "/"):
             problems.append(f"{name}: lives in {m['folder']}, expected {name.replace('.', '/')}")
-        for d in m["deps"]:
-            if d not in mods:
-                problems.append(f"{name}: DEPS names unknown module {d}")
+        for key in ("deps", "test_deps"):
+            for d in m[key]:
+                if d not in mods:
+                    problems.append(f"{name}: {key.upper()} names unknown module {d}")
         for parent in by_folder:
             if parent != m["folder"] and m["folder"].startswith(parent + "/"):
                 problems.append(f"{name}: inside module {by_folder[parent]}; inner folders hold no code")
         if GST_LIB in m["libs"] and not name.startswith("gst."):
             problems.append(f"{name}: LIBS {GST_LIB}; GStreamer belongs to gst.* modules")
 
-    unused = []
     for name, m in mods.items():
         included = set()
         for rel, text in files_of(root, m):
@@ -113,7 +112,7 @@ def check(root):
                         and not os.path.exists(os.path.join(root, inc)):
                     problems.append(f"{rel}: includes <{inc}>; only {', '.join(sorted(GST_FACES))} show GStreamer")
                 included.add(by_folder.get(os.path.dirname(inc)))
-        unused += [f"{name}: DEPS {d}, which none of its files includes" for d in m["deps"] if d in mods and d not in included]
+        problems += [f"{name}: DEPS {d}, which none of its files includes" for d in m["deps"] if d in mods and d not in included]
 
     repo_root = os.path.dirname(os.path.abspath(root))
     for folder, _, files in os.walk(root):
@@ -138,17 +137,14 @@ def check(root):
 
     for name in mods:
         level(name)
-    return mods, problems, levels, unused
+    return mods, problems, levels
 
 
 def main():
-    mods, problems, levels, unused = check(sys.argv[1])
+    mods, problems, levels = check(sys.argv[1])
     if "--levels" in sys.argv:
         for n in sorted(mods, key=lambda x: (levels[x], x)):
             print(f"L{levels[n]}  {n:22} uses {', '.join(mods[n]['deps']) or '-'}")
-    if "--unused" in sys.argv:
-        for u in unused:
-            print("UNUSED", u)
     for p in problems:
         print("PROBLEM", p)
     print(f"{len(mods)} modules, {len(problems)} problems")

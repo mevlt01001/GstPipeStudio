@@ -5,12 +5,19 @@
 
 #include <dirent.h>
 
+#include <cstddef>
+#include <cstdio>
 #include <fstream>
+#include <ios>
 #include <sstream>
+#include <string>
+#include <variant>
 
+#include "model/graph/graph.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace model = gps::model;
 using gps::testing::contains;
 
 namespace {

@@ -5,11 +5,20 @@
 
 #include <sys/stat.h>
 
+#include <cstdio>
+#include <string>
+#include <utility>
+
 #include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
-using namespace gps::ai;
+namespace os = gps::os;
+namespace testing = gps::testing;
+using gps::ai::Client;
+using gps::ai::ClientPlaces;
+using gps::ai::clients;
+using gps::ai::install;
+using gps::ai::uninstall;
 using testing::contains;
 
 namespace {
@@ -32,9 +41,10 @@ int main() {
   };
   auto state = [&] {
     std::string out;
-    for (const Client& c : clients(places))
+    for (const Client& c : clients(places)) {
       out += std::string(out.empty() ? "" : " ") + (c.detected ? "d" : "-") +
              (c.installed ? "i" : "-");
+    }
     return out;
   };
   auto set = [&](const std::string& id) {
@@ -55,8 +65,9 @@ int main() {
   GPS_CHECK_EQ(state(), std::string("di di di di"));
   for (const char* name :
        {".gemini/config/mcp_config.json",
-        ".config/Claude/claude_desktop_config.json", ".claude.json"})
+        ".config/Claude/claude_desktop_config.json", ".claude.json"}) {
     GPS_CHECK(contains(file(name), server));
+  }
   GPS_CHECK_EQ(file(".codex/config.toml"),
                std::string("[mcp_servers.gstpipestudio]\ncommand = \"/opt/gps "
                            "\\\"x\\\"/bin/gps-mcp\"\n"));
@@ -147,9 +158,11 @@ int main() {
             file(".codex/config.toml") == before);
 
   std::puts("-- the skills");
-  for (const char* name : {"one/SKILL.md", "one/more/a.txt", "none/readme.txt"})
+  for (const char* name :
+       {"one/SKILL.md", "one/more/a.txt", "none/readme.txt"}) {
     GPS_CHECK(
         !os::WriteFileAtomic(places.agent_plugin + "/skills/" + name, name));
+  }
   for (const auto& [id, folder] :
        {std::pair<std::string, std::string>{"claude-code", ".claude/skills/"},
         {"codex", ".agents/skills/"}}) {

@@ -7,10 +7,19 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <optional>
 #include <regex>
 #include <set>
+#include <string>
+#include <system_error>
 #include <type_traits>
+#include <variant>
+#include <vector>
+
+#include "json/json.h"
 
 namespace gps::forge {
 
@@ -171,13 +180,15 @@ class Reader {
 
   Reader(const json::Value& object, T& into, std::string& why)
       : object_(object), into_(into), why_(why) {
-    if (object.type != Type::kObject)
+    if (object.type != Type::kObject) {
       wrong("The element definition must be a JSON object.");
+    }
     fields(*this, into);
     for (const auto& [key, value] : object.members) {
       const bool schema = std::is_same_v<T, Spec> && key == "schema";
-      if (!schema && !known_.count(key))
+      if (!schema && !known_.count(key)) {
         wrong("unknown key in the element definition: " + key);
+      }
     }
   }
   template <class M>
@@ -192,9 +203,10 @@ class Reader {
     if (why_.empty()) why_ = why;
   }
   bool is(const json::Value& v, Type type, const char* what) {
-    if (v.type != type)
+    if (v.type != type) {
       wrong(std::string("\"") + key_ + "\" in the element definition must be " +
             what + ".");
+    }
     return v.type == type;
   }
   void get(const json::Value& v, std::string& s) {
@@ -206,9 +218,10 @@ class Reader {
   void get(const json::Value& v, int& i) {
     if (!is(v, Type::kNumber, "a whole number")) return;
     if (v.number != std::floor(v.number) ||
-        std::abs(v.number) > std::numeric_limits<int>::max())
+        std::abs(v.number) > std::numeric_limits<int>::max()) {
       return wrong(std::string("\"") + key_ +
                    "\" in the element definition must be a whole number.");
+    }
     i = static_cast<int>(v.number);
   }
   template <class M>
@@ -224,8 +237,9 @@ class Reader {
     if constexpr (std::is_enum_v<M>) {
       const auto& options = names<M>();
       const auto found = std::find(options.begin(), options.end(), v.text);
-      if (v.type != Type::kString || found == options.end())
+      if (v.type != Type::kString || found == options.end()) {
         return wrong(UnknownOption(into_, one));
+      }
       one = static_cast<M>(found - options.begin());
     } else {
       Reader<M>(v, one, why_);
@@ -272,8 +286,9 @@ std::optional<N> limited(const std::string& text, N fallback) {
   if constexpr (std::is_floating_point_v<N>) {
     const auto value = NumberOf<double>(text);
     if (!value || !std::isfinite(*value) ||
-        std::abs(*value) > std::numeric_limits<N>::max())
+        std::abs(*value) > std::numeric_limits<N>::max()) {
       return std::nullopt;
+    }
     return static_cast<N>(*value);
   } else {
     return NumberOf<N>(text);
@@ -288,8 +303,9 @@ std::optional<Range> range(const Property& p) {
   const auto value = limited<N>(p.default_value, 0);
   const auto min = limited<N>(p.min, std::numeric_limits<N>::lowest()),
              max = limited<N>(p.max, std::numeric_limits<N>::max());
-  if (!value || !min || !max || *min > *value || *value > *max)
+  if (!value || !min || !max || *min > *value || *value > *max) {
     return std::nullopt;
+  }
   return Range{static_cast<Held>(*value), static_cast<Held>(*min),
                static_cast<Held>(*max)};
 }
@@ -319,15 +335,19 @@ bool ValueFits(const Property& p) {
 std::optional<std::string> PortProblem(const Port& p) {
   if (CapsText(p).empty()) return "Enter caps for port " + p.name + ".";
   if (p.direction == Direction::kSrc) return std::nullopt;
-  if (p.presence == Presence::kSometimes)
+  if (p.presence == Presence::kSometimes) {
     return "Sometimes pads are supported on outputs.";
-  if (p.presence == Presence::kRequest && p.input != Input::kDirect)
+  }
+  if (p.presence == Presence::kRequest && p.input != Input::kDirect) {
     return "The generated Request input uses Direct mode.";
-  if (p.input == Input::kBoundedQueue && p.queue_capacity < 1)
+  }
+  if (p.input == Input::kBoundedQueue && p.queue_capacity < 1) {
     return "Queue capacity must be positive.";
+  }
   if (p.input == Input::kMailbox && CapsText(p) == "application/x-float" &&
-      !p.mailbox_default.empty() && !FloatOf(p.mailbox_default))
+      !p.mailbox_default.empty() && !FloatOf(p.mailbox_default)) {
     return "Enter a finite number for the mailbox default on " + p.name + ".";
+  }
   return std::nullopt;
 }
 
@@ -338,8 +358,9 @@ std::optional<std::string> PortsProblem(const Spec& spec) {
     const char* pattern = p.presence == Presence::kRequest
                               ? "[a-zA-Z][a-zA-Z0-9_]*(%[ud])?"
                               : "[a-zA-Z][a-zA-Z0-9_]*";
-    if (!matches(pattern, p.name) || !taken.insert(p.name).second)
+    if (!matches(pattern, p.name) || !taken.insert(p.name).second) {
       return "Invalid or duplicate port name: " + p.name;
+    }
     if (auto why = PortProblem(p)) return why;
   }
   return std::nullopt;
@@ -350,19 +371,23 @@ std::optional<std::string> ArchetypeProblem(const Spec& spec, Archetype kind) {
   const auto sinks = std::count_if(
       spec.ports.begin(), spec.ports.end(),
       [](const Port& p) { return p.direction == Direction::kSink; });
-  const auto sources = static_cast<long>(spec.ports.size()) - sinks;
+  const auto sources = static_cast<std::int64_t>(spec.ports.size()) - sinks;
   if (sinks != (kind == Archetype::kSource ? 0 : 1) ||
-      sources != (kind == Archetype::kSink ? 0 : 1))
+      sources != (kind == Archetype::kSink ? 0 : 1)) {
     return "This archetype requires its standard number of input and output "
            "ports.";
+  }
   for (const Port& p : spec.ports) {
-    if (!standard(p))
+    if (!standard(p)) {
       return "Use the standard Direct sink and/or src ports, or select "
              "GeneralElement.";
-    if (kind == Archetype::kVideoFilter && p.caps != Caps::kVideoRaw)
+    }
+    if (kind == Archetype::kVideoFilter && p.caps != Caps::kVideoRaw) {
       return "VideoFilter requires system-memory raw video caps.";
-    if (kind == Archetype::kAudioFilter && p.caps != Caps::kAudioRaw)
+    }
+    if (kind == Archetype::kAudioFilter && p.caps != Caps::kAudioRaw) {
       return "AudioFilter requires raw audio caps.";
+    }
   }
   return std::nullopt;
 }
@@ -376,11 +401,13 @@ std::optional<std::string> CoordinationProblem(const Spec& spec,
                p.presence == Presence::kAlways &&
                p.input == Input::kBoundedQueue;
       });
-  if (kind != Archetype::kGeneralElement || queues < 2)
+  if (kind != Archetype::kGeneralElement || queues < 2) {
     return "Queue coordination needs at least two Always inputs in "
            "BoundedQueue mode.";
-  if (spec.tolerance_ms < 0)
+  }
+  if (spec.tolerance_ms < 0) {
     return "The PTS tolerance must be zero or greater.";
+  }
   return std::nullopt;
 }
 
@@ -390,11 +417,13 @@ std::optional<std::string> PropertiesProblem(const Spec& spec) {
     std::string canonical = p.name;  // GObject sees '_' as '-'
     std::replace(canonical.begin(), canonical.end(), '_', '-');
     if (!matches("[a-zA-Z][a-zA-Z0-9_-]*", p.name) ||
-        !taken.insert(canonical).second)
+        !taken.insert(canonical).second) {
       return "Invalid, reserved or duplicate property name: " + p.name;
-    if (!ValueFits(p))
+    }
+    if (!ValueFits(p)) {
       return "Check the default, minimum and maximum for property " + p.name +
              ".";
+    }
   }
   return std::nullopt;
 }
@@ -402,10 +431,13 @@ std::optional<std::string> PropertiesProblem(const Spec& spec) {
 // These names go into CMakeLists.txt as they are: a free text could be a
 // command there.
 std::optional<std::string> DependenciesProblem(const Spec& spec) {
-  for (const auto* all : {&spec.extra_pkg_config, &spec.extra_find_packages})
-    for (const std::string& name : *all)
-      if (!matches("[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", name))
+  for (const auto* all : {&spec.extra_pkg_config, &spec.extra_find_packages}) {
+    for (const std::string& name : *all) {
+      if (!matches("[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", name)) {
         return "Invalid dependency name: " + name;
+      }
+    }
+  }
   return std::nullopt;
 }
 
@@ -420,8 +452,9 @@ std::variant<Spec, std::string> SpecOf(const std::string& text) {
 std::variant<Spec, std::string> SpecOf(const json::Value& object) {
   const json::Value* schema = object.find("schema");
   if (schema &&
-      (schema->type != json::Value::Type::kNumber || schema->number != 1))
+      (schema->type != json::Value::Type::kNumber || schema->number != 1)) {
     return std::string("Unsupported plugin manifest schema.");
+  }
   Spec spec;
   std::string why;
   Reader<Spec>(object, spec, why);
@@ -445,29 +478,34 @@ std::optional<std::string> IdProblem(const std::string& id) {
 std::optional<std::string> problem(const Spec& spec) {
   if (auto why = IdProblem(spec.id)) return why;
   if (blank(spec.long_name)) return "Enter a display name.";
-  if (blank(spec.author) || blank(spec.version) || blank(spec.license))
+  if (blank(spec.author) || blank(spec.version) || blank(spec.license)) {
     return "Enter an author, version and license.";
+  }
   if (auto why = PortsProblem(spec)) return why;
   const Archetype kind = resolved(spec);
   if (auto why = ArchetypeProblem(spec, kind)) return why;
   if (auto why = CoordinationProblem(spec, kind)) return why;
   if (!spec.uri_protocol.empty() &&
       (kind != Archetype::kSource ||
-       !matches("[a-z][a-z0-9+.-]*", spec.uri_protocol)))
+       !matches("[a-z][a-z0-9+.-]*", spec.uri_protocol))) {
     return "Enter a valid URI scheme for a Source archetype.";
+  }
   if (auto why = PropertiesProblem(spec)) return why;
   return DependenciesProblem(spec);
 }
 
 Archetype resolved(const Spec& spec) {
   if (spec.archetype != Archetype::kAuto) return spec.archetype;
-  if (!std::all_of(spec.ports.begin(), spec.ports.end(), standard))
+  if (!std::all_of(spec.ports.begin(), spec.ports.end(), standard)) {
     return Archetype::kGeneralElement;
-  if (spec.ports.size() == 1)
+  }
+  if (spec.ports.size() == 1) {
     return has(spec, Direction::kSink) ? Archetype::kSink : Archetype::kSource;
+  }
   if (spec.ports.size() != 2 || !has(spec, Direction::kSink) ||
-      !has(spec, Direction::kSrc))
+      !has(spec, Direction::kSrc)) {
     return Archetype::kGeneralElement;
+  }
   auto both = [&](Caps caps) {
     return spec.ports[0].caps == caps && spec.ports[1].caps == caps;
   };
@@ -506,8 +544,9 @@ std::string category(const Spec& spec) {
 
 std::optional<bool> BoolOf(const std::string& text) {
   std::string t = trimmed(text);
-  for (char& c : t)
+  for (char& c : t) {
     c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+  }
   if (t == "true" || t == "1") return true;
   if (t.empty() || t == "false" || t == "0") return false;
   return std::nullopt;

@@ -7,6 +7,14 @@
 #include <cstdlib>
 #include <set>
 #include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
 
 namespace gps::doc {
 namespace {
@@ -29,14 +37,15 @@ std::string unescape(const std::string& value) {
 std::string escape(const std::string& value) {
   std::string out;
   for (char c : value) {
-    if (c == '\\')
+    if (c == '\\') {
       out += "\\\\";
-    else if (c == '\n')
+    } else if (c == '\n') {
       out += "\\n";
-    else if (c == '\r')
+    } else if (c == '\r') {
       out += "\\r";
-    else
+    } else {
       out += c;
+    }
   }
   return out;
 }
@@ -86,8 +95,9 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
     if (!raw.empty() && raw.back() == '\r') raw.pop_back();
     if (raw.empty() || raw[0] == '#') continue;
     if (raw[0] == '[') {
-      if (raw.back() != ']')
+      if (raw.back() != ']') {
         return ConfError{line_no, "unclosed section header"};
+      }
       const std::string head = raw.substr(1, raw.size() - 2);
       const size_t colon = head.find(':');
       Section s;
@@ -98,10 +108,12 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
       continue;
     }
     const size_t eq = raw.find('=');
-    if (eq == std::string::npos)
+    if (eq == std::string::npos) {
       return ConfError{line_no, "expected key=value"};
-    if (sections.empty())
+    }
+    if (sections.empty()) {
       return ConfError{line_no, "key before the first section"};
+    }
     sections.back().keys.emplace_back(raw.substr(0, eq),
                                       unescape(raw.substr(eq + 1)));
   }
@@ -115,68 +127,81 @@ std::variant<Graph, ConfError> ReadConf(std::string_view text) {
     if (s.kind == "gstpipestudio") {
       has_header = true;
       const std::string* version = s.get("version");
-      if (!version || *version != "1")
+      if (!version || *version != "1") {
         return ConfError{s.line, "unsupported version"};
+      }
       if (const std::string* v = s.get("name")) header.name = *v;
       if (const std::string* v = s.get("complete")) header.complete = *v == "1";
-      if (const std::string* v = s.get("next"))
+      if (const std::string* v = s.get("next")) {
         header.next = std::max(header.next, count(*v));
+      }
       if (const std::string* v = s.get("revision")) header.revision = count(*v);
     } else if (s.kind == "element") {
-      if (!ValidName(s.name))
+      if (!ValidName(s.name)) {
         return ConfError{s.line, "bad element name '" + s.name + "'"};
-      if (!element_names.insert(s.name).second)
+      }
+      if (!element_names.insert(s.name).second) {
         return ConfError{s.line, "a second element named " + s.name};
+      }
       const std::string* factory = s.get("factory");
-      if (!factory || factory->empty())
+      if (!factory || factory->empty()) {
         return ConfError{s.line, "element without factory"};
+      }
       Graph::Element e;
       e.name = s.name;
       e.factory = *factory;
       for (const auto& kv : s.keys) {
-        if (kv.first == "group")
+        if (kv.first == "group") {
           e.group = kv.second;
-        else if (StartsWith(kv.first, "prop."))
+        } else if (StartsWith(kv.first, "prop.")) {
           e.props[kv.first.substr(5)] = kv.second;
-        else if (StartsWith(kv.first, "request."))
+        } else if (StartsWith(kv.first, "request.")) {
           e.request_src[kv.first.substr(8)] = count(kv.second);
-        else if (StartsWith(kv.first, "requestsink."))
+        } else if (StartsWith(kv.first, "requestsink.")) {
           e.request_sink[kv.first.substr(12)] = count(kv.second);
+        }
       }
       graph.add(e);
       header.next = std::max(header.next, model::SuffixOf(e.name) + 1);
     } else if (s.kind == "link") {
       const std::string *src = s.get("src"), *src_pad = s.get("srcpad"),
                         *sink = s.get("sink"), *sink_pad = s.get("sinkpad");
-      if (!src || !src_pad || !sink || !sink_pad)
+      if (!src || !src_pad || !sink || !sink_pad) {
         return ConfError{s.line, "link needs src, srcpad, sink and sinkpad"};
+      }
       const auto key = model::SrcFromText(*src, *src_pad);
-      if (!key || sink_pad->empty())
+      if (!key || sink_pad->empty()) {
         return ConfError{s.line, "link has an empty pad"};
+      }
       Graph::Link l;
       l.src = *key;
       l.sink = {*sink, *sink_pad};
       if (const std::string* caps = s.get("caps")) l.caps = *caps;
       for (const auto& kv : s.keys) {
-        if (StartsWith(kv.first, "padprop."))
+        if (StartsWith(kv.first, "padprop.")) {
           l.sink_pad_props[kv.first.substr(8)] = kv.second;
+        }
       }
       graph.add(l);
     } else if (s.kind == "expose") {
       const std::string* target = s.get("target");
       const size_t dot = target ? target->find('.') : std::string::npos;
-      if (dot == std::string::npos || s.name.empty())
+      if (dot == std::string::npos || s.name.empty()) {
         return ConfError{s.line, "expose needs target=element.property"};
-      if (!expose_names.insert(s.name).second)
+      }
+      if (!expose_names.insert(s.name).second) {
         return ConfError{s.line, "a second parameter named " + s.name};
+      }
       graph.add(Graph::Expose{s.name, target->substr(0, dot),
                               target->substr(dot + 1)});
     } else if (s.kind == "template") {
-      if (s.name.empty() || !template_ids.insert(s.name).second)
+      if (s.name.empty() || !template_ids.insert(s.name).second) {
         return ConfError{s.line, "template section needs a unique id"};
+      }
       const std::string* name = s.get("template");
-      if (!name || name->empty())
+      if (!name || name->empty()) {
         return ConfError{s.line, "template section needs a name"};
+      }
       graph.add(Graph::Template{s.name, s.keys});
     }
   }
@@ -197,10 +222,12 @@ std::string WriteConf(const Graph& graph) {
     out << "\n[element:" << e.name << "]\n";
     put(out, "factory", e.factory);
     if (!e.group.empty()) put(out, "group", e.group);
-    for (const auto& r : e.request_src)
+    for (const auto& r : e.request_src) {
       out << "request." << r.first << "=" << r.second << "\n";
-    for (const auto& r : e.request_sink)
+    }
+    for (const auto& r : e.request_sink) {
       out << "requestsink." << r.first << "=" << r.second << "\n";
+    }
     for (const auto& p : e.props) put(out, "prop." + p.first, p.second);
   }
   int n = 0;
@@ -211,8 +238,9 @@ std::string WriteConf(const Graph& graph) {
     put(out, "sink", l.sink.element);
     put(out, "sinkpad", l.sink.name);
     if (!l.caps.empty()) put(out, "caps", l.caps);
-    for (const auto& p : l.sink_pad_props)
+    for (const auto& p : l.sink_pad_props) {
       put(out, "padprop." + p.first, p.second);
+    }
   }
   for (const Graph::Expose& x : graph.exposed()) {
     out << "\n[expose:" << x.name << "]\n";

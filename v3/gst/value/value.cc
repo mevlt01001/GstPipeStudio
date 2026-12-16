@@ -2,11 +2,21 @@
 // SPDX-License-Identifier: MIT
 #include "gst/value/value.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "gst/base/gst.h"
 #include "gst/value/caps.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
 
 namespace gps::gst {
 namespace {
@@ -24,8 +34,9 @@ std::string shortest(double value, bool is_float) {
     std::snprintf(buf, sizeof buf, "%.*g", digits, value);
     const double back = std::strtod(buf, nullptr);
     if (is_float ? static_cast<float>(back) == static_cast<float>(value)
-                 : back == value)
+                 : back == value) {
       break;
+    }
   }
   return buf;
 }
@@ -38,8 +49,8 @@ std::string RangeOf(GParamSpec* spec) {
     lo = CONV(CAST(spec)->minimum); \
     hi = CONV(CAST(spec)->maximum); \
   }
-  auto s = [](long long v) { return std::to_string(v); };
-  auto u = [](unsigned long long v) { return std::to_string(v); };
+  auto s = [](std::int64_t v) { return std::to_string(v); };
+  auto u = [](std::uint64_t v) { return std::to_string(v); };
   auto f = [](double v) { return shortest(v, true); };
   auto d = [](double v) { return shortest(v, false); };
   GPS_RANGE(G_IS_PARAM_SPEC_INT, G_PARAM_SPEC_INT, s)
@@ -62,10 +73,12 @@ std::optional<std::string> why(GObject* object, const std::string& property,
                                                   property.c_str());
   if (!spec) return "there is no such property";
   if (!(spec->flags & G_PARAM_WRITABLE)) return "the property is read-only";
-  if (spec->flags & G_PARAM_CONSTRUCT_ONLY)
+  if (spec->flags & G_PARAM_CONSTRUCT_ONLY) {
     return "it can only be set when the element is created";
-  if (spec->owner_type == GST_TYPE_OBJECT)
+  }
+  if (spec->owner_type == GST_TYPE_OBJECT) {
     return "it is a GstObject property that a plan cannot change";
+  }
 
   const GType kind = G_TYPE_FUNDAMENTAL(spec->value_type);
   const bool unsigned_number = kind == G_TYPE_UINT || kind == G_TYPE_UINT64 ||
@@ -76,8 +89,9 @@ std::optional<std::string> why(GObject* object, const std::string& property,
       kind == G_TYPE_DOUBLE || kind == G_TYPE_ENUM || kind == G_TYPE_BOOLEAN;
   const std::string trimmed = trim(text);
   if (needs_value && trimmed.empty()) return "an empty text is not a value";
-  if (unsigned_number && trimmed[0] == '-')
+  if (unsigned_number && trimmed[0] == '-') {
     return "a negative number is not allowed, expected an unsigned number";
+  }
 
   GValue value = G_VALUE_INIT;
   g_value_init(&value, spec->value_type);
@@ -99,8 +113,9 @@ std::optional<std::string> SetProperty(GObject* object,
                                        const std::string& property,
                                        const std::string& text,
                                        const std::string& label) {
-  if (auto reason = why(object, property, text))
+  if (auto reason = why(object, property, text)) {
     return label + ": '" + text + "' is not valid, " + *reason;
+  }
   gst_util_set_object_arg(object, property.c_str(), text.c_str());
   return std::nullopt;
 }
@@ -115,10 +130,12 @@ std::string ValueText(const GValue* v) {
     return text ? text : "";
   }
   if (G_VALUE_HOLDS_OBJECT(v) ||
-      (G_VALUE_HOLDS_BOXED(v) && !g_value_get_boxed(v)))
+      (G_VALUE_HOLDS_BOXED(v) && !g_value_get_boxed(v))) {
     return "";
-  if (GST_VALUE_HOLDS_CAPS(v))
+  }
+  if (GST_VALUE_HOLDS_CAPS(v)) {
     return take(gst_caps_to_string(gst_value_get_caps(v)));
+  }
   return take(gst_value_serialize(v));
 }
 
@@ -144,13 +161,15 @@ model::CapsField FieldOf(const char* name, const GValue* v) {
   } else if (GST_VALUE_HOLDS_INT_RANGE(v)) {
     range("gint", {std::to_string(gst_value_get_int_range_min(v)),
                    std::to_string(gst_value_get_int_range_max(v))});
-    if (gst_value_get_int_range_step(v) != 1)
+    if (gst_value_get_int_range_step(v) != 1) {
       f.values.push_back(std::to_string(gst_value_get_int_range_step(v)));
+    }
   } else if (GST_VALUE_HOLDS_INT64_RANGE(v)) {
     range("gint64", {std::to_string(gst_value_get_int64_range_min(v)),
                      std::to_string(gst_value_get_int64_range_max(v))});
-    if (gst_value_get_int64_range_step(v) != 1)
+    if (gst_value_get_int64_range_step(v) != 1) {
       f.values.push_back(std::to_string(gst_value_get_int64_range_step(v)));
+    }
   } else if (GST_VALUE_HOLDS_DOUBLE_RANGE(v)) {
     range("gdouble", {shortest(gst_value_get_double_range_min(v), false),
                       shortest(gst_value_get_double_range_max(v), false)});
@@ -211,19 +230,23 @@ std::map<std::string, std::string> changed(GObject* object, GObject* fresh,
     GParamSpec* spec = specs[i];
     if ((spec->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE ||
         (spec->flags & G_PARAM_CONSTRUCT_ONLY) ||
-        spec->owner_type == GST_TYPE_OBJECT)
+        spec->owner_type == GST_TYPE_OBJECT) {
       continue;
+    }
     const Read now(object, spec);
     const bool differs = fresh && now.text != Read(fresh, spec).text;
-    if (!differs && (!declared || g_param_value_defaults(spec, &now.value)))
+    if (!differs && (!declared || g_param_value_defaults(spec, &now.value))) {
       continue;
-    if (fresh && !differs && now.text.empty())
+    }
+    if (fresh && !differs && now.text.empty()) {
       continue;  // empty from the start: nobody wrote it, and writing it can
-                 // crash (nvv4l2h264enc's constqp)
-    if (now.text.empty() && !G_VALUE_HOLDS_STRING(&now.value))
+    }
+    // crash (nvv4l2h264enc's constqp)
+    if (now.text.empty() && !G_VALUE_HOLDS_STRING(&now.value)) {
       no_text.push_back(spec->name);
-    else
+    } else {
       out[spec->name] = now.text;
+    }
   }
   g_free(specs);
   return out;
@@ -245,9 +268,10 @@ std::map<std::string, std::string> ChangedProperties(
   std::vector<std::string> no_text;
   auto out = changed(G_OBJECT(element), reinterpret_cast<GObject*>(fresh), true,
                      no_text);
-  for (const std::string& name : no_text)
+  for (const std::string& name : no_text) {
     warnings.push_back(std::string(GST_OBJECT_NAME(element)) + "." + name +
                        " could not be serialized");
+  }
   return out;
 }
 
@@ -272,8 +296,9 @@ std::vector<model::CapsStructure> structures(const GstCaps* caps) {
     } else if (features &&
                !gst_caps_features_is_equal(
                    features, GST_CAPS_FEATURES_MEMORY_SYSTEM_MEMORY)) {
-      for (guint k = 0; k < gst_caps_features_get_size(features); ++k)
+      for (guint k = 0; k < gst_caps_features_get_size(features); ++k) {
         info.features.push_back(gst_caps_features_get_nth(features, k));
+      }
     }
     for (gint k = 0; k < gst_structure_n_fields(s); ++k) {
       const char* name = gst_structure_nth_field_name(s, k);
@@ -287,8 +312,8 @@ std::vector<model::CapsStructure> structures(const GstCaps* caps) {
 model::PropertyInfo describe(GParamSpec* spec) {
   model::PropertyInfo p;
   auto text = [](const char* t) { return std::string(t ? t : ""); };
-  auto s = [](long long v) { return std::to_string(v); };
-  auto u = [](unsigned long long v) { return std::to_string(v); };
+  auto s = [](std::int64_t v) { return std::to_string(v); };
+  auto u = [](std::uint64_t v) { return std::to_string(v); };
   p.name = g_param_spec_get_name(spec);
   p.nick = text(g_param_spec_get_nick(spec));
   p.blurb = text(g_param_spec_get_blurb(spec));
@@ -354,9 +379,10 @@ model::PropertyInfo describe(GParamSpec* spec) {
     for (guint i = 0; i < f->flags_class->n_values; ++i) {
       const GFlagsValue& v = f->flags_class->values[i];
       p.enum_values.push_back({v.value_nick, v.value_name, u(v.value)});
-      if (v.value != 0 && (f->default_value & v.value) == v.value)
+      if (v.value != 0 && (f->default_value & v.value) == v.value) {
         p.default_value +=
             (p.default_value.empty() ? "" : "+") + std::string(v.value_nick);
+      }
     }
     if (p.default_value.empty()) p.default_value = "0";
   }
@@ -421,10 +447,11 @@ std::optional<std::string> SetCapsField(std::string& text,
       why = "caps field " + field + ": '" + value + "' is not a " +
             g_type_name(type);
     }
-    if (!why)
+    if (!why) {
       gst_structure_take_value(s, field.c_str(), &v);
-    else
+    } else {
       g_value_unset(&v);
+    }
   }
   if (!why) text = take(gst_caps_to_string(caps));
   gst_caps_unref(caps);
@@ -440,8 +467,9 @@ GParamSpec* CloneSpec(const std::string& name, const std::string& blurb_prefix,
   const char* nick = t ? g_param_spec_get_nick(t) : n;
   auto flags = static_cast<GParamFlags>(
       G_PARAM_READWRITE | G_PARAM_STATIC_NAME | G_PARAM_STATIC_NICK);
-  if (!t || !(t->flags & G_PARAM_WRITABLE))
+  if (!t || !(t->flags & G_PARAM_WRITABLE)) {
     return g_param_spec_string(n, n, b, nullptr, flags);
+  }
   flags = static_cast<GParamFlags>(
       flags | (t->flags & (GST_PARAM_MUTABLE_READY | GST_PARAM_MUTABLE_PAUSED |
                            GST_PARAM_MUTABLE_PLAYING)));

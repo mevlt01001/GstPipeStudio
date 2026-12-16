@@ -4,9 +4,29 @@
 // SPDX-License-Identifier: MIT
 #include "forge/codegen/codegen.h"
 
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "forge/spec/spec.h"
 #include "testing/check.h"
 
-using namespace gps::forge;
+using gps::forge::Caps;
+using gps::forge::Coordination;
+using gps::forge::Direction;
+using gps::forge::Files;
+using gps::forge::generate;
+using gps::forge::Input;
+using gps::forge::Mutability;
+using gps::forge::Overflow;
+using gps::forge::Port;
+using gps::forge::Presence;
+using gps::forge::Property;
+using gps::forge::PropertyType;
+using gps::forge::regenerate;
+using gps::forge::Spec;
 using gps::testing::contains;
 
 namespace {
@@ -43,8 +63,9 @@ Property property(const std::string& name, PropertyType type,
 std::string replaced(std::string text, const std::string& what,
                      const std::string& with) {
   for (size_t at = 0; (at = text.find(what, at)) != std::string::npos;
-       at += with.size())
+       at += with.size()) {
     text.replace(at, what.size(), with);
+  }
   return text;
 }
 
@@ -115,8 +136,9 @@ int main() {
           "static_cast<float>(1e+10)",
           "static_cast<double>(0.10000000000000001)",
           "    bool prop_t_ = true;",
-          "    std::string prop_s_ = std::string(\"x\\012y\");"})
+          "    std::string prop_s_ = std::string(\"x\\012y\");"}) {
       GPS_CHECK(contains(text, part));
+    }
   }
   {  // ports, coordination and dependencies
     Port a = port("a", Direction::kSink), b = port("b", Direction::kSink);
@@ -141,8 +163,9 @@ int main() {
           "sinkPort(\"box\")->setDefault(Buffer::fromPod(static_cast<float>(0."
           "5)));",
           "std::vector<std::unique_ptr<TaskDriver>> drivers_;",
-          "primaryInput() { return \"a\"; }"})
+          "primaryInput() { return \"a\"; }"}) {
       GPS_CHECK(contains(text, part));
+    }
     GPS_CHECK(!contains(text, "barrier_"));
     s.coordination = Coordination::kPtsWindow;
     text = generate(s).source;

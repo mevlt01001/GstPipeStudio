@@ -40,9 +40,9 @@ class Process {
   Process(const Process&) = delete;
   Process& operator=(const Process&) = delete;
 
-  bool WaitExit(long ms);  // true: it has ended; waits at most ms, -1 = as long
-                           // as it takes
-  void signal(int number);  // nothing once it has ended
+  bool WaitExit(std::int64_t ms);  // true: it has ended; waits at most ms, -1 =
+                                   // as long as it takes
+  void signal(int number);         // nothing once it has ended
   // How it ended: "crashed (signal 11)", "exited unexpectedly (code 1)". After
   // WaitExit() said true.
   std::string ExitText() const;

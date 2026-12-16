@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -23,7 +24,7 @@
 namespace gps::engine {
 
 struct RunOptions {
-  long timeout_ms = 0;   // 0 = none; engine.policy gives the range
+  std::int64_t timeout_ms = 0;  // 0 = none; engine.policy gives the range
   bool measure = false;  // the observer hears samples too; false: nothing is
                          // measured, at no cost
 };
@@ -62,6 +63,9 @@ struct MetricsSample {
 // two threads; must not block or throw.
 class RunObserver {
  public:
+  RunObserver() = default;
+  RunObserver(const RunObserver&) = delete;
+  RunObserver& operator=(const RunObserver&) = delete;
   virtual ~RunObserver() = default;
   virtual void log(const std::string& line) = 0;
   virtual void sample(const MetricsSample&) {
@@ -73,11 +77,14 @@ class RunObserver {
 // RunHandle.
 class RunControl {
  public:
+  RunControl() = default;
+  RunControl(const RunControl&) = delete;
+  RunControl& operator=(const RunControl&) = delete;
   virtual ~RunControl() = default;
   virtual void stop() = 0;  // ask the run to end; it ends as Interrupted
-  virtual bool WaitFor(
-      long ms) = 0;  // true when the run has ended, waiting at most ms for it
-  virtual RunResult wait() = 0;  // blocks until the run has ended
+  virtual bool WaitFor(std::int64_t ms) = 0;  // true when the run has ended,
+                                              // waiting at most ms for it
+  virtual RunResult wait() = 0;               // blocks until the run has ended
 };
 
 // One run. Move-only; destroying it stops the run and waits for it.
@@ -87,6 +94,8 @@ class RunHandle {
       : control_(std::move(control)) {}
   RunHandle(RunHandle&&) noexcept = default;
   RunHandle& operator=(RunHandle&&) noexcept = default;
+  RunHandle(const RunHandle&) = delete;
+  RunHandle& operator=(const RunHandle&) = delete;
   ~RunHandle() {
     if (control_) {
       control_->stop();
@@ -97,7 +106,8 @@ class RunHandle {
   RunResult wait() { return control_->wait(); }
   // Waits, and stops the run the first time should_stop() is true; it is asked
   // every poll_ms (engine.policy).
-  RunResult WaitUntil(const std::function<bool()>& should_stop, long poll_ms) {
+  RunResult WaitUntil(const std::function<bool()>& should_stop,
+                      std::int64_t poll_ms) {
     for (bool asked = false; !control_->WaitFor(poll_ms);) {
       if (asked || !should_stop()) continue;
       control_->stop();
@@ -114,7 +124,7 @@ class RunHandle {
 // pad, every pad and its caps reported.
 
 struct ValidateOptions {
-  long timeout_ms = 0;  // 0: engine.policy's default
+  std::int64_t timeout_ms = 0;  // 0: engine.policy's default
   std::function<void(const std::string&)>
       log;  // called on the validating thread; may be empty
 };
@@ -172,6 +182,9 @@ struct Report {
 
 class Runner {
  public:
+  Runner() = default;
+  Runner(const Runner&) = delete;
+  Runner& operator=(const Runner&) = delete;
   virtual ~Runner() = default;
   // Blocks until the plan settled, failed, timed out or was cancelled; never
   // throws.
@@ -186,7 +199,7 @@ class Runner {
   // says why it is none. probe_ms > 0 plays it for that long (engine.policy
   // gives the range), so that links of pads that come while playing are found.
   virtual std::variant<model::Imported, std::string> import(
-      const std::string& launch_text, long probe_ms) = 0;
+      const std::string& launch_text, std::int64_t probe_ms) = 0;
 };
 
 // ---- the registry's questions. Every answer that can fail carries why as a
@@ -194,6 +207,9 @@ class Runner {
 
 class Catalog {
  public:
+  Catalog() = default;
+  Catalog(const Catalog&) = delete;
+  Catalog& operator=(const Catalog&) = delete;
   virtual ~Catalog() = default;
   virtual model::VersionInfo version() = 0;
   virtual std::vector<model::FactoryEntry> factories() = 0;  // sorted by name

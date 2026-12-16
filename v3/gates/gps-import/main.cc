@@ -5,6 +5,7 @@
 // not written, 2 usage or GStreamer cannot start. A gate: it reads arguments,
 // wires the modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
+#include <cstdint>
 #include <cstdio>
 #include <optional>
 #include <string>
@@ -23,7 +24,12 @@
 
 namespace {
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace engine = gps::engine;
+namespace gst = gps::gst;
+namespace model = gps::model;
+namespace os = gps::os;
+namespace wire = gps::wire;
 
 const char* const kUsage =
     "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>";
@@ -53,7 +59,7 @@ int main(int argc, char** argv) {
   }
 
   std::string path, description;
-  long probe_ms = 0;
+  std::int64_t probe_ms = 0;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--output" && i + 1 < argc) {
@@ -61,7 +67,7 @@ int main(int argc, char** argv) {
     } else if (arg == "--probe-ms" && i + 1 < argc) {
       const auto ms = engine::policy::ProbeFromText(argv[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
-      probe_ms = std::get<long>(ms);
+      probe_ms = std::get<std::int64_t>(ms);
     } else if (description.empty() && arg.rfind("--", 0) != 0) {
       description = arg;
     } else {
@@ -75,8 +81,9 @@ int main(int argc, char** argv) {
   if (auto* bad = std::get_if<std::string>(&r)) return failed(out, *bad);
   const auto& imported = std::get<model::Imported>(r);
   const model::Graph document = doc::GraphOf(imported);
-  if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document)))
+  if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document))) {
     return failed(out, *bad);
+  }
 
   wire::ImportReply reply;
   reply.status = "ok";

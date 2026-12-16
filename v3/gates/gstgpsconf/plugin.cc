@@ -15,11 +15,15 @@
 #include "doc/conffile/conffile.h"
 #include "doc/planning/planning.h"
 #include "gst/pipeline/bin_host.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
 
 namespace {
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace gst = gps::gst;
+namespace model = gps::model;
+namespace os = gps::os;
 
 const char* const kSuffix = ".conf";
 

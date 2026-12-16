@@ -7,7 +7,15 @@
 #ifndef GPS_V3_ENGINE_LOCAL_LOCAL_H_
 #define GPS_V3_ENGINE_LOCAL_LOCAL_H_
 
+#include <memory>
+#include <string>
+#include <variant>
+#include <vector>
+
 #include "engine/api/api.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
 
 namespace gps::engine {
 
@@ -32,7 +40,7 @@ class LocalEngine : public Engine {
                 const RunOptions& options,
                 std::shared_ptr<RunObserver> observer) override;
   std::variant<model::Imported, std::string> import(
-      const std::string& launch_text, long probe_ms) override;
+      const std::string& launch_text, std::int64_t probe_ms) override;
 };
 
 }  // namespace gps::engine

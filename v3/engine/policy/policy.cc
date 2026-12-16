@@ -2,33 +2,44 @@
 // SPDX-License-Identifier: MIT
 #include "engine/policy/policy.h"
 
+#include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <set>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "engine/api/api.h"
+#include "model/plan/plan.h"
 
 namespace gps::engine::policy {
 
-bool TimeoutInRange(long ms) { return ms >= 1 && ms <= kMaxTimeoutMs; }
+bool TimeoutInRange(std::int64_t ms) { return ms >= 1 && ms <= kMaxTimeoutMs; }
 
-std::variant<long, std::string> TimeoutFromText(const std::string& text) {
+std::variant<std::int64_t, std::string> TimeoutFromText(
+    const std::string& text) {
   char* end = nullptr;
-  const long ms = std::strtol(text.c_str(), &end, 10);
-  if (text.empty() || *end != '\0' || !TimeoutInRange(ms))
+  const std::int64_t ms = std::strtol(text.c_str(), &end, 10);
+  if (text.empty() || *end != '\0' || !TimeoutInRange(ms)) {
     return "--timeout-ms: '" + text +
            "' is not valid, use a whole number from 1 to " +
            std::to_string(kMaxTimeoutMs);
+  }
   return ms;
 }
 
-std::optional<std::string> CheckProbe(long ms) {
+std::optional<std::string> CheckProbe(std::int64_t ms) {
   if (ms >= 0 && ms <= kMaxProbeMs) return std::nullopt;
   return "probe time must be 0–" + std::to_string(kMaxProbeMs) + " ms";
 }
 
-std::variant<long, std::string> ProbeFromText(const std::string& text) {
+std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text) {
   char* end = nullptr;
-  const long ms = std::strtol(text.c_str(), &end, 10);
-  if (text.empty() || *end != '\0' || CheckProbe(ms))
+  const std::int64_t ms = std::strtol(text.c_str(), &end, 10);
+  if (text.empty() || *end != '\0' || CheckProbe(ms)) {
     return "--probe-ms must be 0–" + std::to_string(kMaxProbeMs);
+  }
   return ms;
 }
 
@@ -40,14 +51,17 @@ std::optional<RunResult::End> verdict(bool pad_missing, bool pad_free) {
 
 Settled settled(const Settling& s) {
   if (s.unknown_at_ms && s.elapsed_ms - *s.unknown_at_ms > kUnknownGraceMs &&
-      s.ends_have_caps)
+      s.ends_have_caps) {
     return Settled::kUnknownDataGrace;
+  }
   if (!s.live || s.refused) return Settled::kNo;
-  if (s.elapsed_ms >= kLiveCapsGraceMs && s.all_linked_pads_have_caps)
+  if (s.elapsed_ms >= kLiveCapsGraceMs && s.all_linked_pads_have_caps) {
     return Settled::kLiveCaps;
+  }
   if (s.elapsed_ms >= kLiveIdleGraceMs && s.all_planned_links_connected &&
-      !s.fanout)
+      !s.fanout) {
     return Settled::kLiveIdle;
+  }
   return Settled::kNo;
 }
 
@@ -87,8 +101,9 @@ bool UnqueuedMultiSinkFanout(const model::Plan& plan) {
 
 bool complete(const Report& r) {
   if (r.status != Report::Status::kOk || r.pads.empty() || !r.missing.empty() ||
-      !r.refused.empty())
+      !r.refused.empty()) {
     return false;
+  }
   for (const PadReport& p : r.pads) {
     if (p.is_src && (p.temporary_end || p.unknown_data)) return false;
   }

@@ -5,16 +5,24 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
+#include "engine/api/api.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
 namespace {
 
 std::string lower(std::string text) {
-  for (char& c : text)
+  for (char& c : text) {
     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
   return text;
 }
 
@@ -69,8 +77,9 @@ Answer SearchElements(const Studio& studio, const json::Value& arguments,
     if (stop()) return {"cancelled", false};
     const int fits = fit(e, query);
     if (fits >= 0 && plays(e, role) &&
-        (caps.empty() || carries(studio.engine, e, caps)))
+        (caps.empty() || carries(studio.engine, e, caps))) {
       found.emplace_back(fits, e);
+    }
   }
   std::stable_sort(
       found.begin(), found.end(),
@@ -80,8 +89,9 @@ Answer SearchElements(const Studio& studio, const json::Value& arguments,
   answer.total = static_cast<int>(found.size());
   const auto limit = static_cast<size_t>(
       std::clamp(number(arguments, "limit", 50), 1.0, 200.0));
-  for (size_t i = 0; i < found.size() && i < limit; ++i)
+  for (size_t i = 0; i < found.size() && i < limit; ++i) {
     answer.elements.push_back(found[i].second);
+  }
   return {wire::ToJson(answer)};
 }
 

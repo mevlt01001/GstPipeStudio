@@ -9,6 +9,7 @@
 // Exit: 0, 1 a client could not be registered, 2 usage.
 // A gate: it reads arguments and wires the modules; it holds no rule.
 // SPDX-License-Identifier: MIT
+#include <cstdint>
 #include <cstdio>
 #include <functional>
 #include <map>
@@ -32,7 +33,13 @@
 
 namespace {
 
-using namespace gps;
+namespace ai = gps::ai;
+namespace doc = gps::doc;
+namespace engine = gps::engine;
+namespace forge = gps::forge;
+namespace gst = gps::gst;
+namespace json = gps::json;
+namespace os = gps::os;
 
 const char* const kUsage =
     "Usage: gps-mcp [OPTIONS]\n\n"
@@ -52,7 +59,7 @@ const char* const kUsage =
     "this one\n";
 // How long stopping may take: a build, the engine's workers; then nothing is
 // left running behind.
-constexpr long kForceEndMs = 10'000;
+constexpr std::int64_t kForceEndMs = 10'000;
 
 struct Options {
   bool help = false, status = false;
@@ -72,16 +79,17 @@ std::optional<Options> OptionsIn(const std::vector<std::string>& arguments) {
     const std::string& a = arguments[i];
     const size_t equals = a.find('=');
     const auto option = o.values.find(a.substr(0, equals));
-    if (a == "--help" || a == "-h")
+    if (a == "--help" || a == "-h") {
       o.help = true;
-    else if (a == "--client-status")
+    } else if (a == "--client-status") {
       o.status = true;
-    else if (option != o.values.end() && equals != std::string::npos)
+    } else if (option != o.values.end() && equals != std::string::npos) {
       option->second = a.substr(equals + 1);
-    else if (option != o.values.end() && i + 1 < arguments.size())
+    } else if (option != o.values.end() && i + 1 < arguments.size()) {
       option->second = arguments[++i];
-    else if (a != "--headless")
+    } else if (a != "--headless") {
       return std::nullopt;
+    }
   }
   return o;
 }
@@ -214,7 +222,8 @@ int main(int argc, char** argv) {
     return 0;
   }
   if (options->status || !(*options)["--install-client"].empty() ||
-      !(*options)["--uninstall-client"].empty())
+      !(*options)["--uninstall-client"].empty()) {
     return clients(*options);
+  }
   return serve((*options)["--audit-dir"]);
 }

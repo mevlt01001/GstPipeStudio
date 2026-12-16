@@ -112,7 +112,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 Bunlardan biri değişirse rehberin kendisi değişir.
 - Pipeline bir GStreamer grafiğidir: elemanlar fabrikadan yaratılır, özelliklerle ayarlanır, pad'lerden bağlanır.
 - Çalışma anında değişen parametre = bir elemanın bir özelliği. Caps alanı parametreleri yalnız şablon açılırken uygulanır.
-- Hedef platform Linux; dil C++17.
+- Hedef platform Linux; dil C++20, istisnasız (Google C++ stili: [style-google.md](style-google.md)).
 - **Kullanıcı ya da üretici elemanına göre dallanma yoktur.** Motor yalnız GStreamer'ın temel tesisat elemanlarını
   adıyla bilir (`queue`, `typefind`, `fakesink`, `capsfilter`, `appsrc`). NVIDIA gibi ayrımlar, kayıttaki genel
   bilgilerden (pad bellek özellikleri, eklenti adı/paketi/sınıfı) arayüzde süzülerek yapılır. Tek istisna v2'nin

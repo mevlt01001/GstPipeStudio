@@ -8,12 +8,14 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 
 #include "ai/audit/audit.h"
 #include "ai/transport/transport.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
 #include "forge/workshop/workshop.h"
+#include "json/json.h"
 
 namespace gps::ai {
 

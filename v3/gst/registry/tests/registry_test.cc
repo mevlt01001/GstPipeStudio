@@ -4,14 +4,21 @@
 #include "gst/registry/registry.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <string>
+#include <variant>
+#include <vector>
 
 #include <gst/gst.h>
 
 #include "gst/value/caps.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace gst = gps::gst;
+namespace model = gps::model;
 using gps::testing::contains;
 using model::PadPresence;
 
@@ -127,8 +134,9 @@ int main(int argc, char** argv) {
               prop(mix_sink->pad_properties, "xpos")->kind == "int");
     GPS_CHECK(prop(mix_sink->pad_properties, "alpha"));
     for (const char* base :
-         {"name", "parent", "template", "direction", "offset"})
+         {"name", "parent", "template", "direction", "offset"}) {
       GPS_CHECK(!prop(mix_sink->pad_properties, base));
+    }
   }
   auto conv = info("videoconvert");
   const auto* conv_src = tmpl(conv, "src");
@@ -191,10 +199,11 @@ int main(int argc, char** argv) {
   if (core && gst_plugin_get_filename(core)) {
     auto listed = gst::PluginFile(gst_plugin_get_filename(core));
     GPS_CHECK(std::holds_alternative<std::vector<model::FactoryEntry>>(listed));
-    if (auto* l = std::get_if<std::vector<model::FactoryEntry>>(&listed))
+    if (auto* l = std::get_if<std::vector<model::FactoryEntry>>(&listed)) {
       GPS_CHECK(std::any_of(l->begin(), l->end(), [](const auto& e) {
         return e.factory == "fakesink";
       }));
+    }
   }
   if (core) gst_object_unref(core);
   GPS_CHECK(std::holds_alternative<std::string>(

@@ -29,7 +29,9 @@ class Live {
       int level, const std::string& text)>;  // called on the listening thread
   static std::variant<std::shared_ptr<Live>, std::string> make(
       const Self& self, Log log);  // why not: what is missing
-  ~Live();                         // stop()
+  Live(const Live&) = delete;
+  Live& operator=(const Live&) = delete;
+  ~Live();  // stop()
 
   std::optional<std::string> play();   // why not
   std::optional<std::string> pause();  // why not

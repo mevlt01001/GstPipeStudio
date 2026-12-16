@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: MIT
 #include "ship/package/documents.h"
 
+#include <string>
 #include <vector>
+
+#include "ship/manifest/manifest.h"
 
 namespace gps::ship {
 namespace {
@@ -68,31 +71,36 @@ std::string GuideText(const Manifest& m) {
                     m.description + "\n";
 
   doc += "\n## Exposed Parameters\n\n";
-  if (m.params.empty())
+  if (m.params.empty()) {
     doc += "_None_\n";
-  else
+  } else {
     doc += row({"Name", "Target Element", "Property", "Type", "Default"}) +
            row({"---", "---", "---", "---", "---"});
-  for (const Param& p : m.params)
+  }
+  for (const Param& p : m.params) {
     doc += row({code(p.name), code(p.element), code(p.property), NameOf(p.type),
                 code(p.default_value)});
+  }
 
   doc += "\n## Boundary Ports\n\n";
-  if (m.ports.empty())
+  if (m.ports.empty()) {
     doc += "_None (self-contained pipeline)_\n";
-  else
+  } else {
     doc += row({"Port Name", "Direction", "Element.Pad", "Caps"}) +
            row({"---", "---", "---", "---"});
-  for (const Port& p : m.ports)
+  }
+  for (const Port& p : m.ports) {
     doc += row({code(p.name), p.is_src ? "`src (output)`" : "`sink (input)`",
                 code(p.element + "." + p.pad), code(p.caps)});
+  }
 
   doc +=
       "\n## C++ Host Usage (`gps::runtime::Pipeline`)\n\n```cpp\n"
       "auto pipe = gps::runtime::Pipeline::open(\"./" +
       lib + "\", &err);\n";
-  for (const Param& p : m.params)
+  for (const Param& p : m.params) {
     doc += "// pipe->setParam(\"" + p.name + "\", \"<value>\", &err);\n";
+  }
   doc +=
       "pipe->start(&err);\npipe->waitForEos(10000, "
       "&err);\npipe->stop();\n```\n\n"
@@ -118,21 +126,24 @@ std::string GuideText(const Manifest& m) {
       "`include/gps_runtime/pipeline.hpp` (class `gps::runtime::Pipeline`).\n"
       "1. Load `./" +
       lib + "` via `gps::runtime::Pipeline::open(...)`.\n";
-  if (m.params.empty())
+  if (m.params.empty()) {
     doc +=
         "2. No exposed parameters are required; call `start()`, `pause()`, "
         "`stop()`, and `metrics()`.\n";
-  else
+  } else {
     doc +=
         "2. Bind UI controls to these exposed parameters via `setParam(name, "
         "value)` / `getParam(name)`:\n";
-  for (const Param& p : m.params)
+  }
+  for (const Param& p : m.params) {
     doc += "   - " + p.name + " (" + p.element + "." + p.property + ")\n";
+  }
   if (!m.ports.empty()) doc += "3. Wire boundary I/O ports:\n";
-  for (const Port& p : m.ports)
+  for (const Port& p : m.ports) {
     doc += "   - " + p.name +
            (p.is_src ? " (setFrameCallback): " : " (pushFrame): ") + p.caps +
            "\n";
+  }
   doc += "```\n\n";
 
   doc +=

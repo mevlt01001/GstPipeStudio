@@ -1,6 +1,13 @@
 // manual.cc – the manual, the resources and the prompts. See table.h.
 // SPDX-License-Identifier: MIT
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
+#include "json/json.h"
 
 namespace gps::ai {
 namespace {
@@ -185,23 +192,27 @@ const Prompt kPrompts[] = {
 std::string manual() {
   std::string out = kBriefing;
   out += "\n## 4. Tools\n\n| Tool | Arguments | Does |\n|---|---|---|\n";
-  for (const Tool& t : tools())
+  for (const Tool& t : tools()) {
     out += "| `" + t.name + "` | " + FieldsFor(t.arguments) + " | " + t.help +
            " |\n";
+  }
   out += kOperations;
-  for (const Operation& o : operations())
+  for (const Operation& o : operations()) {
     out += "| `" + o.name + "` | " + FieldsFor(o.arguments) + " | " + o.help +
            " |\n";
+  }
   out += kPads;
   out += "Resources: ";
-  for (const Resource& r : kResources)
+  for (const Resource& r : kResources) {
     out += std::string(&r == kResources ? "`" : ", `") + r.uri + "`";
+  }
   out += ".\nPrompts: ";
   for (const Prompt& p : kPrompts) {
     out += std::string(&p == kPrompts ? "`" : ", `") + p.name + "` (";
-    for (const auto& [name, help] : p.arguments)
+    for (const auto& [name, help] : p.arguments) {
       out += (name == p.arguments[0].first ? "`" : ", `") + std::string(name) +
              "`";
+    }
     out += ")";
   }
   return out + ".\n";
@@ -218,24 +229,27 @@ std::string briefing() {
 
 std::vector<std::string> GuideTopics() {
   std::vector<std::string> out;
-  for (const Resource& r : kResources)
-    if (std::string(r.uri).rfind(kGuide, 0) == 0)
+  for (const Resource& r : kResources) {
+    if (std::string(r.uri).rfind(kGuide, 0) == 0) {
       out.push_back(r.uri + kGuide.size());
+    }
+  }
   return out;
 }
 
 Answer GetStudioManual(const Studio& studio, const json::Value& arguments,
                        const Stop& stop) {
   const std::string topic = text(arguments, "topic");
-  for (const Resource& r : kResources)
+  for (const Resource& r : kResources) {
     if (r.uri == kGuide + topic) return {r.read(studio, stop)};
+  }
   return {manual()};
 }
 
 std::string ResourceList() {
   json::Writer w;
   w.BeginObject().key("resources").BeginArray();
-  for (const Resource& r : kResources)
+  for (const Resource& r : kResources) {
     w.BeginObject()
         .key("uri")
         .string(r.uri)
@@ -244,6 +258,7 @@ std::string ResourceList() {
         .key("mimeType")
         .string(r.type)
         .end();
+  }
   return w.end().end().str();
 }
 
@@ -276,7 +291,7 @@ std::string PromptList() {
         .string(p.help)
         .key("arguments")
         .BeginArray();
-    for (const auto& [name, help] : p.arguments)
+    for (const auto& [name, help] : p.arguments) {
       w.BeginObject()
           .key("name")
           .string(name)
@@ -285,6 +300,7 @@ std::string PromptList() {
           .key("required")
           .boolean(false)
           .end();
+    }
     w.end().end();
   }
   return w.end().end().str();

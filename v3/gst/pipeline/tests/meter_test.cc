@@ -1,15 +1,22 @@
 // meter_test.cc – what ReadMeter() counts (v2
 // gstreamer/tests/telemetry_test.cpp, and real QoS messages).
 // SPDX-License-Identifier: MIT
+#include "model/meter/meter.h"
+
 #include <chrono>
 #include <cstdio>
+#include <memory>
+#include <utility>
+#include <vector>
 
 #include <gst/gst.h>
 
 #include "gst/pipeline/pipeline.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace gst = gps::gst;
+namespace model = gps::model;
 using model::MeterReading;
 using model::Plan;
 
@@ -19,11 +26,12 @@ namespace {
 Plan chain(const std::vector<Plan::Element>& elements) {
   Plan p;
   p.elements = elements;
-  for (size_t i = 1; i < elements.size(); ++i)
+  for (size_t i = 1; i < elements.size(); ++i) {
     p.links.push_back({{elements[i - 1].name, "src", -1},
                        {elements[i].name, "sink"},
                        "",
                        {}});
+  }
   return p;
 }
 

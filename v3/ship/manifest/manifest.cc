@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: MIT
 #include "ship/manifest/manifest.h"
 
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "json/json.h"
 
 namespace gps::ship {

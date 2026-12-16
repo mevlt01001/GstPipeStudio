@@ -1,7 +1,7 @@
 # GstPipeStudio v3 – built apart from v2 while it grows (docs/v3/module-guide.md, step 1: docs/v3/step1-engine-core.md).
 cmake_minimum_required(VERSION 3.16)
 project(GstPipeStudioV3 VERSION 0.1.0 LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)                         # clang-tidy, clangd and v3/scripts/lint.sh read it

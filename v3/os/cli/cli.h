@@ -24,7 +24,7 @@ class JsonOut {
 
 // SIGINT and SIGTERM set StopRequested(); force_end_ms after the first one the
 // process ends (SIGALRM's default action).
-void CatchStopSignals(long force_end_ms);
+void CatchStopSignals(std::int64_t force_end_ms);
 bool StopRequested();
 // True when stdin's other end was closed: the process that feeds this one went
 // away.

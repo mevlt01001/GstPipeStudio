@@ -4,12 +4,22 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <future>
+#include <memory>
 #include <mutex>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
+#include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "engine/supervisor/worker.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "os/process/process.h"
 #include "wire/wire.h"
@@ -22,7 +32,9 @@ using supervised::Worker;
 using Clock = std::chrono::steady_clock;
 
 double MsSince(Clock::time_point t) {
-  return std::chrono::duration<double, std::milli>(Clock::now() - t).count();
+  return std::chrono::duration<double, std::chrono::milliseconds::period>(
+             Clock::now() - t)
+      .count();
 }
 
 template <class T>
@@ -39,7 +51,7 @@ template <class T>
 std::variant<T, std::string> AskFresh(const std::string& worker_path,
                                       const os::Env& env,
                                       const wire::Request& q,
-                                      long watchdog_ms) {
+                                      std::int64_t watchdog_ms) {
   auto started = Worker::start(worker_path, env);
   if (auto* why = std::get_if<std::string>(&started)) return *why;
   return AnswerOf<T>(
@@ -58,8 +70,9 @@ os::Env searching(const std::vector<std::string>& plugin_dirs) {
     path += (path.empty() ? "" : ":") + folder;
   };
   for (const std::string& folder : plugin_dirs) add(folder);
-  for (const std::string& folder : os::PathList(inherited ? inherited : ""))
+  for (const std::string& folder : os::PathList(inherited ? inherited : "")) {
     add(folder);
+  }
   return {{"GST_PLUGIN_PATH_1_0", path}};
 }
 
@@ -84,7 +97,7 @@ Report failed(const std::string& why, Clock::time_point begin) {
 class SupervisedRun : public RunControl {
  public:
   SupervisedRun(const std::string& worker_path, const os::Env& env,
-                wire::Request q, long watchdog_ms,
+                wire::Request q, std::int64_t watchdog_ms,
                 std::shared_ptr<RunObserver> observer)
       : ended_(std::async(std::launch::async, [this, worker_path, env, q,
                                                watchdog_ms, observer] {
@@ -92,9 +105,11 @@ class SupervisedRun : public RunControl {
           observer->finished(result);
           return result;
         })) {}
+  SupervisedRun(const SupervisedRun&) = delete;
+  SupervisedRun& operator=(const SupervisedRun&) = delete;
   ~SupervisedRun() override { wait(); }
   void stop() override { stop_ = true; }
-  bool WaitFor(long ms) override {
+  bool WaitFor(std::int64_t ms) override {
     return ended_.wait_for(std::chrono::milliseconds(ms)) ==
            std::future_status::ready;
   }
@@ -102,7 +117,7 @@ class SupervisedRun : public RunControl {
 
  private:
   RunResult play(const std::string& worker_path, const os::Env& env,
-                 const wire::Request& q, long watchdog_ms,
+                 const wire::Request& q, std::int64_t watchdog_ms,
                  RunObserver& observer) {
     const Clock::time_point begin = Clock::now();
     RunResult r;
@@ -117,8 +132,9 @@ class SupervisedRun : public RunControl {
         [this] { return stop_.load(); }, watchdog_ms,
         [&](const MetricsSample& s) { observer.sample(s); });
     if (a.frame && a.frame->kind() == wire::Frame::Kind::kResult &&
-        a.frame->read(r))
+        a.frame->read(r)) {
       return r;
+    }
     r.end = a.stopped ? RunResult::End::kInterrupted : RunResult::End::kError;
     r.message = a.frame ? a.frame->text() : a.failure;
     r.ms = MsSince(begin);
@@ -141,7 +157,7 @@ struct SupervisorEngine::Impl {
   std::unique_ptr<Worker> idle_validator;
   std::shared_ptr<std::atomic<bool>>
       validating;  // the running validation's "superseded" flag
-  long refreshed =
+  std::int64_t refreshed =
       0;  // how many times: a validator from before the last one is not kept
 
   template <class T>
@@ -206,9 +222,10 @@ std::variant<std::vector<model::FactoryEntry>, std::string>
 SupervisorEngine::PluginFile(const std::string& path) {
   os::TempFolder folder("gps-plugin-file");  // made first, gone last: after the
                                              // worker that used it
-  if (folder.path().empty())
+  if (folder.path().empty()) {
     return std::string(
         "cannot make a temporary folder for the plugin's registry");
+  }
   // Its own empty registry (the user's is not touched), no plugin path (an
   // installed copy cannot shadow the file), every symbol bound at load (a
   // missing one fails now, not when an element is made).
@@ -242,12 +259,13 @@ Report SupervisorEngine::validate(const model::Plan& plan,
   const Clock::time_point begin = Clock::now();
   auto superseded = std::make_shared<std::atomic<bool>>(false);
   std::unique_ptr<Worker> worker;
-  long refreshed = 0;
+  std::int64_t refreshed = 0;
   {
     std::lock_guard<std::mutex> lock(impl_->validate_mutex);
-    if (impl_->validating)
+    if (impl_->validating) {
       *impl_->validating =
           true;  // the one before ends now; its caller hears it was stopped
+    }
     impl_->validating = superseded;
     worker = std::move(impl_->idle_validator);
     refreshed = impl_->refreshed;
@@ -255,8 +273,9 @@ Report SupervisorEngine::validate(const model::Plan& plan,
   if (worker && !worker->alive()) worker.reset();
   if (!worker) {
     auto started = Worker::start(impl_->options.worker_path, impl_->env);
-    if (auto* why = std::get_if<std::string>(&started))
+    if (auto* why = std::get_if<std::string>(&started)) {
       return failed(*why, begin);
+    }
     worker = std::move(std::get<std::unique_ptr<Worker>>(started));
   }
   wire::Request q = request(wire::Request::Op::kValidate);
@@ -271,8 +290,9 @@ Report SupervisorEngine::validate(const model::Plan& plan,
   auto r = AnswerOf<Report>(a);
   if (auto* why = std::get_if<std::string>(&r)) return failed(*why, begin);
   const bool current = impl_->refreshed == refreshed;
-  if (!a.stopped && current && !impl_->idle_validator)
+  if (!a.stopped && current && !impl_->idle_validator) {
     impl_->idle_validator = std::move(worker);  // clean: kept for the next one
+  }
   return std::get<Report>(r);
 }
 
@@ -287,19 +307,20 @@ RunHandle SupervisorEngine::run(const model::Plan& plan,
   q.measure = options.measure;
   // A run with a timeout ends by itself; the watchdog catches a worker that
   // does not. A run without one is watched by its caller (stop).
-  const long watchdog_ms = options.timeout_ms > 0
-                               ? options.timeout_ms + policy::kStopForceKillMs +
-                                     supervised::kWatchdogGraceMs
-                               : 0;
+  const std::int64_t watchdog_ms =
+      options.timeout_ms > 0 ? options.timeout_ms + policy::kStopForceKillMs +
+                                   supervised::kWatchdogGraceMs
+                             : 0;
   return RunHandle(std::make_unique<SupervisedRun>(impl_->options.worker_path,
                                                    impl_->env, q, watchdog_ms,
                                                    std::move(observer)));
 }
 
 std::variant<model::Imported, std::string> SupervisorEngine::import(
-    const std::string& launch_text, long probe_ms) {
-  if (auto why = policy::CheckProbe(probe_ms))
+    const std::string& launch_text, std::int64_t probe_ms) {
+  if (auto why = policy::CheckProbe(probe_ms)) {
     return *why;  // before the watchdog counts on it
+  }
   wire::Request q = request(wire::Request::Op::kImport, launch_text);
   q.timeout_ms = probe_ms;
   return AskFresh<model::Imported>(impl_->options.worker_path, impl_->env, q,

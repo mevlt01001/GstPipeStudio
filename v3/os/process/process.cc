@@ -4,16 +4,25 @@
 
 #include <fcntl.h>
 #include <signal.h>
+#include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include <cerrno>
 #include <chrono>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
+#include <optional>
 #include <sstream>
+#include <string>
 #include <thread>
+#include <utility>
+#include <variant>
+#include <vector>
 
 extern char** environ;
 
@@ -113,17 +122,18 @@ Process::~Process() {
   WaitExit(-1);
 }
 
-bool Process::WaitExit(long ms) {
+bool Process::WaitExit(std::int64_t ms) {
   const Clock::time_point end =
       Clock::now() + std::chrono::milliseconds(ms < 0 ? 0 : ms);
   while (!reaped_) {
     const pid_t r = waitpid(pid_, &status_, ms < 0 ? 0 : WNOHANG);
-    if (r == pid_ || (r < 0 && errno != EINTR))
+    if (r == pid_ || (r < 0 && errno != EINTR)) {
       reaped_ = true;
-    else if (ms >= 0 && Clock::now() >= end)
+    } else if (ms >= 0 && Clock::now() >= end) {
       return false;
-    else if (r == 0)
+    } else if (r == 0) {
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
   }
   return true;
 }
@@ -133,8 +143,9 @@ void Process::signal(int number) {
 }
 
 std::string Process::ExitText() const {
-  if (WIFSIGNALED(status_))
+  if (WIFSIGNALED(status_)) {
     return "crashed (signal " + std::to_string(WTERMSIG(status_)) + ")";
+  }
   return "exited unexpectedly (code " + std::to_string(WEXITSTATUS(status_)) +
          ")";
 }
@@ -150,8 +161,9 @@ std::string FindProgram(const std::string& name) {
     const std::string file = (folder.empty() ? "." : folder) + "/" + name;
     struct stat st{};
     if (stat(file.c_str(), &st) == 0 && S_ISREG(st.st_mode) &&
-        access(file.c_str(), X_OK) == 0)
+        access(file.c_str(), X_OK) == 0) {
       return file;
+    }
   }
   return "";
 }
@@ -160,12 +172,13 @@ bool Lines::read(int fd) {
   char chunk[65536];
   for (;;) {
     const ssize_t n = ::read(fd, chunk, sizeof chunk);
-    if (n > 0)
+    if (n > 0) {
       text_.append(chunk, static_cast<size_t>(n));
-    else if (n == 0)
+    } else if (n == 0) {
       return false;
-    else if (errno != EINTR)
+    } else if (errno != EINTR) {
       return errno == EAGAIN || errno == EWOULDBLOCK;
+    }
   }
 }
 

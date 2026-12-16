@@ -3,19 +3,25 @@
 // SPDX-License-Identifier: MIT
 #include "ai/transport/transport.h"
 
+#include <sys/types.h>
 #include <unistd.h>
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
+#include <cstdio>
+#include <functional>
 #include <mutex>
-#include <stdexcept>
+#include <string>
 #include <thread>
 #include <vector>
 
 #include "testing/check.h"
 
-using namespace gps;
+namespace ai = gps::ai;
+namespace json = gps::json;
+namespace testing = gps::testing;
 using ai::Reply;
 using ai::Request;
 
@@ -36,6 +42,8 @@ class Client {
       done_ = true;
     });
   }
+  Client(const Client&) = delete;
+  Client& operator=(const Client&) = delete;
   ~Client() {
     stop = true;
     end();
@@ -52,8 +60,9 @@ class Client {
     fd_[1] = -1;
   }
   bool ended() {  // within two seconds
-    for (int i = 0; i < 200 && !done_; ++i)
+    for (int i = 0; i < 200 && !done_; ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     return done_;
   }
   // Everything heard so far, once there are n lines.
@@ -70,8 +79,9 @@ class Client {
     return all.size() == n ? all.back() : "";
   }
   void started(int n) {  // until n requests were begun
-    for (int i = 0; i < 200 && begun_ < n; ++i)
+    for (int i = 0; i < 200 && begun_ < n; ++i) {
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
     GPS_CHECK_EQ(begun_.load(), n);
   }
   std::atomic<bool> let_go{false}, told{false}, stop{false};
@@ -85,7 +95,6 @@ class Client {
   Reply answer(const Request& r, const std::function<bool()>& stop) {
     ++begun_;
     if (r.method == "fail") return {"", -32601, "no such method"};
-    if (r.method == "throw") throw std::runtime_error("it broke");
     while (r.method == "slow" && !let_go) {
       if (stop()) {
         told = true;
@@ -156,11 +165,10 @@ void framing() {
   GPS_CHECK_EQ(c.only(++n), error("7", -32602, "params must be an object"));
   c.line(ask("8", "fail"));
   GPS_CHECK_EQ(c.only(++n), error("8", -32601, "no such method"));
-  c.line(ask("9", "throw"));
-  GPS_CHECK_EQ(c.only(++n), error("9", -32603, "it broke"));
   for (const char* notification : {"{\"method\":\"notifications/initialized\"}",
-                                   "{\"method\":\"a\",\"params\":3}"})
+                                   "{\"method\":\"a\",\"params\":3}"}) {
     c.line(notification);
+  }
   c.line(ask("10", "a"));  // they got no answer
   GPS_CHECK_EQ(c.only(++n), result("10", "a"));
 

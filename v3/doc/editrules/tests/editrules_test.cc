@@ -2,10 +2,22 @@
 // SPDX-License-Identifier: MIT
 #include "doc/editrules/editrules.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
 #include "engine/api/tests/fake.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace model = gps::model;
+namespace testing = gps::testing;
 using doc::Editor;
 using doc::Ends;
 using model::Graph;
@@ -17,17 +29,19 @@ testing::FakeEngine g_engine;
 // A document with one element "<factory>" of each, named by its factory.
 Graph with(const std::vector<std::string>& factories) {
   Graph g;
-  for (const std::string& f : factories)
+  for (const std::string& f : factories) {
     g.add(Graph::Element{f, f, "", {}, {}, {}});
+  }
   return g;
 }
 
 // Every link as "src.pad>sink.pad", in one line.
 std::string links(const Graph& g) {
   std::string out;
-  for (const auto& l : g.links())
+  for (const auto& l : g.links()) {
     out += (out.empty() ? "" : " ") + model::DisplayName(l.src) + ">" +
            model::DisplayName(l.sink);
+  }
   return out;
 }
 
@@ -44,8 +58,9 @@ void ok(const doc::Why& why) {
 
 void refused(const doc::Why& why, const std::string& text) {
   GPS_CHECK(why && testing::contains(*why, text));
-  if (why && !testing::contains(*why, text))
+  if (why && !testing::contains(*why, text)) {
     std::printf("   said: %s\n   want: %s\n", why->c_str(), text.c_str());
+  }
 }
 
 void pads() {
@@ -194,8 +209,9 @@ void unlinking() {
   std::puts("-- taking links away: the later Request pads move down");
   Graph g = with({"tee", "k1", "k2", "k3", "decodebin"});
   Editor e(g, g_engine);
-  for (const char* k : {"k1", "k2", "k3"})
+  for (const char* k : {"k1", "k2", "k3"}) {
     ok(e.connect({"tee", "", k, ""}, ""));
+  }
   refused(e.disconnect("tee", ""),
           "tee has several linked src pads, name one: src_%u#0, src_%u#1, "
           "src_%u#2");
@@ -326,8 +342,9 @@ void values() {
   GPS_CHECK(g.exposed().size() == 1 && g.exposed()[0].property == "pattern");
   refused(e.expose("x", v, "colour"), "has no property colour");
   refused(e.expose("x", "nobody", "colour"), "no element named nobody");
-  for (const char* bad : {"", "a=b", "a\nb"})
+  for (const char* bad : {"", "a=b", "a\nb"}) {
     refused(e.expose(bad, v, "pattern"), "cannot be a parameter's name");
+  }
 
   std::puts("-- append: new names, the same links");
   Graph other = with({"videotestsrc", "tee", "compositor"});
@@ -358,9 +375,10 @@ void references() {
       Graph::Link{{"decodebin", "src_%u", 0}, {"identity", "sink"}, "", {}});
   cam.add(Graph::Expose{"wide", "queue", "max-size-buffers"});
   std::string open;
-  for (const auto& p : doc::OpenPads(cam, g_engine))
+  for (const auto& p : doc::OpenPads(cam, g_engine)) {
     open +=
         (open.empty() ? "" : " ") + std::string(p.is_src ? "<" : "") + p.name;
+  }
   GPS_CHECK_EQ(
       open,
       std::string(
@@ -442,23 +460,27 @@ void references() {
 int main() {
   g_engine.knows("videotestsrc", "<src", {"pattern", "num-buffers", "-stats"});
   for (const char* v : {"v1", "v2", "v3", "v4"}) g_engine.knows(v, "<src");
-  for (const char* k : {"k1", "k2", "k3", "fakesink"})
+  for (const char* k : {"k1", "k2", "k3", "fakesink"}) {
     g_engine.knows(k, "sink", {"sync"});
-  for (const char* q : {"queue", "identity", "a", "b", "c"})
+  }
+  for (const char* q : {"queue", "identity", "a", "b", "c"}) {
     g_engine.knows(q, "sink|<src", {"max-size-buffers", "sync"});
+  }
   g_engine.knows("tee", "sink|<src_%u?");
   g_engine.knows("decodebin", "sink|<src_%u~");
   g_engine.knows("wavparse", "sink|<src~");
   g_engine.knows("demux", "sink|<audio_%u~|<video_%u~");
   g_engine.knows("multi", "sink");
   g_engine.knows("compositor", "sink_%u?|<src");
-  for (const char* p : {"xpos", "ypos"})
+  for (const char* p : {"xpos", "ypos"}) {
     g_engine.known["compositor"]
         .pad_templates[0]
         .pad_properties.emplace_back()
         .name = p;
-  for (auto& p : g_engine.known["compositor"].pad_templates[0].pad_properties)
+  }
+  for (auto& p : g_engine.known["compositor"].pad_templates[0].pad_properties) {
     p.writable = true;
+  }
   g_engine.knows("flvmux", "audio?|video?|<src");
   g_engine.knows("overlay", "video_sink|text_sink|<src");
   g_engine.knows("conf", "");  // a gstgpsconf element

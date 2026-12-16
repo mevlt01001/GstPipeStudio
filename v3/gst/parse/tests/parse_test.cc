@@ -3,19 +3,30 @@
 // SPDX-License-Identifier: MIT
 #include "gst/parse/parse.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <variant>
+
 #include <gst/gst.h>
 
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace gst = gps::gst;
+namespace model = gps::model;
 using gps::testing::contains;
 
 namespace {
 
-model::Imported parsed(const std::string& text, long probe_ms = 0) {
+model::Imported parsed(const std::string& text, std::int64_t probe_ms = 0) {
   auto r = gst::ParseLaunch(text, probe_ms);
-  if (auto* why = std::get_if<std::string>(&r))
+  if (auto* why = std::get_if<std::string>(&r)) {
     std::printf("   %s -> %s\n", text.c_str(), why->c_str());
+  }
   GPS_CHECK(std::holds_alternative<model::Imported>(r));
   return std::holds_alternative<model::Imported>(r)
              ? std::get<model::Imported>(r)
@@ -66,9 +77,10 @@ int main(int argc, char** argv) {
   GPS_CHECK((only(p.plan, "videotestsrc").props ==
              std::map<std::string, std::string>{{"is-live", "true"}}));
   GPS_CHECK_EQ(only(p.plan, "fakesink").props.at("sync"), std::string("false"));
-  if (p.plan.links.size() == 2)
+  if (p.plan.links.size() == 2) {
     GPS_CHECK_EQ(LinkText(p.plan.links[0]),
                  std::string("videotestsrc_0.src -> queue_1.sink"));
+  }
   GPS_CHECK(!model::check(p.plan));
 
   std::puts(
@@ -92,25 +104,28 @@ int main(int argc, char** argv) {
   GPS_CHECK(p.plan.links.size() == 5 &&
             only(p.plan, "tee").request_src.at("src_%u") == 2);
   std::string mixer = "compositor name=mix ! fakesink";
-  for (int i = 0; i < 6; ++i)
+  for (int i = 0; i < 6; ++i) {
     mixer += " videotestsrc pattern=" + std::to_string(i) + " ! mix.sink_" +
              std::to_string(i);
+  }
   p = parsed(mixer);
   GPS_CHECK(
       (p.request_sink == std::map<std::string, std::map<std::string, int>>{
                              {"compositor_6", {{"sink_%u", 6}}}}));
   GPS_CHECK_EQ(p.plan.links.size(), size_t(7));
-  for (size_t i = 0; i < 6 && i < p.plan.links.size(); ++i)
+  for (size_t i = 0; i < 6 && i < p.plan.links.size(); ++i) {
     GPS_CHECK_EQ(
         LinkText(p.plan.links[i]),
         "videotestsrc_" + std::to_string(i) + ".src -> compositor_6.sink_%u");
+  }
   p = parsed("audiotestsrc ! alawenc ! flvmux ! fakesink");
   GPS_CHECK(
       p.request_sink.empty());  // "audio" is no template: its link names it
   GPS_CHECK_EQ(LinkText(p.plan.links[1]),
                std::string("alawenc_1.src -> flvmux_2.audio"));
-  for (const auto& l : p.plan.links)
+  for (const auto& l : p.plan.links) {
     GPS_CHECK(l.sink_pad_props.empty());  // nobody wrote on a pad
+  }
 
   std::puts(
       "-- what was written is kept: against a misleading default, and on the "

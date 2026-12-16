@@ -3,15 +3,26 @@
 #include "doc/session/session.h"
 
 #include <stdlib.h>
-#include <sys/stat.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
 
+#include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
+#include "model/graph/graph.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace engine = gps::engine;
+namespace model = gps::model;
+namespace os = gps::os;
+namespace testing = gps::testing;
 using doc::Session;
 using doc::Validation;
 using gps::testing::contains;

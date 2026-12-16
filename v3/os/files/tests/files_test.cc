@@ -3,12 +3,16 @@
 // SPDX-License-Identifier: MIT
 #include "os/files/files.h"
 
+#include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <variant>
+#include <vector>
 
 #include "testing/check.h"
 
@@ -30,8 +34,9 @@ int main() {
   GPS_CHECK(gps::os::PathList("").empty());
   {
     gps::os::TempFolder t("gps-v3-files");
-    for (const char* n : {"b.conf", "a.conf", ".conf", "notes.txt"})
+    for (const char* n : {"b.conf", "a.conf", ".conf", "notes.txt"}) {
       std::fclose(std::fopen((t.path() + "/" + n).c_str(), "w"));
+    }
     mkdir((t.path() + "/dir.conf").c_str(), 0700);
     GPS_CHECK(
         (gps::os::FilesIn(t.path(), ".conf") ==
@@ -101,6 +106,18 @@ int main() {
     GPS_CHECK(gps::os::exists(root + "/broken") &&
               !gps::os::exists(root + "/none"));
     GPS_CHECK_EQ(gps::os::AbsolutePath(""), std::string());
+    GPS_CHECK_EQ(gps::os::AbsolutePath("/a//b/./c/../"), std::string("/a/b"));
+    GPS_CHECK_EQ(gps::os::AbsolutePath("/../x/.."), std::string("/"));
+    {
+      char here[4096];
+      GPS_CHECK(getcwd(here, sizeof here) != nullptr);
+      GPS_CHECK_EQ(gps::os::AbsolutePath("."), std::string(here));
+      GPS_CHECK_EQ(gps::os::AbsolutePath("x/y/.."), std::string(here) + "/x");
+    }
+    GPS_CHECK(
+        std::get<std::int64_t>(gps::os::SizeOf(place + "/f")) == 1 &&
+        std::get<std::string>(gps::os::SizeOf(root)) == "Is a directory" &&
+        std::holds_alternative<std::string>(gps::os::SizeOf(root + "/none")));
     GPS_CHECK(gps::os::IsFolder(root) && gps::os::IsFolder(root + "/link") &&
               !gps::os::IsFolder(place + "/f") &&
               !gps::os::IsFolder(root + "/none"));

@@ -4,8 +4,13 @@
 #include "ai/tools/tools.h"
 
 #include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "ai/tools/table.h"
+#include "json/json.h"
 
 namespace gps::ai {
 namespace {
@@ -28,8 +33,9 @@ std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
       if (!a.one_of.empty() && std::find(a.one_of.begin(), a.one_of.end(),
                                          TextOf(v)) == a.one_of.end()) {
         std::string all;
-        for (const std::string& o : a.one_of)
+        for (const std::string& o : a.one_of) {
           all += (all.empty() ? "one of " : ", ") + o;
+        }
         return all;
       }
       return std::nullopt;
@@ -41,8 +47,9 @@ std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
                                  : std::optional<std::string>("true or false");
     case Type::kObject: {
       bool good = v.type == Is::kObject;
-      for (const auto& member : v.members)
+      for (const auto& member : v.members) {
         good = good && IsText(member.second, a.nullable);
+      }
       return good ? std::nullopt
                   : std::optional<std::string>(
                         "an object with a text, a number, true or false for "
@@ -96,19 +103,21 @@ std::vector<Argument> FieldsOfAll() {
       if (f == fields.end()) f = fields.insert(f, {a, {}});
       auto m = std::find_if(f->meanings.begin(), f->meanings.end(),
                             [&](const auto& x) { return x.first == a.help; });
-      if (m == f->meanings.end())
+      if (m == f->meanings.end()) {
         f->meanings.emplace_back(a.help, o.name);
-      else
+      } else {
         m->second += ", " + o.name;
+      }
     }
   }
   std::vector<Argument> all{op};
   for (Field& f : fields) {
     f.argument.required = false;
     f.argument.help.clear();
-    for (const auto& [help, names] : f.meanings)
+    for (const auto& [help, names] : f.meanings) {
       f.argument.help +=
           (f.argument.help.empty() ? "" : "; ") + names + ": " + help;
+    }
     all.push_back(f.argument);
   }
   return all;
@@ -155,8 +164,9 @@ void schema(json::Writer& w, const std::vector<Argument>& arguments) {
     SchemaOf(w, a);
   }
   w.end().key("required").BeginArray();
-  for (const Argument& a : arguments)
+  for (const Argument& a : arguments) {
     if (a.required) w.string(a.name);
+  }
   w.end().end();
 }
 
@@ -347,8 +357,9 @@ std::optional<std::string> problem(const std::vector<Argument>& takes,
                      [&, n = name](const Argument& x) { return x.name == n; });
     if (a == takes.end()) {
       std::string all;
-      for (const Argument& x : takes)
+      for (const Argument& x : takes) {
         if (!x.help.empty()) all += (all.empty() ? "" : ", ") + x.name;
+      }
       return "unknown field \"" + name + "\"; it takes " +
              (all.empty() ? "none" : all);
     }
@@ -356,8 +367,9 @@ std::optional<std::string> problem(const std::vector<Argument>& takes,
     if (auto must = wrong(*a, value)) return name + " must be " + *must;
   }
   for (const Argument& a : takes) {
-    if (a.required && !ai::given(given, a.name.c_str()))
+    if (a.required && !ai::given(given, a.name.c_str())) {
       return a.name + " is missing";
+    }
   }
   return std::nullopt;
 }
@@ -401,12 +413,13 @@ std::string ToolList() {
         .string(t.help)
         .key("inputSchema");
     schema(w, t.arguments);
-    if (!t.changes)
+    if (!t.changes) {
       w.key("annotations")
           .BeginObject()
           .key("readOnlyHint")
           .boolean(true)
           .end();
+    }
     w.end();
   }
   return w.end().end().str();

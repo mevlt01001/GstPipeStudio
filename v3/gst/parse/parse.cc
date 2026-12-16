@@ -4,8 +4,13 @@
 #include "gst/parse/parse.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <string>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "doc/launchtext/launchtext.h"
@@ -13,6 +18,7 @@
 #include "gst/value/value.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 
 namespace gps::gst {
 namespace {
@@ -38,8 +44,9 @@ template <class T>
 std::vector<Held<T>> HeldByName(gpointer owner, GList* const& list) {
   std::vector<Held<T>> out;
   GST_OBJECT_LOCK(owner);
-  for (GList* i = list; i; i = i->next)
+  for (GList* i = list; i; i = i->next) {
     out.emplace_back(static_cast<T*>(gst_object_ref(i->data)));
+  }
   GST_OBJECT_UNLOCK(owner);
   std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
     return NameOf(a.get()) < NameOf(b.get());
@@ -62,8 +69,9 @@ bool IsPlainBin(GstElement* e) {
 }
 
 Elements ElementsOf(GstElement* root) {
-  if (IsPlainBin(root))
+  if (IsPlainBin(root)) {
     return HeldByName<GstElement>(root, GST_BIN_CHILDREN(root));
+  }
   Elements one;
   one.emplace_back(GST_ELEMENT(gst_object_ref(root)));
   return one;
@@ -86,19 +94,21 @@ bool HasSometimesTemplate(const Held<GstElement>& element) {
       factory ? gst_element_factory_get_static_pad_templates(factory) : nullptr;
   for (; templates; templates = templates->next) {
     if (static_cast<const GstStaticPadTemplate*>(templates->data)->presence ==
-        GST_PAD_SOMETIMES)
+        GST_PAD_SOMETIMES) {
       return true;
+    }
   }
   return false;
 }
 
 // Plays the pipeline until its first error, its end or the time is up:
 // decodebin and the like make their pads then.
-void probe(GstElement* root, long ms, Warnings& warnings) {
+void probe(GstElement* root, std::int64_t ms, Warnings& warnings) {
   if (gst_element_set_state(root, GST_STATE_PLAYING) ==
-      GST_STATE_CHANGE_FAILURE)
+      GST_STATE_CHANGE_FAILURE) {
     warnings.push_back(
         "the short probe could not start; dynamic links may be missing");
+  }
   Held<GstBus> bus(gst_element_get_bus(root));
   if (!bus) return;  // a single element has none
   GstMessage* message = gst_bus_timed_pop_filtered(
@@ -125,8 +135,10 @@ std::vector<GstElement*> FlowOrder(const Elements& by_name) {
   for (GstElement* e : left) {
     for (const auto& pad : SrcPads(e)) {
       const Peer peer = PeerOf(pad.get());
-      if (std::find(left.begin(), left.end(), peer.element.get()) == left.end())
+      if (std::find(left.begin(), left.end(), peer.element.get()) ==
+          left.end()) {
         continue;
+      }
       downstream[e].push_back(peer.element.get());
       ++waits_for[peer.element.get()];
     }
@@ -134,8 +146,9 @@ std::vector<GstElement*> FlowOrder(const Elements& by_name) {
   while (!left.empty()) {
     auto next = std::find_if(left.begin(), left.end(),
                              [&](GstElement* e) { return waits_for[e] == 0; });
-    if (next == left.end())
+    if (next == left.end()) {
       next = left.begin();  // a cycle: any order, model::check refuses it
+    }
     for (GstElement* e : downstream[*next]) --waits_for[e];
     out.push_back(*next);
     left.erase(next);
@@ -153,8 +166,9 @@ class Fresh {
     Held<GstElement>& made = made_[like];
     GstElementFactory* factory = gst_element_get_factory(like);
     if (!made && factory) {
-      if (GstElement* e = gst_element_factory_create(factory, nullptr))
+      if (GstElement* e = gst_element_factory_create(factory, nullptr)) {
         made.reset(GST_ELEMENT(gst_object_ref_sink(e)));
+      }
     }
     return made.get();
   }
@@ -181,8 +195,9 @@ void ReadPads(GstElement* e, model::Plan::Element& made,
   for (const auto& pad : SinkPads(e)) {
     const PadOrigin origin = pad_origin(pad.get());
     if (origin.presence == PadPresence::kRequest &&
-        model::IsTemplateName(origin.template_name))
+        model::IsTemplateName(origin.template_name)) {
       ++out.request_sink[made.name][origin.template_name];
+    }
   }
   std::map<std::string, int>
       arrived;  // per template, as gst.pipeline counts them
@@ -190,8 +205,9 @@ void ReadPads(GstElement* e, model::Plan::Element& made,
     const PadOrigin origin = pad_origin(pad.get());
     const bool always = origin.presence == PadPresence::kAlways;
     const int ordinal = always ? -1 : arrived[origin.template_name]++;
-    if (origin.presence == PadPresence::kRequest)
+    if (origin.presence == PadPresence::kRequest) {
       ++made.request_src[origin.template_name];
+    }
     const Peer peer = PeerOf(pad.get());
     if (!peer.pad) continue;
     const auto target = names.find(peer.element.get());
@@ -215,7 +231,7 @@ void ReadPads(GstElement* e, model::Plan::Element& made,
 }  // namespace
 
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
-                                                       long probe_ms) {
+                                                       std::int64_t probe_ms) {
   const std::string description = doc::NormalizeLaunch(text);
   if (description.empty()) return "pipeline description is empty";
   GError* error = nullptr;
@@ -235,9 +251,10 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   Fresh fresh;
   std::map<GstElement*, std::map<std::string, std::string>>
       written;  // read before playing changes any
-  for (const auto& e : elements)
+  for (const auto& e : elements) {
     written[e.get()] =
         ChangedProperties(e.get(), fresh.element(e.get()), out.warnings);
+  }
   if (probe_ms > 0 &&
       std::any_of(elements.begin(), elements.end(), HasSometimesTemplate)) {
     probe(root.get(), probe_ms, out.warnings);
@@ -249,9 +266,10 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   model::ElementNames new_names;
   for (GstElement* e : order) {
     GstElementFactory* factory = gst_element_get_factory(e);
-    if (!factory || IsPlainBin(e))
+    if (!factory || IsPlainBin(e)) {
       return "the description holds a bin, ( ... ); a pipeline document has "
              "only elements";
+    }
     model::Plan::Element made;
     made.factory = NameOf(factory);
     made.name = names[e] = new_names.fresh(made.factory);
@@ -261,8 +279,9 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                      : ChangedProperties(e, fresh.element(e), out.warnings);
     out.plan.elements.push_back(std::move(made));
   }
-  for (size_t i = 0; i < order.size(); ++i)
+  for (size_t i = 0; i < order.size(); ++i) {
     ReadPads(order[i], out.plan.elements[i], names, fresh, out);
+  }
   out.next = new_names.next();
   return out;
 }

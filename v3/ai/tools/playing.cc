@@ -3,21 +3,29 @@
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <variant>
+#include <vector>
 
 #include "ai/tools/table.h"
+#include "ai/tools/tools.h"
+#include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/files/files.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
 namespace {
 
-using Milliseconds = std::chrono::duration<double, std::milli>;
+using Milliseconds =
+    std::chrono::duration<double, std::chrono::milliseconds::period>;
 
 constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 1500;
 constexpr double kReadMs = 10'000;  // how long a media file may be read
@@ -40,8 +48,9 @@ class Samples : public engine::RunObserver {
       for (auto count : {&engine::ElementMetrics::input_buffers,
                          &engine::ElementMetrics::output_buffers,
                          &engine::ElementMetrics::qos_processed,
-                         &engine::ElementMetrics::qos_dropped})
+                         &engine::ElementMetrics::qos_dropped}) {
         sum_[i].*count += last_[i].*count;
+      }
     }
   }
   void finished(const engine::RunResult&) override {}
@@ -85,8 +94,9 @@ wire::Probe play(engine::Engine& engine, const model::Plan& plan, double ms,
 Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
                             const Stop& stop) {
   const model::Graph& g = studio.session.graph();
-  if (g.elements().empty() && g.templates().empty())
+  if (g.elements().empty() && g.templates().empty()) {
     return no("Cannot probe empty pipeline");
+  }
   const auto planned = studio.session.plan();
   if (auto* why = std::get_if<std::string>(&planned)) return no(*why);
   const double ms = std::clamp(number(arguments, "durationMs", kProbeMs),
@@ -100,9 +110,11 @@ Answer InspectMedia(const Studio& studio, const json::Value& arguments,
                     const Stop& stop) {
   wire::Media media;
   media.path = text(arguments, "path");
-  std::error_code error;
-  media.bytes = std::filesystem::file_size(media.path, error);
-  if (error) return no("cannot read " + media.path + ": " + error.message());
+  const auto size = os::SizeOf(media.path);
+  if (const auto* why = std::get_if<std::string>(&size)) {
+    return no("cannot read " + media.path + ": " + *why);
+  }
+  media.bytes = static_cast<std::uint64_t>(std::get<std::int64_t>(size));
 
   model::Plan plan;
   plan.elements = {{"file", "filesrc", {{"location", media.path}}, {}},
@@ -119,15 +131,17 @@ Answer InspectMedia(const Studio& studio, const json::Value& arguments,
     plan.links.push_back({*key, {end, "sink"}, "", {}});
     media.streams.push_back({pad.caps, 0});
   }
-  if (media.streams.empty())
+  if (media.streams.empty()) {
     return no(media.path + (seen.message.empty() ? ": no media was found in it"
                                                  : ": " + seen.message));
+  }
 
   const wire::Probe read = play(studio.engine, plan, kReadMs, stop);
   media.result = read.result;
   for (size_t i = 0; i + 2 < read.elements.size() && i < media.streams.size();
-       ++i)
+       ++i) {
     media.streams[i].buffers = read.elements[i + 2].input_buffers;
+  }
   return {wire::ToJson(media)};
 }
 

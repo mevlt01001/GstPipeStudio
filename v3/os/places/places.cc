@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <cstdlib>
+#include <string>
 
 #include "os/cli/cli.h"
 #include "os/files/files.h"

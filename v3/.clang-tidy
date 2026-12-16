@@ -1,6 +1,5 @@
 # v3/.clang-tidy – the Google C++ style of v3, checked by clang-tidy (plan: docs/v3/style-google.md §4.1).
-# Based on google-cloud-cpp's file; the differences are commented. WarningsAsErrors '*' comes once the migration
-# steps S2–S6 leave no warning; until then v3/scripts/lint.sh counts them.
+# Based on google-cloud-cpp's file; the differences are commented. Every finding is an error (since S6).
 Checks: >
   -*,
   google-*,
@@ -15,7 +14,10 @@ Checks: >
   modernize-use-using,
   cppcoreguidelines-special-member-functions
 HeaderFilterRegex: '/v3/.*'
+WarningsAsErrors: '*'
 CheckOptions:
+  # Google's "neither copyable nor movable" deletes the copy operations only; the moves are then not declared either.
+  cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted: true
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase
@@ -52,6 +54,9 @@ CheckOptions:
   readability-identifier-naming.MacroDefinitionPrefix: GPS_
   # Header guards (check_uses.py), and the macros GStreamer reads by name (GST_PLUGIN_DEFINE, GST_DEBUG).
   readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(GPS_[A-Z0-9_]+_H_|PACKAGE|GST_CAT_DEFAULT)$'
+  # GStreamer and GLib are included only through their umbrella headers (<gst/gst.h>, <glib.h>); include-cleaner would
+  # ask for their inner headers, so it leaves their symbols and headers alone; so too glibc's private bits/ headers.
+  misc-include-cleaner.IgnoreHeaders: 'gstreamer-1\.0/gst/.*;glib-2\.0/.*;bits/.*'
   # The standard headers Google bans. A library's headers (GStreamer, GLib, Qt) are the layering check's: a module
   # includes them only with the library in its LIBS (v3/cmake/module.cmake).
   portability-restrict-system-includes.Includes: '*,-filesystem,-ratio,-cfenv'

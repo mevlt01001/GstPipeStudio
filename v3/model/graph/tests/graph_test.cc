@@ -5,7 +5,9 @@
 
 #include "testing/check.h"
 
-using namespace gps::model;
+using gps::model::ElementNames;
+using gps::model::Graph;
+using gps::model::SuffixOf;
 
 int main() {
   ElementNames fresh;
@@ -22,8 +24,9 @@ int main() {
   GPS_CHECK_EQ(more.fresh("tee"), std::string("tee_6"));
 
   GPS_CHECK_EQ(SuffixOf("avidemux_12"), 12);
-  for (const char* none : {"avidemux", "a_", "a_1x", "a_123456789"})
+  for (const char* none : {"avidemux", "a_", "a_1x", "a_123456789"}) {
     GPS_CHECK_EQ(SuffixOf(none), -1);
+  }
 
   Graph copies;
   copies.add(Graph::Element{"q_0", "queue", "in#1", {}, {}, {}});
@@ -33,8 +36,9 @@ int main() {
   copies.add(Graph::Template{"cam#1", {{"template", "cam"}}});
   GPS_CHECK(copies.holds("in#1") && copies.holds("out#1") &&
             !copies.holds("cam#1"));
-  for (const auto& t : copies.templates())
+  for (const auto& t : copies.templates()) {
     GPS_CHECK_EQ(copies.IsReference(t), t.id == "cam#1");
+  }
   copies.elements().clear();
   GPS_CHECK(!copies.holds("in#1") &&
             !copies.IsReference(

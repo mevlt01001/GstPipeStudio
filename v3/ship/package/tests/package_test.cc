@@ -4,18 +4,38 @@
 // SPDX-License-Identifier: MIT
 #include "ship/package/package.h"
 
+#include <stdlib.h>
 #include <sys/stat.h>
 
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <map>
+#include <string>
+#include <variant>
+#include <vector>
 
+#include "engine/api/api.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
 #include "os/files/files.h"
+#include "ship/manifest/manifest.h"
 #include "ship/package/documents.h"
 #include "testing/check.h"
 
-using namespace gps;
-using namespace gps::ship;
+namespace engine = gps::engine;
+namespace model = gps::model;
+namespace os = gps::os;
+namespace testing = gps::testing;
+using gps::ship::GuideText;
+using gps::ship::Manifest;
+using gps::ship::Order;
+using gps::ship::Outcome;
+using gps::ship::package;
+using gps::ship::Param;
+using gps::ship::Places;
+using gps::ship::Port;
 using gps::testing::contains;
 
 namespace {
@@ -148,10 +168,12 @@ int main() {
 
   // before any program is started
   GPS_CHECK_EQ(named(""), std::string("Module name cannot be empty."));
-  for (const char* bad : {"123bad", "BadUpper", "a-b", "_a", "é", "a b"})
+  for (const char* bad : {"123bad", "BadUpper", "a-b", "_a", "é", "a b"}) {
     GPS_CHECK(contains(named(bad), "must start with a lowercase letter"));
-  for (const char* good : {"a", "a_1", "cam2_gst"})
+  }
+  for (const char* good : {"a", "a_1", "cam2_gst"}) {
     GPS_CHECK(contains(named(good), "kit was not found"));  // the next question
+  }
   GPS_CHECK_EQ(named("gstdemo"),
                std::string("Module name must not start with \"gst\"."));
   GPS_CHECK_EQ(package(catalog, order, {kit, ""}, {}, {}).message,
@@ -258,8 +280,9 @@ int main() {
   order.plan.elements.push_back({"f", "filter", {}, {}});
   order.plan.elements.push_back({"m", "mux", {}, {}});
   order.plan.elements.push_back({"k2", "sink", {}, {}});
-  for (const char* p : {"flag", "i", "u", "l", "ul", "f", "d", "e"})
+  for (const char* p : {"flag", "i", "u", "l", "ul", "f", "d", "e"}) {
     order.plan.params.push_back({std::string("p_") + p, "s", p});
+  }
   order.description = "It's \"quoted\" \\ ü";
   std::string beside;
   catalog.while_loading = [&](const std::string& path) {
@@ -301,17 +324,19 @@ int main() {
   GPS_CHECK_EQ(m.name + "|" + m.version + "|" + m.description,
                "demo|0.1.0|" + order.description);
   std::string said;
-  for (const Port& p : m.ports)
+  for (const Port& p : m.ports) {
     said += p.name + (p.is_src ? " out " : " in ") + p.element + "." + p.pad +
             " " + p.caps + "; ";
+  }
   GPS_CHECK_EQ(
       said,
       std::string("f_sink in f.sink sink caps; f_src out f.src src caps; m_src "
                   "out m.src src caps; k2_sink in k2.sink sink caps; "));
   said.clear();
-  for (const Param& p : m.params)
+  for (const Param& p : m.params) {
     said += p.name + " " + p.element + "." + p.property + " " + NameOf(p.type) +
             " " + p.default_value + "; ";
+  }
   GPS_CHECK_EQ(
       said,
       std::string("p_flag s.flag bool the default; p_i s.i int64 7; p_u s.u "
@@ -341,8 +366,9 @@ int main() {
         "g++ -std=c++17 example_host.cpp src/pipeline.cpp -Iinclude -ldl "
         "-lpthread",
         "gst-launch-1.0 demo", "   - f_src (setFrameCallback): src caps",
-        "   - f_sink (pushFrame): sink caps", "## Threads"})
+        "   - f_sink (pushFrame): sink caps", "## Threads"}) {
     GPS_CHECK(contains(guide, part));
+  }
   Manifest odd;
   odd.name = "odd";
   odd.params = {{"a", "e", "p", "x|y\nz", Param::Type::kString}};

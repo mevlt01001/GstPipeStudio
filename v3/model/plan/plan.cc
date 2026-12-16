@@ -4,7 +4,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
+#include <map>
+#include <optional>
 #include <set>
+#include <string>
+#include <vector>
+
+#include "model/padkey/padkey.h"
 
 namespace gps::model {
 namespace {
@@ -38,14 +45,17 @@ std::optional<PlanError> check(const Plan& plan) {
   for (size_t i = 0; i < plan.elements.size(); ++i) {
     const Plan::Element& e = plan.elements[i];
     if (!ValidName(e.name)) return error("bad element name '" + e.name + "'");
-    if (e.factory.empty())
+    if (e.factory.empty()) {
       return error("element " + e.name + " has no factory");
-    if (!index.emplace(e.name, i).second)
+    }
+    if (!index.emplace(e.name, i).second) {
       return error("two elements are named " + e.name);
+    }
     for (const auto& r : e.request_src) {
-      if (r.second < 0)
+      if (r.second < 0) {
         return error("element " + e.name +
                      ": a request pad count cannot be negative");
+      }
     }
   }
 
@@ -57,13 +67,16 @@ std::optional<PlanError> check(const Plan& plan) {
     const auto from = index.find(l.src.element),
                to = index.find(l.sink.element);
     if (from == index.end() || to == index.end() ||
-        l.src.template_name.empty() || l.sink.name.empty())
+        l.src.template_name.empty() || l.sink.name.empty()) {
       return error("link " + l.src.element + " -> " + l.sink.element +
                    " names a missing element or an empty pad");
-    if (!src_pads.insert(l.src).second)
+    }
+    if (!src_pads.insert(l.src).second) {
       return error("src pad " + DisplayName(l.src) + " has two links");
-    if (!l.sink.IsRequestTemplate() && !sink_pads.insert(l.sink).second)
+    }
+    if (!l.sink.IsRequestTemplate() && !sink_pads.insert(l.sink).second) {
       return error("sink pad " + DisplayName(l.sink) + " has two links");
+    }
     downstream[from->second].push_back(to->second);
     ++incoming[to->second];
   }
@@ -78,16 +91,19 @@ std::optional<PlanError> check(const Plan& plan) {
       if (--incoming[next] == 0) ready.push_back(next);
     }
   }
-  if (ready.size() != plan.elements.size())
+  if (ready.size() != plan.elements.size()) {
     return error("the links make a cycle");
+  }
 
   std::set<std::string> names;
   for (const Plan::Param& p : plan.params) {
-    if (p.name.empty() || !names.insert(p.name).second)
+    if (p.name.empty() || !names.insert(p.name).second) {
       return error("parameter '" + p.name + "' is empty or named twice");
-    if (!index.count(p.element) || p.property.empty())
+    }
+    if (!index.count(p.element) || p.property.empty()) {
       return error("parameter '" + p.name +
                    "' names a missing element or property");
+    }
   }
   return std::nullopt;
 }
@@ -95,9 +111,10 @@ std::optional<PlanError> check(const Plan& plan) {
 std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values) {
   for (const auto& v : values) {
-    if (!plan.param(v.first))
+    if (!plan.param(v.first)) {
       return error("unknown parameter: " + v.first +
                    ", the plan exposes no such name");
+    }
   }
   return std::nullopt;
 }

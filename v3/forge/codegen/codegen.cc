@@ -4,10 +4,15 @@
 #include "forge/codegen/codegen.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <variant>
 #include <vector>
 
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
+#include "forge/spec/spec.h"
 
 namespace gps::forge {
 namespace {
@@ -37,8 +42,9 @@ const ArchetypeCode& CodeOf(const Spec& spec) {
 
 std::string joined(const std::vector<std::string>& parts, const char* between) {
   std::string out;
-  for (const std::string& part : parts)
+  for (const std::string& part : parts) {
     out += (out.empty() ? "" : between) + part;
+  }
   return out;
 }
 
@@ -53,8 +59,9 @@ std::string member(const Property& p) {
 std::string PortLine(const Port& p) {
   const std::string same = quoted(p.name) + ", " + codegen::caps(p) +
                            ", Presence::" + NameOf(p.presence);
-  if (p.direction == Direction::kSrc)
+  if (p.direction == Direction::kSrc) {
     return "        b.addSrcPort(" + same + ");\n";
+  }
   return "        b.addSinkPort(" + same + ", InputMode::" + NameOf(p.input) +
          ", " + std::to_string(p.queue_capacity) +
          ", OverflowPolicy::" + NameOf(p.overflow) + ");\n";
@@ -91,17 +98,19 @@ std::string description(const Spec& spec) {
       ", pluginDescription, " + quoted(spec.author) + ");\n";
   for (const Port& p : spec.ports) text += PortLine(p);
   for (const Property& p : spec.properties) text += PropertyLines(p);
-  if (!spec.uri_protocol.empty())
+  if (!spec.uri_protocol.empty()) {
     text += "        b.enableUriHandler(GST_URI_SRC, {" +
             quoted(spec.uri_protocol) + "});\n";
+  }
   return text + "    }\n" + CodeOf(spec).options(spec);
 }
 
 std::string members(const Spec& spec) {
   std::string text;
-  for (const Property& p : spec.properties)
+  for (const Property& p : spec.properties) {
     text += std::string("    ") + codegen::TypeOf(p) + " " + member(p) + " = " +
             codegen::ValuesOf(p).front() + ";\n";
+  }
   return text;
 }
 
@@ -115,12 +124,13 @@ std::string dependencies(const Spec& spec) {
            target + ")\n    target_link_libraries(custom_plugin PRIVATE " +
            target + ")\nendif()\n";
   }
-  if (!spec.extra_pkg_config.empty())
+  if (!spec.extra_pkg_config.empty()) {
     out +=
         "pkg_check_modules(PLUGIN_DEPS REQUIRED IMPORTED_TARGET " +
         joined(spec.extra_pkg_config, " ") +
         ")\n"
         "target_link_libraries(custom_plugin PRIVATE PkgConfig::PLUGIN_DEPS)\n";
+  }
   return out;
 }
 
@@ -164,17 +174,21 @@ std::optional<std::string> renew(const Region& region, const Spec& spec,
                                  std::string& text) {
   const auto begins = LinesSaying(region.line("BEGIN"), text),
              ends = LinesSaying(region.line("END"), text);
-  if (begins.empty() || ends.empty())
+  if (begins.empty() || ends.empty()) {
     return "Restore the " + region.marker +
            " markers before editing the specification.";
-  if (begins.size() > 1 || ends.size() > 1 || begins[0].begin > ends[0].begin)
+  }
+  if (begins.size() > 1 || ends.size() > 1 || begins[0].begin > ends[0].begin) {
     return "Use exactly one ordered pair of " + region.marker + " markers.";
+  }
   std::string body = region.body(spec);
   const size_t from = begins[0].end + 1;
-  if (text[begins[0].end - 1] == '\r')
+  if (text[begins[0].end - 1] == '\r') {
     for (size_t at = 0; (at = body.find('\n', at)) != std::string::npos;
-         at += 2)
+         at += 2) {
       body.insert(at, "\r");
+    }
+  }
   text.replace(from, ends[0].begin - from, body);
   return std::nullopt;
 }

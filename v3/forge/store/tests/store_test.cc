@@ -6,14 +6,28 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cstdint>
+#include <cstdio>
 #include <fstream>
+#include <string>
+#include <variant>
 
+#include "forge/spec/spec.h"
 #include "json/json.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
-using namespace gps;
-using namespace gps::forge;
+namespace json = gps::json;
+namespace os = gps::os;
+namespace testing = gps::testing;
+using gps::forge::binaries;
+using gps::forge::Entry;
+using gps::forge::Installed;
+using gps::forge::name;
+using gps::forge::Port;
+using gps::forge::Spec;
+using gps::forge::State;
+using gps::forge::Store;
 
 namespace {
 
@@ -117,8 +131,9 @@ int main() {
     GPS_CHECK(store.add(spec("late"), {}).has_value());
     chmod(root.c_str(), 0755);
   }
-  for (const std::string& folder : os::FoldersIn(root))
+  for (const std::string& folder : os::FoldersIn(root)) {
     GPS_CHECK(!testing::contains(folder, ".new"));
+  }
   GPS_CHECK_EQ(binaries("/r"), std::string("/r/.bin"));
 
   {  // building: what state a folder is in
@@ -132,8 +147,9 @@ int main() {
     auto is = [&](State state, Installed installed) {
       const auto e = s.find("el");
       const bool ok = e && e->state == state && e->installed == installed;
-      if (e && !ok)
+      if (e && !ok) {
         std::printf("   is: %s, %s\n", name(e->state), name(e->installed));
+      }
       return ok;
     };
     const std::string not_yet = "Build el before installing it.",
@@ -192,7 +208,7 @@ int main() {
         !s.record("el", {s.fingerprint("el"), s.ModuleHash("el"), "", ""}));
     GPS_CHECK(is(State::kBuilt, Installed::kOld));
     std::ifstream open(module);
-    const long ahead = os::WrittenAt(module) + 1000;
+    const std::int64_t ahead = os::WrittenAt(module) + 1000;
     os::SetWrittenAt(module, ahead);
     GPS_CHECK(!s.publish("el") && is(State::kBuilt, Installed::kCurrent));
     GPS_CHECK_EQ(os::WrittenAt(module), ahead + 1);

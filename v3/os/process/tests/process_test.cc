@@ -4,15 +4,22 @@
 #include "os/process/process.h"
 
 #include <fcntl.h>
-#include <poll.h>
 #include <signal.h>
+#include <stdlib.h>
+#include <sys/poll.h>
 #include <unistd.h>
 
 #include <cstdlib>
+#include <memory>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "testing/check.h"
 
-using namespace gps;
+namespace os = gps::os;
+namespace testing = gps::testing;
 using os::Process;
 
 namespace {
@@ -47,8 +54,9 @@ std::vector<std::string> output(os::Launch l) {
     open = lines.read(ends[0]);
     while (auto line = lines.next()) out.push_back(*line);
   }
-  if (const std::string last = lines.rest(); !last.empty())
+  if (const std::string last = lines.rest(); !last.empty()) {
     out.push_back(last + " (no newline)");
+  }
   close(ends[0]);
   GPS_CHECK(p && p->WaitExit(-1));
   return out;
@@ -114,10 +122,11 @@ int main() {
       auto p = started(l);
       close(ends[1]);
       usleep(100'000);
-      if (by_signal)
+      if (by_signal) {
         p->signal(SIGTERM);
-      else
+      } else {
         p.reset();
+      }
       pollfd in{ends[0], POLLIN, 0};
       GPS_CHECK(poll(&in, 1, 2000) == 1 && (in.revents & POLLHUP));
       close(ends[0]);

@@ -3,20 +3,24 @@
 // SPDX-License-Identifier: MIT
 #include "doc/templates/templates.h"
 
+#include <stdlib.h>
 #include <sys/stat.h>
-#include <unistd.h>
 
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <map>
+#include <string>
+#include <variant>
 
 #include <gst/gst.h>
 
 #include "doc/conffile/conffile.h"
+#include "model/graph/graph.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace model = gps::model;
 using gps::testing::contains;
 using model::Graph;
 
@@ -24,8 +28,9 @@ namespace {
 
 Graph conf(const std::string& text) {
   auto r = doc::ReadConf("[gstpipestudio]\nversion=1\n" + text);
-  if (auto* e = std::get_if<doc::ConfError>(&r))
+  if (auto* e = std::get_if<doc::ConfError>(&r)) {
     std::printf("conf: %s\n", e->text().c_str());
+  }
   return std::get<Graph>(r);
 }
 
@@ -98,9 +103,10 @@ int main(int argc, char** argv) {
       "height=(int)240\n\n[expose:h]\ntarget=f.caps.height\n";
   r = doc::expand(conf("[template:c#1]\ntemplate=own\nprop.h=\n"),
                   library({{"own", own}}));
-  if (auto* g = std::get_if<Graph>(&r))
+  if (auto* g = std::get_if<Graph>(&r)) {
     GPS_CHECK_EQ(g->elements()[0].props.at("caps"),
                  std::string("video/x-raw, width=(int)320"));
+  }
   GPS_CHECK(std::holds_alternative<Graph>(r));
 
   std::puts("-- problems are named after the template");
@@ -156,9 +162,10 @@ int main(int argc, char** argv) {
             std::get<Graph>(cam).find("v"));
   auto rig = source("my rig");
   GPS_CHECK(std::holds_alternative<Graph>(rig));
-  if (auto* g = std::get_if<Graph>(&rig))
+  if (auto* g = std::get_if<Graph>(&rig)) {
     GPS_CHECK(g->elements().size() == 1 &&
               g->elements()[0].factory == "fakesink");  // lib/cam.conf
+  }
   auto loop = source("loop");
   GPS_CHECK(std::holds_alternative<std::string>(loop) &&
             contains(std::get<std::string>(loop), "contains itself"));
@@ -181,8 +188,9 @@ int main(int argc, char** argv) {
          "rig\n\n[template:c#1]\ntemplate=cam\n";
   auto listed = [&](const std::string& folder) {
     std::string out;
-    for (const auto& f : doc::TemplateFiles(folder, {lib}))
+    for (const auto& f : doc::TemplateFiles(folder, {lib})) {
       out += f.name + "=" + f.path.substr(std::string(base).size()) + " ";
+    }
     return out;
   };
   GPS_CHECK_EQ(
@@ -205,9 +213,10 @@ int main(int argc, char** argv) {
   GPS_CHECK(!doc::SaveTemplate(good, source, "whole rig", lib, false));
   auto whole = source("whole rig");
   GPS_CHECK(std::holds_alternative<Graph>(whole));
-  if (auto* g = std::get_if<Graph>(&whole))
+  if (auto* g = std::get_if<Graph>(&whole)) {
     GPS_CHECK(g->header().name == "whole rig" && g->templates().empty() &&
               g->find("videotestsrc_0") && g->links().size() == 2);
+  }
   GPS_CHECK_EQ(
       doc::SaveTemplate(good, source, "whole/rig", lib, false).value_or(""),
       "there is a template at " + lib + "/whole_rig.conf already");

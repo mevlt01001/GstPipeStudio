@@ -24,7 +24,7 @@ class Writer {
       const std::string& name);  // inside an object, followed by one value
   Writer& string(const std::string& value);
   Writer& number(double value);  // NaN and infinity become null
-  Writer& integer(long long value);
+  Writer& integer(std::int64_t value);
   Writer& boolean(bool value);
   Writer& null();
   Writer& value(const Value& value);     // as it was read: a number as written,

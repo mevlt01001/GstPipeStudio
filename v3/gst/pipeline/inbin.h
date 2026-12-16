@@ -22,6 +22,8 @@ class InBin {
   // linked; later pads as they come.
   static std::variant<std::unique_ptr<InBin>, BuildError> build(
       _GstBin* bin, const model::Plan& plan, LogFn log);
+  InBin(const InBin&) = delete;
+  InBin& operator=(const InBin&) = delete;
   ~InBin();  // disconnects its pad handlers; the elements stay the bin's
 
  private:

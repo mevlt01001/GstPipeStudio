@@ -3,10 +3,24 @@
 // SPDX-License-Identifier: MIT
 #include "wire/wire.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
 #include <type_traits>
 #include <utility>
+#include <variant>
+#include <vector>
 
+#include "engine/api/api.h"
 #include "json/json.h"
+#include "model/caps/caps.h"
+#include "model/catalog/catalog.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 
 namespace gps::wire {
 namespace {
@@ -397,8 +411,9 @@ template <class V>
 void fields(V& v, model::Graph::Template& t) {
   const std::string* name = t.get("template");
   std::map<std::string, std::string> parameters;
-  for (const auto& [key, value] : t.keys)
+  for (const auto& [key, value] : t.keys) {
     if (key.rfind("prop.", 0) == 0) parameters[key.substr(5)] = value;
+  }
   v("id", t.id);
   v("template", name ? *name : std::string());
   v("parameters", parameters);
@@ -448,9 +463,10 @@ template <class V>
 void fields(V& v, Validation& a) {
   std::vector<BriefPad> pads;
   for (const engine::PadReport& p : a.report.pads) {
-    if (p.is_src || !works(p))
+    if (p.is_src || !works(p)) {
       pads.push_back(
           {p});  // the sink pad of a link that works has the src pad's caps
+    }
   }
   fields(v, a.report, pads);
   v("left", a.left);
@@ -506,18 +522,19 @@ class Writer {
   }
   void optional(const char* key, double member) {
     w.key(key);
-    if (member < 0)
+    if (member < 0) {
       w.null();
-    else
+    } else {
       w.number(member);
+    }
   }
   void constant(const char* key, const char* text) { w.key(key).string(text); }
 
   void value(const std::string& s) { w.string(s); }
   void value(bool b) { w.boolean(b); }
   void value(int i) { w.integer(i); }
-  void value(long i) { w.integer(i); }
-  void value(std::uint64_t i) { w.integer(static_cast<long long>(i)); }
+  void value(std::int64_t i) { w.integer(i); }
+  void value(std::uint64_t i) { w.integer(static_cast<std::int64_t>(i)); }
   void value(double d) { w.number(d); }
   void value(const model::SrcPadKey& k) { w.string(model::DisplayName(k)); }
   void value(const model::SinkPadKey& k) { w.string(model::DisplayName(k)); }
@@ -589,12 +606,15 @@ class Reader {
   static void get(const json::Value& v, int& i) {
     if (v.type == json::Value::Type::kNumber) i = static_cast<int>(v.number);
   }
-  static void get(const json::Value& v, long& i) {
-    if (v.type == json::Value::Type::kNumber) i = static_cast<long>(v.number);
+  static void get(const json::Value& v, std::int64_t& i) {
+    if (v.type == json::Value::Type::kNumber) {
+      i = static_cast<std::int64_t>(v.number);
+    }
   }
   static void get(const json::Value& v, std::uint64_t& i) {
-    if (v.type == json::Value::Type::kNumber && v.number >= 0)
+    if (v.type == json::Value::Type::kNumber && v.number >= 0) {
       i = static_cast<std::uint64_t>(v.number);
+    }
   }
   static void get(const json::Value& v, double& d) {
     if (v.type == json::Value::Type::kNumber) d = v.number;
@@ -739,10 +759,11 @@ template <class T>
 std::string ResultLine(const T& result) {
   Writer writer;
   writer.w.BeginObject().key("result");
-  if constexpr (std::is_same_v<T, RunResult>)
+  if constexpr (std::is_same_v<T, RunResult>) {
     writer.value(RunEnd{result});
-  else
+  } else {
     writer.value(result);
+  }
   writer.w.end();
   return writer.w.str();
 }

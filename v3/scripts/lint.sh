@@ -85,7 +85,9 @@ tidy_one() {  # tidy_one <file> [clang-tidy option ...]
         */tests/*) dir="${dir%%/tests*}"; name="${dir//\//.}.tests" ;;
         *) name="${dir//\//.}" ;;
     esac
-    "$TIDY" -p "$BUILD" --quiet "${EXTRA[@]}" --extra-arg=-fmodules-decluse --extra-arg="-fmodule-name=$name" \
+    # -fno-cxx-modules: under C++20 clang would import the map's headers as modules (Google: no C++20 modules).
+    "$TIDY" -p "$BUILD" --quiet "${EXTRA[@]}" --extra-arg=-fno-cxx-modules --extra-arg=-fmodules-decluse \
+        --extra-arg="-fmodule-name=$name" \
         --extra-arg="-fmodule-map-file=$PWD/$MAP" "$@" "$file" 2>/dev/null
 }
 LOG="$BUILD/lint-tidy.log"; FOUND="$BUILD/lint-findings.txt"

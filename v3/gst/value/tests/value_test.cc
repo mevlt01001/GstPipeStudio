@@ -3,6 +3,12 @@
 // SPDX-License-Identifier: MIT
 #include "gst/value/value.h"
 
+#include <cstddef>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "gst/value/caps.h"
 #include "testing/check.h"
 
@@ -25,9 +31,10 @@ void refused(const char* factory, const std::string& property,
   const std::string prefix =
       "e." + property + ": '" + text + "' is not valid, ";
   GPS_CHECK(r && r->rfind(prefix, 0) == 0 && contains(*r, part));
-  if (!r || !contains(*r, part))
+  if (!r || !contains(*r, part)) {
     std::printf("   %s.%s=%s -> %s\n", factory, property.c_str(), text.c_str(),
                 r ? r->c_str() : "(written)");
+  }
 }
 
 void accepted(const char* factory, const std::string& property,
@@ -138,8 +145,9 @@ int main(int argc, char** argv) {
     GPS_CHECK(G_IS_PARAM_SPEC_ENUM(e));
     GParamSpec* none = gps::gst::CloneSpec("x", "", nullptr);
     GPS_CHECK(G_IS_PARAM_SPEC_STRING(none));
-    for (GParamSpec* p : {c, e, none})
+    for (GParamSpec* p : {c, e, none}) {
       g_param_spec_sink(p), g_param_spec_unref(p);
+    }
     gst_object_unref(v);
   }
   // A property's value now, as text that can be written back.

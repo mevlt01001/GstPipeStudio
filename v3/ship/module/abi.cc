@@ -7,15 +7,21 @@
 #include "gps_runtime/abi.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
-#include <exception>
 #include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
+#include "engine/api/api.h"
 #include "engine/metrics/metrics.h"
 #include "gst/base/init.h"
+#include "gst/pipeline/pipeline.h"
+#include "ship/manifest/manifest.h"
 #include "ship/module/live.h"
 #include "ship/module/module.h"
 #include "ship/module/self.h"
@@ -104,10 +110,12 @@ struct GpsPipelineHandle {
     live = fresh ? *fresh : nullptr;
     error = fresh ? "" : std::get<std::string>(made);
     if (!live) return false;
-    for (const auto& [name, text] : params)
+    for (const auto& [name, text] : params) {
       live->pipeline().SetParam(name, text);
-    for (const auto& [port, cb] : frames)
+    }
+    for (const auto& [port, cb] : frames) {
       live->pipeline().OnFrame(port, frame_fn(port, cb));
+    }
     return true;
   }
 
@@ -119,16 +127,13 @@ struct GpsPipelineHandle {
 
 namespace {
 
-// No C++ exception leaves the module: work() gives why not, or nullopt.
+// work() gives why not, or nullopt. v3 is built without exceptions: none can
+// leave the module.
 template <class Work>
 int answer(char* err, size_t cap, const Work& work) {
-  try {
-    const std::optional<std::string> why = work();
-    if (!why) return 1;
-    copy(*why, err, cap);
-  } catch (const std::exception& e) {
-    copy(e.what(), err, cap);
-  }
+  const std::optional<std::string> why = work();
+  if (!why) return 1;
+  copy(*why, err, cap);
   return 0;
 }
 template <class Work>
@@ -142,8 +147,9 @@ GpsPipelineHandle* create(char* err, size_t cap) {
   GpsPipelineHandle* made = nullptr;
   answer(err, cap, [&]() -> Why {
     std::string why;
-    if (!gps::gst::init(nullptr, nullptr, &why))
+    if (!gps::gst::init(nullptr, nullptr, &why)) {
       return "GStreamer cannot start: " + why;
+    }
     gps::ship::ShowBundledPlugins();
     auto handle = std::make_unique<GpsPipelineHandle>();
     if (!handle->build()) return handle->why();
@@ -181,8 +187,9 @@ int stop(GpsPipelineHandle* h) {
   return answer([&]() -> Why {
     if (!h) return "";
     std::lock_guard<std::mutex> lock(h->control);
-    if (const auto live = h->current())
+    if (const auto live = h->current()) {
       live->stop();  // what waits on it is told; the next start is of a new one
+    }
     return h->build() ? std::nullopt : Why("");
   });
 }
@@ -209,8 +216,9 @@ int SetParam(GpsPipelineHandle* h, const char* name, const char* value,
     const char* known = KnownParam(name);
     if (!known) return std::string("Unknown parameter: ") + (name ? name : "");
     for (auto live = h->current(); live;) {
-      if (auto why = live->pipeline().SetParam(known, value ? value : ""))
+      if (auto why = live->pipeline().SetParam(known, value ? value : "")) {
         return why;
+      }
       std::lock_guard<std::mutex> lock(h->state);
       h->params[known] = value ? value : "";
       if (live == h->live) return std::nullopt;
@@ -235,8 +243,9 @@ int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
               size_t cap) {
   return answer(err, cap, [&]() -> Why {
     if (!h) return "";
-    if (!FindPort(port, false))
+    if (!FindPort(port, false)) {
       return std::string("Unknown sink port: ") + (port ? port : "");
+    }
     const auto live = h->current();
     if (!live) return h->why();
     gps::gst::Frame frame;
@@ -254,8 +263,9 @@ void SetFrameCallback(GpsPipelineHandle* h, const char* port,
     if (!h || !FindPort(port, true)) return "";
     std::lock_guard<std::mutex> lock(h->state);
     h->frames[port] = {call, user};
-    if (h->live)
+    if (h->live) {
       h->live->pipeline().OnFrame(port, frame_fn(port, {call, user}));
+    }
     return std::nullopt;
   });
 }
@@ -278,9 +288,10 @@ int GetMetrics(GpsPipelineHandle* h, GpsRuntimeMetrics* out) {
     sample = gps::engine::metrics::SampleOf(live->pipeline().ReadMeter(),
                                             live->ElapsedMs());
     rows.clear();
-    for (const auto& m : sample.elements)
+    for (const auto& m : sample.elements) {
       rows.push_back({m.element.c_str(), m.age_ms, m.queue_ms, m.processing_ms,
                       m.drop_rate_percent, m.input_buffers, m.output_buffers});
+    }
     *out = {sample.elapsed_ms, rows.data(), rows.size()};
     return std::nullopt;
   });
@@ -300,12 +311,14 @@ struct Module {  // the manifest as the C tables; its texts are the Self's
   GpsPipelineModuleV1 face;
 
   explicit Module(const gps::ship::Manifest& m) {
-    for (const auto& p : m.params)
+    for (const auto& p : m.params) {
       params.push_back({p.name.c_str(), p.element.c_str(), p.property.c_str(),
                         TypeOf(p.type), p.default_value.c_str()});
-    for (const auto& p : m.ports)
+    }
+    for (const auto& p : m.ports) {
       ports.push_back({p.name.c_str(), p.is_src ? GPS_PORT_SRC : GPS_PORT_SINK,
                        p.caps.c_str()});
+    }
     face = {GPS_PIPELINE_ABI_VERSION,
             m.name.c_str(),
             m.version.c_str(),

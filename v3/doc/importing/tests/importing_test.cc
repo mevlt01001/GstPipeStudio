@@ -3,9 +3,17 @@
 // SPDX-License-Identifier: MIT
 #include "doc/importing/importing.h"
 
+#include <cstddef>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace model = gps::model;
 using model::Plan;
 
 namespace {
@@ -27,9 +35,10 @@ model::Imported chain(const std::vector<Plan::Element>& filters) {
   i.plan.elements.push_back({"v", "videotestsrc", {{"pattern", "ball"}}, {}});
   for (const auto& f : filters) i.plan.elements.push_back(f);
   i.plan.elements.push_back({"k", "fakesink", {}, {}});
-  for (size_t e = 1; e < i.plan.elements.size(); ++e)
+  for (size_t e = 1; e < i.plan.elements.size(); ++e) {
     i.plan.links.push_back(
         ln(i.plan.elements[e - 1].name, i.plan.elements[e].name));
+  }
   return i;
 }
 
@@ -58,8 +67,9 @@ int main() {
   // A filter that is more than its caps, or not between two links, stays.
   for (const auto& kept :
        {filter("f", {{"caps", "video/x-raw"}, {"silent", "true"}}),
-        filter("f", {{"caps", ""}}), filter("f", {})})
+        filter("f", {{"caps", ""}}), filter("f", {})}) {
     GPS_CHECK(doc::GraphOf(chain({kept})).find("f") != nullptr);
+  }
   auto open = chain({filter("f")});
   open.plan.links.pop_back();
   GPS_CHECK(doc::GraphOf(open).find("f") != nullptr);

@@ -3,9 +3,16 @@
 // SPDX-License-Identifier: MIT
 #include "engine/policy/policy.h"
 
+#include <string>
+
+#include "engine/api/api.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps::engine;
+using gps::engine::PadReport;
+using gps::engine::Report;
+namespace policy = gps::engine::policy;
+using gps::engine::RunResult;
 using gps::model::Plan;
 using S = policy::Settled;
 
@@ -44,18 +51,20 @@ int main() {
   GPS_CHECK(*policy::verdict(true, true) == RunResult::End::kError);
   GPS_CHECK(*policy::verdict(false, true) == RunResult::End::kRefused);
   GPS_CHECK(std::get<long>(policy::TimeoutFromText("1000")) == 1000);
-  for (const char* bad : {"", "0", "-5", "x", "10x", "86400001"})
+  for (const char* bad : {"", "0", "-5", "x", "10x", "86400001"}) {
     GPS_CHECK(gps::testing::contains(
         std::get<std::string>(policy::TimeoutFromText(bad)),
         "is not valid, use a whole number from 1 to 86400000"));
+  }
 
   GPS_CHECK(!policy::CheckProbe(0) && !policy::CheckProbe(10000) &&
             policy::CheckProbe(-1) && policy::CheckProbe(10001));
   GPS_CHECK(std::get<long>(policy::ProbeFromText("0")) == 0 &&
             std::get<long>(policy::ProbeFromText("500")) == 500);
-  for (const char* bad : {"", "-1", "10001", "x", "5x"})
+  for (const char* bad : {"", "-1", "10001", "x", "5x"}) {
     GPS_CHECK_EQ(std::get<std::string>(policy::ProbeFromText(bad)),
                  std::string("--probe-ms must be 0–10000"));
+  }
 
   // settled(): the table v2 session.cpp ran inline, the live idle branch
   // included (v2 never tested it).

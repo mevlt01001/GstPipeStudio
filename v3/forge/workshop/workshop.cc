@@ -4,10 +4,20 @@
 #include "forge/workshop/workshop.h"
 
 #include <algorithm>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "forge/codegen/codegen.h"
+#include "forge/spec/spec.h"
+#include "forge/store/store.h"
 #include "model/catalog/catalog.h"
 #include "os/files/files.h"
+#include "os/toolchain/toolchain.h"
+#include "wire/wire.h"
 
 namespace gps::forge {
 namespace {
@@ -67,11 +77,13 @@ std::optional<std::string> Workshop::taken(
     const std::vector<std::string>& ids) {
   const auto known = catalog_.factories();
   if (known.empty()) return "GStreamer's elements could not be listed.";
-  for (const std::string& id : ids)
+  for (const std::string& id : ids) {
     if (std::any_of(
             known.begin(), known.end(),
-            [&](const model::FactoryEntry& f) { return f.factory == id; }))
+            [&](const model::FactoryEntry& f) { return f.factory == id; })) {
       return "The factory ID " + id + " is already in use.";
+    }
+  }
   return std::nullopt;
 }
 
@@ -80,8 +92,9 @@ std::variant<Entry, std::string> Workshop::create(const Spec& spec) {
   if (auto why = taken({spec.id})) return *why;
   const Files files = generate(spec);
   if (auto why = store_.add(spec, {{SourceFile(spec.id), files.source},
-                                   {kCMakeFile, files.cmake}}))
+                                   {kCMakeFile, files.cmake}})) {
     return *why;
+  }
   return entry(spec.id);
 }
 
@@ -90,23 +103,27 @@ std::variant<Entry, std::string> Workshop::update(const std::string& id,
   const auto now = entry(id);
   if (auto* why = std::get_if<std::string>(&now)) return *why;
   const Entry& old = std::get<Entry>(now);
-  if (old.binary_only)
+  if (old.binary_only) {
     return std::string("This plugin has no editable specification.");
+  }
   if (auto why = problem(spec)) return *why;
-  if (spec.id != id || resolved(spec) != resolved(old.spec))
+  if (spec.id != id || resolved(spec) != resolved(old.spec)) {
     return std::string(
         "The factory ID and resolved C++ base class are fixed after creation.");
+  }
   const auto source = store_.text(id, SourceFile(id)),
              cmake = store_.text(id, kCMakeFile);
-  if (!source || !cmake)
+  if (!source || !cmake) {
     return "cannot read " + old.folder + "/" +
            (source ? kCMakeFile : SourceFile(id));
+  }
   const auto next = regenerate(spec, {*source, *cmake});
   if (auto* why = std::get_if<std::string>(&next)) return *why;
   const Files& files = std::get<Files>(next);
   if (auto why = store_.replace(
-          spec, {{SourceFile(id), files.source}, {kCMakeFile, files.cmake}}))
+          spec, {{SourceFile(id), files.source}, {kCMakeFile, files.cmake}})) {
     return *why;
+  }
   return entry(id);
 }
 
@@ -115,8 +132,9 @@ std::variant<Source, std::string> Workshop::source(
   const auto found = entry(id);
   if (auto* why = std::get_if<std::string>(&found)) return *why;
   const Entry& element = std::get<Entry>(found);
-  if (element.binary_only)
+  if (element.binary_only) {
     return std::string("This plugin has no editable source.");
+  }
   auto text = store_.text(id, SourceFile(id));
   if (!text) return "cannot read " + element.source;
   return Source{element.source, std::move(*text)};
@@ -137,8 +155,9 @@ std::optional<std::string> Workshop::verify(const std::string& id,
   const auto& made = std::get<std::vector<model::FactoryEntry>>(loaded);
   if (std::any_of(made.begin(), made.end(), [&](const model::FactoryEntry& f) {
         return f.factory == id;
-      }))
+      })) {
     return std::nullopt;
+  }
   return "The module did not register the expected factory " + id + ".";
 }
 
@@ -155,14 +174,16 @@ BuildReport Workshop::build(const std::string& id,
   const Entry& element = std::get<Entry>(found);
   if (element.binary_only) return failed(kNoSource);
   const std::string package = options_.sdk + "/cmake";
-  if (!os::exists(package + "/" + kSdkPackage + "Config.cmake"))
+  if (!os::exists(package + "/" + kSdkPackage + "Config.cmake")) {
     return failed(std::string(kSdkPackage) +
                   "Config.cmake was not found. Reinstall GstPipeStudio or set "
                   "GPS_ELEMENT_SDK_DIR to the SDK directory.");
+  }
 
   const std::string sources = store_.fingerprint(id);
-  if (sources.empty())
+  if (sources.empty()) {
     return failed("cannot read the files in " + element.folder);
+  }
   // From here on nothing is verified: a build that is cut short leaves a module
   // that cannot be installed.
   if (auto why = store_.record(id, {})) return failed(*why);
@@ -178,14 +199,16 @@ BuildReport Workshop::build(const std::string& id,
   const std::string module = store_.ModuleHash(
       id);  // before it is loaded: what is verified is what may be installed
   if (why.empty()) why = verify(id, store_.BuiltModule(id)).value_or("");
-  if (store_.fingerprint(id) != sources)
+  if (store_.fingerprint(id) != sources) {
     why =
         "Plugin files changed during the build. Build again to install the "
         "latest source.";
+  }
   const bool ok = why.empty();
   if (auto unwritten = store_.record(
-          id, {ok ? sources : "", ok ? module : "", why, made.output}))
+          id, {ok ? sources : "", ok ? module : "", why, made.output})) {
     return failed(*unwritten);
+  }
   if (!ok) return failed(why);
   report.ok = true;
   report.module = store_.BuiltModule(id);
@@ -201,10 +224,11 @@ std::variant<Installation, std::string> Workshop::install(
   if (element.binary_only) return std::string(kNoSource);
   if (auto why = store_.publish(id)) return *why;
   catalog_.refresh();
-  if (std::holds_alternative<std::string>(catalog_.factory(id)))
+  if (std::holds_alternative<std::string>(catalog_.factory(id))) {
     return std::string(
         "The factory was verified but could not be refreshed in the active "
         "GStreamer registry.");
+  }
   return Installation{binaries(options_.root) + "/" + element.module, {id}};
 }
 
@@ -220,8 +244,9 @@ std::variant<Entry, std::string> Workshop::ImportFolder(
 
 std::variant<Installation, std::string> Workshop::ImportModule(
     const std::string& file) {
-  if (auto why = store_.ModuleProblem(file))
+  if (auto why = store_.ModuleProblem(file)) {
     return *why;  // before it is loaded
+  }
   const auto loaded = catalog_.PluginFile(file);
   if (auto* why = std::get_if<std::string>(&loaded)) return *why;
   std::vector<Spec> specs;
@@ -233,15 +258,18 @@ std::variant<Installation, std::string> Workshop::ImportModule(
     if (auto why = problem(specs.back())) return *why;
     made.factories.push_back(factory.factory);
   }
-  if (specs.empty())
+  if (specs.empty()) {
     return std::string("GStreamer could not verify the plugin module.");
+  }
   if (auto why = taken(made.factories)) return *why;
   if (auto why = store_.AddModule(specs, file)) return *why;
   catalog_.refresh();
   std::string unseen;
-  for (const std::string& id : made.factories)
-    if (std::holds_alternative<std::string>(catalog_.factory(id)))
+  for (const std::string& id : made.factories) {
+    if (std::holds_alternative<std::string>(catalog_.factory(id))) {
       unseen += (unseen.empty() ? "" : ", ") + id;
+    }
+  }
   if (!unseen.empty()) return "Unable to refresh imported factories: " + unseen;
   return made;
 }
@@ -284,18 +312,20 @@ wire::ElementReply ReplyTo(const BuildReport& report, const std::string& id) {
   reply.message = report.message;
   reply.id = id;
   reply.module = report.module;
-  for (const os::Diagnostic& d : report.diagnostics)
+  for (const os::Diagnostic& d : report.diagnostics) {
     reply.diagnostics.push_back(
         {d.file, d.line, d.column, d.severity, d.message});
+  }
   return reply;
 }
 
 wire::ElementList ListOf(const std::vector<Entry>& entries) {
   wire::ElementList list;
-  for (const Entry& e : entries)
+  for (const Entry& e : entries) {
     list.plugins.push_back({e.spec.id, e.spec.long_name, name(e.state),
                             name(e.installed), e.binary_only, e.folder,
                             e.source, e.error});
+  }
   return list;
 }
 

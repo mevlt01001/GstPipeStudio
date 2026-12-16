@@ -5,23 +5,35 @@
 // SPDX-License-Identifier: MIT
 #include "engine/supervisor/supervisor.h"
 
+#include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <fstream>
+#include <memory>
+#include <string>
 #include <thread>
+#include <variant>
+#include <vector>
 
 #include <gst/gst.h>
 
+#include "engine/api/api.h"
 #include "engine/api/tests/contract.h"
 #include "engine/policy/policy.h"
+#include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
+#include "testing/check.h"
 
-using namespace gps;
+namespace contract = gps::contract;
+namespace engine = gps::engine;
+namespace model = gps::model;
+namespace os = gps::os;
 using contract::Collect;
 using contract::el;
 using contract::ln;
@@ -32,7 +44,7 @@ using gps::testing::contains;
 namespace {
 
 double MsSince(std::chrono::steady_clock::time_point t) {
-  return std::chrono::duration<double, std::milli>(
+  return std::chrono::duration<double, std::chrono::milliseconds::period>(
              std::chrono::steady_clock::now() - t)
       .count();
 }
@@ -52,7 +64,7 @@ model::Plan open() {
 }
 
 engine::RunResult RunOn(engine::Engine& e, const model::Plan& p, Collect& seen,
-                        long stop_after_ms = -1) {
+                        std::int64_t stop_after_ms = -1) {
   auto observer = std::shared_ptr<Collect>(&seen, [](Collect*) {});
   auto handle = e.run(p, {}, {}, observer);
   if (stop_after_ms >= 0) {
@@ -179,8 +191,9 @@ int main(int argc, char** argv) {
   if (core && gst_plugin_get_filename(core)) {
     auto listed = e.PluginFile(gst_plugin_get_filename(core));
     bool tee = false;
-    if (auto* all = std::get_if<std::vector<model::FactoryEntry>>(&listed))
+    if (auto* all = std::get_if<std::vector<model::FactoryEntry>>(&listed)) {
       for (const auto& f : *all) tee |= f.factory == "tee";
+    }
     GPS_CHECK(tee);
     auto wrong = e.PluginFile(tmp.path() + "/crash.sh");
     GPS_CHECK(std::holds_alternative<std::string>(wrong));
@@ -214,7 +227,7 @@ int main(int argc, char** argv) {
       "leaves no old worker behind");
   {
     const std::string own = tmp.path() + "/own";
-    std::filesystem::create_directories(own);
+    GPS_CHECK(!os::MakeFolder(own));
     setenv("GST_PLUGIN_PATH_1_0", "", 1);
     engine::SupervisorEngine p({worker_path, {own}});
     model::Plan plan;

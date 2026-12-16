@@ -3,17 +3,26 @@
 // SPDX-License-Identifier: MIT
 #include <atomic>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include <gst/gst.h>
 
 #include "gst/pipeline/pipeline.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace gst = gps::gst;
+namespace model = gps::model;
 using gps::testing::contains;
 using model::Plan;
 
@@ -104,11 +113,12 @@ int main(int argc, char** argv) {
     GPS_CHECK(p->snapshot().free_src_pads.empty());
     p->OnFrame("out", taken.fn());
     GPS_CHECK(p->play());
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 20; ++i) {
       GPS_CHECK(!give(*p, "frame" + std::to_string(i), i * 1000,
                       i == 0    ? kCaps
                       : i == 10 ? "application/x-test, n=(int)2"
                                 : ""));
+    }
     GPS_CHECK_EQ(
         finish(*p),
         std::string("eos"));  // asked for at once: nothing given is lost

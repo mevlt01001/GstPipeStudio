@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: MIT
 #include "engine/metrics/metrics.h"
 
+#include <cstdint>
+#include <vector>
+
+#include "engine/api/api.h"
+#include "model/meter/meter.h"
+
 namespace gps::engine::metrics {
 namespace {
 

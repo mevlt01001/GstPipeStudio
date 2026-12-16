@@ -2,9 +2,11 @@
 // or later; see archetype.h.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
+#include <string>
 
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
+#include "forge/spec/spec.h"
 
 namespace gps::forge::codegen {
 namespace {
@@ -16,10 +18,12 @@ bool QueuedInput(const Port& p) {
 // Coordinated queues: one task takes a buffer from each of them.
 std::string barrier(const Spec& spec) {
   std::string ports;
-  for (const Port& p : spec.ports)
-    if (QueuedInput(p))
+  for (const Port& p : spec.ports) {
+    if (QueuedInput(p)) {
       ports +=
           (ports.empty() ? "" : ", ") + ("sinkPort(" + quoted(p.name) + ")");
+    }
+  }
   const std::string policy =
       spec.coordination == Coordination::kPtsWindow
           ? "PtsWindow{" + std::to_string(spec.tolerance_ms) + " * GST_MSECOND}"
@@ -91,8 +95,9 @@ const char* const kDrivers = R"cpp(    bool start() override {
 )cpp";
 
 std::string MailboxDefault(const Port& port) {
-  if (CapsText(port) != "application/x-float")
+  if (CapsText(port) != "application/x-float") {
     return "textBuffer(" + quoted(port.mailbox_default) + ")";
+  }
   return "Buffer::fromPod(static_cast<float>(" +
          number(static_cast<float>(FloatOf(port.mailbox_default).value_or(0))) +
          "))";
@@ -105,14 +110,16 @@ std::string opened(const Spec& spec, const Port* primary) {
   for (const Port& port : spec.ports) {
     const std::string name = quoted(port.name);
     if (port.direction == Direction::kSrc &&
-        port.presence == Presence::kSometimes)
+        port.presence == Presence::kSometimes) {
       text += "        if (!srcPort(" + name + ")) addSometimesSrcPort(" +
               name + ", " + caps(port) + ", " + name + ");\n";
+    }
     if (port.direction == Direction::kSink &&
         port.presence == Presence::kAlways && port.input == Input::kMailbox &&
-        !port.mailbox_default.empty())
+        !port.mailbox_default.empty()) {
       text += "        sinkPort(" + name + ")->setDefault(" +
               MailboxDefault(port) + ");\n";
+    }
   }
   text += R"cpp(        for (auto* input : allSinkPorts()) {
             if (input->inputMode() != InputMode::Direct) continue;
@@ -121,9 +128,10 @@ std::string opened(const Spec& spec, const Port* primary) {
             });
         }
 )cpp";
-  if (primary)
+  if (primary) {
     text += "        for (auto* src : allSrcPorts()) linkInternal(*sinkPort(" +
             quoted(primary->name) + "), *src);\n";
+  }
   return text + "        noMorePads();\n        return true;\n    }\n";
 }
 
@@ -140,10 +148,11 @@ std::string options(const Spec& spec) {
   std::string text = "    void configure() { setSinkRole(" +
                      std::string(boolean(!has(spec, Direction::kSrc))) +
                      "); }\n" + opened(spec, primary);
-  if (coordinated)
+  if (coordinated) {
     text += barrier(spec);
-  else if (std::any_of(spec.ports.begin(), spec.ports.end(), QueuedInput))
+  } else if (std::any_of(spec.ports.begin(), spec.ports.end(), QueuedInput)) {
     text += kDrivers;
+  }
   return text + "    static constexpr const char* primaryInput() { return " +
          quoted(primary ? primary->name : "") + "; }\n";
 }

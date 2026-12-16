@@ -5,13 +5,18 @@
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
+#include <optional>
+#include <string>
 
 #include "json/json.h"
 #include "os/files/files.h"
@@ -41,18 +46,19 @@ std::string tail(int fd, off_t length, off_t size) {
 }
 
 // The number of the last whole line; 0 when there is none.
-long long LastNumber(int fd, off_t length) {
+std::int64_t LastNumber(int fd, off_t length) {
   for (off_t size = 65536;; size *= 4) {
     const std::string text = tail(fd, length, size);
     for (size_t end = text.rfind('\n'); end != std::string::npos && end > 0;
          end = text.rfind('\n', end - 1)) {
       const size_t before = text.rfind('\n', end - 1);
-      if (before == std::string::npos && size < length)
+      if (before == std::string::npos && size < length) {
         break;  // its beginning is further back
+      }
       const size_t start = before == std::string::npos ? 0 : before + 1;
       const auto line = json::parse(text.substr(start, end - start));
       const json::Value* number = line ? line->find("seq") : nullptr;
-      if (number) return static_cast<long long>(number->number);
+      if (number) return static_cast<std::int64_t>(number->number);
     }
     if (size >= length) return 0;
   }
@@ -60,10 +66,13 @@ long long LastNumber(int fd, off_t length) {
 
 // Closes the file, and with it lets go of the lock.
 struct File {
-  int fd;
+  explicit File(int opened) : fd(opened) {}
+  File(const File&) = delete;
+  File& operator=(const File&) = delete;
   ~File() {
     if (fd >= 0) ::close(fd);
   }
+  int fd;
 };
 
 }  // namespace

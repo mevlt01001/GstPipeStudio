@@ -8,9 +8,12 @@
 // it; the folder is then as it was. A gate: it reads arguments, wires the
 // modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -18,6 +21,7 @@
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
@@ -26,13 +30,20 @@
 
 namespace {
 
-using namespace gps;
+namespace doc = gps::doc;
+namespace engine = gps::engine;
+namespace forge = gps::forge;
+namespace gst = gps::gst;
+namespace model = gps::model;
+namespace os = gps::os;
+namespace ship = gps::ship;
+namespace wire = gps::wire;
 
 const char* const kUsage =
     "gps-ship <pipeline.conf> <name> <folder> [--version <text>] "
     "[--description <text>] [--plugins <folder>]";
 // How long stopping may take: the compiler 2 s, then the line on stdout.
-constexpr long kForceEndMs = 5000;
+constexpr std::int64_t kForceEndMs = 5000;
 
 struct Reply {
   int exit = 0;
@@ -56,17 +67,19 @@ Reply answer(const std::vector<std::string>& arguments) {
     if (options.count(arguments[i]) && i + 1 < arguments.size()) {
       const std::string& option = arguments[i++];
       options[option] = arguments[i];
-    } else if (arguments[i].rfind("--", 0) == 0)
+    } else if (arguments[i].rfind("--", 0) == 0) {
       return usage();
-    else
+    } else {
       words.push_back(arguments[i]);
+    }
   }
   if (words.size() != 3) return usage();
 
   const os::Places own = os::places();
   auto planned = doc::PlanOfFile(words[0], own.template_path);
-  if (auto* why = std::get_if<std::string>(&planned))
+  if (auto* why = std::get_if<std::string>(&planned)) {
     return said({std::nullopt, words[0] + ": " + *why, {}});
+  }
   ship::Order order{words[1],
                     options["--version"],
                     options["--description"],

@@ -6,13 +6,19 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <map>
+#include <memory>
 #include <string>
+#include <utility>
 
 #include <gst/gst.h>
 
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "testing/check.h"
 
-using namespace gps;
+namespace gst = gps::gst;
+namespace model = gps::model;
 using gps::testing::contains;
 using model::Plan;
 
@@ -240,8 +246,9 @@ int main(int argc, char** argv) {
     auto inner = make(junk);
     const std::string r = inner ? PlayToEnd(*inner) : "";
     GPS_CHECK(r.rfind("error: d: ", 0) == 0);
-    if (r.rfind("error: d: ", 0) != 0)
+    if (r.rfind("error: d: ", 0) != 0) {
       std::printf("   nested: %s\n", r.c_str());
+    }
   }
 
   // live_detection_and_async_eos_guard: no EOS into a pipeline that never
@@ -265,9 +272,10 @@ int main(int argc, char** argv) {
     GPS_CHECK(lp);
     if (lp) {
       lp->play();
-      for (int i = 0; i < 20; ++i)
+      for (int i = 0; i < 20; ++i) {
         lp->PollBus(
             25);  // half a second to start; ASYNC_DONE comes before PLAYING
+      }
       GPS_CHECK(lp->SendEos());
       bool eos = false;
       for (int i = 0; i < 40 && !eos; ++i) {
@@ -300,9 +308,10 @@ int main(int argc, char** argv) {
     GPS_CHECK(pipe && PlayToEnd(*pipe) == "eos");
     std::string widths;
     for (const auto& pad : pipe->pads()) {
-      if (pad.element == "mix" && !pad.is_src)
+      if (pad.element == "mix" && !pad.is_src) {
         widths += pad.pad +
                   (contains(pad.caps, "width=(int)64") ? " slow " : " fast ");
+      }
     }
     GPS_CHECK_EQ(widths, std::string("sink_0 slow sink_1 fast "));
   }

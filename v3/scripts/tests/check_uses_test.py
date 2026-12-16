@@ -52,9 +52,8 @@ def problems(changes):
 
 class CheckUsesTest(unittest.TestCase):
     def test_clean_tree(self):
-        mods, found, levels, unused = check_uses.check(tree(CLEAN))
+        mods, found, levels = check_uses.check(tree(CLEAN))
         self.assertEqual(found, [])
-        self.assertEqual(unused, [])
         self.assertEqual(mods["gates.run"]["deps"], ["b.y", "gst.base"])  # the program name is not a dependency
         self.assertEqual((levels["a.x"], levels["b.y"], levels["gates.run"]), (0, 1, 2))
 
@@ -71,6 +70,11 @@ class CheckUsesTest(unittest.TestCase):
     def test_unknown_dependency(self):
         self.assertIn("b.y: DEPS names unknown module a.q",
                       problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x a.q)\n"}))
+
+    def test_test_dependency(self):  # a module of the tests' headers only: neither a DEPS nor unknown
+        self.assertEqual(problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x TEST_DEPS gst.base)\n"}), [])
+        self.assertIn("b.y: TEST_DEPS names unknown module a.q",
+                      problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x TEST_DEPS a.q)\n"}))
 
     def test_inner_folder_holds_no_code(self):
         self.assertIn("a.x.in: inside module a.x; inner folders hold no code",
@@ -104,12 +108,10 @@ class CheckUsesTest(unittest.TestCase):
         for text, why in cases.items():
             self.assertEqual(problems({"a/x/x.h": text}), ["v3/a/x/x.h: " + why], text)
 
-    def test_unused_dependency_is_listed(self):
+    def test_unused_dependency(self):
         files = dict(CLEAN)
         files["b/y/y.cc"] = "int y;\n"
-        _, found, _, unused = check_uses.check(tree(files))
-        self.assertEqual(found, [])
-        self.assertEqual(unused, ["b.y: DEPS a.x, which none of its files includes"])
+        self.assertEqual(problems(files), ["b.y: DEPS a.x, which none of its files includes"])
 
 
 if __name__ == "__main__":

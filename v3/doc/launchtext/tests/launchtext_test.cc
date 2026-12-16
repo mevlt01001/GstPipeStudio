@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: MIT
 #include "doc/launchtext/launchtext.h"
 
+#include <string>
+
 #include "testing/check.h"
 
 using gps::doc::LooksLikeLaunch;

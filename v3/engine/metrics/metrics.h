@@ -12,7 +12,7 @@
 
 namespace gps::engine::metrics {
 
-constexpr long kSampleEveryMs = 250;
+constexpr std::int64_t kSampleEveryMs = 250;
 
 // One sample out of the counts since the sample before.
 MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,

@@ -3,6 +3,7 @@
 #include "doc/launchtext/launchtext.h"
 
 #include <cctype>
+#include <cstddef>
 #include <string>
 
 namespace gps::doc {
@@ -34,8 +35,9 @@ std::string UnfoldContinuations(const std::string& text) {
 
 size_t SkipSpaces(const std::string& text, size_t pos) {
   while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t' ||
-                               text[pos] == '\r' || text[pos] == '\n'))
+                               text[pos] == '\r' || text[pos] == '\n')) {
     ++pos;
+  }
   return pos;
 }
 
