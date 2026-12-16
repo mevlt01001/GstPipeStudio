@@ -106,6 +106,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C54 | Canlı bir pipeline'ın durumunun çalıştırma için anlamı: neyin çalıştırmayı bitirdiği, ne olarak ve hangi sözlerle | `engine.verdict` | `gstreamer/session.cpp` `run()`, `export/` (`waitForEos`) |
 | C55 | Bir metnin C++ kodunda nasıl yazıldığı | `cppliteral` | `cescape`, `pluginscaffolder` |
 | C56 | Yapay zekâya ne sunulduğu: araçlar ve argümanları, kaynaklar, istemler, kılavuz, MCP sürümleri | `ai.tools` | `mcpservercore`, `studio/agents/tools/` |
+| C57 | Bir andan bu yana geçen milisaniye: hangi saat (monoton) ve birim nasıl yazılır | `os.clock` | `engine.supervisor`, `engine.local`, `ai.tools` ve testlerdeki ayrı "geçen ms" yardımcıları |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -128,7 +129,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 ### 1. Platformu saklayanlar
 - `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b)
 - `engine.supervisor` (C6) · `wire` (C7)
-- `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47) · `os.process` (C50)
+- `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47) · `os.process` (C50) · `os.clock` (C57)
 - `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
 
 ### 2. Davranışı saklayanlar
@@ -205,7 +206,7 @@ süreçte yüklenene kadar çıktı klasörüne dokunmaz.
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
+L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · forge.workshop
