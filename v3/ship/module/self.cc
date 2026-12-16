@@ -14,25 +14,25 @@
 namespace gps::ship {
 
 const Self* self(const char* manifest, const char* plan) {
-  static const std::optional<Self> self = [&]() -> std::optional<Self> {
-    auto m = manifestOf(manifest);
-    auto p = wire::planOf(plan);
+  static const std::optional<Self> kSelf = [&]() -> std::optional<Self> {
+    auto m = ManifestOf(manifest);
+    auto p = wire::PlanOf(plan);
     if (!m || !p) return std::nullopt;
     return Self{std::move(*m), std::move(*p)};
   }();
-  return self ? &*self : nullptr;
+  return kSelf ? &*kSelf : nullptr;
 }
 
-void showBundledPlugins() {
+void ShowBundledPlugins() {
   static std::once_flag once;
   std::call_once(once, [] {
     Dl_info here{};
-    if (!dladdr(reinterpret_cast<const void*>(&showBundledPlugins), &here) ||
+    if (!dladdr(reinterpret_cast<const void*>(&ShowBundledPlugins), &here) ||
         !here.dli_fname)
       return;
     const std::string file = here.dli_fname;
     const size_t slash = file.rfind('/');
-    gst::scanPlugins(
+    gst::ScanPlugins(
         (slash == std::string::npos ? "." : file.substr(0, slash)) +
         "/plugins");
   });

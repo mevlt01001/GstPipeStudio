@@ -17,13 +17,13 @@ namespace gps::engine {
 
 // The problem a snapshot holds, if any: a pad handler's failure, a missing pad,
 // a free pad. started: it plays already.
-std::optional<RunResult> problemOf(const gst::Snapshot& snapshot, bool started);
+std::optional<RunResult> ProblemOf(const gst::Snapshot& snapshot, bool started);
 // What a bus event ends the run as: EOS, or an error with its cause; nullopt:
 // the run goes on.
-std::optional<RunResult> endOf(const gst::BusEvent& event,
+std::optional<RunResult> EndOf(const gst::BusEvent& event,
                                const gst::Snapshot& snapshot);
 
-std::string missingText(
+std::string MissingText(
     const model::SrcPadKey& pad);  // "the plan needs pad e.p, but ..."
 
 }  // namespace gps::engine

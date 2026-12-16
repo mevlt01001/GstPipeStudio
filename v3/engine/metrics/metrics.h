@@ -15,8 +15,8 @@ namespace gps::engine::metrics {
 constexpr long kSampleEveryMs = 250;
 
 // One sample out of the counts since the sample before.
-MetricsSample sampleOf(const std::vector<model::MeterReading>& readings,
-                       double elapsedMs);
+MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
+                       double elapsed_ms);
 
 }  // namespace gps::engine::metrics
 

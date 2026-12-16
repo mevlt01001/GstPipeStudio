@@ -26,24 +26,24 @@ Graph with(const std::vector<std::string>& factories) {
 std::string links(const Graph& g) {
   std::string out;
   for (const auto& l : g.links())
-    out += (out.empty() ? "" : " ") + model::displayName(l.src) + ">" +
-           model::displayName(l.sink);
+    out += (out.empty() ? "" : " ") + model::DisplayName(l.src) + ">" +
+           model::DisplayName(l.sink);
   return out;
 }
 
 int asked(const Graph& g, const std::string& element,
           const std::string& tmpl = "src_%u") {
-  const auto& r = g.find(element)->requestSrc;
+  const auto& r = g.find(element)->request_src;
   return r.count(tmpl) ? r.at(tmpl) : 0;
 }
 
 void ok(const doc::Why& why) {
-  CHECK(!why);
+  GPS_CHECK(!why);
   if (why) std::printf("   %s\n", why->c_str());
 }
 
 void refused(const doc::Why& why, const std::string& text) {
-  CHECK(why && testing::contains(*why, text));
+  GPS_CHECK(why && testing::contains(*why, text));
   if (why && !testing::contains(*why, text))
     std::printf("   said: %s\n   want: %s\n", why->c_str(), text.c_str());
 }
@@ -54,8 +54,8 @@ void pads() {
                   "wavparse", "fakesink", "gone", "conf"});
   Editor e(g, g_engine);
   ok(e.connect({"videotestsrc", "", "tee", ""}, "video/x-raw"));
-  CHECK(links(g) == "videotestsrc.src>tee.sink" &&
-        g.links()[0].caps == "video/x-raw");
+  GPS_CHECK(links(g) == "videotestsrc.src>tee.sink" &&
+            g.links()[0].caps == "video/x-raw");
   refused(e.connect({"videotestsrc", "", "k1", ""}, ""),
           "videotestsrc.src is linked already, to tee.sink");
 
@@ -66,10 +66,10 @@ void pads() {
   refused(e.connect({"tee", "src_%u#1", "k3", ""}, ""),
           "tee.src_%u#1 is linked already");
   ok(e.connect({"tee", "src_%u#2", "k3", ""}, ""));
-  CHECK_EQ(links(g),
-           std::string("videotestsrc.src>tee.sink tee.src_%u#0>k1.sink "
-                       "tee.src_%u#1>k2.sink tee.src_%u#2>k3.sink"));
-  CHECK_EQ(asked(g, "tee"), 3);
+  GPS_CHECK_EQ(links(g),
+               std::string("videotestsrc.src>tee.sink tee.src_%u#0>k1.sink "
+                           "tee.src_%u#1>k2.sink tee.src_%u#2>k3.sink"));
+  GPS_CHECK_EQ(asked(g, "tee"), 3);
   refused(e.connect({"tee", "src_0", "fakesink", ""}, ""),
           "tee has no pad src_0; its pads are made from src_%u");
   refused(e.connect({"tee", "zzz", "fakesink", ""}, ""),
@@ -80,7 +80,7 @@ void pads() {
           "src is one pad");
   refused(e.connect({"nobody", "", "fakesink", ""}, ""),
           "there is no element named nobody");
-  CHECK_EQ(asked(g, "tee"), 3);  // a refused link asks for no pad
+  GPS_CHECK_EQ(asked(g, "tee"), 3);  // a refused link asks for no pad
 
   g = with({"decodebin", "demux", "wavparse", "multi", "k1", "k2", "k3", "gone",
             "conf"});
@@ -88,10 +88,11 @@ void pads() {
                ""));  // Sometimes: numbered, not asked for, any number
   ok(e.connect({"decodebin", "src_%u#4", "k2", ""}, ""));
   ok(e.connect({"wavparse", "src", "k3", ""}, ""));
-  CHECK_EQ(links(g),
-           std::string("decodebin.src_%u#0>k1.sink decodebin.src_%u#4>k2.sink "
-                       "wavparse.src#0>k3.sink"));
-  CHECK_EQ(asked(g, "decodebin"), 0);
+  GPS_CHECK_EQ(
+      links(g),
+      std::string("decodebin.src_%u#0>k1.sink decodebin.src_%u#4>k2.sink "
+                  "wavparse.src#0>k3.sink"));
+  GPS_CHECK_EQ(asked(g, "decodebin"), 0);
   refused(e.connect({"demux", "", "multi", ""}, ""),
           "demux has several src pads, name one: audio_%u, video_%u");
 
@@ -109,9 +110,10 @@ void pads() {
   refused(e.connect({"v4", "", "flvmux", "video"}, ""),
           "flvmux.video is linked already");
   ok(e.connect({"v4", "", "flvmux", ""}, ""));  // the one that is still free
-  CHECK_EQ(links(g),
-           std::string("v1.src>compositor.sink_%u v2.src>compositor.sink_%u "
-                       "v3.src>flvmux.video v4.src>flvmux.audio"));
+  GPS_CHECK_EQ(
+      links(g),
+      std::string("v1.src>compositor.sink_%u v2.src>compositor.sink_%u "
+                  "v3.src>flvmux.video v4.src>flvmux.audio"));
   refused(e.connect({"compositor", "", "flvmux", ""}, ""),
           "flvmux has no free sink pad");
   refused(e.connect({"compositor", "", "overlay", ""}, ""),
@@ -121,7 +123,7 @@ void pads() {
   const auto carries = [](const std::string& factory, size_t pad,
                           const std::string& media,
                           const std::string& feature = "") {
-    g_engine.known.at(factory).padTemplates[pad].structures = {
+    g_engine.known.at(factory).pad_templates[pad].structures = {
         {media,
          feature.empty() ? std::vector<std::string>{}
                          : std::vector<std::string>{feature},
@@ -144,8 +146,9 @@ void pads() {
   carries("odd", 0, "text/x-raw");
   ok(e.connect({"parse", "", "mux", ""}, ""));
   ok(e.connect({"split", "", "view", ""}, ""));
-  CHECK_EQ(links(g),
-           std::string("parse.src>mux.video_%u split.video_%u#0>view.sink"));
+  GPS_CHECK_EQ(
+      links(g),
+      std::string("parse.src>mux.video_%u split.video_%u#0>view.sink"));
   refused(
       e.connect({"any", "", "mux", ""}, ""),
       "mux has several sink pads, name one: audio_%u, video_%u, gpu_%u");  // it
@@ -169,8 +172,8 @@ void pads() {
   refused(
       e.connect({"cam#1", "src", "conf", "a"}, ""),
       "cam#1 is a template reference: name its pad as <element inside>.<pad>");
-  CHECK_EQ(links(g),
-           std::string("gone.out_0>conf.in_sink v1.src>cam#1.q.sink"));
+  GPS_CHECK_EQ(links(g),
+               std::string("gone.out_0>conf.in_sink v1.src>cam#1.q.sink"));
 }
 
 void loops() {
@@ -197,22 +200,23 @@ void unlinking() {
           "tee has several linked src pads, name one: src_%u#0, src_%u#1, "
           "src_%u#2");
   refused(e.disconnect("tee", "src_%u"), "several");
-  ok(e.setCaps("tee", "src_%u#2", "video/x-raw"));
+  ok(e.SetCaps("tee", "src_%u#2", "video/x-raw"));
   ok(e.disconnect("tee", "src_%u#0"));
-  CHECK_EQ(links(g), std::string("tee.src_%u#0>k2.sink tee.src_%u#1>k3.sink"));
-  CHECK(asked(g, "tee") == 2 && g.links()[1].caps == "video/x-raw");
+  GPS_CHECK_EQ(links(g),
+               std::string("tee.src_%u#0>k2.sink tee.src_%u#1>k3.sink"));
+  GPS_CHECK(asked(g, "tee") == 2 && g.links()[1].caps == "video/x-raw");
   ok(e.remove("k2", true));
-  CHECK_EQ(links(g), std::string("tee.src_%u#0>k3.sink"));
+  GPS_CHECK_EQ(links(g), std::string("tee.src_%u#0>k3.sink"));
   ok(e.disconnect("tee", "src_%u"));  // the template, with one link
-  CHECK(links(g).empty() && g.find("tee")->requestSrc.empty());
+  GPS_CHECK(links(g).empty() && g.find("tee")->request_src.empty());
   refused(e.disconnect("tee", ""), "tee has no linked src pad");
-  refused(e.setCaps("none", "", "x"), "no element named none");
+  refused(e.SetCaps("none", "", "x"), "no element named none");
 
   ok(e.connect({"decodebin", "", "k1", ""},
                ""));  // Sometimes pads are numbered as they come: no moving
   ok(e.connect({"decodebin", "", "k3", ""}, ""));
   ok(e.disconnect("decodebin", "src_%u#0"));
-  CHECK_EQ(links(g), std::string("decodebin.src_%u#1>k3.sink"));
+  GPS_CHECK_EQ(links(g), std::string("decodebin.src_%u#1>k3.sink"));
 
   std::puts(
       "-- every link into a removed element goes, also two from the same one");
@@ -221,22 +225,22 @@ void unlinking() {
   refused(e.connect({"v2", "", "compositor", ""}, "", {{"left", "3"}}),
           "the pad compositor.sink_%u has no property left");
   ok(e.connect({"v2", "", "compositor", ""}, ""));
-  ok(e.setSinkPadProperties("v2", "", {{"xpos", "9"}, {"ypos", std::nullopt}}));
-  refused(e.setSinkPadProperties("v2", "src", {{"xpos", "1"}, {"left", "1"}}),
+  ok(e.SetSinkPadProperties("v2", "", {{"xpos", "9"}, {"ypos", std::nullopt}}));
+  refused(e.SetSinkPadProperties("v2", "src", {{"xpos", "1"}, {"left", "1"}}),
           "has no property left");
-  refused(e.setSinkPadProperties("k1", "", {}), "has no linked src pad");
-  CHECK(g.links()[0].sinkPadProps.at("xpos") == "3" &&
-        g.links()[1].sinkPadProps.at("xpos") == "9");
-  ok(e.setSinkPadProperties("v1", "", {{"xpos", std::nullopt}}));
-  CHECK(g.links()[0].sinkPadProps.empty() &&
-        g.links()[1].sinkPadProps.size() == 1);
+  refused(e.SetSinkPadProperties("k1", "", {}), "has no linked src pad");
+  GPS_CHECK(g.links()[0].sink_pad_props.at("xpos") == "3" &&
+            g.links()[1].sink_pad_props.at("xpos") == "9");
+  ok(e.SetSinkPadProperties("v1", "", {{"xpos", std::nullopt}}));
+  GPS_CHECK(g.links()[0].sink_pad_props.empty() &&
+            g.links()[1].sink_pad_props.size() == 1);
 
   g = with({"tee", "compositor", "k1"});
   ok(e.connect({"tee", "", "compositor", ""}, ""));
   ok(e.connect({"tee", "", "k1", ""}, ""));
   ok(e.connect({"tee", "", "compositor", ""}, ""));
   ok(e.remove("compositor", false));
-  CHECK(links(g) == "tee.src_%u#0>k1.sink" && asked(g, "tee") == 1);
+  GPS_CHECK(links(g) == "tee.src_%u#0>k1.sink" && asked(g, "tee") == 1);
 }
 
 void removing() {
@@ -245,15 +249,16 @@ void removing() {
   Editor e(g, g_engine);
   ok(e.connect({"tee", "", "queue", ""}, ""));
   ok(e.connect({"queue", "", "compositor", ""}, "video/x-raw"));
-  g.links()[1].sinkPadProps = {{"xpos", "5"}};
+  g.links()[1].sink_pad_props = {{"xpos", "5"}};
   ok(e.expose("level", "queue", "max-size-buffers"));
   ok(e.expose("sync", "k1", "sync"));
   ok(e.remove("queue", true));
-  CHECK_EQ(links(g), std::string("tee.src_%u#0>compositor.sink_%u"));
-  CHECK(g.links()[0].caps == "video/x-raw" &&
-        g.links()[0].sinkPadProps.at("xpos") == "5" && asked(g, "tee") == 1);
-  CHECK(!g.find("queue") && g.exposed().size() == 1 &&
-        g.exposed()[0].name == "sync");
+  GPS_CHECK_EQ(links(g), std::string("tee.src_%u#0>compositor.sink_%u"));
+  GPS_CHECK(g.links()[0].caps == "video/x-raw" &&
+            g.links()[0].sink_pad_props.at("xpos") == "5" &&
+            asked(g, "tee") == 1);
+  GPS_CHECK(!g.find("queue") && g.exposed().size() == 1 &&
+            g.exposed()[0].name == "sync");
   refused(e.remove("queue", true), "no element named queue");
 
   std::puts(
@@ -271,54 +276,54 @@ void removing() {
       Graph::Template{"out#1", {{"template", "out"}, {"local.in#1", "in#1"}}});
   g.add(Graph::Template{"cam#1", {{"template", "cam"}}});
   ok(e.remove("a", false));
-  CHECK(g.templates().size() == 3 && !g.templates()[0].get("local.a") &&
-        !g.templates()[0].get("param.p"));
-  CHECK(g.templates()[0].get("local.b") && g.templates()[0].get("param.q"));
+  GPS_CHECK(g.templates().size() == 3 && !g.templates()[0].get("local.a") &&
+            !g.templates()[0].get("param.p"));
+  GPS_CHECK(g.templates()[0].get("local.b") && g.templates()[0].get("param.q"));
   ok(e.remove("b", false));
-  CHECK(g.templates().size() == 1 && g.templates()[0].id == "cam#1");
+  GPS_CHECK(g.templates().size() == 1 && g.templates()[0].id == "cam#1");
   ok(e.connect({"c", "", "cam#1", "q.sink"}, ""));
   ok(e.connect({"cam#1", "q.src", "c", ""}, ""));
   ok(e.expose("w", "cam#1", "q.caps.width"));
   ok(e.remove("cam#1", false));  // a reference
-  CHECK(g.templates().empty() && g.links().empty() && g.exposed().empty());
+  GPS_CHECK(g.templates().empty() && g.links().empty() && g.exposed().empty());
 }
 
 void values() {
   std::puts("-- elements and properties");
   Graph g;
-  g.setHeader({"p", false, 4, 0});
+  g.SetHeader({"p", false, 4, 0});
   Editor e(g, g_engine);
   auto added = e.add("videotestsrc", {{"pattern", "ball"}});
-  CHECK(std::holds_alternative<Editor::Added>(added) &&
-        std::get<Editor::Added>(added).names[0] == "videotestsrc_4");
-  CHECK(g.header().next == 5 &&
-        g.find("videotestsrc_4")->props.at("pattern") == "ball");
-  CHECK(testing::contains(std::get<std::string>(e.add("nope", {})),
-                          "nope was not found"));
-  CHECK(testing::contains(
+  GPS_CHECK(std::holds_alternative<Editor::Added>(added) &&
+            std::get<Editor::Added>(added).names[0] == "videotestsrc_4");
+  GPS_CHECK(g.header().next == 5 &&
+            g.find("videotestsrc_4")->props.at("pattern") == "ball");
+  GPS_CHECK(testing::contains(std::get<std::string>(e.add("nope", {})),
+                              "nope was not found"));
+  GPS_CHECK(testing::contains(
       std::get<std::string>(e.add("videotestsrc", {{"colour", "1"}})),
       "(videotestsrc) has no property colour"));
-  CHECK(g.elements().size() == 1 && g.header().next == 5);
+  GPS_CHECK(g.elements().size() == 1 && g.header().next == 5);
 
   const std::string v = "videotestsrc_4";
-  ok(e.setProperties(v, {{"num-buffers", "3"}, {"pattern", std::nullopt}}));
-  CHECK(g.find(v)->props == (doc::Values{{"num-buffers", "3"}}));
-  refused(e.setProperties(v, {{"num-buffers", "9"}, {"stats", "1"}}),
+  ok(e.SetProperties(v, {{"num-buffers", "3"}, {"pattern", std::nullopt}}));
+  GPS_CHECK(g.find(v)->props == (doc::Values{{"num-buffers", "3"}}));
+  refused(e.SetProperties(v, {{"num-buffers", "9"}, {"stats", "1"}}),
           v + ".stats cannot be written");
-  refused(e.setProperties(v, {{"colour", std::nullopt}}),
+  refused(e.SetProperties(v, {{"colour", std::nullopt}}),
           "has no property colour");
-  CHECK(g.find(v)->props.at("num-buffers") == "3");
+  GPS_CHECK(g.find(v)->props.at("num-buffers") == "3");
   g.find(v)->props["old"] =
       "1";  // what the registry does not know any more can go
-  ok(e.setProperties(v, {{"old", std::nullopt}}));
+  ok(e.SetProperties(v, {{"old", std::nullopt}}));
   g.add(Graph::Element{"g", "gone", "", {}, {}, {}});
-  ok(e.setProperties(
+  ok(e.SetProperties(
       "g", {{"anything", "1"}}));  // not installed: validation will say
 
   std::puts("-- parameters");
   ok(e.expose("frames", v, "num-buffers"));
   ok(e.expose("frames", v, "pattern"));
-  CHECK(g.exposed().size() == 1 && g.exposed()[0].property == "pattern");
+  GPS_CHECK(g.exposed().size() == 1 && g.exposed()[0].property == "pattern");
   refused(e.expose("x", v, "colour"), "has no property colour");
   refused(e.expose("x", "nobody", "colour"), "no element named nobody");
   for (const char* bad : {"", "a=b", "a\nb"})
@@ -326,21 +331,22 @@ void values() {
 
   std::puts("-- append: new names, the same links");
   Graph other = with({"videotestsrc", "tee", "compositor"});
-  other.find("tee")->requestSrc["src_%u"] = 1;
+  other.find("tee")->request_src["src_%u"] = 1;
   other.add(Graph::Link{
       {"videotestsrc", "src", -1}, {"tee", "sink"}, "video/x-raw", {}});
   other.add(Graph::Link{
       {"tee", "src_%u", 0}, {"compositor", "sink_%u"}, "", {{"xpos", "7"}}});
   const auto names = e.append(other).names;
-  CHECK(names == (std::vector<std::string>{"videotestsrc_5", "tee_6",
-                                           "compositor_7"}) &&
-        g.header().next == 8);
-  CHECK_EQ(
+  GPS_CHECK(names == (std::vector<std::string>{"videotestsrc_5", "tee_6",
+                                               "compositor_7"}) &&
+            g.header().next == 8);
+  GPS_CHECK_EQ(
       links(g),
       std::string(
           "videotestsrc_5.src>tee_6.sink tee_6.src_%u#0>compositor_7.sink_%u"));
-  CHECK(g.links()[0].caps == "video/x-raw" &&
-        g.links()[1].sinkPadProps.at("xpos") == "7" && asked(g, "tee_6") == 1);
+  GPS_CHECK(g.links()[0].caps == "video/x-raw" &&
+            g.links()[1].sink_pad_props.at("xpos") == "7" &&
+            asked(g, "tee_6") == 1);
 }
 
 void references() {
@@ -352,10 +358,10 @@ void references() {
       Graph::Link{{"decodebin", "src_%u", 0}, {"identity", "sink"}, "", {}});
   cam.add(Graph::Expose{"wide", "queue", "max-size-buffers"});
   std::string open;
-  for (const auto& p : doc::openPads(cam, g_engine))
+  for (const auto& p : doc::OpenPads(cam, g_engine))
     open +=
-        (open.empty() ? "" : " ") + std::string(p.isSrc ? "<" : "") + p.name;
-  CHECK_EQ(
+        (open.empty() ? "" : " ") + std::string(p.is_src ? "<" : "") + p.name;
+  GPS_CHECK_EQ(
       open,
       std::string(
           "queue.sink <queue.src <identity.src wavparse.sink <wavparse.src "
@@ -370,25 +376,26 @@ void references() {
              return "not found";
            });
   auto add = [&](const std::string& name, const doc::Values& parameters = {}) {
-    const auto a = e.addTemplate(name, parameters);
+    const auto a = e.AddTemplate(name, parameters);
     return std::holds_alternative<std::string>(a)
                ? std::get<std::string>(a)
                : std::get<Editor::Added>(a).names.at(0);
   };
-  CHECK_EQ(add("several cams", {{"wide", "3"}}), std::string("several_cams_0"));
-  CHECK_EQ(add("one"), std::string("one_1"));
-  CHECK(g.header().next == 2 &&
-        g.templates()[0].keys ==
-            (std::vector<std::pair<std::string, std::string>>{
-                {"template", "several cams"}, {"prop.wide", "3"}}));
-  CHECK_EQ(add("none"), std::string("template none: not found"));
-  CHECK_EQ(
+  GPS_CHECK_EQ(add("several cams", {{"wide", "3"}}),
+               std::string("several_cams_0"));
+  GPS_CHECK_EQ(add("one"), std::string("one_1"));
+  GPS_CHECK(g.header().next == 2 &&
+            g.templates()[0].keys ==
+                (std::vector<std::pair<std::string, std::string>>{
+                    {"template", "several cams"}, {"prop.wide", "3"}}));
+  GPS_CHECK_EQ(add("none"), std::string("template none: not found"));
+  GPS_CHECK_EQ(
       add("several cams", {{"high", "3"}}),
       std::string("template several cams has no parameter high; it has wide"));
-  CHECK_EQ(add("one", {{"high", "3"}}),
-           std::string("template one has no parameter high; it has none"));
-  CHECK_EQ(add("a\nb"), std::string("'a\nb' cannot be a template's name"));
-  CHECK_EQ(g.templates().size(), size_t(2));
+  GPS_CHECK_EQ(add("one", {{"high", "3"}}),
+               std::string("template one has no parameter high; it has none"));
+  GPS_CHECK_EQ(add("a\nb"), std::string("'a\nb' cannot be a template's name"));
+  GPS_CHECK_EQ(g.templates().size(), size_t(2));
 
   ok(e.connect({"v1", "", "one_1", ""}, ""));  // its one open pad
   ok(e.connect({"one_1", "", "several_cams_0", "queue.sink"}, ""));
@@ -406,26 +413,26 @@ void references() {
           "compositor.src");
   ok(e.connect({"several_cams_0", "wavparse.src", "k1", ""}, ""));
   ok(e.connect({"v2", "", "several_cams_0", "compositor.sink_%u"}, ""));
-  CHECK_EQ(
+  GPS_CHECK_EQ(
       links(g),
       std::string(
           "v1.src>one_1.queue.sink one_1.queue.src>several_cams_0.queue.sink "
           "several_cams_0.wavparse.src#0>k1.sink "
           "v2.src>several_cams_0.compositor.sink_%u"));
 
-  ok(e.setProperties("several_cams_0", {{"wide", "5"}}));
-  CHECK(*g.templates()[0].get("prop.wide") == "5" &&
-        g.templates()[0].keys.size() == 2);
-  refused(e.setProperties("several_cams_0", {{"wide", "6"}, {"high", "1"}}),
+  ok(e.SetProperties("several_cams_0", {{"wide", "5"}}));
+  GPS_CHECK(*g.templates()[0].get("prop.wide") == "5" &&
+            g.templates()[0].keys.size() == 2);
+  refused(e.SetProperties("several_cams_0", {{"wide", "6"}, {"high", "1"}}),
           "has no parameter high");
-  CHECK(*g.templates()[0].get("prop.wide") == "5");
-  ok(e.setProperties("several_cams_0", {{"wide", std::nullopt}}));
-  CHECK(!g.templates()[0].get("prop.wide"));
+  GPS_CHECK(*g.templates()[0].get("prop.wide") == "5");
+  ok(e.SetProperties("several_cams_0", {{"wide", std::nullopt}}));
+  GPS_CHECK(!g.templates()[0].get("prop.wide"));
   ok(e.expose("w", "several_cams_0",
               "wide"));  // its parameter becomes the document's
   ok(e.expose("s", "several_cams_0", "identity.sync"));
-  CHECK(g.exposed()[0].property == "queue.max-size-buffers" &&
-        g.exposed()[1].property == "identity.sync");
+  GPS_CHECK(g.exposed()[0].property == "queue.max-size-buffers" &&
+            g.exposed()[1].property == "identity.sync");
   refused(e.expose("x", "several_cams_0", "sync"),
           "name its property as <element inside>.<property>");
 }
@@ -447,10 +454,10 @@ int main() {
   g_engine.knows("compositor", "sink_%u?|<src");
   for (const char* p : {"xpos", "ypos"})
     g_engine.known["compositor"]
-        .padTemplates[0]
-        .padProperties.emplace_back()
+        .pad_templates[0]
+        .pad_properties.emplace_back()
         .name = p;
-  for (auto& p : g_engine.known["compositor"].padTemplates[0].padProperties)
+  for (auto& p : g_engine.known["compositor"].pad_templates[0].pad_properties)
     p.writable = true;
   g_engine.knows("flvmux", "audio?|video?|<src");
   g_engine.knows("overlay", "video_sink|text_sink|<src");

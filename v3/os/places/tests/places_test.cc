@@ -19,33 +19,35 @@ int main() {
   setenv("HOME", "/home/someone", 1);
 
   Places p = places();
-  CHECK_EQ(p.plugins,
-           S("/home/someone/.local/share/GstPipeStudio/gstpipestudio/plugins"));
-  CHECK_EQ(
+  GPS_CHECK_EQ(
+      p.plugins,
+      S("/home/someone/.local/share/GstPipeStudio/gstpipestudio/plugins"));
+  GPS_CHECK_EQ(
       p.templates,
       S("/home/someone/.local/share/GstPipeStudio/gstpipestudio/templates"));
-  CHECK_EQ(p.mcpAudit,
-           S("/home/someone/.local/state/GstPipeStudio/gstpipestudio/mcp"));
-  CHECK(p.templatePath.empty());
+  GPS_CHECK_EQ(p.mcp_audit,
+               S("/home/someone/.local/state/GstPipeStudio/gstpipestudio/mcp"));
+  GPS_CHECK(p.template_path.empty());
   const S programs = p.worker.substr(0, p.worker.rfind('/'));
-  CHECK(programs[0] == '/' && p.worker == programs + "/gps-engine-worker");
-  CHECK(p.elementSdk == programs.substr(0, programs.rfind('/')) + "/sdk" &&
-        p.packageKit == programs.substr(0, programs.rfind('/')) + "/kit");
+  GPS_CHECK(programs[0] == '/' && p.worker == programs + "/gps-engine-worker");
+  GPS_CHECK(p.element_sdk == programs.substr(0, programs.rfind('/')) + "/sdk" &&
+            p.package_kit == programs.substr(0, programs.rfind('/')) + "/kit");
 
-  CHECK(p.agentPlugin == programs.substr(0, programs.rfind('/')) +
-                             "/agent_plugin/gstpipestudio" &&
-        p.home == "/home/someone");
+  GPS_CHECK(p.agent_plugin == programs.substr(0, programs.rfind('/')) +
+                                  "/agent_plugin/gstpipestudio" &&
+            p.home == "/home/someone");
 
   unsetenv("HOME");  // the user's own, from the system
-  CHECK(places().plugins.size() >
-            S("/.local/share/GstPipeStudio/gstpipestudio/plugins").size() - 1 &&
-        places().plugins[0] == '/');
+  GPS_CHECK(places().plugins.size() >
+                S("/.local/share/GstPipeStudio/gstpipestudio/plugins").size() -
+                    1 &&
+            places().plugins[0] == '/');
 
   setenv("XDG_DATA_HOME", "/data", 1);
   setenv("XDG_STATE_HOME", "/state/", 1);
   p = places();
-  CHECK_EQ(p.plugins, S("/data/GstPipeStudio/gstpipestudio/plugins"));
-  CHECK_EQ(p.mcpAudit, S("/state/GstPipeStudio/gstpipestudio/mcp"));
+  GPS_CHECK_EQ(p.plugins, S("/data/GstPipeStudio/gstpipestudio/plugins"));
+  GPS_CHECK_EQ(p.mcp_audit, S("/state/GstPipeStudio/gstpipestudio/mcp"));
 
   setenv("GPS_USER_DIR", "/u", 1);
   setenv("GPS_ELEMENT_SDK_DIR", "/sdk/../kits", 1);
@@ -53,12 +55,12 @@ int main() {
   setenv("GPS_AGENT_PLUGIN_DIR", "/skills", 1);
   setenv("GPS_TEMPLATE_PATH", "/a::/b", 1);
   p = places();
-  CHECK(p.plugins == "/u/plugins" && p.templates == "/u/data/templates" &&
-        p.mcpAudit == "/u/state/mcp");
-  CHECK(p.agentPlugin == "/skills" && p.elementSdk == "/kits" &&
-        p.packageKit.rfind("/kit") == p.packageKit.size() - 4);
-  CHECK(p.templatePath == (std::vector<S>{"/a", "/b"}));
+  GPS_CHECK(p.plugins == "/u/plugins" && p.templates == "/u/data/templates" &&
+            p.mcp_audit == "/u/state/mcp");
+  GPS_CHECK(p.agent_plugin == "/skills" && p.element_sdk == "/kits" &&
+            p.package_kit.rfind("/kit") == p.package_kit.size() - 4);
+  GPS_CHECK(p.template_path == (std::vector<S>{"/a", "/b"}));
   setenv("GPS_MCP_AUDIT_DIR", "/audit", 1);
-  CHECK_EQ(places().mcpAudit, S("/audit"));
+  GPS_CHECK_EQ(places().mcp_audit, S("/audit"));
   return gps::testing::finish("places_test");
 }

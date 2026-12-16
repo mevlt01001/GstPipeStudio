@@ -30,10 +30,10 @@ class Frames {
   bool owns(const std::string& element)
       const;  // a plan element that is one of the ports' ends
   void attach(const std::function<_GstElement*(const std::string&)>&
-                  byName);  // the plan is built: the ends are live now
+                  by_name);  // the plan is built: the ends are live now
 
   std::optional<std::string> push(const std::string& port, const Frame& frame);
-  void onFrame(const std::string& port, FrameFn fn);
+  void OnFrame(const std::string& port, FrameFn fn);
   void end();  // no more frames come in
 
  private:

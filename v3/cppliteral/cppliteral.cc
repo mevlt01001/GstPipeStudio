@@ -4,7 +4,7 @@
 
 namespace gps {
 
-std::string cppLiteral(const std::string& text) {
+std::string CppLiteral(const std::string& text) {
   std::string out = "\"";
   for (const char c : text) {
     const auto byte = static_cast<unsigned char>(c);

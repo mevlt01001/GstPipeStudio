@@ -19,11 +19,11 @@ const char* const kRuntime[] = {"include/gps_runtime/abi.h",
                                 "include/gps_runtime/pipeline.hpp",
                                 "src/pipeline.cpp"};  // what a host compiles
 
-std::string fileName(const std::string& path) {
+std::string FileName(const std::string& path) {
   return path.substr(path.find_last_of('/') + 1);
 }
 
-std::optional<std::string> nameProblem(const std::string& name) {
+std::optional<std::string> NameProblem(const std::string& name) {
   if (name.empty()) return "Module name cannot be empty.";
   const auto lower = [](char c) { return c >= 'a' && c <= 'z'; };
   if (!lower(name[0]) || !std::all_of(name.begin(), name.end(), [&](char c) {
@@ -40,7 +40,7 @@ std::optional<std::string> nameProblem(const std::string& name) {
 
 // What can be said without starting a program.
 std::optional<std::string> problem(const Order& order) {
-  if (auto why = nameProblem(order.name)) return why;
+  if (auto why = NameProblem(order.name)) return why;
   if (order.plan.elements.empty()) return "Cannot export an empty pipeline.";
   if (auto why = model::check(order.plan)) return why->message;
   return std::nullopt;
@@ -62,36 +62,36 @@ std::optional<std::string> problem(const Places& places) {
 std::string failure(os::BuildResult::End end) {
   using End = os::BuildResult::End;
   switch (end) {
-    case End::Ok:
+    case End::kOk:
       return "";
-    case End::MissingTool:
+    case End::kMissingTool:
       return std::string(
                  "Packaging needs CMake, a C++ compiler and pkg-config.\n") +
              os::kInstallTools;
-    case End::MissingPackages:
+    case End::kMissingPackages:
       return std::string("The GStreamer development packages are missing.\n") +
              os::kInstallTools;
-    case End::ConfigureFailed:
+    case End::kConfigureFailed:
       return "CMake configuration failed.";
-    case End::CompileFailed:
+    case End::kCompileFailed:
       return "Module compilation failed.";
-    case End::Stopped:
+    case End::kStopped:
       return "The packaging was stopped.";
   }
   return "";
 }
 
 // The module's source and its CMake project, in folder.
-std::optional<std::string> writeSources(const std::string& folder,
+std::optional<std::string> WriteSources(const std::string& folder,
                                         const Manifest& m,
                                         const model::Plan& plan) {
-  if (auto why = os::writeFileAtomic(
+  if (auto why = os::WriteFileAtomic(
           folder + "/" + m.name + ".cpp",
           "#include \"module.h\"\n\nGPS_PACKAGED_PIPELINE(" + m.name +
-              ",\n    " + cppLiteral(toJson(m)) + ",\n    " +
-              cppLiteral(wire::toJson(plan)) + ")\n"))
+              ",\n    " + CppLiteral(ToJson(m)) + ",\n    " +
+              CppLiteral(wire::ToJson(plan)) + ")\n"))
     return why;
-  return os::writeFileAtomic(
+  return os::WriteFileAtomic(
       folder + "/CMakeLists.txt",
       "cmake_minimum_required(VERSION 3.16)\n"
       "project(" +
@@ -126,7 +126,7 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   const std::string source = work.path() + "/source",
                     made = work.path() + "/build",
                     library = "lib" + manifest.name + ".so";
-  if (auto why = writeSources(source, manifest, order.plan))
+  if (auto why = WriteSources(source, manifest, order.plan))
     return failed(*why);
   std::vector<std::pair<std::string, std::string>>
       files;  // from -> its place in the package
@@ -135,9 +135,9 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   for (const auto& element : order.plan.elements) {
     const auto module = order.modules.find(element.factory);
     if (module == order.modules.end()) continue;
-    files.push_back({module->second, "plugins/" + fileName(module->second)});
+    files.push_back({module->second, "plugins/" + FileName(module->second)});
     if (auto why =
-            os::copyFile(files.back().first, made + "/" + files.back().second))
+            os::CopyFile(files.back().first, made + "/" + files.back().second))
       return failed(*why);
   }
   const auto built = os::build({source,
@@ -146,12 +146,12 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                                 {"gstreamer-1.0", "gstreamer-base-1.0"}},
                                line, stop);
   out.diagnostics = built.diagnostics;
-  if (built.end != os::BuildResult::End::Ok)
+  if (built.end != os::BuildResult::End::kOk)
     return failed(failure(built.end) + os::unexplained(built));
   files.push_back({made + "/" + library,
                    library});  // the last one: who sees it sees all it needs
 
-  const auto loaded = catalog.pluginFile(files.back().first);
+  const auto loaded = catalog.PluginFile(files.back().first);
   if (auto* why = std::get_if<std::string>(&loaded)) return failed(*why);
   const auto& elements = std::get<std::vector<model::FactoryEntry>>(loaded);
   if (std::none_of(elements.begin(), elements.end(),
@@ -161,24 +161,24 @@ Outcome package(engine::Catalog& catalog, const Order& order,
     return failed("The module did not register the element " + manifest.name +
                   ".");
 
-  if (stop && stop()) return failed(failure(os::BuildResult::End::Stopped));
+  if (stop && stop()) return failed(failure(os::BuildResult::End::kStopped));
   Package result{places.folder + "/" + library,
                  places.folder + "/INTEGRATION.md",
                  places.folder + "/example_host.cpp", manifest};
-  if (auto why = os::writeFileAtomic(result.guide, guideText(manifest)))
+  if (auto why = os::WriteFileAtomic(result.guide, GuideText(manifest)))
     return failed(*why);
   if (auto why =
-          os::writeFileAtomic(result.example, exampleText(manifest.name)))
+          os::WriteFileAtomic(result.example, ExampleText(manifest.name)))
     return failed(*why);
   for (const auto& [from, place] : files) {
-    if (auto why = os::copyFile(from, places.folder + "/" + place))
+    if (auto why = os::CopyFile(from, places.folder + "/" + place))
       return failed(*why);
   }
   out.package = std::move(result);
   return out;
 }
 
-wire::ShipReply replyTo(const Outcome& outcome) {
+wire::ShipReply ReplyTo(const Outcome& outcome) {
   wire::ShipReply reply;
   reply.status = outcome.package ? "ok" : "error";
   reply.message = outcome.message;
@@ -193,18 +193,18 @@ wire::ShipReply replyTo(const Outcome& outcome) {
   reply.example = outcome.package->example;
   for (const Param& p : m.params)
     reply.params.push_back(
-        {p.name, p.element, p.property, nameOf(p.type), p.defaultValue});
+        {p.name, p.element, p.property, NameOf(p.type), p.default_value});
   for (const Port& p : m.ports)
-    reply.ports.push_back({p.name, p.element, p.pad, p.caps, p.isSrc});
+    reply.ports.push_back({p.name, p.element, p.pad, p.caps, p.is_src});
   return reply;
 }
 
-std::variant<Guide, std::string> guideOf(engine::Catalog& catalog,
+std::variant<Guide, std::string> GuideOf(engine::Catalog& catalog,
                                          const Order& order) {
   if (auto why = problem(order)) return *why;
   const auto described = describe(catalog, order);
   if (auto* why = std::get_if<std::string>(&described)) return *why;
-  return Guide{guideText(std::get<Manifest>(described))};
+  return Guide{GuideText(std::get<Manifest>(described))};
 }
 
 }  // namespace gps::ship

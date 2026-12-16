@@ -87,7 +87,7 @@ std::variant<std::unique_ptr<Process>, std::string> Process::start(
 
   const pid_t pid = fork();
   if (pid == 0) {  // the child: only async-signal-safe calls until execve
-    if (launch.ownGroup) setpgid(0, 0);
+    if (launch.own_group) setpgid(0, 0);
     for (int i = 0; i < 3; ++i) dup2(ends[i].fd, i);
     execve(argv[0], argv.data(), envp.data());
     const int why = errno;
@@ -104,16 +104,16 @@ std::variant<std::unique_ptr<Process>, std::string> Process::start(
     waitpid(pid, nullptr, 0);
     return failed(why);
   }
-  return std::unique_ptr<Process>(new Process(pid, launch.ownGroup));
+  return std::unique_ptr<Process>(new Process(pid, launch.own_group));
 }
 
 Process::~Process() {
-  if (waitExit(0)) return;
+  if (WaitExit(0)) return;
   signal(SIGKILL);
-  waitExit(-1);
+  WaitExit(-1);
 }
 
-bool Process::waitExit(long ms) {
+bool Process::WaitExit(long ms) {
   const Clock::time_point end =
       Clock::now() + std::chrono::milliseconds(ms < 0 ? 0 : ms);
   while (!reaped_) {
@@ -132,18 +132,18 @@ void Process::signal(int number) {
   if (!reaped_) kill(ownGroup_ ? -pid_ : pid_, number);
 }
 
-std::string Process::exitText() const {
+std::string Process::ExitText() const {
   if (WIFSIGNALED(status_))
     return "crashed (signal " + std::to_string(WTERMSIG(status_)) + ")";
   return "exited unexpectedly (code " + std::to_string(WEXITSTATUS(status_)) +
          ")";
 }
 
-int Process::exitCode() const {
+int Process::ExitCode() const {
   return WIFEXITED(status_) ? WEXITSTATUS(status_) : -1;
 }
 
-std::string findProgram(const std::string& name) {
+std::string FindProgram(const std::string& name) {
   const char* path = std::getenv("PATH");
   std::stringstream folders(path ? path : "/usr/local/bin:/usr/bin:/bin");
   for (std::string folder; std::getline(folders, folder, ':');) {

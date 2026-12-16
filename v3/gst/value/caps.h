@@ -13,13 +13,13 @@
 namespace gps::gst {
 
 // The text as GStreamer reads it; the string says why it cannot be read.
-std::variant<model::ParsedCaps, std::string> parseCaps(const std::string& text);
+std::variant<model::ParsedCaps, std::string> ParseCaps(const std::string& text);
 
 // Writes one field of the first structure of caps text: a field that exists
 // keeps its type, a new one is a string;
 // "" removes it. nullopt when written (caps is then GStreamer's normalized
 // text); otherwise why, caps untouched.
-std::optional<std::string> setCapsField(std::string& caps,
+std::optional<std::string> SetCapsField(std::string& caps,
                                         const std::string& field,
                                         const std::string& value);
 

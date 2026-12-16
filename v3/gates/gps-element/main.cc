@@ -44,44 +44,44 @@ struct Reply {
 
 Reply usage() {
   std::fprintf(stderr, "%s\n", kUsage);
-  return {2, wire::toJson(wire::ErrorReply{kUsage})};
+  return {2, wire::ToJson(wire::ErrorReply{kUsage})};
 }
 
 Reply said(const wire::ElementReply& reply) {
-  return {reply.status == "ok" ? 0 : 1, wire::toJson(reply)};
+  return {reply.status == "ok" ? 0 : 1, wire::ToJson(reply)};
 }
 
 Reply built(forge::Workshop& workshop, const std::string& id) {
-  os::catchStopSignals(kForceEndMs);
-  return said(forge::replyTo(workshop.build(
+  os::CatchStopSignals(kForceEndMs);
+  return said(forge::ReplyTo(workshop.build(
                                  id,
                                  [](const std::string& line) {
                                    std::fprintf(stderr, "%s\n", line.c_str());
                                  },
-                                 os::stopRequested),
+                                 os::StopRequested),
                              id));
 }
 
 Reply imported(forge::Workshop& workshop, const std::string& given) {
-  const std::string path = os::absolutePath(given);
-  return said(os::isFolder(path)
-                  ? forge::replyTo(workshop.importFolder(path))
-                  : forge::replyTo(workshop.importModule(path), ""));
+  const std::string path = os::AbsolutePath(given);
+  return said(os::IsFolder(path)
+                  ? forge::ReplyTo(workshop.ImportFolder(path))
+                  : forge::ReplyTo(workshop.ImportModule(path), ""));
 }
 
 std::variant<forge::Spec, std::string> definition(const std::string& path) {
-  const auto text = os::readFile(path);
+  const auto text = os::ReadFile(path);
   if (!text) return "cannot read " + path;
-  return forge::specOf(*text);
+  return forge::SpecOf(*text);
 }
 
 Reply answer(forge::Workshop& workshop, const Words& words) {
   const std::string command = words.empty() ? "" : words[0];
   if (command == "list" && words.size() == 1)
-    return {0, wire::toJson(forge::listOf(workshop.list()))};
+    return {0, wire::ToJson(forge::ListOf(workshop.list()))};
   if (command == "build" && words.size() == 2) return built(workshop, words[1]);
   if (command == "install" && words.size() == 2)
-    return said(forge::replyTo(workshop.install(words[1]), words[1]));
+    return said(forge::ReplyTo(workshop.install(words[1]), words[1]));
   if (command == "import" && words.size() == 2)
     return imported(workshop, words[1]);
   const bool create = command == "new" && words.size() == 2;
@@ -89,7 +89,7 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
   const auto spec = definition(words.back());
   if (auto* why = std::get_if<std::string>(&spec))
     return said(forge::failure(*why));
-  return said(forge::replyTo(
+  return said(forge::ReplyTo(
       create ? workshop.create(std::get<forge::Spec>(spec))
              : workshop.update(words[1], std::get<forge::Spec>(spec))));
 }
@@ -107,10 +107,10 @@ Reply answer(const Words& arguments) {
       words.push_back(arguments[i]);
   }
   if (root.empty()) return usage();
-  root = os::absolutePath(root);  // it goes into GStreamer's plugin path, which
+  root = os::AbsolutePath(root);  // it goes into GStreamer's plugin path, which
                                   // a relative one would spoil
   engine::SupervisorEngine engine({places.worker, {forge::binaries(root)}});
-  forge::Workshop workshop(engine, {root, places.elementSdk});
+  forge::Workshop workshop(engine, {root, places.element_sdk});
   return answer(workshop, words);
 }
 

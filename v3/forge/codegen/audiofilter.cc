@@ -5,7 +5,7 @@
 
 namespace gps::forge::codegen {
 
-const ArchetypeCode audioFilter{
+const ArchetypeCode kAudioFilter{
     "AudioFilterElement",
     [](const Spec&) -> std::string { return "    void configure() {}\n"; },
     R"cpp(

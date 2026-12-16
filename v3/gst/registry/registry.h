@@ -23,10 +23,10 @@ std::variant<model::FactoryInfo, std::string> factory(const std::string& name);
 // Factories with a sink template that meets the caps, best rank first, then by
 // name; "" = every one with a sink template.
 std::variant<std::vector<std::string>, std::string> compatible(
-    const std::string& capsText);
+    const std::string& caps_text);
 // Loads a plugin file into this process's registry: what it registers stays
 // there (isolation is engine.supervisor's).
-std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
     const std::string& path);
 // Looks at the plugin folders again: new and changed files are known from now
 // on. A plugin this process has already loaded stays as it was loaded.

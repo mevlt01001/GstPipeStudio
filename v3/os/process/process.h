@@ -27,8 +27,8 @@ struct Launch {
   int in = -1, out = -1,
       err = -1;  // what the child gets as fd 0, 1 and 2; -1 = /dev/null. They
                  // stay the caller's to close
-  bool ownGroup = false;  // a process group of its own: signal() and the
-                          // destructor reach its children too
+  bool own_group = false;  // a process group of its own: signal() and the
+                           // destructor reach its children too
 };
 
 class Process {
@@ -40,16 +40,16 @@ class Process {
   Process(const Process&) = delete;
   Process& operator=(const Process&) = delete;
 
-  bool waitExit(long ms);  // true: it has ended; waits at most ms, -1 = as long
+  bool WaitExit(long ms);  // true: it has ended; waits at most ms, -1 = as long
                            // as it takes
   void signal(int number);  // nothing once it has ended
   // How it ended: "crashed (signal 11)", "exited unexpectedly (code 1)". After
-  // waitExit() said true.
-  std::string exitText() const;
-  int exitCode() const;  // -1 when a signal ended it
+  // WaitExit() said true.
+  std::string ExitText() const;
+  int ExitCode() const;  // -1 when a signal ended it
 
  private:
-  Process(pid_t pid, bool ownGroup) : pid_(pid), ownGroup_(ownGroup) {}
+  Process(pid_t pid, bool own_group) : pid_(pid), ownGroup_(own_group) {}
 
   pid_t pid_;
   bool ownGroup_;
@@ -58,7 +58,7 @@ class Process {
 };
 
 // The program's path by its name in PATH, "" when there is none.
-std::string findProgram(const std::string& name);
+std::string FindProgram(const std::string& name);
 
 // Whole lines out of a non-blocking file descriptor.
 class Lines {

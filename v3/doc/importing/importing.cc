@@ -13,7 +13,7 @@ using model::Plan;
 
 // Turns one capsfilter that does nothing but hold caps into the caps of the
 // link into it; false when none is left.
-bool foldCapsFilter(Imported& imported) {
+bool FoldCapsFilter(Imported& imported) {
   auto& [elements, links, params] = imported.plan;
   for (size_t i = 0; i < elements.size(); ++i) {
     const Plan::Element& e = elements[i];
@@ -21,7 +21,7 @@ bool foldCapsFilter(Imported& imported) {
     if (e.factory != "capsfilter" || e.props.size() != 1 ||
         caps == e.props.end() || caps->second.empty())
       continue;
-    if (!e.requestSrc.empty() || imported.requestSink.count(e.name)) continue;
+    if (!e.request_src.empty() || imported.request_sink.count(e.name)) continue;
     std::vector<size_t> in, out;
     for (size_t l = 0; l < links.size(); ++l) {
       if (links[l].sink.element == e.name) in.push_back(l);
@@ -30,11 +30,12 @@ bool foldCapsFilter(Imported& imported) {
     if (in.size() != 1 || out.size() != 1) continue;
     Plan::Link& kept = links[in[0]];
     const Plan::Link& gone = links[out[0]];
-    if (!kept.caps.empty() || !kept.sinkPadProps.empty() || !gone.caps.empty())
+    if (!kept.caps.empty() || !kept.sink_pad_props.empty() ||
+        !gone.caps.empty())
       continue;  // a link holds one caps
     kept.caps = caps->second;
     kept.sink = gone.sink;
-    kept.sinkPadProps = gone.sinkPadProps;
+    kept.sink_pad_props = gone.sink_pad_props;
     links.erase(links.begin() + static_cast<long>(out[0]));
     elements.erase(elements.begin() + static_cast<long>(i));
     return true;
@@ -44,21 +45,22 @@ bool foldCapsFilter(Imported& imported) {
 
 }  // namespace
 
-model::Graph graphOf(const Imported& imported) {
+model::Graph GraphOf(const Imported& imported) {
   Imported folded = imported;
-  while (foldCapsFilter(folded)) {
+  while (FoldCapsFilter(folded)) {
   }
 
   model::Graph graph;
   model::Graph::Header header;
-  header.name = folded.nativeName;
+  header.name = folded.native_name;
   header.next = folded.next;
-  graph.setHeader(header);
+  graph.SetHeader(header);
   for (const Plan::Element& e : folded.plan.elements)
     graph.add(model::Graph::Element{e.name, e.factory, "", e.props,
-                                    e.requestSrc, folded.requestSink[e.name]});
+                                    e.request_src,
+                                    folded.request_sink[e.name]});
   for (const Plan::Link& l : folded.plan.links)
-    graph.add(model::Graph::Link{l.src, l.sink, l.caps, l.sinkPadProps});
+    graph.add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
   return graph;
 }
 

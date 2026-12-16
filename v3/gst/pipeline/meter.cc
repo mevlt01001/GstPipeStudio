@@ -19,23 +19,23 @@ struct Meter::Impl {
   struct Node {
     std::string name;
     GstElement* element = nullptr;  // holds a reference
-    std::atomic<std::uint64_t> in{0}, out{0}, cycles{0}, ageCount{0};
-    std::atomic<std::int64_t> processingTotalUs{0}, ageTotalUs{0};
-    std::atomic<std::int64_t> pendingSinceUs{
+    std::atomic<std::uint64_t> in{0}, out{0}, cycles{0}, age_count{0};
+    std::atomic<std::int64_t> processing_total_us{0}, age_total_us{0};
+    std::atomic<std::int64_t> pending_since_us{
         0};  // the input that waits for an output; 0 = none
-    std::atomic<bool> hasSrcPad{false};
-    std::mutex qosMutex;
+    std::atomic<bool> has_src_pad{false};
+    std::mutex qos_mutex;
     std::map<GstObject*, std::pair<std::uint64_t, std::uint64_t>>
         reporters;  // each one's counts so far
-    std::uint64_t qosProcessed = 0, qosDropped = 0;
+    std::uint64_t qos_processed = 0, qos_dropped = 0;
   };
   struct Probe {
     Impl* owner;
     Node* node;
     GstPad* pad;  // holds a reference
-    bool isSrc;
+    bool is_src;
     gulong id = 0;
-    std::mutex segmentMutex;
+    std::mutex segment_mutex;
     GstSegment segment;
   };
 
@@ -43,7 +43,7 @@ struct Meter::Impl {
   std::atomic<bool> live{
       false};             // turns true once, perhaps while data already flows
   std::list<Node> nodes;  // a list: probes point into it
-  std::mutex probesMutex;
+  std::mutex probes_mutex;
   std::list<Probe> probes;
   std::set<GstPad*> probed;
 
@@ -54,29 +54,29 @@ struct Meter::Impl {
   }
 
   void attach(Node& node, GstPad* pad) {
-    std::lock_guard<std::mutex> lock(probesMutex);
+    std::lock_guard<std::mutex> lock(probes_mutex);
     if (!probed.insert(pad).second) return;
     Probe& p = probes.emplace_back();
     p.owner = this;
     p.node = &node;
     p.pad = GST_PAD(gst_object_ref(pad));
-    p.isSrc = GST_PAD_DIRECTION(pad) == GST_PAD_SRC;
+    p.is_src = GST_PAD_DIRECTION(pad) == GST_PAD_SRC;
     gst_segment_init(&p.segment, GST_FORMAT_UNDEFINED);
-    if (p.isSrc) node.hasSrcPad = true;
+    if (p.is_src) node.has_src_pad = true;
     p.id = gst_pad_add_probe(
         pad,
         static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER |
                                      GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM),
-        onData, &p, nullptr);
+        OnData, &p, nullptr);
   }
 
   // How late the buffer is: the pipeline's running time minus the buffer's; -1
   // when it cannot be told.
-  std::int64_t ageUs(Probe& p, GstBuffer* buffer) {
+  std::int64_t AgeUs(Probe& p, GstBuffer* buffer) {
     if (!live || !GST_BUFFER_PTS_IS_VALID(buffer)) return -1;
     GstClockTime running = GST_CLOCK_TIME_NONE;
     {
-      std::lock_guard<std::mutex> lock(p.segmentMutex);
+      std::lock_guard<std::mutex> lock(p.segment_mutex);
       if (p.segment.format == GST_FORMAT_TIME)
         running = gst_segment_to_running_time(&p.segment, GST_FORMAT_TIME,
                                               GST_BUFFER_PTS(buffer));
@@ -93,13 +93,13 @@ struct Meter::Impl {
                : 0;
   }
 
-  static GstPadProbeReturn onData(GstPad*, GstPadProbeInfo* info,
+  static GstPadProbeReturn OnData(GstPad*, GstPadProbeInfo* info,
                                   gpointer data) {
     Probe& p = *static_cast<Probe*>(data);
     if (GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM) {
       GstEvent* event = gst_pad_probe_info_get_event(info);
       if (GST_EVENT_TYPE(event) == GST_EVENT_SEGMENT) {
-        std::lock_guard<std::mutex> lock(p.segmentMutex);
+        std::lock_guard<std::mutex> lock(p.segment_mutex);
         gst_event_copy_segment(event, &p.segment);
       }
       return GST_PAD_PROBE_OK;
@@ -107,19 +107,20 @@ struct Meter::Impl {
     GstBuffer* buffer = gst_pad_probe_info_get_buffer(info);
     if (!buffer) return GST_PAD_PROBE_OK;
     Node& node = *p.node;
-    if (!p.isSrc) {
+    if (!p.is_src) {
       ++node.in;
       std::int64_t none = 0;
-      node.pendingSinceUs.compare_exchange_strong(none, g_get_monotonic_time());
+      node.pending_since_us.compare_exchange_strong(none,
+                                                    g_get_monotonic_time());
       return GST_PAD_PROBE_OK;
     }
     ++node.out;
-    if (const std::int64_t age = p.owner->ageUs(p, buffer); age >= 0) {
-      node.ageTotalUs += age;
-      ++node.ageCount;
+    if (const std::int64_t age = p.owner->AgeUs(p, buffer); age >= 0) {
+      node.age_total_us += age;
+      ++node.age_count;
     }
-    if (const std::int64_t since = node.pendingSinceUs.exchange(0)) {
-      node.processingTotalUs +=
+    if (const std::int64_t since = node.pending_since_us.exchange(0)) {
+      node.processing_total_us +=
           std::max<std::int64_t>(0, g_get_monotonic_time() - since);
       ++node.cycles;
     }
@@ -156,7 +157,7 @@ void Meter::watch(const std::string& name, GstElement* element) {
   }
 }
 
-void Meter::watchPad(const std::string& name, GstPad* pad) {
+void Meter::WatchPad(const std::string& name, GstPad* pad) {
   if (Impl::Node* node = impl_->find(name)) impl_->attach(*node, pad);
 }
 
@@ -173,11 +174,11 @@ void Meter::qos(const std::string& name, GstMessage* message) {
     return;
   // A message carries its sender's counts since the start; one lower than the
   // last began again.
-  std::lock_guard<std::mutex> lock(node->qosMutex);
+  std::lock_guard<std::mutex> lock(node->qos_mutex);
   auto& last = node->reporters[GST_MESSAGE_SRC(message)];
-  node->qosProcessed +=
+  node->qos_processed +=
       processed >= last.first ? processed - last.first : processed;
-  node->qosDropped += dropped >= last.second ? dropped - last.second : dropped;
+  node->qos_dropped += dropped >= last.second ? dropped - last.second : dropped;
   last = {processed, dropped};
 }
 
@@ -189,22 +190,22 @@ std::vector<model::MeterReading> Meter::read() {
     r.in = n.in.exchange(0);
     r.out = n.out.exchange(0);
     r.cycles = n.cycles.exchange(0);
-    r.processingTotalUs = n.processingTotalUs.exchange(0);
-    r.ageCount = n.ageCount.exchange(0);
-    r.ageTotalUs = n.ageTotalUs.exchange(0);
-    if (const std::int64_t since = n.pendingSinceUs; since && n.hasSrcPad)
-      r.pendingMs =
+    r.processing_total_us = n.processing_total_us.exchange(0);
+    r.age_count = n.age_count.exchange(0);
+    r.age_total_us = n.age_total_us.exchange(0);
+    if (const std::int64_t since = n.pending_since_us; since && n.has_src_pad)
+      r.pending_ms =
           std::max<std::int64_t>(0, g_get_monotonic_time() - since) / 1000.0;
     GParamSpec* level = g_object_class_find_property(
         G_OBJECT_GET_CLASS(n.element), "current-level-time");
     if (level && level->value_type == G_TYPE_UINT64) {
       guint64 held = 0;
       g_object_get(n.element, level->name, &held, nullptr);
-      r.queueMs = static_cast<double>(held) / GST_MSECOND;
+      r.queue_ms = static_cast<double>(held) / GST_MSECOND;
     }
-    std::lock_guard<std::mutex> lock(n.qosMutex);
-    std::swap(r.qosProcessed, n.qosProcessed);
-    std::swap(r.qosDropped, n.qosDropped);
+    std::lock_guard<std::mutex> lock(n.qos_mutex);
+    std::swap(r.qos_processed, n.qos_processed);
+    std::swap(r.qos_dropped, n.qos_dropped);
   }
   return all;
 }

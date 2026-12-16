@@ -13,54 +13,54 @@ namespace gps::os {
 
 // The file's bytes; nullopt when it cannot be read (missing, a folder, no
 // permission).
-std::optional<std::string> readFile(const std::string& path);
+std::optional<std::string> ReadFile(const std::string& path);
 // Writes the file in one step: a reader, a crash or a power loss finds the old
 // bytes or the new ones, never a part. Makes the folders it needs; writes
 // through a symbolic link; an existing file keeps its mode. nullopt when
 // written, otherwise "cannot write <path>: <why>".
-std::optional<std::string> writeFileAtomic(const std::string& path,
+std::optional<std::string> WriteFileAtomic(const std::string& path,
                                            const std::string& bytes);
 // A name made safe for a file name: every character outside [A-Za-z0-9_.-]
 // becomes '_'.
-std::string safeName(const std::string& name);
+std::string SafeName(const std::string& name);
 // The folder a path is in: "a/b.conf" -> "a", "b.conf" -> ".".
-std::string folderOf(const std::string& path);
+std::string FolderOf(const std::string& path);
 // The path from the root, without ".", ".." and a slash at the end; nothing
 // needs to be there. "" stays "".
-std::string absolutePath(const std::string& path);
+std::string AbsolutePath(const std::string& path);
 bool exists(
     const std::string& path);  // anything at all, a broken symbolic link too
-bool isFolder(const std::string& path);
+bool IsFolder(const std::string& path);
 // Makes the folder and those it is in. nullopt when it is there, otherwise
 // "cannot make <path>: <why>".
-std::optional<std::string> makeFolder(const std::string& path);
-// The file's bytes and mode at another path, written as writeFileAtomic writes:
+std::optional<std::string> MakeFolder(const std::string& path);
+// The file's bytes and mode at another path, written as WriteFileAtomic writes:
 // who has the old file open goes on reading it. nullopt when copied, otherwise
 // "cannot copy <from>: <why>".
-std::optional<std::string> copyFile(const std::string& from,
+std::optional<std::string> CopyFile(const std::string& from,
                                     const std::string& to);
 void remove(const std::string& path);  // a file, or a folder with everything in
                                        // it; nothing when it is not there
 // When a file was last written, in whole seconds; 0 when there is none.
-long writtenAt(const std::string& path);
-void setWrittenAt(const std::string& path, long seconds);
+long WrittenAt(const std::string& path);
+void SetWrittenAt(const std::string& path, long seconds);
 // A search path "a:b::c" as its folders, empty parts left out
 // (GPS_TEMPLATE_PATH, GPS_PIPELINE_PATH).
-std::vector<std::string> pathList(const std::string& text);
+std::vector<std::string> PathList(const std::string& text);
 
 // The files in folder whose names end with suffix and are longer than it, as
 // full paths, sorted; none when the folder cannot be read.
-std::vector<std::string> filesIn(const std::string& folder,
+std::vector<std::string> FilesIn(const std::string& folder,
                                  const std::string& suffix);
 // The folders in folder, as full paths, sorted; hidden ones and symbolic links
 // left out.
-std::vector<std::string> foldersIn(const std::string& folder);
+std::vector<std::string> FoldersIn(const std::string& folder);
 // Everything in folder at any depth, as paths from it, sorted; hidden files and
 // folders left out, links not followed. nullopt when some of it cannot be read.
 struct Tree {
   std::vector<std::string> files, links;
 };
-std::optional<Tree> treeOf(const std::string& folder);
+std::optional<Tree> TreeOf(const std::string& folder);
 
 // A new empty folder, in the system's temporary folder or in parent (made if it
 // is not there); it goes, with everything in it, when this object goes.
@@ -77,7 +77,7 @@ class TempFolder {
   }  // "" when it could not be made
   // Renames it to path, where nothing may be, and it stays. nullopt when it
   // did, otherwise why not.
-  std::optional<std::string> keepAs(const std::string& path);
+  std::optional<std::string> KeepAs(const std::string& path);
 
  private:
   std::string path_;

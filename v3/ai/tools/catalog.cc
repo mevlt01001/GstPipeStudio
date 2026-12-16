@@ -33,16 +33,16 @@ int fit(const model::FactoryEntry& e, const std::string& query) {
   if (query.empty() || name == query) return 0;
   const size_t at = name.find(query);
   if (at != std::string::npos) return at == 0 ? 1 : 2;
-  for (const std::string& other : {e.longName, e.klass, e.plugin}) {
+  for (const std::string& other : {e.long_name, e.klass, e.plugin}) {
     if (plain(other).find(query) != std::string::npos) return 3;
   }
   return -1;
 }
 
 bool plays(const model::FactoryEntry& e, const std::string& role) {
-  if (role == "source") return e.isSource;
-  if (role == "sink") return e.isSink;
-  if (role == "filter") return !e.isSource && !e.isSink;
+  if (role == "source") return e.is_source;
+  if (role == "sink") return e.is_sink;
+  if (role == "filter") return !e.is_source && !e.is_sink;
   return true;
 }
 
@@ -51,7 +51,7 @@ bool carries(engine::Catalog& catalog, const model::FactoryEntry& e,
   const auto answer = catalog.factory(e.factory);
   const auto* info = std::get_if<model::FactoryInfo>(&answer);
   return info &&
-         std::any_of(info->padTemplates.begin(), info->padTemplates.end(),
+         std::any_of(info->pad_templates.begin(), info->pad_templates.end(),
                      [&](const auto& t) {
                        return lower(t.caps).find(caps) != std::string::npos;
                      });
@@ -59,7 +59,7 @@ bool carries(engine::Catalog& catalog, const model::FactoryEntry& e,
 
 }  // namespace
 
-Answer searchElements(const Studio& studio, const json::Value& arguments,
+Answer SearchElements(const Studio& studio, const json::Value& arguments,
                       const Stop& stop) {
   const std::string query = plain(text(arguments, "query")),
                     role = text(arguments, "role"),
@@ -82,14 +82,14 @@ Answer searchElements(const Studio& studio, const json::Value& arguments,
       std::clamp(number(arguments, "limit", 50), 1.0, 200.0));
   for (size_t i = 0; i < found.size() && i < limit; ++i)
     answer.elements.push_back(found[i].second);
-  return {wire::toJson(answer)};
+  return {wire::ToJson(answer)};
 }
 
-Answer inspectElement(const Studio& studio, const json::Value& arguments,
+Answer InspectElement(const Studio& studio, const json::Value& arguments,
                       const Stop&) {
   const auto answer = studio.engine.factory(text(arguments, "factory"));
   if (auto* why = std::get_if<std::string>(&answer)) return {*why, false};
-  return {wire::toJson(std::get<model::FactoryInfo>(answer))};
+  return {wire::ToJson(std::get<model::FactoryInfo>(answer))};
 }
 
 }  // namespace gps::ai

@@ -31,7 +31,7 @@ const char* const kText =
     "mix.background\n";
 
 model::Graph read(const std::string& text) {
-  auto r = doc::readConf(text);
+  auto r = doc::ReadConf(text);
   if (auto* e = std::get_if<doc::ConfError>(&r)) {
     std::printf("unexpected error: %s\n", e->text().c_str());
     return {};
@@ -39,13 +39,13 @@ model::Graph read(const std::string& text) {
   return std::get<model::Graph>(r);
 }
 
-std::string errorOf(const std::string& text) {
-  auto r = doc::readConf(text);
+std::string ErrorOf(const std::string& text) {
+  auto r = doc::ReadConf(text);
   auto* e = std::get_if<doc::ConfError>(&r);
   return e ? e->text() : "";
 }
 
-std::string fileText(const std::string& path) {
+std::string FileText(const std::string& path) {
   std::ifstream f(path, std::ios::binary);
   std::stringstream s;
   s << f.rdbuf();
@@ -57,17 +57,19 @@ std::string fileText(const std::string& path) {
 int main() {
   // The text v2 writes is a fixed point; every field survives.
   const model::Graph g = read(kText);
-  CHECK_EQ(doc::writeConf(g), std::string(kText));
-  CHECK_EQ(g.header().name, std::string("demo robot"));
-  CHECK(g.header().complete);
-  CHECK_EQ(g.find("src")->props.at("note"), std::string("line1\nline2\\end"));
-  CHECK_EQ(g.find("src")->props.at("location"),
-           std::string("/data/my file=1.avi"));
-  CHECK_EQ(g.find("tee_1")->requestSrc.at("src_%u"), 2);
-  CHECK(g.links()[1].src == (model::SrcPadKey{"tee_1", "src_%u", 1}));
-  CHECK_EQ(g.links()[1].sinkPadProps.at("alpha"), std::string("0.5"));
-  CHECK_EQ(g.exposed()[0].property, std::string("location"));
-  CHECK_EQ(*g.templates()[0].get("param.alpha"), std::string("mix.background"));
+  GPS_CHECK_EQ(doc::WriteConf(g), std::string(kText));
+  GPS_CHECK_EQ(g.header().name, std::string("demo robot"));
+  GPS_CHECK(g.header().complete);
+  GPS_CHECK_EQ(g.find("src")->props.at("note"),
+               std::string("line1\nline2\\end"));
+  GPS_CHECK_EQ(g.find("src")->props.at("location"),
+               std::string("/data/my file=1.avi"));
+  GPS_CHECK_EQ(g.find("tee_1")->request_src.at("src_%u"), 2);
+  GPS_CHECK(g.links()[1].src == (model::SrcPadKey{"tee_1", "src_%u", 1}));
+  GPS_CHECK_EQ(g.links()[1].sink_pad_props.at("alpha"), std::string("0.5"));
+  GPS_CHECK_EQ(g.exposed()[0].property, std::string("location"));
+  GPS_CHECK_EQ(*g.templates()[0].get("param.alpha"),
+               std::string("mix.background"));
 
   // CRLF, comments, unknown keys and sections (old positions included) are
   // read.
@@ -75,39 +77,41 @@ int main() {
       "# saved by "
       "v2\r\n[gstpipestudio]\r\nversion=1\r\n[element:a_7]\r\nfactory="
       "fakesink\r\nx=12\r\ny=3\r\n[future]\r\nk=v\r\n");
-  CHECK_EQ(old.elements().size(), size_t(1));
-  CHECK_EQ(old.header().next, 8);  // new names continue after a_7
-  CHECK(!contains(doc::writeConf(old), "x="));
+  GPS_CHECK_EQ(old.elements().size(), size_t(1));
+  GPS_CHECK_EQ(old.header().next, 8);  // new names continue after a_7
+  GPS_CHECK(!contains(doc::WriteConf(old), "x="));
 
   // Errors name their line.
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=2\n"),
-                 "line 1: unsupported version"));
-  CHECK(contains(errorOf("[element:a]\nfactory=fakesink\n"),
-                 "missing [gstpipestudio]"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\n[element:a\n"),
-                 "line 3: unclosed"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\njunk\n"),
-                 "line 3: expected key=value"));
-  CHECK(contains(errorOf("k=v\n[gstpipestudio]\nversion=1\n"),
-                 "line 1: key before"));
-  CHECK(contains(
-      errorOf("[gstpipestudio]\nversion=1\n[element:a-b]\nfactory=x\n"),
+  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=2\n"),
+                     "line 1: unsupported version"));
+  GPS_CHECK(contains(ErrorOf("[element:a]\nfactory=fakesink\n"),
+                     "missing [gstpipestudio]"));
+  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a\n"),
+                     "line 3: unclosed"));
+  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\njunk\n"),
+                     "line 3: expected key=value"));
+  GPS_CHECK(contains(ErrorOf("k=v\n[gstpipestudio]\nversion=1\n"),
+                     "line 1: key before"));
+  GPS_CHECK(contains(
+      ErrorOf("[gstpipestudio]\nversion=1\n[element:a-b]\nfactory=x\n"),
       "line 3: bad element name"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\n[element:a]\n"),
-                 "element without factory"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\n[element:a]\nfactory=x\n["
-                         "element:a]\nfactory=y\n"),
-                 "line 5: a second element"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\n[link:0]\nsrc=a\n"),
-                 "link needs"));
-  CHECK(contains(
-      errorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=nodot\n"),
+  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a]\n"),
+                     "element without factory"));
+  GPS_CHECK(
+      contains(ErrorOf("[gstpipestudio]\nversion=1\n[element:a]\nfactory=x\n["
+                       "element:a]\nfactory=y\n"),
+               "line 5: a second element"));
+  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[link:0]\nsrc=a\n"),
+                     "link needs"));
+  GPS_CHECK(contains(
+      ErrorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=nodot\n"),
       "expose needs"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=a.b\n["
-                         "expose:p]\ntarget=a.c\n"),
-                 "line 5: a second parameter"));
-  CHECK(contains(errorOf("[gstpipestudio]\nversion=1\n[template:t]\n"),
-                 "needs a name"));
+  GPS_CHECK(
+      contains(ErrorOf("[gstpipestudio]\nversion=1\n[expose:p]\ntarget=a.b\n["
+                       "expose:p]\ntarget=a.c\n"),
+               "line 5: a second parameter"));
+  GPS_CHECK(contains(ErrorOf("[gstpipestudio]\nversion=1\n[template:t]\n"),
+                     "needs a name"));
 
   // Every example the user keeps reads, and its written form is a fixed point.
   const std::string folder =
@@ -117,18 +121,18 @@ int main() {
     while (dirent* entry = readdir(dir)) {
       const std::string name = entry->d_name;
       if (name.size() < 5 || name.substr(name.size() - 5) != ".conf") continue;
-      auto r = doc::readConf(fileText(folder + "/" + name));
+      auto r = doc::ReadConf(FileText(folder + "/" + name));
       if (auto* e = std::get_if<doc::ConfError>(&r)) {
         std::printf("FAIL %s: %s\n", name.c_str(), e->text().c_str());
         ++gps::testing::failures();
         continue;
       }
-      const std::string once = doc::writeConf(std::get<model::Graph>(r));
-      CHECK_EQ(doc::writeConf(read(once)), once);
+      const std::string once = doc::WriteConf(std::get<model::Graph>(r));
+      GPS_CHECK_EQ(doc::WriteConf(read(once)), once);
       ++examples;
     }
     closedir(dir);
   }
-  CHECK(examples > 0);
+  GPS_CHECK(examples > 0);
   return gps::testing::finish("conffile_test");
 }

@@ -53,8 +53,8 @@ class Workshop {
         store_(options_.root) {}
 
   std::vector<Entry> list() const { return store_.list(); }
-  std::map<std::string, std::string> installedModules() const {
-    return store_.installedModules();
+  std::map<std::string, std::string> InstalledModules() const {
+    return store_.InstalledModules();
   }  // id -> its module's file
 
   // A string answer says why not; nothing has then changed, but where said
@@ -63,7 +63,7 @@ class Workshop {
   std::variant<Entry, std::string> update(const std::string& id,
                                           const Spec& spec);
   std::variant<Source, std::string> source(const std::string& id) const;
-  std::variant<Entry, std::string> setSource(const std::string& id,
+  std::variant<Entry, std::string> SetSource(const std::string& id,
                                              const std::string& text);
 
   // Compiles it and loads the module in a process of its own; nothing is
@@ -76,11 +76,11 @@ class Workshop {
   // is not seen after all stays installed.
   std::variant<Installation, std::string> install(const std::string& id);
 
-  std::variant<Entry, std::string> importFolder(
+  std::variant<Entry, std::string> ImportFolder(
       const std::string& folder);  // sources, copied; not built yet
   // A module without its source: an element for each of its factories,
   // installed. Factories that are not seen after all stay installed.
-  std::variant<Installation, std::string> importModule(const std::string& file);
+  std::variant<Installation, std::string> ImportModule(const std::string& file);
 
  private:
   std::variant<Entry, std::string> entry(const std::string& id) const;
@@ -98,12 +98,12 @@ class Workshop {
 // ---- the same as gps-element's answers (wire's): "ok", or "error" and why
 
 wire::ElementReply failure(const std::string& why);
-wire::ElementReply replyTo(const std::variant<Entry, std::string>& answer);
-wire::ElementReply replyTo(
+wire::ElementReply ReplyTo(const std::variant<Entry, std::string>& answer);
+wire::ElementReply ReplyTo(
     const std::variant<Installation, std::string>& answer,
     const std::string& id);  // id "": of several
-wire::ElementReply replyTo(const BuildReport& report, const std::string& id);
-wire::ElementList listOf(const std::vector<Entry>& entries);
+wire::ElementReply ReplyTo(const BuildReport& report, const std::string& id);
+wire::ElementList ListOf(const std::vector<Entry>& entries);
 
 }  // namespace gps::forge
 

@@ -28,13 +28,13 @@ class Graph {
     std::string name, factory,
         group;  // group: the template copy the element belongs to, "" = none
     std::map<std::string, std::string> props;
-    std::map<std::string, int> requestSrc, requestSink;
+    std::map<std::string, int> request_src, request_sink;
   };
   struct Link {
     SrcPadKey src;
     SinkPadKey sink;
     std::string caps;
-    std::map<std::string, std::string> sinkPadProps;
+    std::map<std::string, std::string> sink_pad_props;
   };
   struct Expose {  // a run-time parameter
     std::string name, element, property;
@@ -52,11 +52,11 @@ class Graph {
   const std::vector<Template>& templates() const { return templates_; }
   const Element* find(const std::string& name) const;
   bool holds(const std::string& copy) const;  // elements, or other copies
-  bool isReference(
+  bool IsReference(
       const Template& copy) const;  // it holds nothing: its content is in its
                                     // template's file, not here
 
-  void setHeader(const Header& header) { header_ = header; }
+  void SetHeader(const Header& header) { header_ = header; }
   void add(const Element& e) { elements_.push_back(e); }
   void add(const Link& l) { links_.push_back(l); }
   void add(const Expose& x) { exposed_.push_back(x); }
@@ -95,7 +95,7 @@ class ElementNames {
   std::set<std::string> used_;
 };
 // The number such a name ends with, "avidemux_12" -> 12, or -1.
-int suffixOf(const std::string& name);
+int SuffixOf(const std::string& name);
 
 }  // namespace gps::model
 

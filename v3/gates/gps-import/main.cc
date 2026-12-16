@@ -30,7 +30,7 @@ const char* const kUsage =
 
 int usage(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
-  out.line(wire::toJson(wire::ErrorReply{message}));
+  out.line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
@@ -38,7 +38,7 @@ int failed(os::JsonOut& out, const std::string& message) {
   wire::ImportReply reply;
   reply.status = "error";
   reply.message = message;
-  out.line(wire::toJson(reply));
+  out.line(wire::ToJson(reply));
   return 1;
 }
 
@@ -53,15 +53,15 @@ int main(int argc, char** argv) {
   }
 
   std::string path, description;
-  long probeMs = 0;
+  long probe_ms = 0;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--output" && i + 1 < argc) {
       path = argv[++i];
     } else if (arg == "--probe-ms" && i + 1 < argc) {
-      const auto ms = engine::policy::probeFromText(argv[++i]);
+      const auto ms = engine::policy::ProbeFromText(argv[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
-      probeMs = std::get<long>(ms);
+      probe_ms = std::get<long>(ms);
     } else if (description.empty() && arg.rfind("--", 0) != 0) {
       description = arg;
     } else {
@@ -71,19 +71,19 @@ int main(int argc, char** argv) {
   if (path.empty() || description.empty()) return usage(out, kUsage);
 
   engine::LocalEngine engine;
-  const auto r = engine.import(description, probeMs);
+  const auto r = engine.import(description, probe_ms);
   if (auto* bad = std::get_if<std::string>(&r)) return failed(out, *bad);
   const auto& imported = std::get<model::Imported>(r);
-  const model::Graph document = doc::graphOf(imported);
-  if (auto bad = os::writeFileAtomic(path, doc::writeConf(document)))
+  const model::Graph document = doc::GraphOf(imported);
+  if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document)))
     return failed(out, *bad);
 
   wire::ImportReply reply;
   reply.status = "ok";
-  reply.nativeName = imported.nativeName;
+  reply.native_name = imported.native_name;
   reply.elements = static_cast<int>(document.elements().size());
   reply.links = static_cast<int>(document.links().size());
   reply.warnings = imported.warnings;
-  out.line(wire::toJson(reply));
+  out.line(wire::ToJson(reply));
   return 0;
 }

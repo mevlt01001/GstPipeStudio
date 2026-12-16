@@ -27,8 +27,8 @@ struct Validation {
 class Session {
  public:
   // The last library is the user's own: where a template is saved.
-  Session(engine::Engine& engine, std::vector<std::string> templateLibraries)
-      : engine_(engine), libraries_(std::move(templateLibraries)) {}
+  Session(engine::Engine& engine, std::vector<std::string> template_libraries)
+      : engine_(engine), libraries_(std::move(template_libraries)) {}
 
   const model::Graph& graph() const { return graph_; }
   const std::string& path() const {
@@ -61,8 +61,8 @@ class Session {
   // The templates the document may refer to: those beside its file, then the
   // libraries'.
   TemplateSource templates() const;
-  std::vector<TemplateFile> templateFiles() const;
-  std::optional<std::string> saveTemplate(
+  std::vector<TemplateFile> TemplateFiles() const;
+  std::optional<std::string> SaveTemplate(
       const std::string& name,
       bool overwrite) const;  // the document as one; the string: why not
 

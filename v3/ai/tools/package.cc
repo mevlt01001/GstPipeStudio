@@ -9,40 +9,40 @@
 namespace gps::ai {
 namespace {
 
-std::variant<ship::Order, std::string> orderOf(const Studio& studio,
+std::variant<ship::Order, std::string> OrderOf(const Studio& studio,
                                                const json::Value& arguments) {
   auto plan = studio.session.plan();
   if (auto* why = std::get_if<std::string>(&plan)) return *why;
   return ship::Order{text(arguments, "moduleName"), text(arguments, "version"),
                      text(arguments, "description"),
                      std::move(std::get<model::Plan>(plan)),
-                     studio.workshop.installedModules()};
+                     studio.workshop.InstalledModules()};
 }
 
 }  // namespace
 
-Answer exportPipelineSo(const Studio& studio, const json::Value& arguments,
+Answer ExportPipelineSo(const Studio& studio, const json::Value& arguments,
                         const Stop& stop) {
   const std::string folder = text(arguments, "outputDir");
   if (!folder.empty() && folder[0] != '/')
     return {"outputDir " + folder + " is not a full path; it must start with /",
             false};
-  const auto order = orderOf(studio, arguments);
+  const auto order = OrderOf(studio, arguments);
   if (auto* why = std::get_if<std::string>(&order)) return {*why, false};
   const auto outcome =
       ship::package(studio.engine, std::get<ship::Order>(order),
-                    {studio.packageKit, folder}, {}, stop);
+                    {studio.package_kit, folder}, {}, stop);
   if (!outcome.package && outcome.diagnostics.empty())
     return {outcome.message, false};
-  return {wire::toJson(ship::replyTo(outcome)), outcome.package.has_value()};
+  return {wire::ToJson(ship::ReplyTo(outcome)), outcome.package.has_value()};
 }
 
-Answer generateHostIntegrationPrompt(const Studio& studio,
+Answer GenerateHostIntegrationPrompt(const Studio& studio,
                                      const json::Value& arguments,
                                      const Stop&) {
-  const auto order = orderOf(studio, arguments);
+  const auto order = OrderOf(studio, arguments);
   if (auto* why = std::get_if<std::string>(&order)) return {*why, false};
-  const auto guide = ship::guideOf(studio.engine, std::get<ship::Order>(order));
+  const auto guide = ship::GuideOf(studio.engine, std::get<ship::Order>(order));
   if (auto* why = std::get_if<std::string>(&guide)) return {*why, false};
   const std::string audience = text(arguments, "targetAudience"),
                     notes = text(arguments, "extraNotes");

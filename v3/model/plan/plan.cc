@@ -9,7 +9,7 @@
 namespace gps::model {
 namespace {
 
-bool validName(const std::string& name) {
+bool ValidName(const std::string& name) {
   return !name.empty() && std::all_of(name.begin(), name.end(), [](char c) {
     return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
   });
@@ -37,12 +37,12 @@ std::optional<PlanError> check(const Plan& plan) {
   std::map<std::string, size_t> index;
   for (size_t i = 0; i < plan.elements.size(); ++i) {
     const Plan::Element& e = plan.elements[i];
-    if (!validName(e.name)) return error("bad element name '" + e.name + "'");
+    if (!ValidName(e.name)) return error("bad element name '" + e.name + "'");
     if (e.factory.empty())
       return error("element " + e.name + " has no factory");
     if (!index.emplace(e.name, i).second)
       return error("two elements are named " + e.name);
-    for (const auto& r : e.requestSrc) {
+    for (const auto& r : e.request_src) {
       if (r.second < 0)
         return error("element " + e.name +
                      ": a request pad count cannot be negative");
@@ -51,19 +51,19 @@ std::optional<PlanError> check(const Plan& plan) {
 
   std::vector<std::vector<size_t>> downstream(plan.elements.size());
   std::vector<size_t> incoming(plan.elements.size());
-  std::set<SrcPadKey> srcPads;
-  std::set<SinkPadKey> sinkPads;
+  std::set<SrcPadKey> src_pads;
+  std::set<SinkPadKey> sink_pads;
   for (const Plan::Link& l : plan.links) {
     const auto from = index.find(l.src.element),
                to = index.find(l.sink.element);
     if (from == index.end() || to == index.end() ||
-        l.src.templateName.empty() || l.sink.name.empty())
+        l.src.template_name.empty() || l.sink.name.empty())
       return error("link " + l.src.element + " -> " + l.sink.element +
                    " names a missing element or an empty pad");
-    if (!srcPads.insert(l.src).second)
-      return error("src pad " + displayName(l.src) + " has two links");
-    if (!l.sink.isRequestTemplate() && !sinkPads.insert(l.sink).second)
-      return error("sink pad " + displayName(l.sink) + " has two links");
+    if (!src_pads.insert(l.src).second)
+      return error("src pad " + DisplayName(l.src) + " has two links");
+    if (!l.sink.IsRequestTemplate() && !sink_pads.insert(l.sink).second)
+      return error("sink pad " + DisplayName(l.sink) + " has two links");
     downstream[from->second].push_back(to->second);
     ++incoming[to->second];
   }
@@ -92,7 +92,7 @@ std::optional<PlanError> check(const Plan& plan) {
   return std::nullopt;
 }
 
-std::optional<PlanError> checkValues(const Plan& plan,
+std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values) {
   for (const auto& v : values) {
     if (!plan.param(v.first))

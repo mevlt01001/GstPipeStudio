@@ -26,7 +26,7 @@ std::optional<Pipeline> open(const std::string& name) {
   std::string error;
   auto p = Pipeline::open(folder + "/libgpspkg" + name + ".so", &error);
   if (!p) std::printf("   open %s: %s\n", name.c_str(), error.c_str());
-  CHECK(p);
+  GPS_CHECK(p);
   return p;
 }
 
@@ -46,80 +46,81 @@ int main(int, char** argv) {
   // v2's contract (studio/tests/application_test.cpp): the manifest, a
   // parameter, a run to its end.
   if (auto p = open("run")) {
-    CHECK_EQ(p->manifest().name, std::string("gpspkgrun"));
-    CHECK_EQ(p->manifest().version, std::string("0.2.0"));
-    CHECK_EQ(p->manifest().params.size(), size_t(2));
+    GPS_CHECK_EQ(p->manifest().name, std::string("gpspkgrun"));
+    GPS_CHECK_EQ(p->manifest().version, std::string("0.2.0"));
+    GPS_CHECK_EQ(p->manifest().params.size(), size_t(2));
     if (p->manifest().params.size() == 2) {
       const auto& f = p->manifest().params[0];
-      CHECK_EQ(
+      GPS_CHECK_EQ(
           f.name + "|" + f.element + "|" + f.property + "|" + f.defaultValue,
           std::string("frames|v|num-buffers|3"));
-      CHECK(f.type == GPS_PARAM_INT64 &&
-            p->manifest().params[1].type == GPS_PARAM_STRING);
+      GPS_CHECK(f.type == GPS_PARAM_INT64 &&
+                p->manifest().params[1].type == GPS_PARAM_STRING);
     }
-    CHECK_EQ(p->getParam("frames").value_or("?"), std::string("3"));
-    CHECK(p->setParam("frames", "2"));
-    CHECK_EQ(p->getParam("frames").value_or("?"), std::string("2"));
-    CHECK_EQ(p->metrics().elapsedMs, 0.0);  // not started yet
-    CHECK(!p->sendEos());                   // nothing to end
-    CHECK(p->start(&error));
-    CHECK(p->waitForEos(5000, &error));
+    GPS_CHECK_EQ(p->getParam("frames").value_or("?"), std::string("3"));
+    GPS_CHECK(p->setParam("frames", "2"));
+    GPS_CHECK_EQ(p->getParam("frames").value_or("?"), std::string("2"));
+    GPS_CHECK_EQ(p->metrics().elapsedMs, 0.0);  // not started yet
+    GPS_CHECK(!p->sendEos());                   // nothing to end
+    GPS_CHECK(p->start(&error));
+    GPS_CHECK(p->waitForEos(5000, &error));
 
     // what is measured is real
     const auto m = p->metrics();
-    CHECK(m.elapsedMs > 0);
-    CHECK_EQ(m.elements.size(), size_t(2));
+    GPS_CHECK(m.elapsedMs > 0);
+    GPS_CHECK_EQ(m.elements.size(), size_t(2));
     if (m.elements.size() == 2) {
-      CHECK_EQ(
+      GPS_CHECK_EQ(
           m.elements[0].element + std::to_string(m.elements[0].outputBuffers),
           std::string("v2"));
-      CHECK_EQ(
+      GPS_CHECK_EQ(
           m.elements[1].element + std::to_string(m.elements[1].inputBuffers),
           std::string("k2"));
     }
     // past its end it is stopped before it starts again; the parameter stays
-    CHECK(!p->start(&error));
-    CHECK_EQ(error,
-             std::string(
-                 "The pipeline has ended; stop it before starting it again."));
-    CHECK(p->waitForEos(0));  // still at its end
+    GPS_CHECK(!p->start(&error));
+    GPS_CHECK_EQ(
+        error,
+        std::string(
+            "The pipeline has ended; stop it before starting it again."));
+    GPS_CHECK(p->waitForEos(0));  // still at its end
     p->stop();
-    CHECK_EQ(p->getParam("frames").value_or("?"), std::string("2"));
-    CHECK(p->start(&error));
-    CHECK(p->waitForEos(5000, &error));
+    GPS_CHECK_EQ(p->getParam("frames").value_or("?"), std::string("2"));
+    GPS_CHECK(p->start(&error));
+    GPS_CHECK(p->waitForEos(5000, &error));
     const auto again = p->metrics();
-    CHECK_EQ(again.elements.empty() ? 0 : again.elements[0].outputBuffers,
-             std::uint64_t(2));
+    GPS_CHECK_EQ(again.elements.empty() ? 0 : again.elements[0].outputBuffers,
+                 std::uint64_t(2));
     p->stop();
 
     error.clear();
-    CHECK(!p->setParam("nope", "1", &error));
-    CHECK_EQ(error, std::string("Unknown parameter: nope"));
-    CHECK(!p->setParam("frames", "many", &error));
-    CHECK(contains(error, "v.num-buffers: 'many' is not valid"));
+    GPS_CHECK(!p->setParam("nope", "1", &error));
+    GPS_CHECK_EQ(error, std::string("Unknown parameter: nope"));
+    GPS_CHECK(!p->setParam("frames", "many", &error));
+    GPS_CHECK(contains(error, "v.num-buffers: 'many' is not valid"));
     p->stop();
-    CHECK_EQ(p->getParam("frames").value_or("?"),
-             std::string("2"));  // what was refused is not set again
-    CHECK(!p->getParam("nope"));
-    CHECK(!p->pushFrame("nope", nullptr, 0, 0, {}, &error));
-    CHECK_EQ(error, std::string("Unknown sink port: nope"));
+    GPS_CHECK_EQ(p->getParam("frames").value_or("?"),
+                 std::string("2"));  // what was refused is not set again
+    GPS_CHECK(!p->getParam("nope"));
+    GPS_CHECK(!p->pushFrame("nope", nullptr, 0, 0, {}, &error));
+    GPS_CHECK_EQ(error, std::string("Unknown sink port: nope"));
 
     // it goes on until it is told; pausing; waiting for a limited time; a stop
     // wakes who waits
-    CHECK(p->setParam("frames", -1));
-    CHECK(p->pause(&error));
-    CHECK(p->start(&error));
-    CHECK(!p->waitForEos(200, &error));
-    CHECK_EQ(error, std::string("Timed out waiting for EOS"));
-    CHECK(p->sendEos());
-    CHECK(p->waitForEos(5000, &error));
+    GPS_CHECK(p->setParam("frames", -1));
+    GPS_CHECK(p->pause(&error));
+    GPS_CHECK(p->start(&error));
+    GPS_CHECK(!p->waitForEos(200, &error));
+    GPS_CHECK_EQ(error, std::string("Timed out waiting for EOS"));
+    GPS_CHECK(p->sendEos());
+    GPS_CHECK(p->waitForEos(5000, &error));
     p->stop();
-    CHECK(p->start());
-    CHECK(p->sendEos());  // at once, while it is still starting: it ends all
-                          // the same
-    CHECK(p->waitForEos(5000, &error));
+    GPS_CHECK(p->start());
+    GPS_CHECK(p->sendEos());  // at once, while it is still starting: it ends
+                              // all the same
+    GPS_CHECK(p->waitForEos(5000, &error));
     p->stop();
-    CHECK(p->start());
+    GPS_CHECK(p->start());
     std::string told;
     bool ended = true;
     std::thread waiting([&] { ended = p->waitForEos(10000, &told); });
@@ -127,19 +128,21 @@ int main(int, char** argv) {
     const auto asked = std::chrono::steady_clock::now();
     p->stop();
     waiting.join();
-    CHECK(std::chrono::steady_clock::now() - asked < std::chrono::seconds(5));
-    CHECK(!ended);
-    CHECK_EQ(told, std::string("The pipeline was stopped."));
+    GPS_CHECK(std::chrono::steady_clock::now() - asked <
+              std::chrono::seconds(5));
+    GPS_CHECK(!ended);
+    GPS_CHECK_EQ(told, std::string("The pipeline was stopped."));
   }
 
   // Frames in and out; what the host set stays over a stop.
   if (auto p = open("filter")) {
-    CHECK_EQ(p->manifest().ports.size(), size_t(2));
+    GPS_CHECK_EQ(p->manifest().ports.size(), size_t(2));
     if (p->manifest().ports.size() == 2) {
-      CHECK(p->manifest().ports[0].direction == GPS_PORT_SINK &&
-            p->manifest().ports[1].direction == GPS_PORT_SRC);
-      CHECK_EQ(p->manifest().ports[1].name + "|" + p->manifest().ports[1].caps,
-               std::string("id_src|video/x-raw"));
+      GPS_CHECK(p->manifest().ports[0].direction == GPS_PORT_SINK &&
+                p->manifest().ports[1].direction == GPS_PORT_SRC);
+      GPS_CHECK_EQ(
+          p->manifest().ports[1].name + "|" + p->manifest().ports[1].caps,
+          std::string("id_src|video/x-raw"));
     }
     std::mutex mutex;
     std::vector<std::string> got;
@@ -152,35 +155,35 @@ int main(int, char** argv) {
     });
     for (int round = 0; round < 2; ++round) {
       got.clear();
-      CHECK(p->start(&error));
-      CHECK(give(*p, "a", 5, &error));
-      CHECK(give(*p, "bc", 6, &error));
-      CHECK(p->sendEos());  // at once: the two frames still come out
-      CHECK(p->waitForEos(5000, &error));
-      CHECK_EQ(got.size(), size_t(2));
+      GPS_CHECK(p->start(&error));
+      GPS_CHECK(give(*p, "a", 5, &error));
+      GPS_CHECK(give(*p, "bc", 6, &error));
+      GPS_CHECK(p->sendEos());  // at once: the two frames still come out
+      GPS_CHECK(p->waitForEos(5000, &error));
+      GPS_CHECK_EQ(got.size(), size_t(2));
       if (got.size() == 2) {
-        CHECK_EQ(got[0], std::string("id_src|a|5|application/x-test"));
-        CHECK_EQ(got[1], std::string("id_src|bc|6|application/x-test"));
+        GPS_CHECK_EQ(got[0], std::string("id_src|a|5|application/x-test"));
+        GPS_CHECK_EQ(got[1], std::string("id_src|bc|6|application/x-test"));
       }
       p->stop();
     }
-    CHECK(!p->pushFrame("id_src", nullptr, 0, 0, {}, &error));
-    CHECK_EQ(error, std::string("Unknown sink port: id_src"));
+    GPS_CHECK(!p->pushFrame("id_src", nullptr, 0, 0, {}, &error));
+    GPS_CHECK_EQ(error, std::string("Unknown sink port: id_src"));
   }
 
   // What cannot be built is told when it is opened, what cannot start when it
   // is started.
   error.clear();
-  CHECK(!Pipeline::open(folder + "/libgpspkgmissing.so", &error));
-  CHECK(contains(error, "element 'no_such_factory' was not found"));
-  CHECK(!Pipeline::open(folder + "/libgpspkgrefused.so", &error));
-  CHECK(contains(error, "v.src -> a.sink was refused"));
-  CHECK(!Pipeline::open(folder + "/libgpspkgbroken.so", &error));
-  CHECK(contains(error, "invalid"));
+  GPS_CHECK(!Pipeline::open(folder + "/libgpspkgmissing.so", &error));
+  GPS_CHECK(contains(error, "element 'no_such_factory' was not found"));
+  GPS_CHECK(!Pipeline::open(folder + "/libgpspkgrefused.so", &error));
+  GPS_CHECK(contains(error, "v.src -> a.sink was refused"));
+  GPS_CHECK(!Pipeline::open(folder + "/libgpspkgbroken.so", &error));
+  GPS_CHECK(contains(error, "invalid"));
   if (auto p = open("nofile")) {
-    CHECK(!p->start(&error));
-    CHECK(contains(error, "s: "));
-    CHECK(contains(error, "/no/such/file"));
+    GPS_CHECK(!p->start(&error));
+    GPS_CHECK(contains(error, "s: "));
+    GPS_CHECK(contains(error, "/no/such/file"));
   }
 
   // A failure while it runs reaches who waits and the log; nobody has to wait
@@ -192,25 +195,25 @@ int main(int, char** argv) {
       std::lock_guard<std::mutex> lock(mutex);
       log.push_back(std::to_string(level) + " " + text);
     });
-    CHECK(p->start(&error));
+    GPS_CHECK(p->start(&error));
     auto said = [&] {
       std::lock_guard<std::mutex> lock(mutex);
       return log.size();
     };
     for (int i = 0; i < 200 && said() == 0; ++i) pause(20);
     error.clear();
-    CHECK(!p->waitForEos(5000, &error));
-    CHECK(contains(error, "i: "));
-    CHECK_EQ(log.size(), size_t(1));
-    if (!log.empty()) CHECK_EQ(log[0], "3 " + error);
+    GPS_CHECK(!p->waitForEos(5000, &error));
+    GPS_CHECK(contains(error, "i: "));
+    GPS_CHECK_EQ(log.size(), size_t(1));
+    if (!log.empty()) GPS_CHECK_EQ(log[0], "3 " + error);
     p->stop();
-    CHECK(p->start(&error));
-    CHECK(!p->waitForEos(5000, &error));
+    GPS_CHECK(p->start(&error));
+    GPS_CHECK(!p->waitForEos(5000, &error));
   }
   if (auto p = open("late")) {  // the same verdict as gps-run's
-    CHECK(p->start(&error));
-    CHECK(!p->waitForEos(5000, &error));
-    CHECK_EQ(
+    GPS_CHECK(p->start(&error));
+    GPS_CHECK(!p->waitForEos(5000, &error));
+    GPS_CHECK_EQ(
         error,
         std::string(
             "the plan needs pad t.src_%u#0, but the element never created it"));
@@ -218,27 +221,27 @@ int main(int, char** argv) {
 
   // Plugins in the folder beside the module.
   if (auto p = open("bundled")) {
-    CHECK_EQ(p->getParam("care").value_or("?"), std::string("false"));
-    CHECK(p->setParam("care", true));
-    CHECK_EQ(p->getParam("care").value_or("?"), std::string("true"));
-    CHECK(p->start(&error));
-    CHECK(p->waitForEos(5000, &error));
+    GPS_CHECK_EQ(p->getParam("care").value_or("?"), std::string("false"));
+    GPS_CHECK(p->setParam("care", true));
+    GPS_CHECK_EQ(p->getParam("care").value_or("?"), std::string("true"));
+    GPS_CHECK(p->start(&error));
+    GPS_CHECK(p->waitForEos(5000, &error));
   }
 
   // Two at once, each itself; the same one twice.
   {
     auto a = open("run"), b = open("filter"), c = open("run");
     if (a && b && c) {
-      CHECK(a->setParam("frames", "7"));
-      CHECK_EQ(c->getParam("frames").value_or("?"), std::string("3"));
-      CHECK(a->start() && b->start() && c->start());
-      CHECK(a->waitForEos(5000) && c->waitForEos(5000));
-      CHECK_EQ(b->manifest().name, std::string("gpspkgfilter"));
+      GPS_CHECK(a->setParam("frames", "7"));
+      GPS_CHECK_EQ(c->getParam("frames").value_or("?"), std::string("3"));
+      GPS_CHECK(a->start() && b->start() && c->start());
+      GPS_CHECK(a->waitForEos(5000) && c->waitForEos(5000));
+      GPS_CHECK_EQ(b->manifest().name, std::string("gpspkgfilter"));
     }
   }
   for (int i = 0; i < 10; ++i) {
     auto p = open("run");
-    CHECK(p && p->start());
+    GPS_CHECK(p && p->start());
   }
 
   // Stops while a callback sets a parameter and another thread gives frames,
@@ -263,17 +266,17 @@ int main(int, char** argv) {
       while (go) p->waitForEos(50);
     });
     for (int i = 0; i < 10; ++i) {
-      CHECK(p->start(&error));
+      GPS_CHECK(p->start(&error));
       const int before = calls;
       for (int w = 0; w < 200 && calls < before + 5; ++w) pause(5);
-      CHECK(calls >= before + 5);
+      GPS_CHECK(calls >= before + 5);
       p->stop();
     }
     go = false;
     giver.join();
     waiter.join();
     const std::string last = p->getParam("sleep").value_or("?");
-    CHECK(last == "100" || last == "200");
+    GPS_CHECK(last == "100" || last == "200");
   }
   return gps::testing::finish("module_test");
 }

@@ -25,7 +25,7 @@ os::Launch sh(const std::string& body) {
 
 std::unique_ptr<Process> started(const os::Launch& l) {
   auto r = Process::start(l);
-  CHECK(std::holds_alternative<std::unique_ptr<Process>>(r));
+  GPS_CHECK(std::holds_alternative<std::unique_ptr<Process>>(r));
   return std::holds_alternative<std::unique_ptr<Process>>(r)
              ? std::move(std::get<std::unique_ptr<Process>>(r))
              : nullptr;
@@ -34,7 +34,7 @@ std::unique_ptr<Process> started(const os::Launch& l) {
 // Runs it and returns every line of its stdout and stderr, merged.
 std::vector<std::string> output(os::Launch l) {
   int ends[2];
-  CHECK(pipe2(ends, O_CLOEXEC) == 0);
+  GPS_CHECK(pipe2(ends, O_CLOEXEC) == 0);
   l.out = l.err = ends[1];
   auto p = started(l);
   close(ends[1]);
@@ -50,7 +50,7 @@ std::vector<std::string> output(os::Launch l) {
   if (const std::string last = lines.rest(); !last.empty())
     out.push_back(last + " (no newline)");
   close(ends[0]);
-  CHECK(p && p->waitExit(-1));
+  GPS_CHECK(p && p->WaitExit(-1));
   return out;
 }
 
@@ -59,23 +59,23 @@ std::vector<std::string> output(os::Launch l) {
 int main() {
   {
     auto p = started(sh("exit 3"));
-    CHECK(p && p->waitExit(-1));
-    CHECK_EQ(p->exitCode(), 3);
-    CHECK_EQ(p->exitText(), std::string("exited unexpectedly (code 3)"));
+    GPS_CHECK(p && p->WaitExit(-1));
+    GPS_CHECK_EQ(p->ExitCode(), 3);
+    GPS_CHECK_EQ(p->ExitText(), std::string("exited unexpectedly (code 3)"));
     p->signal(SIGTERM);  // nothing: it has ended
   }
   {
     auto p = started(sh("kill -SEGV $$"));
-    CHECK(p && p->waitExit(-1));
-    CHECK_EQ(p->exitCode(), -1);
-    CHECK_EQ(p->exitText(), std::string("crashed (signal 11)"));
+    GPS_CHECK(p && p->WaitExit(-1));
+    GPS_CHECK_EQ(p->ExitCode(), -1);
+    GPS_CHECK_EQ(p->ExitText(), std::string("crashed (signal 11)"));
   }
   {
     os::Launch l;
     l.argv = {"/nonexistent/program"};
     auto r = Process::start(l);
-    CHECK(std::holds_alternative<std::string>(r) &&
-          testing::contains(std::get<std::string>(r), "No such file"));
+    GPS_CHECK(std::holds_alternative<std::string>(r) &&
+              testing::contains(std::get<std::string>(r), "No such file"));
   }
   {
     setenv("GPS_PROCESS_TEST", "inherited", 1);
@@ -85,41 +85,41 @@ int main() {
            "printf tail");
     l.env = {{"GPS_PROCESS_TEST", "set"}};
     const auto lines = output(l);
-    CHECK(lines == std::vector<std::string>(
-                       {"set kept", "to-stderr", "tail (no newline)"}));
+    GPS_CHECK(lines == std::vector<std::string>(
+                           {"set kept", "to-stderr", "tail (no newline)"}));
   }
   {
     // Without in, out and err the child has /dev/null: reading ends at once,
     // writing is no error.
     auto p = started(sh("read x; echo out; echo err >&2; exit 5"));
-    CHECK(p && p->waitExit(2000));
-    CHECK_EQ(p->exitCode(), 5);
+    GPS_CHECK(p && p->WaitExit(2000));
+    GPS_CHECK_EQ(p->ExitCode(), 5);
   }
   {
     auto p = started(sh("sleep 30"));
-    CHECK(p && !p->waitExit(50));
+    GPS_CHECK(p && !p->WaitExit(50));
     p->signal(SIGTERM);
-    CHECK(p->waitExit(2000));
-    CHECK_EQ(p->exitText(), std::string("crashed (signal 15)"));
+    GPS_CHECK(p->WaitExit(2000));
+    GPS_CHECK_EQ(p->ExitText(), std::string("crashed (signal 15)"));
   }
   {
     // Its own group: what it started ends with it. Each process holds the
     // pipe's write end; its end says all are gone.
-    for (const bool bySignal : {true, false}) {
+    for (const bool by_signal : {true, false}) {
       int ends[2];
-      CHECK(pipe2(ends, O_CLOEXEC) == 0);
+      GPS_CHECK(pipe2(ends, O_CLOEXEC) == 0);
       os::Launch l = sh("sleep 30 & sleep 30");
       l.out = ends[1];
-      l.ownGroup = true;
+      l.own_group = true;
       auto p = started(l);
       close(ends[1]);
       usleep(100'000);
-      if (bySignal)
+      if (by_signal)
         p->signal(SIGTERM);
       else
         p.reset();
       pollfd in{ends[0], POLLIN, 0};
-      CHECK(poll(&in, 1, 2000) == 1 && (in.revents & POLLHUP));
+      GPS_CHECK(poll(&in, 1, 2000) == 1 && (in.revents & POLLHUP));
       close(ends[0]);
     }
   }
@@ -129,14 +129,14 @@ int main() {
     const int saved = fcntl(0, F_DUPFD_CLOEXEC, 10);
     close(0);
     const auto lines = output(sh("echo fine"));
-    CHECK(lines == std::vector<std::string>({"fine"}));
+    GPS_CHECK(lines == std::vector<std::string>({"fine"}));
     os::Launch bad;
     bad.argv = {"/nonexistent/program"};
-    CHECK(std::holds_alternative<std::string>(Process::start(bad)));
+    GPS_CHECK(std::holds_alternative<std::string>(Process::start(bad)));
     dup2(saved, 0);
     close(saved);
   }
-  CHECK(testing::contains(os::findProgram("sh"), "/sh"));
-  CHECK_EQ(os::findProgram("no-such-program-xyz"), std::string());
+  GPS_CHECK(testing::contains(os::FindProgram("sh"), "/sh"));
+  GPS_CHECK_EQ(os::FindProgram("no-such-program-xyz"), std::string());
   return gps::testing::finish("process_test");
 }

@@ -13,18 +13,19 @@ namespace gps::os {
 
 struct Places {  // full paths
   // Beside this program.
-  std::string worker;       // gps-engine-worker
-  std::string elementSdk;   // GPS_ELEMENT_SDK_DIR
-  std::string packageKit;   // GPS_PACKAGE_KIT_DIR
-  std::string agentPlugin;  // GPS_AGENT_PLUGIN_DIR: the skills for AI clients
-  std::string home;         // the user's own folder
+  std::string worker;        // gps-engine-worker
+  std::string element_sdk;   // GPS_ELEMENT_SDK_DIR
+  std::string package_kit;   // GPS_PACKAGE_KIT_DIR
+  std::string agent_plugin;  // GPS_AGENT_PLUGIN_DIR: the skills for AI clients
+  std::string home;          // the user's own folder
   // The user's: GPS_USER_DIR/{plugins,data/templates,state/mcp}, otherwise in
   // XDG's data and state folders.
-  std::string plugins;                    // custom elements
-  std::string templates;                  // the template library
-  std::string mcpAudit;                   // GPS_MCP_AUDIT_DIR
-  std::vector<std::string> templatePath;  // GPS_TEMPLATE_PATH: template folders
-                                          // to look in, whoever the user is
+  std::string plugins;    // custom elements
+  std::string templates;  // the template library
+  std::string mcp_audit;  // GPS_MCP_AUDIT_DIR
+  std::vector<std::string>
+      template_path;  // GPS_TEMPLATE_PATH: template folders
+                      // to look in, whoever the user is
 };
 
 Places places();

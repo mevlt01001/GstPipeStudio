@@ -17,8 +17,8 @@ struct ArchetypeCode {
   const char* starter;  // where the author begins: written once
 };
 
-extern const ArchetypeCode videoFilter, audioFilter, transform, source, sink,
-    general;
+extern const ArchetypeCode kVideoFilter, kAudioFilter, kTransform, kSource,
+    kSink, kGeneral;
 
 }  // namespace gps::forge::codegen
 

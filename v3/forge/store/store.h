@@ -23,15 +23,15 @@
 namespace gps::forge {
 
 enum class State {
-  NeedsBuild,
-  Built,
-  Outdated,
-  Failed
+  kNeedsBuild,
+  kBuilt,
+  kOutdated,
+  kFailed
 };  // Outdated: what was built is not what the files say now
 enum class Installed {
-  No,
-  Old,
-  Current
+  kNo,
+  kOld,
+  kCurrent
 };  // Old: not the module that was verified last
 const char* name(State state);  // "needs-build", "built", "outdated", "failed"
 const char* name(Installed installed);  // "no", "old", "current"
@@ -39,11 +39,11 @@ const char* name(Installed installed);  // "no", "old", "current"
 struct Entry {
   Spec spec;
   std::string folder;
-  std::string source;       // the file its author writes in; "" when binaryOnly
-  std::string module;       // its module's file name in binaries()
-  bool binaryOnly = false;  // a module that came without its source
-  State state = State::NeedsBuild;
-  Installed installed = Installed::No;
+  std::string source;  // the file its author writes in; "" when binary_only
+  std::string module;  // its module's file name in binaries()
+  bool binary_only = false;  // a module that came without its source
+  State state = State::kNeedsBuild;
+  Installed installed = Installed::kNo;
   std::string error;  // of the last build
 };
 
@@ -67,7 +67,7 @@ class Store {
   std::vector<Entry> list() const;  // by id; a folder that is no element, or
                                     // whose plugin.json is wrong, is left out
   std::optional<Entry> find(const std::string& id) const;
-  std::map<std::string, std::string> installedModules()
+  std::map<std::string, std::string> InstalledModules()
       const;  // of those that can be used now: id -> its module's file
   std::optional<std::string> text(
       const std::string& id,
@@ -77,17 +77,17 @@ class Store {
   std::optional<std::string> add(const Spec& spec, const FileTexts& files);
   std::optional<std::string> replace(
       const Spec& spec, const FileTexts& files);  // of an element that is there
-  std::optional<std::string> setText(
+  std::optional<std::string> SetText(
       const std::string& id, const std::string& file,
       const std::string& text);  // the same, of one file
 
   // Building: what it starts from, where it is made, what came of it.
   std::string fingerprint(const std::string& id)
       const;  // of its sources; "" when they cannot be read
-  std::string buildFolder(const std::string& id) const;
-  std::string builtModule(
+  std::string BuildFolder(const std::string& id) const;
+  std::string BuiltModule(
       const std::string& id) const;  // the file a build makes
-  std::string moduleHash(
+  std::string ModuleHash(
       const std::string& id) const;  // of that file; "" when it is not there
   std::optional<std::string> record(const std::string& id, const Build& build);
   std::optional<std::string> publish(
@@ -95,20 +95,20 @@ class Store {
 
   // Bringing elements in from elsewhere. The string says why not; nothing is
   // then left of it.
-  std::variant<Spec, std::string> definitionIn(
+  std::variant<Spec, std::string> DefinitionIn(
       const std::string& folder) const;  // of a folder of sources
-  std::optional<std::string> addFolder(const Spec& spec,
+  std::optional<std::string> AddFolder(const Spec& spec,
                                        const std::string& folder);
-  std::optional<std::string> moduleProblem(
+  std::optional<std::string> ModuleProblem(
       const std::string& file) const;  // why it can be no module here
-  std::optional<std::string> addModule(
+  std::optional<std::string> AddModule(
       const std::vector<Spec>& specs,
       const std::string& file);  // without a source
 
  private:
-  std::string folderOf(const std::string& id) const { return root_ + "/" + id; }
-  std::optional<Entry> entryIn(const std::string& folder) const;
-  bool moduleTaken(const std::string& module) const;
+  std::string FolderOf(const std::string& id) const { return root_ + "/" + id; }
+  std::optional<Entry> EntryIn(const std::string& folder) const;
+  bool ModuleTaken(const std::string& module) const;
   template <class Fill>
   std::optional<std::string> make(const Spec& spec, const std::string& module,
                                   Fill fill);

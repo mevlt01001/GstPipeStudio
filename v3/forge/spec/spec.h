@@ -20,110 +20,117 @@
 namespace gps::forge {
 
 enum class Archetype {
-  Auto,
-  VideoFilter,
-  AudioFilter,
-  Transform,
-  Source,
-  Sink,
-  GeneralElement
+  kAuto,
+  kVideoFilter,
+  kAudioFilter,
+  kTransform,
+  kSource,
+  kSink,
+  kGeneralElement
 };
-enum class Direction { Sink, Src };
-enum class Presence { Always, Request, Sometimes };
-enum class Caps { VideoRaw, VideoNvmm, AudioRaw, ByteStream, CustomMime, Any };
-enum class Input { Direct, Mailbox, BoundedQueue };
-enum class Overflow { Block, DropOldest, DropNewest };
-enum class Coordination { Independent, AllReady, PtsWindow };
+enum class Direction { kSink, kSrc };
+enum class Presence { kAlways, kRequest, kSometimes };
+enum class Caps {
+  kVideoRaw,
+  kVideoNvmm,
+  kAudioRaw,
+  kByteStream,
+  kCustomMime,
+  kAny
+};
+enum class Input { kDirect, kMailbox, kBoundedQueue };
+enum class Overflow { kBlock, kDropOldest, kDropNewest };
+enum class Coordination { kIndependent, kAllReady, kPtsWindow };
 enum class PropertyType {
-  Bool,
-  Int,
-  UInt,
-  Int64,
-  UInt64,
-  Float,
-  Double,
-  String
+  kBool,
+  kInt,
+  kUInt,
+  kInt64,
+  kUInt64,
+  kFloat,
+  kDouble,
+  kString
 };
-enum class Mutability { Null, Ready, Paused, Playing };
+enum class Mutability { kNull, kReady, kPaused, kPlaying };
 
 struct Port {
   std::string name;
-  Direction direction = Direction::Sink;
-  Presence presence = Presence::Always;
-  Caps caps = Caps::VideoRaw;
-  std::string capsDetail;  // formats ("RGBA,NV12"), or more of the caps
-                           // (",format=RGBA"); CustomMime: all of them
-  Input input = Input::Direct;
-  std::string mailboxDefault;
-  int queueCapacity = 8;
-  Overflow overflow = Overflow::Block;
+  Direction direction = Direction::kSink;
+  Presence presence = Presence::kAlways;
+  Caps caps = Caps::kVideoRaw;
+  std::string caps_detail;  // formats ("RGBA,NV12"), or more of the caps
+                            // (",format=RGBA"); kCustomMime: all of them
+  Input input = Input::kDirect;
+  std::string mailbox_default;
+  int queue_capacity = 8;
+  Overflow overflow = Overflow::kBlock;
 };
 
 struct Property {
   std::string name, nick, blurb;
-  PropertyType type = PropertyType::Int;
-  std::string defaultValue, min,
+  PropertyType type = PropertyType::kInt;
+  std::string default_value, min,
       max;  // "" = 0 (false, no text) and the type's own limits
-  Mutability mutability = Mutability::Playing;
+  Mutability mutability = Mutability::kPlaying;
   bool controllable = false;
 };
 
 struct Spec {
-  std::string id, longName, description, klass, uriProtocol;
+  std::string id, long_name, description, klass, uri_protocol;
   std::string author = "GstPipeStudio", version = "0.1.0", license = "LGPL";
-  Archetype archetype = Archetype::Auto;
+  Archetype archetype = Archetype::kAuto;
   std::vector<Port> ports;
   std::vector<Property> properties;
-  std::vector<std::string> extraPkgConfig, extraFindPackages;
-  Coordination coordination = Coordination::Independent;
-  int toleranceMs = 20;
-  bool live = false, clockSync = false;
+  std::vector<std::string> extra_pkg_config, extra_find_packages;
+  Coordination coordination = Coordination::kIndependent;
+  int tolerance_ms = 20;
+  bool live = false, clock_sync = false;
 };
 
 // Reads and checks a definition; the string says why it is none.
-std::variant<Spec, std::string> specOf(const std::string& text);
-std::variant<Spec, std::string> specOf(const json::Value& object);
+std::variant<Spec, std::string> SpecOf(const std::string& text);
+std::variant<Spec, std::string> SpecOf(const json::Value& object);
 void write(json::Writer& out,
            const Spec& spec);  // the members of plugin.json, inside an object
                                // the caller opened
 
 std::optional<std::string> problem(
     const Spec& spec);  // the first rule it breaks
-std::optional<std::string> idProblem(const std::string& id);
+std::optional<std::string> IdProblem(const std::string& id);
 
 // An option's name in plugin.json, in the order of its enumeration; gps_elem's
 // enumerators have the same names.
 template <class E>
 const std::vector<std::string>& names();
 template <class E>
-const std::string& nameOf(E option) {
+const std::string& NameOf(E option) {
   return names<E>()[static_cast<size_t>(option)];
 }
 
 // What a definition means.
 Archetype resolved(const Spec& spec);  // Auto decided by the ports
 bool has(const Spec& spec, Direction direction);
-std::string capsText(const Port& port);
+std::string CapsText(const Port& port);
 std::string category(
     const Spec& spec);  // its klass, or Source, Sink or Filter by its ports
 
 // A property's default as a value of its type; nullopt when the text is none.
-std::optional<bool> boolOf(const std::string& text);
-std::optional<double> floatOf(
+std::optional<bool> BoolOf(const std::string& text);
+std::optional<double> FloatOf(
     const std::string& text);  // as near as a float comes
 struct Range {
   std::variant<std::int64_t, std::uint64_t, double> value, min,
       max;  // all three hold the same type
 };
-std::optional<Range> rangeOf(
+std::optional<Range> RangeOf(
     const Property&
         property);  // of a number; nullopt also when it is out of its limits
 
 // The names an element's id gives its files.
-std::string sourceFile(const std::string& id);  // "<id>.cpp"
-std::string moduleName(
+std::string SourceFile(const std::string& id);  // "<id>.cpp"
+std::string ModuleName(
     const std::string& id);  // "gst<id>": what CMake calls it
-std::string moduleFile(const std::string& id);  // "libgst<id>.so"
+std::string ModuleFile(const std::string& id);  // "libgst<id>.so"
 constexpr const char* kCMakeFile = "CMakeLists.txt";
 
 }  // namespace gps::forge

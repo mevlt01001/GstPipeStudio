@@ -25,15 +25,15 @@ const char* const kSuffix = ".conf";
 
 std::vector<std::string> folders(const char* variable) {
   const char* value = std::getenv(variable);
-  return os::pathList(value ? value : "");
+  return os::PathList(value ? value : "");
 }
 
 void load(gst::PluginLoad& plugin) {
-  plugin.dependOnFiles("GPS_PIPELINE_PATH", kSuffix);
+  plugin.DependOnFiles("GPS_PIPELINE_PATH", kSuffix);
   const std::vector<std::string> libraries = folders("GPS_TEMPLATE_PATH");
   std::vector<std::pair<std::string, std::string>> found;  // element name, file
   for (const std::string& dir : folders("GPS_PIPELINE_PATH")) {
-    for (const std::string& file : os::filesIn(dir, kSuffix)) {
+    for (const std::string& file : os::FilesIn(dir, kSuffix)) {
       const std::string name = file.substr(dir.size() + 1);
       found.emplace_back(
           name.substr(0, name.size() - std::string(kSuffix).size()), file);
@@ -41,19 +41,19 @@ void load(gst::PluginLoad& plugin) {
   }
   std::sort(found.begin(), found.end());
   for (const auto& [name, file] : found) {
-    const auto text = os::readFile(file);
-    auto planned = text ? doc::planOfConf(*text, os::folderOf(file), libraries)
+    const auto text = os::ReadFile(file);
+    auto planned = text ? doc::PlanOfConf(*text, os::FolderOf(file), libraries)
                         : std::string("cannot read the file");
     if (auto* why = std::get_if<std::string>(&planned)) {
       plugin.warn(file + " skipped: " + *why);
       continue;
     }
-    const std::string longName = std::get<model::Graph>(doc::readConf(*text))
-                                     .header()
-                                     .name;  // read once already
+    const std::string long_name = std::get<model::Graph>(doc::ReadConf(*text))
+                                      .header()
+                                      .name;  // read once already
     auto why = plugin.define({name,
                               "GstGpsConf_" + name,
-                              longName,
+                              long_name,
                               "GstPipeStudio pipeline from " + file,
                               std::get<model::Plan>(planned),
                               {},

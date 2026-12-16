@@ -13,11 +13,11 @@
 
 namespace gps::gst {
 
-// probeMs > 0 plays a pipeline with Sometimes pads for at most that long, so
+// probe_ms > 0 plays a pipeline with Sometimes pads for at most that long, so
 // that the links they bring are there; what goes wrong then is a warning. The
 // string says why the description is no pipeline.
-std::variant<model::Imported, std::string> parseLaunch(const std::string& text,
-                                                       long probeMs);
+std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
+                                                       long probe_ms);
 
 }  // namespace gps::gst
 

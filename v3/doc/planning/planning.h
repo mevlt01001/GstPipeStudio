@@ -19,21 +19,21 @@
 namespace gps::doc {
 
 // A graph whose template references are still closed is refused (see
-// planOfConf).
-std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph);
+// PlanOfConf).
+std::variant<model::Plan, model::PlanError> PlanOf(const model::Graph& graph);
 // A document, its references opened (doc.templates: <folder>/templates/, then
 // the libraries) and planned; the string says why not ("template cam: not found
 // in ...", the plan's problem).
-std::variant<model::Plan, std::string> planOfDocument(
+std::variant<model::Plan, std::string> PlanOfDocument(
     const model::Graph& graph, const std::string& folder,
     const std::vector<std::string>& libraries);
 // The same from a .conf text ("line 3: ...").
-std::variant<model::Plan, std::string> planOfConf(
-    std::string_view confText, const std::string& folder,
+std::variant<model::Plan, std::string> PlanOfConf(
+    std::string_view conf_text, const std::string& folder,
     const std::vector<std::string>& libraries);
-// planOfConf for a file, whose own folder holds its templates/; "cannot read
+// PlanOfConf for a file, whose own folder holds its templates/; "cannot read
 // <path>" when it cannot be read.
-std::variant<model::Plan, std::string> planOfFile(
+std::variant<model::Plan, std::string> PlanOfFile(
     const std::string& path, const std::vector<std::string>& libraries);
 
 // The part of a plan that a source leads to: what is worth playing while the
@@ -41,7 +41,7 @@ std::variant<model::Plan, std::string> planOfFile(
 // and the whole plan would wait for it.
 model::Plan reached(
     const model::Plan& plan,
-    const std::function<bool(const std::string& factory)>& isSource);
+    const std::function<bool(const std::string& factory)>& is_source);
 
 }  // namespace gps::doc
 

@@ -29,51 +29,51 @@ using Arguments = std::vector<std::string>;
 template <class T, class Wrap>
 std::string answer(const std::variant<T, std::string>& r, Wrap wrap) {
   if (auto* why = std::get_if<std::string>(&r))
-    return wire::toJson(wire::ErrorReply{*why});
-  return wire::toJson(wrap(std::get<T>(r)));
+    return wire::ToJson(wire::ErrorReply{*why});
+  return wire::ToJson(wrap(std::get<T>(r)));
 }
 
 struct Command {
   const char* name;
-  const char* usageSuffix;
+  const char* usage_suffix;
   bool (*accepts)(const Arguments&);
   std::string (*reply)(engine::Catalog&, const Arguments&);
 };
 
-bool noOperands(const Arguments& args) { return args.size() == 1; }
-bool oneOperand(const Arguments& args) { return args.size() == 2; }
+bool NoOperands(const Arguments& args) { return args.size() == 1; }
+bool OneOperand(const Arguments& args) { return args.size() == 2; }
 auto same = [](const auto& v) { return v; };
 
 const Command kCommands[]{
-    {"version", "", noOperands,
+    {"version", "", NoOperands,
      [](engine::Catalog& c, const Arguments&) {
-       return wire::toJson(c.version());
+       return wire::ToJson(c.version());
      }},
-    {"list", "", noOperands,
+    {"list", "", NoOperands,
      [](engine::Catalog& c, const Arguments&) {
-       return wire::toJson(wire::FactoryList{c.factories()});
+       return wire::ToJson(wire::FactoryList{c.factories()});
      }},
-    {"element", " <factory>", oneOperand,
+    {"element", " <factory>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
        return answer(c.factory(a[1]), same);
      }},
-    {"plugin-file", " <module>", oneOperand,
+    {"plugin-file", " <module>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
-       return answer(c.pluginFile(a[1]),
+       return answer(c.PluginFile(a[1]),
                      [](const auto& list) { return wire::FactoryList{list}; });
      }},
     {"compatible", " [--caps <caps>]",
      [](const Arguments& a) {
-       return noOperands(a) || (a.size() == 3 && a[1] == "--caps");
+       return NoOperands(a) || (a.size() == 3 && a[1] == "--caps");
      },
      [](engine::Catalog& c, const Arguments& a) {
        return answer(
-           c.compatible(noOperands(a) ? "" : a[2]),
+           c.compatible(NoOperands(a) ? "" : a[2]),
            [](const auto& names) { return wire::CompatibleFactories{names}; });
      }},
-    {"caps", " <caps>", oneOperand,
+    {"caps", " <caps>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
-       return wire::toJson(c.caps(a[1]));
+       return wire::ToJson(c.caps(a[1]));
      }},
 };
 
@@ -81,15 +81,15 @@ std::string usage() {
   std::string text = "gps-inspect";
   const char* separator = " ";
   for (const Command& c : kCommands) {
-    text.append(separator).append(c.name).append(c.usageSuffix);
+    text.append(separator).append(c.name).append(c.usage_suffix);
     separator = " | ";
   }
   return text;
 }
 
-int usageError(os::JsonOut& out, const std::string& message) {
+int UsageError(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
-  out.line(wire::toJson(wire::ErrorReply{message}));
+  out.line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
@@ -97,23 +97,23 @@ int usageError(os::JsonOut& out, const std::string& message) {
 
 int main(int argc, char** argv) {
   os::JsonOut out;
-  const bool asksVersion = argc == 2 && std::string(argv[1]) == "version";
+  const bool asks_version = argc == 2 && std::string(argv[1]) == "version";
   std::string why;
   if (!gst::init(&argc, &argv, &why)) {
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
-    if (!asksVersion) return 2;
+    if (!asks_version) return 2;
     out.line(
-        wire::toJson(wire::ErrorReply{"GStreamer cannot start: " + why +
+        wire::ToJson(wire::ErrorReply{"GStreamer cannot start: " + why +
                                       ". Check that GStreamer is installed."}));
     return 1;
   }
   const Arguments args(argv + 1, argv + argc);
-  if (args.empty()) return usageError(out, usage());
+  if (args.empty()) return UsageError(out, usage());
   const auto command =
       std::find_if(std::begin(kCommands), std::end(kCommands),
                    [&](const Command& c) { return args.front() == c.name; });
   if (command == std::end(kCommands) || !command->accepts(args))
-    return usageError(out,
+    return UsageError(out,
                       "unknown command or missing argument: " + args.front());
   engine::LocalEngine engine;
   out.line(command->reply(engine, args));

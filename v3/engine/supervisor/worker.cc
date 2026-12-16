@@ -17,7 +17,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-long msSince(Clock::time_point t) {
+long MsSince(Clock::time_point t) {
   return static_cast<long>(
       std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t)
           .count());
@@ -54,19 +54,19 @@ std::variant<std::unique_ptr<Worker>, std::string> Worker::start(
 
 Worker::~Worker() {
   close(io_);  // an idle worker ends at the end of its input
-  if (!process_->waitExit(200)) {
+  if (!process_->WaitExit(200)) {
     process_->signal(SIGTERM);
-    if (!process_->waitExit(kKillAfterTermMs)) kill();
+    if (!process_->WaitExit(kKillAfterTermMs)) kill();
   }
   close(err_);
 }
 
 void Worker::kill() {
   process_->signal(SIGKILL);
-  process_->waitExit(-1);
+  process_->WaitExit(-1);
 }
 
-bool Worker::alive() { return !process_->waitExit(0); }
+bool Worker::alive() { return !process_->WaitExit(0); }
 
 bool Worker::send(const std::string& text) {
   for (size_t done = 0; done < text.size();) {
@@ -86,23 +86,23 @@ bool Worker::send(const std::string& text) {
 
 Answer Worker::ask(const wire::Request& request,
                    const std::function<void(const std::string&)>& log,
-                   const std::function<bool()>& stop, long watchdogMs,
+                   const std::function<bool()>& stop, long watchdog_ms,
                    const std::function<void(const MetricsSample&)>& sample) {
   auto say = [&](const std::string& line) {
     if (log) log(line);
   };
   Answer a;
   const Clock::time_point begin = Clock::now();
-  Clock::time_point termAt{};
-  bool open = send(wire::toJson(request) + "\n");
+  Clock::time_point term_at{};
+  bool open = send(wire::ToJson(request) + "\n");
   while (open) {
     if (!a.stopped && ((stop && stop()) ||
-                       (watchdogMs > 0 && msSince(begin) >= watchdogMs))) {
+                       (watchdog_ms > 0 && MsSince(begin) >= watchdog_ms))) {
       process_->signal(SIGTERM);
       a.stopped = true;
-      termAt = Clock::now();
+      term_at = Clock::now();
     }
-    if (a.stopped && msSince(termAt) >= kKillAfterTermMs) {
+    if (a.stopped && MsSince(term_at) >= kKillAfterTermMs) {
       kill();
       a.failure = kHung;
       return a;
@@ -116,9 +116,9 @@ Answer Worker::ask(const wire::Request& request,
       const auto line = out_.next();
       if (!line) break;
       auto frame = wire::Frame::of(*line);
-      if (frame && frame->kind() == wire::Frame::Kind::Log) {
+      if (frame && frame->kind() == wire::Frame::Kind::kLog) {
         say(frame->text());
-      } else if (frame && frame->kind() == wire::Frame::Kind::Sample) {
+      } else if (frame && frame->kind() == wire::Frame::Kind::kSample) {
         MetricsSample s;
         if (sample && frame->read(s)) sample(s);
       } else if (frame) {
@@ -131,11 +131,11 @@ Answer Worker::ask(const wire::Request& request,
   }
   // Its output ended without an answer: it is gone or going. What it said last
   // is in its stderr.
-  if (!process_->waitExit(kKillAfterTermMs)) kill();
+  if (!process_->WaitExit(kKillAfterTermMs)) kill();
   said_.read(err_);
   while (auto line = said_.next()) say(*line);
   if (const std::string last = said_.rest(); !last.empty()) say(last);
-  a.failure = a.stopped ? kHung : "the engine worker " + process_->exitText();
+  a.failure = a.stopped ? kHung : "the engine worker " + process_->ExitText();
   return a;
 }
 

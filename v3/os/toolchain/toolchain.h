@@ -27,14 +27,14 @@ struct CMakeBuild {
 
 struct BuildResult {
   enum class End {
-    Ok,
-    MissingTool,
-    MissingPackages,
-    ConfigureFailed,
-    CompileFailed,
-    Stopped
+    kOk,
+    kMissingTool,
+    kMissingPackages,
+    kConfigureFailed,
+    kCompileFailed,
+    kStopped
   };
-  End end = End::Ok;
+  End end = End::kOk;
   std::string output;  // every line, the commands too
   std::vector<Diagnostic> diagnostics;
 };
@@ -48,7 +48,7 @@ extern const char* const kInstallTools;
 BuildResult build(const CMakeBuild& what,
                   const std::function<void(const std::string&)>& line,
                   const std::function<bool()>& stop);
-std::vector<Diagnostic> diagnosticsOf(const std::string& output);
+std::vector<Diagnostic> DiagnosticsOf(const std::string& output);
 // The last lines of the output, after a newline, when the build failed and no
 // diagnostic is an error: what CMake or the linker said. Otherwise "".
 std::string unexplained(const BuildResult& result);

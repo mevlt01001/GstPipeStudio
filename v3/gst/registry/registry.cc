@@ -16,18 +16,18 @@ std::string text(const char* t) { return t ? t : ""; }
 
 // GObject's, GstObject's and GstPad's own properties (name, parent, direction,
 // ...) are not the plan's business.
-bool ownedByBase(GParamSpec* spec) {
+bool OwnedByBase(GParamSpec* spec) {
   return spec->owner_type == G_TYPE_OBJECT ||
          spec->owner_type == GST_TYPE_OBJECT ||
          spec->owner_type == GST_TYPE_PAD;
 }
 
-std::vector<model::PropertyInfo> classProperties(GObjectClass* klass) {
+std::vector<model::PropertyInfo> ClassProperties(GObjectClass* klass) {
   guint n = 0;
   GParamSpec** specs = g_object_class_list_properties(klass, &n);
   std::vector<model::PropertyInfo> out;
   for (guint i = 0; i < n; ++i) {
-    if (!ownedByBase(specs[i])) out.push_back(describe(specs[i]));
+    if (!OwnedByBase(specs[i])) out.push_back(describe(specs[i]));
   }
   g_free(specs);
   std::sort(out.begin(), out.end(),
@@ -35,7 +35,7 @@ std::vector<model::PropertyInfo> classProperties(GObjectClass* klass) {
   return out;
 }
 
-model::FactoryEntry entryOf(GstElementFactory* factory) {
+model::FactoryEntry EntryOf(GstElementFactory* factory) {
   model::FactoryEntry e;
   GstPluginFeature* feature = GST_PLUGIN_FEATURE(factory);
   e.factory = gst_plugin_feature_get_name(feature);
@@ -43,38 +43,38 @@ model::FactoryEntry entryOf(GstElementFactory* factory) {
   e.rank = static_cast<int>(gst_plugin_feature_get_rank(feature));
   e.klass = text(
       gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_KLASS));
-  e.longName = text(
+  e.long_name = text(
       gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_LONGNAME));
-  bool hasSink = false, hasSrc = false;
+  bool has_sink = false, has_src = false;
   for (const GList* t = gst_element_factory_get_static_pad_templates(factory);
        t; t = t->next) {
     const auto* tmpl = static_cast<const GstStaticPadTemplate*>(t->data);
     const bool sink = tmpl->direction == GST_PAD_SINK;
-    (sink ? hasSink : hasSrc) = true;
+    (sink ? has_sink : has_src) = true;
     switch (tmpl->presence) {
       case GST_PAD_ALWAYS:
-        (sink ? e.hasAlwaysSink : e.hasAlwaysSrc) = true;
+        (sink ? e.has_always_sink : e.has_always_src) = true;
         break;
       case GST_PAD_SOMETIMES:
-        (sink ? e.hasSometimesSink : e.hasSometimesSrc) = true;
+        (sink ? e.has_sometimes_sink : e.has_sometimes_src) = true;
         break;
       case GST_PAD_REQUEST:
-        (sink ? e.hasRequestSink : e.hasRequestSrc) = true;
+        (sink ? e.has_request_sink : e.has_request_src) = true;
         break;
     }
   }
-  e.isSource = !hasSink;  // the role, decided here only
-  e.isSink = hasSink && !hasSrc;
+  e.is_source = !has_sink;  // the role, decided here only
+  e.is_sink = has_sink && !has_src;
   e.nvidia = nvidia::badge(e.plugin, e.factory);
   return e;
 }
 
-model::PadTemplateInfo templateOf(const GstStaticPadTemplate* stat,
+model::PadTemplateInfo TemplateOf(const GstStaticPadTemplate* stat,
                                   GstElementClass* klass) {
   model::PadTemplateInfo t;
   t.name = stat->name_template;
-  t.isSrc = stat->direction == GST_PAD_SRC;
-  t.presence = presenceOf(stat->presence);
+  t.is_src = stat->direction == GST_PAD_SRC;
+  t.presence = PresenceOf(stat->presence);
   GstPadTemplate* tmpl =
       gst_element_class_get_pad_template(klass, stat->name_template);
   GstCaps* caps =
@@ -85,12 +85,12 @@ model::PadTemplateInfo templateOf(const GstStaticPadTemplate* stat,
   t.structures = structures(caps);
   gst_caps_unref(caps);
   if (tmpl) {
-    GType padType = G_TYPE_NONE;
-    g_object_get(tmpl, "gtype", &padType, NULL);
-    if (padType != G_TYPE_NONE) {
-      gpointer padClass = g_type_class_ref(padType);
-      t.padProperties = classProperties(G_OBJECT_CLASS(padClass));
-      g_type_class_unref(padClass);
+    GType pad_type = G_TYPE_NONE;
+    g_object_get(tmpl, "gtype", &pad_type, NULL);
+    if (pad_type != G_TYPE_NONE) {
+      gpointer pad_class = g_type_class_ref(pad_type);
+      t.pad_properties = ClassProperties(G_OBJECT_CLASS(pad_class));
+      g_type_class_unref(pad_class);
     }
   }
   return t;
@@ -103,7 +103,7 @@ std::vector<model::FactoryEntry> factories() {
   GList* all = gst_registry_get_feature_list(gst_registry_get(),
                                              GST_TYPE_ELEMENT_FACTORY);
   for (GList* l = all; l; l = l->next)
-    out.push_back(entryOf(GST_ELEMENT_FACTORY(l->data)));
+    out.push_back(EntryOf(GST_ELEMENT_FACTORY(l->data)));
   gst_plugin_feature_list_free(all);
   std::sort(out.begin(), out.end(),
             [](const auto& a, const auto& b) { return a.factory < b.factory; });
@@ -123,28 +123,28 @@ std::variant<model::FactoryInfo, std::string> factory(const std::string& name) {
   GstElementFactory* f = GST_ELEMENT_FACTORY(loaded);
   gpointer klass = g_type_class_ref(gst_element_factory_get_element_type(f));
   model::FactoryInfo info;
-  info.entry = entryOf(f);
+  info.entry = EntryOf(f);
   info.description = text(
       gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_DESCRIPTION));
   info.author =
       text(gst_element_factory_get_metadata(f, GST_ELEMENT_METADATA_AUTHOR));
   for (const GList* t = gst_element_factory_get_static_pad_templates(f); t;
        t = t->next)
-    info.padTemplates.push_back(
-        templateOf(static_cast<const GstStaticPadTemplate*>(t->data),
+    info.pad_templates.push_back(
+        TemplateOf(static_cast<const GstStaticPadTemplate*>(t->data),
                    GST_ELEMENT_CLASS(klass)));
-  info.properties = classProperties(G_OBJECT_CLASS(klass));
+  info.properties = ClassProperties(G_OBJECT_CLASS(klass));
   g_type_class_unref(klass);
   gst_object_unref(loaded);
   return info;
 }
 
 std::variant<std::vector<std::string>, std::string> compatible(
-    const std::string& capsText) {
+    const std::string& caps_text) {
   GstCaps* caps = nullptr;
-  if (!capsText.empty()) {
-    caps = gst_caps_from_string(capsText.c_str());
-    if (!caps) return "the caps text cannot be read: '" + capsText + "'";
+  if (!caps_text.empty()) {
+    caps = gst_caps_from_string(caps_text.c_str());
+    if (!caps) return "the caps text cannot be read: '" + caps_text + "'";
   }
   // Not gst_element_factory_list_get_elements(TYPE_ANY): it keeps only
   // factories that have every type bit set.
@@ -177,7 +177,7 @@ std::variant<std::vector<std::string>, std::string> compatible(
   return out;
 }
 
-std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
     const std::string& path) {
   GError* why = nullptr;
   GstPlugin* plugin = gst_plugin_load_file(path.c_str(), &why);
@@ -191,7 +191,7 @@ std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
       gst_registry_get(), gst_plugin_get_name(plugin));
   for (GList* item = features; item; item = item->next) {
     if (GST_IS_ELEMENT_FACTORY(item->data))
-      out.push_back(entryOf(GST_ELEMENT_FACTORY(item->data)));
+      out.push_back(EntryOf(GST_ELEMENT_FACTORY(item->data)));
   }
   gst_plugin_feature_list_free(features);
   gst_object_unref(plugin);

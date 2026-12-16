@@ -7,30 +7,30 @@ namespace {
 
 constexpr double kUnknown = -1;
 
-double meanMs(std::int64_t totalUs, std::uint64_t count) {
-  return count ? totalUs / 1000.0 / count : kUnknown;
+double MeanMs(std::int64_t total_us, std::uint64_t count) {
+  return count ? total_us / 1000.0 / count : kUnknown;
 }
 
 }  // namespace
 
-MetricsSample sampleOf(const std::vector<model::MeterReading>& readings,
-                       double elapsedMs) {
+MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
+                       double elapsed_ms) {
   MetricsSample sample;
-  sample.elapsedMs = elapsedMs;
+  sample.elapsed_ms = elapsed_ms;
   for (const model::MeterReading& r : readings) {
     ElementMetrics& m = sample.elements.emplace_back();
     m.element = r.element;
-    m.ageMs = meanMs(r.ageTotalUs, r.ageCount);
-    m.queueMs = r.queueMs;
-    m.processingMs = meanMs(r.processingTotalUs, r.cycles);
-    m.pendingMs = r.pendingMs;
-    m.processingCycles = r.cycles;
-    const double told = static_cast<double>(r.qosProcessed) + r.qosDropped;
-    m.dropRatePercent = told > 0 ? 100.0 * r.qosDropped / told : kUnknown;
-    m.qosProcessed = r.qosProcessed;
-    m.qosDropped = r.qosDropped;
-    m.inputBuffers = r.in;
-    m.outputBuffers = r.out;
+    m.age_ms = MeanMs(r.age_total_us, r.age_count);
+    m.queue_ms = r.queue_ms;
+    m.processing_ms = MeanMs(r.processing_total_us, r.cycles);
+    m.pending_ms = r.pending_ms;
+    m.processing_cycles = r.cycles;
+    const double told = static_cast<double>(r.qos_processed) + r.qos_dropped;
+    m.drop_rate_percent = told > 0 ? 100.0 * r.qos_dropped / told : kUnknown;
+    m.qos_processed = r.qos_processed;
+    m.qos_dropped = r.qos_dropped;
+    m.input_buffers = r.in;
+    m.output_buffers = r.out;
   }
   return sample;
 }

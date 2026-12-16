@@ -7,28 +7,28 @@
 
 namespace gps::ai {
 
-Answer listTemplates(const Studio& studio, const json::Value&, const Stop&) {
+Answer ListTemplates(const Studio& studio, const json::Value&, const Stop&) {
   json::Writer w;
-  w.beginObject().key("templates").beginArray();
+  w.BeginObject().key("templates").BeginArray();
   const auto source = studio.session.templates();
-  for (const doc::TemplateFile& f : studio.session.templateFiles()) {
-    w.beginObject().key("name").string(f.name).key("path").string(f.path);
+  for (const doc::TemplateFile& f : studio.session.TemplateFiles()) {
+    w.BeginObject().key("name").string(f.name).key("path").string(f.path);
     const auto content = source(f.name);
     if (auto* why = std::get_if<std::string>(&content)) {
       w.key("error").string(*why).end();
       continue;
     }
     const auto& graph = std::get<model::Graph>(content);
-    w.key("elements").beginArray();
+    w.key("elements").BeginArray();
     for (const auto& e : graph.elements()) w.string(e.factory);
-    w.end().key("parameters").beginArray();
+    w.end().key("parameters").BeginArray();
     for (const auto& x : graph.exposed()) w.string(x.name);
     w.end().end();
   }
   return {w.end().end().str()};
 }
 
-Answer inspectTemplate(const Studio& studio, const json::Value& arguments,
+Answer InspectTemplate(const Studio& studio, const json::Value& arguments,
                        const Stop&) {
   const std::string name = text(arguments, "template");
   const auto content = studio.session.templates()(name);
@@ -36,35 +36,35 @@ Answer inspectTemplate(const Studio& studio, const json::Value& arguments,
     return {"template " + name + ": " + *why, false};
   const auto& graph = std::get<model::Graph>(content);
   json::Writer w;
-  w.beginObject().key("name").string(name).key("pads").beginArray();
-  for (const auto& pad : doc::openPads(graph, studio.engine))
-    w.beginObject()
+  w.BeginObject().key("name").string(name).key("pads").BeginArray();
+  for (const auto& pad : doc::OpenPads(graph, studio.engine))
+    w.BeginObject()
         .key("name")
         .string(pad.name)
         .key("direction")
-        .string(pad.isSrc ? "src" : "sink")
+        .string(pad.is_src ? "src" : "sink")
         .key("caps")
         .string(pad.caps)
         .end();
-  w.end().key("parameters").beginArray();
+  w.end().key("parameters").BeginArray();
   for (const auto& x : graph.exposed())
-    w.beginObject()
+    w.BeginObject()
         .key("name")
         .string(x.name)
         .key("sets")
         .string(x.element + "." + x.property)
         .end();
-  return {w.end().key("graph").raw(wire::toJson(graph)).end().str()};
+  return {w.end().key("graph").raw(wire::ToJson(graph)).end().str()};
 }
 
-Answer saveTemplate(const Studio& studio, const json::Value& arguments,
+Answer SaveTemplate(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
   const std::string name = text(arguments, "name");
-  if (auto why = studio.session.saveTemplate(
+  if (auto why = studio.session.SaveTemplate(
           name, flag(arguments, "overwrite", false)))
     return {*why, false};
   json::Writer w;
-  return {w.beginObject()
+  return {w.BeginObject()
               .key("ok")
               .boolean(true)
               .key("name")

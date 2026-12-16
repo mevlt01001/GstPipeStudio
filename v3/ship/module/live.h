@@ -33,14 +33,14 @@ class Live {
 
   std::optional<std::string> play();   // why not
   std::optional<std::string> pause();  // why not
-  bool sendEos();                      // false: it was not started
+  bool SendEos();                      // false: it was not started
   std::optional<std::string> wait(
       std::int64_t ms);  // until EOS; why not: it failed, time is up, it was
                          // stopped. < 0: no limit
   void stop();  // NULL; no callback runs afterwards; wakes who waits. Not from
                 // a callback
 
-  double elapsedMs() const;  // since it was started first, 0 before
+  double ElapsedMs() const;  // since it was started first, 0 before
   gst::LivePipeline& pipeline() { return *pipe_; }
 
  private:

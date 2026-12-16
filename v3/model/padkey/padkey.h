@@ -16,22 +16,22 @@
 namespace gps::model {
 
 // How a pad comes to exist; it decides how the pad is named (above).
-enum class PadPresence { Always, Sometimes, Request };
+enum class PadPresence { kAlways, kSometimes, kRequest };
 
 struct SrcPadKey {
   std::string element;
   std::string
-      templateName;  // the pad's own name when ordinal < 0 (an Always pad)
+      template_name;  // the pad's own name when ordinal < 0 (an Always pad)
   int ordinal =
-      -1;  // 0, 1, ... in arrival order among the pads of templateName
+      -1;  // 0, 1, ... in arrival order among the pads of template_name
 
   bool operator==(const SrcPadKey& o) const {
-    return std::tie(element, templateName, ordinal) ==
-           std::tie(o.element, o.templateName, o.ordinal);
+    return std::tie(element, template_name, ordinal) ==
+           std::tie(o.element, o.template_name, o.ordinal);
   }
   bool operator<(const SrcPadKey& o) const {
-    return std::tie(element, templateName, ordinal) <
-           std::tie(o.element, o.templateName, o.ordinal);
+    return std::tie(element, template_name, ordinal) <
+           std::tie(o.element, o.template_name, o.ordinal);
   }
 };
 
@@ -40,7 +40,7 @@ struct SinkPadKey {
   std::string name;  // an Always pad's name or a Request template; a template
                      // takes any number of links
 
-  bool isRequestTemplate() const;
+  bool IsRequestTemplate() const;
   bool operator==(const SinkPadKey& o) const {
     return std::tie(element, name) == std::tie(o.element, o.name);
   }
@@ -50,37 +50,38 @@ struct SinkPadKey {
 };
 
 // The pad part as written in a .conf file: "src" or "src_%u#0".
-std::string padText(const SrcPadKey& key);
-// Reads padText(); nullopt for an empty text.
-std::optional<SrcPadKey> srcFromText(const std::string& element,
+std::string PadText(const SrcPadKey& key);
+// Reads PadText(); nullopt for an empty text.
+std::optional<SrcPadKey> SrcFromText(const std::string& element,
                                      const std::string& text);
-// The key of the pad that arrives as number `ordinal` of `templateName`; an
+// The key of the pad that arrives as number `ordinal` of `template_name`; an
 // Always pad keeps its name.
-SrcPadKey srcKeyOf(const std::string& element, const std::string& padName,
-                   const std::string& templateName, bool always, int ordinal);
+SrcPadKey SrcKeyOf(const std::string& element, const std::string& pad_name,
+                   const std::string& template_name, bool always, int ordinal);
 // The key of a sink pad: a Request pad is its template, any other its own name.
-SinkPadKey sinkKeyOf(const std::string& element, const std::string& padName,
-                     const std::string& templateName, PadPresence presence);
+SinkPadKey SinkKeyOf(const std::string& element, const std::string& pad_name,
+                     const std::string& template_name, PadPresence presence);
 
 // "dm.audio_%u#0", "mix.sink_%u": how a pad is named in messages.
-std::string displayName(const SrcPadKey& key);
+std::string DisplayName(const SrcPadKey& key);
 // "member.pad" -> {"member", "pad"}: how a link or expose names a member inside
 // a template reference.
-std::optional<std::pair<std::string, std::string>> splitMember(
+std::optional<std::pair<std::string, std::string>> SplitMember(
     const std::string& text);
-std::string displayName(const SinkPadKey& key);
+std::string DisplayName(const SinkPadKey& key);
 
 // What an unlinked pad is called outside its pipeline: a bin's ghost pad, a
 // package's port. "conv_src".
-std::string openName(const std::string& element, const std::string& padName);
+std::string OpenName(const std::string& element, const std::string& pad_name);
 
 // True when the name holds a template slot (%u, %d, %s).
-bool isTemplateName(const std::string& padName);
+bool IsTemplateName(const std::string& pad_name);
 // True when the pad's name is one the template gives: "sink_3" and "sink_%u".
 // %u and %d stand for a number, %s for any text.
-bool fitsTemplate(const std::string& padName, const std::string& templateName);
+bool FitsTemplate(const std::string& pad_name,
+                  const std::string& template_name);
 // "sink_%u", 3 -> "sink_3"; "" when the name has no %u or %d slot.
-std::string expandSlot(const std::string& templateName, unsigned number);
+std::string ExpandSlot(const std::string& template_name, unsigned number);
 
 }  // namespace gps::model
 

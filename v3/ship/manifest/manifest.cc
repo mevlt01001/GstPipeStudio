@@ -7,50 +7,50 @@
 namespace gps::ship {
 namespace {
 
-constexpr Param::Type kTypes[] = {Param::Type::String, Param::Type::Bool,
-                                  Param::Type::Int64, Param::Type::Double};
+constexpr Param::Type kTypes[] = {Param::Type::kString, Param::Type::kBool,
+                                  Param::Type::kInt64, Param::Type::kDouble};
 
 // A text member of an object, "" when it has none.
 std::string text(const json::Value& object, const char* key) {
   const json::Value* v = object.find(key);
-  return v && v->type == json::Value::Type::String ? v->text : "";
+  return v && v->type == json::Value::Type::kString ? v->text : "";
 }
 
 const std::vector<json::Value>& items(const json::Value& object,
                                       const char* key) {
-  static const std::vector<json::Value> none;
+  static const std::vector<json::Value> kNone;
   const json::Value* v = object.find(key);
-  return v ? v->items : none;
+  return v ? v->items : kNone;
 }
 
 }  // namespace
 
-const char* nameOf(Param::Type type) {
+const char* NameOf(Param::Type type) {
   switch (type) {
-    case Param::Type::Bool:
+    case Param::Type::kBool:
       return "bool";
-    case Param::Type::Int64:
+    case Param::Type::kInt64:
       return "int64";
-    case Param::Type::Double:
+    case Param::Type::kDouble:
       return "double";
-    case Param::Type::String:
+    case Param::Type::kString:
       break;
   }
   return "string";
 }
 
-std::string toJson(const Manifest& m) {
+std::string ToJson(const Manifest& m) {
   json::Writer w;
-  w.beginObject()
+  w.BeginObject()
       .key("name")
       .string(m.name)
       .key("version")
       .string(m.version)
       .key("description")
       .string(m.description);
-  w.key("params").beginArray();
+  w.key("params").BeginArray();
   for (const Param& p : m.params) {
-    w.beginObject()
+    w.BeginObject()
         .key("name")
         .string(p.name)
         .key("element")
@@ -58,26 +58,26 @@ std::string toJson(const Manifest& m) {
         .key("property")
         .string(p.property);
     w.key("type")
-        .string(nameOf(p.type))
+        .string(NameOf(p.type))
         .key("default")
-        .string(p.defaultValue)
+        .string(p.default_value)
         .end();
   }
-  w.end().key("ports").beginArray();
+  w.end().key("ports").BeginArray();
   for (const Port& p : m.ports) {
-    w.beginObject()
+    w.BeginObject()
         .key("name")
         .string(p.name)
         .key("element")
         .string(p.element)
         .key("pad")
         .string(p.pad);
-    w.key("isSrc").boolean(p.isSrc).key("caps").string(p.caps).end();
+    w.key("isSrc").boolean(p.is_src).key("caps").string(p.caps).end();
   }
   return w.end().end().str();
 }
 
-std::optional<Manifest> manifestOf(const std::string& json) {
+std::optional<Manifest> ManifestOf(const std::string& json) {
   const auto v = json::parse(json);
   if (!v || text(*v, "name").empty()) return std::nullopt;
   Manifest m{
@@ -86,14 +86,14 @@ std::optional<Manifest> manifestOf(const std::string& json) {
     Param param{text(p, "name"), text(p, "element"), text(p, "property"),
                 text(p, "default")};
     for (Param::Type t : kTypes) {
-      if (text(p, "type") == nameOf(t)) param.type = t;
+      if (text(p, "type") == NameOf(t)) param.type = t;
     }
     m.params.push_back(std::move(param));
   }
   for (const json::Value& p : items(*v, "ports")) {
-    const json::Value* isSrc = p.find("isSrc");
+    const json::Value* is_src = p.find("isSrc");
     m.ports.push_back({text(p, "name"), text(p, "element"), text(p, "pad"),
-                       isSrc && isSrc->boolean, text(p, "caps")});
+                       is_src && is_src->boolean, text(p, "caps")});
   }
   return m;
 }

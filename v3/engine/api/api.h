@@ -23,15 +23,15 @@
 namespace gps::engine {
 
 struct RunOptions {
-  long timeoutMs = 0;    // 0 = none; engine.policy gives the range
+  long timeout_ms = 0;   // 0 = none; engine.policy gives the range
   bool measure = false;  // the observer hears samples too; false: nothing is
                          // measured, at no cost
 };
 
 struct RunResult {
-  enum class End { Eos, Interrupted, Timeout, Error, Refused };
-  End end = End::Error;  // Refused: a src pad without a link, or a link
-                         // GStreamer refused
+  enum class End { kEos, kInterrupted, kTimeout, kError, kRefused };
+  End end = End::kError;  // Refused: a src pad without a link, or a link
+                          // GStreamer refused
   std::string message;  // "" for Eos; otherwise the first problem, as its owner
                         // worded it
   std::string element;  // the plan element the problem belongs to, "" when none
@@ -42,19 +42,19 @@ struct RunResult {
 // is unknown.
 struct ElementMetrics {
   std::string element;
-  double ageMs = -1;  // live pipelines: how late an outgoing buffer is against
-                      // the clock, the mean
-  double queueMs = -1;  // the time a queue holds now
-  double processingMs =
+  double age_ms = -1;  // live pipelines: how late an outgoing buffer is against
+                       // the clock, the mean
+  double queue_ms = -1;  // the time a queue holds now
+  double processing_ms =
       -1;  // from an input to the next output, the mean of the finished cycles
-  double pendingMs = -1;  // how long an input has waited for an output
-  std::uint64_t processingCycles = 0;
-  double dropRatePercent = -1;  // of the buffers QoS messages told about
-  std::uint64_t qosProcessed = 0, qosDropped = 0;
-  std::uint64_t inputBuffers = 0, outputBuffers = 0;
+  double pending_ms = -1;  // how long an input has waited for an output
+  std::uint64_t processing_cycles = 0;
+  double drop_rate_percent = -1;  // of the buffers QoS messages told about
+  std::uint64_t qos_processed = 0, qos_dropped = 0;
+  std::uint64_t input_buffers = 0, output_buffers = 0;
 };
 struct MetricsSample {
-  double elapsedMs = 0;                  // since the run began
+  double elapsed_ms = 0;                 // since the run began
   std::vector<ElementMetrics> elements;  // plan order
 };
 
@@ -75,7 +75,7 @@ class RunControl {
  public:
   virtual ~RunControl() = default;
   virtual void stop() = 0;  // ask the run to end; it ends as Interrupted
-  virtual bool waitFor(
+  virtual bool WaitFor(
       long ms) = 0;  // true when the run has ended, waiting at most ms for it
   virtual RunResult wait() = 0;  // blocks until the run has ended
 };
@@ -95,11 +95,11 @@ class RunHandle {
   }
   void stop() { control_->stop(); }
   RunResult wait() { return control_->wait(); }
-  // Waits, and stops the run the first time shouldStop() is true; it is asked
-  // every pollMs (engine.policy).
-  RunResult waitUntil(const std::function<bool()>& shouldStop, long pollMs) {
-    for (bool asked = false; !control_->waitFor(pollMs);) {
-      if (asked || !shouldStop()) continue;
+  // Waits, and stops the run the first time should_stop() is true; it is asked
+  // every poll_ms (engine.policy).
+  RunResult WaitUntil(const std::function<bool()>& should_stop, long poll_ms) {
+    for (bool asked = false; !control_->WaitFor(poll_ms);) {
+      if (asked || !should_stop()) continue;
       control_->stop();
       asked = true;
     }
@@ -114,7 +114,7 @@ class RunHandle {
 // pad, every pad and its caps reported.
 
 struct ValidateOptions {
-  long timeoutMs = 0;  // 0: engine.policy's default
+  long timeout_ms = 0;  // 0: engine.policy's default
   std::function<void(const std::string&)>
       log;  // called on the validating thread; may be empty
 };
@@ -135,13 +135,14 @@ class CancelToken {
 
 struct PadReport {
   std::string element, pad, identity,
-      templateName;  // identity: SrcPadKey text, or the sink's name (its
-                     // template if Request)
-  model::PadPresence presence = model::PadPresence::Always;
-  bool isSrc = false, linked = false, temporaryEnd = false, unknownData = false;
+      template_name;  // identity: SrcPadKey text, or the sink's name (its
+                      // template if Request)
+  model::PadPresence presence = model::PadPresence::kAlways;
+  bool is_src = false, linked = false, temporary_end = false,
+       unknown_data = false;
   std::string caps,
       allowed;  // what flowed (a free pad: at its end), what it could carry
-  std::vector<model::CapsStructure> allowedStructures;
+  std::vector<model::CapsStructure> allowed_structures;
 };
 
 struct LinkRefusal {
@@ -152,13 +153,13 @@ struct LinkRefusal {
 
 struct Diagnostic {
   std::string element, pad, message;
-  bool isError = true;
+  bool is_error = true;
 };
 
 struct Report {
-  enum class Status { Ok, Error, Timeout, PadMissing };
-  Status status = Status::Ok;
-  std::string message, errorElement;
+  enum class Status { kOk, kError, kTimeout, kPadMissing };
+  Status status = Status::kOk;
+  std::string message, error_element;
   double ms = 0;
   std::vector<PadReport> pads;
   std::vector<model::SrcPadKey>
@@ -182,10 +183,10 @@ class Runner {
                         const RunOptions& options,
                         std::shared_ptr<RunObserver> observer) = 0;
   // A gst-launch description as a plan that model::check accepts; the string
-  // says why it is none. probeMs > 0 plays it for that long (engine.policy
+  // says why it is none. probe_ms > 0 plays it for that long (engine.policy
   // gives the range), so that links of pads that come while playing are found.
   virtual std::variant<model::Imported, std::string> import(
-      const std::string& launchText, long probeMs) = 0;
+      const std::string& launch_text, long probe_ms) = 0;
 };
 
 // ---- the registry's questions. Every answer that can fail carries why as a
@@ -207,7 +208,7 @@ class Catalog {
   // The factories a plugin file registers, loaded where it cannot harm
   // (engine.supervisor: a fresh process).
   virtual std::variant<std::vector<model::FactoryEntry>, std::string>
-  pluginFile(const std::string& path) = 0;
+  PluginFile(const std::string& path) = 0;
   virtual void refresh() = 0;  // plugins changed on disk: the answers and the
                                // plans from now on know them
 };

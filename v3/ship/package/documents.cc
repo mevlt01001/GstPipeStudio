@@ -27,7 +27,7 @@ std::string row(const std::vector<std::string>& cells) {
 
 }  // namespace
 
-std::string exampleText(const std::string& name) {
+std::string ExampleText(const std::string& name) {
   return "#include \"gps_runtime/pipeline.hpp\"\n\n"
          "#include <iostream>\n\n"
          "int main(int argc, char** argv) {\n"
@@ -54,7 +54,7 @@ std::string exampleText(const std::string& name) {
          "}\n";
 }
 
-std::string guideText(const Manifest& m) {
+std::string GuideText(const Manifest& m) {
   const std::string lib = "lib" + m.name + ".so";
   std::string doc = "# " + m.name +
                     " — Compiled Pipeline Integration Guide\n\n"
@@ -74,8 +74,8 @@ std::string guideText(const Manifest& m) {
     doc += row({"Name", "Target Element", "Property", "Type", "Default"}) +
            row({"---", "---", "---", "---", "---"});
   for (const Param& p : m.params)
-    doc += row({code(p.name), code(p.element), code(p.property), nameOf(p.type),
-                code(p.defaultValue)});
+    doc += row({code(p.name), code(p.element), code(p.property), NameOf(p.type),
+                code(p.default_value)});
 
   doc += "\n## Boundary Ports\n\n";
   if (m.ports.empty())
@@ -84,7 +84,7 @@ std::string guideText(const Manifest& m) {
     doc += row({"Port Name", "Direction", "Element.Pad", "Caps"}) +
            row({"---", "---", "---", "---"});
   for (const Port& p : m.ports)
-    doc += row({code(p.name), p.isSrc ? "`src (output)`" : "`sink (input)`",
+    doc += row({code(p.name), p.is_src ? "`src (output)`" : "`sink (input)`",
                 code(p.element + "." + p.pad), code(p.caps)});
 
   doc +=
@@ -131,7 +131,7 @@ std::string guideText(const Manifest& m) {
   if (!m.ports.empty()) doc += "3. Wire boundary I/O ports:\n";
   for (const Port& p : m.ports)
     doc += "   - " + p.name +
-           (p.isSrc ? " (setFrameCallback): " : " (pushFrame): ") + p.caps +
+           (p.is_src ? " (setFrameCallback): " : " (pushFrame): ") + p.caps +
            "\n";
   doc += "```\n\n";
 

@@ -20,28 +20,28 @@ namespace {
 
 Plan::Element el(const std::string& name, const std::string& factory,
                  std::map<std::string, std::string> props = {},
-                 std::map<std::string, int> requestSrc = {}) {
-  return {name, factory, std::move(props), std::move(requestSrc)};
+                 std::map<std::string, int> request_src = {}) {
+  return {name, factory, std::move(props), std::move(request_src)};
 }
 
-Plan::Link ln(const std::string& src, const std::string& srcPad,
-              const std::string& sink, const std::string& sinkPad,
+Plan::Link ln(const std::string& src, const std::string& src_pad,
+              const std::string& sink, const std::string& sink_pad,
               const std::string& caps = "",
-              std::map<std::string, std::string> padProps = {}) {
-  return {*model::srcFromText(src, srcPad),
-          {sink, sinkPad},
+              std::map<std::string, std::string> pad_props = {}) {
+  return {*model::SrcFromText(src, src_pad),
+          {sink, sink_pad},
           caps,
-          std::move(padProps)};
+          std::move(pad_props)};
 }
 
 // Plays until EOS or an error, at most `ms`; returns "eos", "error: <message>"
 // or "timeout".
-std::string playToEnd(gst::LivePipeline& p, int ms = 10000) {
+std::string PlayToEnd(gst::LivePipeline& p, int ms = 10000) {
   p.play();
   for (int waited = 0; waited < ms; waited += 50) {
-    if (auto e = p.pollBus(50)) {
-      if (e->kind == gst::BusEvent::Kind::Eos) return "eos";
-      if (e->kind == gst::BusEvent::Kind::Error) return "error: " + e->message;
+    if (auto e = p.PollBus(50)) {
+      if (e->kind == gst::BusEvent::Kind::kEos) return "eos";
+      if (e->kind == gst::BusEvent::Kind::kError) return "error: " + e->message;
     }
   }
   return "timeout";
@@ -54,19 +54,19 @@ std::unique_ptr<gst::LivePipeline> make(const Plan& plan,
   return std::move(r.pipeline);
 }
 
-std::string buildError(const Plan& plan, const gst::Options& options = {}) {
+std::string build_error(const Plan& plan, const gst::Options& options = {}) {
   auto r = gst::LivePipeline::create(plan, options);
   return r.error ? r.error->element + "|" + r.error->message : "";
 }
 
 // A small WAV file to feed decodebin (its src pads are Sometimes pads).
-std::string makeWav(const std::string& path) {
+std::string MakeWav(const std::string& path) {
   Plan p;
   p.elements = {el("a", "audiotestsrc", {{"num-buffers", "5"}}),
                 el("w", "wavenc"), el("f", "filesink", {{"location", path}})};
   p.links = {ln("a", "src", "w", "sink"), ln("w", "src", "f", "sink")};
   auto pipe = make(p);
-  if (pipe) playToEnd(*pipe);
+  if (pipe) PlayToEnd(*pipe);
   return path;
 }
 
@@ -85,12 +85,12 @@ int main(int argc, char** argv) {
                   el("c", "videoconvert"), el("k", "fakesink")};
     p.links = {ln("v", "src", "c", "sink"), ln("c", "src", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe);
+    GPS_CHECK(pipe);
     if (pipe) {
-      CHECK_EQ(playToEnd(*pipe), std::string("eos"));
+      GPS_CHECK_EQ(PlayToEnd(*pipe), std::string("eos"));
       const auto s = pipe->snapshot();
-      CHECK(!s.failure && s.missingPads.empty() && s.freeSrcPads.empty() &&
-            s.refusedLinks.empty());
+      GPS_CHECK(!s.failure && s.missing_pads.empty() &&
+                s.free_src_pads.empty() && s.refused_links.empty());
     }
   }
 
@@ -100,13 +100,13 @@ int main(int argc, char** argv) {
     p.elements = {el("v", "videotestsrc"), el("k", "fakesink")};
     p.links = {ln("v", "nope", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe);
+    GPS_CHECK(pipe);
     if (pipe) {
       const auto s = pipe->snapshot();
-      CHECK(s.missingPads.size() == 1 &&
-            model::displayName(s.missingPads[0]) == "v.nope");
-      CHECK(s.freeSrcPads.size() == 1 &&
-            model::displayName(s.freeSrcPads[0]) == "v.src");
+      GPS_CHECK(s.missing_pads.size() == 1 &&
+                model::DisplayName(s.missing_pads[0]) == "v.nope");
+      GPS_CHECK(s.free_src_pads.size() == 1 &&
+                model::DisplayName(s.free_src_pads[0]) == "v.src");
     }
   }
 
@@ -114,13 +114,15 @@ int main(int argc, char** argv) {
   {
     Plan p;
     p.elements = {el("x", "no_such_factory_xyz")};
-    CHECK(contains(buildError(p),
-                   "x|x: element 'no_such_factory_xyz' was not found"));
+    GPS_CHECK(contains(build_error(p),
+                       "x|x: element 'no_such_factory_xyz' was not found"));
     p.elements = {el("a", "audiotestsrc", {{"volume", "5"}})};
-    CHECK(contains(buildError(p),
-                   "a|a.volume: '5' is not valid, allowed range is 0 to 1"));
+    GPS_CHECK(
+        contains(build_error(p),
+                 "a|a.volume: '5' is not valid, allowed range is 0 to 1"));
     p.elements = {el("q", "queue", {{"max-size-buffers", "-1"}})};
-    CHECK(contains(buildError(p), "q|q.max-size-buffers: '-1' is not valid"));
+    GPS_CHECK(
+        contains(build_error(p), "q|q.max-size-buffers: '-1' is not valid"));
   }
 
   // param_override (run-time values win over the plan's, and are checked the
@@ -132,11 +134,11 @@ int main(int argc, char** argv) {
     p.links = {ln("v", "src", "k", "sink")};
     p.params = {{"frames", "v", "num-buffers"}};
     auto pipe = make(p, {{{"frames", "3"}}});
-    CHECK(pipe && playToEnd(*pipe, 5000) == "eos");
-    CHECK(contains(buildError(p, {{{"frames", "abc"}}}),
-                   "v|v.num-buffers: 'abc' is not valid"));
-    CHECK(
-        contains(buildError(p, {{{"nope", "1"}}}), "unknown parameter: nope"));
+    GPS_CHECK(pipe && PlayToEnd(*pipe, 5000) == "eos");
+    GPS_CHECK(contains(build_error(p, {{{"frames", "abc"}}}),
+                       "v|v.num-buffers: 'abc' is not valid"));
+    GPS_CHECK(
+        contains(build_error(p, {{{"nope", "1"}}}), "unknown parameter: nope"));
   }
 
   // request_src: tee with two planned branches, each a different pad
@@ -152,10 +154,10 @@ int main(int argc, char** argv) {
                ln("t", "src_%u#1", "q2", "sink"), ln("q1", "src", "k1", "sink"),
                ln("q2", "src", "k2", "sink")};
     auto pipe = make(p);
-    CHECK(pipe);
+    GPS_CHECK(pipe);
     if (pipe) {
-      CHECK(pipe->snapshot().freeSrcPads.empty());
-      CHECK_EQ(playToEnd(*pipe), std::string("eos"));
+      GPS_CHECK(pipe->snapshot().free_src_pads.empty());
+      GPS_CHECK_EQ(PlayToEnd(*pipe), std::string("eos"));
     }
   }
 
@@ -171,9 +173,10 @@ int main(int argc, char** argv) {
         ln("b", "src", "mix", "sink_%u", "video/x-raw,width=64,height=48"),
         ln("mix", "src", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe && playToEnd(*pipe) == "eos");
-    p.links[0].sinkPadProps = {{"xpos", "abc"}};
-    CHECK(contains(buildError(p), "mix|mix.sink_%u::xpos: 'abc' is not valid"));
+    GPS_CHECK(pipe && PlayToEnd(*pipe) == "eos");
+    p.links[0].sink_pad_props = {{"xpos", "abc"}};
+    GPS_CHECK(
+        contains(build_error(p), "mix|mix.sink_%u::xpos: 'abc' is not valid"));
 
     Plan bad;
     bad.elements = {el("s", "audiotestsrc"), el("mix", "compositor"),
@@ -181,20 +184,20 @@ int main(int argc, char** argv) {
     bad.links = {ln("s", "src", "mix", "sink_%u"),
                  ln("mix", "src", "k", "sink")};
     auto refused = make(bad);
-    CHECK(refused);
+    GPS_CHECK(refused);
     if (refused) {
       const auto s = refused->snapshot();
-      CHECK(s.refusedLinks.size() == 1 &&
-            contains(s.refusedLinks[0].reason, "caps do not match"));
-      CHECK(s.freeSrcPads.size() == 1 &&
-            model::displayName(s.freeSrcPads[0]) == "s.src");
+      GPS_CHECK(s.refused_links.size() == 1 &&
+                contains(s.refused_links[0].reason, "caps do not match"));
+      GPS_CHECK(s.free_src_pads.size() == 1 &&
+                model::DisplayName(s.free_src_pads[0]) == "s.src");
     }
   }
 
   // sometimes_pads_dynamic_link_and_capsfilter_sync,
   // sometimes_pad_missing_on_no_more_pads
   {
-    const std::string wav = makeWav(tmp + "/a.wav");
+    const std::string wav = MakeWav(tmp + "/a.wav");
     Plan p;
     p.elements = {el("f", "filesrc", {{"location", wav}}), el("d", "decodebin"),
                   el("c", "audioconvert"), el("k", "fakesink")};
@@ -202,19 +205,19 @@ int main(int argc, char** argv) {
                ln("d", "src_%u#0", "c", "sink", "audio/x-raw"),
                ln("c", "src", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe && playToEnd(*pipe) == "eos");
-    if (pipe) CHECK(pipe->snapshot().freeSrcPads.empty());
+    GPS_CHECK(pipe && PlayToEnd(*pipe) == "eos");
+    if (pipe) GPS_CHECK(pipe->snapshot().free_src_pads.empty());
 
     p.elements.push_back(el("k2", "fakesink"));
     p.links.push_back(ln("d", "src_%u#1", "k2", "sink"));
     auto missing = make(p);
-    CHECK(missing);
+    GPS_CHECK(missing);
     if (missing) {
-      playToEnd(*missing, 3000);
-      missing->checkMissing();
+      PlayToEnd(*missing, 3000);
+      missing->CheckMissing();
       const auto s = missing->snapshot();
-      CHECK(s.missingPads.size() == 1 &&
-            model::displayName(s.missingPads[0]) == "d.src_%u#1");
+      GPS_CHECK(s.missing_pads.size() == 1 &&
+                model::DisplayName(s.missing_pads[0]) == "d.src_%u#1");
     }
   }
 
@@ -226,7 +229,7 @@ int main(int argc, char** argv) {
                   el("k", "fakesink")};
     p.links = {ln("f", "src", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe && playToEnd(*pipe).rfind("error: f: ", 0) == 0);
+    GPS_CHECK(pipe && PlayToEnd(*pipe).rfind("error: f: ", 0) == 0);
 
     Plan junk;  // text into decodebin: the error comes from its typefind
                 // inside, and belongs to d
@@ -235,8 +238,8 @@ int main(int argc, char** argv) {
     junk.links = {ln("f", "src", "d", "sink"),
                   ln("d", "src_%u#0", "k", "sink")};
     auto inner = make(junk);
-    const std::string r = inner ? playToEnd(*inner) : "";
-    CHECK(r.rfind("error: d: ", 0) == 0);
+    const std::string r = inner ? PlayToEnd(*inner) : "";
+    GPS_CHECK(r.rfind("error: d: ", 0) == 0);
     if (r.rfind("error: d: ", 0) != 0)
       std::printf("   nested: %s\n", r.c_str());
   }
@@ -248,30 +251,30 @@ int main(int argc, char** argv) {
     p.elements = {el("u", "udpsrc", {{"port", "0"}}), el("k", "fakesink")};
     p.links = {ln("u", "src", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe);
+    GPS_CHECK(pipe);
     if (pipe) {
       pipe->play();
-      pipe->pollBus(100);
-      CHECK(!pipe->sendEos());
+      pipe->PollBus(100);
+      GPS_CHECK(!pipe->SendEos());
     }
     Plan live;
     live.elements = {el("v", "videotestsrc", {{"is-live", "true"}}),
                      el("k", "fakesink")};
     live.links = {ln("v", "src", "k", "sink")};
     auto lp = make(live);
-    CHECK(lp);
+    GPS_CHECK(lp);
     if (lp) {
       lp->play();
       for (int i = 0; i < 20; ++i)
-        lp->pollBus(
+        lp->PollBus(
             25);  // half a second to start; ASYNC_DONE comes before PLAYING
-      CHECK(lp->sendEos());
+      GPS_CHECK(lp->SendEos());
       bool eos = false;
       for (int i = 0; i < 40 && !eos; ++i) {
-        auto e = lp->pollBus(50);
-        eos = e && e->kind == gst::BusEvent::Kind::Eos;
+        auto e = lp->PollBus(50);
+        eos = e && e->kind == gst::BusEvent::Kind::kEos;
       }
-      CHECK(eos);
+      GPS_CHECK(eos);
     }
   }
 
@@ -294,14 +297,14 @@ int main(int argc, char** argv) {
         ln("d2", "src_%u#0", "mix", "sink_%u"),
         ln("mix", "src", "k", "sink")};
     auto pipe = make(p);
-    CHECK(pipe && playToEnd(*pipe) == "eos");
+    GPS_CHECK(pipe && PlayToEnd(*pipe) == "eos");
     std::string widths;
     for (const auto& pad : pipe->pads()) {
-      if (pad.element == "mix" && !pad.isSrc)
+      if (pad.element == "mix" && !pad.is_src)
         widths += pad.pad +
                   (contains(pad.caps, "width=(int)64") ? " slow " : " fast ");
     }
-    CHECK_EQ(widths, std::string("sink_0 slow sink_1 fast "));
+    GPS_CHECK_EQ(widths, std::string("sink_0 slow sink_1 fast "));
   }
 
   // repeated_lifecycle_no_leaks: the same plan twice in one process gives the
@@ -313,7 +316,7 @@ int main(int argc, char** argv) {
     p.links = {ln("v", "src", "k", "sink")};
     for (int i = 0; i < 3; ++i) {
       auto pipe = make(p);
-      CHECK(pipe && playToEnd(*pipe) == "eos");
+      GPS_CHECK(pipe && PlayToEnd(*pipe) == "eos");
       if (pipe) pipe->stop(), pipe->stop();  // idempotent
     }
   }

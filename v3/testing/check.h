@@ -33,7 +33,7 @@ inline bool contains(const std::string& text, const std::string& part) {
 
 }  // namespace gps::testing
 
-#define CHECK(cond)                                               \
+#define GPS_CHECK(cond)                                           \
   do {                                                            \
     if (!(cond)) {                                                \
       ++gps::testing::failures();                                 \
@@ -41,7 +41,7 @@ inline bool contains(const std::string& text, const std::string& part) {
     }                                                             \
   } while (0)
 
-#define CHECK_EQ(actual, expected)                                        \
+#define GPS_CHECK_EQ(actual, expected)                                    \
   do {                                                                    \
     const auto& a_ = (actual);                                            \
     const auto& e_ = (expected);                                          \

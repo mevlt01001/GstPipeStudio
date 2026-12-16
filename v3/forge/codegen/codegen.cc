@@ -16,23 +16,23 @@ using codegen::ArchetypeCode;
 using codegen::boolean;
 using codegen::quoted;
 
-const ArchetypeCode& codeOf(const Spec& spec) {
+const ArchetypeCode& CodeOf(const Spec& spec) {
   switch (resolved(spec)) {
-    case Archetype::VideoFilter:
-      return codegen::videoFilter;
-    case Archetype::AudioFilter:
-      return codegen::audioFilter;
-    case Archetype::Transform:
-      return codegen::transform;
-    case Archetype::Source:
-      return codegen::source;
-    case Archetype::Sink:
-      return codegen::sink;
-    case Archetype::GeneralElement:
-    case Archetype::Auto:
+    case Archetype::kVideoFilter:
+      return codegen::kVideoFilter;
+    case Archetype::kAudioFilter:
+      return codegen::kAudioFilter;
+    case Archetype::kTransform:
+      return codegen::kTransform;
+    case Archetype::kSource:
+      return codegen::kSource;
+    case Archetype::kSink:
+      return codegen::kSink;
+    case Archetype::kGeneralElement:
+    case Archetype::kAuto:
       break;
   }
-  return codegen::general;
+  return codegen::kGeneral;
 }
 
 std::string joined(const std::vector<std::string>& parts, const char* between) {
@@ -50,34 +50,34 @@ std::string member(const Property& p) {
   return "prop_" + name + "_";
 }
 
-std::string portLine(const Port& p) {
+std::string PortLine(const Port& p) {
   const std::string same = quoted(p.name) + ", " + codegen::caps(p) +
-                           ", Presence::" + nameOf(p.presence);
-  if (p.direction == Direction::Src)
+                           ", Presence::" + NameOf(p.presence);
+  if (p.direction == Direction::kSrc)
     return "        b.addSrcPort(" + same + ");\n";
-  return "        b.addSinkPort(" + same + ", InputMode::" + nameOf(p.input) +
-         ", " + std::to_string(p.queueCapacity) +
-         ", OverflowPolicy::" + nameOf(p.overflow) + ");\n";
+  return "        b.addSinkPort(" + same + ", InputMode::" + NameOf(p.input) +
+         ", " + std::to_string(p.queue_capacity) +
+         ", OverflowPolicy::" + NameOf(p.overflow) + ");\n";
 }
 
-std::string propertyLines(const Property& p) {
+std::string PropertyLines(const Property& p) {
   return "        b.properties.prop(" + quoted(p.name) +
          ", &CustomElement::" + member(p) + ", " +
-         joined(codegen::valuesOf(p), ", ") +
+         joined(codegen::ValuesOf(p), ", ") +
          ")\n"
          "            .nick(" +
          quoted(p.nick.empty() ? p.name : p.nick) + ").blurb(" +
          quoted(p.blurb) +
          ")\n"
          "            .mutability(Mutability::" +
-         nameOf(p.mutability) + ").controllable(" + boolean(p.controllable) +
+         NameOf(p.mutability) + ").controllable(" + boolean(p.controllable) +
          ");\n";
 }
 
 std::string description(const Spec& spec) {
   std::string text =
       "    static constexpr const char* pluginDescription = " +
-      quoted(spec.description.empty() ? spec.longName : spec.description) +
+      quoted(spec.description.empty() ? spec.long_name : spec.description) +
       ";\n"
       "    static constexpr const char* pluginVersion = " +
       quoted(spec.version) +
@@ -87,27 +87,27 @@ std::string description(const Spec& spec) {
       ";\n\n"
       "    static void describe(ElementClassBuilder& b) {\n"
       "        b.setMetadata(" +
-      quoted(spec.longName) + ", " + quoted(category(spec)) +
+      quoted(spec.long_name) + ", " + quoted(category(spec)) +
       ", pluginDescription, " + quoted(spec.author) + ");\n";
-  for (const Port& p : spec.ports) text += portLine(p);
-  for (const Property& p : spec.properties) text += propertyLines(p);
-  if (!spec.uriProtocol.empty())
+  for (const Port& p : spec.ports) text += PortLine(p);
+  for (const Property& p : spec.properties) text += PropertyLines(p);
+  if (!spec.uri_protocol.empty())
     text += "        b.enableUriHandler(GST_URI_SRC, {" +
-            quoted(spec.uriProtocol) + "});\n";
-  return text + "    }\n" + codeOf(spec).options(spec);
+            quoted(spec.uri_protocol) + "});\n";
+  return text + "    }\n" + CodeOf(spec).options(spec);
 }
 
 std::string members(const Spec& spec) {
   std::string text;
   for (const Property& p : spec.properties)
-    text += std::string("    ") + codegen::typeOf(p) + " " + member(p) + " = " +
-            codegen::valuesOf(p).front() + ";\n";
+    text += std::string("    ") + codegen::TypeOf(p) + " " + member(p) + " = " +
+            codegen::ValuesOf(p).front() + ";\n";
   return text;
 }
 
 std::string dependencies(const Spec& spec) {
   std::string out;
-  for (const std::string& name : spec.extraFindPackages) {
+  for (const std::string& name : spec.extra_find_packages) {
     const std::string target = name + "::" + name;
     out += "find_package(" + name +
            " REQUIRED)\n"
@@ -115,10 +115,10 @@ std::string dependencies(const Spec& spec) {
            target + ")\n    target_link_libraries(custom_plugin PRIVATE " +
            target + ")\nendif()\n";
   }
-  if (!spec.extraPkgConfig.empty())
+  if (!spec.extra_pkg_config.empty())
     out +=
         "pkg_check_modules(PLUGIN_DEPS REQUIRED IMPORTED_TARGET " +
-        joined(spec.extraPkgConfig, " ") +
+        joined(spec.extra_pkg_config, " ") +
         ")\n"
         "target_link_libraries(custom_plugin PRIVATE PkgConfig::PLUGIN_DEPS)\n";
   return out;
@@ -146,7 +146,7 @@ struct Line {
 };
 // The lines that say exactly this; a '\r' at the end is the file's way of
 // ending lines.
-std::vector<Line> linesSaying(const std::string& said,
+std::vector<Line> LinesSaying(const std::string& said,
                               const std::string& text) {
   std::vector<Line> out;
   for (size_t begin = 0; begin <= text.size();) {
@@ -162,8 +162,8 @@ std::vector<Line> linesSaying(const std::string& said,
 // Puts the region's new body into text; the answer says why it could not.
 std::optional<std::string> renew(const Region& region, const Spec& spec,
                                  std::string& text) {
-  const auto begins = linesSaying(region.line("BEGIN"), text),
-             ends = linesSaying(region.line("END"), text);
+  const auto begins = LinesSaying(region.line("BEGIN"), text),
+             ends = LinesSaying(region.line("END"), text);
   if (begins.empty() || ends.empty())
     return "Restore the " + region.marker +
            " markers before editing the specification.";
@@ -208,8 +208,8 @@ Caps readCaps(const std::string& text) {
 
 )cpp";
 
-std::string sourceOf(const Spec& spec) {
-  const ArchetypeCode& code = codeOf(spec);
+std::string SourceOf(const Spec& spec) {
+  const ArchetypeCode& code = CodeOf(spec);
   const std::string base = code.base;
   return kHead +
          ("class CustomElement final : public " + base +
@@ -227,7 +227,7 @@ std::string sourceOf(const Spec& spec) {
          quoted(spec.id) + ");\n})\n";
 }
 
-std::string cmakeOf(const Spec& spec) {
+std::string CmakeOf(const Spec& spec) {
   return "cmake_minimum_required(VERSION 3.16)\n"
          "project(" +
          spec.id +
@@ -236,10 +236,10 @@ std::string cmakeOf(const Spec& spec) {
          kSdkPackage +
          " CONFIG REQUIRED)\n"
          "add_library(custom_plugin MODULE " +
-         sourceFile(spec.id) +
+         SourceFile(spec.id) +
          ")\n"
          "set_target_properties(custom_plugin PROPERTIES OUTPUT_NAME " +
-         moduleName(spec.id) +
+         ModuleName(spec.id) +
          " CXX_EXTENSIONS OFF)\n"
          "target_compile_features(custom_plugin PRIVATE cxx_std_17)\n"
          "target_compile_options(custom_plugin PRIVATE -Wall -Wextra)\n"
@@ -250,13 +250,13 @@ std::string cmakeOf(const Spec& spec) {
 
 }  // namespace
 
-Files generate(const Spec& spec) { return {sourceOf(spec), cmakeOf(spec)}; }
+Files generate(const Spec& spec) { return {SourceOf(spec), CmakeOf(spec)}; }
 
-const std::vector<std::string>& pkgConfigPackages() {
-  static const std::vector<std::string> packages{
+const std::vector<std::string>& PkgConfigPackages() {
+  static const std::vector<std::string> kPackages{
       "gstreamer-1.0", "gstreamer-base-1.0", "gstreamer-video-1.0",
       "gstreamer-audio-1.0", "gstreamer-allocators-1.0"};
-  return packages;
+  return kPackages;
 }
 
 std::variant<Files, std::string> regenerate(const Spec& spec,

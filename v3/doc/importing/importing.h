@@ -10,7 +10,7 @@
 
 namespace gps::doc {
 
-model::Graph graphOf(const model::Imported& imported);
+model::Graph GraphOf(const model::Imported& imported);
 
 }  // namespace gps::doc
 

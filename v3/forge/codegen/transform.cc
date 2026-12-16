@@ -5,7 +5,7 @@
 
 namespace gps::forge::codegen {
 
-const ArchetypeCode transform{
+const ArchetypeCode kTransform{
     "TransformElement",
     [](const Spec&) -> std::string { return "    void configure() {}\n"; },
     R"cpp(

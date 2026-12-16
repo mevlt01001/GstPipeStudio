@@ -16,53 +16,54 @@ namespace gps::forge {
 
 template <>
 const std::vector<std::string>& names<Archetype>() {
-  static const std::vector<std::string> n{
+  static const std::vector<std::string> kN{
       "Auto",   "VideoFilter", "AudioFilter",   "Transform",
       "Source", "Sink",        "GeneralElement"};
-  return n;
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Direction>() {
-  static const std::vector<std::string> n{"Sink", "Src"};
-  return n;
+  static const std::vector<std::string> kN{"Sink", "Src"};
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Presence>() {
-  static const std::vector<std::string> n{"Always", "Request", "Sometimes"};
-  return n;
+  static const std::vector<std::string> kN{"Always", "Request", "Sometimes"};
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Caps>() {
-  static const std::vector<std::string> n{
+  static const std::vector<std::string> kN{
       "VideoRaw", "VideoNvmm", "AudioRaw", "ByteStream", "CustomMime", "Any"};
-  return n;
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Input>() {
-  static const std::vector<std::string> n{"Direct", "Mailbox", "BoundedQueue"};
-  return n;
+  static const std::vector<std::string> kN{"Direct", "Mailbox", "BoundedQueue"};
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Overflow>() {
-  static const std::vector<std::string> n{"Block", "DropOldest", "DropNewest"};
-  return n;
+  static const std::vector<std::string> kN{"Block", "DropOldest", "DropNewest"};
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Coordination>() {
-  static const std::vector<std::string> n{"Independent", "AllReady",
-                                          "PtsWindow"};
-  return n;
+  static const std::vector<std::string> kN{"Independent", "AllReady",
+                                           "PtsWindow"};
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<PropertyType>() {
-  static const std::vector<std::string> n{
+  static const std::vector<std::string> kN{
       "Bool", "Int", "UInt", "Int64", "UInt64", "Float", "Double", "String"};
-  return n;
+  return kN;
 }
 template <>
 const std::vector<std::string>& names<Mutability>() {
-  static const std::vector<std::string> n{"Null", "Ready", "Paused", "Playing"};
-  return n;
+  static const std::vector<std::string> kN{"Null", "Ready", "Paused",
+                                           "Playing"};
+  return kN;
 }
 
 namespace {
@@ -75,10 +76,10 @@ void fields(V& v, Port& p) {
   v("direction", p.direction);
   v("presence", p.presence);
   v("capsPreset", p.caps);
-  v("capsDetail", p.capsDetail);
+  v("capsDetail", p.caps_detail);
   v("inputMode", p.input);
-  v("mailboxDefault", p.mailboxDefault);
-  v("queueCapacity", p.queueCapacity);
+  v("mailboxDefault", p.mailbox_default);
+  v("queueCapacity", p.queue_capacity);
   v("overflowPolicy", p.overflow);
 }
 template <class V>
@@ -87,7 +88,7 @@ void fields(V& v, Property& p) {
   v("nick", p.nick);
   v("blurb", p.blurb);
   v("type", p.type);
-  v("default", p.defaultValue);
+  v("default", p.default_value);
   v("min", p.min);
   v("max", p.max);
   v("mutability", p.mutability);
@@ -96,7 +97,7 @@ void fields(V& v, Property& p) {
 template <class V>
 void fields(V& v, Spec& s) {
   v("id", s.id);
-  v("longName", s.longName);
+  v("longName", s.long_name);
   v("klass", s.klass);
   v("description", s.description);
   v("author", s.author);
@@ -104,14 +105,14 @@ void fields(V& v, Spec& s) {
   v("license", s.license);
   v("archetype", s.archetype);
   v("live", s.live);
-  v("clockSync", s.clockSync);
-  v("uriProtocol", s.uriProtocol);
+  v("clockSync", s.clock_sync);
+  v("uriProtocol", s.uri_protocol);
   v("coordination", s.coordination);
-  v("toleranceMs", s.toleranceMs);
+  v("toleranceMs", s.tolerance_ms);
   v("ports", s.ports);
   v("properties", s.properties);
-  v("extraPkgConfig", s.extraPkgConfig);
-  v("extraFindPackages", s.extraFindPackages);
+  v("extraPkgConfig", s.extra_pkg_config);
+  v("extraFindPackages", s.extra_find_packages);
 }
 
 class Writer {
@@ -129,16 +130,16 @@ class Writer {
   void value(int i) { out_.integer(i); }
   template <class T>
   void value(const std::vector<T>& all) {
-    out_.beginArray();
+    out_.BeginArray();
     for (const T& one : all) value(one);
     out_.end();
   }
   template <class T>
   void value(const T& one) {
     if constexpr (std::is_enum_v<T>) {
-      out_.string(nameOf(one));
+      out_.string(NameOf(one));
     } else {
-      out_.beginObject();
+      out_.BeginObject();
       fields(*this, const_cast<T&>(one));  // the Writer only reads
       out_.end();
     }
@@ -147,18 +148,18 @@ class Writer {
   json::Writer& out_;
 };
 
-const char* unknownOption(const Spec&, Archetype) {
+const char* UnknownOption(const Spec&, Archetype) {
   return "Unknown plugin archetype.";
 }
-const char* unknownOption(const Spec&, Coordination) {
+const char* UnknownOption(const Spec&, Coordination) {
   return "Unknown queue coordination mode.";
 }
 template <class E>
-const char* unknownOption(const Port&, E) {
+const char* UnknownOption(const Port&, E) {
   return "Unknown port option.";
 }
 template <class E>
-const char* unknownOption(const Property&, E) {
+const char* UnknownOption(const Property&, E) {
   return "Unknown property option.";
 }
 
@@ -170,7 +171,7 @@ class Reader {
 
   Reader(const json::Value& object, T& into, std::string& why)
       : object_(object), into_(into), why_(why) {
-    if (object.type != Type::Object)
+    if (object.type != Type::kObject)
       wrong("The element definition must be a JSON object.");
     fields(*this, into);
     for (const auto& [key, value] : object.members) {
@@ -197,13 +198,13 @@ class Reader {
     return v.type == type;
   }
   void get(const json::Value& v, std::string& s) {
-    if (is(v, Type::String, "a string")) s = v.text;
+    if (is(v, Type::kString, "a string")) s = v.text;
   }
   void get(const json::Value& v, bool& b) {
-    if (is(v, Type::Bool, "true or false")) b = v.boolean;
+    if (is(v, Type::kBool, "true or false")) b = v.boolean;
   }
   void get(const json::Value& v, int& i) {
-    if (!is(v, Type::Number, "a whole number")) return;
+    if (!is(v, Type::kNumber, "a whole number")) return;
     if (v.number != std::floor(v.number) ||
         std::abs(v.number) > std::numeric_limits<int>::max())
       return wrong(std::string("\"") + key_ +
@@ -212,7 +213,7 @@ class Reader {
   }
   template <class M>
   void get(const json::Value& v, std::vector<M>& all) {
-    if (!is(v, Type::Array, "a list")) return;
+    if (!is(v, Type::kArray, "a list")) return;
     for (const json::Value& item : v.items) {
       all.emplace_back();
       get(item, all.back());
@@ -223,8 +224,8 @@ class Reader {
     if constexpr (std::is_enum_v<M>) {
       const auto& options = names<M>();
       const auto found = std::find(options.begin(), options.end(), v.text);
-      if (v.type != Type::String || found == options.end())
-        return wrong(unknownOption(into_, one));
+      if (v.type != Type::kString || found == options.end())
+        return wrong(UnknownOption(into_, one));
       one = static_cast<M>(found - options.begin());
     } else {
       Reader<M>(v, one, why_);
@@ -255,7 +256,7 @@ bool matches(const char* pattern, const std::string& text) {
 // A number written as C would, whatever the locale; nullopt unless the whole
 // text is one that fits.
 template <class N>
-std::optional<N> numberOf(const std::string& text) {
+std::optional<N> NumberOf(const std::string& text) {
   std::string t = trimmed(text);
   if (t.size() > 1 && t[0] == '+' && t[1] != '-') t.erase(0, 1);
   N value{};
@@ -269,13 +270,13 @@ template <class N>
 std::optional<N> limited(const std::string& text, N fallback) {
   if (blank(text)) return fallback;
   if constexpr (std::is_floating_point_v<N>) {
-    const auto value = numberOf<double>(text);
+    const auto value = NumberOf<double>(text);
     if (!value || !std::isfinite(*value) ||
         std::abs(*value) > std::numeric_limits<N>::max())
       return std::nullopt;
     return static_cast<N>(*value);
   } else {
-    return numberOf<N>(text);
+    return NumberOf<N>(text);
   }
 }
 
@@ -284,7 +285,7 @@ std::optional<Range> range(const Property& p) {
   using Held = std::conditional_t<
       std::is_floating_point_v<N>, double,
       std::conditional_t<std::is_unsigned_v<N>, std::uint64_t, std::int64_t>>;
-  const auto value = limited<N>(p.defaultValue, 0);
+  const auto value = limited<N>(p.default_value, 0);
   const auto min = limited<N>(p.min, std::numeric_limits<N>::lowest()),
              max = limited<N>(p.max, std::numeric_limits<N>::max());
   if (!value || !min || !max || *min > *value || *value > *max)
@@ -295,93 +296,95 @@ std::optional<Range> range(const Property& p) {
 
 // ---- the rules
 
-const char* standardName(const Port& p) {
-  return p.direction == Direction::Sink ? "sink" : "src";
+const char* StandardName(const Port& p) {
+  return p.direction == Direction::kSink ? "sink" : "src";
 }
 
 bool standard(const Port& p) {
-  return p.name == standardName(p) && p.presence == Presence::Always &&
-         p.input == Input::Direct;
+  return p.name == StandardName(p) && p.presence == Presence::kAlways &&
+         p.input == Input::kDirect;
 }
 
-bool valueFits(const Property& p) {
+bool ValueFits(const Property& p) {
   switch (p.type) {
-    case PropertyType::String:
+    case PropertyType::kString:
       return true;
-    case PropertyType::Bool:
-      return boolOf(p.defaultValue).has_value();
+    case PropertyType::kBool:
+      return BoolOf(p.default_value).has_value();
     default:
-      return rangeOf(p).has_value();
+      return RangeOf(p).has_value();
   }
 }
 
-std::optional<std::string> portProblem(const Port& p) {
-  if (capsText(p).empty()) return "Enter caps for port " + p.name + ".";
-  if (p.direction == Direction::Src) return std::nullopt;
-  if (p.presence == Presence::Sometimes)
+std::optional<std::string> PortProblem(const Port& p) {
+  if (CapsText(p).empty()) return "Enter caps for port " + p.name + ".";
+  if (p.direction == Direction::kSrc) return std::nullopt;
+  if (p.presence == Presence::kSometimes)
     return "Sometimes pads are supported on outputs.";
-  if (p.presence == Presence::Request && p.input != Input::Direct)
+  if (p.presence == Presence::kRequest && p.input != Input::kDirect)
     return "The generated Request input uses Direct mode.";
-  if (p.input == Input::BoundedQueue && p.queueCapacity < 1)
+  if (p.input == Input::kBoundedQueue && p.queue_capacity < 1)
     return "Queue capacity must be positive.";
-  if (p.input == Input::Mailbox && capsText(p) == "application/x-float" &&
-      !p.mailboxDefault.empty() && !floatOf(p.mailboxDefault))
+  if (p.input == Input::kMailbox && CapsText(p) == "application/x-float" &&
+      !p.mailbox_default.empty() && !FloatOf(p.mailbox_default))
     return "Enter a finite number for the mailbox default on " + p.name + ".";
   return std::nullopt;
 }
 
-std::optional<std::string> portsProblem(const Spec& spec) {
+std::optional<std::string> PortsProblem(const Spec& spec) {
   if (spec.ports.empty()) return "Add at least one port.";
   std::set<std::string> taken;
   for (const Port& p : spec.ports) {
-    const char* pattern = p.presence == Presence::Request
+    const char* pattern = p.presence == Presence::kRequest
                               ? "[a-zA-Z][a-zA-Z0-9_]*(%[ud])?"
                               : "[a-zA-Z][a-zA-Z0-9_]*";
     if (!matches(pattern, p.name) || !taken.insert(p.name).second)
       return "Invalid or duplicate port name: " + p.name;
-    if (auto why = portProblem(p)) return why;
+    if (auto why = PortProblem(p)) return why;
   }
   return std::nullopt;
 }
 
-std::optional<std::string> archetypeProblem(const Spec& spec, Archetype kind) {
-  if (kind == Archetype::GeneralElement) return std::nullopt;
+std::optional<std::string> ArchetypeProblem(const Spec& spec, Archetype kind) {
+  if (kind == Archetype::kGeneralElement) return std::nullopt;
   const auto sinks = std::count_if(
       spec.ports.begin(), spec.ports.end(),
-      [](const Port& p) { return p.direction == Direction::Sink; });
+      [](const Port& p) { return p.direction == Direction::kSink; });
   const auto sources = static_cast<long>(spec.ports.size()) - sinks;
-  if (sinks != (kind == Archetype::Source ? 0 : 1) ||
-      sources != (kind == Archetype::Sink ? 0 : 1))
+  if (sinks != (kind == Archetype::kSource ? 0 : 1) ||
+      sources != (kind == Archetype::kSink ? 0 : 1))
     return "This archetype requires its standard number of input and output "
            "ports.";
   for (const Port& p : spec.ports) {
     if (!standard(p))
       return "Use the standard Direct sink and/or src ports, or select "
              "GeneralElement.";
-    if (kind == Archetype::VideoFilter && p.caps != Caps::VideoRaw)
+    if (kind == Archetype::kVideoFilter && p.caps != Caps::kVideoRaw)
       return "VideoFilter requires system-memory raw video caps.";
-    if (kind == Archetype::AudioFilter && p.caps != Caps::AudioRaw)
+    if (kind == Archetype::kAudioFilter && p.caps != Caps::kAudioRaw)
       return "AudioFilter requires raw audio caps.";
   }
   return std::nullopt;
 }
 
-std::optional<std::string> coordinationProblem(const Spec& spec,
+std::optional<std::string> CoordinationProblem(const Spec& spec,
                                                Archetype kind) {
-  if (spec.coordination == Coordination::Independent) return std::nullopt;
+  if (spec.coordination == Coordination::kIndependent) return std::nullopt;
   const auto queues =
       std::count_if(spec.ports.begin(), spec.ports.end(), [](const Port& p) {
-        return p.direction == Direction::Sink &&
-               p.presence == Presence::Always && p.input == Input::BoundedQueue;
+        return p.direction == Direction::kSink &&
+               p.presence == Presence::kAlways &&
+               p.input == Input::kBoundedQueue;
       });
-  if (kind != Archetype::GeneralElement || queues < 2)
+  if (kind != Archetype::kGeneralElement || queues < 2)
     return "Queue coordination needs at least two Always inputs in "
            "BoundedQueue mode.";
-  if (spec.toleranceMs < 0) return "The PTS tolerance must be zero or greater.";
+  if (spec.tolerance_ms < 0)
+    return "The PTS tolerance must be zero or greater.";
   return std::nullopt;
 }
 
-std::optional<std::string> propertiesProblem(const Spec& spec) {
+std::optional<std::string> PropertiesProblem(const Spec& spec) {
   std::set<std::string> taken{"name", "parent"};  // GObject's own
   for (const Property& p : spec.properties) {
     std::string canonical = p.name;  // GObject sees '_' as '-'
@@ -389,7 +392,7 @@ std::optional<std::string> propertiesProblem(const Spec& spec) {
     if (!matches("[a-zA-Z][a-zA-Z0-9_-]*", p.name) ||
         !taken.insert(canonical).second)
       return "Invalid, reserved or duplicate property name: " + p.name;
-    if (!valueFits(p))
+    if (!ValueFits(p))
       return "Check the default, minimum and maximum for property " + p.name +
              ".";
   }
@@ -398,8 +401,8 @@ std::optional<std::string> propertiesProblem(const Spec& spec) {
 
 // These names go into CMakeLists.txt as they are: a free text could be a
 // command there.
-std::optional<std::string> dependenciesProblem(const Spec& spec) {
-  for (const auto* all : {&spec.extraPkgConfig, &spec.extraFindPackages})
+std::optional<std::string> DependenciesProblem(const Spec& spec) {
+  for (const auto* all : {&spec.extra_pkg_config, &spec.extra_find_packages})
     for (const std::string& name : *all)
       if (!matches("[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", name))
         return "Invalid dependency name: " + name;
@@ -408,16 +411,16 @@ std::optional<std::string> dependenciesProblem(const Spec& spec) {
 
 }  // namespace
 
-std::variant<Spec, std::string> specOf(const std::string& text) {
+std::variant<Spec, std::string> SpecOf(const std::string& text) {
   const auto value = json::parse(text);
   if (!value) return std::string("The element definition is not valid JSON.");
-  return specOf(*value);
+  return SpecOf(*value);
 }
 
-std::variant<Spec, std::string> specOf(const json::Value& object) {
+std::variant<Spec, std::string> SpecOf(const json::Value& object) {
   const json::Value* schema = object.find("schema");
   if (schema &&
-      (schema->type != json::Value::Type::Number || schema->number != 1))
+      (schema->type != json::Value::Type::kNumber || schema->number != 1))
     return std::string("Unsupported plugin manifest schema.");
   Spec spec;
   std::string why;
@@ -433,44 +436,44 @@ void write(json::Writer& out, const Spec& spec) {
   fields(writer, const_cast<Spec&>(spec));  // the Writer only reads
 }
 
-std::optional<std::string> idProblem(const std::string& id) {
+std::optional<std::string> IdProblem(const std::string& id) {
   if (matches("[a-z][a-z0-9_]*", id)) return std::nullopt;
   return "Use a lowercase factory ID starting with a letter, followed by "
          "lowercase letters, digits or underscores.";
 }
 
 std::optional<std::string> problem(const Spec& spec) {
-  if (auto why = idProblem(spec.id)) return why;
-  if (blank(spec.longName)) return "Enter a display name.";
+  if (auto why = IdProblem(spec.id)) return why;
+  if (blank(spec.long_name)) return "Enter a display name.";
   if (blank(spec.author) || blank(spec.version) || blank(spec.license))
     return "Enter an author, version and license.";
-  if (auto why = portsProblem(spec)) return why;
+  if (auto why = PortsProblem(spec)) return why;
   const Archetype kind = resolved(spec);
-  if (auto why = archetypeProblem(spec, kind)) return why;
-  if (auto why = coordinationProblem(spec, kind)) return why;
-  if (!spec.uriProtocol.empty() &&
-      (kind != Archetype::Source ||
-       !matches("[a-z][a-z0-9+.-]*", spec.uriProtocol)))
+  if (auto why = ArchetypeProblem(spec, kind)) return why;
+  if (auto why = CoordinationProblem(spec, kind)) return why;
+  if (!spec.uri_protocol.empty() &&
+      (kind != Archetype::kSource ||
+       !matches("[a-z][a-z0-9+.-]*", spec.uri_protocol)))
     return "Enter a valid URI scheme for a Source archetype.";
-  if (auto why = propertiesProblem(spec)) return why;
-  return dependenciesProblem(spec);
+  if (auto why = PropertiesProblem(spec)) return why;
+  return DependenciesProblem(spec);
 }
 
 Archetype resolved(const Spec& spec) {
-  if (spec.archetype != Archetype::Auto) return spec.archetype;
+  if (spec.archetype != Archetype::kAuto) return spec.archetype;
   if (!std::all_of(spec.ports.begin(), spec.ports.end(), standard))
-    return Archetype::GeneralElement;
+    return Archetype::kGeneralElement;
   if (spec.ports.size() == 1)
-    return has(spec, Direction::Sink) ? Archetype::Sink : Archetype::Source;
-  if (spec.ports.size() != 2 || !has(spec, Direction::Sink) ||
-      !has(spec, Direction::Src))
-    return Archetype::GeneralElement;
+    return has(spec, Direction::kSink) ? Archetype::kSink : Archetype::kSource;
+  if (spec.ports.size() != 2 || !has(spec, Direction::kSink) ||
+      !has(spec, Direction::kSrc))
+    return Archetype::kGeneralElement;
   auto both = [&](Caps caps) {
     return spec.ports[0].caps == caps && spec.ports[1].caps == caps;
   };
-  if (both(Caps::VideoRaw)) return Archetype::VideoFilter;
-  if (both(Caps::AudioRaw)) return Archetype::AudioFilter;
-  return Archetype::Transform;
+  if (both(Caps::kVideoRaw)) return Archetype::kVideoFilter;
+  if (both(Caps::kAudioRaw)) return Archetype::kAudioFilter;
+  return Archetype::kTransform;
 }
 
 bool has(const Spec& spec, Direction direction) {
@@ -478,30 +481,30 @@ bool has(const Spec& spec, Direction direction) {
                      [&](const Port& p) { return p.direction == direction; });
 }
 
-std::string capsText(const Port& port) {
-  static const char* const medias[]{"video/x-raw",
-                                    "video/x-raw(memory:NVMM)",
-                                    "audio/x-raw",
-                                    "application/octet-stream",
-                                    "",
-                                    "ANY"};
-  const std::string media = medias[static_cast<size_t>(port.caps)],
-                    detail = trimmed(port.capsDetail);
-  if (port.caps == Caps::CustomMime) return detail;
-  if (port.caps == Caps::Any || detail.empty()) return media;
+std::string CapsText(const Port& port) {
+  static const char* const kMedias[]{"video/x-raw",
+                                     "video/x-raw(memory:NVMM)",
+                                     "audio/x-raw",
+                                     "application/octet-stream",
+                                     "",
+                                     "ANY"};
+  const std::string media = kMedias[static_cast<size_t>(port.caps)],
+                    detail = trimmed(port.caps_detail);
+  if (port.caps == Caps::kCustomMime) return detail;
+  if (port.caps == Caps::kAny || detail.empty()) return media;
   if (detail[0] == ',') return media + detail;
-  if (port.caps == Caps::ByteStream) return media;
+  if (port.caps == Caps::kByteStream) return media;
   return media + ",format=(string){" + detail + "}";
 }
 
 std::string category(const Spec& spec) {
   if (!blank(spec.klass)) return spec.klass;
-  if (!has(spec, Direction::Sink)) return "Source";
-  if (!has(spec, Direction::Src)) return "Sink";
+  if (!has(spec, Direction::kSink)) return "Source";
+  if (!has(spec, Direction::kSrc)) return "Sink";
   return "Filter";
 }
 
-std::optional<bool> boolOf(const std::string& text) {
+std::optional<bool> BoolOf(const std::string& text) {
   std::string t = trimmed(text);
   for (char& c : t)
     c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
@@ -510,36 +513,36 @@ std::optional<bool> boolOf(const std::string& text) {
   return std::nullopt;
 }
 
-std::optional<double> floatOf(const std::string& text) {
+std::optional<double> FloatOf(const std::string& text) {
   const auto value = blank(text) ? std::nullopt : limited<float>(text, 0);
   return value ? std::optional<double>(*value) : std::nullopt;
 }
 
-std::optional<Range> rangeOf(const Property& p) {
+std::optional<Range> RangeOf(const Property& p) {
   switch (p.type) {
-    case PropertyType::Int:
+    case PropertyType::kInt:
       return range<std::int32_t>(p);
-    case PropertyType::UInt:
+    case PropertyType::kUInt:
       return range<std::uint32_t>(p);
-    case PropertyType::Int64:
+    case PropertyType::kInt64:
       return range<std::int64_t>(p);
-    case PropertyType::UInt64:
+    case PropertyType::kUInt64:
       return range<std::uint64_t>(p);
-    case PropertyType::Float:
+    case PropertyType::kFloat:
       return range<float>(p);
-    case PropertyType::Double:
+    case PropertyType::kDouble:
       return range<double>(p);
-    case PropertyType::Bool:
-    case PropertyType::String:
+    case PropertyType::kBool:
+    case PropertyType::kString:
       break;
   }
   return std::nullopt;
 }
 
-std::string sourceFile(const std::string& id) { return id + ".cpp"; }
-std::string moduleName(const std::string& id) { return "gst" + id; }
-std::string moduleFile(const std::string& id) {
-  return "lib" + moduleName(id) + ".so";
+std::string SourceFile(const std::string& id) { return id + ".cpp"; }
+std::string ModuleName(const std::string& id) { return "gst" + id; }
+std::string ModuleFile(const std::string& id) {
+  return "lib" + ModuleName(id) + ".so";
 }
 
 }  // namespace gps::forge

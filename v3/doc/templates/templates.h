@@ -36,19 +36,19 @@ std::variant<model::Graph, std::string> expand(const model::Graph& doc,
 // in order; folder "": the document is in no file yet, the libraries only. A
 // template file's own references are looked for the same way from its own
 // folder. A template that contains itself is an error.
-TemplateSource fileSource(const std::string& folder,
+TemplateSource FileSource(const std::string& folder,
                           const std::vector<std::string>& libraries);
 
 struct TemplateFile {
   std::string name, path;
 };
-std::vector<TemplateFile> templateFiles(
+std::vector<TemplateFile> TemplateFiles(
     const std::string& folder,
     const std::vector<std::string>& libraries);  // those it finds, by name
 
 // Writes the document, its references opened, as a template of a library. The
 // string says why not; overwrite: in place of one that has its file already.
-std::optional<std::string> saveTemplate(const model::Graph& doc,
+std::optional<std::string> SaveTemplate(const model::Graph& doc,
                                         const TemplateSource& source,
                                         const std::string& name,
                                         const std::string& library,
@@ -56,7 +56,7 @@ std::optional<std::string> saveTemplate(const model::Graph& doc,
 // What a document in folder needs to be opened there without the libraries:
 // each template it refers to, itself opened, in <folder>/templates when it is
 // not there. One that is not found is left out.
-std::optional<std::string> keepTemplates(const model::Graph& doc,
+std::optional<std::string> KeepTemplates(const model::Graph& doc,
                                          const TemplateSource& source,
                                          const std::string& folder);
 

@@ -5,7 +5,7 @@
 // step2-isolation-validation.md §6):
 //   - registry questions: one long-lived worker, one question at a time,
 //   started again after a crash or refresh();
-//   - pluginFile: a fresh worker each time, with an empty temporary registry
+//   - PluginFile: a fresh worker each time, with an empty temporary registry
 //   and no plugin path;
 //   - import: a fresh worker each time;
 //   - validate: one worker, used again after a clean answer; cancelled,
@@ -26,9 +26,9 @@
 namespace gps::engine {
 
 struct SupervisorOptions {
-  std::string workerPath;  // the gps-engine-worker program; the gate finds it,
-                           // this module never searches
-  std::vector<std::string> pluginDirs =
+  std::string worker_path;  // the gps-engine-worker program; the gate finds it,
+                            // this module never searches
+  std::vector<std::string> plugin_dirs =
       {};  // absolute; searched for plugins before the inherited
            // GST_PLUGIN_PATH
 };
@@ -50,7 +50,7 @@ class SupervisorEngine final : public Engine {
       const std::string& caps) override;
   std::variant<model::ParsedCaps, std::string> caps(
       const std::string& text) override;
-  std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+  std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
       const std::string& path) override;
   void refresh() override;
   Report validate(const model::Plan& plan, const ValidateOptions& options,
@@ -59,7 +59,7 @@ class SupervisorEngine final : public Engine {
                 const RunOptions& options,
                 std::shared_ptr<RunObserver> observer) override;
   std::variant<model::Imported, std::string> import(
-      const std::string& launchText, long probeMs) override;
+      const std::string& launch_text, long probe_ms) override;
 
  private:
   struct Impl;

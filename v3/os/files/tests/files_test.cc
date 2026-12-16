@@ -1,4 +1,4 @@
-// files_test.cc – readFile reads bytes whole and says when it cannot; names and
+// files_test.cc – ReadFile reads bytes whole and says when it cannot; names and
 // paths; temporary folders.
 // SPDX-License-Identifier: MIT
 #include "os/files/files.h"
@@ -16,153 +16,155 @@ int main() {
   char path[] = "/tmp/gps-v3-files-XXXXXX";
   const int fd = mkstemp(path);
   const std::string bytes("a\0b\nc", 5);
-  CHECK(fd >= 0 && write(fd, bytes.data(), bytes.size()) == 5);
+  GPS_CHECK(fd >= 0 && write(fd, bytes.data(), bytes.size()) == 5);
   close(fd);
-  CHECK(gps::os::readFile(path) == bytes);
+  GPS_CHECK(gps::os::ReadFile(path) == bytes);
   std::remove(path);
-  CHECK(!gps::os::readFile(path));
-  CHECK_EQ(gps::os::safeName("my cam/1:a.b-c_d"),
-           std::string("my_cam_1_a.b-c_d"));
-  CHECK_EQ(gps::os::folderOf("a/b/c.conf"), std::string("a/b"));
-  CHECK_EQ(gps::os::folderOf("c.conf"), std::string("."));
-  CHECK_EQ(gps::os::folderOf("/c.conf"), std::string("/"));
-  CHECK((gps::os::pathList("a::b:") == std::vector<std::string>{"a", "b"}));
-  CHECK(gps::os::pathList("").empty());
+  GPS_CHECK(!gps::os::ReadFile(path));
+  GPS_CHECK_EQ(gps::os::SafeName("my cam/1:a.b-c_d"),
+               std::string("my_cam_1_a.b-c_d"));
+  GPS_CHECK_EQ(gps::os::FolderOf("a/b/c.conf"), std::string("a/b"));
+  GPS_CHECK_EQ(gps::os::FolderOf("c.conf"), std::string("."));
+  GPS_CHECK_EQ(gps::os::FolderOf("/c.conf"), std::string("/"));
+  GPS_CHECK((gps::os::PathList("a::b:") == std::vector<std::string>{"a", "b"}));
+  GPS_CHECK(gps::os::PathList("").empty());
   {
     gps::os::TempFolder t("gps-v3-files");
     for (const char* n : {"b.conf", "a.conf", ".conf", "notes.txt"})
       std::fclose(std::fopen((t.path() + "/" + n).c_str(), "w"));
     mkdir((t.path() + "/dir.conf").c_str(), 0700);
-    CHECK(
-        (gps::os::filesIn(t.path(), ".conf") ==
+    GPS_CHECK(
+        (gps::os::FilesIn(t.path(), ".conf") ==
          std::vector<std::string>{t.path() + "/a.conf", t.path() + "/b.conf"}));
-    CHECK(gps::os::filesIn(t.path() + "/missing", ".conf").empty());
+    GPS_CHECK(gps::os::FilesIn(t.path() + "/missing", ".conf").empty());
   }
   {
     gps::os::TempFolder t("gps-v3-files");
     const std::string file = t.path() + "/new/deep/a.conf",
                       link = t.path() + "/link.conf";
-    CHECK(!gps::os::writeFileAtomic(
+    GPS_CHECK(!gps::os::WriteFileAtomic(
         file, std::string("one\0two", 7)));  // the folders are made
-    CHECK(gps::os::readFile(file) == std::string("one\0two", 7));
+    GPS_CHECK(gps::os::ReadFile(file) == std::string("one\0two", 7));
     chmod(file.c_str(), 0640);
-    CHECK(symlink(file.c_str(), link.c_str()) == 0);
-    CHECK(!gps::os::writeFileAtomic(
+    GPS_CHECK(symlink(file.c_str(), link.c_str()) == 0);
+    GPS_CHECK(!gps::os::WriteFileAtomic(
         link,
         "through"));  // what the link points at is replaced, the link stays
-    CHECK(gps::os::readFile(file) == std::string("through"));
+    GPS_CHECK(gps::os::ReadFile(file) == std::string("through"));
     struct stat s{};
-    CHECK(lstat(link.c_str(), &s) == 0 && S_ISLNK(s.st_mode));
-    CHECK(stat(file.c_str(), &s) == 0 && (s.st_mode & 0777) == 0640);
-    CHECK_EQ(gps::os::filesIn(t.path() + "/new/deep", "").size(),
-             size_t(1));  // no temporary file is left
+    GPS_CHECK(lstat(link.c_str(), &s) == 0 && S_ISLNK(s.st_mode));
+    GPS_CHECK(stat(file.c_str(), &s) == 0 && (s.st_mode & 0777) == 0640);
+    GPS_CHECK_EQ(gps::os::FilesIn(t.path() + "/new/deep", "").size(),
+                 size_t(1));  // no temporary file is left
     for (const std::string& bad :
          {t.path() + "/link.conf/x.conf",
           t.path() + "/new"}) {  // a file as folder; a folder
-      const auto why = gps::os::writeFileAtomic(bad, "x");
-      CHECK(why && why->rfind("cannot write " + bad + ": ", 0) == 0);
+      const auto why = gps::os::WriteFileAtomic(bad, "x");
+      GPS_CHECK(why && why->rfind("cannot write " + bad + ": ", 0) == 0);
     }
-    CHECK_EQ(gps::os::filesIn(t.path(), "").size(),
-             size_t(1));  // only what the link shows
+    GPS_CHECK_EQ(gps::os::FilesIn(t.path(), "").size(),
+                 size_t(1));  // only what the link shows
   }
   std::string made;
   {
     gps::os::TempFolder t("gps-v3-files");
     made = t.path();
-    CHECK(!made.empty() && gps::os::folderOf(made + "/x") == made);
+    GPS_CHECK(!made.empty() && gps::os::FolderOf(made + "/x") == made);
     std::FILE* f = std::fopen((made + "/inner.txt").c_str(), "w");
-    CHECK(f != nullptr);
+    GPS_CHECK(f != nullptr);
     if (f) std::fclose(f);
   }
-  CHECK(!gps::os::readFile(made + "/inner.txt") &&
-        access(made.c_str(), F_OK) != 0);  // gone, with what was in it
+  GPS_CHECK(!gps::os::ReadFile(made + "/inner.txt") &&
+            access(made.c_str(), F_OK) != 0);  // gone, with what was in it
   {  // a folder made beside its place, then put there
     gps::os::TempFolder t("gps-v3-files");
     const std::string root = t.path() + "/not/yet", place = root + "/b";
     std::string left;
     {
       gps::os::TempFolder made(".new", root), lost(".new", root);
-      CHECK(!made.path().empty() && gps::os::folderOf(made.path()) == root);
+      GPS_CHECK(!made.path().empty() && gps::os::FolderOf(made.path()) == root);
       left = lost.path();
-      CHECK(!gps::os::writeFileAtomic(made.path() + "/f", "x"));
-      CHECK(!made.keepAs(place) && made.path().empty());
-      CHECK(lost.keepAs(place).value_or("") ==
-            "cannot make " + place + ": File exists");
+      GPS_CHECK(!gps::os::WriteFileAtomic(made.path() + "/f", "x"));
+      GPS_CHECK(!made.KeepAs(place) && made.path().empty());
+      GPS_CHECK(lost.KeepAs(place).value_or("") ==
+                "cannot make " + place + ": File exists");
     }
-    CHECK(gps::os::readFile(place + "/f") == std::string("x") &&
-          !gps::os::exists(left));
-    CHECK(!gps::os::writeFileAtomic(root + "/a/f", "x") &&
-          !gps::os::writeFileAtomic(root + "/.hidden/f", "x"));
-    CHECK(symlink("b", (root + "/link").c_str()) == 0 &&
-          symlink("nothing", (root + "/broken").c_str()) == 0);
-    CHECK(gps::os::foldersIn(root) ==
-          std::vector<std::string>({root + "/a", root + "/b"}));
-    CHECK(gps::os::foldersIn(root + "/none").empty());
-    CHECK(gps::os::exists(root + "/broken") &&
-          !gps::os::exists(root + "/none"));
-    CHECK_EQ(gps::os::absolutePath(""), std::string());
-    CHECK(gps::os::isFolder(root) && gps::os::isFolder(root + "/link") &&
-          !gps::os::isFolder(place + "/f") &&
-          !gps::os::isFolder(root + "/none"));
+    GPS_CHECK(gps::os::ReadFile(place + "/f") == std::string("x") &&
+              !gps::os::exists(left));
+    GPS_CHECK(!gps::os::WriteFileAtomic(root + "/a/f", "x") &&
+              !gps::os::WriteFileAtomic(root + "/.hidden/f", "x"));
+    GPS_CHECK(symlink("b", (root + "/link").c_str()) == 0 &&
+              symlink("nothing", (root + "/broken").c_str()) == 0);
+    GPS_CHECK(gps::os::FoldersIn(root) ==
+              std::vector<std::string>({root + "/a", root + "/b"}));
+    GPS_CHECK(gps::os::FoldersIn(root + "/none").empty());
+    GPS_CHECK(gps::os::exists(root + "/broken") &&
+              !gps::os::exists(root + "/none"));
+    GPS_CHECK_EQ(gps::os::AbsolutePath(""), std::string());
+    GPS_CHECK(gps::os::IsFolder(root) && gps::os::IsFolder(root + "/link") &&
+              !gps::os::IsFolder(place + "/f") &&
+              !gps::os::IsFolder(root + "/none"));
 
     // what is in it, copying and removing
-    CHECK(!gps::os::copyFile(place + "/f", root + "/a/deep/g") &&
-          gps::os::readFile(root + "/a/deep/g") == std::string("x"));
-    const auto tree = gps::os::treeOf(root);
-    CHECK(tree &&
-          tree->files == std::vector<std::string>({"a/deep/g", "a/f", "b/f"}) &&
-          tree->links == std::vector<std::string>({"broken", "link"}));
-    CHECK(!gps::os::treeOf(root + "/none"));
+    GPS_CHECK(!gps::os::CopyFile(place + "/f", root + "/a/deep/g") &&
+              gps::os::ReadFile(root + "/a/deep/g") == std::string("x"));
+    const auto tree = gps::os::TreeOf(root);
+    GPS_CHECK(tree &&
+              tree->files ==
+                  std::vector<std::string>({"a/deep/g", "a/f", "b/f"}) &&
+              tree->links == std::vector<std::string>({"broken", "link"}));
+    GPS_CHECK(!gps::os::TreeOf(root + "/none"));
     if (geteuid() != 0) {  // half of it would be taken for all of it
       chmod((root + "/a/deep").c_str(), 0);
-      CHECK(!gps::os::treeOf(root));
+      GPS_CHECK(!gps::os::TreeOf(root));
       chmod((root + "/a/deep").c_str(), 0755);
     }
     chmod((place + "/f").c_str(), 0750);
     struct stat s{};
-    CHECK(!gps::os::copyFile(place + "/f", root + "/h") &&
-          stat((root + "/h").c_str(), &s) == 0 && (s.st_mode & 0777) == 0750);
+    GPS_CHECK(!gps::os::CopyFile(place + "/f", root + "/h") &&
+              stat((root + "/h").c_str(), &s) == 0 &&
+              (s.st_mode & 0777) == 0750);
     {  // over a file somebody reads: that one is not changed, the new one has
        // the mode of what was copied
       std::FILE* old = std::fopen((place + "/f").c_str(), "r");
-      CHECK(!gps::os::writeFileAtomic(root + "/new", "new") &&
-            chmod((root + "/new").c_str(), 0640) == 0);
-      CHECK(!gps::os::copyFile(root + "/new", place + "/f") &&
-            gps::os::readFile(place + "/f") == std::string("new"));
-      CHECK(old && std::fgetc(old) == 'x' && std::fgetc(old) == EOF);
+      GPS_CHECK(!gps::os::WriteFileAtomic(root + "/new", "new") &&
+                chmod((root + "/new").c_str(), 0640) == 0);
+      GPS_CHECK(!gps::os::CopyFile(root + "/new", place + "/f") &&
+                gps::os::ReadFile(place + "/f") == std::string("new"));
+      GPS_CHECK(old && std::fgetc(old) == 'x' && std::fgetc(old) == EOF);
       if (old) std::fclose(old);
-      CHECK(stat((place + "/f").c_str(), &s) == 0 &&
-            (s.st_mode & 0777) == 0640);
-      CHECK(!gps::os::readFile(root) &&
-            gps::os::copyFile(root, root + "/i")
-                    .value_or("")
-                    .rfind("cannot copy ", 0) == 0);  // a folder
+      GPS_CHECK(stat((place + "/f").c_str(), &s) == 0 &&
+                (s.st_mode & 0777) == 0640);
+      GPS_CHECK(!gps::os::ReadFile(root) &&
+                gps::os::CopyFile(root, root + "/i")
+                        .value_or("")
+                        .rfind("cannot copy ", 0) == 0);  // a folder
     }
-    CHECK(gps::os::copyFile(root + "/none", root + "/i")
-              .value_or("")
-              .rfind("cannot copy " + root + "/none: ", 0) == 0);
-    gps::os::setWrittenAt(place + "/f", 1234);
-    CHECK(gps::os::writtenAt(place + "/f") == 1234 &&
-          gps::os::writtenAt(root + "/none") == 0);
+    GPS_CHECK(gps::os::CopyFile(root + "/none", root + "/i")
+                  .value_or("")
+                  .rfind("cannot copy " + root + "/none: ", 0) == 0);
+    gps::os::SetWrittenAt(place + "/f", 1234);
+    GPS_CHECK(gps::os::WrittenAt(place + "/f") == 1234 &&
+              gps::os::WrittenAt(root + "/none") == 0);
     gps::os::remove(root + "/link");  // the link, not what it points at
     gps::os::remove(root + "/a");
     gps::os::remove(root + "/none");
-    CHECK(!gps::os::exists(root + "/link") && !gps::os::exists(root + "/a") &&
-          gps::os::exists(place + "/f"));
+    GPS_CHECK(!gps::os::exists(root + "/link") &&
+              !gps::os::exists(root + "/a") && gps::os::exists(place + "/f"));
   }
   {
     gps::os::TempFolder t("gps-files-make");
-    CHECK(!gps::os::makeFolder(t.path() + "/a/b") &&
-          gps::os::isFolder(t.path() + "/a/b") &&
-          !gps::os::makeFolder(t.path() + "/a/b"));
-    gps::os::writeFileAtomic(t.path() + "/f", "x");
-    CHECK(gps::os::makeFolder(t.path() + "/f/g")
-              .value_or("")
-              .rfind("cannot make " + t.path() + "/f/g: ", 0) == 0);
+    GPS_CHECK(!gps::os::MakeFolder(t.path() + "/a/b") &&
+              gps::os::IsFolder(t.path() + "/a/b") &&
+              !gps::os::MakeFolder(t.path() + "/a/b"));
+    gps::os::WriteFileAtomic(t.path() + "/f", "x");
+    GPS_CHECK(gps::os::MakeFolder(t.path() + "/f/g")
+                  .value_or("")
+                  .rfind("cannot make " + t.path() + "/f/g: ", 0) == 0);
   }
-  CHECK_EQ(gps::os::absolutePath("/a/./b/../c//"), std::string("/a/c"));
-  CHECK_EQ(gps::os::absolutePath("/"), std::string("/"));
-  CHECK(gps::os::absolutePath("x").size() > 2 &&
-        gps::os::absolutePath("x")[0] == '/');
+  GPS_CHECK_EQ(gps::os::AbsolutePath("/a/./b/../c//"), std::string("/a/c"));
+  GPS_CHECK_EQ(gps::os::AbsolutePath("/"), std::string("/"));
+  GPS_CHECK(gps::os::AbsolutePath("x").size() > 2 &&
+            gps::os::AbsolutePath("x")[0] == '/');
   return gps::testing::finish("files_test");
 }

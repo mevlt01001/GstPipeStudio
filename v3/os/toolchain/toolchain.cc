@@ -63,17 +63,17 @@ class Building {
     fcntl(ends[0], F_SETFL, O_NONBLOCK);
     Launch launch;
     launch.argv = step.argv;
-    launch.env = {{"LC_ALL", "C"}};  // the messages diagnosticsOf reads
+    launch.env = {{"LC_ALL", "C"}};  // the messages DiagnosticsOf reads
     launch.out = launch.err = ends[1];
-    launch.ownGroup = true;
+    launch.own_group = true;
     auto started = Process::start(launch);
     close(ends[1]);
     if (auto* why = std::get_if<std::string>(&started))
       say(*why);
     else if (hear(*std::get<std::unique_ptr<Process>>(started), ends[0]))
-      result.end = End::Ok;
+      result.end = End::kOk;
     close(ends[0]);
-    return result.end == End::Ok;
+    return result.end == End::kOk;
   }
 
  private:
@@ -90,19 +90,19 @@ class Building {
       }
       return open;
     };
-    while (!process.waitExit(0)) {
+    while (!process.WaitExit(0)) {
       if (stop_ && stop_()) {
-        result.end = End::Stopped;
+        result.end = End::kStopped;
         end(process, listen);
         return false;
       }
       if (!listen())
-        process.waitExit(kPollMs);  // it closed its output and is about to end
+        process.WaitExit(kPollMs);  // it closed its output and is about to end
     }
     listen();  // not until the output ends: something it left running may hold
                // it
     if (const std::string last = lines.rest(); !last.empty()) say(last);
-    return process.exitCode() == 0;
+    return process.ExitCode() == 0;
   }
 
   // The programs it started have the same output: when that ends, all of them
@@ -115,7 +115,7 @@ class Building {
       if (Clock::now() - begin > std::chrono::milliseconds(kKillAfterTermMs))
         break;
     process.signal(SIGKILL);
-    process.waitExit(-1);
+    process.WaitExit(-1);
   }
 
   const std::function<void(const std::string&)>& line_;
@@ -127,7 +127,7 @@ bool space(char c) { return c == ' ' || c == '\t'; }
 
 // "<file>:<line>[:<column>]: <severity>: <message>", as GCC and Clang write it.
 // Read by hand: std::regex runs out of stack on the long lines templates make.
-std::optional<Diagnostic> diagnosticOf(const std::string& line) {
+std::optional<Diagnostic> DiagnosticOf(const std::string& line) {
   size_t at = 0;
   auto number = [&](int& into) {  // ":<digits>"
     size_t i = at + 1;
@@ -173,11 +173,11 @@ std::optional<Diagnostic> diagnosticOf(const std::string& line) {
 
 }  // namespace
 
-std::vector<Diagnostic> diagnosticsOf(const std::string& output) {
+std::vector<Diagnostic> DiagnosticsOf(const std::string& output) {
   std::vector<Diagnostic> out;
   for (size_t begin = 0; begin < output.size();) {
     const size_t end = std::min(output.find('\n', begin), output.size());
-    if (auto d = diagnosticOf(output.substr(begin, end - begin)))
+    if (auto d = DiagnosticOf(output.substr(begin, end - begin)))
       out.push_back(std::move(*d));
     begin = end + 1;
   }
@@ -186,8 +186,8 @@ std::vector<Diagnostic> diagnosticsOf(const std::string& output) {
 
 std::string unexplained(const BuildResult& result) {
   const auto& all = result.diagnostics;
-  if ((result.end != BuildResult::End::ConfigureFailed &&
-       result.end != BuildResult::End::CompileFailed) ||
+  if ((result.end != BuildResult::End::kConfigureFailed &&
+       result.end != BuildResult::End::kCompileFailed) ||
       std::any_of(all.begin(), all.end(), [](const Diagnostic& d) {
         return d.severity == "error" || d.severity == "fatal error";
       }))
@@ -204,18 +204,18 @@ BuildResult build(const CMakeBuild& what,
                   const std::function<void(const std::string&)>& line,
                   const std::function<bool()>& stop) {
   Building building(line, stop);
-  const std::string cmake = findProgram("cmake"),
-                    pkgConfig = findProgram("pkg-config");
+  const std::string cmake = FindProgram("cmake"),
+                    pkg_config = FindProgram("pkg-config");
   for (const auto& [name, path] :
        {std::pair<std::string, std::string>{"cmake", cmake},
-        {"pkg-config", pkgConfig},
-        {"c++", findProgram("c++")}}) {
+        {"pkg-config", pkg_config},
+        {"c++", FindProgram("c++")}}) {
     if (!path.empty()) continue;
     building.say(name + " was not found");
-    building.result.end = End::MissingTool;
+    building.result.end = End::kMissingTool;
     return building.result;
   }
-  std::vector<std::string> packages{pkgConfig, "--exists", "--print-errors"};
+  std::vector<std::string> packages{pkg_config, "--exists", "--print-errors"};
   packages.insert(packages.end(), what.packages.begin(), what.packages.end());
   std::vector<std::string> configure{
       cmake, "-S",       what.source,
@@ -225,17 +225,17 @@ BuildResult build(const CMakeBuild& what,
   if (!exists(what.build + "/CMakeCache.txt")) {  // the generator of a build
                                                   // folder cannot change
     configure.push_back("-G");
-    configure.push_back(findProgram("ninja").empty() ? "Unix Makefiles"
+    configure.push_back(FindProgram("ninja").empty() ? "Unix Makefiles"
                                                      : "Ninja");
   }
-  std::vector<Step> steps{{packages, End::MissingPackages},
-                          {configure, End::ConfigureFailed},
+  std::vector<Step> steps{{packages, End::kMissingPackages},
+                          {configure, End::kConfigureFailed},
                           {{cmake, "--build", what.build, "--parallel", kJobs},
-                           End::CompileFailed}};
+                           End::kCompileFailed}};
   if (what.packages.empty()) steps.erase(steps.begin());
   for (const Step& step : steps)
     if (!building.play(step)) break;
-  building.result.diagnostics = diagnosticsOf(building.result.output);
+  building.result.diagnostics = DiagnosticsOf(building.result.output);
   return building.result;
 }
 

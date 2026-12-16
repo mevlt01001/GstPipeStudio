@@ -19,22 +19,22 @@ using Stop = std::function<bool()>;
 
 struct Argument {
   enum class Type {
-    Text,
-    Number,
-    Flag,
-    Object,
-    Json,
-    Operations
+    kText,
+    kNumber,
+    kFlag,
+    kObject,
+    kJson,
+    kOperations
   };  // Text: a number, true and false are taken too; Object: texts by
       // name; Json: any object, also as a text
   std::string name;
-  Type type = Type::Text;
+  Type type = Type::kText;
   std::string help = {};  // "": taken and ignored, or another name of one;
                           // nobody is told about it
   bool required = false;
   bool nullable = false;  // null says something; otherwise it is as if the
                           // argument were not given
-  std::vector<std::string> oneOf = {};
+  std::vector<std::string> one_of = {};
 };
 
 struct Answer {
@@ -72,41 +72,41 @@ const json::Value* given(const json::Value& arguments,
                          const char* name);  // nullptr: not there, or null
 std::string text(const json::Value& arguments,
                  const char* name);  // "" when it is not given
-std::string textOf(const json::Value& value);
+std::string TextOf(const json::Value& value);
 double number(const json::Value& arguments, const char* name, double otherwise);
 bool flag(const json::Value& arguments, const char* name, bool otherwise);
 
 // ---- what a client is told
 
-std::string toolList();  // tools/list's result
-std::string fieldsFor(
+std::string ToolList();  // tools/list's result
+std::string FieldsFor(
     const std::vector<Argument>&
         takes);  // for the manual: "`element`; optional `autoHeal`"
 
 // ---- the tools
 
-Run getStudioManual, getPipelineState, editPipeline, validatePipeline,
-    openPipeline, savePipeline,                    // pipeline.cc
-    probePipelineMetrics, inspectMedia,            // playing.cc
-    searchElements, inspectElement,                // catalog.cc
-    listTemplates, inspectTemplate, saveTemplate,  // library.cc
-    listCustomPlugins, scaffoldCustomPlugin, getCustomPluginCode,
-    updateCustomPluginCode, buildCustomPlugin,        // workshop.cc
-    exportPipelineSo, generateHostIntegrationPrompt;  // package.cc
+Run GetStudioManual, GetPipelineState, EditPipeline, ValidatePipeline,
+    OpenPipeline, SavePipeline,                    // pipeline.cc
+    ProbePipelineMetrics, InspectMedia,            // playing.cc
+    SearchElements, InspectElement,                // catalog.cc
+    ListTemplates, InspectTemplate, SaveTemplate,  // library.cc
+    ListCustomPlugins, ScaffoldCustomPlugin, GetCustomPluginCode,
+    UpdateCustomPluginCode, BuildCustomPlugin,        // workshop.cc
+    ExportPipelineSo, GenerateHostIntegrationPrompt;  // package.cc
 
 // ---- the manual, the resources and the prompts (manual.cc)
 
-std::string elementGuide();  // guides.cc
-std::string runtimeGuide();
-std::vector<std::string> guideTopics();  // what get_studio_manual takes
+std::string ElementGuide();  // guides.cc
+std::string RuntimeGuide();
+std::vector<std::string> GuideTopics();  // what get_studio_manual takes
 
 std::string
 briefing();  // what a client needs from the start; the manual has the rest
-std::string resourceList();
+std::string ResourceList();
 std::optional<std::string> resource(
     const Studio& studio, const std::string& uri,
     const Stop& stop);  // nullopt: there is none
-std::string promptList();
+std::string PromptList();
 std::optional<std::string> prompt(const std::string& name,
                                   const json::Value& arguments);
 

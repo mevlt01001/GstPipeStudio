@@ -41,7 +41,7 @@ std::string tail(int fd, off_t length, off_t size) {
 }
 
 // The number of the last whole line; 0 when there is none.
-long long lastNumber(int fd, off_t length) {
+long long LastNumber(int fd, off_t length) {
   for (off_t size = 65536;; size *= 4) {
     const std::string text = tail(fd, length, size);
     for (size_t end = text.rfind('\n'); end != std::string::npos && end > 0;
@@ -73,7 +73,7 @@ std::optional<std::string> AuditLog::record(const Entry& entry) {
   auto failed = [&] {
     return "cannot write " + path + ": " + std::strerror(errno);
   };
-  if (auto why = os::makeFolder(folder_)) return why;
+  if (auto why = os::MakeFolder(folder_)) return why;
   const File file{
       ::open(path.c_str(), O_RDWR | O_CREAT | O_APPEND | O_CLOEXEC, 0600)};
   if (file.fd < 0) return failed();
@@ -87,17 +87,17 @@ std::optional<std::string> AuditLog::record(const Entry& entry) {
   const std::string last = tail(file.fd, st.st_size, 1);
 
   json::Writer w;
-  w.beginObject()
+  w.BeginObject()
       .key("seq")
-      .integer(lastNumber(file.fd, st.st_size) + 1)
+      .integer(LastNumber(file.fd, st.st_size) + 1)
       .key("timestamp")
       .string(now())
       .key("pid")
       .integer(getpid());
   w.key("clientName")
-      .string(entry.clientName)
+      .string(entry.client_name)
       .key("clientVersion")
-      .string(entry.clientVersion)
+      .string(entry.client_version)
       .key("mode")
       .string(entry.mode);
   w.key("method")

@@ -25,26 +25,26 @@ namespace {
 class Client {
  public:
   Client() {
-    CHECK(pipe(fd_) == 0);
+    GPS_CHECK(pipe(fd_) == 0);
     server_ = std::thread([this] {
       ai::serve(
           fd_[0], [this](const std::string& line) { heard(line); },
           [this](const Request& r, const std::function<bool()>& stop) {
             return answer(r, stop);
           },
-          [this] { return stop_.load(); });
+          [this] { return stop.load(); });
       done_ = true;
     });
   }
   ~Client() {
-    stop_ = true;
+    stop = true;
     end();
     if (server_.joinable()) server_.join();
     ::close(fd_[0]);
   }
   void say(const std::string& text) {
-    CHECK(write(fd_[1], text.data(), text.size()) ==
-          static_cast<ssize_t>(text.size()));
+    GPS_CHECK(write(fd_[1], text.data(), text.size()) ==
+              static_cast<ssize_t>(text.size()));
   }
   void line(const std::string& text) { say(text + "\n"); }
   void end() {  // of the input
@@ -61,7 +61,7 @@ class Client {
     std::unique_lock<std::mutex> lock(mutex_);
     more_.wait_for(lock, std::chrono::seconds(2),
                    [&] { return lines_.size() >= n; });
-    CHECK_EQ(lines_.size(), n);
+    GPS_CHECK_EQ(lines_.size(), n);
     return lines_;
   }
   std::string only() { return only(1); }
@@ -72,9 +72,9 @@ class Client {
   void started(int n) {  // until n requests were begun
     for (int i = 0; i < 200 && begun_ < n; ++i)
       std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    CHECK_EQ(begun_.load(), n);
+    GPS_CHECK_EQ(begun_.load(), n);
   }
-  std::atomic<bool> letGo{false}, told{false}, stop_{false};
+  std::atomic<bool> let_go{false}, told{false}, stop{false};
 
  private:
   void heard(const std::string& line) {
@@ -86,7 +86,7 @@ class Client {
     ++begun_;
     if (r.method == "fail") return {"", -32601, "no such method"};
     if (r.method == "throw") throw std::runtime_error("it broke");
-    while (r.method == "slow" && !letGo) {
+    while (r.method == "slow" && !let_go) {
       if (stop()) {
         told = true;
         break;
@@ -135,41 +135,41 @@ void framing() {
   c.lines(2);
   c.line("ams\":{\"n\":1.50}}");
   const auto got = c.lines(3);
-  CHECK(got ==
-        (std::vector<std::string>{result("1", "a"), result("\"x-1\"", "b"),
-                                  result("2.50", "c", "{\"n\":1.50}")}));
+  GPS_CHECK(got ==
+            (std::vector<std::string>{result("1", "a"), result("\"x-1\"", "b"),
+                                      result("2.50", "c", "{\"n\":1.50}")}));
 
   std::puts("-- what is no request");
   size_t n = 3;
   for (const char* bad : {"{", "x"}) {
     c.line(bad);
-    CHECK_EQ(c.only(++n), error("null", -32700, "Parse error"));
+    GPS_CHECK_EQ(c.only(++n), error("null", -32700, "Parse error"));
   }
   for (const char* bad :
        {"123", "\"a\"", "[{\"id\":1,\"method\":\"a\"}]", "{}", "{\"id\":1}",
         "{\"id\":1,\"method\":2}", "{\"id\":null,\"method\":\"a\"}",
         "{\"id\":[1],\"method\":\"a\"}", "{\"id\":true,\"method\":\"a\"}"}) {
     c.line(bad);
-    CHECK_EQ(c.only(++n), error("null", -32600, "Invalid request"));
+    GPS_CHECK_EQ(c.only(++n), error("null", -32600, "Invalid request"));
   }
   c.line("{\"id\":7,\"method\":\"a\",\"params\":[]}");
-  CHECK_EQ(c.only(++n), error("7", -32602, "params must be an object"));
+  GPS_CHECK_EQ(c.only(++n), error("7", -32602, "params must be an object"));
   c.line(ask("8", "fail"));
-  CHECK_EQ(c.only(++n), error("8", -32601, "no such method"));
+  GPS_CHECK_EQ(c.only(++n), error("8", -32601, "no such method"));
   c.line(ask("9", "throw"));
-  CHECK_EQ(c.only(++n), error("9", -32603, "it broke"));
+  GPS_CHECK_EQ(c.only(++n), error("9", -32603, "it broke"));
   for (const char* notification : {"{\"method\":\"notifications/initialized\"}",
                                    "{\"method\":\"a\",\"params\":3}"})
     c.line(notification);
   c.line(ask("10", "a"));  // they got no answer
-  CHECK_EQ(c.only(++n), result("10", "a"));
+  GPS_CHECK_EQ(c.only(++n), result("10", "a"));
 
   std::puts(
       "-- the input's end: a last line without a newline is answered too");
   c.say(ask("11", "a"));
   c.end();
-  CHECK_EQ(c.only(++n), result("11", "a"));
-  CHECK(c.ended());
+  GPS_CHECK_EQ(c.only(++n), result("11", "a"));
+  GPS_CHECK(c.ended());
 }
 
 void cancelling() {
@@ -183,17 +183,18 @@ void cancelling() {
   c.line(ask("3", "b"));
   c.line(ask("\"2\"", "c"));
   c.line(ask("4", "ping"));
-  CHECK_EQ(c.only(),
-           std::string("{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{}}"));
+  GPS_CHECK_EQ(c.only(),
+               std::string("{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{}}"));
   c.line(cancel("2"));   // waiting: never begun; "2" is another one
   c.line(cancel("99"));  // nobody's
   c.line("{\"method\":\"notifications/cancelled\"}");
   c.line(ask("5", "ping"));
   c.lines(2);
-  CHECK(!c.told);
+  GPS_CHECK(!c.told);
   c.line(cancel("1"));  // running: told to stop, no answer
   const auto got = c.lines(4);
-  CHECK(c.told && got[2] == result("3", "b") && got[3] == result("\"2\"", "c"));
+  GPS_CHECK(c.told && got[2] == result("3", "b") &&
+            got[3] == result("\"2\"", "c"));
   c.started(3);
 
   std::puts("-- initialize cannot be cancelled");
@@ -204,8 +205,8 @@ void cancelling() {
   d.line(cancel("1"));
   d.line(ask("2", "ping"));
   d.lines(1);
-  d.letGo = true;
-  CHECK_EQ(d.only(3), result("1", "initialize"));
+  d.let_go = true;
+  GPS_CHECK_EQ(d.only(3), result("1", "initialize"));
 }
 
 void ending() {
@@ -219,10 +220,10 @@ void ending() {
     c.started(1);
     c.end();
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    c.letGo = true;
-    CHECK(c.lines(2) ==
-          (std::vector<std::string>{result("1", "slow"), result("2", "a")}));
-    CHECK(c.ended());
+    c.let_go = true;
+    GPS_CHECK(c.lines(2) == (std::vector<std::string>{result("1", "slow"),
+                                                      result("2", "a")}));
+    GPS_CHECK(c.ended());
   }
   std::puts(
       "-- stop, with the input still open: the running one is told, the "
@@ -232,14 +233,14 @@ void ending() {
     c.line(ask("1", "slow"));
     c.line(ask("2", "a"));
     c.started(1);
-    c.stop_ = true;
-    CHECK(c.ended() && c.told);
+    c.stop = true;
+    GPS_CHECK(c.ended() && c.told);
     c.started(1);
   }
   std::puts("-- stop, with nothing to do");
   Client c;
-  c.stop_ = true;
-  CHECK(c.ended());
+  c.stop = true;
+  GPS_CHECK(c.ended());
 }
 
 }  // namespace

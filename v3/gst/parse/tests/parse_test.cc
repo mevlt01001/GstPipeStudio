@@ -12,31 +12,31 @@ using gps::testing::contains;
 
 namespace {
 
-model::Imported parsed(const std::string& text, long probeMs = 0) {
-  auto r = gst::parseLaunch(text, probeMs);
+model::Imported parsed(const std::string& text, long probe_ms = 0) {
+  auto r = gst::ParseLaunch(text, probe_ms);
   if (auto* why = std::get_if<std::string>(&r))
     std::printf("   %s -> %s\n", text.c_str(), why->c_str());
-  CHECK(std::holds_alternative<model::Imported>(r));
+  GPS_CHECK(std::holds_alternative<model::Imported>(r));
   return std::holds_alternative<model::Imported>(r)
              ? std::get<model::Imported>(r)
              : model::Imported{};
 }
 
 std::string refused(const std::string& text) {
-  auto r = gst::parseLaunch(text, 0);
-  CHECK(std::holds_alternative<std::string>(r));
+  auto r = gst::ParseLaunch(text, 0);
+  GPS_CHECK(std::holds_alternative<std::string>(r));
   return std::holds_alternative<std::string>(r) ? std::get<std::string>(r) : "";
 }
 
 const model::Plan::Element& only(const model::Plan& plan,
                                  const std::string& factory) {
-  static const model::Plan::Element none;
+  static const model::Plan::Element kNone;
   const model::Plan::Element* found = nullptr;
   for (const auto& e : plan.elements) {
     if (e.factory == factory) found = &e;
   }
-  CHECK(found != nullptr);
-  return found ? *found : none;
+  GPS_CHECK(found != nullptr);
+  return found ? *found : kNone;
 }
 
 std::string prop(const model::Plan& plan, const std::string& factory,
@@ -46,8 +46,8 @@ std::string prop(const model::Plan& plan, const std::string& factory,
   return found == props.end() ? "(not written)" : found->second;
 }
 
-std::string linkText(const model::Plan::Link& l) {
-  return model::displayName(l.src) + " -> " + model::displayName(l.sink);
+std::string LinkText(const model::Plan::Link& l) {
+  return model::DisplayName(l.src) + " -> " + model::DisplayName(l.sink);
 }
 
 }  // namespace
@@ -59,75 +59,79 @@ int main(int argc, char** argv) {
   auto p = parsed(
       "videotestsrc is-live=true name=my-cam ! queue name=cam.0 ! fakesink "
       "sync=false");
-  CHECK(p.plan.elements.size() == 3 && p.plan.links.size() == 2 &&
-        p.next == 3 && !p.nativeName.empty() && p.warnings.empty());
-  CHECK(only(p.plan, "videotestsrc").name == "videotestsrc_0" &&
-        only(p.plan, "queue").name == "queue_1");
-  CHECK((only(p.plan, "videotestsrc").props ==
-         std::map<std::string, std::string>{{"is-live", "true"}}));
-  CHECK_EQ(only(p.plan, "fakesink").props.at("sync"), std::string("false"));
+  GPS_CHECK(p.plan.elements.size() == 3 && p.plan.links.size() == 2 &&
+            p.next == 3 && !p.native_name.empty() && p.warnings.empty());
+  GPS_CHECK(only(p.plan, "videotestsrc").name == "videotestsrc_0" &&
+            only(p.plan, "queue").name == "queue_1");
+  GPS_CHECK((only(p.plan, "videotestsrc").props ==
+             std::map<std::string, std::string>{{"is-live", "true"}}));
+  GPS_CHECK_EQ(only(p.plan, "fakesink").props.at("sync"), std::string("false"));
   if (p.plan.links.size() == 2)
-    CHECK_EQ(linkText(p.plan.links[0]),
-             std::string("videotestsrc_0.src -> queue_1.sink"));
-  CHECK(!model::check(p.plan));
+    GPS_CHECK_EQ(LinkText(p.plan.links[0]),
+                 std::string("videotestsrc_0.src -> queue_1.sink"));
+  GPS_CHECK(!model::check(p.plan));
 
   std::puts(
       "-- a string is taken as it is, caps without quoting, a capsfilter takes "
       "a number");
   p = parsed("filesrc location=\"/tmp/a b\\\"c.mp4\" ! fakesink");
-  CHECK_EQ(only(p.plan, "filesrc").props.at("location"),
-           std::string("/tmp/a b\"c.mp4"));
+  GPS_CHECK_EQ(only(p.plan, "filesrc").props.at("location"),
+               std::string("/tmp/a b\"c.mp4"));
   p = parsed(
       "GST_PLUGIN_PATH=/tmp gst-launch-1.0 -e \\\n videotestsrc ! "
       "video/x-raw,format=RGBA,width=640 ! fakesink");
-  CHECK_EQ(only(p.plan, "capsfilter").name, std::string("capsfilter_1"));
+  GPS_CHECK_EQ(only(p.plan, "capsfilter").name, std::string("capsfilter_1"));
   const std::string caps = only(p.plan, "capsfilter").props.at("caps");
-  CHECK(contains(caps, "format=(string)RGBA") && !contains(caps, "\\"));
+  GPS_CHECK(contains(caps, "format=(string)RGBA") && !contains(caps, "\\"));
 
   std::puts(
       "-- Request pads: tee's two src pads, the mixer's sink pads in order, "
       "flvmux by its own name");
   p = parsed(
       "videotestsrc ! tee name=t t. ! queue ! fakesink t. ! queue ! fakesink");
-  CHECK(p.plan.links.size() == 5 &&
-        only(p.plan, "tee").requestSrc.at("src_%u") == 2);
+  GPS_CHECK(p.plan.links.size() == 5 &&
+            only(p.plan, "tee").request_src.at("src_%u") == 2);
   std::string mixer = "compositor name=mix ! fakesink";
   for (int i = 0; i < 6; ++i)
     mixer += " videotestsrc pattern=" + std::to_string(i) + " ! mix.sink_" +
              std::to_string(i);
   p = parsed(mixer);
-  CHECK((p.requestSink == std::map<std::string, std::map<std::string, int>>{
-                              {"compositor_6", {{"sink_%u", 6}}}}));
-  CHECK_EQ(p.plan.links.size(), size_t(7));
+  GPS_CHECK(
+      (p.request_sink == std::map<std::string, std::map<std::string, int>>{
+                             {"compositor_6", {{"sink_%u", 6}}}}));
+  GPS_CHECK_EQ(p.plan.links.size(), size_t(7));
   for (size_t i = 0; i < 6 && i < p.plan.links.size(); ++i)
-    CHECK_EQ(linkText(p.plan.links[i]), "videotestsrc_" + std::to_string(i) +
-                                            ".src -> compositor_6.sink_%u");
+    GPS_CHECK_EQ(
+        LinkText(p.plan.links[i]),
+        "videotestsrc_" + std::to_string(i) + ".src -> compositor_6.sink_%u");
   p = parsed("audiotestsrc ! alawenc ! flvmux ! fakesink");
-  CHECK(p.requestSink.empty());  // "audio" is no template: its link names it
-  CHECK_EQ(linkText(p.plan.links[1]),
-           std::string("alawenc_1.src -> flvmux_2.audio"));
+  GPS_CHECK(
+      p.request_sink.empty());  // "audio" is no template: its link names it
+  GPS_CHECK_EQ(LinkText(p.plan.links[1]),
+               std::string("alawenc_1.src -> flvmux_2.audio"));
   for (const auto& l : p.plan.links)
-    CHECK(l.sinkPadProps.empty());  // nobody wrote on a pad
+    GPS_CHECK(l.sink_pad_props.empty());  // nobody wrote on a pad
 
   std::puts(
       "-- what was written is kept: against a misleading default, and on the "
       "mixer's pads");
   p = parsed("videotestsrc ! fakesink sync=true");
-  CHECK_EQ(prop(p.plan, "fakesink", "sync"), std::string("true"));
+  GPS_CHECK_EQ(prop(p.plan, "fakesink", "sync"), std::string("true"));
   p = parsed("videotestsrc ! fakesink sync=false");  // its declared default is
                                                      // true: a reader of the
                                                      // document must not guess
-  CHECK_EQ(prop(p.plan, "fakesink", "sync"), std::string("false"));
+  GPS_CHECK_EQ(prop(p.plan, "fakesink", "sync"), std::string("false"));
   p = parsed(
       "compositor name=mix sink_1::xpos=100 sink_1::alpha=0.5 ! fakesink "
       "videotestsrc ! mix.sink_0 videotestsrc ! mix.sink_1");
-  CHECK(p.plan.links.size() == 3 && p.warnings.empty());
+  GPS_CHECK(p.plan.links.size() == 3 && p.warnings.empty());
   if (p.plan.links.size() == 3) {
-    CHECK(p.plan.links[0].sinkPadProps.empty() &&
-          p.plan.links[2]
-              .sinkPadProps.empty());  // the pads' own zorder is not noise
-    CHECK((
-        p.plan.links[1].sinkPadProps ==
+    GPS_CHECK(
+        p.plan.links[0].sink_pad_props.empty() &&
+        p.plan.links[2]
+            .sink_pad_props.empty());  // the pads' own zorder is not noise
+    GPS_CHECK((
+        p.plan.links[1].sink_pad_props ==
         std::map<std::string, std::string>{{"alpha", "0.5"}, {"xpos", "100"}}));
   }
   // sink_1 was made first, below sink_0; the plan makes them the other way
@@ -136,44 +140,44 @@ int main(int argc, char** argv) {
       "compositor name=mix ! fakesink videotestsrc name=b ! mix.sink_1 "
       "videotestsrc name=a ! mix.sink_0");
   if (p.plan.links.size() == 3) {
-    const auto below = p.plan.links[1].sinkPadProps,
-               above = p.plan.links[0].sinkPadProps;
-    CHECK(above.count("zorder") && above.at("zorder") == "2" &&
-          below.count("zorder") && below.at("zorder") == "1");
+    const auto below = p.plan.links[1].sink_pad_props,
+               above = p.plan.links[0].sink_pad_props;
+    GPS_CHECK(above.count("zorder") && above.at("zorder") == "2" &&
+              below.count("zorder") && below.at("zorder") == "1");
   }
 
   std::puts("-- a probe brings decodebin's link; without one it is not there");
   const std::string decode =
       "videotestsrc num-buffers=30 ! jpegenc ! decodebin ! fakesink";
-  CHECK_EQ(parsed(decode).plan.links.size(), size_t(2));
+  GPS_CHECK_EQ(parsed(decode).plan.links.size(), size_t(2));
   p = parsed(decode, 2000);
-  CHECK_EQ(p.plan.links.size(), size_t(3));
-  CHECK_EQ(linkText(p.plan.links.back()),
-           std::string("decodebin_2.src_%u#0 -> fakesink_3.sink"));
-  CHECK_EQ(only(p.plan, "videotestsrc").props.at("num-buffers"),
-           std::string("30"));
+  GPS_CHECK_EQ(p.plan.links.size(), size_t(3));
+  GPS_CHECK_EQ(LinkText(p.plan.links.back()),
+               std::string("decodebin_2.src_%u#0 -> fakesink_3.sink"));
+  GPS_CHECK_EQ(only(p.plan, "videotestsrc").props.at("num-buffers"),
+               std::string("30"));
   p = parsed("filesrc location=/nonexistent/x ! decodebin ! fakesink", 2000);
-  CHECK(p.plan.elements.size() == 3 && !p.warnings.empty());
-  for (const auto& w : p.warnings) CHECK(contains(w, "probe"));
+  GPS_CHECK(p.plan.elements.size() == 3 && !p.warnings.empty());
+  for (const auto& w : p.warnings) GPS_CHECK(contains(w, "probe"));
 
   std::puts("-- one element alone, a bin of an element's own included");
   p = parsed("videotestsrc num-buffers=2");
-  CHECK(p.plan.elements.size() == 1 &&
-        only(p.plan, "videotestsrc").name == "videotestsrc_0");
+  GPS_CHECK(p.plan.elements.size() == 1 &&
+            only(p.plan, "videotestsrc").name == "videotestsrc_0");
   p = parsed("decodebin", 100);
-  CHECK(p.plan.elements.size() == 1 &&
-        only(p.plan, "decodebin").name == "decodebin_0");
+  GPS_CHECK(p.plan.elements.size() == 1 &&
+            only(p.plan, "decodebin").name == "decodebin_0");
 
   std::puts("-- no pipeline");
-  CHECK_EQ(refused(" \n"), std::string("pipeline description is empty"));
-  CHECK(
+  GPS_CHECK_EQ(refused(" \n"), std::string("pipeline description is empty"));
+  GPS_CHECK(
       contains(refused("not_a_real_element ! fakesink"), "not_a_real_element"));
-  CHECK(!refused("videotestsrc no-such-property=1 ! fakesink").empty());
-  CHECK(contains(refused("videotestsrc ! ( identity ) ! fakesink"),
-                 "holds a bin"));
-  CHECK_EQ(parsed("( videotestsrc ! fakesink )").plan.elements.size(),
-           size_t(2));  // around everything it is the pipeline
-  CHECK(model::check(parsed("queue name=q ! identity ! q.").plan)
-            .has_value());  // read as it is; its user refuses it
+  GPS_CHECK(!refused("videotestsrc no-such-property=1 ! fakesink").empty());
+  GPS_CHECK(contains(refused("videotestsrc ! ( identity ) ! fakesink"),
+                     "holds a bin"));
+  GPS_CHECK_EQ(parsed("( videotestsrc ! fakesink )").plan.elements.size(),
+               size_t(2));  // around everything it is the pipeline
+  GPS_CHECK(model::check(parsed("queue name=q ! identity ! q.").plan)
+                .has_value());  // read as it is; its user refuses it
   return gps::testing::finish("parse_test");
 }

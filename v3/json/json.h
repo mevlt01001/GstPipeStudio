@@ -17,8 +17,8 @@ struct Value;
 
 class Writer {
  public:
-  Writer& beginObject();
-  Writer& beginArray();
+  Writer& BeginObject();
+  Writer& BeginArray();
   Writer& end();  // closes the innermost object or array
   Writer& key(
       const std::string& name);  // inside an object, followed by one value
@@ -33,7 +33,7 @@ class Writer {
   const std::string& str() const { return out_; }
 
  private:
-  void beforeValue();
+  void BeforeValue();
   std::string out_;
   std::vector<bool>
       first_;  // one per open object or array: nothing written inside yet
@@ -50,8 +50,8 @@ std::string indented(const std::string& json);
 
 // One parsed JSON value. A number keeps its text as written as well.
 struct Value {
-  enum class Type { Null, Bool, Number, String, Array, Object };
-  Type type = Type::Null;
+  enum class Type { kNull, kBool, kNumber, kString, kArray, kObject };
+  Type type = Type::kNull;
   bool boolean = false;
   double number = 0;
   std::string text;          // String; a Number as written

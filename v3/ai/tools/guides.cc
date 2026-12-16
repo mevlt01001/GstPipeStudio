@@ -149,7 +149,7 @@ std::string keys() {
 
 }  // namespace
 
-std::string elementGuide() { return kElement + keys() + kExample; }
-std::string runtimeGuide() { return kRuntime; }
+std::string ElementGuide() { return kElement + keys() + kExample; }
+std::string RuntimeGuide() { return kRuntime; }
 
 }  // namespace gps::ai

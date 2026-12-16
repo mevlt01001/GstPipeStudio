@@ -14,12 +14,12 @@ const char* const kVersions[] = {
     "2025-06-18"};  // the protocol's; the last one when a client asks for
                     // another
 
-std::string toolResult(const Answer& answer) {
+std::string ToolResult(const Answer& answer) {
   json::Writer w;
-  w.beginObject()
+  w.BeginObject()
       .key("content")
-      .beginArray()
-      .beginObject()
+      .BeginArray()
+      .BeginObject()
       .key("type")
       .string("text")
       .key("text")
@@ -34,10 +34,10 @@ Answer call(const Studio& studio, const std::string& name,
   for (const Tool& t : tools()) {
     if (t.name != name) continue;
     json::Value none;
-    none.type = json::Value::Type::Object;
+    none.type = json::Value::Type::kObject;
     const json::Value* sent = given(params, "arguments");
     const json::Value& arguments = sent ? *sent : none;
-    if (arguments.type != json::Value::Type::Object)
+    if (arguments.type != json::Value::Type::kObject)
       return {name + ": arguments must be an object", false};
     if (auto why = problem(t.arguments, arguments))
       return {name + ": " + *why, false};
@@ -49,10 +49,10 @@ Answer call(const Studio& studio, const std::string& name,
 }
 
 // What the log keeps of an answer.
-std::string contentOf(const Reply& reply) {
+std::string ContentOf(const Reply& reply) {
   if (reply.code == 0) return reply.result;
   json::Writer w;
-  return w.beginObject()
+  return w.BeginObject()
       .key("code")
       .integer(reply.code)
       .key("message")
@@ -73,16 +73,16 @@ std::string Server::initialize(const json::Value& params) {
     if (text(params, "protocolVersion") == known) version = known;
   }
   json::Writer w;
-  w.beginObject()
+  w.BeginObject()
       .key("protocolVersion")
       .string(version)
       .key("capabilities")
-      .beginObject();
+      .BeginObject();
   for (const char* offered : {"tools", "resources", "prompts"})
-    w.key(offered).beginObject().end();
+    w.key(offered).BeginObject().end();
   w.end()
       .key("serverInfo")
-      .beginObject()
+      .BeginObject()
       .key("name")
       .string("gps-mcp")
       .key("version")
@@ -100,13 +100,13 @@ Server::Outcome Server::outcome(const Request& request, const Stop& stop) {
   };
 
   if (method == "initialize") return {result(initialize(params)), ""};
-  if (method == "tools/list") return {result(toolList()), ""};
-  if (method == "resources/list") return {result(resourceList()), ""};
-  if (method == "prompts/list") return {result(promptList()), ""};
+  if (method == "tools/list") return {result(ToolList()), ""};
+  if (method == "resources/list") return {result(ResourceList()), ""};
+  if (method == "prompts/list") return {result(PromptList()), ""};
   if (method == "tools/call") {
     const std::string name = text(params, "name");
     const Answer answer = call(studio_, name, params, stop);
-    return {result(toolResult(answer)), name, answer.ok ? "" : answer.text};
+    return {result(ToolResult(answer)), name, answer.ok ? "" : answer.text};
   }
   if (method == "resources/read") {
     const std::string uri = text(params, "uri");
@@ -135,7 +135,7 @@ Reply Server::answer(const Request& request,
         std::chrono::steady_clock::now() - began;
     const auto why =
         log_.record({clientName_, clientVersion_, "headless", method, o.target,
-                     request.line, contentOf(o.reply), took.count(),
+                     request.line, ContentOf(o.reply), took.count(),
                      o.error.empty(), o.error});
     if (why && !logFailed_)
       std::fprintf(stderr, "the audit log is not kept: %s\n", why->c_str());

@@ -15,45 +15,45 @@ using Is = json::Value::Type;
 
 constexpr bool kRequired = true;
 
-bool isText(const json::Value& v, bool orNull) {
-  return v.type == Is::String || v.type == Is::Number || v.type == Is::Bool ||
-         (orNull && v.type == Is::Null);
+bool IsText(const json::Value& v, bool or_null) {
+  return v.type == Is::kString || v.type == Is::kNumber ||
+         v.type == Is::kBool || (or_null && v.type == Is::kNull);
 }
 
 // What the argument must be, when this is not it.
 std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
   switch (a.type) {
-    case Type::Text:
-      if (!isText(v, a.nullable)) return "text";
-      if (!a.oneOf.empty() && std::find(a.oneOf.begin(), a.oneOf.end(),
-                                        textOf(v)) == a.oneOf.end()) {
+    case Type::kText:
+      if (!IsText(v, a.nullable)) return "text";
+      if (!a.one_of.empty() && std::find(a.one_of.begin(), a.one_of.end(),
+                                         TextOf(v)) == a.one_of.end()) {
         std::string all;
-        for (const std::string& o : a.oneOf)
+        for (const std::string& o : a.one_of)
           all += (all.empty() ? "one of " : ", ") + o;
         return all;
       }
       return std::nullopt;
-    case Type::Number:
-      return v.type == Is::Number ? std::nullopt
-                                  : std::optional<std::string>("a number");
-    case Type::Flag:
-      return v.type == Is::Bool ? std::nullopt
-                                : std::optional<std::string>("true or false");
-    case Type::Object: {
-      bool good = v.type == Is::Object;
+    case Type::kNumber:
+      return v.type == Is::kNumber ? std::nullopt
+                                   : std::optional<std::string>("a number");
+    case Type::kFlag:
+      return v.type == Is::kBool ? std::nullopt
+                                 : std::optional<std::string>("true or false");
+    case Type::kObject: {
+      bool good = v.type == Is::kObject;
       for (const auto& member : v.members)
-        good = good && isText(member.second, a.nullable);
+        good = good && IsText(member.second, a.nullable);
       return good ? std::nullopt
                   : std::optional<std::string>(
                         "an object with a text, a number, true or false for "
                         "each name");
     }
-    case Type::Json:
-      return v.type == Is::Object || v.type == Is::String
+    case Type::kJson:
+      return v.type == Is::kObject || v.type == Is::kString
                  ? std::nullopt
                  : std::optional<std::string>("an object");
-    case Type::Operations:
-      return v.type == Is::Array
+    case Type::kOperations:
+      return v.type == Is::kArray
                  ? std::nullopt
                  : std::optional<std::string>("a list of operations");
   }
@@ -62,14 +62,14 @@ std::optional<std::string> wrong(const Argument& a, const json::Value& v) {
 
 // ---- the schema
 
-void typeOf(json::Writer& w, bool text,
+void TypeOf(json::Writer& w, bool text,
             bool nullable) {  // of a value that is written as text
   w.key("type");
   if (!text) {
     w.string("string");
     return;
   }
-  w.beginArray().string("string").string("number").string("boolean");
+  w.BeginArray().string("string").string("number").string("boolean");
   if (nullable) w.string("null");
   w.end();
 }
@@ -78,16 +78,16 @@ void schema(json::Writer& w, const std::vector<Argument>& arguments);
 
 // One field of any operation, with what it means in each: no schema per
 // operation, because not every client reads one.
-std::vector<Argument> fieldsOfAll() {
+std::vector<Argument> FieldsOfAll() {
   struct Field {
     Argument argument;
     std::vector<std::pair<std::string, std::string>>
         meanings;  // what it says, and of which operations
   };
   std::vector<Field> fields;
-  Argument op{"op", Type::Text, "what to do", kRequired};
+  Argument op{"op", Type::kText, "what to do", kRequired};
   for (const Operation& o : operations()) {
-    op.oneOf.push_back(o.name);
+    op.one_of.push_back(o.name);
     for (const Argument& a : o.arguments) {
       if (a.help.empty()) continue;
       auto f = std::find_if(fields.begin(), fields.end(), [&](const Field& x) {
@@ -114,47 +114,47 @@ std::vector<Argument> fieldsOfAll() {
   return all;
 }
 
-void schemaOf(json::Writer& w, const Argument& a) {
-  w.beginObject();
+void SchemaOf(json::Writer& w, const Argument& a) {
+  w.BeginObject();
   switch (a.type) {
-    case Type::Text:
-      typeOf(w, a.nullable, a.nullable);
+    case Type::kText:
+      TypeOf(w, a.nullable, a.nullable);
       break;
-    case Type::Number:
+    case Type::kNumber:
       w.key("type").string("number");
       break;
-    case Type::Flag:
+    case Type::kFlag:
       w.key("type").string("boolean");
       break;
-    case Type::Object:
-      w.key("type").string("object").key("additionalProperties").beginObject();
-      typeOf(w, true, a.nullable);
+    case Type::kObject:
+      w.key("type").string("object").key("additionalProperties").BeginObject();
+      TypeOf(w, true, a.nullable);
       w.end();
       break;
-    case Type::Json:
+    case Type::kJson:
       w.key("type").string("object");
       break;
-    case Type::Operations:
+    case Type::kOperations:
       w.key("type").string("array").key("items");
-      schema(w, fieldsOfAll());
+      schema(w, FieldsOfAll());
       break;
   }
-  if (!a.oneOf.empty()) {
-    w.key("enum").beginArray();
-    for (const std::string& o : a.oneOf) w.string(o);
+  if (!a.one_of.empty()) {
+    w.key("enum").BeginArray();
+    for (const std::string& o : a.one_of) w.string(o);
     w.end();
   }
   w.key("description").string(a.help).end();
 }
 
 void schema(json::Writer& w, const std::vector<Argument>& arguments) {
-  w.beginObject().key("type").string("object").key("properties").beginObject();
+  w.BeginObject().key("type").string("object").key("properties").BeginObject();
   for (const Argument& a : arguments) {
     if (a.help.empty()) continue;
     w.key(a.name);
-    schemaOf(w, a);
+    SchemaOf(w, a);
   }
-  w.end().key("required").beginArray();
+  w.end().key("required").BeginArray();
   for (const Argument& a : arguments)
     if (a.required) w.string(a.name);
   w.end().end();
@@ -165,30 +165,30 @@ void schema(json::Writer& w, const std::vector<Argument>& arguments) {
 // ---- the table
 
 const std::vector<Tool>& tools() {
-  static const std::vector<Tool> all{
+  static const std::vector<Tool> kAll{
       {"get_studio_manual",
        "The manual: how pipelines are built here, every tool and every "
        "operation. Read it once.",
-       {{"topic", Type::Text,
+       {{"topic", Type::kText,
          "another guide in place of it: element-sdk, before you make a custom "
          "element; runtime-sdk, before you export a .so",
-         false, false, guideTopics()}},
+         false, false, GuideTopics()}},
        false,
-       getStudioManual},
+       GetStudioManual},
       {"get_pipeline_state",
        "The document: its `graph`, the `path` of its file, whether it is "
        "`modified` since, and its last `validation` (null "
        "when it changed after that).",
        {},
        false,
-       getPipelineState},
+       GetPipelineState},
       {"edit_pipeline",
        "Changes the document: the operations are done in order, all of them or "
        "none. The answer's `created` lists the new "
        "elements' names. Call validate_pipeline afterwards.",
-       {{"operations", Type::Operations, "what to do, in order", kRequired}},
+       {{"operations", Type::kOperations, "what to do, in order", kRequired}},
        true,
-       editPipeline},
+       EditPipeline},
       {"validate_pipeline",
        "Plays the pipeline for a moment and tells what GStreamer made of it: "
        "`status`, `message`, `errorElement`, `complete`, "
@@ -197,7 +197,7 @@ const std::vector<Tool>& tools() {
        "elements no source leads to.",
        {},
        true,
-       validatePipeline},
+       ValidatePipeline},
       {"probe_pipeline_metrics",
        "Plays the pipeline for real, files it writes included, and measures "
        "each element: buffers in and out since the start, and of its last "
@@ -206,135 +206,135 @@ const std::vector<Tool>& tools() {
        "played to its end "
        "and its files are finished; `interrupted`, it still played when the "
        "time was up, and its files are cut off there.",
-       {{"durationMs", Type::Number,
+       {{"durationMs", Type::kNumber,
          "at most how long, 200 to 60000; 1500 when not given"}},
        true,
-       probePipelineMetrics},
+       ProbePipelineMetrics},
       {"open_pipeline",
        "Opens a .conf file in place of the document, which must have no "
        "changes that are not saved.",
-       {{"path", Type::Text, "the file, a full path", kRequired}},
+       {{"path", Type::kText, "the file, a full path", kRequired}},
        true,
-       openPipeline},
+       OpenPipeline},
       {"save_pipeline",
        "Saves the document as a .conf file; `gps-run <file>` runs it.",
-       {{"path", Type::Text,
+       {{"path", Type::kText,
          "the file, a full path; when not given, the file the document is in"},
-        {"overwrite", Type::Flag,
+        {"overwrite", Type::kFlag,
          "true: also over another file that is there"}},
        true,
-       savePipeline},
+       SavePipeline},
       {"inspect_media",
        "What is in a media file: each stream's caps (codec, size, frame rate) "
        "and how many `buffers` it has (of video: frames). Look at the "
        "user's files before you build and at what the pipeline wrote after it. "
        "`status` `eos`: read to its end; `interrupted`: it is longer than was "
        "read.",
-       {{"path", Type::Text, "the file, a full path", kRequired}},
+       {{"path", Type::kText, "the file, a full path", kRequired}},
        false,
-       inspectMedia},
+       InspectMedia},
       {"search_elements",
        "Finds GStreamer elements among those installed here.",
-       {{"query", Type::Text,
+       {{"query", Type::kText,
          "a part of the factory's name, its description, its class or its "
          "plugin"},
         {"role",
-         Type::Text,
+         Type::kText,
          "only these",
          false,
          false,
          {"source", "filter", "sink"}},
-        {"caps", Type::Text,
+        {"caps", Type::kText,
          "only those with a pad whose caps have this text: video/x-raw, "
          "memory:NVMM"},
-        {"limit", Type::Number,
+        {"limit", Type::kNumber,
          "how many to list, 1 to 200; 50 when not given"}},
        false,
-       searchElements},
+       SearchElements},
       {"inspect_element",
        "An element's pads (name, direction, presence, caps) and properties "
        "(kind, default, min, max, values).",
-       {{"factory", Type::Text, "the factory's name", kRequired}},
+       {{"factory", Type::kText, "the factory's name", kRequired}},
        false,
-       inspectElement},
+       InspectElement},
       {"list_templates",
        "The saved pipelines that can be put into this one: each one's "
        "`elements` and `parameters`. Look here before you build.",
        {},
        false,
-       listTemplates},
+       ListTemplates},
       {"inspect_template",
        "A template's open `pads` (what it can be linked by), its `parameters` "
        "and its `graph`.",
-       {{"template", Type::Text, "its name", kRequired}},
+       {{"template", Type::kText, "its name", kRequired}},
        false,
-       inspectTemplate},
+       InspectTemplate},
       {"save_template",
        "Saves the document as a template, to be put into other pipelines with "
        "edit_pipeline's add_template: leave open the pads they link, "
        "expose the properties they set. The document stays as it is and is not "
        "saved by it.",
-       {{"name", Type::Text, "the template's name", kRequired},
-        {"overwrite", Type::Flag, "true: also in place of one that is there"}},
+       {{"name", Type::kText, "the template's name", kRequired},
+        {"overwrite", Type::kFlag, "true: also in place of one that is there"}},
        true,
-       saveTemplate},
+       SaveTemplate},
       {"list_custom_plugins",
        "The custom elements made here: each one's `state` (needs-build, built, "
        "outdated, failed), whether it is `installed`, its files.",
        {},
        false,
-       listCustomPlugins},
+       ListCustomPlugins},
       {"scaffold_custom_plugin",
        "Makes a custom GStreamer element in C++ from its definition, for what "
        "no installed element does; or changes the definition "
        "of one that was made here. First read get_studio_manual with topic "
        "element-sdk.",
-       {{"spec", Type::Json,
+       {{"spec", Type::kJson,
          "the definition: {\"id\", \"longName\", \"ports\": […], "
          "\"properties\": […]}",
          kRequired}},
        true,
-       scaffoldCustomPlugin},
+       ScaffoldCustomPlugin},
       {"get_custom_plugin_code",
        "The C++ source of a custom element.",
-       {{"id", Type::Text, "the element's id", kRequired}},
+       {{"id", Type::kText, "the element's id", kRequired}},
        false,
-       getCustomPluginCode},
+       GetCustomPluginCode},
       {"update_custom_plugin_code",
        "Writes the C++ source of a custom element; build it then.",
-       {{"id", Type::Text, "the element's id", kRequired},
-        {"source", Type::Text, "the whole file", kRequired}},
+       {{"id", Type::kText, "the element's id", kRequired},
+        {"source", Type::kText, "the whole file", kRequired}},
        true,
-       updateCustomPluginCode},
+       UpdateCustomPluginCode},
       {"build_custom_plugin",
        "Compiles a custom element and installs it: `add_element` then knows "
        "its id as a factory. When it fails, `diagnostics` "
        "lists what the compiler said. It may take a minute.",
-       {{"id", Type::Text, "the element's id", kRequired}},
+       {{"id", Type::kText, "the element's id", kRequired}},
        true,
-       buildCustomPlugin},
+       BuildCustomPlugin},
       {"export_pipeline_so",
        "Compiles the document into a shared library (.so) that a C++ program "
        "or GStreamer loads, with a guide and an example beside it. "
        "Not needed to run a pipeline: save_pipeline does for that.",
-       {{"moduleName", Type::Text, "its name: lowercase letters, digits, _",
+       {{"moduleName", Type::kText, "its name: lowercase letters, digits, _",
          kRequired},
-        {"outputDir", Type::Text, "the folder it goes to, a full path",
+        {"outputDir", Type::kText, "the folder it goes to, a full path",
          kRequired},
-        {"version", Type::Text, "0.1.0 when not given"},
-        {"description", Type::Text, "one sentence"}},
+        {"version", Type::kText, "0.1.0 when not given"},
+        {"description", Type::kText, "one sentence"}},
        true,
-       exportPipelineSo},
+       ExportPipelineSo},
       {"generate_host_integration_prompt",
        "The text for whoever builds the program around an exported pipeline: "
        "its parameters, its ports, how it is loaded.",
-       {{"moduleName", Type::Text, "the library's name", kRequired},
-        {"targetAudience", Type::Text, "who reads it"},
-        {"extraNotes", Type::Text, "what else they must know"}},
+       {{"moduleName", Type::kText, "the library's name", kRequired},
+        {"targetAudience", Type::kText, "who reads it"},
+        {"extraNotes", Type::kText, "what else they must know"}},
        false,
-       generateHostIntegrationPrompt},
+       GenerateHostIntegrationPrompt},
   };
-  return all;
+  return kAll;
 }
 
 // ---- a call
@@ -352,7 +352,7 @@ std::optional<std::string> problem(const std::vector<Argument>& takes,
       return "unknown field \"" + name + "\"; it takes " +
              (all.empty() ? "none" : all);
     }
-    if (value.type == Is::Null && !a->nullable) continue;
+    if (value.type == Is::kNull && !a->nullable) continue;
     if (auto must = wrong(*a, value)) return name + " must be " + *must;
   }
   for (const Argument& a : takes) {
@@ -364,17 +364,17 @@ std::optional<std::string> problem(const std::vector<Argument>& takes,
 
 const json::Value* given(const json::Value& arguments, const char* name) {
   const json::Value* v = arguments.find(name);
-  return v && v->type != Is::Null ? v : nullptr;
+  return v && v->type != Is::kNull ? v : nullptr;
 }
 
-std::string textOf(const json::Value& value) {
-  if (value.type == Is::Bool) return value.boolean ? "true" : "false";
+std::string TextOf(const json::Value& value) {
+  if (value.type == Is::kBool) return value.boolean ? "true" : "false";
   return value.text;
 }
 
 std::string text(const json::Value& arguments, const char* name) {
   const json::Value* v = given(arguments, name);
-  return v ? textOf(*v) : "";
+  return v ? TextOf(*v) : "";
 }
 
 double number(const json::Value& arguments, const char* name,
@@ -390,11 +390,11 @@ bool flag(const json::Value& arguments, const char* name, bool otherwise) {
 
 // ---- what a client is told
 
-std::string toolList() {
+std::string ToolList() {
   json::Writer w;
-  w.beginObject().key("tools").beginArray();
+  w.BeginObject().key("tools").BeginArray();
   for (const Tool& t : tools()) {
-    w.beginObject()
+    w.BeginObject()
         .key("name")
         .string(t.name)
         .key("description")
@@ -403,7 +403,7 @@ std::string toolList() {
     schema(w, t.arguments);
     if (!t.changes)
       w.key("annotations")
-          .beginObject()
+          .BeginObject()
           .key("readOnlyHint")
           .boolean(true)
           .end();
@@ -412,7 +412,7 @@ std::string toolList() {
   return w.end().end().str();
 }
 
-std::string fieldsFor(const std::vector<Argument>& takes) {
+std::string FieldsFor(const std::vector<Argument>& takes) {
   std::string needed, others;
   for (const Argument& a : takes) {
     if (a.help.empty()) continue;

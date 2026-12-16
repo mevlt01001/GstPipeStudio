@@ -6,14 +6,15 @@
 
 namespace gps::model {
 
-bool SinkPadKey::isRequestTemplate() const { return isTemplateName(name); }
+bool SinkPadKey::IsRequestTemplate() const { return IsTemplateName(name); }
 
-std::string padText(const SrcPadKey& key) {
-  return key.ordinal < 0 ? key.templateName
-                         : key.templateName + "#" + std::to_string(key.ordinal);
+std::string PadText(const SrcPadKey& key) {
+  return key.ordinal < 0
+             ? key.template_name
+             : key.template_name + "#" + std::to_string(key.ordinal);
 }
 
-std::optional<SrcPadKey> srcFromText(const std::string& element,
+std::optional<SrcPadKey> SrcFromText(const std::string& element,
                                      const std::string& text) {
   if (text.empty()) return std::nullopt;
   const size_t hash = text.rfind('#');
@@ -28,26 +29,27 @@ std::optional<SrcPadKey> srcFromText(const std::string& element,
                    std::stoi(text.substr(hash + 1))};
 }
 
-SrcPadKey srcKeyOf(const std::string& element, const std::string& padName,
-                   const std::string& templateName, bool always, int ordinal) {
-  return always ? SrcPadKey{element, padName, -1}
-                : SrcPadKey{element, templateName, ordinal};
+SrcPadKey SrcKeyOf(const std::string& element, const std::string& pad_name,
+                   const std::string& template_name, bool always, int ordinal) {
+  return always ? SrcPadKey{element, pad_name, -1}
+                : SrcPadKey{element, template_name, ordinal};
 }
 
-SinkPadKey sinkKeyOf(const std::string& element, const std::string& padName,
-                     const std::string& templateName, PadPresence presence) {
-  return {element, presence == PadPresence::Request ? templateName : padName};
+SinkPadKey SinkKeyOf(const std::string& element, const std::string& pad_name,
+                     const std::string& template_name, PadPresence presence) {
+  return {element,
+          presence == PadPresence::kRequest ? template_name : pad_name};
 }
 
-std::string displayName(const SrcPadKey& key) {
-  return key.element + "." + padText(key);
+std::string DisplayName(const SrcPadKey& key) {
+  return key.element + "." + PadText(key);
 }
 
-std::string displayName(const SinkPadKey& key) {
+std::string DisplayName(const SinkPadKey& key) {
   return key.element + "." + key.name;
 }
 
-std::optional<std::pair<std::string, std::string>> splitMember(
+std::optional<std::pair<std::string, std::string>> SplitMember(
     const std::string& text) {
   const size_t dot = text.find('.');
   if (dot == std::string::npos || dot == 0 || dot + 1 == text.size())
@@ -55,35 +57,36 @@ std::optional<std::pair<std::string, std::string>> splitMember(
   return std::make_pair(text.substr(0, dot), text.substr(dot + 1));
 }
 
-std::string openName(const std::string& element, const std::string& padName) {
-  return element + "_" + padName;
+std::string OpenName(const std::string& element, const std::string& pad_name) {
+  return element + "_" + pad_name;
 }
 
-bool isTemplateName(const std::string& padName) {
-  return padName.find('%') != std::string::npos;
+bool IsTemplateName(const std::string& pad_name) {
+  return pad_name.find('%') != std::string::npos;
 }
 
-bool fitsTemplate(const std::string& padName, const std::string& templateName) {
-  const size_t slot = templateName.find('%');
-  if (slot == std::string::npos || slot + 1 >= templateName.size())
-    return padName == templateName;
-  if (padName.compare(0, slot, templateName, 0, slot) != 0) return false;
-  const bool number = templateName[slot + 1] != 's';
-  const std::string rest = templateName.substr(slot + 2);
+bool FitsTemplate(const std::string& pad_name,
+                  const std::string& template_name) {
+  const size_t slot = template_name.find('%');
+  if (slot == std::string::npos || slot + 1 >= template_name.size())
+    return pad_name == template_name;
+  if (pad_name.compare(0, slot, template_name, 0, slot) != 0) return false;
+  const bool number = template_name[slot + 1] != 's';
+  const std::string rest = template_name.substr(slot + 2);
   for (size_t end = slot;
-       end < padName.size();) {  // one character more in the slot each time
-    if (number && !std::isdigit(static_cast<unsigned char>(padName[end])))
+       end < pad_name.size();) {  // one character more in the slot each time
+    if (number && !std::isdigit(static_cast<unsigned char>(pad_name[end])))
       return false;
-    if (fitsTemplate(padName.substr(++end), rest)) return true;
+    if (FitsTemplate(pad_name.substr(++end), rest)) return true;
   }
   return false;
 }
 
-std::string expandSlot(const std::string& templateName, unsigned number) {
-  size_t slot = templateName.find("%u");
-  if (slot == std::string::npos) slot = templateName.find("%d");
+std::string ExpandSlot(const std::string& template_name, unsigned number) {
+  size_t slot = template_name.find("%u");
+  if (slot == std::string::npos) slot = template_name.find("%d");
   if (slot == std::string::npos) return "";
-  std::string out = templateName;
+  std::string out = template_name;
   out.replace(slot, 2, std::to_string(number));
   return out;
 }

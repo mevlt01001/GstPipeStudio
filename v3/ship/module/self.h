@@ -19,7 +19,7 @@ const Self* self(const char* manifest, const char* plan);
 
 // The plugins folder beside this shared library, shown to GStreamer once;
 // GStreamer must have been started.
-void showBundledPlugins();
+void ShowBundledPlugins();
 
 }  // namespace gps::ship
 

@@ -47,9 +47,9 @@ inline void prepare(const std::string& tmp) {
 }
 
 // A plugin of testing/ ("sound"), as its file.
-inline std::string testPlugin(const std::string& name) {
+inline std::string TestPlugin(const std::string& name) {
   const char* folder = std::getenv("GPS_TEST_PLUGINS");
-  CHECK(folder != nullptr);
+  GPS_CHECK(folder != nullptr);
   return std::string(folder ? folder : "") + "/libgpstest" + name + ".so";
 }
 
@@ -66,47 +66,47 @@ inline bool lists(engine::Catalog& catalog, const std::string& factory) {
 
 inline Plan::Element el(const std::string& name, const std::string& factory,
                         std::map<std::string, std::string> props = {},
-                        std::map<std::string, int> requestSrc = {}) {
-  return {name, factory, std::move(props), std::move(requestSrc)};
+                        std::map<std::string, int> request_src = {}) {
+  return {name, factory, std::move(props), std::move(request_src)};
 }
 
-inline Plan::Link ln(const std::string& src, const std::string& srcPad,
-                     const std::string& sink, const std::string& sinkPad,
+inline Plan::Link ln(const std::string& src, const std::string& src_pad,
+                     const std::string& sink, const std::string& sink_pad,
                      const std::string& caps = "",
-                     std::map<std::string, std::string> padProps = {}) {
-  return {*model::srcFromText(src, srcPad),
-          {sink, sinkPad},
+                     std::map<std::string, std::string> pad_props = {}) {
+  return {*model::SrcFromText(src, src_pad),
+          {sink, sink_pad},
           caps,
-          std::move(padProps)};
+          std::move(pad_props)};
 }
 
 inline engine::RunResult run(engine::Engine& e, const Plan& plan,
                              const model::ParamValues& values = {},
-                             long timeoutMs = 0) {
+                             long timeout_ms = 0) {
   auto observer = std::make_shared<Collect>();
-  auto handle = e.run(plan, values, {timeoutMs}, observer);
+  auto handle = e.run(plan, values, {timeout_ms}, observer);
   const auto r = handle.wait();
-  CHECK(observer->done);
+  GPS_CHECK(observer->done);
   return r;
 }
 
 inline const char* name(End e) {
   switch (e) {
-    case End::Eos:
+    case End::kEos:
       return "eos";
-    case End::Interrupted:
+    case End::kInterrupted:
       return "interrupted";
-    case End::Timeout:
+    case End::kTimeout:
       return "timeout";
-    case End::Error:
+    case End::kError:
       return "error";
-    case End::Refused:
+    case End::kRefused:
       return "refused";
   }
   return "?";
 }
 
-inline long fileSize(const std::string& path) {
+inline long FileSize(const std::string& path) {
   struct stat s{};
   return stat(path.c_str(), &s) == 0 ? static_cast<long>(s.st_size) : -1;
 }
@@ -127,33 +127,34 @@ inline Plan recorder(const std::string& out, const std::string& frames,
   return p;
 }
 
-inline Plan live(long udpPort = 0) {  // a live source that never delivers
+inline Plan live(long udp_port = 0) {  // a live source that never delivers
   Plan p;
-  p.elements = {el("u", "udpsrc", {{"port", std::to_string(udpPort)}}),
+  p.elements = {el("u", "udpsrc", {{"port", std::to_string(udp_port)}}),
                 el("k", "fakesink")};
   p.links = {ln("u", "src", "k", "sink")};
   return p;
 }
 
 // The step-1 run cases.
-inline void runCases(engine::Engine& e, const std::string& tmp) {
+inline void RunCases(engine::Engine& e, const std::string& tmp) {
   const std::string out = tmp + "/a.raw";
 
   // run_eos: the plan's own values are used
   auto r = run(e, recorder(out, "3"));
-  CHECK_EQ(std::string(name(r.end)), std::string("eos"));
-  CHECK_EQ(r.message, std::string(""));
-  CHECK_EQ(fileSize(out), 3 * kFrame);
+  GPS_CHECK_EQ(std::string(name(r.end)), std::string("eos"));
+  GPS_CHECK_EQ(r.message, std::string(""));
+  GPS_CHECK_EQ(FileSize(out), 3 * kFrame);
 
   // run_param: a run-time value wins; run_bad_value: refused with v2's text
   r = run(e, recorder(out, "1000000"), {{"frames", "5"}, {"pattern", "ball"}});
-  CHECK(r.end == End::Eos && fileSize(out) == 5 * kFrame);
+  GPS_CHECK(r.end == End::kEos && FileSize(out) == 5 * kFrame);
   r = run(e, recorder(out, "3"), {{"frames", "abc"}});
-  CHECK(r.end == End::Error &&
-        contains(r.message, "src.num-buffers: 'abc' is not valid, ") &&
-        r.element == "src");
+  GPS_CHECK(r.end == End::kError &&
+            contains(r.message, "src.num-buffers: 'abc' is not valid, ") &&
+            r.element == "src");
   r = run(e, recorder(out, "3"), {{"nope", "1"}});
-  CHECK(r.end == End::Error && contains(r.message, "unknown parameter: nope"));
+  GPS_CHECK(r.end == End::kError &&
+            contains(r.message, "unknown parameter: nope"));
 
   // run_stop: a live run stopped ends as interrupted, quickly, with whole
   // frames in the file
@@ -167,16 +168,16 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
     const double took = std::chrono::duration<double, std::milli>(
                             std::chrono::steady_clock::now() - begin)
                             .count();
-    CHECK_EQ(std::string(name(r.end)), std::string("interrupted"));
-    CHECK(took < 2000);
-    CHECK(fileSize(out) > 0 && fileSize(out) % kFrame == 0);
-    CHECK(!observer->lines.empty());
+    GPS_CHECK_EQ(std::string(name(r.end)), std::string("interrupted"));
+    GPS_CHECK(took < 2000);
+    GPS_CHECK(FileSize(out) > 0 && FileSize(out) % kFrame == 0);
+    GPS_CHECK(!observer->lines.empty());
   }
 
   // run_timeout
   r = run(e, recorder(out, "-1", true), {}, 700);
-  CHECK_EQ(std::string(name(r.end)), std::string("timeout"));
-  CHECK(r.ms >= 700 && r.ms < 4000);
+  GPS_CHECK_EQ(std::string(name(r.end)), std::string("timeout"));
+  GPS_CHECK(r.ms >= 700 && r.ms < 4000);
 
   // stop_during_async: a live source that never delivers: no EOS is sent, the
   // run still ends at once
@@ -185,8 +186,8 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
     p.elements = {el("u", "udpsrc", {{"port", "0"}}), el("k", "fakesink")};
     p.links = {ln("u", "src", "k", "sink")};
     r = run(e, p, {}, 300);
-    CHECK_EQ(std::string(name(r.end)), std::string("timeout"));
-    CHECK(r.ms < 1500);
+    GPS_CHECK_EQ(std::string(name(r.end)), std::string("timeout"));
+    GPS_CHECK(r.ms < 1500);
   }
 
   // run_unknown_factory
@@ -194,8 +195,8 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
     Plan p;
     p.elements = {el("x", "no_such_factory_xyz")};
     r = run(e, p);
-    CHECK(r.end == End::Error && r.element == "x" &&
-          contains(r.message, "was not found"));
+    GPS_CHECK(r.end == End::kError && r.element == "x" &&
+              contains(r.message, "was not found"));
   }
 
   // run_free_src, run_link_refused
@@ -205,13 +206,13 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
                   el("c", "videoconvert")};
     p.links = {ln("v", "src", "c", "sink")};
     r = run(e, p);
-    CHECK(r.end == End::Refused && contains(r.message, "c.src"));
+    GPS_CHECK(r.end == End::kRefused && contains(r.message, "c.src"));
     p.elements = {el("a", "audiotestsrc", {{"num-buffers", "3"}}),
                   el("k", "fakesink")};
     p.links = {ln("a", "src", "k", "sink", "video/x-raw")};
     r = run(e, p);
-    CHECK(r.end == End::Refused &&
-          contains(r.message, "a.src -> k.sink was refused"));
+    GPS_CHECK(r.end == End::kRefused &&
+              contains(r.message, "a.src -> k.sink was refused"));
   }
 
   // run_request_pads, run_sinkpad_props
@@ -230,11 +231,11 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
                ln("q2", "src", "mix", "sink_%u"),
                ln("mix", "src", "k", "sink")};
     r = run(e, p);
-    CHECK_EQ(std::string(name(r.end)), std::string("eos"));
-    p.links[3].sinkPadProps = {{"xpos", "wide"}};
+    GPS_CHECK_EQ(std::string(name(r.end)), std::string("eos"));
+    p.links[3].sink_pad_props = {{"xpos", "wide"}};
     r = run(e, p);
-    CHECK(r.end == End::Error &&
-          contains(r.message, "mix.sink_%u::xpos: 'wide' is not valid"));
+    GPS_CHECK(r.end == End::kError &&
+              contains(r.message, "mix.sink_%u::xpos: 'wide' is not valid"));
   }
 
   // run_sometimes_pad, run_missing_sometimes
@@ -244,19 +245,19 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
     w.elements = {el("a", "audiotestsrc", {{"num-buffers", "5"}}),
                   el("e", "wavenc"), el("f", "filesink", {{"location", wav}})};
     w.links = {ln("a", "src", "e", "sink"), ln("e", "src", "f", "sink")};
-    CHECK(run(e, w).end == End::Eos);
+    GPS_CHECK(run(e, w).end == End::kEos);
 
     Plan p;
     p.elements = {el("f", "filesrc", {{"location", wav}}),
                   el("dm", "decodebin"), el("k", "fakesink")};
     p.links = {ln("f", "src", "dm", "sink"), ln("dm", "src_%u#0", "k", "sink")};
     r = run(e, p);
-    CHECK_EQ(std::string(name(r.end)), std::string("eos"));
+    GPS_CHECK_EQ(std::string(name(r.end)), std::string("eos"));
     p.elements.push_back(el("k2", "fakesink"));
     p.links.push_back(ln("dm", "src_%u#1", "k2", "sink"));
     r = run(e, p, {}, 5000);
-    CHECK(r.end == End::Error && contains(r.message, "dm.src_%u#1") &&
-          r.element == "dm");
+    GPS_CHECK(r.end == End::kError && contains(r.message, "dm.src_%u#1") &&
+              r.element == "dm");
     if (!contains(r.message, "dm.src_%u#1"))
       std::printf("   missing: %s %s\n", name(r.end), r.message.c_str());
     std::remove(wav.c_str());
@@ -269,37 +270,38 @@ inline void runCases(engine::Engine& e, const std::string& tmp) {
                   el("k", "fakesink")};
     p.links = {ln("file", "src", "k", "sink")};
     r = run(e, p);
-    CHECK(r.end == End::Error && r.message.rfind("file: ", 0) == 0 &&
-          r.element == "file");
+    GPS_CHECK(r.end == End::kError && r.message.rfind("file: ", 0) == 0 &&
+              r.element == "file");
   }
 
   std::remove(out.c_str());
 }
 
 // Step 2: the registry's questions and validation.
-inline void catalogCases(engine::Engine& e) {
+inline void CatalogCases(engine::Engine& e) {
   std::puts("-- catalog");
   const auto all = e.factories();
   bool fakesink = false;
-  for (const auto& f : all) fakesink |= f.factory == "fakesink" && f.isSink;
-  CHECK(fakesink);
-  CHECK(e.version().plugins.elements == static_cast<int>(all.size()));
+  for (const auto& f : all) fakesink |= f.factory == "fakesink" && f.is_sink;
+  GPS_CHECK(fakesink);
+  GPS_CHECK(e.version().plugins.elements == static_cast<int>(all.size()));
   auto info = e.factory("tee");
-  CHECK(std::holds_alternative<model::FactoryInfo>(info) &&
-        !std::get<model::FactoryInfo>(info).padTemplates.empty());
+  GPS_CHECK(std::holds_alternative<model::FactoryInfo>(info) &&
+            !std::get<model::FactoryInfo>(info).pad_templates.empty());
   auto none = e.factory("no_such_factory_xyz");
-  CHECK(std::holds_alternative<std::string>(none) &&
-        contains(std::get<std::string>(none), "was not found"));
+  GPS_CHECK(std::holds_alternative<std::string>(none) &&
+            contains(std::get<std::string>(none), "was not found"));
   auto sinks = e.compatible("audio/x-raw");
-  CHECK(std::holds_alternative<std::vector<std::string>>(sinks) &&
-        !std::get<std::vector<std::string>>(sinks).empty());
+  GPS_CHECK(std::holds_alternative<std::vector<std::string>>(sinks) &&
+            !std::get<std::vector<std::string>>(sinks).empty());
   auto caps = e.caps("video/x-raw,width=3");
-  CHECK(std::holds_alternative<model::ParsedCaps>(caps) &&
-        std::get<model::ParsedCaps>(caps).text == "video/x-raw, width=(int)3");
-  CHECK(std::holds_alternative<std::string>(e.caps("%%%")));
+  GPS_CHECK(std::holds_alternative<model::ParsedCaps>(caps) &&
+            std::get<model::ParsedCaps>(caps).text ==
+                "video/x-raw, width=(int)3");
+  GPS_CHECK(std::holds_alternative<std::string>(e.caps("%%%")));
 }
 
-inline void validateCases(engine::Engine& e) {
+inline void ValidateCases(engine::Engine& e) {
   using Status = engine::Report::Status;
   std::puts("-- validate");
   Plan open;  // a free src pad gets a temporary end and its caps
@@ -308,18 +310,18 @@ inline void validateCases(engine::Engine& e) {
   engine::CancelToken never;
   auto r = e.validate(
       open, {0, [&](const std::string& l) { said.push_back(l); }}, never);
-  CHECK(r.status == Status::Ok && r.pads.size() == 1 &&
-        r.pads[0].temporaryEnd && contains(r.pads[0].caps, "video/x-raw"));
-  CHECK(!r.complete && !said.empty());
+  GPS_CHECK(r.status == Status::kOk && r.pads.size() == 1 &&
+            r.pads[0].temporary_end && contains(r.pads[0].caps, "video/x-raw"));
+  GPS_CHECK(!r.complete && !said.empty());
   Plan bad;
   bad.elements = {el("x", "no_such_factory_xyz")};
   r = e.validate(bad, {}, never);
-  CHECK(r.status == Status::Error && r.errorElement == "x");
+  GPS_CHECK(r.status == Status::kError && r.error_element == "x");
 
   r = e.validate(
       live(), {300, {}},
       never);  // a live source that never delivers: the timeout ends it
-  CHECK(r.status == Status::Timeout && r.ms < 1500);
+  GPS_CHECK(r.status == Status::kTimeout && r.ms < 1500);
 
   engine::CancelToken cancel;
   std::thread asker([&] {
@@ -332,17 +334,17 @@ inline void validateCases(engine::Engine& e) {
                           std::chrono::steady_clock::now() - begin)
                           .count();
   asker.join();
-  CHECK(r.status == Status::Error && contains(r.message, "asked to stop"));
-  CHECK(took < 800);  // cancelled after 300 ms; within 500 ms of that
+  GPS_CHECK(r.status == Status::kError && contains(r.message, "asked to stop"));
+  GPS_CHECK(took < 800);  // cancelled after 300 ms; within 500 ms of that
   if (!(took < 800)) std::printf("   cancel took %.0f ms\n", took);
 }
 
 // Step 3: samples of a run that is measured.
-inline void metricsCases(engine::Engine& e) {
+inline void MetricsCases(engine::Engine& e) {
   std::puts("-- samples");
-  auto measured = [&](const Plan& plan, long timeoutMs, bool measure,
+  auto measured = [&](const Plan& plan, long timeout_ms, bool measure,
                       Collect& seen) {
-    auto handle = e.run(plan, {}, {timeoutMs, measure},
+    auto handle = e.run(plan, {}, {timeout_ms, measure},
                         std::shared_ptr<Collect>(&seen, [](Collect*) {}));
     return handle.wait();
   };
@@ -352,35 +354,36 @@ inline void metricsCases(engine::Engine& e) {
   ten.links = {ln("v", "src", "i", "sink"), ln("i", "src", "k", "sink")};
   {
     Collect seen;
-    CHECK(measured(ten, 0, true, seen).end == End::Eos);
-    CHECK(!seen.samples.empty() && seen.done && !seen.late);
+    GPS_CHECK(measured(ten, 0, true, seen).end == End::kEos);
+    GPS_CHECK(!seen.samples.empty() && seen.done && !seen.late);
     std::uint64_t out = 0, passed = 0;
     for (const auto& s : seen.samples) {
-      CHECK(s.elements.size() == 3 && s.elements[0].element == "v" &&
-            s.elements[2].element == "k");
-      out += s.elements[0].outputBuffers;
-      passed += s.elements[1].inputBuffers;
+      GPS_CHECK(s.elements.size() == 3 && s.elements[0].element == "v" &&
+                s.elements[2].element == "k");
+      out += s.elements[0].output_buffers;
+      passed += s.elements[1].input_buffers;
     }
-    CHECK(out == 10 && passed == 10);
-    CHECK(!seen.samples.empty() && seen.samples.back().elements[0].queueMs <
-                                       0);  // unknown stays unknown
+    GPS_CHECK(out == 10 && passed == 10);
+    GPS_CHECK(!seen.samples.empty() &&
+              seen.samples.back().elements[0].queue_ms <
+                  0);  // unknown stays unknown
   }
   {
     Collect seen;
-    CHECK(measured(ten, 0, false, seen).end == End::Eos);
-    CHECK(seen.samples.empty());
+    GPS_CHECK(measured(ten, 0, false, seen).end == End::kEos);
+    GPS_CHECK(seen.samples.empty());
   }
   {  // a live run: a sample every 250 ms and one at the end
     Plan p = ten;
     p.elements[0].props = {{"is-live", "true"}};
     Collect seen;
-    CHECK(measured(p, 900, true, seen).end == End::Timeout);
-    CHECK(seen.samples.size() >= 3);
+    GPS_CHECK(measured(p, 900, true, seen).end == End::kTimeout);
+    GPS_CHECK(seen.samples.size() >= 3);
     bool age = false;
-    for (const auto& s : seen.samples) age = age || s.elements[0].ageMs >= 0;
-    CHECK(age);
+    for (const auto& s : seen.samples) age = age || s.elements[0].age_ms >= 0;
+    GPS_CHECK(age);
     for (size_t i = 1; i < seen.samples.size(); ++i)
-      CHECK(seen.samples[i].elapsedMs > seen.samples[i - 1].elapsedMs);
+      GPS_CHECK(seen.samples[i].elapsed_ms > seen.samples[i - 1].elapsed_ms);
   }
   {  // refused while it runs: what was measured until then is still told
     Plan p;
@@ -388,26 +391,26 @@ inline void metricsCases(engine::Engine& e) {
                   el("w", "wavenc"), el("d", "decodebin")};
     p.links = {ln("a", "src", "w", "sink"), ln("w", "src", "d", "sink")};
     Collect seen;
-    CHECK(measured(p, 5000, true, seen).end == End::Refused);
-    CHECK(!seen.samples.empty() && !seen.late);
+    GPS_CHECK(measured(p, 5000, true, seen).end == End::kRefused);
+    GPS_CHECK(!seen.samples.empty() && !seen.late);
   }
 }
 
 // Step 3: a description imported; the plan it gives is one the same engine
 // accepts.
-inline void importCases(engine::Engine& e) {
+inline void ImportCases(engine::Engine& e) {
   std::puts("-- import");
-  auto imported = [&](const std::string& text, long probeMs) {
-    auto r = e.import(text, probeMs);
+  auto imported = [&](const std::string& text, long probe_ms) {
+    auto r = e.import(text, probe_ms);
     if (auto* why = std::get_if<std::string>(&r))
       std::printf("   %s -> %s\n", text.c_str(), why->c_str());
-    CHECK(std::holds_alternative<model::Imported>(r));
+    GPS_CHECK(std::holds_alternative<model::Imported>(r));
     return std::holds_alternative<model::Imported>(r)
                ? std::get<model::Imported>(r)
                : model::Imported{};
   };
-  auto why = [&](const std::string& text, long probeMs) {
-    auto r = e.import(text, probeMs);
+  auto why = [&](const std::string& text, long probe_ms) {
+    auto r = e.import(text, probe_ms);
     return std::holds_alternative<std::string>(r) ? std::get<std::string>(r)
                                                   : "";
   };
@@ -422,53 +425,55 @@ inline void importCases(engine::Engine& e) {
     const auto r = e.validate(imported(text, 2000).plan, {5000, {}},
                               engine::CancelToken{});
     if (!r.complete) std::printf("   %s: %s\n", text, r.message.c_str());
-    CHECK(r.status == engine::Report::Status::Ok && r.complete);
+    GPS_CHECK(r.status == engine::Report::Status::kOk && r.complete);
   }
   std::string mixer = "compositor name=mix ! fakesink sync=false";
   for (int i = 0; i < 6; ++i)
     mixer += " videotestsrc num-buffers=3 pattern=" + std::to_string(i) +
              " ! mix.sink_" + std::to_string(i);
   const auto mixed = imported(mixer, 0);
-  CHECK(mixed.plan.elements.size() == 8 && mixed.plan.links.size() == 7 &&
-        mixed.next == 8 && mixed.requestSink.size() == 1);
+  GPS_CHECK(mixed.plan.elements.size() == 8 && mixed.plan.links.size() == 7 &&
+            mixed.next == 8 && mixed.request_sink.size() == 1);
   for (size_t i = 0; i < 6 && i < mixed.plan.links.size(); ++i)
-    CHECK(mixed.plan.links[i].src.element ==
-              "videotestsrc_" + std::to_string(i) &&
-          mixed.plan.links[i].sink.name == "sink_%u");
-  CHECK(run(e, mixed.plan, {}, 10000).end == End::Eos);
-  CHECK(contains(why("no_such_element_xyz ! fakesink", 0),
-                 "no_such_element_xyz"));
-  CHECK(contains(why("queue name=q ! identity ! q.", 0), "cycle"));
+    GPS_CHECK(mixed.plan.links[i].src.element ==
+                  "videotestsrc_" + std::to_string(i) &&
+              mixed.plan.links[i].sink.name == "sink_%u");
+  GPS_CHECK(run(e, mixed.plan, {}, 10000).end == End::kEos);
+  GPS_CHECK(contains(why("no_such_element_xyz ! fakesink", 0),
+                     "no_such_element_xyz"));
+  GPS_CHECK(contains(why("queue name=q ! identity ! q.", 0), "cycle"));
   for (long bad : {-1L, 10001L})
-    CHECK(contains(why("videotestsrc ! fakesink", bad), "probe time must be"));
+    GPS_CHECK(
+        contains(why("videotestsrc ! fakesink", bad), "probe time must be"));
 }
 
 // Step 4: a plugin dropped in a searched folder is known after refresh().
-inline void refreshCases(engine::Engine& e, const std::string& tmp) {
+inline void RefreshCases(engine::Engine& e, const std::string& tmp) {
   std::puts("-- refresh");
   Plan p;
   p.elements = {el("v", "videotestsrc", {{"num-buffers", "3"}}),
                 el("x", "gpstestsound"), el("k", "fakesink")};
   p.links = {ln("v", "src", "x", "sink"), ln("x", "src", "k", "sink")};
-  CHECK(!lists(e, "gpstestsound"));
-  CHECK(e.validate(p, {}, engine::CancelToken{}).errorElement == "x");
-  drop(testPlugin("sound"), tmp + "/plugins");
+  GPS_CHECK(!lists(e, "gpstestsound"));
+  GPS_CHECK(e.validate(p, {}, engine::CancelToken{}).error_element == "x");
+  drop(TestPlugin("sound"), tmp + "/plugins");
   e.refresh();
-  CHECK(lists(e, "gpstestsound"));
-  CHECK(std::holds_alternative<model::FactoryInfo>(e.factory("gpstestsound")));
-  CHECK(e.validate(p, {}, engine::CancelToken{}).status ==
-        engine::Report::Status::Ok);
-  CHECK(run(e, p).end == End::Eos);
+  GPS_CHECK(lists(e, "gpstestsound"));
+  GPS_CHECK(
+      std::holds_alternative<model::FactoryInfo>(e.factory("gpstestsound")));
+  GPS_CHECK(e.validate(p, {}, engine::CancelToken{}).status ==
+            engine::Report::Status::kOk);
+  GPS_CHECK(run(e, p).end == End::kEos);
 }
 
 // Everything; the caller finishes with gps::testing::finish.
-inline void engineContract(engine::Engine& e, const std::string& tmp) {
-  runCases(e, tmp);
-  catalogCases(e);
-  validateCases(e);
-  metricsCases(e);
-  importCases(e);
-  refreshCases(e, tmp);
+inline void EngineContract(engine::Engine& e, const std::string& tmp) {
+  RunCases(e, tmp);
+  CatalogCases(e);
+  ValidateCases(e);
+  MetricsCases(e);
+  ImportCases(e);
+  RefreshCases(e, tmp);
 }
 
 }  // namespace gps::contract

@@ -36,78 +36,78 @@ class Out {
 
 template <class T, class Wrap>
 std::string answer(const std::variant<T, std::string>& r, Wrap wrap) {
-  if (auto* why = std::get_if<std::string>(&r)) return wire::errorLine(*why);
-  return wire::resultLine(wrap(std::get<T>(r)));
+  if (auto* why = std::get_if<std::string>(&r)) return wire::ErrorLine(*why);
+  return wire::ResultLine(wrap(std::get<T>(r)));
 }
 auto same = [](const auto& v) { return v; };
 
-bool ended() { return gps::os::stopRequested() || gps::os::inputEnded(); }
+bool ended() { return gps::os::StopRequested() || gps::os::InputEnded(); }
 
 struct Forward : engine::RunObserver {
   explicit Forward(Out& out) : out(out) {}
   Out& out;
-  void log(const std::string& line) override { out.line(wire::logLine(line)); }
+  void log(const std::string& line) override { out.line(wire::LogLine(line)); }
   void sample(const engine::MetricsSample& s) override {
-    out.line(wire::sampleLine(s));
+    out.line(wire::SampleLine(s));
   }
   void finished(const engine::RunResult&) override {}
 };
 
 std::string run(engine::Engine& engine, const wire::Request& q, Out& out) {
   engine::RunHandle handle =
-      engine.run(q.plan, q.values, {q.timeoutMs, q.measure},
+      engine.run(q.plan, q.values, {q.timeout_ms, q.measure},
                  std::make_shared<Forward>(out));
-  return wire::resultLine(handle.waitUntil(ended, engine::policy::kStopPollMs));
+  return wire::ResultLine(handle.WaitUntil(ended, engine::policy::kStopPollMs));
 }
 
 std::string reply(engine::Engine& engine, const wire::Request& q, Out& out) {
   using Op = wire::Request::Op;
   switch (q.op) {
-    case Op::Version:
-      return wire::resultLine(engine.version());
-    case Op::Factories:
-      return wire::resultLine(wire::FactoryList{engine.factories()});
-    case Op::Factory:
+    case Op::kVersion:
+      return wire::ResultLine(engine.version());
+    case Op::kFactories:
+      return wire::ResultLine(wire::FactoryList{engine.factories()});
+    case Op::kFactory:
       return answer(engine.factory(q.text), same);
-    case Op::Compatible:
+    case Op::kCompatible:
       return answer(engine.compatible(q.text),
                     [](const auto& v) { return wire::CompatibleFactories{v}; });
-    case Op::Caps:
+    case Op::kCaps:
       return answer(engine.caps(q.text), same);
-    case Op::PluginFile:
-      return answer(engine.pluginFile(q.text),
+    case Op::kPluginFile:
+      return answer(engine.PluginFile(q.text),
                     [](const auto& v) { return wire::FactoryList{v}; });
-    case Op::Validate: {
+    case Op::kValidate: {
       engine::CancelToken cancel(ended);
-      engine::ValidateOptions options{q.timeoutMs, [&](const std::string& l) {
-                                        out.line(wire::logLine(l));
+      engine::ValidateOptions options{q.timeout_ms, [&](const std::string& l) {
+                                        out.line(wire::LogLine(l));
                                       }};
-      return wire::resultLine(engine.validate(q.plan, options, cancel));
+      return wire::ResultLine(engine.validate(q.plan, options, cancel));
     }
-    case Op::Run:
+    case Op::kRun:
       return run(engine, q, out);
-    case Op::Import:
-      return answer(engine.import(q.text, q.timeoutMs), same);
+    case Op::kImport:
+      return answer(engine.import(q.text, q.timeout_ms), same);
   }
-  return wire::errorLine("unknown request");
+  return wire::ErrorLine("unknown request");
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
   Out out;
-  os::catchStopSignals(engine::policy::kStopForceKillMs);
+  os::CatchStopSignals(engine::policy::kStopForceKillMs);
   std::string why;
   if (!gst::init(&argc, &argv, &why)) {
-    out.line(wire::errorLine(why));
+    out.line(wire::ErrorLine(why));
     return 2;
   }
   engine::LocalEngine engine;
   for (std::string line;
-       !os::stopRequested() && std::getline(std::cin, line);) {
-    const auto request = wire::requestOf(line);
+       !os::StopRequested() && std::getline(std::cin, line);) {
+    const auto request = wire::RequestOf(line);
     out.line(request ? reply(engine, *request, out)
-                     : wire::errorLine("not a request: " + line.substr(0, 80)));
+                     : wire::ErrorLine("not a request: " + line.substr(0, 80)));
   }
   return 0;
 }

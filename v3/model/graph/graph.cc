@@ -31,7 +31,7 @@ bool Graph::holds(const std::string& copy) const {
                      });
 }
 
-bool Graph::isReference(const Template& copy) const {
+bool Graph::IsReference(const Template& copy) const {
   return !copy.get("parent") && !holds(copy.id);
 }
 
@@ -51,7 +51,7 @@ std::string ElementNames::fresh(const std::string& factory) {
   }
 }
 
-int suffixOf(const std::string& name) {
+int SuffixOf(const std::string& name) {
   const size_t u = name.rfind('_');
   if (u == std::string::npos || u + 1 >= name.size() || name.size() - u > 9)
     return -1;

@@ -1,6 +1,6 @@
 # v3 — Google C++ stili ve kuralların araçla denetlenmesi
 
-> Durum: plan, ikinci sürüm (2026-12-15); S0–S4 bitti (2026-12-15, §2.5–§2.8). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
+> Durum: plan, ikinci sürüm (2026-12-15); S0–S5 bitti (2026-12-15, §2.5–§2.9). Kullanıcının kararı: v3'te Google C++ Style Guide tamamen uygulanır; kurallar elle değil
 > araçla denetlenir; araçlar ancak işimizi kolaylaştırıyorsa alınır. 7. adımdan önce gelir; 7. adımın tanımı yeni adlarla yeniden yazılır.
 > Kaynaklar §9'da.
 
@@ -233,6 +233,29 @@ Planda lisans satırı ilk satırdı; ama AGENTS.md, `docs/architecture/modules.
 10 testi var. clang-tidy'nin ad kuralı koruyucunun sondaki `_`'ını kabul etmiyordu (62 bulgu); `.clang-tidy`'ye yalnız
 `^GPS_[A-Z0-9_]+_H_$` için istisna. Derleme ve 62 test geçti, biçim 0 yer, clang-tidy 3 404 bulgu (S3'le aynı).
 
+### 2.9 S5: adlar (2026-12-15)
+
+Docker'da (clang-tidy 23.1.8): yalnız `readability-identifier-naming` ile her kaynağın düzeltmeleri `--export-fixes` ile alındı
+(22 sn); bir betik, PascalCase hâli bir tür adına eşit olan fonksiyonları `snake_case`'e çevirdi (yalnız 3: `buildError`,
+`frameFn`, `padOrigin`; tek kelimelik küçük harfli adlar zaten `snake_case` sayıldığı için `value()` gibi erişimciler hiç
+değişmedi); `clang-apply-replacements` uyguladı: 0 çakışma, 176 dosya. Ad bulguları 909 → 0.
+
+- **Yapılandırmaya eklenen istisnalar** (ilk deneme bunları da değiştirdi; ağaç geri alınıp yeniden yapıldı): GStreamer'ın C struct
+  etiketleri (`_GstElement`... önden bildirimler) ve GStreamer'ın adıyla okuduğu makrolar (`PACKAGE`, `GST_CAT_DEFAULT`).
+  Test makroları `CHECK` → `GPS_CHECK` oldu (Google: makrolar proje önekli).
+- **clang-tidy'nin erişemediği yerler, elle:** `auto` parametreli lambdaların içi (bağımlı adlar: `tableIn`, `templateName`,
+  `nameOf`, `ageCount`, `qosDropped`), makro gövdeleri (`module.h`'nin `GPS_PACKAGED_PIPELINE`'ı, `bin_host.h`'nin `GPS_GST_PLUGIN`'i,
+  `wire.cc`'nin açık şablon örneklemesi), sınıf dışında tanımlanan iki yöntem (`PluginFile`), aşırı yüklenmiş bir şablon fonksiyon
+  (`UnknownOption`), anahtar sözcükle çakışan bir değişken (`inline_` → `inline_group`) ve yeniden adlandırmanın yarattığı bir
+  gölgeleme (`frames.cc`: yerel `caps_` → `caps`, üyeyi gölgeledi; yerel ad `parsed` oldu).
+- **Yorumlar:** eski adı geçen 54 yorumun 43'ü yeni adlara çevrildi. Kalanlar bilerek eski: v2'nin fonksiyon adları ve
+  `wire.h`'deki JSON anahtarları/işlem adları (dış sözleşme). Ham dizgilerin içi (kılavuz, şablonlar) atlandı.
+- **Dış sözleşmeler:** değişen 176 dosyanın hiçbirinde dizgi metni değişmedi (HEAD ile karşılaştırıldı); JSON anahtarları, CLI
+  metinleri, MCP adları, üretilen kod aynı. `sdk/` ve dışa açık C sembolleri (`gps_*`) değişmedi.
+
+Derleme ve 62 test geçti; biçim iki sürümde 0 yer; clang-tidy 2 501 bulgu (include 1 698, süslü parantez 615, `long` 101,
+`using namespace` 48, özel üyeler 32, `<filesystem>` 7): S6'nın işi.
+
 ## 3. Kuralların sahipleri
 
 | Kural | Sahibi | Nereden okur |
@@ -383,7 +406,7 @@ bulgular `$GPS_BUILD/lint-findings.txt`'e yazılır. Çıkış kodu 0 = bulgu yo
 | S2 ✓ | `git mv *.cpp → *.cc` (yalnız taşıma ve CMake'teki dosya adları; S2a); yorumlardaki adlar ve `check_uses.py`'de dosya adı kuralı (S2b). Kullanıcıya verilen dosyalar (`<id>.cpp`, `example_host.cpp`, `src/pipeline.cpp`) ve v2'ye atıflar adını korur | dosya adları |
 | S3 ✓ | `.clang-format` Google; `clang-format -i` | yalnız biçim |
 | S4 ✓ | Koruyucular, lisans satırı | betikle |
-| S5 | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
+| S5 ✓ | Adlar: `--fix` + çakışma kuralı + kalanlar elle | en büyük commit |
 | S6 | C++20, `int64_t`, istisnasızlık, `<filesystem>`, `using namespace`, IWYU, `explicit`/`override` | modül modül |
 | S7 | `coding-style.md` v3 bölümü; AGENTS doğrulama komutlarına `lint.sh --all`; `.git-blame-ignore-revs` | belgeler |
 | S8 | clang-uml diyagramları (`v3/.clang-uml`); CI işi | `docs/v3/diagrams/`, `.github/` |

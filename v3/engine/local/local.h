@@ -21,7 +21,7 @@ class LocalEngine : public Engine {
       const std::string& caps) override;
   std::variant<model::ParsedCaps, std::string> caps(
       const std::string& text) override;
-  std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+  std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
       const std::string& path) override;  // in this process
   void refresh()
       override;  // a plugin already loaded stays as it was: engine.supervisor
@@ -32,7 +32,7 @@ class LocalEngine : public Engine {
                 const RunOptions& options,
                 std::shared_ptr<RunObserver> observer) override;
   std::variant<model::Imported, std::string> import(
-      const std::string& launchText, long probeMs) override;
+      const std::string& launch_text, long probe_ms) override;
 };
 
 }  // namespace gps::engine

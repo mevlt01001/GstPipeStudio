@@ -13,7 +13,7 @@ namespace gps::gst {
 bool init(int* argc, char*** argv, std::string* error);
 
 // The plugins in folder and below can be used in this process from now on.
-void scanPlugins(const std::string& folder);
+void ScanPlugins(const std::string& folder);
 
 }  // namespace gps::gst
 

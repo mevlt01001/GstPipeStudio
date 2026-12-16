@@ -16,12 +16,12 @@ namespace gps::testing {
 struct FakeEngine : engine::Engine {
   std::map<std::string, model::FactoryInfo> known;
   std::function<engine::Report(const model::Plan&, const engine::CancelToken&)>
-      onValidate;
+      on_validate;
   std::function<engine::RunHandle(const model::Plan&, const engine::RunOptions&,
                                   std::shared_ptr<engine::RunObserver>)>
-      onRun;
+      on_run;
   std::function<std::variant<model::Imported, std::string>(const std::string&)>
-      onImport;
+      on_import;
 
   // pads: "sink|<src_%u?"; '<' a src pad, '?' at the end Request, '~'
   // Sometimes, else Always. properties: "-name" read-only.
@@ -29,20 +29,20 @@ struct FakeEngine : engine::Engine {
              const std::vector<std::string>& properties = {}) {
     model::FactoryInfo info;
     info.entry.factory = factory;
-    info.entry.isSource = true;
+    info.entry.is_source = true;
     for (size_t at = 0; at < pads.size();) {
       const size_t bar = std::min(pads.find('|', at), pads.size());
       model::PadTemplateInfo t;
       t.name = pads.substr(at, bar - at);
-      if (t.name.back() == '?') t.presence = model::PadPresence::Request;
-      if (t.name.back() == '~') t.presence = model::PadPresence::Sometimes;
-      if (t.presence != model::PadPresence::Always) t.name.pop_back();
-      t.isSrc = t.name[0] == '<';
-      if (t.isSrc)
+      if (t.name.back() == '?') t.presence = model::PadPresence::kRequest;
+      if (t.name.back() == '~') t.presence = model::PadPresence::kSometimes;
+      if (t.presence != model::PadPresence::kAlways) t.name.pop_back();
+      t.is_src = t.name[0] == '<';
+      if (t.is_src)
         t.name.erase(0, 1);
       else
-        info.entry.isSource = false;
-      info.padTemplates.push_back(t);
+        info.entry.is_source = false;
+      info.pad_templates.push_back(t);
       at = bar + 1;
     }
     for (const std::string& p : properties) {
@@ -63,7 +63,7 @@ struct FakeEngine : engine::Engine {
   engine::Report validate(const model::Plan& plan,
                           const engine::ValidateOptions&,
                           const engine::CancelToken& cancel) override {
-    return onValidate ? onValidate(plan, cancel) : engine::Report{};
+    return on_validate ? on_validate(plan, cancel) : engine::Report{};
   }
 
   std::vector<model::FactoryEntry> factories() override {
@@ -75,12 +75,12 @@ struct FakeEngine : engine::Engine {
       const model::Plan& plan, const model::ParamValues&,
       const engine::RunOptions& options,
       std::shared_ptr<engine::RunObserver> observer) override {
-    return onRun ? onRun(plan, options, std::move(observer))
-                 : engine::RunHandle(nullptr);
+    return on_run ? on_run(plan, options, std::move(observer))
+                  : engine::RunHandle(nullptr);
   }
   std::variant<model::Imported, std::string> import(const std::string& text,
                                                     long) override {
-    return onImport ? onImport(text) : "fake";
+    return on_import ? on_import(text) : "fake";
   }
 
   // Not asked by any of them.
@@ -93,7 +93,7 @@ struct FakeEngine : engine::Engine {
       const std::string&) override {
     return std::string("fake");
   }
-  std::variant<std::vector<model::FactoryEntry>, std::string> pluginFile(
+  std::variant<std::vector<model::FactoryEntry>, std::string> PluginFile(
       const std::string&) override {
     return std::string("fake");
   }

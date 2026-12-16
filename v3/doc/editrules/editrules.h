@@ -29,13 +29,13 @@ using Values = std::map<std::string, std::string>;
 // ("src_%u#1"), or "": the only one the element can offer that fits the other
 // end.
 struct Ends {
-  std::string src, srcPad, sink, sinkPad;
+  std::string src, src_pad, sink, sink_pad;
 };
 
 // The pads of a template's content a link to a reference of it may name, as
 // "<member>.<pad>": those without a link inside. A Request src pad is none: its
 // element would have to ask for it, and that is in the template.
-std::vector<model::PadTemplateInfo> openPads(const model::Graph& content,
+std::vector<model::PadTemplateInfo> OpenPads(const model::Graph& content,
                                              engine::Catalog& catalog);
 
 class Editor {
@@ -51,7 +51,7 @@ class Editor {
   };
   std::variant<Added, std::string> add(const std::string& factory,
                                        const Values& properties);
-  std::variant<Added, std::string> addTemplate(
+  std::variant<Added, std::string> AddTemplate(
       const std::string& name, const Values& parameters);  // a reference to it
   Added append(const model::Graph& other);  // an imported document's elements,
                                             // under new names, and its links
@@ -59,19 +59,19 @@ class Editor {
   // what it stood between is linked.
   Why remove(const std::string& element, bool heal);
   // nullopt: the default. Of a reference: its template's parameters.
-  Why setProperties(
+  Why SetProperties(
       const std::string& element,
       const std::map<std::string, std::optional<std::string>>& values);
   Why connect(
       const Ends& ends, const std::string& caps,
-      const Values& sinkPadProps = {});  // of the sink pad: compositor's xpos
+      const Values& sink_pad_props = {});  // of the sink pad: compositor's xpos
   // By the src pad of the link; "" the element's only linked one. A Request pad
   // goes with its link, and the later ones of its template move down: a pad
   // left without a link would keep the pipeline from running.
   Why disconnect(const std::string& element, const std::string& pad);
-  Why setCaps(const std::string& element, const std::string& pad,
+  Why SetCaps(const std::string& element, const std::string& pad,
               const std::string& caps);
-  Why setSinkPadProperties(
+  Why SetSinkPadProperties(
       const std::string& element, const std::string& pad,
       const std::map<std::string, std::optional<std::string>>& values);
   // A known name: elsewhere now. Of a reference: "<member>.<property>", or one
@@ -86,16 +86,16 @@ class Editor {
   };
   using Pads = std::vector<model::PadTemplateInfo>;
   struct Node;
-  std::optional<Node> nodeOf(const std::string& name) const;
-  Why sinkPadProblem(const model::SinkPadKey& pad,
+  std::optional<Node> NodeOf(const std::string& name) const;
+  Why SinkPadProblem(const model::SinkPadKey& pad,
                      const std::string& property) const;
-  Pads padsOf(const std::string& element, bool src, const std::string& pad)
+  Pads PadsOf(const std::string& element, bool src, const std::string& pad)
       const;  // pad "": all; none when they are not known
   // others: what the link may go on to at its other end.
-  std::variant<SrcEnd, std::string> freeSrc(const std::string& element,
+  std::variant<SrcEnd, std::string> FreeSrc(const std::string& element,
                                             const std::string& pad,
                                             const Pads& others);
-  std::variant<model::SinkPadKey, std::string> freeSink(
+  std::variant<model::SinkPadKey, std::string> FreeSink(
       const std::string& element, const std::string& pad, const Pads& others);
 
   model::Graph& graph_;

@@ -50,11 +50,11 @@ class Worker {
   bool alive();
   // Sends the request and reads until its result or error line. Log lines and
   // stderr lines go to log, a run's samples to sample (both may be empty). When
-  // stop() turns true or watchdogMs (0 = none) passes, SIGTERM is sent and the
+  // stop() turns true or watchdog_ms (0 = none) passes, SIGTERM is sent and the
   // answer still waited for, kKillAfterTermMs at most.
   Answer ask(const wire::Request& request,
              const std::function<void(const std::string&)>& log,
-             const std::function<bool()>& stop, long watchdogMs,
+             const std::function<bool()>& stop, long watchdog_ms,
              const std::function<void(const MetricsSample&)>& sample = {});
 
  private:

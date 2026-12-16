@@ -22,15 +22,15 @@ class JsonOut {
   int saved_ = 1;
 };
 
-// SIGINT and SIGTERM set stopRequested(); forceEndMs after the first one the
+// SIGINT and SIGTERM set StopRequested(); force_end_ms after the first one the
 // process ends (SIGALRM's default action).
-void catchStopSignals(long forceEndMs);
-bool stopRequested();
+void CatchStopSignals(long force_end_ms);
+bool StopRequested();
 // True when stdin's other end was closed: the process that feeds this one went
 // away.
-bool inputEnded();
+bool InputEnded();
 // The folder this program is in, however it was started.
-std::string programFolder();
+std::string ProgramFolder();
 
 }  // namespace gps::os
 

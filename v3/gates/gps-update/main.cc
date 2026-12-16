@@ -26,24 +26,24 @@ using namespace gps;
 
 const char* const kUsage = "gps-update <plan.conf> [--timeout-ms N]";
 
-void logLine(const std::string& line) {
+void LogLine(const std::string& line) {
   std::fprintf(stderr, "%s\n", line.c_str());
 }
 
 int usage(os::JsonOut& out, const std::string& message) {
-  logLine(message);
-  out.line(wire::toJson(wire::ErrorReply{message}));
+  LogLine(message);
+  out.line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
 // A file that cannot be validated is still a result: the work was done, the
 // answer is "error".
 int failed(os::JsonOut& out, const std::string& message) {
-  logLine(message);
+  LogLine(message);
   engine::Report r;
-  r.status = engine::Report::Status::Error;
+  r.status = engine::Report::Status::kError;
   r.message = message;
-  out.line(wire::toJson(r));
+  out.line(wire::ToJson(r));
   return 0;
 }
 
@@ -53,21 +53,21 @@ int main(int argc, char** argv) {
   os::JsonOut out;
   std::string why;
   if (!gst::init(&argc, &argv, &why)) {
-    logLine("GStreamer cannot start: " + why);
+    LogLine("GStreamer cannot start: " + why);
     return 2;
   }
 
   std::vector<std::string> args(argv + 1, argv + argc);
   engine::ValidateOptions options;
-  options.log = logLine;
+  options.log = LogLine;
   std::string path;
   for (size_t i = 0; i < args.size(); ++i) {
     if (args[i] == "--timeout-ms") {
       if (i + 1 >= args.size())
         return usage(out, "--timeout-ms needs a number of milliseconds");
-      const auto ms = engine::policy::timeoutFromText(args[++i]);
+      const auto ms = engine::policy::TimeoutFromText(args[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
-      options.timeoutMs = std::get<long>(ms);
+      options.timeout_ms = std::get<long>(ms);
     } else if (path.empty() && args[i].rfind("--", 0) != 0) {
       path = args[i];
     } else {
@@ -79,14 +79,14 @@ int main(int argc, char** argv) {
   const char* library =
       std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
                                          // here, passed down
-  auto planned = doc::planOfFile(path, os::pathList(library ? library : ""));
+  auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* bad = std::get_if<std::string>(&planned))
     return failed(out, path + ": " + *bad);
 
-  os::catchStopSignals(engine::policy::kStopForceKillMs);
+  os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
-  const engine::CancelToken cancel(os::stopRequested);
-  out.line(wire::toJson(
+  const engine::CancelToken cancel(os::StopRequested);
+  out.line(wire::ToJson(
       engine.validate(std::get<model::Plan>(planned), options, cancel)));
   return 0;
 }

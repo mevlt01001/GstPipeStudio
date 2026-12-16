@@ -41,18 +41,18 @@ constexpr long kImportProbeMs =
 
 Answer no(const std::string& why) { return {why, false}; }
 
-bool isEmpty(const model::Graph& g) {
+bool IsEmpty(const model::Graph& g) {
   return g.elements().empty() && g.templates().empty();
 }
 
 void list(json::Writer& w, const std::vector<std::string>& all) {
-  w.beginArray();
+  w.BeginArray();
   for (const std::string& s : all) w.string(s);
   w.end();
 }
 
-std::string validationJson(const doc::Validation& v) {
-  return wire::toJson(wire::Validation{v.report, v.left});
+std::string ValidationJson(const doc::Validation& v) {
+  return wire::ToJson(wire::Validation{v.report, v.left});
 }
 
 // ---- the operations
@@ -65,12 +65,12 @@ Why clear(Editing& e, const json::Value&) {
 
 using Added = std::variant<doc::Editor::Added, std::string>;
 
-doc::Values propertiesOf(const json::Value& op, const char* field) {
+doc::Values PropertiesOf(const json::Value& op, const char* field) {
   doc::Values properties;
   if (const json::Value* all = given(op, field)) {
     for (const auto& [name, value] : all->members) {
-      if (value.type != json::Value::Type::Null)
-        properties[name] = textOf(value);
+      if (value.type != json::Value::Type::kNull)
+        properties[name] = TextOf(value);
     }
   }
   return properties;
@@ -87,7 +87,7 @@ Why named(Editing& e, const json::Value& op, const Added& added) {
 }
 
 // gst-launch's way to set a pad's property, which some know.
-Why padPropertyProblem(const std::string& property) {
+Why PadPropertyProblem(const std::string& property) {
   if (property.find("::") == std::string::npos) return std::nullopt;
   return property +
          " is a property of a pad, not of the element: give it as sinkPadProps "
@@ -96,34 +96,34 @@ Why padPropertyProblem(const std::string& property) {
          "\": ..} to connect, or to set_sink_pad_props when it is linked";
 }
 
-Why addElement(Editing& e, const json::Value& op) {
-  const doc::Values properties = propertiesOf(op, "props");
+Why AddElement(Editing& e, const json::Value& op) {
+  const doc::Values properties = PropertiesOf(op, "props");
   for (const auto& p : properties) {
-    if (auto why = padPropertyProblem(p.first)) return why;
+    if (auto why = PadPropertyProblem(p.first)) return why;
   }
   return named(e, op, e.editor.add(text(op, "factory"), properties));
 }
-Why addTemplate(Editing& e, const json::Value& op) {
+Why AddTemplate(Editing& e, const json::Value& op) {
   return named(
       e, op,
-      e.editor.addTemplate(text(op, "template"), propertiesOf(op, "props")));
+      e.editor.AddTemplate(text(op, "template"), PropertiesOf(op, "props")));
 }
 
 using Changes =
     std::map<std::string, std::optional<std::string>>;  // nullopt: the default
 
-std::optional<std::string> changeTo(const json::Value& v) {
-  return v.type == json::Value::Type::Null
+std::optional<std::string> ChangeTo(const json::Value& v) {
+  return v.type == json::Value::Type::kNull
              ? std::nullopt
-             : std::optional<std::string>(textOf(v));
+             : std::optional<std::string>(TextOf(v));
 }
-Changes changesIn(const json::Value& object) {
+Changes ChangesIn(const json::Value& object) {
   Changes out;
-  for (const auto& [name, v] : object.members) out[name] = changeTo(v);
+  for (const auto& [name, v] : object.members) out[name] = ChangeTo(v);
   return out;
 }
 
-Why setProperty(Editing& e, const json::Value& op) {
+Why SetProperty(Editing& e, const json::Value& op) {
   const json::Value* several = given(op, "properties");
   const json::Value* value = op.find("value");
   const std::string property = text(op, "property");
@@ -132,25 +132,25 @@ Why setProperty(Editing& e, const json::Value& op) {
   if (!several && !value)
     return "value is missing; null is the property's default";
   const Changes values =
-      several ? changesIn(*several) : Changes{{property, changeTo(*value)}};
+      several ? ChangesIn(*several) : Changes{{property, ChangeTo(*value)}};
   for (const auto& v : values) {
-    if (auto why = padPropertyProblem(v.first)) return why;
+    if (auto why = PadPropertyProblem(v.first)) return why;
   }
-  return e.editor.setProperties(e.element(op, "element"), values);
+  return e.editor.SetProperties(e.element(op, "element"), values);
 }
 
-Why addLaunch(Editing& e, const json::Value& op) {
+Why AddLaunch(Editing& e, const json::Value& op) {
   const auto answer = e.engine.import(text(op, "description"), kImportProbeMs);
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   const auto& imported = std::get<model::Imported>(answer);
-  for (const std::string& name : e.editor.append(doc::graphOf(imported)).names)
+  for (const std::string& name : e.editor.append(doc::GraphOf(imported)).names)
     e.created.push_back(name);
   e.warnings.insert(e.warnings.end(), imported.warnings.begin(),
                     imported.warnings.end());
   return std::nullopt;
 }
 
-const Operation* operationNamed(const std::string& name) {
+const Operation* OperationNamed(const std::string& name) {
   for (const Operation& o : operations()) {
     if (o.name == name) return &o;
   }
@@ -159,9 +159,9 @@ const Operation* operationNamed(const std::string& name) {
 
 Why done(Editing& editing, const json::Value& op, size_t number) {
   const std::string where = "op[" + std::to_string(number) + "] ";
-  if (op.type != json::Value::Type::Object) return where + "is no object";
+  if (op.type != json::Value::Type::kObject) return where + "is no object";
   const std::string name = text(op, "op");
-  const Operation* operation = operationNamed(name);
+  const Operation* operation = OperationNamed(name);
   if (!operation) {
     std::string all;
     for (const Operation& o : operations())
@@ -183,43 +183,44 @@ Why done(Editing& editing, const json::Value& op, size_t number) {
 }  // namespace
 
 const std::vector<Operation>& operations() {
-  static const Argument element{
-      "element", Type::Text,
+  static const Argument kElement{
+      "element", Type::kText,
       "the element's name, or the id it got in this call", kRequired};
-  static const Argument src{"src", Type::Text,
-                            "the element the link comes from", kRequired};
-  static const Argument srcPad{"srcPad", Type::Text,
-                               "its src pad; not needed when it has only one"};
-  static const Argument linkedPad{"srcPad", Type::Text,
-                                  "the pad the link comes from; not needed "
-                                  "when the element has only one link out"};
-  static const std::vector<Operation> all{
+  static const Argument kSrc{"src", Type::kText,
+                             "the element the link comes from", kRequired};
+  static const Argument kSrcPad{"srcPad", Type::kText,
+                                "its src pad; not needed when it has only one"};
+  static const Argument kLinkedPad{"srcPad", Type::kText,
+                                   "the pad the link comes from; not needed "
+                                   "when the element has only one link out"};
+  static const std::vector<Operation> kAll{
       {"clear", "empties the document", {}, clear},
       {"add_element",
        "adds an element; with an `id`, later operations of the same call can "
        "name it by that",
-       {{"factory", Type::Text, "which element: the factory's name", kRequired},
-        {"id", Type::Text, "what later operations of this call name it by"},
-        {"props", Type::Object, "its properties, {name: value}"},
-        {"alias", Type::Text},
-        {"x", Type::Number},
-        {"y", Type::Number}},
-       addElement},
+       {{"factory", Type::kText, "which element: the factory's name",
+         kRequired},
+        {"id", Type::kText, "what later operations of this call name it by"},
+        {"props", Type::kObject, "its properties, {name: value}"},
+        {"alias", Type::kText},
+        {"x", Type::kNumber},
+        {"y", Type::kNumber}},
+       AddElement},
       {"add_template",
        "adds a saved pipeline as one element; set its parameters in `props`, "
        "link it as any other",
-       {{"template", Type::Text, "its name in list_templates", kRequired},
-        {"id", Type::Text, "what later operations of this call name it by"},
-        {"props", Type::Object, "its parameters, {name: value}"},
-        {"alias", Type::Text},
-        {"x", Type::Number},
-        {"y", Type::Number}},
-       addTemplate},
+       {{"template", Type::kText, "its name in list_templates", kRequired},
+        {"id", Type::kText, "what later operations of this call name it by"},
+        {"props", Type::kObject, "its parameters, {name: value}"},
+        {"alias", Type::kText},
+        {"x", Type::kNumber},
+        {"y", Type::kNumber}},
+       AddTemplate},
       {"remove_element",
        "removes it with its links; with `autoHeal` (true when not given) what "
        "it stood between is linked",
-       {element,
-        {"autoHeal", Type::Flag,
+       {kElement,
+        {"autoHeal", Type::kFlag,
          "link what it stood between; true when not given"}},
        [](Editing& e, const json::Value& op) {
          return e.editor.remove(e.element(op, "element"),
@@ -228,23 +229,23 @@ const std::vector<Operation>& operations() {
       {"set_property",
        "sets one property (`property`, `value`) or several (`properties`); "
        "null is the default",
-       {element,
-        {"property", Type::Text, "the property's name"},
-        {"value", Type::Text, "its value; null: the default", false, true},
-        {"properties", Type::Object,
+       {kElement,
+        {"property", Type::kText, "the property's name"},
+        {"value", Type::kText, "its value; null: the default", false, true},
+        {"properties", Type::kObject,
          "several, {name: value}, in place of property and value", false,
          true}},
-       setProperty},
+       SetProperty},
       {"connect",
        "links two elements; a Request pad is asked for by it",
-       {src,
-        {"sink", Type::Text, "the element it goes to", kRequired},
-        srcPad,
-        {"sinkPad", Type::Text,
+       {kSrc,
+        {"sink", Type::kText, "the element it goes to", kRequired},
+        kSrcPad,
+        {"sinkPad", Type::kText,
          "the sink pad of the other element; not needed when it has only one"},
-        {"caps", Type::Text,
+        {"caps", Type::kText,
          "what the link must carry: video/x-raw,width=1280"},
-        {"sinkPadProps", Type::Object,
+        {"sinkPadProps", Type::kObject,
          "properties of the sink pad, {name: value}: where compositor puts "
          "this picture, {\"xpos\": 640}",
          false, true}},
@@ -252,44 +253,44 @@ const std::vector<Operation>& operations() {
          return e.editor.connect({e.element(op, "src"), text(op, "srcPad"),
                                   e.element(op, "sink"), text(op, "sinkPad")},
                                  text(op, "caps"),
-                                 propertiesOf(op, "sinkPadProps"));
+                                 PropertiesOf(op, "sinkPadProps"));
        }},
       {"disconnect",
        "removes a link; a Request pad goes with it",
-       {src, linkedPad},
+       {kSrc, kLinkedPad},
        [](Editing& e, const json::Value& op) {
          return e.editor.disconnect(e.element(op, "src"), text(op, "srcPad"));
        }},
       {"set_link_caps",
        "sets what a link must carry",
-       {src,
-        {"caps", Type::Text,
+       {kSrc,
+        {"caps", Type::kText,
          "the caps, video/x-raw,format=RGBA,width=1280; empty: anything",
          kRequired},
-        linkedPad},
+        kLinkedPad},
        [](Editing& e, const json::Value& op) {
-         return e.editor.setCaps(e.element(op, "src"), text(op, "srcPad"),
+         return e.editor.SetCaps(e.element(op, "src"), text(op, "srcPad"),
                                  text(op, "caps"));
        }},
       {"set_sink_pad_props",
        "sets properties of the sink pad a link goes to (compositor's `xpos`, "
        "`ypos`, `alpha`); null is the default",
-       {src,
-        {"sinkPadProps", Type::Object,
+       {kSrc,
+        {"sinkPadProps", Type::kObject,
          "properties of the sink pad, {name: value}: where compositor puts "
          "this picture, {\"xpos\": 640}",
          kRequired, true},
-        linkedPad},
+        kLinkedPad},
        [](Editing& e, const json::Value& op) {
-         return e.editor.setSinkPadProperties(
+         return e.editor.SetSinkPadProperties(
              e.element(op, "src"), text(op, "srcPad"),
-             changesIn(*op.find("sinkPadProps")));
+             ChangesIn(*op.find("sinkPadProps")));
        }},
       {"expose_param",
        "makes a property a run-time parameter: `gps-run <file> <name>=<value>`",
-       {{"name", Type::Text, "the parameter's name", kRequired},
-        element,
-        {"property", Type::Text, "the property's name", kRequired}},
+       {{"name", Type::kText, "the parameter's name", kRequired},
+        kElement,
+        {"property", Type::kText, "the property's name", kRequired}},
        [](Editing& e, const json::Value& op) {
          return e.editor.expose(text(op, "name"), e.element(op, "element"),
                                 text(op, "property"));
@@ -297,38 +298,38 @@ const std::vector<Operation>& operations() {
       {"add_gst_launch",
        "adds what a gst-launch-1.0 line describes; the answer's `created` says "
        "how its elements are named here",
-       {{"description", Type::Text, "videotestsrc ! videoconvert ! fakesink",
+       {{"description", Type::kText, "videotestsrc ! videoconvert ! fakesink",
          kRequired}},
-       addLaunch},
+       AddLaunch},
       {"auto_align",
        "nothing here: a document keeps no positions",
        {},
        [](Editing&, const json::Value&) { return Why{}; }},
   };
-  return all;
+  return kAll;
 }
 
 // ---- the tools
 
-Answer getPipelineState(const Studio& studio, const json::Value&, const Stop&) {
+Answer GetPipelineState(const Studio& studio, const json::Value&, const Stop&) {
   const doc::Session& s = studio.session;
   json::Writer w;
-  w.beginObject()
+  w.BeginObject()
       .key("graph")
-      .raw(wire::toJson(s.graph()))
+      .raw(wire::ToJson(s.graph()))
       .key("path")
       .string(s.path())
       .key("modified")
       .boolean(s.modified());
   w.key("validation");
   if (s.validation())
-    w.raw(validationJson(*s.validation()));
+    w.raw(ValidationJson(*s.validation()));
   else
     w.null();
   return {w.end().str()};
 }
 
-Answer editPipeline(const Studio& studio, const json::Value& arguments,
+Answer EditPipeline(const Studio& studio, const json::Value& arguments,
                     const Stop& stop) {
   const auto& all = arguments.find("operations")->items;
   if (all.empty()) return no("operations is empty");
@@ -353,48 +354,48 @@ Answer editPipeline(const Studio& studio, const json::Value& arguments,
   });
   if (why) return no(*why);
   json::Writer w;
-  w.beginObject().key("ok").boolean(true).key("created");
+  w.BeginObject().key("ok").boolean(true).key("created");
   list(w, created);
   if (!warnings.empty()) {
     w.key("warnings");
     list(w, warnings);
   }
-  return {w.key("graph").raw(wire::toJson(studio.session.graph())).end().str()};
+  return {w.key("graph").raw(wire::ToJson(studio.session.graph())).end().str()};
 }
 
-Answer validatePipeline(const Studio& studio, const json::Value&,
+Answer ValidatePipeline(const Studio& studio, const json::Value&,
                         const Stop& stop) {
-  if (isEmpty(studio.session.graph()))
+  if (IsEmpty(studio.session.graph()))
     return {
         R"({"status":"empty","message":"Pipeline is empty","complete":false,"diagnostics":[],"pads":[]})"};
   const auto answer = studio.session.validate(engine::CancelToken(stop));
   if (auto* why = std::get_if<std::string>(&answer)) return no(*why);
-  return {validationJson(std::get<doc::Validation>(answer))};
+  return {ValidationJson(std::get<doc::Validation>(answer))};
 }
 
-Answer openPipeline(const Studio& studio, const json::Value& arguments,
+Answer OpenPipeline(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
   if (auto why = studio.session.open(text(arguments, "path"))) return no(*why);
   const doc::Session& s = studio.session;
   json::Writer w;
-  w.beginObject()
+  w.BeginObject()
       .key("path")
       .string(s.path())
       .key("modified")
       .boolean(s.modified())
       .key("graph")
-      .raw(wire::toJson(s.graph()));
+      .raw(wire::ToJson(s.graph()));
   return {w.end().str()};
 }
 
-Answer savePipeline(const Studio& studio, const json::Value& arguments,
+Answer SavePipeline(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
   if (auto why = studio.session.save(text(arguments, "path"),
                                      flag(arguments, "overwrite", false)))
     return no(*why);
   json::Writer w;
   return {
-      w.beginObject().key("path").string(studio.session.path()).end().str()};
+      w.BeginObject().key("path").string(studio.session.path()).end().str()};
 }
 
 }  // namespace gps::ai

@@ -22,14 +22,14 @@ int inheritable() {  // file descriptors a child would get, besides 0, 1 and 2
 }  // namespace
 
 int main() {
-  gps::os::catchStopSignals(60'000);
-  CHECK(!gps::os::stopRequested());
+  gps::os::CatchStopSignals(60'000);
+  GPS_CHECK(!gps::os::StopRequested());
   raise(SIGTERM);
-  CHECK(gps::os::stopRequested());  // still alive: the forced end is a minute
-                                    // away
+  GPS_CHECK(gps::os::StopRequested());  // still alive: the forced end is a
+                                        // minute away
 
   const int before = inheritable();
   gps::os::JsonOut out;
-  CHECK_EQ(inheritable(), before);
+  GPS_CHECK_EQ(inheritable(), before);
   return gps::testing::finish("cli_test");
 }

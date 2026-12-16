@@ -15,8 +15,8 @@ const char* const kIn = "appsrc";
 const char* const kOut = "fakesink";
 
 // A host program may look the ends up by these names (v2 moduleabi.cpp).
-std::string endName(const HostPort& port) {
-  return std::string(port.isSrc ? "gps_fakesink_" : "gps_appsrc_") + port.name;
+std::string EndName(const HostPort& port) {
+  return std::string(port.is_src ? "gps_fakesink_" : "gps_appsrc_") + port.name;
 }
 
 struct Caps {
@@ -40,15 +40,15 @@ struct Frames::Port {
   std::string caps;           // sink port: what the appsrc was last told
   FrameFn fn;                 // src port
 
-  bool setCaps(const std::string& text) {
-    const Caps caps_(text);
-    if (!caps_.exact()) return false;
-    g_object_set(end, "caps", caps_.caps, nullptr);
+  bool SetCaps(const std::string& text) {
+    const Caps parsed(text);
+    if (!parsed.exact()) return false;
+    g_object_set(end, "caps", parsed.caps, nullptr);
     caps = text;
     return true;
   }
 
-  static void onHandoff(GstElement*, GstBuffer* buffer, GstPad* pad,
+  static void OnHandoff(GstElement*, GstBuffer* buffer, GstPad* pad,
                         gpointer self) {
     Port* port = static_cast<Port*>(self);
     FrameFn fn;
@@ -61,9 +61,9 @@ struct Frames::Port {
     Frame frame;
     frame.data = map.data;
     frame.size = map.size;
-    if (GST_BUFFER_PTS_IS_VALID(buffer)) frame.ptsNs = GST_BUFFER_PTS(buffer);
+    if (GST_BUFFER_PTS_IS_VALID(buffer)) frame.pts_ns = GST_BUFFER_PTS(buffer);
     if (GST_BUFFER_DURATION_IS_VALID(buffer))
-      frame.durationNs = GST_BUFFER_DURATION(buffer);
+      frame.duration_ns = GST_BUFFER_DURATION(buffer);
     if (GstCaps* caps = gst_pad_get_current_caps(pad)) {
       frame.caps = take(gst_caps_to_string(caps));
       gst_caps_unref(caps);
@@ -75,8 +75,8 @@ struct Frames::Port {
 
 Frames::Frames(const std::vector<HostPort>& ports, model::Plan& plan) {
   for (const HostPort& p : ports) {
-    const std::string end = endName(p);
-    if (p.isSrc) {
+    const std::string end = EndName(p);
+    if (p.is_src) {
       plan.elements.push_back(
           {end, kOut, {{"signal-handoffs", "true"}, {"sync", "false"}}, {}});
       plan.links.push_back({{p.element, p.pad, -1}, {end, "sink"}, "", {}});
@@ -95,20 +95,20 @@ Frames::~Frames() = default;
 
 bool Frames::owns(const std::string& element) const {
   for (const auto& [name, port] : ports_) {
-    if (endName(port->what) == element) return true;
+    if (EndName(port->what) == element) return true;
   }
   return false;
 }
 
 void Frames::attach(
-    const std::function<GstElement*(const std::string&)>& byName) {
+    const std::function<GstElement*(const std::string&)>& by_name) {
   for (auto& [name, port] : ports_) {
-    port->end = byName(endName(port->what));
-    if (port->what.isSrc)
-      g_signal_connect(port->end, "handoff", G_CALLBACK(Port::onHandoff),
+    port->end = by_name(EndName(port->what));
+    if (port->what.is_src)
+      g_signal_connect(port->end, "handoff", G_CALLBACK(Port::OnHandoff),
                        port.get());
     else
-      port->setCaps(port->what.caps);  // a range or ANY is left out: GStreamer
+      port->SetCaps(port->what.caps);  // a range or ANY is left out: GStreamer
                                        // would choose a format of its own
   }
 }
@@ -116,20 +116,20 @@ void Frames::attach(
 std::optional<std::string> Frames::push(const std::string& name,
                                         const Frame& frame) {
   const auto it = ports_.find(name);
-  if (it == ports_.end() || it->second->what.isSrc)
+  if (it == ports_.end() || it->second->what.is_src)
     return "unknown sink port: " + name;
   if (frame.size > 0 && !frame.data) return "the frame has no data";
   Port& port = *it->second;
   std::lock_guard<std::mutex> lock(
       port.mutex);  // caps and the frame they belong to stay together
   if (!frame.caps.empty() && frame.caps != port.caps &&
-      !port.setCaps(frame.caps))
+      !port.SetCaps(frame.caps))
     return "the frame's caps are not one exact format: " + frame.caps;
   GstBuffer* buffer = gst_buffer_new_allocate(nullptr, frame.size, nullptr);
   if (!buffer) return "no memory for the frame";
   gst_buffer_fill(buffer, 0, frame.data, frame.size);
-  GST_BUFFER_PTS(buffer) = frame.ptsNs;
-  if (frame.durationNs) GST_BUFFER_DURATION(buffer) = frame.durationNs;
+  GST_BUFFER_PTS(buffer) = frame.pts_ns;
+  if (frame.duration_ns) GST_BUFFER_DURATION(buffer) = frame.duration_ns;
   GstFlowReturn flow = GST_FLOW_ERROR;
   g_signal_emit_by_name(port.end, "push-buffer", buffer, &flow);
   gst_buffer_unref(buffer);
@@ -138,16 +138,16 @@ std::optional<std::string> Frames::push(const std::string& name,
   return std::nullopt;
 }
 
-void Frames::onFrame(const std::string& name, FrameFn fn) {
+void Frames::OnFrame(const std::string& name, FrameFn fn) {
   const auto it = ports_.find(name);
-  if (it == ports_.end() || !it->second->what.isSrc) return;
+  if (it == ports_.end() || !it->second->what.is_src) return;
   std::lock_guard<std::mutex> lock(it->second->mutex);
   it->second->fn = std::move(fn);
 }
 
 void Frames::end() {
   for (auto& [name, port] : ports_) {
-    if (port->what.isSrc) continue;
+    if (port->what.is_src) continue;
     GstFlowReturn flow = GST_FLOW_OK;
     g_signal_emit_by_name(port->end, "end-of-stream", &flow);
   }

@@ -28,12 +28,12 @@ using Type = json::Value::Type;
 
 std::string message(const json::Value& id, const Reply& reply) {
   json::Writer w;
-  w.beginObject().key("jsonrpc").string("2.0").key("id").value(id);
+  w.BeginObject().key("jsonrpc").string("2.0").key("id").value(id);
   if (reply.code == 0)
     w.key("result").raw(reply.result);
   else
     w.key("error")
-        .beginObject()
+        .BeginObject()
         .key("code")
         .integer(reply.code)
         .key("message")
@@ -53,7 +53,7 @@ class Conversation {
   void close();  // nothing more comes
 
   // The answering thread's: until it is closed and nothing waits, or stop().
-  void answerAll();
+  void AnswerAll();
 
  private:
   struct Job {
@@ -92,11 +92,11 @@ void Conversation::take(const std::string& line) {
   if (!said) return say(none, {"", kBadJson, "Parse error"});
   const json::Value* method = said->find("method");
   const json::Value* id = said->find("id");
-  if (!method || method->type != Type::String ||
-      (id && id->type != Type::String && id->type != Type::Number))
+  if (!method || method->type != Type::kString ||
+      (id && id->type != Type::kString && id->type != Type::kNumber))
     return say(none, {"", kBadRequest, "Invalid request"});
   const json::Value* params = said->find("params");
-  if (params && params->type != Type::Object) {
+  if (params && params->type != Type::kObject) {
     if (id) say(*id, {"", kBadParams, "params must be an object"});
     return;
   }
@@ -113,7 +113,7 @@ void Conversation::take(const std::string& line) {
   Job job;
   job.id = *id;
   job.request.method = method->text;
-  job.request.params.type = Type::Object;
+  job.request.params.type = Type::kObject;
   if (params) job.request.params = *params;
   job.request.line = line;
   std::lock_guard<std::mutex> lock(mutex_);
@@ -134,7 +134,7 @@ void Conversation::close() {
   more_.notify_one();
 }
 
-void Conversation::answerAll() {
+void Conversation::AnswerAll() {
   for (;;) {
     Job job;
     {
@@ -164,7 +164,7 @@ void Conversation::answerAll() {
 void serve(int in, const std::function<void(const std::string&)>& out,
            const Handler& handler, const std::function<bool()>& stop) {
   Conversation conversation(out, handler, stop);
-  std::thread answering([&] { conversation.answerAll(); });
+  std::thread answering([&] { conversation.AnswerAll(); });
 
   std::string text;
   while (!stop()) {

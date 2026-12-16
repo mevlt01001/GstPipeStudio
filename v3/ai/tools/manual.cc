@@ -107,16 +107,16 @@ const Resource kResources[] = {
     {"gps://guide/driver-manual", "Driver Manual", "text/markdown",
      [](const Studio&, const Stop&) { return manual(); }},
     {"gps://guide/element-sdk", "ElementSDK Guide", "text/markdown",
-     [](const Studio&, const Stop&) { return elementGuide(); }},
+     [](const Studio&, const Stop&) { return ElementGuide(); }},
     {"gps://guide/runtime-sdk", "RuntimeSDK Guide", "text/markdown",
-     [](const Studio&, const Stop&) { return runtimeGuide(); }},
+     [](const Studio&, const Stop&) { return RuntimeGuide(); }},
     {"gps://workspace/active-pipeline", "Active Pipeline", "application/json",
      [](const Studio& s, const Stop& stop) {
-       return getPipelineState(s, json::Value{}, stop).text;
+       return GetPipelineState(s, json::Value{}, stop).text;
      }},
     {"gps://workspace/custom-plugins", "Custom Plugins", "application/json",
      [](const Studio& s, const Stop& stop) {
-       return listCustomPlugins(s, json::Value{}, stop).text;
+       return ListCustomPlugins(s, json::Value{}, stop).text;
      }},
 };
 const std::string kGuide = "gps://guide/";
@@ -128,7 +128,7 @@ struct Prompt {
   std::vector<std::pair<const char*, const char*>> arguments;  // name, help
   std::string (*text)(const json::Value& arguments);
 };
-std::string textOr(const json::Value& arguments, const char* name,
+std::string TextOr(const json::Value& arguments, const char* name,
                    const char* otherwise) {
   const std::string given = text(arguments, name);
   return given.empty() ? otherwise : given;
@@ -140,7 +140,7 @@ const Prompt kPrompts[] = {
      {{"goal", "what the pipeline is for"}},
      [](const json::Value& a) {
        return "Follow Clarify -> Plan -> Mutate -> Validate:\n1. Goal: " +
-              textOr(a, "goal", "Design a real-time streaming pipeline") +
+              TextOr(a, "goal", "Design a real-time streaming pipeline") +
               "\n2. Call get_pipeline_state, then search_elements and "
               "inspect_element to see which elements this machine has.\n"
               "3. Ask about what is not clear: the media format, hardware "
@@ -154,8 +154,8 @@ const Prompt kPrompts[] = {
      {{"name", "the element's id"}, {"purpose", "what it does"}},
      [](const json::Value& a) {
        return "Make the custom GStreamer element '" +
-              textOr(a, "name", "customnode") +
-              "': " + textOr(a, "purpose", "ask what it must do") +
+              TextOr(a, "name", "customnode") +
+              "': " + TextOr(a, "purpose", "ask what it must do") +
               ".\n1. Call search_elements: perhaps an installed element does "
               "it.\n2. Call get_studio_manual with topic element-sdk.\n"
               "3. Call scaffold_custom_plugin, then get_custom_plugin_code and "
@@ -170,8 +170,8 @@ const Prompt kPrompts[] = {
       {"targetAudience", "who builds the program"}},
      [](const json::Value& a) {
        return "Hand the pipeline over as the library '" +
-              textOr(a, "moduleName", "pipeline_engine") + "' to " +
-              textOr(a, "targetAudience", "the host program's team") +
+              TextOr(a, "moduleName", "pipeline_engine") + "' to " +
+              TextOr(a, "targetAudience", "the host program's team") +
               ".\n1. Expose every property they must set while it runs: "
               "edit_pipeline, expose_param.\n2. Call validate_pipeline.\n"
               "3. Ask which folder it goes to, then call "
@@ -186,11 +186,11 @@ std::string manual() {
   std::string out = kBriefing;
   out += "\n## 4. Tools\n\n| Tool | Arguments | Does |\n|---|---|---|\n";
   for (const Tool& t : tools())
-    out += "| `" + t.name + "` | " + fieldsFor(t.arguments) + " | " + t.help +
+    out += "| `" + t.name + "` | " + FieldsFor(t.arguments) + " | " + t.help +
            " |\n";
   out += kOperations;
   for (const Operation& o : operations())
-    out += "| `" + o.name + "` | " + fieldsFor(o.arguments) + " | " + o.help +
+    out += "| `" + o.name + "` | " + FieldsFor(o.arguments) + " | " + o.help +
            " |\n";
   out += kPads;
   out += "Resources: ";
@@ -216,7 +216,7 @@ std::string briefing() {
          "your first `edit_pipeline`.\n";
 }
 
-std::vector<std::string> guideTopics() {
+std::vector<std::string> GuideTopics() {
   std::vector<std::string> out;
   for (const Resource& r : kResources)
     if (std::string(r.uri).rfind(kGuide, 0) == 0)
@@ -224,7 +224,7 @@ std::vector<std::string> guideTopics() {
   return out;
 }
 
-Answer getStudioManual(const Studio& studio, const json::Value& arguments,
+Answer GetStudioManual(const Studio& studio, const json::Value& arguments,
                        const Stop& stop) {
   const std::string topic = text(arguments, "topic");
   for (const Resource& r : kResources)
@@ -232,11 +232,11 @@ Answer getStudioManual(const Studio& studio, const json::Value& arguments,
   return {manual()};
 }
 
-std::string resourceList() {
+std::string ResourceList() {
   json::Writer w;
-  w.beginObject().key("resources").beginArray();
+  w.BeginObject().key("resources").BeginArray();
   for (const Resource& r : kResources)
-    w.beginObject()
+    w.BeginObject()
         .key("uri")
         .string(r.uri)
         .key("name")
@@ -252,10 +252,10 @@ std::optional<std::string> resource(const Studio& studio,
   for (const Resource& r : kResources) {
     if (uri != r.uri) continue;
     json::Writer w;
-    w.beginObject()
+    w.BeginObject()
         .key("contents")
-        .beginArray()
-        .beginObject()
+        .BeginArray()
+        .BeginObject()
         .key("uri")
         .string(uri)
         .key("mimeType")
@@ -265,19 +265,19 @@ std::optional<std::string> resource(const Studio& studio,
   return std::nullopt;
 }
 
-std::string promptList() {
+std::string PromptList() {
   json::Writer w;
-  w.beginObject().key("prompts").beginArray();
+  w.BeginObject().key("prompts").BeginArray();
   for (const Prompt& p : kPrompts) {
-    w.beginObject()
+    w.BeginObject()
         .key("name")
         .string(p.name)
         .key("description")
         .string(p.help)
         .key("arguments")
-        .beginArray();
+        .BeginArray();
     for (const auto& [name, help] : p.arguments)
-      w.beginObject()
+      w.BeginObject()
           .key("name")
           .string(name)
           .key("description")
@@ -295,16 +295,16 @@ std::optional<std::string> prompt(const std::string& name,
   for (const Prompt& p : kPrompts) {
     if (name != p.name) continue;
     json::Writer w;
-    w.beginObject()
+    w.BeginObject()
         .key("description")
         .string(p.help)
         .key("messages")
-        .beginArray()
-        .beginObject()
+        .BeginArray()
+        .BeginObject()
         .key("role")
         .string("user");
     return w.key("content")
-        .beginObject()
+        .BeginObject()
         .key("type")
         .string("text")
         .key("text")

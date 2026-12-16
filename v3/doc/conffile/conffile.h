@@ -25,8 +25,8 @@ struct ConfError {
   }
 };
 
-std::variant<model::Graph, ConfError> readConf(std::string_view text);
-std::string writeConf(const model::Graph& graph);
+std::variant<model::Graph, ConfError> ReadConf(std::string_view text);
+std::string WriteConf(const model::Graph& graph);
 
 }  // namespace gps::doc
 

@@ -11,10 +11,10 @@ namespace gps::ship {
 
 // Both read the module's own texts: its manifest (ship.manifest) and its plan
 // (wire).
-const void* moduleFace(
+const void* ModuleFace(
     const char* manifest,
     const char* plan);  // GpsPipelineModuleV1; null: the texts are broken
-const void* pluginFace(const char* manifest,
+const void* PluginFace(const char* manifest,
                        const char* plan);  // GstPluginDesc; the same
 
 }  // namespace gps::ship
@@ -25,11 +25,11 @@ const void* pluginFace(const char* manifest,
 #define GPS_PACKAGED_PIPELINE(name, manifest, plan)             \
   extern "C" __attribute__((visibility("default"))) const void* \
   gps_pipeline_get_module_v1() {                                \
-    return ::gps::ship::moduleFace(manifest, plan);             \
+    return ::gps::ship::ModuleFace(manifest, plan);             \
   }                                                             \
   extern "C" __attribute__((visibility("default"))) const void* \
   gst_plugin_##name##_get_desc() {                              \
-    return ::gps::ship::pluginFace(manifest, plan);             \
+    return ::gps::ship::PluginFace(manifest, plan);             \
   }
 
 #endif  // GPS_V3_SHIP_MODULE_MODULE_H_

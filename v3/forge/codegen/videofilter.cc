@@ -5,7 +5,7 @@
 
 namespace gps::forge::codegen {
 
-const ArchetypeCode videoFilter{
+const ArchetypeCode kVideoFilter{
     "VideoFilterElement",
     [](const Spec&) -> std::string { return "    void configure() {}\n"; },
     R"cpp(

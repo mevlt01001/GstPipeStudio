@@ -15,7 +15,7 @@
 namespace gps::forge {
 
 struct Files {
-  std::string source;  // sourceFile(id)
+  std::string source;  // SourceFile(id)
   std::string cmake;   // kCMakeFile
 };
 
@@ -28,7 +28,7 @@ std::variant<Files, std::string> regenerate(const Spec& spec, const Files& now);
 // What the CMake file needs to be built: a CMake package, and what that one
 // asks pkg-config for.
 constexpr const char* kSdkPackage = "GpsElementSdk";
-const std::vector<std::string>& pkgConfigPackages();
+const std::vector<std::string>& PkgConfigPackages();
 
 }  // namespace gps::forge
 

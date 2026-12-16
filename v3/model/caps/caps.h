@@ -36,7 +36,7 @@ struct ParsedCaps {
 
 // False when nothing can be what both lists describe, told by the media types
 // and features alone; an empty list is anything.
-inline bool mayMeet(const std::vector<CapsStructure>& a,
+inline bool MayMeet(const std::vector<CapsStructure>& a,
                     const std::vector<CapsStructure>& b) {
   const auto meet = [](const CapsStructure& x, const CapsStructure& y) {
     const auto any = [](const CapsStructure& s) {

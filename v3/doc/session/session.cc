@@ -13,15 +13,15 @@ namespace gps::doc {
 namespace {
 
 // The header's word that the document runs as it is.
-void setComplete(model::Graph& graph, bool complete) {
+void SetComplete(model::Graph& graph, bool complete) {
   model::Graph::Header header = graph.header();
   header.complete = complete;
-  graph.setHeader(header);
+  graph.SetHeader(header);
 }
 
 // A relative path would be from this process's folder, which whoever names the
 // file does not know.
-std::optional<std::string> pathProblem(const std::string& path) {
+std::optional<std::string> PathProblem(const std::string& path) {
   if (path.empty()) return "name the file";
   if (path[0] != '/') return path + " is not a full path; it must start with /";
   return std::nullopt;
@@ -33,8 +33,8 @@ std::optional<std::string> Session::edit(
     const std::function<std::optional<std::string>(model::Graph&)>& change) {
   model::Graph changed = graph_;
   if (auto why = change(changed)) return why;
-  if (writeConf(changed) == writeConf(graph_)) return std::nullopt;
-  setComplete(changed, false);
+  if (WriteConf(changed) == WriteConf(graph_)) return std::nullopt;
+  SetComplete(changed, false);
   graph_ = std::move(changed);
   modified_ = true;
   validation_.reset();
@@ -42,13 +42,13 @@ std::optional<std::string> Session::edit(
 }
 
 std::optional<std::string> Session::open(const std::string& path) {
-  if (auto why = pathProblem(path)) return why;
+  if (auto why = PathProblem(path)) return why;
   const bool empty = graph_.elements().empty() && graph_.templates().empty();
   if (modified_ && !empty) return "the document has changes that are not saved";
-  const std::string file = os::absolutePath(path);
-  const auto text = os::readFile(file);
+  const std::string file = os::AbsolutePath(path);
+  const auto text = os::ReadFile(file);
   if (!text) return "cannot read " + file;
-  auto read = readConf(*text);
+  auto read = ReadConf(*text);
   if (auto* e = std::get_if<ConfError>(&read)) return file + ": " + e->text();
   graph_ = std::get<model::Graph>(std::move(read));
   path_ = file;
@@ -60,38 +60,38 @@ std::optional<std::string> Session::open(const std::string& path) {
 std::optional<std::string> Session::save(const std::string& path,
                                          bool overwrite) {
   const std::string& asked = path.empty() ? path_ : path;
-  if (auto why = pathProblem(asked)) return why;
-  const std::string file = os::absolutePath(asked);
+  if (auto why = PathProblem(asked)) return why;
+  const std::string file = os::AbsolutePath(asked);
   if (file != path_ && !overwrite && os::exists(file))
     return "there is a file at " + file + " already";
-  if (auto why = keepTemplates(graph_, templates(), os::folderOf(file)))
+  if (auto why = KeepTemplates(graph_, templates(), os::FolderOf(file)))
     return why;  // so that it runs from there
-  if (auto why = os::writeFileAtomic(file, writeConf(graph_))) return why;
+  if (auto why = os::WriteFileAtomic(file, WriteConf(graph_))) return why;
   path_ = file;
   modified_ = false;
   return std::nullopt;
 }
 
 std::variant<model::Plan, std::string> Session::plan() const {
-  return planOfDocument(graph_, folder(), libraries_);
+  return PlanOfDocument(graph_, folder(), libraries_);
 }
 
 std::string Session::folder() const {
-  return path_.empty() ? "" : os::folderOf(path_);
+  return path_.empty() ? "" : os::FolderOf(path_);
 }
 
 TemplateSource Session::templates() const {
-  return fileSource(folder(), libraries_);
+  return FileSource(folder(), libraries_);
 }
 
-std::vector<TemplateFile> Session::templateFiles() const {
-  return doc::templateFiles(folder(), libraries_);
+std::vector<TemplateFile> Session::TemplateFiles() const {
+  return doc::TemplateFiles(folder(), libraries_);
 }
 
-std::optional<std::string> Session::saveTemplate(const std::string& name,
+std::optional<std::string> Session::SaveTemplate(const std::string& name,
                                                  bool overwrite) const {
   if (libraries_.empty()) return "there is no library to save it in";
-  return doc::saveTemplate(graph_, templates(), name, libraries_.back(),
+  return doc::SaveTemplate(graph_, templates(), name, libraries_.back(),
                            overwrite);
 }
 
@@ -109,8 +109,8 @@ std::variant<Validation, std::string> Session::validate(
         const auto answer = engine_.factory(factory);
         const auto* info = std::get_if<model::FactoryInfo>(&answer);
         return known[factory] =
-                   !info || info->entry.isSource;  // one that is not installed
-                                                   // is played, to hear it
+                   !info || info->entry.is_source;  // one that is not installed
+                                                    // is played, to hear it
       });
   Validation v;
   for (const auto& e : whole.elements) {
@@ -123,7 +123,7 @@ std::variant<Validation, std::string> Session::validate(
   if (!v.left.empty()) v.report.complete = false;
   if (cancel.cancelled()) return v;  // half a validation is not one to keep
   validation_ = v;
-  setComplete(graph_, v.report.complete);
+  SetComplete(graph_, v.report.complete);
   return v;
 }
 

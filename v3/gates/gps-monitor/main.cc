@@ -27,22 +27,22 @@ using namespace gps;
 
 const char* const kUsage = "gps-monitor <pipeline.conf> [--timeout-ms N]";
 
-void logLine(const std::string& line) {
+void LogLine(const std::string& line) {
   std::fprintf(stderr, "%s\n", line.c_str());
 }
 
 int usage(os::JsonOut& out, const std::string& message) {
-  logLine(message);
-  out.line(wire::toJson(wire::ErrorReply{message}));
+  LogLine(message);
+  out.line(wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
 struct Print : engine::RunObserver {
   explicit Print(os::JsonOut& out) : out(out) {}
   os::JsonOut& out;
-  void log(const std::string& line) override { logLine(line); }
+  void log(const std::string& line) override { LogLine(line); }
   void sample(const engine::MetricsSample& s) override {
-    out.line(wire::toJson(s));
+    out.line(wire::ToJson(s));
   }
   void finished(const engine::RunResult&) override {}
 };
@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
   os::JsonOut out;
   std::string why;
   if (!gst::init(&argc, &argv, &why)) {
-    logLine("GStreamer cannot start: " + why);
+    LogLine("GStreamer cannot start: " + why);
     return 2;
   }
 
@@ -65,9 +65,9 @@ int main(int argc, char** argv) {
     if (args[i] == "--timeout-ms") {
       if (i + 1 >= args.size())
         return usage(out, "--timeout-ms needs a number of milliseconds");
-      const auto ms = engine::policy::timeoutFromText(args[++i]);
+      const auto ms = engine::policy::TimeoutFromText(args[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return usage(out, *bad);
-      options.timeoutMs = std::get<long>(ms);
+      options.timeout_ms = std::get<long>(ms);
     } else if (path.empty() && args[i].rfind("--", 0) != 0) {
       path = args[i];
     } else {
@@ -80,16 +80,16 @@ int main(int argc, char** argv) {
       std::getenv("GPS_TEMPLATE_PATH");  // the process's own setting: read
                                          // here, passed down
   const auto planned =
-      doc::planOfFile(path, os::pathList(library ? library : ""));
+      doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* bad = std::get_if<std::string>(&planned)) return usage(out, *bad);
 
-  os::catchStopSignals(engine::policy::kStopForceKillMs);
+  os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
   engine::RunHandle handle = engine.run(std::get<model::Plan>(planned), {},
                                         options, std::make_shared<Print>(out));
   const engine::RunResult result =
-      handle.waitUntil(os::stopRequested, engine::policy::kStopPollMs);
-  out.line(wire::toJson(result));
+      handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
+  out.line(wire::ToJson(result));
   using End = engine::RunResult::End;
-  return result.end == End::Error || result.end == End::Refused ? 1 : 0;
+  return result.end == End::kError || result.end == End::kRefused ? 1 : 0;
 }

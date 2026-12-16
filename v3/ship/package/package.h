@@ -56,13 +56,13 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                 const Places& places,
                 const std::function<void(const std::string&)>& line,
                 const std::function<bool()>& stop);
-wire::ShipReply replyTo(const Outcome& outcome);  // as gps-ship answers
+wire::ShipReply ReplyTo(const Outcome& outcome);  // as gps-ship answers
 
 // What a package's INTEGRATION.md will say, without making one.
 struct Guide {
   std::string text;
 };
-std::variant<Guide, std::string> guideOf(
+std::variant<Guide, std::string> GuideOf(
     engine::Catalog& catalog,
     const Order& order);  // the string: it cannot be packaged
 

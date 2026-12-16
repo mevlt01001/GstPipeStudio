@@ -19,10 +19,10 @@ std::string general(double value, int digits) {
 
 struct Literal {
   const Property& property;
-  std::string type = typeOf(property);
+  std::string type = TypeOf(property);
 
   std::string operator()(double value) const {
-    const int digits = property.type == PropertyType::Float
+    const int digits = property.type == PropertyType::kFloat
                            ? std::numeric_limits<float>::max_digits10
                            : std::numeric_limits<double>::max_digits10;
     return "static_cast<" + type + ">(" + general(value, digits) + ")";
@@ -33,7 +33,7 @@ struct Literal {
   std::string operator()(std::int64_t value) const {
     // "-9223372036854775808LL" is no literal: C++ reads the minus apart, and
     // the number alone is out of range.
-    const auto least = property.type == PropertyType::Int
+    const auto least = property.type == PropertyType::kInt
                            ? std::numeric_limits<std::int32_t>::min()
                            : std::numeric_limits<std::int64_t>::min();
     if (value == least) return "std::numeric_limits<" + type + ">::min()";
@@ -48,37 +48,37 @@ std::string number(float value) {
   return general(value, std::numeric_limits<float>::max_digits10);
 }
 std::string caps(const Port& port) {
-  return "readCaps(" + quoted(capsText(port)) + ")";
+  return "readCaps(" + quoted(CapsText(port)) + ")";
 }
 
-const char* typeOf(const Property& property) {
+const char* TypeOf(const Property& property) {
   switch (property.type) {
-    case PropertyType::Bool:
+    case PropertyType::kBool:
       return "bool";
-    case PropertyType::Int:
+    case PropertyType::kInt:
       return "int32_t";
-    case PropertyType::UInt:
+    case PropertyType::kUInt:
       return "uint32_t";
-    case PropertyType::Int64:
+    case PropertyType::kInt64:
       return "int64_t";
-    case PropertyType::UInt64:
+    case PropertyType::kUInt64:
       return "uint64_t";
-    case PropertyType::Float:
+    case PropertyType::kFloat:
       return "float";
-    case PropertyType::Double:
+    case PropertyType::kDouble:
       return "double";
-    case PropertyType::String:
+    case PropertyType::kString:
       return "std::string";
   }
   return "";
 }
 
-std::vector<std::string> valuesOf(const Property& property) {
-  if (property.type == PropertyType::String)
-    return {"std::string(" + quoted(property.defaultValue) + ")"};
-  if (property.type == PropertyType::Bool)
-    return {boolean(boolOf(property.defaultValue).value_or(false))};
-  const auto range = rangeOf(property);
+std::vector<std::string> ValuesOf(const Property& property) {
+  if (property.type == PropertyType::kString)
+    return {"std::string(" + quoted(property.default_value) + ")"};
+  if (property.type == PropertyType::kBool)
+    return {boolean(BoolOf(property.default_value).value_or(false))};
+  const auto range = RangeOf(property);
   if (!range) return {"{}"};  // a definition that forge.spec refuses
   const Literal literal{property};
   return {std::visit(literal, range->value), std::visit(literal, range->min),

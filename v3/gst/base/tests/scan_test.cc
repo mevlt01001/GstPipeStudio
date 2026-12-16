@@ -13,24 +13,24 @@
 
 int main(int argc, char** argv) {
   std::string error;
-  CHECK(gps::gst::init(&argc, &argv, &error));
+  GPS_CHECK(gps::gst::init(&argc, &argv, &error));
   auto known = [] {
     GstElementFactory* f = gst_element_factory_find("gpstestsound");
     if (f) gst_object_unref(f);
     return f != nullptr;
   };
-  CHECK(!known());
+  GPS_CHECK(!known());
   namespace fs = std::filesystem;
   const fs::path folder =
       fs::temp_directory_path() / ("gps-scan-" + std::to_string(getpid()));
-  gps::gst::scanPlugins(folder);  // no such folder: no harm
-  CHECK(!known());
+  gps::gst::ScanPlugins(folder);  // no such folder: no harm
+  GPS_CHECK(!known());
   fs::create_directories(folder / "inner");
   fs::copy_file(
       fs::path(std::getenv("GPS_TEST_PLUGINS")) / "libgpstestsound.so",
       folder / "inner/libgpstestsound.so");
-  gps::gst::scanPlugins(folder);
-  CHECK(known());
+  gps::gst::ScanPlugins(folder);
+  GPS_CHECK(known());
   fs::remove_all(folder);
   return gps::testing::finish("scan_test");
 }

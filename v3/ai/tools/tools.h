@@ -21,7 +21,7 @@ struct Studio {  // what the tools work with
   doc::Session& session;
   engine::Engine& engine;
   forge::Workshop& workshop;
-  std::string packageKit;  // the folder of what a package is built with
+  std::string package_kit;  // the folder of what a package is built with
 };
 
 class Server {

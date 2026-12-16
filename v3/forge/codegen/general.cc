@@ -9,20 +9,20 @@
 namespace gps::forge::codegen {
 namespace {
 
-bool queuedInput(const Port& p) {
-  return p.direction == Direction::Sink && p.input == Input::BoundedQueue;
+bool QueuedInput(const Port& p) {
+  return p.direction == Direction::kSink && p.input == Input::kBoundedQueue;
 }
 
 // Coordinated queues: one task takes a buffer from each of them.
 std::string barrier(const Spec& spec) {
   std::string ports;
   for (const Port& p : spec.ports)
-    if (queuedInput(p))
+    if (QueuedInput(p))
       ports +=
           (ports.empty() ? "" : ", ") + ("sinkPort(" + quoted(p.name) + ")");
   const std::string policy =
-      spec.coordination == Coordination::PtsWindow
-          ? "PtsWindow{" + std::to_string(spec.toleranceMs) + " * GST_MSECOND}"
+      spec.coordination == Coordination::kPtsWindow
+          ? "PtsWindow{" + std::to_string(spec.tolerance_ms) + " * GST_MSECOND}"
           : "AllQueuesReady{}";
   return "    bool start() override {\n"
          "        barrier_.setPorts({" +
@@ -90,11 +90,11 @@ const char* const kDrivers = R"cpp(    bool start() override {
     std::vector<std::unique_ptr<TaskDriver>> drivers_;
 )cpp";
 
-std::string mailboxDefault(const Port& port) {
-  if (capsText(port) != "application/x-float")
-    return "textBuffer(" + quoted(port.mailboxDefault) + ")";
+std::string MailboxDefault(const Port& port) {
+  if (CapsText(port) != "application/x-float")
+    return "textBuffer(" + quoted(port.mailbox_default) + ")";
   return "Buffer::fromPod(static_cast<float>(" +
-         number(static_cast<float>(floatOf(port.mailboxDefault).value_or(0))) +
+         number(static_cast<float>(FloatOf(port.mailbox_default).value_or(0))) +
          "))";
 }
 
@@ -104,15 +104,15 @@ std::string opened(const Spec& spec, const Port* primary) {
   std::string text = "    bool open() override {\n";
   for (const Port& port : spec.ports) {
     const std::string name = quoted(port.name);
-    if (port.direction == Direction::Src &&
-        port.presence == Presence::Sometimes)
+    if (port.direction == Direction::kSrc &&
+        port.presence == Presence::kSometimes)
       text += "        if (!srcPort(" + name + ")) addSometimesSrcPort(" +
               name + ", " + caps(port) + ", " + name + ");\n";
-    if (port.direction == Direction::Sink &&
-        port.presence == Presence::Always && port.input == Input::Mailbox &&
-        !port.mailboxDefault.empty())
+    if (port.direction == Direction::kSink &&
+        port.presence == Presence::kAlways && port.input == Input::kMailbox &&
+        !port.mailbox_default.empty())
       text += "        sinkPort(" + name + ")->setDefault(" +
-              mailboxDefault(port) + ");\n";
+              MailboxDefault(port) + ");\n";
   }
   text += R"cpp(        for (auto* input : allSinkPorts()) {
             if (input->inputMode() != InputMode::Direct) continue;
@@ -128,21 +128,21 @@ std::string opened(const Spec& spec, const Port* primary) {
 }
 
 std::string options(const Spec& spec) {
-  const bool coordinated = spec.coordination != Coordination::Independent;
+  const bool coordinated = spec.coordination != Coordination::kIndependent;
   const auto found =
       std::find_if(spec.ports.begin(), spec.ports.end(), [&](const Port& p) {
-        return p.direction == Direction::Sink &&
-               p.presence == Presence::Always &&
-               (coordinated ? p.input == Input::BoundedQueue
-                            : p.input != Input::Mailbox);
+        return p.direction == Direction::kSink &&
+               p.presence == Presence::kAlways &&
+               (coordinated ? p.input == Input::kBoundedQueue
+                            : p.input != Input::kMailbox);
       });
   const Port* primary = found == spec.ports.end() ? nullptr : &*found;
   std::string text = "    void configure() { setSinkRole(" +
-                     std::string(boolean(!has(spec, Direction::Src))) +
+                     std::string(boolean(!has(spec, Direction::kSrc))) +
                      "); }\n" + opened(spec, primary);
   if (coordinated)
     text += barrier(spec);
-  else if (std::any_of(spec.ports.begin(), spec.ports.end(), queuedInput))
+  else if (std::any_of(spec.ports.begin(), spec.ports.end(), QueuedInput))
     text += kDrivers;
   return text + "    static constexpr const char* primaryInput() { return " +
          quoted(primary ? primary->name : "") + "; }\n";
@@ -150,7 +150,7 @@ std::string options(const Spec& spec) {
 
 }  // namespace
 
-const ArchetypeCode general{"Element", options, R"cpp(
+const ArchetypeCode kGeneral{"Element", options, R"cpp(
     bool onSinkCaps(SinkPort& port, const Caps& input) override {
         if (port.name() != primaryInput()) return true;
         for (auto* src : allSrcPorts()) {

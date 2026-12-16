@@ -17,7 +17,7 @@ int main(int argc, char** argv) {
   gps::contract::prepare(tmp);
   gst_init(&argc, &argv);
   gps::engine::LocalEngine e;
-  gps::contract::engineContract(e, tmp);
+  gps::contract::EngineContract(e, tmp);
   std::filesystem::remove_all(tmp);
   return gps::testing::finish("local_test");
 }

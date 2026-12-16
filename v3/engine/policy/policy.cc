@@ -7,52 +7,52 @@
 
 namespace gps::engine::policy {
 
-bool timeoutInRange(long ms) { return ms >= 1 && ms <= kMaxTimeoutMs; }
+bool TimeoutInRange(long ms) { return ms >= 1 && ms <= kMaxTimeoutMs; }
 
-std::variant<long, std::string> timeoutFromText(const std::string& text) {
+std::variant<long, std::string> TimeoutFromText(const std::string& text) {
   char* end = nullptr;
   const long ms = std::strtol(text.c_str(), &end, 10);
-  if (text.empty() || *end != '\0' || !timeoutInRange(ms))
+  if (text.empty() || *end != '\0' || !TimeoutInRange(ms))
     return "--timeout-ms: '" + text +
            "' is not valid, use a whole number from 1 to " +
            std::to_string(kMaxTimeoutMs);
   return ms;
 }
 
-std::optional<std::string> checkProbe(long ms) {
+std::optional<std::string> CheckProbe(long ms) {
   if (ms >= 0 && ms <= kMaxProbeMs) return std::nullopt;
   return "probe time must be 0–" + std::to_string(kMaxProbeMs) + " ms";
 }
 
-std::variant<long, std::string> probeFromText(const std::string& text) {
+std::variant<long, std::string> ProbeFromText(const std::string& text) {
   char* end = nullptr;
   const long ms = std::strtol(text.c_str(), &end, 10);
-  if (text.empty() || *end != '\0' || checkProbe(ms))
+  if (text.empty() || *end != '\0' || CheckProbe(ms))
     return "--probe-ms must be 0–" + std::to_string(kMaxProbeMs);
   return ms;
 }
 
-std::optional<RunResult::End> verdict(bool padMissing, bool padFree) {
-  if (padMissing) return RunResult::End::Error;
-  if (padFree) return RunResult::End::Refused;
+std::optional<RunResult::End> verdict(bool pad_missing, bool pad_free) {
+  if (pad_missing) return RunResult::End::kError;
+  if (pad_free) return RunResult::End::kRefused;
   return std::nullopt;
 }
 
 Settled settled(const Settling& s) {
-  if (s.unknownAtMs && s.elapsedMs - *s.unknownAtMs > kUnknownGraceMs &&
-      s.endsHaveCaps)
-    return Settled::UnknownDataGrace;
-  if (!s.live || s.refused) return Settled::No;
-  if (s.elapsedMs >= kLiveCapsGraceMs && s.allLinkedPadsHaveCaps)
-    return Settled::LiveCaps;
-  if (s.elapsedMs >= kLiveIdleGraceMs && s.allPlannedLinksConnected &&
+  if (s.unknown_at_ms && s.elapsed_ms - *s.unknown_at_ms > kUnknownGraceMs &&
+      s.ends_have_caps)
+    return Settled::kUnknownDataGrace;
+  if (!s.live || s.refused) return Settled::kNo;
+  if (s.elapsed_ms >= kLiveCapsGraceMs && s.all_linked_pads_have_caps)
+    return Settled::kLiveCaps;
+  if (s.elapsed_ms >= kLiveIdleGraceMs && s.all_planned_links_connected &&
       !s.fanout)
-    return Settled::LiveIdle;
-  return Settled::No;
+    return Settled::kLiveIdle;
+  return Settled::kNo;
 }
 
-bool unqueuedMultiSinkFanout(const model::Plan& plan) {
-  auto linksFrom = [&](const std::string& element) {
+bool UnqueuedMultiSinkFanout(const model::Plan& plan) {
+  auto links_from = [&](const std::string& element) {
     std::vector<const model::Plan::Link*> out;
     for (const model::Plan::Link& l : plan.links) {
       if (l.src.element == element) out.push_back(&l);
@@ -60,9 +60,9 @@ bool unqueuedMultiSinkFanout(const model::Plan& plan) {
     return out;
   };
   for (const model::Plan::Element& e : plan.elements) {
-    const auto out = linksFrom(e.name);
+    const auto out = links_from(e.name);
     if (out.size() < 2) continue;
-    int unqueuedSinks = 0;
+    int unqueued_sinks = 0;
     for (const model::Plan::Link* first :
          out) {  // does this branch reach a sink without passing a queue?
       std::vector<std::string> todo{first->sink.element};
@@ -74,23 +74,23 @@ bool unqueuedMultiSinkFanout(const model::Plan& plan) {
         if (!seen.insert(current).second) continue;
         const model::Plan::Element* node = plan.find(current);
         if (!node || node->factory == "queue") continue;
-        const auto next = linksFrom(current);
+        const auto next = links_from(current);
         reaches = next.empty();
         for (const model::Plan::Link* l : next) todo.push_back(l->sink.element);
       }
-      if (reaches) ++unqueuedSinks;
+      if (reaches) ++unqueued_sinks;
     }
-    if (unqueuedSinks >= 2) return true;
+    if (unqueued_sinks >= 2) return true;
   }
   return false;
 }
 
 bool complete(const Report& r) {
-  if (r.status != Report::Status::Ok || r.pads.empty() || !r.missing.empty() ||
+  if (r.status != Report::Status::kOk || r.pads.empty() || !r.missing.empty() ||
       !r.refused.empty())
     return false;
   for (const PadReport& p : r.pads) {
-    if (p.isSrc && (p.temporaryEnd || p.unknownData)) return false;
+    if (p.is_src && (p.temporary_end || p.unknown_data)) return false;
   }
   return true;
 }

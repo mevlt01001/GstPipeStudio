@@ -14,18 +14,18 @@ void load(gst::PluginLoad& plugin) {
   const Manifest& m = g_self->manifest;
   gst::BinDefinition bin{
       m.name, "GpsBin_" + m.name, m.name, m.description, g_self->plan,
-      {},     showBundledPlugins};
-  for (const Port& p : m.ports) bin.pads.push_back({p.name, p.isSrc, p.caps});
+      {},     ShowBundledPlugins};
+  for (const Port& p : m.ports) bin.pads.push_back({p.name, p.is_src, p.caps});
   if (auto why = plugin.define(bin)) plugin.warn(*why);
 }
 
 }  // namespace
 
-const void* pluginFace(const char* manifest, const char* plan) {
+const void* PluginFace(const char* manifest, const char* plan) {
   g_self = self(manifest, plan);
   if (!g_self) return nullptr;
   const Manifest& m = g_self->manifest;
-  return gst::pluginDescription(m.name.c_str(), m.description.c_str(),
+  return gst::PluginDescription(m.name.c_str(), m.description.c_str(),
                                 m.version.c_str(), load);
 }
 

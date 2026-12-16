@@ -13,16 +13,17 @@
 namespace gps::ship {
 
 struct Param {
-  enum class Type { String, Bool, Int64, Double };
-  std::string name, element, property, defaultValue;
-  Type type = Type::String;
+  enum class Type { kString, kBool, kInt64, kDouble };
+  std::string name, element, property, default_value;
+  Type type = Type::kString;
 };
 
 struct Port {  // a pad of the pipeline's nothing inside is linked to; the host
                // program uses it
   std::string name, element, pad;
-  bool isSrc = false;  // the host takes frames from it; otherwise it gives them
-  std::string caps;    // what the pad's template accepts
+  bool is_src =
+      false;         // the host takes frames from it; otherwise it gives them
+  std::string caps;  // what the pad's template accepts
 };
 
 struct Manifest {
@@ -31,11 +32,11 @@ struct Manifest {
   std::vector<Port> ports;
 };
 
-std::string toJson(const Manifest& manifest);
-std::optional<Manifest> manifestOf(
+std::string ToJson(const Manifest& manifest);
+std::optional<Manifest> ManifestOf(
     const std::string& json);  // nullopt: not a manifest
 
-const char* nameOf(Param::Type type);  // "string", "bool", "int64", "double"
+const char* NameOf(Param::Type type);  // "string", "bool", "int64", "double"
 
 }  // namespace gps::ship
 

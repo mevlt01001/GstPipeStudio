@@ -22,34 +22,34 @@ namespace gps::gst {
 // nullopt when written; otherwise "<label>: '<text>' is not valid, <reason>"
 // and the object is untouched. label is the name shown for the property:
 // "src.num-buffers", or "mix.sink_%u::xpos" for a pad property.
-std::optional<std::string> setProperty(GObject* object,
+std::optional<std::string> SetProperty(GObject* object,
                                        const std::string& property,
                                        const std::string& text,
                                        const std::string& label);
 
-// The property's value now as text setProperty takes back; nullopt when there
+// The property's value now as text SetProperty takes back; nullopt when there
 // is no such property to read.
-std::optional<std::string> propertyText(GObject* object,
+std::optional<std::string> PropertyText(GObject* object,
                                         const std::string& property);
 
-model::PadPresence presenceOf(GstPadPresence presence);
+model::PadPresence PresenceOf(GstPadPresence presence);
 
 // The template a pad came from; a pad without one counts as a Sometimes pad
 // named after itself.
 struct PadOrigin {
-  std::string templateName;
+  std::string template_name;
   model::PadPresence presence;
 };
-PadOrigin padOrigin(GstPad* pad);
+PadOrigin pad_origin(GstPad* pad);
 
 // What somebody wrote on an element or a pad, as text: the properties that can
 // be written again and differ from those of fresh, one just made the same way
 // (null when it cannot be made). The declared default alone does not tell:
 // fakesink declares sync=true and starts with false. An element's values that
 // differ from that default count too; one without text joins warnings.
-std::map<std::string, std::string> changedProperties(
+std::map<std::string, std::string> ChangedProperties(
     GstElement* element, GstElement* fresh, std::vector<std::string>& warnings);
-std::map<std::string, std::string> changedProperties(GstPad* pad,
+std::map<std::string, std::string> ChangedProperties(GstPad* pad,
                                                      GstPad* fresh);
 
 // A property spec as plain values: kind, type name, range, default, enum and
@@ -60,7 +60,7 @@ model::PropertyInfo describe(GParamSpec* spec);
 // mutability (boolean, numbers, string, enum, flags); anything else, a missing
 // target or a read-only one becomes a string with no default. blurb is put
 // before the target's own blurb. v2 gstgpsconf.cpp cloneSpec.
-GParamSpec* cloneSpec(const std::string& name, const std::string& blurb,
+GParamSpec* CloneSpec(const std::string& name, const std::string& blurb,
                       GParamSpec* target);
 
 // Each structure of caps with its features and fields; empty for nullptr, ANY

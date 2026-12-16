@@ -19,11 +19,11 @@ struct Plan {
   struct Element {
     std::string name, factory;
     std::map<std::string, std::string> props;  // property -> text
-    std::map<std::string, int> requestSrc;  // Request src template -> how many
-                                            // pads to ask for before linking
+    std::map<std::string, int> request_src;  // Request src template -> how many
+                                             // pads to ask for before linking
     bool operator==(const Element& o) const {
       return name == o.name && factory == o.factory && props == o.props &&
-             requestSrc == o.requestSrc;
+             request_src == o.request_src;
     }
   };
   struct Link {
@@ -31,10 +31,10 @@ struct Plan {
     SinkPadKey sink;
     std::string caps;  // "" = no filter
     std::map<std::string, std::string>
-        sinkPadProps;  // written on the sink pad before linking
+        sink_pad_props;  // written on the sink pad before linking
     bool operator==(const Link& o) const {
       return src == o.src && sink == o.sink && caps == o.caps &&
-             sinkPadProps == o.sinkPadProps;
+             sink_pad_props == o.sink_pad_props;
     }
   };
   struct Param {  // a run-time parameter: a name for one element property
@@ -61,11 +61,11 @@ using ParamValues =
 // A pipeline description read back from GStreamer: a plan named like a
 // document, and what a document keeps besides.
 struct Imported {
-  std::string nativeName;  // what GStreamer called the pipeline
-  Plan plan;               // elements in flow order
+  std::string native_name;  // what GStreamer called the pipeline
+  Plan plan;                // elements in flow order
   std::map<std::string, std::map<std::string, int>>
-      requestSink;  // element -> Request sink template -> its pads
-  int next = 0;     // the number new element names continue from
+      request_sink;  // element -> Request sink template -> its pads
+  int next = 0;      // the number new element names continue from
   std::vector<std::string> warnings;
 };
 
@@ -79,7 +79,7 @@ struct PlanError {
 std::optional<PlanError> check(const Plan& plan);
 // Names a value for a parameter the plan does not have. Whether the value fits
 // is gst.value's to say.
-std::optional<PlanError> checkValues(const Plan& plan,
+std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values);
 
 }  // namespace gps::model

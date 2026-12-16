@@ -25,7 +25,7 @@ class Meter {
 
   void watch(const std::string& name,
              _GstElement* element);  // an element and the pads it has now
-  void watchPad(
+  void WatchPad(
       const std::string& name,
       _GstPad* pad);  // a pad that came later; one it has already is ignored
   void live();        // the pipeline is live: buffers have an age

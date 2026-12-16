@@ -13,15 +13,15 @@
 
 namespace gps::ai {
 
-struct ClientPlaces {       // absolute folders
-  std::string home;         // the user's
-  std::string agentPlugin;  // the skills' folder is in it; "": there are none
-  bool searchPath = true;   // a client's program on PATH counts as the client
+struct ClientPlaces {        // absolute folders
+  std::string home;          // the user's
+  std::string agent_plugin;  // the skills' folder is in it; "": there are none
+  bool search_path = true;   // a client's program on PATH counts as the client
 };
 
 struct Client {
-  std::string id, displayName;  // "claude-code", "Claude Code"
-  std::string configPath;
+  std::string id, display_name;  // "claude-code", "Claude Code"
+  std::string config_path;
   bool detected = false;   // it is on this machine
   bool installed = false;  // the studio is registered with it
 };

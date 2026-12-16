@@ -14,14 +14,14 @@ namespace gps::os {
 namespace {
 
 volatile sig_atomic_t g_stop = 0;
-long g_forceEndMs = 0;
+long g_force_end_ms = 0;
 
-void onStop(int) {
+void OnStop(int) {
   if (g_stop) return;
   g_stop = 1;
   itimerval cut{};
-  cut.it_value.tv_sec = g_forceEndMs / 1000;
-  cut.it_value.tv_usec = (g_forceEndMs % 1000) * 1000;
+  cut.it_value.tv_sec = g_force_end_ms / 1000;
+  cut.it_value.tv_usec = (g_force_end_ms % 1000) * 1000;
   setitimer(ITIMER_REAL, &cut, nullptr);
 }
 
@@ -44,17 +44,17 @@ void JsonOut::line(const std::string& json) {
   }
 }
 
-void catchStopSignals(long forceEndMs) {
-  g_forceEndMs = forceEndMs;
+void CatchStopSignals(long force_end_ms) {
+  g_force_end_ms = force_end_ms;
   struct sigaction action{};
-  action.sa_handler = onStop;
+  action.sa_handler = OnStop;
   sigaction(SIGINT, &action, nullptr);
   sigaction(SIGTERM, &action, nullptr);
 }
 
-bool stopRequested() { return g_stop != 0; }
+bool StopRequested() { return g_stop != 0; }
 
-std::string programFolder() {
+std::string ProgramFolder() {
   char path[4096];
   const ssize_t n =
       readlink("/proc/self/exe", path,
@@ -63,7 +63,7 @@ std::string programFolder() {
   return program.substr(0, program.find_last_of('/'));
 }
 
-bool inputEnded() {
+bool InputEnded() {
   pollfd in{0, POLLIN | POLLRDHUP, 0};
   return poll(&in, 1, 0) == 1 &&
          (in.revents & (POLLHUP | POLLRDHUP | POLLERR)) != 0;

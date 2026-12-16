@@ -41,11 +41,11 @@ struct Reply {
 
 Reply usage() {
   std::fprintf(stderr, "%s\n", kUsage);
-  return {2, wire::toJson(wire::ErrorReply{kUsage})};
+  return {2, wire::ToJson(wire::ErrorReply{kUsage})};
 }
 
 Reply said(const ship::Outcome& outcome) {
-  return {outcome.package ? 0 : 1, wire::toJson(ship::replyTo(outcome))};
+  return {outcome.package ? 0 : 1, wire::ToJson(ship::ReplyTo(outcome))};
 }
 
 Reply answer(const std::vector<std::string>& arguments) {
@@ -64,7 +64,7 @@ Reply answer(const std::vector<std::string>& arguments) {
   if (words.size() != 3) return usage();
 
   const os::Places own = os::places();
-  auto planned = doc::planOfFile(words[0], own.templatePath);
+  auto planned = doc::PlanOfFile(words[0], own.template_path);
   if (auto* why = std::get_if<std::string>(&planned))
     return said({std::nullopt, words[0] + ": " + *why, {}});
   ship::Order order{words[1],
@@ -73,21 +73,21 @@ Reply answer(const std::vector<std::string>& arguments) {
                     std::move(std::get<model::Plan>(planned)),
                     {}};
 
-  engine::SupervisorOptions engineOptions{own.worker};
+  engine::SupervisorOptions engine_options{own.worker};
   if (!options["--plugins"].empty()) {
-    const std::string root = os::absolutePath(options["--plugins"]);
-    engineOptions.pluginDirs = {forge::binaries(root)};
-    order.modules = forge::Store(root).installedModules();
+    const std::string root = os::AbsolutePath(options["--plugins"]);
+    engine_options.plugin_dirs = {forge::binaries(root)};
+    order.modules = forge::Store(root).InstalledModules();
   }
-  const ship::Places places{own.packageKit, os::absolutePath(words[2])};
-  os::catchStopSignals(kForceEndMs);
-  engine::SupervisorEngine engine(engineOptions);
+  const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
+  os::CatchStopSignals(kForceEndMs);
+  engine::SupervisorEngine engine(engine_options);
   return said(ship::package(
       engine, order, places,
       [](const std::string& line) {
         std::fprintf(stderr, "%s\n", line.c_str());
       },
-      os::stopRequested));
+      os::StopRequested));
 }
 
 }  // namespace

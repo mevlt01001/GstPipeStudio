@@ -13,7 +13,7 @@ namespace {
 
 // Length of the valid UTF-8 sequence at text[i], or 0 when the bytes are not
 // valid UTF-8.
-size_t utf8Length(const std::string& text, size_t i) {
+size_t Utf8Length(const std::string& text, size_t i) {
   const unsigned char c = static_cast<unsigned char>(text[i]);
   const size_t length = c < 0x80                   ? 1
                         : (c >= 0xC2 && c <= 0xDF) ? 2
@@ -59,7 +59,7 @@ std::string escape(const std::string& text) {
       std::snprintf(buf, sizeof buf, "\\u%04x", c);
       out += buf;
       ++i;
-    } else if (const size_t length = utf8Length(text, i)) {
+    } else if (const size_t length = Utf8Length(text, i)) {
       out.append(text, i, length);
       i += length;
     } else {
@@ -105,7 +105,7 @@ std::string indented(const std::string& json) {
   return out + '\n';
 }
 
-void Writer::beforeValue() {
+void Writer::BeforeValue() {
   if (afterKey_) {
     afterKey_ = false;
     return;
@@ -115,16 +115,16 @@ void Writer::beforeValue() {
   first_.back() = false;
 }
 
-Writer& Writer::beginObject() {
-  beforeValue();
+Writer& Writer::BeginObject() {
+  BeforeValue();
   out_ += '{';
   first_.push_back(true);
   kind_.push_back('{');
   return *this;
 }
 
-Writer& Writer::beginArray() {
-  beforeValue();
+Writer& Writer::BeginArray() {
+  BeforeValue();
   out_ += '[';
   first_.push_back(true);
   kind_.push_back('[');
@@ -140,20 +140,20 @@ Writer& Writer::end() {
 }
 
 Writer& Writer::key(const std::string& name) {
-  beforeValue();
+  BeforeValue();
   out_ += '"' + escape(name) + "\":";
   afterKey_ = true;
   return *this;
 }
 
 Writer& Writer::string(const std::string& value) {
-  beforeValue();
+  BeforeValue();
   out_ += '"' + escape(value) + '"';
   return *this;
 }
 
 Writer& Writer::number(double value) {
-  beforeValue();
+  BeforeValue();
   if (!std::isfinite(value)) {
     out_ += "null";
     return *this;
@@ -167,25 +167,25 @@ Writer& Writer::number(double value) {
 }
 
 Writer& Writer::integer(long long value) {
-  beforeValue();
+  BeforeValue();
   out_ += std::to_string(value);
   return *this;
 }
 
 Writer& Writer::boolean(bool value) {
-  beforeValue();
+  BeforeValue();
   out_ += value ? "true" : "false";
   return *this;
 }
 
 Writer& Writer::null() {
-  beforeValue();
+  BeforeValue();
   out_ += "null";
   return *this;
 }
 
 Writer& Writer::raw(const std::string& json) {
-  beforeValue();
+  BeforeValue();
   out_ += json;
   return *this;
 }
@@ -193,20 +193,20 @@ Writer& Writer::raw(const std::string& json) {
 Writer& Writer::value(const Value& value) {
   using Type = Value::Type;
   switch (value.type) {
-    case Type::Null:
+    case Type::kNull:
       return null();
-    case Type::Bool:
+    case Type::kBool:
       return boolean(value.boolean);
-    case Type::Number:
+    case Type::kNumber:
       return raw(value.text);
-    case Type::String:
+    case Type::kString:
       return string(value.text);
-    case Type::Array:
-      beginArray();
+    case Type::kArray:
+      BeginArray();
       for (const Value& item : value.items) this->value(item);
       return end();
-    case Type::Object:
-      beginObject();
+    case Type::kObject:
+      BeginObject();
       for (const auto& member : value.members)
         key(member.first).value(member.second);
       return end();
@@ -270,27 +270,27 @@ class Parser {
     if (c == '{') return object(out, depth);
     if (c == '[') return array(out, depth);
     if (c == '"') {
-      out->type = Value::Type::String;
+      out->type = Value::Type::kString;
       return string(&out->text);
     }
     if (word("true")) {
-      out->type = Value::Type::Bool;
+      out->type = Value::Type::kBool;
       out->boolean = true;
       return true;
     }
     if (word("false")) {
-      out->type = Value::Type::Bool;
+      out->type = Value::Type::kBool;
       return true;
     }
     if (word("null")) {
-      out->type = Value::Type::Null;
+      out->type = Value::Type::kNull;
       return true;
     }
     return number(out);
   }
 
   bool object(Value* out, int depth) {
-    out->type = Value::Type::Object;
+    out->type = Value::Type::kObject;
     ++at_;
     if (take('}')) return true;
     do {
@@ -305,7 +305,7 @@ class Parser {
   }
 
   bool array(Value* out, int depth) {
-    out->type = Value::Type::Array;
+    out->type = Value::Type::kArray;
     ++at_;
     if (take(']')) return true;
     do {
@@ -320,7 +320,7 @@ class Parser {
     while (at_ < text_.size() && std::strchr("+-0123456789.eE", text_[at_]))
       ++at_;
     if (at_ == start) return false;
-    out->type = Value::Type::Number;
+    out->type = Value::Type::kNumber;
     out->text = text_.substr(start, at_ - start);
     out->number = gps::json::number(out->text);
     return true;

@@ -66,7 +66,7 @@ struct Options {
   }
 };
 
-std::optional<Options> optionsIn(const std::vector<std::string>& arguments) {
+std::optional<Options> OptionsIn(const std::vector<std::string>& arguments) {
   Options o;
   for (size_t i = 0; i < arguments.size(); ++i) {
     const std::string& a = arguments[i];
@@ -95,22 +95,22 @@ void print(const json::Writer& out) {
 }
 
 void list(json::Writer& out, const char* key, const Ids& ids) {
-  out.key(key).beginArray();
+  out.key(key).BeginArray();
   for (const std::string& id : ids) out.string(id);
   out.end();
 }
 
 int status(const ai::ClientPlaces& places) {
   json::Writer out;
-  out.beginObject().key("clients").beginArray();
+  out.BeginObject().key("clients").BeginArray();
   for (const ai::Client& c : ai::clients(places)) {
-    out.beginObject()
+    out.BeginObject()
         .key("id")
         .string(c.id)
         .key("displayName")
-        .string(c.displayName)
+        .string(c.display_name)
         .key("configPath")
-        .string(c.configPath);
+        .string(c.config_path);
     out.key("detected")
         .boolean(c.detected)
         .key("installed")
@@ -147,7 +147,7 @@ int change(const std::string& which, bool in, const ai::ClientPlaces& places,
     return 2;
   }
   json::Writer out;
-  out.beginObject().key("ok").boolean(true);
+  out.BeginObject().key("ok").boolean(true);
   list(out, in ? "installed" : "removed", changed);
   if (in) list(out, "skipped", skipped);
   out.end();
@@ -159,44 +159,44 @@ int clients(const Options& options) {
   const os::Places own = os::places();
   const bool elsewhere = !options["--home"].empty();
   const ai::ClientPlaces places{
-      elsewhere ? os::absolutePath(options["--home"]) : own.home,
-      own.agentPlugin, !elsewhere};
+      elsewhere ? os::AbsolutePath(options["--home"]) : own.home,
+      own.agent_plugin, !elsewhere};
   if (options.status) return status(places);
   const std::string& command = options["--command"];
   const bool in = !options["--install-client"].empty();
   return change(
       options[in ? "--install-client" : "--uninstall-client"], in, places,
-      command.empty() || command == "gps-mcp" ? os::programFolder() + "/gps-mcp"
+      command.empty() || command == "gps-mcp" ? os::ProgramFolder() + "/gps-mcp"
                                               : command);
 }
 
 // ---- the server
 
-int serve(const std::string& auditFolder) {
+int serve(const std::string& audit_folder) {
   os::JsonOut out;
   std::string why;
   if (!gst::init(nullptr, nullptr, &why)) {  // doc.templates reads caps with it
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
-  os::catchStopSignals(kForceEndMs);
+  os::CatchStopSignals(kForceEndMs);
 
   const os::Places places = os::places();
-  std::vector<std::string> libraries = places.templatePath;
+  std::vector<std::string> libraries = places.template_path;
   libraries.push_back(places.templates);
   engine::SupervisorEngine engine(
       {places.worker, {forge::binaries(places.plugins)}});
   doc::Session session(engine, libraries);
-  ai::AuditLog log(auditFolder.empty() ? places.mcpAudit : auditFolder);
-  forge::Workshop workshop(engine, {places.plugins, places.elementSdk});
-  ai::Server server({session, engine, workshop, places.packageKit}, log,
+  ai::AuditLog log(audit_folder.empty() ? places.mcp_audit : audit_folder);
+  forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
+  ai::Server server({session, engine, workshop, places.package_kit}, log,
                     GPS_VERSION);
   ai::serve(
       0, [&](const std::string& line) { out.line(line); },
       [&](const ai::Request& request, const std::function<bool()>& stop) {
         return server.answer(request, stop);
       },
-      os::stopRequested);
+      os::StopRequested);
   return 0;
 }
 
@@ -204,7 +204,7 @@ int serve(const std::string& auditFolder) {
 
 int main(int argc, char** argv) {
   const auto options =
-      optionsIn(std::vector<std::string>(argv + 1, argv + argc));
+      OptionsIn(std::vector<std::string>(argv + 1, argv + argc));
   if (!options) {
     std::fprintf(stderr, "%s", kUsage);
     return 2;

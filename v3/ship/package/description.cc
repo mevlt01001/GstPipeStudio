@@ -16,26 +16,26 @@ using Answer = std::variant<model::FactoryInfo, std::string>;
 
 // A package of this name made before; its element is the one that is about to
 // be replaced.
-bool isOwnPackage(const model::FactoryInfo& info, const std::string& name) {
+bool IsOwnPackage(const model::FactoryInfo& info, const std::string& name) {
   return info.entry.plugin == name && info.entry.klass == "Generic/Bin" &&
          info.author == "GstPipeStudio";
 }
 
-Param::Type typeOf(const std::string& kind) {
-  if (kind == "boolean") return Param::Type::Bool;
+Param::Type TypeOf(const std::string& kind) {
+  if (kind == "boolean") return Param::Type::kBool;
   if (kind == "int" || kind == "uint" || kind == "int64")
-    return Param::Type::Int64;
-  if (kind == "float" || kind == "double") return Param::Type::Double;
-  return Param::Type::String;  // uint64 too: it does not fit into an int64
+    return Param::Type::kInt64;
+  if (kind == "float" || kind == "double") return Param::Type::kDouble;
+  return Param::Type::kString;  // uint64 too: it does not fit into an int64
 }
 
 bool linked(const model::Plan& plan, const std::string& element,
-            const std::string& pad, bool isSrc) {
-  return std::any_of(plan.links.begin(), plan.links.end(),
-                     [&](const model::Plan::Link& l) {
-                       return isSrc ? l.src == model::SrcPadKey{element, pad}
-                                    : l.sink == model::SinkPadKey{element, pad};
-                     });
+            const std::string& pad, bool is_src) {
+  return std::any_of(
+      plan.links.begin(), plan.links.end(), [&](const model::Plan::Link& l) {
+        return is_src ? l.src == model::SrcPadKey{element, pad}
+                      : l.sink == model::SinkPadKey{element, pad};
+      });
 }
 
 }  // namespace
@@ -57,7 +57,7 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
                   [&](const auto& e) { return e.factory == order.name; });
   const Answer same = catalog.factory(order.name);
   const auto* taken = std::get_if<model::FactoryInfo>(&same);
-  if (inside || (taken && !isOwnPackage(*taken, order.name)))
+  if (inside || (taken && !IsOwnPackage(*taken, order.name)))
     return "The name " + order.name + " is already a GStreamer element.";
 
   std::map<std::string, Answer> known;
@@ -75,14 +75,14 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
       return e.name +
              " is another pipeline file used as an element; use it as a "
              "template instead.";
-    for (const model::PadTemplateInfo& pad : info.padTemplates) {
-      if (pad.presence != model::PadPresence::Always ||
-          linked(plan, e.name, pad.name, pad.isSrc))
+    for (const model::PadTemplateInfo& pad : info.pad_templates) {
+      if (pad.presence != model::PadPresence::kAlways ||
+          linked(plan, e.name, pad.name, pad.is_src))
         continue;
-      const std::string name = model::openName(e.name, pad.name);
+      const std::string name = model::OpenName(e.name, pad.name);
       if (!names.insert(name).second)
         return "Two open pads would both be called " + name + ".";
-      manifest.ports.push_back({name, e.name, pad.name, pad.isSrc, pad.caps});
+      manifest.ports.push_back({name, e.name, pad.name, pad.is_src, pad.caps});
     }
   }
 
@@ -95,15 +95,15 @@ std::variant<Manifest, std::string> describe(engine::Catalog& catalog,
         std::find_if(properties.begin(), properties.end(),
                      [&](const auto& one) { return one.name == p.property; });
     if (property == properties.end() || !property->writable ||
-        property->constructOnly)
+        property->construct_only)
       return "Parameter " + p.name + ": " + p.element + "." + p.property +
              " is not a property that can be set.";
     const auto written = element.props.find(p.property);
     manifest.params.push_back({p.name, p.element, p.property,
                                written == element.props.end()
-                                   ? property->defaultValue
+                                   ? property->default_value
                                    : written->second,
-                               typeOf(property->kind)});
+                               TypeOf(property->kind)});
   }
   return manifest;
 }

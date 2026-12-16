@@ -9,10 +9,10 @@ namespace {
 // The caps a new source starts with, as far as its port allows them.
 const char* example(const Spec& spec) {
   switch (spec.ports.front().caps) {
-    case Caps::VideoRaw:
+    case Caps::kVideoRaw:
       return "video/x-raw,width=64,height=64,framerate=30/"
              "1,format=(string){RGBA,GRAY8,BGRx,RGB,I420,NV12}";
-    case Caps::AudioRaw:
+    case Caps::kAudioRaw:
       return "audio/"
              "x-raw,rate=48000,channels=1,layout=interleaved,format=(string){"
              "F32LE,S16LE,S32LE,U8}";
@@ -41,13 +41,13 @@ std::string options(const Spec& spec) {
       "        if (auto info = AudioInfo::fromCaps(example)) bytes_ = 480 * "
       "info->bpf();\n"
       "        return SourceElement::start();\n    }\n";
-  if (spec.uriProtocol.empty()) return text;
+  if (spec.uri_protocol.empty()) return text;
   return text +
          "    std::string currentUri() const override { return uri_; }\n"
          "    bool setUri(const std::string& value, std::string& error) "
          "override {\n"
          "        if (value.rfind(" +
-         quoted(spec.uriProtocol + "://") +
+         quoted(spec.uri_protocol + "://") +
          ", 0) != 0) {\n"
          "            error = \"Invalid URI scheme\";\n            return "
          "false;\n        }\n"
@@ -57,7 +57,7 @@ std::string options(const Spec& spec) {
 
 }  // namespace
 
-const ArchetypeCode source{"SourceElement", options, R"cpp(
+const ArchetypeCode kSource{"SourceElement", options, R"cpp(
     GstFlowReturn produce(SrcPort& src) override {
         if (index_ == 3) return GST_FLOW_EOS;
         Buffer buffer = Buffer::allocate(bytes_);

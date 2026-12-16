@@ -9,8 +9,8 @@
 
 namespace gps::ship {
 
-std::string guideText(const Manifest& manifest);   // INTEGRATION.md
-std::string exampleText(const std::string& name);  // example_host.cpp
+std::string GuideText(const Manifest& manifest);   // INTEGRATION.md
+std::string ExampleText(const std::string& name);  // example_host.cpp
 
 }  // namespace gps::ship
 

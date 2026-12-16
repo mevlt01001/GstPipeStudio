@@ -31,39 +31,39 @@ using Held = std::unique_ptr<T, Unref>;
 using Elements = std::vector<Held<GstElement>>;
 using Warnings = std::vector<std::string>;
 
-std::string nameOf(gpointer object) { return GST_OBJECT_NAME(object); }
+std::string NameOf(gpointer object) { return GST_OBJECT_NAME(object); }
 
 // The objects of a list that owner guards with its lock, sorted by name.
 template <class T>
-std::vector<Held<T>> heldByName(gpointer owner, GList* const& list) {
+std::vector<Held<T>> HeldByName(gpointer owner, GList* const& list) {
   std::vector<Held<T>> out;
   GST_OBJECT_LOCK(owner);
   for (GList* i = list; i; i = i->next)
     out.emplace_back(static_cast<T*>(gst_object_ref(i->data)));
   GST_OBJECT_UNLOCK(owner);
   std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
-    return nameOf(a.get()) < nameOf(b.get());
+    return NameOf(a.get()) < NameOf(b.get());
   });
   return out;
 }
-std::vector<Held<GstPad>> srcPads(GstElement* e) {
-  return heldByName<GstPad>(e, e->srcpads);
+std::vector<Held<GstPad>> SrcPads(GstElement* e) {
+  return HeldByName<GstPad>(e, e->srcpads);
 }
-std::vector<Held<GstPad>> sinkPads(GstElement* e) {
-  return heldByName<GstPad>(e, e->sinkpads);
+std::vector<Held<GstPad>> SinkPads(GstElement* e) {
+  return HeldByName<GstPad>(e, e->sinkpads);
 }
 
 // A bin that is only its contents: what the parser makes around several
 // elements, or for "( a ! b )". An element that happens to be a bin (decodebin)
 // is an element.
-bool isPlainBin(GstElement* e) {
+bool IsPlainBin(GstElement* e) {
   return G_OBJECT_TYPE(e) == GST_TYPE_PIPELINE ||
          G_OBJECT_TYPE(e) == GST_TYPE_BIN;
 }
 
-Elements elementsOf(GstElement* root) {
-  if (isPlainBin(root))
-    return heldByName<GstElement>(root, GST_BIN_CHILDREN(root));
+Elements ElementsOf(GstElement* root) {
+  if (IsPlainBin(root))
+    return HeldByName<GstElement>(root, GST_BIN_CHILDREN(root));
   Elements one;
   one.emplace_back(GST_ELEMENT(gst_object_ref(root)));
   return one;
@@ -73,14 +73,14 @@ struct Peer {
   Held<GstPad> pad;          // null: the pad is free
   Held<GstElement> element;  // the peer's, null when it has none
 };
-Peer peerOf(GstPad* pad) {
+Peer PeerOf(GstPad* pad) {
   Peer peer;
   peer.pad.reset(gst_pad_get_peer(pad));
   if (peer.pad) peer.element.reset(gst_pad_get_parent_element(peer.pad.get()));
   return peer;
 }
 
-bool hasSometimesTemplate(const Held<GstElement>& element) {
+bool HasSometimesTemplate(const Held<GstElement>& element) {
   GstElementFactory* factory = gst_element_get_factory(element.get());
   const GList* templates =
       factory ? gst_element_factory_get_static_pad_templates(factory) : nullptr;
@@ -108,7 +108,7 @@ void probe(GstElement* root, long ms, Warnings& warnings) {
   if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
     GError* issue = nullptr;
     gst_message_parse_error(message, &issue, nullptr);
-    warnings.push_back("probe stopped: " + errorText(issue, nullptr));
+    warnings.push_back("probe stopped: " + ErrorText(issue, nullptr));
     g_clear_error(&issue);
   }
   gst_message_unref(message);
@@ -116,27 +116,27 @@ void probe(GstElement* root, long ms, Warnings& warnings) {
 
 // The elements as data flows through them; of several that could come next, the
 // first by name.
-std::vector<GstElement*> flowOrder(const Elements& byName) {
+std::vector<GstElement*> FlowOrder(const Elements& by_name) {
   std::vector<GstElement*> left, out;
-  for (const auto& e : byName) left.push_back(e.get());
+  for (const auto& e : by_name) left.push_back(e.get());
   std::map<GstElement*, std::vector<GstElement*>> downstream;
   std::map<GstElement*, int>
-      waitsFor;  // how many links into it come from elements not placed yet
+      waits_for;  // how many links into it come from elements not placed yet
   for (GstElement* e : left) {
-    for (const auto& pad : srcPads(e)) {
-      const Peer peer = peerOf(pad.get());
+    for (const auto& pad : SrcPads(e)) {
+      const Peer peer = PeerOf(pad.get());
       if (std::find(left.begin(), left.end(), peer.element.get()) == left.end())
         continue;
       downstream[e].push_back(peer.element.get());
-      ++waitsFor[peer.element.get()];
+      ++waits_for[peer.element.get()];
     }
   }
   while (!left.empty()) {
     auto next = std::find_if(left.begin(), left.end(),
-                             [&](GstElement* e) { return waitsFor[e] == 0; });
+                             [&](GstElement* e) { return waits_for[e] == 0; });
     if (next == left.end())
       next = left.begin();  // a cycle: any order, model::check refuses it
-    for (GstElement* e : downstream[*next]) --waitsFor[e];
+    for (GstElement* e : downstream[*next]) --waits_for[e];
     out.push_back(*next);
     left.erase(next);
   }
@@ -163,9 +163,9 @@ class Fresh {
     GstElement* e = element(owner);
     if (!e) return nullptr;
     return Held<GstPad>(
-        presence == model::PadPresence::Request
-            ? requestPad(e, nameOf(like))
-            : gst_element_get_static_pad(e, nameOf(like).c_str()));
+        presence == model::PadPresence::kRequest
+            ? RequestPad(e, NameOf(like))
+            : gst_element_get_static_pad(e, NameOf(like).c_str()));
   }
 
  private:
@@ -174,49 +174,49 @@ class Fresh {
 
 // What the element's pads say: the links that leave it, and how many Request
 // pads of each template it has.
-void readPads(GstElement* e, model::Plan::Element& made,
+void ReadPads(GstElement* e, model::Plan::Element& made,
               const std::map<GstElement*, std::string>& names, Fresh& fresh,
               model::Imported& out) {
   using model::PadPresence;
-  for (const auto& pad : sinkPads(e)) {
-    const PadOrigin origin = padOrigin(pad.get());
-    if (origin.presence == PadPresence::Request &&
-        model::isTemplateName(origin.templateName))
-      ++out.requestSink[made.name][origin.templateName];
+  for (const auto& pad : SinkPads(e)) {
+    const PadOrigin origin = pad_origin(pad.get());
+    if (origin.presence == PadPresence::kRequest &&
+        model::IsTemplateName(origin.template_name))
+      ++out.request_sink[made.name][origin.template_name];
   }
   std::map<std::string, int>
       arrived;  // per template, as gst.pipeline counts them
-  for (const auto& pad : srcPads(e)) {
-    const PadOrigin origin = padOrigin(pad.get());
-    const bool always = origin.presence == PadPresence::Always;
-    const int ordinal = always ? -1 : arrived[origin.templateName]++;
-    if (origin.presence == PadPresence::Request)
-      ++made.requestSrc[origin.templateName];
-    const Peer peer = peerOf(pad.get());
+  for (const auto& pad : SrcPads(e)) {
+    const PadOrigin origin = pad_origin(pad.get());
+    const bool always = origin.presence == PadPresence::kAlways;
+    const int ordinal = always ? -1 : arrived[origin.template_name]++;
+    if (origin.presence == PadPresence::kRequest)
+      ++made.request_src[origin.template_name];
+    const Peer peer = PeerOf(pad.get());
     if (!peer.pad) continue;
     const auto target = names.find(peer.element.get());
     if (target == names.end()) {
-      out.warnings.push_back(made.name + "." + nameOf(pad.get()) +
+      out.warnings.push_back(made.name + "." + NameOf(pad.get()) +
                              " links outside the imported graph");
       continue;
     }
-    const PadOrigin sink = padOrigin(peer.pad.get());
-    const Held<GstPad> freshSink =
+    const PadOrigin sink = pad_origin(peer.pad.get());
+    const Held<GstPad> fresh_sink =
         fresh.pad(target->first, peer.pad.get(), sink.presence);
     out.plan.links.push_back(
-        {model::srcKeyOf(made.name, nameOf(pad.get()), origin.templateName,
+        {model::SrcKeyOf(made.name, NameOf(pad.get()), origin.template_name,
                          always, ordinal),
-         model::sinkKeyOf(target->second, nameOf(peer.pad.get()),
-                          sink.templateName, sink.presence),
-         "", changedProperties(peer.pad.get(), freshSink.get())});
+         model::SinkKeyOf(target->second, NameOf(peer.pad.get()),
+                          sink.template_name, sink.presence),
+         "", ChangedProperties(peer.pad.get(), fresh_sink.get())});
   }
 }
 
 }  // namespace
 
-std::variant<model::Imported, std::string> parseLaunch(const std::string& text,
-                                                       long probeMs) {
-  const std::string description = doc::normalizeLaunch(text);
+std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
+                                                       long probe_ms) {
+  const std::string description = doc::NormalizeLaunch(text);
   if (description.empty()) return "pipeline description is empty";
   GError* error = nullptr;
   GstElement* parsed = gst_parse_launch(description.c_str(), &error);
@@ -224,46 +224,46 @@ std::variant<model::Imported, std::string> parseLaunch(const std::string& text,
   std::unique_ptr<GstElement, EndAndUnref> root(parsed);
   if (error || !root) {  // GStreamer may return what it could build next to an
                          // error: a failure all the same
-    const std::string why = errorText(error, nullptr);
+    const std::string why = ErrorText(error, nullptr);
     g_clear_error(&error);
     return why;
   }
 
   model::Imported out;
-  out.nativeName = nameOf(root.get());
-  Elements elements = elementsOf(root.get());
+  out.native_name = NameOf(root.get());
+  Elements elements = ElementsOf(root.get());
   Fresh fresh;
   std::map<GstElement*, std::map<std::string, std::string>>
       written;  // read before playing changes any
   for (const auto& e : elements)
     written[e.get()] =
-        changedProperties(e.get(), fresh.element(e.get()), out.warnings);
-  if (probeMs > 0 &&
-      std::any_of(elements.begin(), elements.end(), hasSometimesTemplate)) {
-    probe(root.get(), probeMs, out.warnings);
-    elements = elementsOf(root.get());
+        ChangedProperties(e.get(), fresh.element(e.get()), out.warnings);
+  if (probe_ms > 0 &&
+      std::any_of(elements.begin(), elements.end(), HasSometimesTemplate)) {
+    probe(root.get(), probe_ms, out.warnings);
+    elements = ElementsOf(root.get());
   }
 
-  const std::vector<GstElement*> order = flowOrder(elements);
+  const std::vector<GstElement*> order = FlowOrder(elements);
   std::map<GstElement*, std::string> names;
-  model::ElementNames newNames;
+  model::ElementNames new_names;
   for (GstElement* e : order) {
     GstElementFactory* factory = gst_element_get_factory(e);
-    if (!factory || isPlainBin(e))
+    if (!factory || IsPlainBin(e))
       return "the description holds a bin, ( ... ); a pipeline document has "
              "only elements";
     model::Plan::Element made;
-    made.factory = nameOf(factory);
-    made.name = names[e] = newNames.fresh(made.factory);
+    made.factory = NameOf(factory);
+    made.name = names[e] = new_names.fresh(made.factory);
     const auto known = written.find(e);
     made.props = known != written.end()
                      ? known->second
-                     : changedProperties(e, fresh.element(e), out.warnings);
+                     : ChangedProperties(e, fresh.element(e), out.warnings);
     out.plan.elements.push_back(std::move(made));
   }
   for (size_t i = 0; i < order.size(); ++i)
-    readPads(order[i], out.plan.elements[i], names, fresh, out);
-  out.next = newNames.next();
+    ReadPads(order[i], out.plan.elements[i], names, fresh, out);
+  out.next = new_names.next();
   return out;
 }
 

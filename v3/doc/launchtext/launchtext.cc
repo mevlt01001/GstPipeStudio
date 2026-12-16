@@ -9,13 +9,13 @@ namespace gps::doc {
 
 namespace {
 
-std::string trimLaunch(const std::string& text) {
+std::string TrimLaunch(const std::string& text) {
   const size_t first = text.find_first_not_of(" \t\r\n");
   if (first == std::string::npos) return "";
   return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
 }
 
-std::string unfoldContinuations(const std::string& text) {
+std::string UnfoldContinuations(const std::string& text) {
   std::string out;
   out.reserve(text.size());
   for (size_t i = 0; i < text.size(); ++i) {
@@ -32,14 +32,14 @@ std::string unfoldContinuations(const std::string& text) {
   return out;
 }
 
-size_t skipSpaces(const std::string& text, size_t pos) {
+size_t SkipSpaces(const std::string& text, size_t pos) {
   while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t' ||
                                text[pos] == '\r' || text[pos] == '\n'))
     ++pos;
   return pos;
 }
 
-size_t consumeShellToken(const std::string& text, size_t pos) {
+size_t ConsumeShellToken(const std::string& text, size_t pos) {
   char quote = 0;
   while (pos < text.size()) {
     const char c = text[pos];
@@ -67,7 +67,7 @@ size_t consumeShellToken(const std::string& text, size_t pos) {
   return pos;
 }
 
-bool isEnvAssignment(const std::string& token) {
+bool IsEnvAssignment(const std::string& token) {
   const size_t eq = token.find('=');
   if (eq == std::string::npos || eq == 0) return false;
   const unsigned char first = static_cast<unsigned char>(token[0]);
@@ -79,7 +79,7 @@ bool isEnvAssignment(const std::string& token) {
   return true;
 }
 
-bool hasLaunchCommandPrefix(const std::string& text, size_t pos,
+bool HasLaunchCommandPrefix(const std::string& text, size_t pos,
                             size_t* after) {
   for (const std::string& cmd :
        {std::string("gst-launch-1.0"), std::string("gst-launch")}) {
@@ -95,7 +95,7 @@ bool hasLaunchCommandPrefix(const std::string& text, size_t pos,
   return false;
 }
 
-bool hasBangSeparator(const std::string& text) {
+bool HasBangSeparator(const std::string& text) {
   char quote = 0;
   for (size_t i = 0; i < text.size(); ++i) {
     const char c = text[i];
@@ -112,12 +112,12 @@ bool hasBangSeparator(const std::string& text) {
       continue;
     }
     if (c == '!') {
-      const bool leftOk =
+      const bool left_ok =
           i == 0 || std::isspace(static_cast<unsigned char>(text[i - 1]));
-      const bool rightOk =
+      const bool right_ok =
           i + 1 >= text.size() ||
           std::isspace(static_cast<unsigned char>(text[i + 1]));
-      if (leftOk && rightOk) return true;
+      if (left_ok && right_ok) return true;
     }
   }
   return false;
@@ -125,31 +125,31 @@ bool hasBangSeparator(const std::string& text) {
 
 }  // namespace
 
-std::string normalizeLaunch(const std::string& text) {
-  std::string unfolded = trimLaunch(unfoldContinuations(text));
+std::string NormalizeLaunch(const std::string& text) {
+  std::string unfolded = TrimLaunch(UnfoldContinuations(text));
   if (unfolded.empty()) return "";
 
   size_t pos = 0;
   while (pos < unfolded.size()) {
-    const size_t start = skipSpaces(unfolded, pos);
+    const size_t start = SkipSpaces(unfolded, pos);
     if (start >= unfolded.size()) break;
-    const size_t end = consumeShellToken(unfolded, start);
+    const size_t end = ConsumeShellToken(unfolded, start);
     const std::string token = unfolded.substr(start, end - start);
-    if (!isEnvAssignment(token)) break;
-    const size_t next = skipSpaces(unfolded, end);
-    if (hasLaunchCommandPrefix(unfolded, next, nullptr) ||
-        hasBangSeparator(unfolded.substr(next))) {
+    if (!IsEnvAssignment(token)) break;
+    const size_t next = SkipSpaces(unfolded, end);
+    if (HasLaunchCommandPrefix(unfolded, next, nullptr) ||
+        HasBangSeparator(unfolded.substr(next))) {
       pos = next;
     } else {
       break;
     }
   }
 
-  size_t afterCmd = 0;
-  if (hasLaunchCommandPrefix(unfolded, pos, &afterCmd)) {
-    pos = skipSpaces(unfolded, afterCmd);
+  size_t after_cmd = 0;
+  if (HasLaunchCommandPrefix(unfolded, pos, &after_cmd)) {
+    pos = SkipSpaces(unfolded, after_cmd);
     while (pos < unfolded.size()) {
-      const size_t end = consumeShellToken(unfolded, pos);
+      const size_t end = ConsumeShellToken(unfolded, pos);
       const std::string flag = unfolded.substr(pos, end - pos);
       const bool known = flag == "-v" || flag == "--verbose" || flag == "-e" ||
                          flag == "--eos-on-shutdown" || flag == "-q" ||
@@ -158,14 +158,14 @@ std::string normalizeLaunch(const std::string& text) {
                          flag == "--tags" || flag == "-f" ||
                          flag == "--no-fault" || flag == "--no-position";
       if (!known) break;
-      pos = skipSpaces(unfolded, end);
+      pos = SkipSpaces(unfolded, end);
     }
   }
-  return trimLaunch(unfolded.substr(pos));
+  return TrimLaunch(unfolded.substr(pos));
 }
 
-bool looksLikeLaunch(const std::string& text) {
-  const std::string trimmed = trimLaunch(text);
+bool LooksLikeLaunch(const std::string& text) {
+  const std::string trimmed = TrimLaunch(text);
   if (trimmed.empty() || trimmed[0] == '[' || trimmed[0] == '#') return false;
   if (trimmed.find("\nelement ") != std::string::npos ||
       trimmed.rfind("element ", 0) == 0 ||
@@ -174,19 +174,19 @@ bool looksLikeLaunch(const std::string& text) {
     return false;
   }
 
-  const std::string unfolded = trimLaunch(unfoldContinuations(trimmed));
+  const std::string unfolded = TrimLaunch(UnfoldContinuations(trimmed));
   size_t pos = 0;
   while (pos < unfolded.size()) {
-    const size_t start = skipSpaces(unfolded, pos);
-    const size_t end = consumeShellToken(unfolded, start);
-    if (!isEnvAssignment(unfolded.substr(start, end - start))) {
+    const size_t start = SkipSpaces(unfolded, pos);
+    const size_t end = ConsumeShellToken(unfolded, start);
+    if (!IsEnvAssignment(unfolded.substr(start, end - start))) {
       pos = start;
       break;
     }
-    pos = skipSpaces(unfolded, end);
+    pos = SkipSpaces(unfolded, end);
   }
-  if (hasLaunchCommandPrefix(unfolded, pos, nullptr)) return true;
-  return hasBangSeparator(normalizeLaunch(trimmed));
+  if (HasLaunchCommandPrefix(unfolded, pos, nullptr)) return true;
+  return HasBangSeparator(NormalizeLaunch(trimmed));
 }
 
 }  // namespace gps::doc

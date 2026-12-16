@@ -34,23 +34,23 @@ struct Callback {
   void* user = nullptr;
 };
 
-gps::gst::FrameFn frameFn(const std::string& port, Callback cb) {
+gps::gst::FrameFn frame_fn(const std::string& port, Callback cb) {
   if (!cb.call) return {};
   return [port, cb](const gps::gst::Frame& f) {
-    const GpsRuntimeFrame frame{f.data, f.size, f.ptsNs, f.durationNs,
+    const GpsRuntimeFrame frame{f.data, f.size, f.pts_ns, f.duration_ns,
                                 f.caps.c_str()};
     cb.call(port.c_str(), &frame, cb.user);
   };
 }
 
-const Port* findPort(const char* name, bool isSrc) {
+const Port* FindPort(const char* name, bool is_src) {
   for (const Port& p : g_self->manifest.ports) {
-    if (name && p.name == name && p.isSrc == isSrc) return &p;
+    if (name && p.name == name && p.is_src == is_src) return &p;
   }
   return nullptr;
 }
 
-const char* knownParam(const char* name) {
+const char* KnownParam(const char* name) {
   for (const auto& p : g_self->manifest.params) {
     if (name && p.name == name) return p.name.c_str();
   }
@@ -74,8 +74,8 @@ struct GpsPipelineHandle {
   std::string error;           // why
   std::map<std::string, std::string> params;  // what set_param accepted
   std::map<std::string, Callback> frames;
-  GpsRuntimeLogCallback logCall = nullptr;
-  void* logUser = nullptr;
+  GpsRuntimeLogCallback log_call = nullptr;
+  void* log_user = nullptr;
 
   std::shared_ptr<Live> current() {
     std::lock_guard<std::mutex> lock(state);
@@ -87,8 +87,8 @@ struct GpsPipelineHandle {
     void* user;
     {
       std::lock_guard<std::mutex> lock(state);
-      call = logCall;
-      user = logUser;
+      call = log_call;
+      user = log_user;
     }
     if (call) call(level, text.c_str(), user);
   }
@@ -105,9 +105,9 @@ struct GpsPipelineHandle {
     error = fresh ? "" : std::get<std::string>(made);
     if (!live) return false;
     for (const auto& [name, text] : params)
-      live->pipeline().setParam(name, text);
+      live->pipeline().SetParam(name, text);
     for (const auto& [port, cb] : frames)
-      live->pipeline().onFrame(port, frameFn(port, cb));
+      live->pipeline().OnFrame(port, frame_fn(port, cb));
     return true;
   }
 
@@ -144,7 +144,7 @@ GpsPipelineHandle* create(char* err, size_t cap) {
     std::string why;
     if (!gps::gst::init(nullptr, nullptr, &why))
       return "GStreamer cannot start: " + why;
-    gps::ship::showBundledPlugins();
+    gps::ship::ShowBundledPlugins();
     auto handle = std::make_unique<GpsPipelineHandle>();
     if (!handle->build()) return handle->why();
     made = handle.release();
@@ -187,28 +187,29 @@ int stop(GpsPipelineHandle* h) {
   });
 }
 
-int sendEos(GpsPipelineHandle* h) {
+int SendEos(GpsPipelineHandle* h) {
   return answer([&]() -> Why {
     const auto live = h ? h->current() : nullptr;
-    return live && live->sendEos() ? std::nullopt : Why("");
+    return live && live->SendEos() ? std::nullopt : Why("");
   });
 }
 
-int waitForEos(GpsPipelineHandle* h, int64_t timeoutMs, char* err, size_t cap) {
+int WaitForEos(GpsPipelineHandle* h, int64_t timeout_ms, char* err,
+               size_t cap) {
   return answer(err, cap, [&]() -> Why {
     const auto live = h ? h->current() : nullptr;
-    return live ? live->wait(timeoutMs) : Why(h ? h->why() : "");
+    return live ? live->wait(timeout_ms) : Why(h ? h->why() : "");
   });
 }
 
-int setParam(GpsPipelineHandle* h, const char* name, const char* value,
+int SetParam(GpsPipelineHandle* h, const char* name, const char* value,
              char* err, size_t cap) {
   return answer(err, cap, [&]() -> Why {
     if (!h) return "";
-    const char* known = knownParam(name);
+    const char* known = KnownParam(name);
     if (!known) return std::string("Unknown parameter: ") + (name ? name : "");
     for (auto live = h->current(); live;) {
-      if (auto why = live->pipeline().setParam(known, value ? value : ""))
+      if (auto why = live->pipeline().SetParam(known, value ? value : ""))
         return why;
       std::lock_guard<std::mutex> lock(h->state);
       h->params[known] = value ? value : "";
@@ -219,9 +220,9 @@ int setParam(GpsPipelineHandle* h, const char* name, const char* value,
   });
 }
 
-int getParam(GpsPipelineHandle* h, const char* name, char* out, size_t cap) {
+int GetParam(GpsPipelineHandle* h, const char* name, char* out, size_t cap) {
   return answer([&]() -> Why {
-    const auto live = h && knownParam(name) ? h->current() : nullptr;
+    const auto live = h && KnownParam(name) ? h->current() : nullptr;
     const auto value = live ? live->pipeline().param(name) : std::nullopt;
     if (!value) return "";
     copy(*value, out, cap);
@@ -229,67 +230,68 @@ int getParam(GpsPipelineHandle* h, const char* name, char* out, size_t cap) {
   });
 }
 
-int pushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
-              size_t size, uint64_t ptsNs, const char* caps, char* err,
+int PushFrame(GpsPipelineHandle* h, const char* port, const uint8_t* data,
+              size_t size, uint64_t pts_ns, const char* caps, char* err,
               size_t cap) {
   return answer(err, cap, [&]() -> Why {
     if (!h) return "";
-    if (!findPort(port, false))
+    if (!FindPort(port, false))
       return std::string("Unknown sink port: ") + (port ? port : "");
     const auto live = h->current();
     if (!live) return h->why();
     gps::gst::Frame frame;
     frame.data = data;
     frame.size = size;
-    frame.ptsNs = ptsNs;
+    frame.pts_ns = pts_ns;
     if (caps) frame.caps = caps;
     return live->pipeline().push(port, frame);
   });
 }
 
-void setFrameCallback(GpsPipelineHandle* h, const char* port,
+void SetFrameCallback(GpsPipelineHandle* h, const char* port,
                       GpsRuntimeFrameCallback call, void* user) {
   answer([&]() -> Why {
-    if (!h || !findPort(port, true)) return "";
+    if (!h || !FindPort(port, true)) return "";
     std::lock_guard<std::mutex> lock(h->state);
     h->frames[port] = {call, user};
-    if (h->live) h->live->pipeline().onFrame(port, frameFn(port, {call, user}));
+    if (h->live)
+      h->live->pipeline().OnFrame(port, frame_fn(port, {call, user}));
     return std::nullopt;
   });
 }
 
-void setLogCallback(GpsPipelineHandle* h, GpsRuntimeLogCallback call,
+void SetLogCallback(GpsPipelineHandle* h, GpsRuntimeLogCallback call,
                     void* user) {
   if (!h) return;
   std::lock_guard<std::mutex> lock(h->state);
-  h->logCall = call;
-  h->logUser = user;
+  h->log_call = call;
+  h->log_user = user;
 }
 
-int getMetrics(GpsPipelineHandle* h, GpsRuntimeMetrics* out) {
+int GetMetrics(GpsPipelineHandle* h, GpsRuntimeMetrics* out) {
   return answer([&]() -> Why {
     const auto live = h && out ? h->current() : nullptr;
     if (!live) return "";
     // Per thread: what one caller reads, another does not change.
     thread_local gps::engine::MetricsSample sample;
     thread_local std::vector<GpsRuntimeElementMetric> rows;
-    sample = gps::engine::metrics::sampleOf(live->pipeline().readMeter(),
-                                            live->elapsedMs());
+    sample = gps::engine::metrics::SampleOf(live->pipeline().ReadMeter(),
+                                            live->ElapsedMs());
     rows.clear();
     for (const auto& m : sample.elements)
-      rows.push_back({m.element.c_str(), m.ageMs, m.queueMs, m.processingMs,
-                      m.dropRatePercent, m.inputBuffers, m.outputBuffers});
-    *out = {sample.elapsedMs, rows.data(), rows.size()};
+      rows.push_back({m.element.c_str(), m.age_ms, m.queue_ms, m.processing_ms,
+                      m.drop_rate_percent, m.input_buffers, m.output_buffers});
+    *out = {sample.elapsed_ms, rows.data(), rows.size()};
     return std::nullopt;
   });
 }
 
-GpsRuntimeParamType typeOf(gps::ship::Param::Type type) {
+GpsRuntimeParamType TypeOf(gps::ship::Param::Type type) {
   using T = gps::ship::Param::Type;
-  return type == T::Bool     ? GPS_PARAM_BOOL
-         : type == T::Int64  ? GPS_PARAM_INT64
-         : type == T::Double ? GPS_PARAM_DOUBLE
-                             : GPS_PARAM_STRING;
+  return type == T::kBool     ? GPS_PARAM_BOOL
+         : type == T::kInt64  ? GPS_PARAM_INT64
+         : type == T::kDouble ? GPS_PARAM_DOUBLE
+                              : GPS_PARAM_STRING;
 }
 
 struct Module {  // the manifest as the C tables; its texts are the Self's
@@ -300,9 +302,9 @@ struct Module {  // the manifest as the C tables; its texts are the Self's
   explicit Module(const gps::ship::Manifest& m) {
     for (const auto& p : m.params)
       params.push_back({p.name.c_str(), p.element.c_str(), p.property.c_str(),
-                        typeOf(p.type), p.defaultValue.c_str()});
+                        TypeOf(p.type), p.default_value.c_str()});
     for (const auto& p : m.ports)
-      ports.push_back({p.name.c_str(), p.isSrc ? GPS_PORT_SRC : GPS_PORT_SINK,
+      ports.push_back({p.name.c_str(), p.is_src ? GPS_PORT_SRC : GPS_PORT_SINK,
                        p.caps.c_str()});
     face = {GPS_PIPELINE_ABI_VERSION,
             m.name.c_str(),
@@ -316,22 +318,22 @@ struct Module {  // the manifest as the C tables; its texts are the Self's
             start,
             pause,
             stop,
-            sendEos,
-            waitForEos,
-            setParam,
-            getParam,
-            pushFrame,
-            setFrameCallback,
-            setLogCallback,
-            getMetrics};
+            SendEos,
+            WaitForEos,
+            SetParam,
+            GetParam,
+            PushFrame,
+            SetFrameCallback,
+            SetLogCallback,
+            GetMetrics};
   }
 };
 
 }  // namespace
 
-const void* gps::ship::moduleFace(const char* manifest, const char* plan) {
+const void* gps::ship::ModuleFace(const char* manifest, const char* plan) {
   g_self = self(manifest, plan);
   if (!g_self) return nullptr;
-  static const Module module(g_self->manifest);
-  return &module.face;
+  static const Module kModule(g_self->manifest);
+  return &kModule.face;
 }

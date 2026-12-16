@@ -16,13 +16,13 @@ namespace gps::model {
 
 // One factory, as listed.
 struct FactoryEntry {
-  std::string factory, klass, longName, plugin;
+  std::string factory, klass, long_name, plugin;
   int rank = 0;
-  bool isSource = false,
-       isSink = false;  // no sink template; sink templates and no src template
-  bool hasAlwaysSrc = false, hasAlwaysSink = false;
-  bool hasSometimesSrc = false, hasSometimesSink = false;
-  bool hasRequestSrc = false, hasRequestSink = false;
+  bool is_source = false,
+       is_sink = false;  // no sink template; sink templates and no src template
+  bool has_always_src = false, has_always_sink = false;
+  bool has_sometimes_src = false, has_sometimes_sink = false;
+  bool has_request_src = false, has_request_sink = false;
   bool nvidia = false;  // a display badge (nvidia.badge); nothing behaves
                         // differently because of it
 };
@@ -35,30 +35,30 @@ struct PropertyInfo {
   std::string name, nick, blurb;
   std::string
       kind;  // boolean|int|uint|int64|uint64|float|double|string|enum|flags|caps|fraction|object|boxed|pointer|other
-  std::string typeName;  // opaque: the value's type name, written by gst.value
-  std::string defaultValue, min,
+  std::string type_name;  // opaque: the value's type name, written by gst.value
+  std::string default_value, min,
       max;  // as text; min and max only for numbers and fractions
-  std::vector<EnumValue> enumValues;  // enum and flags
+  std::vector<EnumValue> enum_values;  // enum and flags
   bool readable = false, writable = false, construct = false,
-       constructOnly = false, deprecated = false;
-  bool mutableReady = false, mutablePaused = false, mutablePlaying = false;
+       construct_only = false, deprecated = false;
+  bool mutable_ready = false, mutable_paused = false, mutable_playing = false;
 };
 
 struct PadTemplateInfo {
   std::string name;
-  bool isSrc = false;
-  PadPresence presence = PadPresence::Always;
+  bool is_src = false;
+  PadPresence presence = PadPresence::kAlways;
   std::string caps;
   std::vector<CapsStructure> structures;
   std::vector<PropertyInfo>
-      padProperties;  // of the template's pad type (compositor's sink_%u: xpos,
-                      // alpha, ...)
+      pad_properties;  // of the template's pad type (compositor's sink_%u:
+                       // xpos, alpha, ...)
 };
 
 struct FactoryInfo {
   FactoryEntry entry;
   std::string description, author;
-  std::vector<PadTemplateInfo> padTemplates;
+  std::vector<PadTemplateInfo> pad_templates;
   std::vector<PropertyInfo>
       properties;  // sorted by name; GObject's, GstObject's and GstPad's own
                    // left out

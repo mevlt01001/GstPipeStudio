@@ -19,6 +19,7 @@ CheckOptions:
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.StructIgnoredRegexp: '^_Gst[A-Za-z]+$'   # GStreamer's own C struct tags, declared ahead
   readability-identifier-naming.EnumCase: CamelCase
   readability-identifier-naming.TypeAliasCase: CamelCase
   readability-identifier-naming.TemplateParameterCase: CamelCase
@@ -49,7 +50,8 @@ CheckOptions:
   readability-identifier-naming.StaticConstantPrefix: k
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
   readability-identifier-naming.MacroDefinitionPrefix: GPS_
-  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^GPS_[A-Z0-9_]+_H_$'   # header guards (check_uses.py)
+  # Header guards (check_uses.py), and the macros GStreamer reads by name (GST_PLUGIN_DEFINE, GST_DEBUG).
+  readability-identifier-naming.MacroDefinitionIgnoredRegexp: '^(GPS_[A-Z0-9_]+_H_|PACKAGE|GST_CAT_DEFAULT)$'
   # The standard headers Google bans. A library's headers (GStreamer, GLib, Qt) are the layering check's: a module
   # includes them only with the library in its LIBS (v3/cmake/module.cmake).
   portability-restrict-system-includes.Includes: '*,-filesystem,-ratio,-cfenv'

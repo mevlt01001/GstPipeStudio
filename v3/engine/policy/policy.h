@@ -29,20 +29,20 @@ static_assert(kStopForceKillMs > kEosWaitMs,
               "the forced end must leave EOS its time");
 
 // A run time limit a user may give: 1 ms to one day.
-bool timeoutInRange(long ms);
+bool TimeoutInRange(long ms);
 // The --timeout-ms text read as such a limit, or why it is not one.
-std::variant<long, std::string> timeoutFromText(const std::string& text);
+std::variant<long, std::string> TimeoutFromText(const std::string& text);
 
 // How long an import may play: 0 (not at all) to kMaxProbeMs; why not, or
 // nullopt.
-std::optional<std::string> checkProbe(long ms);
+std::optional<std::string> CheckProbe(long ms);
 // The --probe-ms text read as such a time, or why it is not one.
-std::variant<long, std::string> probeFromText(const std::string& text);
+std::variant<long, std::string> ProbeFromText(const std::string& text);
 
 // What a run that met these ends as, nullopt while it met none. A planned pad
 // that never came is the cause of what follows it (a not-linked error, a free
 // pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
-std::optional<RunResult::End> verdict(bool padMissing, bool padFree);
+std::optional<RunResult::End> verdict(bool pad_missing, bool pad_free);
 
 // ---- validation (v2 gstreamer/session.cpp update())
 
@@ -58,17 +58,17 @@ constexpr long kLiveIdleGraceMs = 1500;  // a live pipeline waiting for input,
 // What the validation loop knows at one look; everything is measured from the
 // start.
 struct Settling {
-  double elapsedMs = 0;
+  double elapsed_ms = 0;
   bool live = false;  // no preroll: ASYNC_DONE will not come
   std::optional<double>
-      unknownAtMs;  // when the last temporary end met unknown data
-  bool endsHaveCaps = false, allLinkedPadsHaveCaps = false,
-       allPlannedLinksConnected = false;
+      unknown_at_ms;  // when the last temporary end met unknown data
+  bool ends_have_caps = false, all_linked_pads_have_caps = false,
+       all_planned_links_connected = false;
   bool refused = false;  // a link was refused
-  bool fanout = false;   // unqueuedMultiSinkFanout(plan)
+  bool fanout = false;   // UnqueuedMultiSinkFanout(plan)
 };
 
-enum class Settled { No, UnknownDataGrace, LiveCaps, LiveIdle };
+enum class Settled { kNo, kUnknownDataGrace, kLiveCaps, kLiveIdle };
 
 // Whether the validation has seen enough without ASYNC_DONE or EOS, and why.
 // Pad problems are decided before.
@@ -77,7 +77,7 @@ Settled settled(const Settling& s);
 // One element feeds two or more sinks without a queue on the way: GStreamer
 // cannot preroll that (tee ! sink, sink). "queue" is core plumbing, named like
 // the temporary end's elements.
-bool unqueuedMultiSinkFanout(const model::Plan& plan);
+bool UnqueuedMultiSinkFanout(const model::Plan& plan);
 
 // The plan could run as it is: validated ok, pads reported, nothing missing or
 // refused, no src pad left open.

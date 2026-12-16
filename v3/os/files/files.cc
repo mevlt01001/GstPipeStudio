@@ -24,7 +24,7 @@ namespace {
 
 // Every byte, and on the disk: a power loss after the rename finds the whole
 // file.
-bool writeAll(int fd, const std::string& bytes) {
+bool WriteAll(int fd, const std::string& bytes) {
   for (size_t done = 0; done < bytes.size();) {
     const ssize_t n = ::write(fd, bytes.data() + done, bytes.size() - done);
     if (n < 0 && errno == EINTR) continue;
@@ -34,7 +34,7 @@ bool writeAll(int fd, const std::string& bytes) {
   return ::fsync(fd) == 0;
 }
 
-void syncFolder(const std::string& folder) {
+void SyncFolder(const std::string& folder) {
   const int fd = ::open(folder.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
   if (fd < 0) return;
   ::fsync(fd);
@@ -43,7 +43,7 @@ void syncFolder(const std::string& folder) {
 
 // The file, replaced in one step; mode: nullopt = the old file's, a new one's
 // from the umask. Why not.
-std::optional<std::string> replaceFile(const std::string& path,
+std::optional<std::string> ReplaceFile(const std::string& path,
                                        const std::string& bytes,
                                        std::optional<mode_t> mode) {
   namespace fs = std::filesystem;
@@ -51,7 +51,7 @@ std::optional<std::string> replaceFile(const std::string& path,
   std::string target = path;
   if (fs::exists(path, ec)) target = fs::canonical(path, ec).string();
   if (ec && ec != std::errc::no_such_file_or_directory) return ec.message();
-  const std::string folder = folderOf(target);
+  const std::string folder = FolderOf(target);
   ec.clear();
   fs::create_directories(folder, ec);
   if (ec) return ec.message();
@@ -65,7 +65,7 @@ std::optional<std::string> replaceFile(const std::string& path,
   const int fd =
       ::open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
   if (fd < 0) return std::strerror(errno);
-  bool ok = (!mode || ::fchmod(fd, *mode) == 0) && writeAll(fd, bytes);
+  bool ok = (!mode || ::fchmod(fd, *mode) == 0) && WriteAll(fd, bytes);
   int reason = ok ? 0 : errno;
   if (::close(fd) != 0 && ok) ok = false, reason = errno;
   if (ok && std::rename(temporary.c_str(), target.c_str()) != 0)
@@ -74,13 +74,13 @@ std::optional<std::string> replaceFile(const std::string& path,
     std::remove(temporary.c_str());
     return std::strerror(reason);
   }
-  syncFolder(folder);
+  SyncFolder(folder);
   return std::nullopt;
 }
 
 }  // namespace
 
-std::optional<std::string> readFile(const std::string& path) {
+std::optional<std::string> ReadFile(const std::string& path) {
   std::ifstream file(path, std::ios::binary);
   if (!file) return std::nullopt;
   std::string text;
@@ -91,14 +91,14 @@ std::optional<std::string> readFile(const std::string& path) {
   return text;
 }
 
-std::optional<std::string> writeFileAtomic(const std::string& path,
+std::optional<std::string> WriteFileAtomic(const std::string& path,
                                            const std::string& bytes) {
-  const auto why = replaceFile(path, bytes, std::nullopt);
+  const auto why = ReplaceFile(path, bytes, std::nullopt);
   return why ? std::optional<std::string>("cannot write " + path + ": " + *why)
              : std::nullopt;
 }
 
-std::string safeName(const std::string& name) {
+std::string SafeName(const std::string& name) {
   std::string out = name;
   for (char& c : out) {
     const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
@@ -108,14 +108,14 @@ std::string safeName(const std::string& name) {
   return out;
 }
 
-std::string folderOf(const std::string& path) {
+std::string FolderOf(const std::string& path) {
   const size_t slash = path.find_last_of('/');
   return slash == std::string::npos ? "."
          : slash == 0               ? "/"
                                     : path.substr(0, slash);
 }
 
-std::string absolutePath(const std::string& path) {
+std::string AbsolutePath(const std::string& path) {
   std::error_code ec;
   std::string out =
       std::filesystem::absolute(path, ec).lexically_normal().string();
@@ -128,12 +128,12 @@ bool exists(const std::string& path) {
   return lstat(path.c_str(), &st) == 0;
 }
 
-bool isFolder(const std::string& path) {
+bool IsFolder(const std::string& path) {
   struct stat st{};
   return stat(path.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 }
 
-std::optional<std::string> makeFolder(const std::string& path) {
+std::optional<std::string> MakeFolder(const std::string& path) {
   std::error_code ec;
   std::filesystem::create_directories(path, ec);
   return ec ? std::optional<std::string>("cannot make " + path + ": " +
@@ -141,14 +141,14 @@ std::optional<std::string> makeFolder(const std::string& path) {
             : std::nullopt;
 }
 
-std::optional<std::string> copyFile(const std::string& from,
+std::optional<std::string> CopyFile(const std::string& from,
                                     const std::string& to) {
   struct stat st{};
   std::optional<std::string> why;
   if (::stat(from.c_str(), &st) != 0)
     why = std::strerror(errno);
-  else if (const auto bytes = readFile(from))
-    why = replaceFile(to, *bytes, st.st_mode & 07777);
+  else if (const auto bytes = ReadFile(from))
+    why = ReplaceFile(to, *bytes, st.st_mode & 07777);
   else
     why = "it cannot be read";
   return why ? std::optional<std::string>("cannot copy " + from + ": " + *why)
@@ -164,18 +164,18 @@ void remove(const std::string& path) {
       16, FTW_DEPTH | FTW_PHYS);
 }
 
-long writtenAt(const std::string& path) {
+long WrittenAt(const std::string& path) {
   struct stat st{};
   return stat(path.c_str(), &st) == 0 ? static_cast<long>(st.st_mtim.tv_sec)
                                       : 0;
 }
 
-void setWrittenAt(const std::string& path, long seconds) {
+void SetWrittenAt(const std::string& path, long seconds) {
   const timespec times[2] = {{0, UTIME_OMIT}, {seconds, 0}};
   utimensat(AT_FDCWD, path.c_str(), times, 0);
 }
 
-std::vector<std::string> pathList(const std::string& text) {
+std::vector<std::string> PathList(const std::string& text) {
   std::vector<std::string> out;
   for (size_t start = 0;;) {
     const size_t colon = text.find(':', start);
@@ -186,7 +186,7 @@ std::vector<std::string> pathList(const std::string& text) {
   }
 }
 
-std::vector<std::string> filesIn(const std::string& folder,
+std::vector<std::string> FilesIn(const std::string& folder,
                                  const std::string& suffix) {
   std::vector<std::string> out;
   DIR* dir = opendir(folder.c_str());
@@ -206,7 +206,7 @@ std::vector<std::string> filesIn(const std::string& folder,
   return out;
 }
 
-std::vector<std::string> foldersIn(const std::string& folder) {
+std::vector<std::string> FoldersIn(const std::string& folder) {
   std::vector<std::string> out;
   std::error_code ec;
   for (std::filesystem::directory_iterator entry(folder, ec), end;
@@ -221,7 +221,7 @@ std::vector<std::string> foldersIn(const std::string& folder) {
   return out;
 }
 
-std::optional<Tree> treeOf(const std::string& folder) {
+std::optional<Tree> TreeOf(const std::string& folder) {
   namespace fs = std::filesystem;
   Tree tree;
   std::error_code ec;
@@ -255,7 +255,7 @@ TempFolder::TempFolder(const std::string& prefix, const std::string& parent) {
   if (mkdtemp(pattern.data())) path_ = pattern;
 }
 
-std::optional<std::string> TempFolder::keepAs(const std::string& path) {
+std::optional<std::string> TempFolder::KeepAs(const std::string& path) {
   if (path_.empty()) return "cannot make " + path;
   const int why = exists(path)                                    ? EEXIST
                   : std::rename(path_.c_str(), path.c_str()) != 0 ? errno

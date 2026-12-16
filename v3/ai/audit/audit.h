@@ -11,7 +11,7 @@
 namespace gps::ai {
 
 struct Entry {
-  std::string clientName, clientVersion;
+  std::string client_name, client_version;
   std::string
       mode;  // whose document it was about: "headless", this program's own
   std::string method,

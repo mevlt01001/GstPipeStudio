@@ -14,7 +14,7 @@ bool init(int* argc, char*** argv, std::string* error) {
   return false;
 }
 
-void scanPlugins(const std::string& folder) {
+void ScanPlugins(const std::string& folder) {
   gst_registry_scan_path(gst_registry_get(), folder.c_str());
 }
 
@@ -24,7 +24,7 @@ std::string take(gchar* text) {
   return out;
 }
 
-std::string errorText(const GError* error, const gchar* debug) {
+std::string ErrorText(const GError* error, const gchar* debug) {
   std::string text =
       error && error->message ? error->message : "unknown problem";
   const std::string detail = debug ? debug : "";
@@ -34,7 +34,7 @@ std::string errorText(const GError* error, const gchar* debug) {
   return text;
 }
 
-GstPad* requestPad(GstElement* element, const std::string& name) {
+GstPad* RequestPad(GstElement* element, const std::string& name) {
 #if GST_CHECK_VERSION(1, 20, 0)
   return gst_element_request_pad_simple(element, name.c_str());
 #else

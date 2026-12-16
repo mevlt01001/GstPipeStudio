@@ -10,59 +10,60 @@
 
 namespace gps::doc {
 
-std::variant<model::Plan, model::PlanError> planOf(const model::Graph& graph) {
+std::variant<model::Plan, model::PlanError> PlanOf(const model::Graph& graph) {
   // A template copy that holds nothing in the document is a reference;
   // doc.templates opens it before planning. A copy whose members are in the
   // document is only bookkeeping; its elements run as they are.
   for (const model::Graph::Template& t : graph.templates()) {
-    if (graph.isReference(t))
+    if (graph.IsReference(t))
       return model::PlanError{"template " + *t.get("template") +
                               ": the reference was not opened"};
   }
 
   model::Plan plan;
   for (const auto& e : graph.elements())
-    plan.elements.push_back({e.name, e.factory, e.props, e.requestSrc});
+    plan.elements.push_back({e.name, e.factory, e.props, e.request_src});
   for (const auto& l : graph.links())
-    plan.links.push_back({l.src, l.sink, l.caps, l.sinkPadProps});
+    plan.links.push_back({l.src, l.sink, l.caps, l.sink_pad_props});
   for (const auto& x : graph.exposed())
     plan.params.push_back({x.name, x.element, x.property});
   if (auto error = model::check(plan)) return *error;
   return plan;
 }
 
-std::variant<model::Plan, std::string> planOfDocument(
+std::variant<model::Plan, std::string> PlanOfDocument(
     const model::Graph& graph, const std::string& folder,
     const std::vector<std::string>& libraries) {
-  auto opened = expand(graph, fileSource(folder, libraries));
+  auto opened = expand(graph, FileSource(folder, libraries));
   if (auto* why = std::get_if<std::string>(&opened)) return *why;
-  auto planned = planOf(std::get<model::Graph>(opened));
+  auto planned = PlanOf(std::get<model::Graph>(opened));
   if (auto* e = std::get_if<model::PlanError>(&planned)) return e->message;
   return std::get<model::Plan>(std::move(planned));
 }
 
-std::variant<model::Plan, std::string> planOfConf(
-    std::string_view confText, const std::string& folder,
+std::variant<model::Plan, std::string> PlanOfConf(
+    std::string_view conf_text, const std::string& folder,
     const std::vector<std::string>& libraries) {
-  auto read = readConf(confText);
+  auto read = ReadConf(conf_text);
   if (auto* e = std::get_if<ConfError>(&read)) return e->text();
-  return planOfDocument(std::get<model::Graph>(read), folder, libraries);
+  return PlanOfDocument(std::get<model::Graph>(read), folder, libraries);
 }
 
-std::variant<model::Plan, std::string> planOfFile(
+std::variant<model::Plan, std::string> PlanOfFile(
     const std::string& path, const std::vector<std::string>& libraries) {
-  const auto text = os::readFile(path);
+  const auto text = os::ReadFile(path);
   if (!text) return "cannot read " + path;
-  return planOfConf(*text, os::folderOf(path), libraries);
+  return PlanOfConf(*text, os::FolderOf(path), libraries);
 }
 
 model::Plan reached(
     const model::Plan& plan,
-    const std::function<bool(const std::string& factory)>& isSource) {
+    const std::function<bool(const std::string& factory)>& is_source) {
   std::set<std::string> in;
   std::vector<std::string> todo;
   for (const auto& e : plan.elements) {
-    if (isSource(e.factory) && in.insert(e.name).second) todo.push_back(e.name);
+    if (is_source(e.factory) && in.insert(e.name).second)
+      todo.push_back(e.name);
   }
   while (!todo.empty()) {
     const std::string from = todo.back();

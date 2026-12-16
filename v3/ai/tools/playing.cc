@@ -37,10 +37,10 @@ class Samples : public engine::RunObserver {
     sum_.resize(last_.size());
     for (size_t i = 0; i < last_.size();
          ++i) {  // each names the plan's elements, in its order
-      for (auto count : {&engine::ElementMetrics::inputBuffers,
-                         &engine::ElementMetrics::outputBuffers,
-                         &engine::ElementMetrics::qosProcessed,
-                         &engine::ElementMetrics::qosDropped})
+      for (auto count : {&engine::ElementMetrics::input_buffers,
+                         &engine::ElementMetrics::output_buffers,
+                         &engine::ElementMetrics::qos_processed,
+                         &engine::ElementMetrics::qos_dropped})
         sum_[i].*count += last_[i].*count;
     }
   }
@@ -50,10 +50,10 @@ class Samples : public engine::RunObserver {
     for (size_t i = 0; i < before_.size() && i < sum_.size(); ++i) {
       auto& e = sum_[i];
       engine::ElementMetrics whole = before_[i];
-      whole.inputBuffers = e.inputBuffers;
-      whole.outputBuffers = e.outputBuffers;
-      whole.qosProcessed = e.qosProcessed;
-      whole.qosDropped = e.qosDropped;
+      whole.input_buffers = e.input_buffers;
+      whole.output_buffers = e.output_buffers;
+      whole.qos_processed = e.qos_processed;
+      whole.qos_dropped = e.qos_dropped;
       e = whole;
     }
     return sum_;
@@ -71,7 +71,7 @@ wire::Probe play(engine::Engine& engine, const model::Plan& plan, double ms,
   const auto samples = std::make_shared<Samples>();
   const auto began = std::chrono::steady_clock::now();
   engine::RunHandle run = engine.run(plan, {}, options, samples);
-  const auto result = run.waitUntil(
+  const auto result = run.WaitUntil(
       [&] {
         return stop() ||
                std::chrono::steady_clock::now() - began >= Milliseconds(ms);
@@ -82,7 +82,7 @@ wire::Probe play(engine::Engine& engine, const model::Plan& plan, double ms,
 
 }  // namespace
 
-Answer probePipelineMetrics(const Studio& studio, const json::Value& arguments,
+Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
                             const Stop& stop) {
   const model::Graph& g = studio.session.graph();
   if (g.elements().empty() && g.templates().empty())
@@ -91,12 +91,12 @@ Answer probePipelineMetrics(const Studio& studio, const json::Value& arguments,
   if (auto* why = std::get_if<std::string>(&planned)) return no(*why);
   const double ms = std::clamp(number(arguments, "durationMs", kProbeMs),
                                kMinProbeMs, kMaxProbeMs);
-  return {wire::toJson(
+  return {wire::ToJson(
       play(studio.engine, std::get<model::Plan>(planned), ms, stop))};
 }
 
 // The file is taken apart into its streams, and each is read to its end.
-Answer inspectMedia(const Studio& studio, const json::Value& arguments,
+Answer InspectMedia(const Studio& studio, const json::Value& arguments,
                     const Stop& stop) {
   wire::Media media;
   media.path = text(arguments, "path");
@@ -111,8 +111,8 @@ Answer inspectMedia(const Studio& studio, const json::Value& arguments,
   const engine::Report seen =
       studio.engine.validate(plan, {}, engine::CancelToken(stop));
   for (const engine::PadReport& pad : seen.pads) {
-    const auto key = model::srcFromText(pad.element, pad.identity);
-    if (pad.element != "streams" || !pad.isSrc || !key) continue;
+    const auto key = model::SrcFromText(pad.element, pad.identity);
+    if (pad.element != "streams" || !pad.is_src || !key) continue;
     const std::string end = "end" + std::to_string(media.streams.size());
     plan.elements.push_back(
         {end, "fakesink", {{"sync", "false"}, {"async", "false"}}, {}});
@@ -127,8 +127,8 @@ Answer inspectMedia(const Studio& studio, const json::Value& arguments,
   media.result = read.result;
   for (size_t i = 0; i + 2 < read.elements.size() && i < media.streams.size();
        ++i)
-    media.streams[i].buffers = read.elements[i + 2].inputBuffers;
-  return {wire::toJson(media)};
+    media.streams[i].buffers = read.elements[i + 2].input_buffers;
+  return {wire::ToJson(media)};
 }
 
 }  // namespace gps::ai

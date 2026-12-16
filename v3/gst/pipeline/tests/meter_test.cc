@@ -1,4 +1,4 @@
-// meter_test.cc – what readMeter() counts (v2
+// meter_test.cc – what ReadMeter() counts (v2
 // gstreamer/tests/telemetry_test.cpp, and real QoS messages).
 // SPDX-License-Identifier: MIT
 #include <chrono>
@@ -31,7 +31,7 @@ std::unique_ptr<gst::LivePipeline> make(const Plan& plan, bool meter = true) {
   gst::Options o;
   o.meter = meter;
   auto made = gst::LivePipeline::create(plan, o);
-  CHECK(made.pipeline != nullptr);
+  GPS_CHECK(made.pipeline != nullptr);
   return std::move(made.pipeline);
 }
 
@@ -44,17 +44,17 @@ bool play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
   const auto end =
       std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
   for (bool eos = false; std::chrono::steady_clock::now() < end;) {
-    if (auto e = p.pollBus(20)) eos = e->kind == gst::BusEvent::Kind::Eos;
-    const auto now = p.readMeter();
+    if (auto e = p.PollBus(20)) eos = e->kind == gst::BusEvent::Kind::kEos;
+    const auto now = p.ReadMeter();
     if (sum.empty()) sum.resize(now.size());
     for (size_t i = 0; i < now.size(); ++i) {
       MeterReading& s = sum[i];
       const MeterReading& n = now[i];
       s.element = n.element;
       s.in += n.in, s.out += n.out, s.cycles += n.cycles,
-          s.ageCount += n.ageCount;
-      s.qosProcessed += n.qosProcessed, s.qosDropped += n.qosDropped;
-      s.pendingMs = n.pendingMs, s.queueMs = n.queueMs;
+          s.age_count += n.age_count;
+      s.qos_processed += n.qos_processed, s.qos_dropped += n.qos_dropped;
+      s.pending_ms = n.pending_ms, s.queue_ms = n.queue_ms;
     }
     if (eos || enough(sum)) return true;
   }
@@ -73,15 +73,15 @@ int main(int argc, char** argv) {
                          {"i", "identity", {}, {}},
                          {"k", "fakesink", {}, {}}}));
     std::vector<MeterReading> sum;
-    CHECK(play(*p, sum, 5000, never));
-    CHECK_EQ(sum.size(), 3u);
-    CHECK(sum[0].element == "v" && sum[0].in == 0 && sum[0].out == 10);
-    CHECK(sum[1].element == "i" && sum[1].in == 10 && sum[1].out == 10 &&
-          sum[1].cycles == 10);
-    CHECK(sum[2].element == "k" && sum[2].in == 10 && sum[2].out == 0);
-    CHECK(sum[1].queueMs < 0 && sum[1].ageCount == 0);
-    CHECK(sum[2].pendingMs <
-          0);  // no src pad: nothing it takes in waits for an output
+    GPS_CHECK(play(*p, sum, 5000, never));
+    GPS_CHECK_EQ(sum.size(), 3u);
+    GPS_CHECK(sum[0].element == "v" && sum[0].in == 0 && sum[0].out == 10);
+    GPS_CHECK(sum[1].element == "i" && sum[1].in == 10 && sum[1].out == 10 &&
+              sum[1].cycles == 10);
+    GPS_CHECK(sum[2].element == "k" && sum[2].in == 10 && sum[2].out == 0);
+    GPS_CHECK(sum[1].queue_ms < 0 && sum[1].age_count == 0);
+    GPS_CHECK(sum[2].pending_ms <
+              0);  // no src pad: nothing it takes in waits for an output
   }
 
   std::puts("-- a queue's level; a live source's buffers have an age");
@@ -90,8 +90,9 @@ int main(int argc, char** argv) {
                          {"q", "queue", {}, {}},
                          {"k", "fakesink", {}, {}}}));
     std::vector<MeterReading> sum;
-    CHECK(play(*p, sum, 3000, [](const auto& s) { return s[0].ageCount > 0; }));
-    CHECK(sum[1].queueMs >= 0 && sum[0].queueMs < 0);
+    GPS_CHECK(
+        play(*p, sum, 3000, [](const auto& s) { return s[0].age_count > 0; }));
+    GPS_CHECK(sum[1].queue_ms >= 0 && sum[0].queue_ms < 0);
   }
 
   std::puts("-- pads that come while it plays, src and sink");
@@ -105,8 +106,8 @@ int main(int argc, char** argv) {
     p.links.push_back({{"mix", "src", -1}, {"k", "sink"}, "", {}});
     auto live = make(p);
     std::vector<MeterReading> sum;
-    CHECK(play(*live, sum, 5000, never));
-    CHECK(sum[2].out == 10 && sum[3].in == 10);
+    GPS_CHECK(play(*live, sum, 5000, never));
+    GPS_CHECK(sum[2].out == 10 && sum[3].in == 10);
   }
 
   std::puts(
@@ -122,8 +123,8 @@ int main(int argc, char** argv) {
           {{"sync", "true"}, {"qos", "true"}, {"max-lateness", "1000000"}},
           {}}}));
     std::vector<MeterReading> sum;
-    CHECK(
-        play(*p, sum, 5000, [](const auto& s) { return s[3].qosDropped > 0; }));
+    GPS_CHECK(play(*p, sum, 5000,
+                   [](const auto& s) { return s[3].qos_dropped > 0; }));
   }
 
   std::puts("-- not asked for: nothing is counted");
@@ -132,8 +133,8 @@ int main(int argc, char** argv) {
                          {"k", "fakesink", {}, {}}}),
                   false);
     std::vector<MeterReading> sum;
-    CHECK(play(*p, sum, 5000, never));
-    CHECK(sum.empty());
+    GPS_CHECK(play(*p, sum, 5000, never));
+    GPS_CHECK(sum.empty());
   }
   return gps::testing::finish("meter_test");
 }

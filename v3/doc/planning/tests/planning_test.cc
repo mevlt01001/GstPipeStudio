@@ -11,7 +11,7 @@ namespace {
 
 model::Graph document() {
   model::Graph g;
-  g.setHeader({"demo", true, 3, 2});
+  g.SetHeader({"demo", true, 3, 2});
   g.add(model::Graph::Element{"src",
                               "videotestsrc",
                               "t1",
@@ -31,38 +31,40 @@ model::Graph document() {
 int main() {
   // Presentation goes, the rest stays as it is; a copy whose members are
   // present is bookkeeping only.
-  auto r = doc::planOf(document());
-  CHECK(std::holds_alternative<model::Plan>(r));
+  auto r = doc::PlanOf(document());
+  GPS_CHECK(std::holds_alternative<model::Plan>(r));
   const model::Plan p = std::get<model::Plan>(r);
-  CHECK_EQ(p.elements.size(), size_t(2));
-  CHECK_EQ(p.elements[0].props.at("num-buffers"), std::string("3"));
-  CHECK(p.links[0].src == (model::SrcPadKey{"src", "src"}));
-  CHECK_EQ(p.links[0].caps, std::string("video/x-raw"));
-  CHECK(p.params[0] == (model::Plan::Param{"frames", "src", "num-buffers"}));
+  GPS_CHECK_EQ(p.elements.size(), size_t(2));
+  GPS_CHECK_EQ(p.elements[0].props.at("num-buffers"), std::string("3"));
+  GPS_CHECK(p.links[0].src == (model::SrcPadKey{"src", "src"}));
+  GPS_CHECK_EQ(p.links[0].caps, std::string("video/x-raw"));
+  GPS_CHECK(p.params[0] ==
+            (model::Plan::Param{"frames", "src", "num-buffers"}));
 
-  // A template copy with no members is a reference: planOf refuses it until
+  // A template copy with no members is a reference: PlanOf refuses it until
   // doc.templates opened it.
   model::Graph ref = document();
   ref.add(model::Graph::Template{"t2", {{"template", "Blur"}}});
-  auto refused = doc::planOf(ref);
-  CHECK(std::holds_alternative<model::PlanError>(refused) &&
-        contains(std::get<model::PlanError>(refused).message, "template Blur"));
+  auto refused = doc::PlanOf(ref);
+  GPS_CHECK(
+      std::holds_alternative<model::PlanError>(refused) &&
+      contains(std::get<model::PlanError>(refused).message, "template Blur"));
 
   // The structure rules are applied.
   model::Graph cyc = document();
   cyc.add(model::Graph::Link{{"out", "src"}, {"src", "sink"}, "", {}});
-  auto bad = doc::planOf(cyc);
-  CHECK(std::holds_alternative<model::PlanError>(bad) &&
-        contains(std::get<model::PlanError>(bad).message, "cycle"));
+  auto bad = doc::PlanOf(cyc);
+  GPS_CHECK(std::holds_alternative<model::PlanError>(bad) &&
+            contains(std::get<model::PlanError>(bad).message, "cycle"));
 
   // An unsaved document has no folder: references are looked for in the
   // libraries only.
-  auto open = doc::planOfDocument(ref, "", {"/nowhere"});
-  CHECK(std::holds_alternative<std::string>(open) &&
-        contains(std::get<std::string>(open),
-                 "template Blur: not found in /nowhere"));
-  CHECK(std::holds_alternative<model::Plan>(
-      doc::planOfDocument(document(), "", {})));
+  auto open = doc::PlanOfDocument(ref, "", {"/nowhere"});
+  GPS_CHECK(std::holds_alternative<std::string>(open) &&
+            contains(std::get<std::string>(open),
+                     "template Blur: not found in /nowhere"));
+  GPS_CHECK(std::holds_alternative<model::Plan>(
+      doc::PlanOfDocument(document(), "", {})));
 
   // What a source leads to: the rest goes, with its links and parameters.
   model::Graph loose = document();
@@ -70,11 +72,12 @@ int main() {
   loose.add(model::Graph::Element{"far", "fakesink", "", {}, {}, {}});
   loose.add(model::Graph::Link{{"mix", "src"}, {"far", "sink"}, "", {}});
   loose.add(model::Graph::Expose{"drop", "far", "sync"});
-  const auto isSource = [](const std::string& factory) {
+  const auto is_source = [](const std::string& factory) {
     return factory == "videotestsrc";
   };
-  CHECK(doc::reached(std::get<model::Plan>(doc::planOf(loose)), isSource) == p);
-  CHECK(doc::reached(p, [](const std::string&) { return false; }) ==
-        model::Plan{});
+  GPS_CHECK(
+      doc::reached(std::get<model::Plan>(doc::PlanOf(loose)), is_source) == p);
+  GPS_CHECK(doc::reached(p, [](const std::string&) { return false; }) ==
+            model::Plan{});
   return gps::testing::finish("planning_test");
 }

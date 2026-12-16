@@ -10,30 +10,30 @@ int main() {
   model::MeterReading busy;
   busy.element = "a";
   busy.in = 4, busy.out = 3;
-  busy.cycles = 2, busy.processingTotalUs = 5000;
-  busy.ageCount = 4, busy.ageTotalUs = 10000;
-  busy.qosProcessed = 8, busy.qosDropped = 2;
-  busy.pendingMs = 7, busy.queueMs = 0;
+  busy.cycles = 2, busy.processing_total_us = 5000;
+  busy.age_count = 4, busy.age_total_us = 10000;
+  busy.qos_processed = 8, busy.qos_dropped = 2;
+  busy.pending_ms = 7, busy.queue_ms = 0;
   model::MeterReading idle;
   idle.element = "b";
 
-  const auto s = engine::metrics::sampleOf({busy, idle}, 250);
-  CHECK(s.elapsedMs == 250 && s.elements.size() == 2);
+  const auto s = engine::metrics::SampleOf({busy, idle}, 250);
+  GPS_CHECK(s.elapsed_ms == 250 && s.elements.size() == 2);
   const auto& a = s.elements[0];
-  CHECK(a.element == "a" && a.inputBuffers == 4 && a.outputBuffers == 3 &&
-        a.processingCycles == 2);
-  CHECK_EQ(a.processingMs, 2.5);
-  CHECK_EQ(a.ageMs, 2.5);
-  CHECK_EQ(a.dropRatePercent, 20.0);
-  CHECK(a.qosProcessed == 8 && a.qosDropped == 2 && a.pendingMs == 7 &&
-        a.queueMs == 0);
+  GPS_CHECK(a.element == "a" && a.input_buffers == 4 && a.output_buffers == 3 &&
+            a.processing_cycles == 2);
+  GPS_CHECK_EQ(a.processing_ms, 2.5);
+  GPS_CHECK_EQ(a.age_ms, 2.5);
+  GPS_CHECK_EQ(a.drop_rate_percent, 20.0);
+  GPS_CHECK(a.qos_processed == 8 && a.qos_dropped == 2 && a.pending_ms == 7 &&
+            a.queue_ms == 0);
 
   const auto& b = s.elements[1];  // nothing came: unknown, not 0 and not NaN
-  CHECK_EQ(b.processingMs, -1.0);
-  CHECK_EQ(b.ageMs, -1.0);
-  CHECK_EQ(b.dropRatePercent, -1.0);
-  CHECK(b.pendingMs == -1 && b.queueMs == -1);
+  GPS_CHECK_EQ(b.processing_ms, -1.0);
+  GPS_CHECK_EQ(b.age_ms, -1.0);
+  GPS_CHECK_EQ(b.drop_rate_percent, -1.0);
+  GPS_CHECK(b.pending_ms == -1 && b.queue_ms == -1);
 
-  CHECK(engine::metrics::sampleOf({}, 1).elements.empty());
+  GPS_CHECK(engine::metrics::SampleOf({}, 1).elements.empty());
   return gps::testing::finish("metrics_test");
 }
