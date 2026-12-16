@@ -153,6 +153,8 @@ class ValidationSchedule {
 };
 ```
 Saati çağıran verir (`os::Now()`); test kendi `os::Moment` değerleriyle sürer, beklemez. Saatin tek sahibi `os.clock`.
+**Yapıldı (2026-12-16):** v2'deki gibi `Edited`, `DueNow` ve `Cancel` çalışanı iptal ettirir (`cancel_wanted`, `Finished`'e dek);
+pencere işin `CancelToken`'ını buna göre keser. Pencerenin `State.validating`'i için `running()` eklendi.
 
 ### 3.3 `commands`
 
