@@ -258,6 +258,13 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
 - `ui.window`: menüler `commands`'tan (`TextOf`, `WhyOff`), her olay döngüsü turunda bir kez tazelenir; akış:
   düzenleme → `session_.Edit` → kanvas ve özellikler yeniden → `schedule_.Edited(os::Now())` → zamanı gelince
   `session_.StartValidation()` → `Background` ile `engine.Validate` → GUI'de `session_.FinishValidation` → `schedule_.Finished(id)`.
+  **Yapıldı (2026-12-18):** `Window(engine, template_libraries, check, prompt = nullptr)`: `doc::Library`'yi kendisi kurar; `check` (kapının
+  `gst::init` + `Check`'i) `Start`'ta ve Retry'da arka planda sorulur, hazır değilse kanvasın yerinde neden ve Retry. Menüler her olay
+  döngüsü turunda bir kez `commands`'tan tazelenir; kanvas, eleman listesi ve özellik formu düzenleme kuralına uyar. Açarken, içe alırken
+  ve eklemeden önce eksik fabrikalar `Background`'da önbelleğe alınır (`WithFactories`); motorun beklenmesi gereken her çağrı (katalog,
+  doğrulama, içe alma, çalıştırmanın bırakılması) oradan geçer. Run `PlayedPlan`'ı çalıştırır; `RunObserver`'ın satırları kuyruklu
+  çağrıyla GUI'ye gelir. Kaydedilmemiş değişiklik varken New, Open, Import ve kapatmak sorar. İçe alma yoklaması 1000 ms (MCP'nin
+  `add_gst_launch`'ı gibi). `qtui::Prompt` soyut; `DialogPrompt` Qt'nin diyaloglarıyla, `AskName` şablon adı için eklendi.
 - `doc.library` (`Library : engine::Catalog`): fabrika bilgisinin önbelleği, bir kilitle; GUI iş parçacığında yalnız önbellekten cevap
   verir. `Prefetch(factories)` eksikleri `Background`'da sorar: açarken, içe alırken ve önbellekte olmayan bir eleman eklenmeden önce
   (v2'nin `fetchMissing`'i, `controller.cpp:265-271`). `Refresh()` unutturur. `doc::Editor` bunu `Catalog` olarak alır.
@@ -344,7 +351,7 @@ tanıyor; yeni bir erişimci oraya eklenir. Ayrıntı `style-google.md` §2.14.
 ### 9.3 Qt'nin araçlarla buluşması (7a'nın ilk commit'i, `qtui`'yle birlikte)
 
 Carbon'un 2., 10. ve 12. bulguları; çözüm `style-google.md`'ye de yazılır. **Yapıldı (2026-12-16):** 1, 3, 4, 5, 7, 8 — `qtui`
-(`Theme`, `Background`) zinciri kanıtladı. **İlk `Q_OBJECT`'le (`ui.canvas`, 2026-12-17):** 2 ve 6 yapıldı (`gps_module(... MOC <başlık>)`). **`ui.window`'la:** 9. `Prompt` `ui.window`'la gelir.
+(`Theme`, `Background`) zinciri kanıtladı. **İlk `Q_OBJECT`'le (`ui.canvas`, 2026-12-17):** 2 ve 6 yapıldı (`gps_module(... MOC <başlık>)`). **`ui.window`'la (2026-12-18):** 9 yapıldı (`ui_window` sınıf diyagramı); `Prompt` geldi.
 
 1. **CMake:** `gps_program` `LIBS` alır ve `gps_map_uses`'ı çağırır (bugün yalnız `SOURCES;DEPS`, `v3/cmake/module.cmake:182-194`).
    `find_package(Qt6 COMPONENTS Widgets Test)`; `GPS_REQUIRE_QT` seçeneği.

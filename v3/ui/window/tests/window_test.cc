@@ -1,0 +1,306 @@
+// window_test.cc – the window's flows with a fake engine and written answers:
+// add, link by dragging, a link's caps, a property, undo and redo, validation
+// and a click on its row, run and stop, save and save as template, delete,
+// import, the question before closing, and Retry when the engine is not ready.
+// Saves what it drew to $GPS_SHOTS.
+// SPDX-License-Identifier: MIT
+#include "ui/window/window.h"
+
+#include <atomic>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include <QAction>
+#include <QApplication>
+#include <QDir>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QString>
+#include <QTest>
+#include <QTreeWidget>
+#include <Qt>
+
+#include "commands/commands.h"
+#include "doc/environment/environment.h"
+#include "engine/api/api.h"
+#include "engine/api/tests/fake.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
+#include "os/files/files.h"
+#include "qtui/prompt.h"
+#include "qtui/theme.h"
+#include "testing/check.h"
+#include "ui/canvas/canvas.h"
+#include "ui/drawer/elementlist.h"
+#include "ui/drawer/propertyform.h"
+#include "ui/panes/logpane.h"
+#include "ui/panes/validationpane.h"
+
+namespace engine = gps::engine;
+namespace model = gps::model;
+using gps::commands::Command;
+using gps::qtui::SaveAnswer;
+using gps::testing::Contains;
+using gps::ui::Selection;
+using gps::ui::Window;
+
+namespace {
+
+// Answers written ahead; a question with none left fails the test.
+struct Written : gps::qtui::Prompt {
+  std::deque<SaveAnswer> saves;
+  std::deque<std::string> paths, names, lines;
+  std::vector<std::string> errors;
+
+  SaveAnswer AskSave(const std::string&) override {
+    GPS_CHECK(!saves.empty());
+    if (saves.empty()) return SaveAnswer::kCancel;
+    const SaveAnswer a = saves.front();
+    saves.pop_front();
+    return a;
+  }
+  void ShowError(const std::string& text) override { errors.push_back(text); }
+  std::optional<std::string> AskName(const std::string&,
+                                     const std::string&) override {
+    return Next(names);
+  }
+  std::optional<std::string> AskLines(const std::string&,
+                                      const std::string&) override {
+    return Next(lines);
+  }
+  std::optional<std::string> AskOpenPath() override { return Next(paths); }
+  std::optional<std::string> AskSavePath() override { return Next(paths); }
+
+  static std::optional<std::string> Next(std::deque<std::string>& from) {
+    GPS_CHECK(!from.empty());
+    if (from.empty()) return std::nullopt;
+    std::string a = from.front();
+    from.pop_front();
+    return a;
+  }
+};
+
+// A run that plays until it is stopped.
+struct Playing : engine::RunControl {
+  std::shared_ptr<engine::RunObserver> observer;
+  std::atomic<bool> ended{false};
+  void Stop() override {
+    if (ended.exchange(true)) return;
+    engine::RunResult r;
+    r.end = engine::RunResult::End::kInterrupted;
+    r.ms = 1500;
+    observer->Finished(r);
+  }
+  bool WaitFor(std::int64_t) override { return ended; }
+  engine::RunResult Wait() override { return {}; }
+};
+
+bool Settled(const Window& w) {
+  return QTest::qWaitFor([&] { return w.idle(); }, 5000);
+}
+
+void Shoot(Window& w, const char* name) {
+  const char* dir = std::getenv("GPS_SHOTS");
+  if (!dir) return;
+  QDir().mkpath(dir);
+  QApplication::processEvents();
+  w.grab().save(QString(dir) + "/" + name + ".png");
+}
+
+void Drag(Window& w, QPoint from, QPoint to) {
+  QWidget* view = w.canvas().viewport();
+  QTest::mousePress(view, Qt::LeftButton, {}, from);
+  QTest::mouseMove(view, to);
+  QTest::mouseRelease(view, Qt::LeftButton, {}, to);
+}
+
+void Click(Window& w, const Selection& what) {
+  const auto at = w.canvas().Where(what);
+  GPS_CHECK(at.has_value());
+  if (at) QTest::mouseClick(w.canvas().viewport(), Qt::LeftButton, {}, *at);
+}
+
+void Type(QLineEdit* line, const std::string& text) {
+  line->setText(QString::fromStdString(text));
+  emit line->editingFinished();
+}
+
+const model::Graph& Doc(const Window& w) { return w.session().graph(); }
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const QApplication app(argc, argv);
+  gps::qtui::Apply();
+  gps::os::TempFolder folder("gps-window");
+  const std::string library = folder.path() + "/library";
+  gps::os::WriteFileAtomic(
+      library + "/cam.conf",
+      "[gstpipestudio]\nversion=1\n\n[element:v]\nfactory=videotestsrc\n"
+      "\n[expose:pattern]\ntarget=v.pattern\n");
+
+  gps::testing::FakeEngine engine;
+  engine.Knows("videotestsrc", "<src", {"pattern"});
+  engine.Knows("fakesink", "sink");
+  engine.Knows("queue", "sink|<src");
+  int validations = 0;
+  engine.on_validate = [&](const model::Plan&, const engine::CancelToken&) {
+    ++validations;
+    engine::Report r;
+    r.complete = true;
+    return r;
+  };
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+                      std::shared_ptr<engine::RunObserver> observer) {
+    observer->Log("Setting pipeline to PLAYING");
+    auto control = std::make_unique<Playing>();
+    control->observer = std::move(observer);
+    return engine::RunHandle(std::move(control));
+  };
+  Written prompt;
+  bool ready = true;
+  auto check = [&] {
+    return ready ? gps::doc::Readiness{true, "GStreamer 1.20.3"}
+                 : gps::doc::Readiness{false, "GStreamer cannot start: test"};
+  };
+
+  Window w(engine, {library}, check, &prompt);
+  w.show();
+  w.Start();
+
+  std::puts("-- ready: the elements and the library's templates are listed");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.elements().shown(), 4);  // 3 factories and cam
+  GPS_CHECK(!w.action(Command::kRun)->isEnabled());
+
+  std::puts("-- add two elements, link them by a drag");
+  emit w.elements().FactoryAdded("videotestsrc");
+  emit w.elements().FactoryAdded("fakesink");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements().size(), 2U);
+  Drag(w, *w.canvas().PadPoint("videotestsrc_0", "src"),
+       *w.canvas().PadPoint("fakesink_1", "sink"));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).links().size(), 1U);
+  GPS_CHECK(w.session().validation() &&
+            w.session().validation()->report.complete);
+  GPS_CHECK(w.action(Command::kRun)->isEnabled());
+  GPS_CHECK(Contains(w.windowTitle().toStdString(), "Untitled ●"));
+  Shoot(w, "window");
+
+  std::puts("-- a link's caps, an element's property; undo and redo");
+  const Selection link = model::SrcPadKey{"videotestsrc_0", "src", -1};
+  Click(w, link);
+  Type(w.properties().findChild<QLineEdit*>("caps"), "video/x-raw");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).links()[0].caps, "video/x-raw");
+  Click(w, Selection("videotestsrc_0"));
+  Type(w.properties().findChild<QLineEdit*>("pattern"), "ball");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements()[0].props.at("pattern"), "ball");
+  Shoot(w, "window-property");
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements()[0].props.empty());
+  w.action(Command::kRedo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements()[0].props.contains("pattern"));
+
+  std::puts("-- run: its log, stop, its end; editing waits for it");
+  w.action(Command::kRun)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return Contains(w.log().text(), "PLAYING"); },
+                            5000));
+  QApplication::processEvents();
+  GPS_CHECK(!w.action(Command::kDelete)->isEnabled() &&
+            w.action(Command::kStop)->isEnabled());
+  w.action(Command::kStop)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Contains(w.log().text(), "— Stopped after 1.5 s"));
+  GPS_CHECK(!w.action(Command::kStop)->isEnabled());
+
+  std::puts("-- save, then save as a template");
+  prompt.paths.push_back(folder.path() + "/a.conf");
+  w.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(gps::os::Exists(folder.path() + "/a.conf") &&
+            !w.session().modified());
+  GPS_CHECK(Contains(w.windowTitle().toStdString(), "a.conf —"));
+  prompt.names.push_back("mine");
+  w.action(Command::kSaveTemplate)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.elements().shown(), 5);
+
+  std::puts("-- a template reference; a validation row selects its element");
+  emit w.elements().TemplateAdded("cam");
+  emit w.elements().FactoryAdded("queue");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.canvas().PadPoint("cam_2", "v.src").has_value());
+  Click(w, Selection("cam_2"));
+  GPS_CHECK(w.properties().findChild<QLineEdit*>("pattern") != nullptr);
+  auto* rows = w.validation().findChild<QTreeWidget*>();
+  GPS_CHECK(rows->topLevelItemCount() > 0);  // queue_3: nothing leads to it
+  emit rows->itemClicked(rows->topLevelItem(rows->topLevelItemCount() - 1), 0);
+  GPS_CHECK(w.canvas().selection() == Selection("queue_3"));
+  Shoot(w, "window-validation");
+
+  std::puts("-- Delete on the canvas removes what is selected");
+  Click(w, link);
+  QTest::keyClick(w.canvas().viewport(), Qt::Key_Delete);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).links().empty());
+
+  std::puts("-- import: asked about the changes, then a new document");
+  engine.on_import = [](const std::string& text)
+      -> std::variant<model::Imported, std::string> {
+    GPS_CHECK(text.starts_with("videotestsrc") && Contains(text, "! fakesink"));
+    model::Imported imported;
+    imported.plan.elements = {{"videotestsrc0", "videotestsrc", {}, {}},
+                              {"fakesink0", "fakesink", {}, {}}};
+    imported.plan.links = {
+        {{"videotestsrc0", "src", -1}, {"fakesink0", "sink"}, "", {}}};
+    return imported;
+  };
+  prompt.lines.push_back("gst-launch-1.0 videotestsrc \\\n  ! fakesink");
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1 &&
+            w.session().path().empty() && w.session().modified());
+  GPS_CHECK(prompt.errors.empty());
+
+  std::puts("-- closing with changes asks; Cancel stays");
+  prompt.saves.push_back(SaveAnswer::kCancel);
+  GPS_CHECK(!w.close() && w.isVisible());
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  GPS_CHECK(w.close());
+
+  std::puts("-- the engine not ready: why, and Retry");
+  ready = false;
+  Window late(engine, {library}, check, &prompt);
+  late.show();
+  late.Start();
+  GPS_CHECK(Settled(late));
+  auto* center = late.findChild<QStackedWidget*>();
+  GPS_CHECK_EQ(center->currentIndex(), 1);
+  GPS_CHECK(!late.action(Command::kImport)->isEnabled());
+  Shoot(late, "window-not-ready");
+  ready = true;
+  for (auto* button : late.findChildren<QPushButton*>()) {
+    if (button->text() == "Retry") button->click();
+  }
+  GPS_CHECK(Settled(late));
+  GPS_CHECK_EQ(center->currentIndex(), 0);
+  GPS_CHECK(prompt.saves.empty() && prompt.paths.empty() &&
+            prompt.names.empty() && prompt.lines.empty());
+  return gps::testing::Finish("window_test");
+}

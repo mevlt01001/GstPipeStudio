@@ -52,3 +52,13 @@ diagrams:
       namespaces:
         - gps
     using_namespace: gps
+  ui_window:
+    type: class
+    glob:
+      - ui/window/window.cc
+    include:
+      paths:
+        - ui/window
+      namespaces:
+        - gps
+    using_namespace: gps
