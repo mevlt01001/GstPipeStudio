@@ -190,6 +190,11 @@ Kurallar: `kRun` boş belgede, motor yokken, çalışırken, doğrularken, `busy
 Kanvas, eleman listesi ve özellik formu da aynı kuralla kapanır: pencere `WhyOff(kDelete, state)`'i onlara da uygular. `kSave` her
 zaman açık (değişiklik yoksa da yazar).
 
+**Yapıldı (2026-12-16), tanımdan farkı:** `run_ready` yerine `Verdict verdict` (`kNone`, `kProblem`, `kIncomplete`, `kReady`): Run'ın
+kapalılığı v2'nin dört metnini ayırır. `modified` ve `has_path` çıktı (kullanan kural yok). Save, Save as, New, Open ve geri alma
+düzenleme kuralına uyar (v2: "Save is off for the same reasons"); Import ve oynatma komutları ayrıca motoru ister. Tuşlar `"; "` ile
+ayrılır (`"Ctrl+R; F5"`); Stop `Shift+F5`. `All()` komutları sırayla verir.
+
 ### 3.4 `layoutengine`
 
 ```cpp

@@ -1,0 +1,59 @@
+// commands.h – the studio's commands: names, keys, and why one is off.
+// Secret (C34): the set of commands and the rules that turn them off (v2's
+// texts: gui/mainwindow.cpp, studio/documents/document/controller.cpp). The
+// window runs a command; this knows nothing of Qt or of the document.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_COMMANDS_COMMANDS_H_
+#define GPS_V3_COMMANDS_COMMANDS_H_
+
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace gps::commands {
+
+enum class Command {
+  kNew,
+  kOpen,
+  kSave,
+  kSaveAs,
+  kSaveTemplate,
+  kImport,
+  kQuit,
+  kUndo,
+  kRedo,
+  kDelete,
+  kValidate,
+  kRun,
+  kStop,
+};
+std::span<const Command> All();
+
+// What the last validation said; Run needs kReady.
+enum class Verdict { kNone, kProblem, kIncomplete, kReady };
+
+struct State {
+  bool engine_ready = false;
+  bool empty = true;
+  bool can_undo = false;
+  bool can_redo = false;
+  bool has_selection = false;
+  bool validating = false;
+  bool running = false;
+  bool busy = false;  // open, import or a catalog question runs off the GUI
+  Verdict verdict = Verdict::kNone;
+};
+
+struct CommandText {
+  std::string_view text;  // "&Save"
+  std::string_view keys;  // "Ctrl+S"; "": none; "; " between two
+};
+CommandText TextOf(Command command);
+
+// "": on; otherwise why not, which the tooltip says. The canvas, the element
+// list and the property form follow WhyOff(kDelete, ...).
+std::string WhyOff(Command command, const State& state);
+
+}  // namespace gps::commands
+
+#endif  // GPS_V3_COMMANDS_COMMANDS_H_

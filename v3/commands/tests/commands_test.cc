@@ -1,0 +1,114 @@
+// commands_test.cc – each command's rule for being off, and that no two
+// commands share a key.
+// SPDX-License-Identifier: MIT
+#include "commands/commands.h"
+
+#include <cstdio>
+#include <set>
+#include <string>
+#include <string_view>
+
+#include "testing/check.h"
+
+using gps::commands::All;
+using gps::commands::Command;
+using gps::commands::State;
+using gps::commands::TextOf;
+using gps::commands::Verdict;
+using gps::commands::WhyOff;
+using gps::testing::Contains;
+
+namespace {
+
+// A document ready to run: everything on but Stop.
+State Ready() {
+  State s;
+  s.engine_ready = true;
+  s.empty = false;
+  s.can_undo = true;
+  s.can_redo = true;
+  s.has_selection = true;
+  s.verdict = Verdict::kReady;
+  return s;
+}
+
+bool Off(Command c, const State& s, std::string_view why) {
+  const std::string said = WhyOff(c, s);
+  if (!Contains(said, std::string(why))) {
+    std::printf("   %s: said \"%s\"\n", std::string(TextOf(c).text).c_str(),
+                said.c_str());
+  }
+  return Contains(said, std::string(why));
+}
+
+}  // namespace
+
+int main() {
+  std::puts("-- ready: all on but Stop");
+  for (Command c : All()) {
+    GPS_CHECK(WhyOff(c, Ready()).empty() == (c != Command::kStop));
+  }
+
+  std::puts("-- running: editing and playing off, Stop and Save as on");
+  State s = Ready();
+  s.running = true;
+  for (Command c : {Command::kNew, Command::kOpen, Command::kSave,
+                    Command::kImport, Command::kUndo, Command::kDelete}) {
+    GPS_CHECK(Off(c, s, "Stop the run to edit"));
+  }
+  GPS_CHECK(Off(Command::kRun, s, "The pipeline is running"));
+  GPS_CHECK(Off(Command::kValidate, s, "The pipeline is running"));
+  GPS_CHECK(WhyOff(Command::kStop, s).empty() &&
+            WhyOff(Command::kQuit, s).empty());
+
+  std::puts("-- busy: editing and playing wait");
+  s = Ready();
+  s.busy = true;
+  GPS_CHECK(Off(Command::kDelete, s, "busy") && Off(Command::kRun, s, "busy"));
+
+  std::puts("-- Run: the engine, validation and its verdict, in v2's order");
+  s = Ready();
+  s.engine_ready = false;
+  GPS_CHECK(Off(Command::kRun, s, "GStreamer is not ready") &&
+            Off(Command::kImport, s, "GStreamer is not ready"));
+  GPS_CHECK(WhyOff(Command::kOpen, s).empty());  // a file needs no engine
+  s = Ready();
+  s.validating = true;
+  GPS_CHECK(Off(Command::kRun, s, "Validation is running") &&
+            Off(Command::kValidate, s, "Validation is running"));
+  s = Ready();
+  s.empty = true;
+  GPS_CHECK(Off(Command::kRun, s, "The canvas is empty") &&
+            Off(Command::kValidate, s, "The canvas is empty") &&
+            Off(Command::kSaveTemplate, s, "The canvas is empty"));
+  s = Ready();
+  s.verdict = Verdict::kNone;
+  GPS_CHECK(Off(Command::kRun, s, "press Validate"));
+  s.verdict = Verdict::kProblem;
+  GPS_CHECK(Off(Command::kRun, s, "reported a problem"));
+  s.verdict = Verdict::kIncomplete;
+  GPS_CHECK(Off(Command::kRun, s, "not complete"));
+  GPS_CHECK(WhyOff(Command::kValidate, s).empty());
+
+  std::puts("-- nothing to undo, redo, delete");
+  s = Ready();
+  s.can_undo = s.can_redo = s.has_selection = false;
+  GPS_CHECK(Off(Command::kUndo, s, "Nothing to undo") &&
+            Off(Command::kRedo, s, "Nothing to redo") &&
+            Off(Command::kDelete, s, "Nothing is selected"));
+
+  std::puts("-- every command has a text; no key is used twice");
+  std::set<std::string> keys;
+  for (Command c : All()) {
+    GPS_CHECK(!TextOf(c).text.empty());
+    std::string_view rest = TextOf(c).keys;
+    while (!rest.empty()) {
+      const size_t cut = rest.find("; ");
+      const std::string key(rest.substr(0, cut));
+      GPS_CHECK(keys.insert(key).second);
+      rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
+    }
+  }
+  GPS_CHECK(keys.size() == 15);
+  return gps::testing::Finish("commands_test");
+}

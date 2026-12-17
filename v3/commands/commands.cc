@@ -1,0 +1,129 @@
+// commands.cc – see commands.h.
+// SPDX-License-Identifier: MIT
+#include "commands/commands.h"
+
+#include <array>
+#include <initializer_list>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace gps::commands {
+namespace {
+
+constexpr std::array kAll = {
+    Command::kNew,    Command::kOpen,         Command::kSave,
+    Command::kSaveAs, Command::kSaveTemplate, Command::kImport,
+    Command::kQuit,   Command::kUndo,         Command::kRedo,
+    Command::kDelete, Command::kValidate,     Command::kRun,
+    Command::kStop,
+};
+
+// The first reason that is not "".
+std::string FirstOf(std::initializer_list<std::string_view> reasons) {
+  for (std::string_view r : reasons) {
+    if (!r.empty()) return std::string(r);
+  }
+  return "";
+}
+
+std::string_view If(bool off, std::string_view why) { return off ? why : ""; }
+
+std::string_view Engine(const State& s) {
+  return If(!s.engine_ready, "GStreamer is not ready");
+}
+
+// The document may not change: a run plays it, or a background job is on it.
+std::string_view Edit(const State& s) {
+  if (s.running) return "Stop the run to edit";
+  return If(s.busy, "Wait: the studio is busy");
+}
+
+// Validate and Run play the document.
+std::string Play(const State& s) {
+  return FirstOf({Engine(s), If(s.running, "The pipeline is running"),
+                  If(s.busy, "Wait: the studio is busy"),
+                  If(s.validating, "Validation is running"),
+                  If(s.empty, "The canvas is empty")});
+}
+
+std::string_view VerdictWhy(Verdict v) {
+  switch (v) {
+    case Verdict::kNone:
+      return "The pipeline is not validated yet — press Validate";
+    case Verdict::kProblem:
+      return "The last validation reported a problem (see the Validation tab)";
+    case Verdict::kIncomplete:
+      return "The pipeline is not complete: link every free src pad";
+    case Verdict::kReady:
+      return "";
+  }
+  return "";
+}
+
+}  // namespace
+
+std::span<const Command> All() { return kAll; }
+
+CommandText TextOf(Command command) {
+  switch (command) {
+    case Command::kNew:
+      return {"&New", "Ctrl+N"};
+    case Command::kOpen:
+      return {"&Open…", "Ctrl+O"};
+    case Command::kSave:
+      return {"&Save", "Ctrl+S"};
+    case Command::kSaveAs:
+      return {"Save &as…", "Ctrl+Shift+S"};
+    case Command::kSaveTemplate:
+      return {"Save as &template…", "Ctrl+G"};
+    case Command::kImport:
+      return {"New from &gst-launch…", "Ctrl+Shift+I"};
+    case Command::kQuit:
+      return {"&Quit", "Ctrl+Q"};
+    case Command::kUndo:
+      return {"&Undo", "Ctrl+Z"};
+    case Command::kRedo:
+      return {"&Redo", "Ctrl+Shift+Z; Ctrl+Y"};
+    case Command::kDelete:
+      return {"De&lete", "Del"};
+    case Command::kValidate:
+      return {"&Validate", "Ctrl+R; F5"};
+    case Command::kRun:
+      return {"&Run", "Ctrl+Return"};
+    case Command::kStop:
+      return {"S&top", "Shift+F5"};
+  }
+  return {};
+}
+
+std::string WhyOff(Command command, const State& s) {
+  switch (command) {
+    case Command::kNew:
+    case Command::kOpen:
+    case Command::kSave:  // also with nothing changed: it writes
+    case Command::kSaveAs:
+      return std::string(Edit(s));
+    case Command::kSaveTemplate:
+      return FirstOf({Edit(s), If(s.empty, "The canvas is empty")});
+    case Command::kImport:
+      return FirstOf({Engine(s), Edit(s)});
+    case Command::kQuit:
+      return "";
+    case Command::kUndo:
+      return FirstOf({Edit(s), If(!s.can_undo, "Nothing to undo")});
+    case Command::kRedo:
+      return FirstOf({Edit(s), If(!s.can_redo, "Nothing to redo")});
+    case Command::kDelete:
+      return FirstOf({Edit(s), If(!s.has_selection, "Nothing is selected")});
+    case Command::kValidate:
+      return Play(s);
+    case Command::kRun:
+      return FirstOf({Play(s), VerdictWhy(s.verdict)});
+    case Command::kStop:
+      return std::string(If(!s.running, "The pipeline is not running"));
+  }
+  return "";
+}
+
+}  // namespace gps::commands
