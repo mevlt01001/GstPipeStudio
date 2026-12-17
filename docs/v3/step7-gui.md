@@ -247,6 +247,10 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
 - `doc.library` (`Library : engine::Catalog`): fabrika bilgisinin önbelleği, bir kilitle; GUI iş parçacığında yalnız önbellekten cevap
   verir. `Prefetch(factories)` eksikleri `Background`'da sorar: açarken, içe alırken ve önbellekte olmayan bir eleman eklenmeden önce
   (v2'nin `fetchMissing`'i, `controller.cpp:265-271`). `Refresh()` unutturur. `doc::Editor` bunu `Catalog` olarak alır.
+  **Yapıldı (2026-12-17), tanımdan farkı:** `Library : engine::Engine` (yalnız `Catalog` değil): katalog cevaplarını (eklenti dosyası
+  dışında hepsini, bulunamayanlar dahil) tutar, `Validate`/`Run`/`Import`'u motora geçirir; böylece `Session` de (doğrulamayı başlatırken
+  sorduğu fabrikalar) aynı önbelleği kullanır. Önbellekte olmayan bir soru motora gider: GUI iş parçacığı beklemesin diye pencere önce
+  `Missing`'e bakar, eksikleri `Background`'da `Prefetch` eder. Kilit motor sorulurken tutulmaz.
 - `doc.environment`: `Readiness Check(std::string_view init_error, const model::VersionInfo& version)`; `struct Readiness { bool ready;
   std::string why; }` (`kMinGst = {1, 20}`); metin durum çubuğuna ve Retry ekranına. Kapı `gst::init` başarısız olsa da pencereyi açar; Retry `gst::init`
   ve `engine.Refresh()`'i yeniden dener.
