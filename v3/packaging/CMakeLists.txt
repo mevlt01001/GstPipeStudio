@@ -1,0 +1,29 @@
+# What the .deb to try the studio holds (v3/scripts/make_deb.sh): the window, its engine worker and the Qt it was built
+# with, under names of its own (gstpipestudio-v3), so it installs beside v2's package. Component "studio" only: the SDKs'
+# own install rules stay out of it.
+set(private lib/gstpipestudio-v3)
+install(TARGETS gstpipestudio gps-engine-worker RUNTIME DESTINATION ${private}/bin COMPONENT studio)
+
+# Qt: its libraries and plugins (xcb for a window), found through the RPATH and a qt.conf beside the program.
+get_filename_component(qt "${Qt6_DIR}/../../.." ABSOLUTE)
+install(DIRECTORY ${qt}/lib/ DESTINATION ${private}/lib COMPONENT studio FILES_MATCHING PATTERN "libQt6*.so.*"
+        PATTERN cmake EXCLUDE PATTERN pkgconfig EXCLUDE PATTERN metatypes EXCLUDE PATTERN "objects-*" EXCLUDE)
+install(DIRECTORY ${qt}/plugins/ DESTINATION ${private}/plugins COMPONENT studio
+        PATTERN sqldrivers EXCLUDE PATTERN egldeviceintegrations EXCLUDE)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/qt.conf "[Paths]\nPrefix = ..\nPlugins = plugins\nLibraries = lib\n")
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/qt.conf DESTINATION ${private}/bin COMPONENT studio)
+set_target_properties(gstpipestudio PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+set_property(TARGET gstpipestudio APPEND PROPERTY LINK_OPTIONS LINKER:--disable-new-dtags)  # RPATH: Qt's own too
+
+# On PATH, in the menu, with v2's icons under this package's name.
+install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin\")
+              file(CREATE_LINK ../${private}/bin/gstpipestudio \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/gstpipestudio-v3\"
+                   SYMBOLIC)" COMPONENT studio)
+install(FILES gstpipestudio-v3.desktop DESTINATION share/applications COMPONENT studio)
+foreach(size 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512)
+    install(FILES ${GPS_REPO_ROOT}/packaging/icons/hicolor/${size}/apps/gstpipestudio.png
+            DESTINATION share/icons/hicolor/${size}/apps RENAME gstpipestudio-v3.png COMPONENT studio)
+endforeach()
+install(FILES ${GPS_REPO_ROOT}/packaging/icons/hicolor/scalable/apps/gstpipestudio.svg
+        DESTINATION share/icons/hicolor/scalable/apps RENAME gstpipestudio-v3.svg COMPONENT studio)
+install(FILES ${GPS_REPO_ROOT}/LICENSE DESTINATION share/doc/gstpipestudio-v3 RENAME copyright COMPONENT studio)

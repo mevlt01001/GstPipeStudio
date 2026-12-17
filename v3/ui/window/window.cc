@@ -662,6 +662,7 @@ void Window::Run() {
 
 void Window::RunFinished(const engine::RunResult& result) {
   log_->Finished(result);
+  statusBar()->clearMessage();  // "Stopping…"
   if (run_) {
     // Its end is here; letting it go still waits for the engine, off the GUI.
     auto ended =

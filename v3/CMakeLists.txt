@@ -53,9 +53,10 @@ foreach(m commands layoutengine json cppliteral os/cli os/clock os/files os/proc
     endif()
 endforeach()
 if(Qt6_FOUND)
-    foreach(m qtui ui/canvas ui/drawer ui/panes ui/window)
+    foreach(m qtui ui/canvas ui/drawer ui/panes ui/window gates/gstpipestudio)
         add_subdirectory(${m})
     endforeach()
+    add_subdirectory(packaging)  # the .deb (scripts/make_deb.sh)
 endif()
 
 gps_write_module_map()

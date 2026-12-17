@@ -69,6 +69,11 @@ Hepsinin kapsamı "pipeline tasarlamak ve gözlemek"tir (ürün kapısı).
 | `ui.window` | the main window: menus, panels, one document at work | C37 (pencere) ve pencerenin akışı: düzenleme → doğrulama, çalıştırma, kaydetme soruları | `ui/` | ui.canvas, ui.drawer, ui.panes, qtui, commands, doc.session, doc.editrules, doc.importing, doc.templates, doc.validationschedule, doc.library, doc.environment, engine.api, model.graph, model.plan, model.catalog, model.padkey, os.clock, Qt | L7 |
 | `gates.gstpipestudio` | Kapı | — | `gates/` | ui.window, qtui, engine.supervisor, os.places, os.files, forge.store, gst.base, Qt | L8 |
 
+**`gates.gstpipestudio` yapıldı (2026-12-18):** `gstpipestudio [<pipeline.conf>]`. Önce `gst::Init` (`--gst-*` seçeneklerini alır),
+sonra `QApplication`; tema; `os::places()`'tan şablon kütüphaneleri, işçi ve eklentilerle `SupervisorEngine`; `check` = `gst::Init`
+başarısızsa yeniden dener, sonra `doc::Check(hata, engine.Version())`; `Window`, `Start`, verilen dosya için `Open`. `doc.environment`
+de kullanılır (tablodakine ek).
+
 - `commands` rehberde L6'ydı ("komutlar oturumu kullanır"); 7a'da komutu **çalıştıran** pencere, `commands` yalnız adı, kısayolu ve kapalılık
   kuralını bilir. Durumu bir `State` yapısıyla alır, kimseyi kullanmaz (L0). Rehber bu commit'te düzeltilir.
 - `ai.bridge`, `doc.projectfile`, `doc.savepolicy` 7a'da açılmaz: kullanıcıları yok.
@@ -293,6 +298,7 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
 | `layout_test` | zincir, dallanma, birleşme, bağsız kutu, aynı girdi aynı çıktı |
 | `window_test` (`testing/check.h` + Qt Test'in olay yardımcıları, `offscreen`, sahte motor) | aç → kutular; ekle (fabrika, şablon başvurusu ve açık pad'leri); sürükleyerek bağla; bağı seç, caps'ini değiştir, sil; özellik ve parametre değiştir; geri al; kaydet ve şablon olarak kaydet; içe al; doğrulama paneli ve satıra tıklamak; durum çubuğunda Cancel; Run → Log → Stop; motor yok → Retry; kapatırken soru (senaryolu `Prompt`). Her durumun ekran görüntüsü derleme klasörüne |
 | `gui_smoke` (Docker, gerçek motor, `QT_QPA_PLATFORM=offscreen`) | `examples/` altından bir `.conf` açılır, doğrulanır, çalıştırılır; log gelince Stop (`kInterrupted`; örnekler canlı ve sonsuz); ekran görüntüleri |
+| | **Yapıldı (2026-12-18):** `ui.window`'un testi (`gps_test` bir modüle bağlanır; kapı modül değildir): `SupervisorEngine` + derlenmiş `gps-engine-worker`, `examples/monitoring/01-live-baseline.conf`. Kapının kablolaması küçük olduğundan testte yeniden kurulur. |
 | `check_uses_test.py` (büyür) | Qt'nin izinsiz bir modülün, kapının ya da testin `LIBS`'inde olması |
 
 Ekran görüntülerine ben bakarım (v2'deki gibi). Kullanıcının denemesi §8'deki soruya bağlıdır.
@@ -321,6 +327,13 @@ Ekran görüntülerine ben bakarım (v2'deki gibi). Kullanıcının denemesi §8
   bağımlılığı bunu önler. `gst::init`'in hatası ise pencerede gösterilir (§0, 1).
 
 ## 8. 7a'dan sonra sorulacaklar
+
+**Deneme yolu (2026-12-18, kullanıcının seçimi): `.deb`.** `v3/scripts/make_deb.sh` (Docker'da, Qt'nin olduğu yerde) `v3/packaging/`'in
+`studio` bileşenini kurar ve `build-deb-v3/GstPipeStudio-v3-<sürüm>~7a-<ubuntu>-<mimari>.deb` yapar: paket `gstpipestudio-v3`, v2'nin
+`gstpipestudio` paketinin yanına kurulur (`/usr/lib/gstpipestudio-v3`, komut `gstpipestudio-v3`, menüde "GstPipeStudio 3 (preview)").
+İçinde pencere, `gps-engine-worker` ve derlendiği Qt (RPATH + `qt.conf`; `sqldrivers` ve `egldeviceintegrations` dışarıda) var; sistem
+bağımlılıkları `dpkg-shlibdeps`'ten. SDK'lar, `gps-mcp` ve öteki araçlar bu pakette yok. Kullanıcı klasörleri v2'ninkilerle aynıdır
+(şablon kütüphanesi paylaşılır).
 
 Kullanıcıya, 7a'yı denedikten sonra hangilerinin, hangi sırayla geleceği sorulur: sekmeler · Explorer ve projeler · sıcak çıkış ve sürüm geçmişi ·
 dosya izleyici · şablonu yerinde düzenlemek · ELK ve elle taşıma · ölçüm paneli · özel eleman sihirbazı ve editörü · dışa aktarma penceresi ·

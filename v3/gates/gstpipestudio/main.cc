@@ -1,0 +1,77 @@
+// main.cc – gstpipestudio: the studio's window, one pipeline at work.
+//   gstpipestudio [<pipeline.conf>] [--gst-* ...] [Qt's options]
+// The window opens even when GStreamer cannot start: it says why, and Retry
+// tries again. Exit: 0, 2 usage.
+// A gate: it reads arguments and wires the modules; it holds no rule.
+// SPDX-License-Identifier: MIT
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include <QApplication>
+
+#include "doc/environment/environment.h"
+#include "engine/supervisor/supervisor.h"
+#include "forge/store/store.h"
+#include "gst/base/init.h"
+#include "os/files/files.h"
+#include "os/places/places.h"
+#include "qtui/theme.h"
+#include "ui/window/window.h"
+
+namespace {
+
+namespace doc = gps::doc;
+namespace gst = gps::gst;
+namespace os = gps::os;
+
+const char* const kUsage =
+    "Usage: gstpipestudio [<pipeline.conf>]\n\n"
+    "Designs, validates and runs GStreamer pipelines.\n"
+    "  -h, --help   This text\n";
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  for (int i = 1; i < argc; ++i) {  // before Qt, which needs a screen
+    const std::string a = argv[i];
+    if (a == "-h" || a == "--help") {
+      std::fputs(kUsage, stdout);
+      return 0;
+    }
+  }
+  std::string init_error;
+  gst::Init(&argc, &argv, &init_error);  // its --gst-* options go first
+  const QApplication app(argc, argv);    // then Qt's
+  std::string path;
+  for (int i = 1; i < argc; ++i) {
+    const std::string a = argv[i];
+    if (!path.empty() || a.starts_with("-")) {
+      std::fprintf(stderr, "%s: %s\n%s", argv[0], ("cannot use " + a).c_str(),
+                   kUsage);
+      return 2;
+    }
+    path = a;
+  }
+  gps::qtui::Apply();
+
+  const os::Places places = os::places();
+  std::vector<std::string> libraries = places.template_path;
+  libraries.push_back(places.templates);
+  gps::engine::SupervisorEngine engine(
+      {places.worker, {gps::forge::Binaries(places.plugins)}});
+  // Off the GUI thread, at the start and on Retry.
+  auto check = [&engine, &init_error] {
+    if (!init_error.empty() && gst::Init(nullptr, nullptr, &init_error)) {
+      init_error.clear();
+    }
+    return doc::Check(init_error, init_error.empty()
+                                      ? engine.Version()
+                                      : gps::model::VersionInfo{});
+  };
+  gps::ui::Window window(engine, libraries, check);
+  window.show();
+  window.Start();
+  if (!path.empty()) window.Open(os::AbsolutePath(path));
+  return QApplication::exec();
+}
