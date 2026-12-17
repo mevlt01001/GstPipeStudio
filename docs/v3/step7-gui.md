@@ -218,6 +218,8 @@ std::map<std::string, Placed> LayOut(const std::vector<Box>& boxes, const std::v
 Katman = kaynaktan en uzun yol; katman içinde sıra, bağlı olduklarının ortalamasına göre (bir tur barycenter); döngü yok sayılır (belge
 döngüye izin vermez). Aynı girdi aynı yeri verir. Kutu ölçüsünü çağıran verir: yazının genişliğini yalnız Qt bilir (`ui.canvas` ölçer).
 `geometry` (C44) 7a'da açılmaz.
+**Yapıldı (2026-12-17):** katmanlar soldan sağa, aralıklar v2'nin ELK ayarı (katmanlar arası 70, kutular arası 40); `Placed` sol üst
+köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da döngüyü kapatan bir bağın kenarı yok sayılır.
 
 ### 3.5 `qtui`
 
