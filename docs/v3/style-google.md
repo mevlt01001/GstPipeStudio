@@ -352,7 +352,8 @@ olmayan 140 yöntem ve 226 serbest fonksiyon küçük kalmıştı. Kullanıcın�
 - **CI:** `v3-check.yaml` Qt'yi `check_qt.sh` ve `pr-check.yaml`'daki önbellekle kurar, `-DGPS_REQUIRE_QT=ON` ile derler.
 - **`qtui`:** `Theme` (v2'nin koyu renkleri, Fusion, DejaVu Sans) ve `Background` (iş bir iş parçacığında, `done` GUI'de; nesne giderken işi
   bekler ve `done`'u çağırmaz). `-fno-exceptions` ile derlendi; iki testi geçti; lint 0 bulgu. `running` erişimci listesine eklendi.
-- **Sonraya:** moc (`qt6_wrap_cpp`, clang-tidy'siz ayrı hedef) ilk `Q_OBJECT`'le; ana makinede Qt yok, Qt'li her şey Docker'da denenir.
+- **moc (2026-12-17, `ui.canvas`'la):** `gps_module(... MOC <Q_OBJECT başlıkları>)`; `qt6_wrap_cpp`'nin çıktısı `<hedef>_moc` OBJECT
+  kütüphanesinde, clang-tidy'siz derlenip modüle katılır. Ana makinede Qt yok, Qt'li her şey Docker'da denenir.
 
 ## 3. Kuralların sahipleri
 

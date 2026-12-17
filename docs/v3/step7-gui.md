@@ -236,6 +236,10 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
 - `ui.canvas`: `CanvasView` (`QGraphicsView`): `Show(graph, pads)` (`pads`: her kutunun pad'leri, `doc::OpenPads`'in verdiği
   `model::PadTemplateInfo`'lar); `using Selection = std::variant<std::monostate, std::string, model::SrcPadKey>` (hiçbiri, eleman ya da
   başvuru, bağ); sinyaller `Selected(Selection)`, `LinkWanted(src, src_pad, sink, sink_pad)`, `DeleteWanted(Selection)`. Ne çizeceğini bilir, neyin geçerli olduğunu bilmez: bağı `doc::Editor` kabul ya da ret eder, ret durum çubuğunda yazılır.
+  **Yapıldı (2026-12-17):** `Pads = std::map<kutu, std::vector<PadTemplateInfo>>`; bir bağın andığı ama listede olmayan pad de çizilir.
+  `LinkWanted`'in `sink_pad`'i `""`: pad'e değil kutuya bırakıldı. `Select(selection)` gösterir, sinyal vermez; `Show` sonrası seçilen
+  gittiyse `Selected(hiçbiri)`. Pencerenin ipuçları ve testler için `PadPoint(kutu, pad)` ve `Where(selection)`. Ctrl+tekerlek yakınlaştırır,
+  boş yerde sürüklemek kaydırır. Seviye L2 (tanımda L4: `qtui` L0 oldu).
 - `ui.drawer`: `ElementList` (arama; sinyaller `FactoryAdded(name)`, `TemplateAdded(name)`), `PropertyForm`:
   `ShowElement(name, FactoryInfo, values)`, `ShowTemplate(name, exposed, values)`, `ShowLink(src_pad, caps, sink_pad_info, values)`;
   sinyaller `Changed(property, value | nullopt)`, `CapsChanged(caps)`, `SinkPadChanged(property, value | nullopt)`. Pencere bunları
@@ -330,7 +334,7 @@ tanıyor; yeni bir erişimci oraya eklenir. Ayrıntı `style-google.md` §2.14.
 ### 9.3 Qt'nin araçlarla buluşması (7a'nın ilk commit'i, `qtui`'yle birlikte)
 
 Carbon'un 2., 10. ve 12. bulguları; çözüm `style-google.md`'ye de yazılır. **Yapıldı (2026-12-16):** 1, 3, 4, 5, 7, 8 — `qtui`
-(`Theme`, `Background`) zinciri kanıtladı. **İlk `Q_OBJECT`'le (`ui.canvas`):** 2 ve 6. **`ui.window`'la:** 9. `Prompt` `ui.window`'la gelir.
+(`Theme`, `Background`) zinciri kanıtladı. **İlk `Q_OBJECT`'le (`ui.canvas`, 2026-12-17):** 2 ve 6 yapıldı (`gps_module(... MOC <başlık>)`). **`ui.window`'la:** 9. `Prompt` `ui.window`'la gelir.
 
 1. **CMake:** `gps_program` `LIBS` alır ve `gps_map_uses`'ı çağırır (bugün yalnız `SOURCES;DEPS`, `v3/cmake/module.cmake:182-194`).
    `find_package(Qt6 COMPONENTS Widgets Test)`; `GPS_REQUIRE_QT` seçeneği.

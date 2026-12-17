@@ -1,6 +1,6 @@
 # module.cmake – declares one v3 module: one folder, one target, its uses (DEPS) and its tests.
 #
-#   gps_module(<name> [SOURCES ...] [DEPS <module> ...] [LIBS <external> ...] [TEST_DEPS <module> ...])
+#   gps_module(<name> [SOURCES ...] [MOC <header> ...] [DEPS <module> ...] [LIBS <external> ...] [TEST_DEPS <module> ...])
 #   gps_test(<module> <test-name> <source> [DEPS <module> ...] [LIBS <external> ...] [ENV ...])
 #   gps_program(<name> <executable> SOURCES ... DEPS ... [LIBS ...])   (a gate)
 #
@@ -12,6 +12,8 @@
 #   modules.map   module "<name>" { header <its .h> use <DEPS> use "lib.<LIBS target>" }
 #                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test DEPS and LIBS, "testing", "<DEPS>.tests" }
 #                 module "lib.<target>" { one umbrella per include folder of the target, the compiler's own excluded }
+# MOC: the module's Q_OBJECT headers; Qt's moc writes their code, which is built apart, without clang-tidy (it is
+# Qt's, not ours; CMake 3.22 has no SKIP_LINTING), and linked into the module.
 # GPS_LINT=ON runs clang-tidy with the layering check on every v3 target while it builds; v3/scripts/lint.sh runs
 # the same without a build.
 
@@ -128,7 +130,7 @@ function(gps_target out name)
 endfunction()
 
 function(gps_module name)
-    cmake_parse_arguments(M "" "" "SOURCES;DEPS;LIBS;TEST_DEPS" ${ARGN})
+    cmake_parse_arguments(M "" "" "SOURCES;MOC;DEPS;LIBS;TEST_DEPS" ${ARGN})
     gps_target(target ${name})
     set(deps "")
     foreach(d IN LISTS M_DEPS)
@@ -140,6 +142,14 @@ function(gps_module name)
         gps_cxx(${target})
         target_include_directories(${target} PUBLIC ${GPS_V3_ROOT})
         target_link_libraries(${target} PUBLIC ${deps} ${M_LIBS})
+        if(M_MOC)
+            qt6_wrap_cpp(moc_sources ${M_MOC})
+            add_library(${target}_moc OBJECT ${moc_sources})
+            gps_cxx(${target}_moc)
+            target_include_directories(${target}_moc PRIVATE ${GPS_V3_ROOT})
+            target_link_libraries(${target}_moc PRIVATE ${deps} ${M_LIBS})
+            target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_moc>)
+        endif()
     else()
         add_library(${target} INTERFACE)
         target_include_directories(${target} INTERFACE ${GPS_V3_ROOT})

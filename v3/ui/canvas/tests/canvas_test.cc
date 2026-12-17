@@ -1,0 +1,164 @@
+// canvas_test.cc – the boxes and pads of a document, a press that selects a
+// box, a link or nothing, a drag that asks for a link to a pad or a box,
+// Delete, and a selection that is gone. Saves what it drew to $GPS_SHOTS.
+// SPDX-License-Identifier: MIT
+#include "ui/canvas/canvas.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include <QApplication>
+#include <QDir>
+#include <QPoint>
+#include <QString>
+#include <QTest>
+#include <Qt>
+
+#include "model/catalog/catalog.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
+#include "qtui/theme.h"
+#include "testing/check.h"
+
+namespace model = gps::model;
+using gps::ui::CanvasView;
+using gps::ui::Pads;
+using gps::ui::Selection;
+using model::Graph;
+
+namespace {
+
+model::PadTemplateInfo Pad(const std::string& name, bool is_src,
+                           bool request = false) {
+  model::PadTemplateInfo p;
+  p.name = name;
+  p.is_src = is_src;
+  if (request) p.presence = model::PadPresence::kRequest;
+  return p;
+}
+
+Graph Document(bool with_tee) {
+  Graph g;
+  g.Add(Graph::Element{"v", "videotestsrc", "", {}, {}, {}});
+  if (with_tee) g.Add(Graph::Element{"t", "tee", "", {}, {}, {}});
+  g.Add(Graph::Element{"q", "queue", "", {}, {}, {}});
+  g.Add(Graph::Element{"k", "fakesink", "", {}, {}, {}});
+  g.Add(Graph::Template{"cam#1", {{"template", "cam"}}});
+  if (with_tee) {
+    g.Add(Graph::Link{{"v", "src", -1}, {"t", "sink"}, "", {}});
+    g.Add(Graph::Link{{"t", "src_%u", 0}, {"q", "sink"}, "", {}});
+  }
+  return g;
+}
+
+const Pads kPads = {
+    {"v", {Pad("src", true)}},
+    {"t", {Pad("sink", false), Pad("src_%u", true, true)}},
+    {"q", {Pad("sink", false), Pad("src", true)}},
+    {"k", {Pad("sink", false)}},
+    {"cam#1", {Pad("v.src", true)}},
+};
+
+void Shoot(CanvasView& canvas, const char* name) {
+  const char* dir = std::getenv("GPS_SHOTS");
+  if (!dir) return;
+  QDir().mkpath(dir);
+  canvas.grab().save(QString(dir) + "/" + name + ".png");
+}
+
+// A link asked for, as LinkWanted's four words (a macro takes no braces).
+std::vector<std::string> Ends(const char* src, const char* src_pad,
+                              const char* sink, const char* sink_pad) {
+  return {src, src_pad, sink, sink_pad};
+}
+
+void Drag(CanvasView& canvas, QPoint from, QPoint to) {
+  QTest::mousePress(canvas.viewport(), Qt::LeftButton, {}, from);
+  QTest::mouseMove(canvas.viewport(), (from + to) / 2);
+  QTest::mouseMove(canvas.viewport(), to);
+  QTest::mouseRelease(canvas.viewport(), Qt::LeftButton, {}, to);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  const QApplication app(argc, argv);
+  gps::qtui::Apply();
+  CanvasView canvas;
+  canvas.resize(1000, 500);
+  canvas.show();
+  std::vector<Selection> selected;
+  std::vector<std::vector<std::string>> wanted;
+  std::vector<Selection> deleted;
+  QObject::connect(&canvas, &CanvasView::Selected,
+                   [&](const Selection& s) { selected.push_back(s); });
+  QObject::connect(
+      &canvas, &CanvasView::LinkWanted,
+      [&](const std::string& a, const std::string& ap, const std::string& b,
+          const std::string& bp) { wanted.push_back({a, ap, b, bp}); });
+  QObject::connect(&canvas, &CanvasView::DeleteWanted,
+                   [&](const Selection& s) { deleted.push_back(s); });
+
+  std::puts("-- every element and reference is a box with its pads");
+  canvas.Show(Document(true), kPads);
+  for (const auto& [box, pad] :
+       std::vector<std::pair<std::string, std::string>>{{"v", "src"},
+                                                        {"t", "src_%u"},
+                                                        {"q", "sink"},
+                                                        {"k", "sink"},
+                                                        {"cam#1", "v.src"}}) {
+    GPS_CHECK(canvas.PadPoint(box, pad).has_value());
+  }
+  GPS_CHECK(canvas.PadPoint("v", "src")->x() <
+            canvas.PadPoint("t", "sink")->x());
+  Shoot(canvas, "canvas");
+
+  std::puts("-- a press selects a box, a link, or nothing");
+  QTest::mouseClick(canvas.viewport(), Qt::LeftButton, {},
+                    *canvas.Where(Selection("t")));
+  GPS_CHECK(selected.size() == 1 && selected.back() == Selection("t"));
+  const Selection link = model::SrcPadKey{"v", "src", -1};
+  GPS_CHECK(canvas.Where(link).has_value());
+  QTest::mouseClick(canvas.viewport(), Qt::LeftButton, {}, *canvas.Where(link));
+  GPS_CHECK(selected.back() == link);
+  Shoot(canvas, "canvas-link-selected");
+
+  std::puts("-- Delete asks to delete what is selected");
+  QTest::keyClick(canvas.viewport(), Qt::Key_Delete);
+  GPS_CHECK(deleted.size() == 1 && deleted.back() == link);
+  QTest::mouseClick(canvas.viewport(), Qt::LeftButton, {}, QPoint(2, 2));
+  GPS_CHECK(std::holds_alternative<std::monostate>(selected.back()));
+  QTest::keyClick(canvas.viewport(), Qt::Key_Delete);
+  GPS_CHECK(deleted.size() == 1);  // nothing selected
+
+  std::puts("-- a drag from a src pad asks for a link to a pad or a box");
+  Drag(canvas, *canvas.PadPoint("q", "src"), *canvas.PadPoint("k", "sink"));
+  GPS_CHECK(wanted.size() == 1 &&
+            wanted.back() == Ends("q", "src", "k", "sink"));
+  Drag(canvas, *canvas.PadPoint("cam#1", "v.src"),
+       *canvas.Where(Selection("k")));
+  GPS_CHECK(wanted.size() == 2 &&
+            wanted.back() == Ends("cam#1", "v.src", "k", ""));
+  Drag(canvas, *canvas.PadPoint("q", "src"), QPoint(2, 2));  // to nothing
+  Drag(canvas, *canvas.PadPoint("k", "sink"), *canvas.Where(Selection("q")));
+  GPS_CHECK(wanted.size() == 2);  // nor from a sink pad
+
+  std::puts("-- Select shows; a selection that is gone is told");
+  canvas.Select(Selection("t"));
+  GPS_CHECK(canvas.selection() == Selection("t"));
+  const std::size_t told = selected.size();
+  canvas.Show(Document(false), kPads);
+  GPS_CHECK(selected.size() == told + 1 &&
+            std::holds_alternative<std::monostate>(selected.back()));
+  GPS_CHECK(!canvas.PadPoint("t", "sink"));
+  canvas.Select(Selection("q"));
+  canvas.Show(Document(false), kPads);
+  GPS_CHECK(selected.size() == told + 1 &&
+            canvas.selection() == Selection("q"));
+  return gps::testing::Finish("canvas_test");
+}
