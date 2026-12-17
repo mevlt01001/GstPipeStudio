@@ -244,6 +244,12 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
   `ShowElement(name, FactoryInfo, values)`, `ShowTemplate(name, exposed, values)`, `ShowLink(src_pad, caps, sink_pad_info, values)`;
   sinyaller `Changed(property, value | nullopt)`, `CapsChanged(caps)`, `SinkPadChanged(property, value | nullopt)`. Pencere bunları
   `Editor::SetProperties`, `SetCaps`, `SetSinkPadProperties`'e verir.
+  **Yapıldı (2026-12-18):** `ElementList::Show(factories, templates)` (önce şablonlar; arama fabrika adını, uzun adını ve sınıfını
+  okur; Enter gösterilen ilkini ekler), `PropertyForm::ShowNothing`, `ShowTemplate(name, template_name, parameters, values)`,
+  `ShowLink(title, caps, sink_pad, values)`; `Values = std::map<ad, değer>`, olmayan varsayılandır. Düzenleyici türe göre: `boolean`
+  onay kutusu, `enum` liste, gerisi satır (`object`/`boxed`/`pointer` gösterilmez); her satırda varsayılana dönme düğmesi, ayarlı olanın
+  adı kalın. Eski satırlar `deleteLater` ile gider: pencere formu bir düzenleyicinin kendi sinyalinin içinde yeniden kurabilir.
+  `model.graph`'ı kullanmaz; seviye L2.
 - `ui.panes`: `ValidationPane` (`Show(Validation)`, sinyal `ElementClicked(name)`), `LogPane` (`Append(line)`, `Finished(RunResult)`).
 - `ui.window`: menüler `commands`'tan (`TextOf`, `WhyOff`), her olay döngüsü turunda bir kez tazelenir; akış:
   düzenleme → `session_.Edit` → kanvas ve özellikler yeniden → `schedule_.Edited(os::Now())` → zamanı gelince

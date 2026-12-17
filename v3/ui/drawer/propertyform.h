@@ -1,0 +1,72 @@
+// propertyform.h – the properties of what is selected, to change.
+// Secret (C37, the drawer): which editor a property kind gets (a check box, a
+// list, a line), and that every row can go back to its default.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_UI_DRAWER_PROPERTYFORM_H_
+#define GPS_V3_UI_DRAWER_PROPERTYFORM_H_
+
+#include <functional>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <QObject>
+#include <QWidget>
+
+#include "model/catalog/catalog.h"
+
+class QFormLayout;
+class QLabel;
+
+namespace gps::ui {
+
+// Set values by name; one that is not here has its default.
+using Values = std::map<std::string, std::string>;
+
+class PropertyForm : public QWidget {
+  Q_OBJECT
+
+ public:
+  explicit PropertyForm(QWidget* parent = nullptr);
+  PropertyForm(const PropertyForm&) = delete;
+  PropertyForm& operator=(const PropertyForm&) = delete;
+  ~PropertyForm() override;
+
+  void ShowNothing();
+  // Its writable properties; an object, boxed or pointer one is not text.
+  void ShowElement(const std::string& name, const model::FactoryInfo& info,
+                   const Values& values);
+  // A reference: its template's parameters.
+  void ShowTemplate(const std::string& name, const std::string& template_name,
+                    const std::vector<std::string>& parameters,
+                    const Values& values);
+  // A link: its caps, and its sink pad's properties (compositor's xpos).
+  void ShowLink(const std::string& title, const std::string& caps,
+                const std::vector<model::PropertyInfo>& sink_pad,
+                const Values& values);
+
+ signals:
+  // nullopt: back to the default.
+  void Changed(const std::string& property,
+               const std::optional<std::string>& value);
+  void CapsChanged(const std::string& caps);
+  void SinkPadChanged(const std::string& property,
+                      const std::optional<std::string>& value);
+
+ private:
+  using Tell = std::function<void(const std::string&,
+                                  const std::optional<std::string>&)>;
+  void Start(const std::string& title, const std::string& subtitle);
+  void AddRow(const model::PropertyInfo& property, const Values& values,
+              const Tell& tell);
+
+  QLabel* title_;
+  QLabel* subtitle_;
+  QWidget* rows_;
+  QFormLayout* form_;
+};
+
+}  // namespace gps::ui
+
+#endif  // GPS_V3_UI_DRAWER_PROPERTYFORM_H_
