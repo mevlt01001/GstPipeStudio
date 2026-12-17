@@ -254,6 +254,8 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
 - `doc.environment`: `Readiness Check(std::string_view init_error, const model::VersionInfo& version)`; `struct Readiness { bool ready;
   std::string why; }` (`kMinGst = {1, 20}`); metin durum çubuğuna ve Retry ekranına. Kapı `gst::init` başarısız olsa da pencereyi açar; Retry `gst::init`
   ve `engine.Refresh()`'i yeniden dener.
+  **Yapıldı (2026-12-17):** `Readiness { bool ready; std::string text; }`: `text` hazırken durum çubuğunun satırı (v2: "GStreamer 1.20.3 ·
+  NVIDIA elements: 57"), değilken nedeni (başlayamadı / sürümünü söylemedi / eski). Yalnız `model.catalog`'u kullanır.
 - Sinyal ve yuvalar da yöntemdir: Google adları (`Selected`, `LinkWanted`). Qt'nin sanal yöntemlerini ezenler (`paintEvent`,
   `mousePressEvent`) Qt'nin adını taşır; clang-tidy'nin ad denetimi ezen yöntemlere bakmaz.
 
