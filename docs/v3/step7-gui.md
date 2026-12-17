@@ -251,6 +251,10 @@ köşedir; katmanlar birbirine göre ortalanır; bilinmeyen bir kutunun ya da d�
   adı kalın. Eski satırlar `deleteLater` ile gider: pencere formu bir düzenleyicinin kendi sinyalinin içinde yeniden kurabilir.
   `model.graph`'ı kullanmaz; seviye L2.
 - `ui.panes`: `ValidationPane` (`Show(Validation)`, sinyal `ElementClicked(name)`), `LogPane` (`Append(line)`, `Finished(RunResult)`).
+  **Yapıldı (2026-12-18):** `ValidationPane::Show` üstte durum, eksiksizlik, süre ve iletiyi, altta satır satır tanıları, reddedilen
+  bağları, hiç gelmeyen pad'leri, boş pad'leri ve `left` elemanları gösterir; `ShowText` (ör. "Not validated yet"). `LogPane::Clear`,
+  `Append`, `Finished` ("— Stopped after 2.5 s · sink: no display"); en çok 5000 satır. Durum ve son metinleri panelindir (`wire`'ın
+  sözcükleri protokolündür). Seviye L6.
 - `ui.window`: menüler `commands`'tan (`TextOf`, `WhyOff`), her olay döngüsü turunda bir kez tazelenir; akış:
   düzenleme → `session_.Edit` → kanvas ve özellikler yeniden → `schedule_.Edited(os::Now())` → zamanı gelince
   `session_.StartValidation()` → `Background` ile `engine.Validate` → GUI'de `session_.FinishValidation` → `schedule_.Finished(id)`.

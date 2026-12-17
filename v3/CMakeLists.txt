@@ -53,7 +53,7 @@ foreach(m commands layoutengine json cppliteral os/cli os/clock os/files os/proc
     endif()
 endforeach()
 if(Qt6_FOUND)
-    foreach(m qtui ui/canvas ui/drawer)
+    foreach(m qtui ui/canvas ui/drawer ui/panes)
         add_subdirectory(${m})
     endforeach()
 endif()
