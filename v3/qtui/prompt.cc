@@ -5,11 +5,17 @@
 #include <optional>
 #include <string>
 
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFormLayout>
+#include <QHBoxLayout>
 #include <QInputDialog>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QString>
 #include <QWidget>
 
@@ -23,6 +29,8 @@ std::optional<std::string> Path(const QString& chosen, std::string& folder) {
   folder = QFileInfo(chosen).absolutePath().toStdString();
   return chosen.toStdString();
 }
+
+QString Q(const std::string& text) { return QString::fromStdString(text); }
 
 }  // namespace
 
@@ -75,6 +83,62 @@ std::optional<std::string> DialogPrompt::AskSavePath() {
     chosen += ".conf";
   }
   return Path(chosen, folder_);
+}
+
+std::optional<PackageAnswer> DialogPrompt::AskPackage(
+    const PackageAnswer& proposed) {
+  QDialog dialog(parent_);
+  dialog.setWindowTitle("Export Shared Library");
+  auto* name = new QLineEdit(Q(proposed.name));
+  auto* version = new QLineEdit(Q(proposed.version));
+  version->setPlaceholderText("0.1.0");
+  auto* description = new QLineEdit(Q(proposed.description));
+  description->setPlaceholderText("A sentence with the name");
+  auto* folder = new QLineEdit(Q(proposed.folder));
+  auto* browse = new QPushButton("Browse…");
+  auto* folder_row = new QHBoxLayout;
+  folder_row->addWidget(folder, 1);
+  folder_row->addWidget(browse);
+  auto* makes = new QLabel;
+  auto* buttons =
+      new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  buttons->button(QDialogButtonBox::Ok)->setText("Export");
+  auto* form = new QFormLayout(&dialog);
+  form->addRow(new QLabel(
+      "Compiles the pipeline into a shared library that other programs load, "
+      "with a guide to it."));
+  form->addRow("Name", name);
+  form->addRow("Version", version);
+  form->addRow("Description", description);
+  form->addRow("Folder", folder_row);
+  form->addRow(makes);
+  form->addRow(buttons);
+  const auto show = [&] {
+    const QString n = name->text().trimmed(), f = folder->text().trimmed();
+    buttons->button(QDialogButtonBox::Ok)
+        ->setEnabled(!n.isEmpty() && QFileInfo(f).isAbsolute());
+    makes->setText(n.isEmpty() || f.isEmpty()
+                       ? ""
+                       : "Makes " + f + "/lib" + n + ".so and " + f +
+                             "/INTEGRATION.md");
+  };
+  QObject::connect(name, &QLineEdit::textChanged, &dialog, show);
+  QObject::connect(folder, &QLineEdit::textChanged, &dialog, show);
+  QObject::connect(browse, &QPushButton::clicked, &dialog, [&] {
+    const QString chosen =
+        QFileDialog::getExistingDirectory(&dialog, "Folder", folder->text());
+    if (!chosen.isEmpty()) folder->setText(chosen);
+  });
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
+                   &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
+  show();
+  if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+  return PackageAnswer{name->text().trimmed().toStdString(),
+                       version->text().trimmed().toStdString(),
+                       description->text().trimmed().toStdString(),
+                       folder->text().trimmed().toStdString()};
 }
 
 }  // namespace gps::qtui

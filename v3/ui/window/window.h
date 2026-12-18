@@ -2,7 +2,8 @@
 // Secret (C37, the window): how the panels are laid out, which command is on
 // (commands' rules from the window's state), and what an edit, a selection or
 // a click becomes. Its flows are its parts: ui.fileflow asks and writes files,
-// ui.runflow validates and runs, ui.docview says what is shown. Every engine
+// ui.runflow validates and runs, ui.exportflow packages, ui.docview says what
+// is shown. Every engine
 // call that waits goes through qtui::Background: the window never waits.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_UI_WINDOW_WINDOW_H_
@@ -26,6 +27,7 @@
 #include "qtui/background.h"
 #include "qtui/prompt.h"
 #include "ui/canvas/canvas.h"
+#include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
 #include "ui/runflow/runflow.h"
 
@@ -48,10 +50,14 @@ class Window : public QMainWindow {
   Q_OBJECT
 
  public:
+  struct Folders {                                // absolute
+    std::vector<std::string> template_libraries;  // doc::Session's
+    ExportFlow::Folders packaging;                // the kit, the plugins
+  };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
   // prompt: nullptr asks with Qt's dialogs.
-  Window(engine::Engine& engine, std::vector<std::string> template_libraries,
+  Window(engine::Engine& engine, Folders folders,
          std::function<doc::Readiness()> check, qtui::Prompt* prompt = nullptr);
   Window(const Window&) = delete;
   Window& operator=(const Window&) = delete;
@@ -119,6 +125,7 @@ class Window : public QMainWindow {
   QTimer refresh_timer_;
   FileFlow files_;
   RunFlow runs_;
+  ExportFlow exports_;
   qtui::Background background_;  // last: gone first, its work waited for
 };
 

@@ -19,6 +19,7 @@
 #include "engine/api/api.h"
 #include "engine/supervisor/supervisor.h"
 #include "gst/base/init.h"
+#include "os/files/files.h"
 #include "qtui/prompt.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
@@ -52,6 +53,12 @@ struct NoQuestions : gps::qtui::Prompt {
   }
   std::optional<std::string> AskOpenPath() override { return std::nullopt; }
   std::optional<std::string> AskSavePath() override { return std::nullopt; }
+  // The name proposed, into folder.
+  std::optional<gps::qtui::PackageAnswer> AskPackage(
+      const gps::qtui::PackageAnswer& p) override {
+    return gps::qtui::PackageAnswer{p.name, "", "", folder};
+  }
+  std::string folder;
 };
 
 void Shoot(Window& w, const char* name) {
@@ -71,9 +78,11 @@ int main(int argc, char** argv) {
   gps::qtui::Apply();
   gps::engine::SupervisorEngine engine({std::getenv("GPS_WORKER"), {}});
   NoQuestions prompt;
+  const gps::os::TempFolder out("gps-v3-gui-smoke");
+  prompt.folder = out.path();
   Window w(
-      engine, {}, [&] { return gps::doc::Check("", engine.Version()); },
-      &prompt);
+      engine, {{}, {std::getenv("GPS_KIT"), ""}},
+      [&] { return gps::doc::Check("", engine.Version()); }, &prompt);
   w.show();
   w.Start();
   w.Open(std::getenv("GPS_EXAMPLE"));
@@ -100,5 +109,16 @@ int main(int argc, char** argv) {
   std::printf("%s\n", w.log().text().c_str());
   GPS_CHECK(Contains(w.log().text(), "— Stopped after"));
   Shoot(w, "smoke-run");
+
+  std::puts("-- export: the example as a shared library");
+  GPS_CHECK(w.action(Command::kExport)->isEnabled());
+  w.action(Command::kExport)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 180000));
+  const std::string library = out.path() + "/libpipeline_01_live_baseline.so";
+  std::printf("%s\n", w.log().text().c_str());
+  GPS_CHECK(gps::os::Exists(library) &&
+            gps::os::Exists(out.path() + "/INTEGRATION.md"));
+  GPS_CHECK(Contains(w.log().text(), "Made " + library));
+  Shoot(w, "smoke-export");
   return gps::testing::Finish("gui_smoke");
 }

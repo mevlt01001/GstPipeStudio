@@ -14,9 +14,9 @@ namespace {
 constexpr std::array kAll = {
     Command::kNew,    Command::kOpen,         Command::kSave,
     Command::kSaveAs, Command::kSaveTemplate, Command::kImport,
-    Command::kQuit,   Command::kUndo,         Command::kRedo,
-    Command::kDelete, Command::kValidate,     Command::kRun,
-    Command::kStop,
+    Command::kExport, Command::kQuit,         Command::kUndo,
+    Command::kRedo,   Command::kDelete,       Command::kValidate,
+    Command::kRun,    Command::kStop,
 };
 
 // The first reason that is not "".
@@ -79,6 +79,8 @@ CommandText TextOf(Command command) {
       return {"Save as &template…", "Ctrl+G"};
     case Command::kImport:
       return {"New from &gst-launch…", "Ctrl+Shift+I"};
+    case Command::kExport:
+      return {"&Export Shared Library…", "Ctrl+E"};
     case Command::kQuit:
       return {"&Quit", "Ctrl+Q"};
     case Command::kUndo:
@@ -119,6 +121,7 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kValidate:
       return Play(s);
     case Command::kRun:
+    case Command::kExport:  // what is packaged is what was seen to run
       return FirstOf({Play(s), VerdictWhy(s.verdict)});
     case Command::kStop:
       return std::string(If(!s.running, "The pipeline is not running"));

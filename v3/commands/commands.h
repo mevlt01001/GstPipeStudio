@@ -19,6 +19,7 @@ enum class Command {
   kSaveAs,
   kSaveTemplate,
   kImport,
+  kExport,  // the document as a shared library (ship.package)
   kQuit,
   kUndo,
   kRedo,

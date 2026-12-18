@@ -62,7 +62,9 @@ namespace {
 struct Written : gps::qtui::Prompt {
   std::deque<SaveAnswer> saves;
   std::deque<std::string> paths, names, lines;
+  std::deque<gps::qtui::PackageAnswer> packages;
   std::vector<std::string> errors;
+  std::string proposed;  // the last package name proposed
 
   SaveAnswer AskSave(const std::string&) override {
     GPS_CHECK(!saves.empty());
@@ -82,6 +84,15 @@ struct Written : gps::qtui::Prompt {
   }
   std::optional<std::string> AskOpenPath() override { return Next(paths); }
   std::optional<std::string> AskSavePath() override { return Next(paths); }
+  std::optional<gps::qtui::PackageAnswer> AskPackage(
+      const gps::qtui::PackageAnswer& p) override {
+    proposed = p.name;
+    GPS_CHECK(!packages.empty());
+    if (packages.empty()) return std::nullopt;
+    auto a = packages.front();
+    packages.pop_front();
+    return a;
+  }
 
   static std::optional<std::string> Next(std::deque<std::string>& from) {
     GPS_CHECK(!from.empty());
@@ -186,7 +197,7 @@ int main(int argc, char** argv) {
                  : gps::doc::Readiness{false, "GStreamer cannot start: test"};
   };
 
-  Window w(engine, {library}, check, &prompt);
+  Window w(engine, {{library}, {}}, check, &prompt);
   w.show();
   w.Start();
 
@@ -242,6 +253,17 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(Contains(w.log().text(), "— Stopped after 1.5 s"));
   GPS_CHECK(!w.action(Command::kStop)->isEnabled());
+
+  std::puts("-- export: no kit, so why; the folder stays as it was");
+  GPS_CHECK(w.action(Command::kExport)->isEnabled());
+  prompt.packages.push_back({"demo", "", "", folder.path() + "/pkg"});
+  w.action(Command::kExport)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(prompt.proposed, "pipeline");  // Untitled
+  GPS_CHECK(!prompt.errors.empty() &&
+            Contains(prompt.errors.back(), "package kit was not found"));
+  GPS_CHECK(!gps::os::Exists(folder.path() + "/pkg/libdemo.so"));
+  prompt.errors.clear();
 
   std::puts("-- save, then save as a template");
   prompt.paths.push_back(folder.path() + "/a.conf");
@@ -301,7 +323,7 @@ int main(int argc, char** argv) {
 
   std::puts("-- the engine not ready: why, and Retry");
   ready = false;
-  Window late(engine, {library}, check, &prompt);
+  Window late(engine, {{library}, {}}, check, &prompt);
   late.show();
   late.Start();
   GPS_CHECK(Settled(late));

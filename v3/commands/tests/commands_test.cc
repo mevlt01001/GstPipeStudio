@@ -87,7 +87,8 @@ int main() {
   s.verdict = Verdict::kProblem;
   GPS_CHECK(Off(Command::kRun, s, "reported a problem"));
   s.verdict = Verdict::kIncomplete;
-  GPS_CHECK(Off(Command::kRun, s, "not complete"));
+  GPS_CHECK(Off(Command::kRun, s, "not complete") &&
+            Off(Command::kExport, s, "not complete"));
   GPS_CHECK(WhyOff(Command::kValidate, s).empty());
 
   std::puts("-- nothing to undo, redo, delete");
@@ -109,6 +110,6 @@ int main() {
       rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
     }
   }
-  GPS_CHECK(keys.size() == 15);
+  GPS_CHECK(keys.size() == 16);
   return gps::testing::Finish("commands_test");
 }

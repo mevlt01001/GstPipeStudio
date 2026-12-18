@@ -1,7 +1,7 @@
 @startuml
 class "ui::Window" as C_0015569221689972024407
 class C_0015569221689972024407 {
-+Window(engine::Engine & engine, std::vector<std::string> template_libraries, std::function<doc::Readiness ()> check, qtui::Prompt * prompt = nullptr) : void
++Window(engine::Engine & engine, ui::Window::Folders folders, std::function<doc::Readiness ()> check, qtui::Prompt * prompt = nullptr) : void
 +Window(const ui::Window &) = deleted : void
 +~Window() : void
 ..
@@ -47,6 +47,7 @@ __
 -center_ : QStackedWidget *
 -check_ : std::function<doc::Readiness ()>
 -elements_ : ui::ElementList *
+-exports_ : ui::ExportFlow
 -files_ : ui::FileFlow
 -library_ : doc::Library
 -log_ : ui::LogPane *
@@ -64,6 +65,12 @@ __
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
 -validation_ : ui::ValidationPane *
+}
+class "ui::Window::Folders" as C_0002682346194768532382
+class C_0002682346194768532382 {
+__
++packaging : ExportFlow::Folders
++template_libraries : std::vector<std::string>
 }
 class "ui::PropertyForm" as C_0000187481565799218857
 class C_0000187481565799218857 {
@@ -85,11 +92,13 @@ class "ui::ElementList" as C_0017920606684520224913
 class C_0017920606684520224913 {
 __
 }
+C_0015569221689972024407 ..> C_0002682346194768532382
 C_0015569221689972024407 --> C_0017920606684520224913 : -elements_
 C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
 C_0015569221689972024407 --> C_0000439460503619832577 : -validation_
 C_0015569221689972024407 --> C_0011620295307077233600 : -log_
 C_0015569221689972024407 --> C_0002794256366161337099 : -metrics_
+C_0002682346194768532382 --+ C_0015569221689972024407
 
 'Generated with clang-uml, version 0.7.0
 'LLVM version Ubuntu clang version 15.0.7

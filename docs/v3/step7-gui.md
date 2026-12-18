@@ -453,3 +453,35 @@ değişen dört iş tek dosyadaydı. Kullanıcının kararıyla ("önce pencerey
 Açık kalan: bölmeden sonraki ilk paralel koşuda `window_test` bir kez 0,32 sn'de segfault verdi; ardından GUI testlerinin 25 tekrarında,
 gdb altında 100'ü aşkın koşuda ve tüm paketin üç tam koşusunda yeniden görülmedi. Nedeni bilinmiyor (bölmeden önce de var mıydı,
 bilinmiyor).
+
+## 13. Adım 7c — dışa aktarma (Ship), 2026-12-18
+
+Üçüncü ayak: açık belgeyi pencereden paylaşılan kütüphane (`lib<ad>.so` + `INTEGRATION.md`) olarak dışa aktarmak. v2'nin
+`gui/dialogs/export/exportdialog.cpp`'si (modül adı, çıktı klasörü, önizleme) karşılığıdır. Paketleme v3'te hazır (`ship.package`,
+`gps-ship`); adı, planı ve kiti o denetler ve nedenini söyler. Pencere sorar, arka planda yürütür, sonucu gösterir.
+
+**Kararlar.**
+1. Komut `File > Export Shared Library…` (`commands::kExport`); Run'ın kuralıyla açık: motor hazır, çalışmıyor, meşgul değil, boş değil,
+   son doğrulama tamam ve eksiksiz.
+2. Diyalog `qtui::Prompt::AskPackage`: ad, sürüm, açıklama, klasör (Browse) ve çıktının yolu. Önerilen ad dosyanın adından,
+   `ship::NameFor` ile (adın kuralı `ship.package`'ın sırrıdır; ikinci bir kopya yazılmaz). Klasör: belgenin klasörü.
+3. Paketleme `Background`'da; derleyicinin satırları Log'a akar; durum çubuğunda "Exporting…" ve Cancel (doğrulamanınkiyle aynı düğme).
+   Bitince Log'da kütüphanenin ve kılavuzun yolu; olmazsa nedeni hata olarak sorulur.
+4. Paketlenen plan `Session::Plan()` (bütünü, kaydedildiği gibi); özel elemanlar kullanıcının eklenti klasöründen (`forge::Store`).
+5. `.deb` kiti taşır (`/usr/lib/gstpipestudio-v3/kit`); derleme araçları `Recommends` (`os::kInstallTools`'un paketleri).
+
+| Modül | Değişiklik |
+|---|---|
+| `commands` | `kExport` ve kuralı |
+| `ship.package` | `NameFor(text)`: bir metinden `package()`'ın kabul ettiği ad |
+| `qtui` | `Prompt::AskPackage`, `DialogPrompt`'ta küçük bir diyalog |
+| `ui.exportflow` (yeni) | `ExportFlow`: sor, arka planda paketle, satırları ve sonucu göster, Cancel |
+| `ui.window` | `Window::Folders{template_libraries, package_kit, plugins}`; komut ve durum |
+| `gates.gstpipestudio` | kit ve eklenti klasörünü verir |
+
+Testler: `commands_test` (kural), `package_test` (`NameFor`), `window_test` (kit yokken: neden gösterilir, iz bırakmaz), `gui_smoke` (gerçek
+motor ve kitle örnek dışa aktarılır, `lib<ad>.so` var).
+
+**Durum (2026-12-18).** Yapıldı. `ui.exportflow` L7'de; pencere L8, kapı L9. Dışa aktarma çalışırken `busy` sayılır: düzenleme,
+Run ve öteki komutlar kapalı, durum çubuğunda "Exporting…" ve Cancel. Pencere kapanırken ya da yok olurken paketleme durdurulur
+(klasör olduğu gibi kalır). `gui_smoke` örneği gerçekten derler (`libpipeline_01_live_baseline.so`, `INTEGRATION.md`).

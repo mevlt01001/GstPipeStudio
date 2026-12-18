@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -30,6 +31,7 @@ namespace os = gps::os;
 namespace testing = gps::testing;
 using gps::ship::GuideText;
 using gps::ship::Manifest;
+using gps::ship::NameFor;
 using gps::ship::Order;
 using gps::ship::Outcome;
 using gps::ship::Package;
@@ -110,6 +112,13 @@ void Script(const std::string& path, const std::string& body) {
 }  // namespace
 
 int main() {
+  std::puts("-- a name made of a file's name");
+  GPS_CHECK(NameFor("01-live-baseline") == "pipeline_01_live_baseline");
+  GPS_CHECK(NameFor("Face Tracking.v2") == "face_tracking_v2");
+  GPS_CHECK(NameFor("gst_demo") == "pipeline_gst_demo");
+  GPS_CHECK(NameFor("__") == "pipeline");
+  GPS_CHECK(NameFor("ok") == "ok");
+
   os::TempFolder tmp("gps-v3-package");
   const std::string tools = tmp.path() + "/tools", kit = tmp.path() + "/kit",
                     out = tmp.path() + "/out", seen = tmp.path() + "/seen";

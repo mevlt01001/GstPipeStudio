@@ -14,6 +14,13 @@ namespace gps::qtui {
 
 enum class SaveAnswer { kSave, kDontSave, kCancel };
 
+// What a pipeline is packaged as, and where (ship.package's Order and
+// folder).
+struct PackageAnswer {
+  std::string name, version, description;
+  std::string folder;  // absolute
+};
+
 class Prompt {
  public:
   Prompt() = default;
@@ -31,6 +38,9 @@ class Prompt {
                                               const std::string& label) = 0;
   virtual std::optional<std::string> AskOpenPath() = 0;  // a .conf
   virtual std::optional<std::string> AskSavePath() = 0;  // may be there
+  // proposed: what the fields start with. Taken only with a name and a folder.
+  virtual std::optional<PackageAnswer> AskPackage(
+      const PackageAnswer& proposed) = 0;
 };
 
 // Qt's dialogs, over parent.
@@ -46,6 +56,8 @@ class DialogPrompt : public Prompt {
                                       const std::string& label) override;
   std::optional<std::string> AskOpenPath() override;
   std::optional<std::string> AskSavePath() override;
+  std::optional<PackageAnswer> AskPackage(
+      const PackageAnswer& proposed) override;
 
  private:
   QWidget* parent_;

@@ -3,6 +3,8 @@
 # own install rules stay out of it.
 set(private lib/gstpipestudio-v3)
 install(TARGETS gstpipestudio gps-engine-worker RUNTIME DESTINATION ${private}/bin COMPONENT studio)
+# The package kit (ship.module), beside bin: where os::places looks for it. Export compiles with it.
+install(DIRECTORY ${CMAKE_BINARY_DIR}/kit/ DESTINATION ${private}/kit COMPONENT studio)
 
 # Qt: its libraries and plugins (xcb for a window), found through the RPATH and a qt.conf beside the program.
 get_filename_component(qt "${Qt6_DIR}/../../.." ABSOLUTE)

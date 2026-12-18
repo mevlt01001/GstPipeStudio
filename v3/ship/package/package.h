@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -57,6 +58,11 @@ Outcome package(engine::Catalog& catalog, const Order& order,
                 const std::function<void(const std::string&)>& line,
                 const std::function<bool()>& stop);
 wire::ShipReply ReplyTo(const Outcome& outcome);  // as gps-ship answers
+
+// A name package() takes, made of text (a file's name): lowercase letters,
+// digits and "_"; "pipeline" in front when it would not start with a letter or
+// would start with "gst".
+std::string NameFor(std::string_view text);
 
 // What a package's INTEGRATION.md will say, without making one.
 struct Guide {

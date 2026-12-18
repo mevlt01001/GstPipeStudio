@@ -70,7 +70,8 @@ int main(int argc, char** argv) {
                                       ? engine.Version()
                                       : gps::model::VersionInfo{});
   };
-  gps::ui::Window window(engine, libraries, check);
+  gps::ui::Window window(
+      engine, {libraries, {places.package_kit, places.plugins}}, check);
   window.show();
   window.Start();
   if (!path.empty()) window.Open(os::AbsolutePath(path));

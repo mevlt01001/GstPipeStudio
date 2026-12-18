@@ -66,11 +66,10 @@ doc::Why Problem(std::variant<doc::Editor::Added, std::string> added) {
 
 }  // namespace
 
-Window::Window(engine::Engine& engine,
-               std::vector<std::string> template_libraries,
+Window::Window(engine::Engine& engine, Folders folders,
                std::function<doc::Readiness()> check, qtui::Prompt* prompt)
     : library_(engine),
-      session_(library_, std::move(template_libraries)),
+      session_(library_, std::move(folders.template_libraries)),
       check_(std::move(check)),
       own_prompt_(prompt ? nullptr : new qtui::DialogPrompt(this)),
       prompt_(prompt ? prompt : own_prompt_.get()),
@@ -98,7 +97,11 @@ Window::Window(engine::Engine& engine,
       runs_(
           session_, library_, background_,
           {*panes_, *validation_, *log_, *metrics_, *canvas_},
-          [this] { return ready_.ready; }, [this] { return busy_ > 0; }) {
+          [this] { return ready_.ready; }, [this] { return busy_ > 0; }),
+      exports_(session_, library_, *prompt_, background_, *panes_, *log_,
+               std::move(folders.packaging),
+               {.busy = [this](int change) { Busy(change); },
+                .say = [this](const std::string& text) { Say(text); }}) {
   Lay();
   BuildMenus();
   Connect();
@@ -108,7 +111,7 @@ Window::Window(engine::Engine& engine,
   RefreshNow();
 }
 
-Window::~Window() = default;
+Window::~Window() { exports_.Cancel(); }  // not waited for long
 
 void Window::Start() {
   ready_ = {false, "Checking GStreamer…"};
@@ -139,6 +142,7 @@ void Window::closeEvent(QCloseEvent* event) {
     event->ignore();
     return;
   }
+  exports_.Cancel();
   runs_.EndNow();
   event->accept();
 }
@@ -180,7 +184,10 @@ void Window::Lay() {
 
 void Window::Connect() {
   connect(retry_, &QPushButton::clicked, this, [this] { Start(); });
-  connect(cancel_, &QPushButton::clicked, this, [this] { runs_.Cancel(); });
+  connect(cancel_, &QPushButton::clicked, this, [this] {
+    runs_.Cancel();
+    exports_.Cancel();
+  });
   connect(&runs_, &RunFlow::Changed, this, [this] { Refresh(); });
   connect(&runs_, &RunFlow::RunEnded, this,
           [this] { statusBar()->clearMessage(); });  // "Stopping…"
@@ -272,6 +279,7 @@ void Window::BuildMenus() {
   }
   file->addSeparator();
   file->addAction(actions_[Command::kImport]);
+  file->addAction(actions_[Command::kExport]);
   file->addSeparator();
   file->addAction(actions_[Command::kQuit]);
   QMenu* edit = menuBar()->addMenu("&Edit");
@@ -307,6 +315,9 @@ void Window::Do(Command command) {
       break;
     case Command::kImport:
       files_.Import();
+      break;
+    case Command::kExport:
+      exports_.Export();
       break;
     case Command::kQuit:
       close();
@@ -385,11 +396,13 @@ void Window::RefreshNow() {
       path.empty() ? "Untitled" : path.substr(path.rfind('/') + 1);
   setWindowTitle(
       Q(name + (session_.modified() ? " ●" : "") + " — GstPipeStudio"));
+  const bool exporting = exports_.exporting();
   status_->setText(Q(s.running      ? "Running…"
                      : s.validating ? "Validating…"
+                     : exporting    ? "Exporting…"
                      : busy_ > 0    ? "Working…"
                                     : ready_.text));
-  cancel_->setVisible(s.validating);
+  cancel_->setVisible(s.validating || exporting);
 }
 
 // ---- the document

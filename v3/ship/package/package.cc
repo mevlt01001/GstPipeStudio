@@ -3,9 +3,11 @@
 #include "ship/package/package.h"
 
 #include <algorithm>
+#include <cctype>
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -48,6 +50,29 @@ std::optional<std::string> NameProblem(const std::string& name) {
   // lib<name>.so
   return std::nullopt;
 }
+
+}  // namespace
+
+std::string NameFor(std::string_view text) {
+  std::string name;
+  for (const char c : text) {
+    const char low =
+        static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if ((low >= 'a' && low <= 'z') || (low >= '0' && low <= '9')) {
+      name += low;
+    } else if (!name.empty() && name.back() != '_') {
+      name += '_';
+    }
+  }
+  if (name.empty() || name[0] < 'a' || name[0] > 'z' ||
+      name.starts_with("gst")) {
+    name = "pipeline_" + name;
+  }
+  while (name.back() == '_') name.pop_back();
+  return name;
+}
+
+namespace {
 
 // What can be said without starting a program.
 std::optional<std::string> Problem(const Order& order) {
