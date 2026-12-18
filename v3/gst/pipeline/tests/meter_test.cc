@@ -103,12 +103,14 @@ int main(int argc, char** argv) {
     GPS_CHECK(sum[1].queue_ms >= 0 && sum[0].queue_ms < 0);
   }
 
+  // parsebin and funnel, not decodebin and compositor: decodebin's pick
+  // depends on the plugins there (DeepStream's nvjpegdec gives NVMM memory).
   std::puts("-- pads that come while it plays, src and sink");
   {
     Plan p = Chain({{"v", "videotestsrc", {{"num-buffers", "10"}}, {}},
                     {"e", "jpegenc", {}, {}},
-                    {"d", "decodebin", {}, {}}});
-    p.elements.push_back({"mix", "compositor", {}, {}});
+                    {"d", "parsebin", {}, {}}});
+    p.elements.push_back({"mix", "funnel", {}, {}});
     p.elements.push_back({"k", "fakesink", {}, {}});
     p.links.push_back({{"d", "src_%u", 0}, {"mix", "sink_%u"}, "", {}});
     p.links.push_back({{"mix", "src", -1}, {"k", "sink"}, "", {}});

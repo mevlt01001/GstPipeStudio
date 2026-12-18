@@ -454,6 +454,12 @@ Açık kalan: bölmeden sonraki ilk paralel koşuda `window_test` bir kez 0,32 s
 gdb altında 100'ü aşkın koşuda ve tüm paketin üç tam koşusunda yeniden görülmedi. Nedeni bilinmiyor (bölmeden önce de var mıydı,
 bilinmiyor).
 
+Sonra (2026-12-18): `window_test` AddressSanitizer ve UBSan ile derlenip yük altında 320 kez (sekizer paralel) koşturuldu; ne çökme ne
+bulgu. ThreadSanitizer Docker'da çalışmıyor (ASLR'yi kapatmak için `personality` izni yok). Çökme yeniden görülürse yığını için ASan
+derlemesi (`build-docker-v3-asan`) kullanılır. Docker'da yıllardır düşen `meter_test` ise ortamdan: DeepStream'in `nvjpegdec`'i
+`jpegdec`'ten yüksek sıralı, `decodebin` onu seçiyor ve NVMM bellek `compositor`'a bağlanmıyor. Test artık `parsebin` ve `funnel`
+kullanıyor (kod çözmeyen, her caps'i alan; dinamik src ve istek sink pad'leri yine var): Docker'da da geçiyor.
+
 ## 13. Adım 7c — dışa aktarma (Ship), 2026-12-18
 
 Üçüncü ayak: açık belgeyi pencereden paylaşılan kütüphane (`lib<ad>.so` + `INTEGRATION.md`) olarak dışa aktarmak. v2'nin
