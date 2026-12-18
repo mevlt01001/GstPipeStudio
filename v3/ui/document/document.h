@@ -9,7 +9,9 @@
 #ifndef GPS_V3_UI_DOCUMENT_DOCUMENT_H_
 #define GPS_V3_UI_DOCUMENT_DOCUMENT_H_
 
+#include <deque>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -76,6 +78,9 @@ class Document : public QWidget {
   bool AskDiscard() { return files_.AskDiscard(); }  // true: it may go
   void End();     // its export stopped, its run ended: before it goes
   void Cancel();  // the status bar's Cancel: a validation, an export
+  // A template was saved: what refers to one is shown and validated again
+  // (not while it runs).
+  void ReadTemplates();
   std::string name() const;  // the file's, or "Untitled"
   bool untouched() const;    // no file, no change: Open may take it
   bool idle() const;         // nothing off the GUI thread, nothing due
@@ -91,7 +96,9 @@ class Document : public QWidget {
  signals:
   void StateChanged();  // its name, its commands' state
   void Said(const std::string& text);
-  void TemplatesChanged();  // one was saved
+  void FileChanged();       // the templates beside it may be others
+  void TemplatesChanged();  // one may have been saved
+  void OpenWanted(const std::string& path);  // a reference's template
   void RunEnded();
 
  private:
@@ -103,9 +110,11 @@ class Document : public QWidget {
   void Changed();  // after an edit, an undo or a redo
   void ShowDocument();
   void ShowSelection();
-  // Asks the catalog off the GUI thread for what is not kept yet, then then().
+  // Asks the catalog off the GUI thread for what is not kept yet, then then():
+  // in the order asked, whichever answer comes first.
   void WithFactories(const std::vector<std::string>& factories,
-                     const std::function<void()>& then);
+                     std::function<void()> then);
+  void RunReady();  // the waiting ones at the front whose answer is here
   void Busy(int change);
 
   doc::Library& library_;
@@ -114,6 +123,11 @@ class Document : public QWidget {
   doc::Session session_;
   int busy_ = 0;
   bool current_ = false;
+  struct Waiting {
+    std::function<void()> then;
+    bool ready = false;
+  };
+  std::deque<std::shared_ptr<Waiting>> waiting_;
 
   CanvasView* canvas_;
   ValidationPane* validation_;

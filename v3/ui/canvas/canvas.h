@@ -68,11 +68,13 @@ class CanvasView : public QGraphicsView {
   void LinkWanted(const std::string& src, const std::string& src_pad,
                   const std::string& sink, const std::string& sink_pad);
   void DeleteWanted(const gps::ui::Selection& selection);
+  void OpenWanted(const std::string& box);  // a double click on it
 
  protected:
   void mousePressEvent(QMouseEvent* event) override;
   void mouseMoveEvent(QMouseEvent* event) override;
   void mouseReleaseEvent(QMouseEvent* event) override;
+  void mouseDoubleClickEvent(QMouseEvent* event) override;
   void keyPressEvent(QKeyEvent* event) override;
   void wheelEvent(QWheelEvent* event) override;
 

@@ -383,6 +383,15 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event) {
   }
 }
 
+void CanvasView::mouseDoubleClickEvent(QMouseEvent* event) {
+  const QPointF at = mapToScene(event->position().toPoint());
+  if (const Box* hit = BoxAt(at); hit && event->button() == Qt::LeftButton) {
+    emit OpenWanted(hit->id);
+    return;
+  }
+  QGraphicsView::mouseDoubleClickEvent(event);
+}
+
 void CanvasView::keyPressEvent(QKeyEvent* event) {
   const bool erase =
       event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace;

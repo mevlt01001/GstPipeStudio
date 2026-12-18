@@ -19,6 +19,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPushButton>
+#include <QSizePolicy>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -172,6 +173,10 @@ void Window::Lay() {
   setCentralWidget(whole);
   statusBar()->addPermanentWidget(status_);
   statusBar()->addPermanentWidget(cancel_);
+  // Its place is kept: the canvas does not move when a validation starts.
+  QSizePolicy keep = cancel_->sizePolicy();
+  keep.setRetainSizeWhenHidden(true);
+  cancel_->setSizePolicy(keep);
 }
 
 void Window::Connect() {
@@ -311,7 +316,15 @@ Document* Window::AddDocument() {
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
   connect(d, &Document::Said, this,
           [this](const std::string& text) { Say(text); });
-  connect(d, &Document::TemplatesChanged, this, [this] { ListElements(); });
+  connect(d, &Document::FileChanged, this, [this] { ListElements(); });
+  connect(d, &Document::TemplatesChanged, this, [this] {
+    ListElements();
+    for (int i = 0; i < tabs_->count(); ++i) {
+      static_cast<Document*>(tabs_->widget(i))->ReadTemplates();
+    }
+  });
+  connect(d, &Document::OpenWanted, this,
+          [this](const std::string& path) { Open(path); });
   connect(d, &Document::RunEnded, this,
           [this] { statusBar()->clearMessage(); });  // "Stopping…"
   tabs_->setCurrentIndex(tabs_->addTab(d, Q(d->name())));

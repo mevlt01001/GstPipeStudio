@@ -12,6 +12,7 @@
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
+#include "doc/templates/templates.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -142,6 +143,17 @@ std::vector<std::string> FactoriesOf(const doc::Session& session,
     }
   }
   return {all.begin(), all.end()};
+}
+
+std::optional<std::string> TemplatePathOf(const doc::Session& session,
+                                          const std::string& box) {
+  const model::Graph::Template* t = Reference(session.graph(), box);
+  const std::string* name = t ? t->Get("template") : nullptr;
+  if (!name) return std::nullopt;
+  for (const doc::TemplateFile& file : session.TemplateFiles()) {
+    if (file.name == *name) return file.path;
+  }
+  return std::nullopt;
 }
 
 }  // namespace gps::ui

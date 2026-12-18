@@ -3,6 +3,7 @@
 #include "ui/document/document.h"
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -18,13 +19,11 @@
 #include "commands/commands.h"
 #include "doc/editrules/editrules.h"
 #include "doc/session/session.h"
-#include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "ui/canvas/canvas.h"
 #include "ui/docview/docview.h"
-#include "ui/drawer/propertyform.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
 #include "ui/panes/logpane.h"
@@ -58,11 +57,12 @@ Document::Document(Shared shared)
              {.opened =
                   [this] {
                     Opened();
-                    emit TemplatesChanged();  // those beside it
+                    emit FileChanged();
                   },
               .saved =
                   [this] {
-                    emit TemplatesChanged();  // Save As may write one
+                    emit FileChanged();       // Save As: another folder
+                    emit TemplatesChanged();  // or a template was written
                     emit StateChanged();
                   },
               .busy = [this](int change) { Busy(change); },
@@ -111,6 +111,12 @@ void Document::Connect() {
           });
   connect(canvas_, &CanvasView::DeleteWanted, this,
           [this] { Do(Command::kDelete); });
+  connect(canvas_, &CanvasView::OpenWanted, this,
+          [this](const std::string& box) {
+            if (const auto path = TemplatePathOf(session_, box)) {
+              emit OpenWanted(*path);
+            }
+          });
   connect(validation_, &ValidationPane::ElementClicked, this,
           [this](const std::string& element) {
             const auto owners = session_.Owners();  // a template's member
@@ -251,6 +257,11 @@ void Document::End() {
   runs_.EndNow();
 }
 
+void Document::ReadTemplates() {
+  if (session_.graph().templates().empty() || runs_.running()) return;
+  Changed();
+}
+
 void Document::Cancel() {
   runs_.Cancel();
   exports_.Cancel();
@@ -301,18 +312,30 @@ void Document::ShowSelection() {
 }
 
 void Document::WithFactories(const std::vector<std::string>& factories,
-                             const std::function<void()>& then) {
+                             std::function<void()> then) {
+  auto waiting = std::make_shared<Waiting>(Waiting{std::move(then)});
+  waiting_.push_back(waiting);
   const std::vector<std::string> missing = library_.Missing(factories);
   if (missing.empty()) {
-    then();
+    waiting->ready = true;
+    RunReady();
     return;
   }
   Busy(+1);
   background_.Run([this, missing] { library_.Prefetch(missing); },
-                  [this, then] {
+                  [this, waiting] {
                     Busy(-1);
-                    then();
+                    waiting->ready = true;
+                    RunReady();
                   });
+}
+
+void Document::RunReady() {
+  while (!waiting_.empty() && waiting_.front()->ready) {
+    const std::function<void()> then = std::move(waiting_.front()->then);
+    waiting_.pop_front();
+    then();
+  }
 }
 
 void Document::Busy(int change) {

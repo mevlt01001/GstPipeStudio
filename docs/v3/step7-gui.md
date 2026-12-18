@@ -511,3 +511,20 @@ Birden fazla belge aynı anda açık; her biri bir sekme. v2'nin belge sekmeleri
 
 Testler: `commands_test` (yeni kurallar), `window_test` (içe alma yeni sekmede; açık dosyanın sekmesine geçiş; dokunulmamış
 sekmenin alınması; Close Tab; kapanışta her sekmenin sorulması).
+
+## 15. Adım 7e — şablon kendi sekmesinde; `window_test` çökmesinin kökü, 2026-12-19
+
+**Şablonu açmak.** Kanvasta bir şablon başvurusunun kutusuna çift tıklamak (`CanvasView::OpenWanted`) şablonun dosyasını
+(`ui::TemplatePathOf`: başvurunun `template` adı, `Session::TemplateFiles()`'ta) kendi sekmesinde açar; açıksa sekmesine geçer
+(v2'nin yerinde düzenlemesinin karşılığı, sekmeyle). Şablonlar önbelleksiz diskten okunur: bir belge kaydedilince
+(`Document::TemplatesChanged`) şablon başvurusu olan her sekme yeniden çizilir ve doğrulanır (`Document::ReadTemplates`;
+çalışırken değil). Bir dosya açılınca yalnız eleman listesi yenilenir (`Document::FileChanged`: yanındaki şablonlar).
+
+**Çökmenin kökü (§12'deki).** Bellek bozulması değildi. Art arda iki eleman eklenince ikisinin katalog bilgisi arka planda
+ayrı ayrı getiriliyordu; hangisi önce biterse o önce ekleniyordu. Ters sırada `videotestsrc_0` yoktu, test `*PadPoint(...)` ile boş
+bir `optional`'ı açıp çöp noktaya sürükledi, link olmadı, sonraki form alanı `nullptr` oldu: segfault. Ekran görüntüsü açıkken
+zamanlama değiştiği için orada sık (~%25), başka yerde seyrekti. Kullanıcı için de kusurdu (hızlı iki ekleme ters sırada).
+Düzeltme: `Document::WithFactories` istekleri sırayla bekletir (`RunReady`), cevaplar hangi sırayla gelirse gelsin. Test bunu
+belirlenimci olarak sınar: getirilmesi gereken `queue`'dan hemen sonra bilgisi hazır `cam` eklenir, adlar `queue_2`, `cam_3`'tür.
+Ayrıca durum çubuğundaki Cancel gizliyken de yerini korur (doğrulama başlayınca kanvas kaymaz) ve testin `Settled`'ı bekleyen
+olayları da işler.

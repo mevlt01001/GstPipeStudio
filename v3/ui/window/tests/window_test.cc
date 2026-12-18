@@ -118,8 +118,15 @@ struct Playing : engine::RunControl {
   engine::RunResult Wait() override { return {}; }
 };
 
+// Idle, and what that posted (a layout) done: a point on the canvas stays.
 bool Settled(const Window& w) {
-  return QTest::qWaitFor([&] { return w.idle(); }, 5000);
+  return QTest::qWaitFor(
+      [&] {
+        if (!w.idle()) return false;
+        QApplication::processEvents();
+        return w.idle();
+      },
+      5000);
 }
 
 void Shoot(Window& w, const char* name) {
@@ -278,16 +285,17 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(w.elements().shown(), 5);
 
   std::puts("-- a template reference; a validation row selects its element");
-  emit w.elements().TemplateAdded("cam");
+  // queue is fetched first, cam's videotestsrc is kept: still in this order.
   emit w.elements().FactoryAdded("queue");
+  emit w.elements().TemplateAdded("cam");
   GPS_CHECK(Settled(w));
-  GPS_CHECK(w.canvas().PadPoint("cam_2", "v.src").has_value());
-  Click(w, Selection("cam_2"));
+  GPS_CHECK(w.canvas().PadPoint("cam_3", "v.src").has_value());
+  Click(w, Selection("cam_3"));
   GPS_CHECK(w.properties().findChild<QLineEdit*>("pattern") != nullptr);
   auto* rows = w.validation().findChild<QTreeWidget*>();
-  GPS_CHECK(rows->topLevelItemCount() > 0);  // queue_3: nothing leads to it
+  GPS_CHECK(rows->topLevelItemCount() > 0);  // queue_2: nothing leads to it
   emit rows->itemClicked(rows->topLevelItem(rows->topLevelItemCount() - 1), 0);
-  GPS_CHECK(w.canvas().selection() == Selection("queue_3"));
+  GPS_CHECK(w.canvas().selection() == Selection("queue_2"));
   Shoot(w, "window-validation");
 
   std::puts("-- Delete on the canvas removes what is selected");
@@ -340,6 +348,20 @@ int main(int argc, char** argv) {
             Doc(w).elements().size() == 2);
   GPS_CHECK_EQ(w.tabs().tabText(0).toStdString(), "a.conf ●");
   Shoot(w, "window-tabs");
+
+  std::puts("-- a template opens in its tab; saved, its users validate again");
+  w.tabs().setCurrentIndex(0);  // a.conf: cam_3 refers to cam
+  GPS_CHECK(Settled(w));
+  const auto cam = w.canvas().Where(Selection("cam_3"));
+  GPS_CHECK(cam.has_value());
+  if (cam) QTest::mouseDClick(w.canvas().viewport(), Qt::LeftButton, {}, *cam);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.tabs().count() == 3 &&
+            w.session().path() == library + "/cam.conf");
+  const int before = validations;
+  w.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(validations, before + 1);  // a.conf's; cam and b refer to none
 
   std::puts("-- closing asks about each changed tab; Cancel stays");
   prompt.saves.push_back(SaveAnswer::kCancel);
