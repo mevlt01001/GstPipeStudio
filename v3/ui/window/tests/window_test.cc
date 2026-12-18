@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
   QApplication::processEvents();
   GPS_CHECK(!w.action(Command::kDelete)->isEnabled() &&
             w.action(Command::kStop)->isEnabled());
-  w.findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
+  w.document().findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
   Shoot(w, "window-metrics");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(Settled(w));
@@ -296,7 +296,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).links().empty());
 
-  std::puts("-- import: asked about the changes, then a new document");
+  std::puts("-- import: into a tab of its own, nothing asked");
   engine.on_import = [](const std::string& text)
       -> std::variant<model::Imported, std::string> {
     GPS_CHECK(text.starts_with("videotestsrc") && Contains(text, "! fakesink"));
@@ -308,14 +308,40 @@ int main(int argc, char** argv) {
     return imported;
   };
   prompt.lines.push_back("gst-launch-1.0 videotestsrc \\\n  ! fakesink");
-  prompt.saves.push_back(SaveAnswer::kDontSave);
   w.action(Command::kImport)->trigger();
   GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 2);
   GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1 &&
             w.session().path().empty() && w.session().modified());
   GPS_CHECK(prompt.errors.empty());
 
-  std::puts("-- closing with changes asks; Cancel stays");
+  std::puts("-- tabs: an open file's is shown, an untouched one is taken");
+  const std::string a = folder.path() + "/a.conf",
+                    b = folder.path() + "/b.conf";
+  prompt.paths.push_back(b);
+  w.action(Command::kSaveAs)->trigger();
+  GPS_CHECK(Settled(w));
+  prompt.paths.push_back(a);
+  w.action(Command::kOpen)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.tabs().count() == 2 && w.tabs().currentIndex() == 0 &&
+            w.session().path() == a);
+  w.tabs().setCurrentIndex(1);
+  w.action(Command::kCloseTab)->trigger();  // saved: nothing asked
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 1);
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.tabs().count() == 2 && w.document().untouched());
+  prompt.paths.push_back(b);
+  w.action(Command::kOpen)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.tabs().count() == 2 && w.session().path() == b &&
+            Doc(w).elements().size() == 2);
+  GPS_CHECK_EQ(w.tabs().tabText(0).toStdString(), "a.conf ●");
+  Shoot(w, "window-tabs");
+
+  std::puts("-- closing asks about each changed tab; Cancel stays");
   prompt.saves.push_back(SaveAnswer::kCancel);
   GPS_CHECK(!w.close() && w.isVisible());
   prompt.saves.push_back(SaveAnswer::kDontSave);

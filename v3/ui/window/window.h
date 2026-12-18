@@ -1,9 +1,8 @@
-// window.h – the main window: menus, panels, one document at work.
+// window.h – the main window: menus, the drawer, the open documents' tabs.
 // Secret (C37, the window): how the panels are laid out, which command is on
-// (commands' rules from the window's state), and what an edit, a selection or
-// a click becomes. Its flows are its parts: ui.fileflow asks and writes files,
-// ui.runflow validates and runs, ui.exportflow packages, ui.docview says what
-// is shown. Every engine
+// (commands' rules from the window's and the current tab's state), which tab
+// a file opens in, and when a tab or the window may close. A tab is a
+// ui.document; the drawer and the menus act on the current one. Every engine
 // call that waits goes through qtui::Background: the window never waits.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_UI_WINDOW_WINDOW_H_
@@ -20,16 +19,13 @@
 #include <QTimer>
 
 #include "commands/commands.h"
-#include "doc/editrules/editrules.h"
 #include "doc/environment/environment.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
-#include "ui/canvas/canvas.h"
+#include "ui/document/document.h"
 #include "ui/exportflow/exportflow.h"
-#include "ui/fileflow/fileflow.h"
-#include "ui/runflow/runflow.h"
 
 class QAction;
 class QCloseEvent;
@@ -40,6 +36,7 @@ class QTabWidget;
 
 namespace gps::ui {
 
+class CanvasView;
 class ElementList;
 class LogPane;
 class MetricsPane;
@@ -64,58 +61,54 @@ class Window : public QMainWindow {
   ~Window() override;
 
   void Start();
-  void Open(const std::string& path);  // its changes asked about first
+  // In its tab if it is open; else in the current tab when that is untouched,
+  // or in a new one.
+  void Open(const std::string& path);
 
-  // What tests and the gate look at.
+  // What tests and the gate look at; the panes are the current tab's.
   bool idle() const;  // nothing runs in the background, no validation is due
-  const doc::Session& session() const { return session_; }
   QAction* action(commands::Command command) const;
-  CanvasView& canvas() const { return *canvas_; }
+  QTabWidget& tabs() const { return *tabs_; }
+  Document& document() const;  // the current tab
+  const doc::Session& session() const { return document().session(); }
+  CanvasView& canvas() const { return document().canvas(); }
+  ValidationPane& validation() const { return document().validation(); }
+  LogPane& log() const { return document().log(); }
+  MetricsPane& metrics() const { return document().metrics(); }
   ElementList& elements() const { return *elements_; }
   PropertyForm& properties() const { return *properties_; }
-  ValidationPane& validation() const { return *validation_; }
-  LogPane& log() const { return *log_; }
-  MetricsPane& metrics() const { return *metrics_; }
 
  protected:
   void closeEvent(QCloseEvent* event) override;
 
  private:
-  using Change = std::function<doc::Why(doc::Editor&)>;
-
   void Lay();  // the panels
   void BuildMenus();
   void Connect();  // what the panels say
   void Do(commands::Command command);
-  void Refresh();  // menus, title, status: soon, once
+  void Refresh();  // menus, titles, status: soon, once
   void RefreshNow();
 
-  void Edit(const Change& change);
-  void Changed();  // after an edit, an undo or a redo
-  void ShowDocument();
-  // Asks the catalog off the GUI thread for what is not kept yet, then then().
-  void WithFactories(const std::vector<std::string>& factories,
-                     const std::function<void()>& then);
+  Document* AddDocument();  // a new tab, made current
+  Document& Target();       // where a file goes: untouched current, or new
+  void Import();
+  void Close(Document* document);  // its changes asked about first
+  void Current(int index);         // the tab at index is now the current one
   void ListElements();
-  void Opened();  // a new document is here: show it, validate at once
   void Busy(int change);
   void Say(const std::string& text);  // the status bar, for a while
 
   doc::Library library_;
-  doc::Session session_;
+  Folders folders_;
   std::function<doc::Readiness()> check_;
   std::unique_ptr<qtui::Prompt> own_prompt_;
   qtui::Prompt* prompt_;
   doc::Readiness ready_;
   int busy_ = 0;
 
-  CanvasView* canvas_;
   ElementList* elements_;
   PropertyForm* properties_;
-  ValidationPane* validation_;
-  LogPane* log_;
-  MetricsPane* metrics_;
-  QTabWidget* panes_;
+  QTabWidget* tabs_;  // of Documents
   QStackedWidget* center_;
   QLabel* not_ready_;
   QLabel* status_;
@@ -123,9 +116,6 @@ class Window : public QMainWindow {
   QPushButton* retry_;
   std::map<commands::Command, QAction*> actions_;
   QTimer refresh_timer_;
-  FileFlow files_;
-  RunFlow runs_;
-  ExportFlow exports_;
   qtui::Background background_;  // last: gone first, its work waited for
 };
 

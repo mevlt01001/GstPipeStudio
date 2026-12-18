@@ -491,3 +491,23 @@ motor ve kitle örnek dışa aktarılır, `lib<ad>.so` var).
 **Durum (2026-12-18).** Yapıldı. `ui.exportflow` L7'de; pencere L8, kapı L9. Dışa aktarma çalışırken `busy` sayılır: düzenleme,
 Run ve öteki komutlar kapalı, durum çubuğunda "Exporting…" ve Cancel. Pencere kapanırken ya da yok olurken paketleme durdurulur
 (klasör olduğu gibi kalır). `gui_smoke` örneği gerçekten derler (`libpipeline_01_live_baseline.so`, `INTEGRATION.md`).
+
+## 14. Adım 7d — sekmeler, 2026-12-19
+
+Birden fazla belge aynı anda açık; her biri bir sekme. v2'nin belge sekmelerinin karşılığı (Explorer ve projeler değil).
+
+**Kararlar.**
+1. Bir sekme bir `ui.document`'tır (L8): belge (`doc::Session`), kanvası, Validation/Log/Metrics panelleri, akışları
+   (`FileFlow`, `RunFlow`, `ExportFlow`) ve kendi `qtui::Background`'ı. Bir sekmeyi kapatmak ötekilerin işini beklemez.
+2. Pencere (`ui.window`, L9) sekmeleri, ortak sol paneli (eleman listesi, özellik formu: güncel sekmenin seçimi), menüleri ve
+   durum çubuğunu tutar; belge komutlarını (Save'den Stop'a) güncel sekmeye verir (`Document::Do`, `Document::Fill`).
+3. New yeni sekme açar. Open: dosya açıksa sekmesine geçer; değilse güncel sekme dokunulmamışsa (dosyasız, değişmemiş, boş)
+   onda, yoksa yeni sekmede açar. Import da öyle; vazgeçilirse onun için açılan sekme kapanır. Bunlar artık "kaydedilmemiş
+   değişiklik" sormaz ve bir çalıştırma sürerken de açıktır (başka sekmeye giderler).
+4. Close Tab (Ctrl+W, sekmedeki ×): değişiklik varsa sorar; çalışırken kapalı. Son sekme kapanırsa boş bir sekme gelir.
+   Pencere kapanırken her değişmiş sekme sırayla sorulur; Cancel kalır.
+5. Her sekme kendi pipeline'ını çalıştırabilir (her çalıştırma kendi worker sürecinde). Pencerenin kendi arka plan işi (katalog
+   listesi) belge komutlarını kapatmaz.
+
+Testler: `commands_test` (yeni kurallar), `window_test` (içe alma yeni sekmede; açık dosyanın sekmesine geçiş; dokunulmamış
+sekmenin alınması; Close Tab; kapanışta her sekmenin sorulması).

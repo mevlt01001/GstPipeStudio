@@ -7,25 +7,26 @@ class C_0015569221689972024407 {
 ..
 +operator=(const ui::Window &) = deleted : ui::Window &
 ..
+-AddDocument() : ui::Document *
 -BuildMenus() : void
 -Busy(int change) : void
--Changed() : void
+-Close(ui::Document * document) : void
 -Connect() : void
+-Current(int index) : void
 -Do(commands::Command command) : void
--Edit(const ui::Window::Change & change) : void
+-Import() : void
 -Lay() : void
 -ListElements() : void
 +Open(const std::string & path) : void
--Opened() : void
 -Refresh() : void
 -RefreshNow() : void
 -Say(const std::string & text) : void
--ShowDocument() : void
 +Start() : void
--WithFactories(const std::vector<std::string> & factories, const std::function<void ()> & then) : void
+-Target() : ui::Document &
 +action(commands::Command command) const : QAction *
 +canvas() const : ui::CanvasView &
 #closeEvent(QCloseEvent * event) : void
++document() const : ui::Document &
 +elements() const : ui::ElementList &
 +idle() const : bool
 +log() const : ui::LogPane &
@@ -36,6 +37,7 @@ class C_0015569221689972024407 {
 +qt_metacast(const char *) : void *
 {static} -qt_static_metacall(QObject *, QMetaObject::Call, int, void **) : void
 +session() const : const doc::Session &
++tabs() const : QTabWidget &
 {static} +tr(const char * s, const char * c = nullptr, int n = -1) : QString
 +validation() const : ui::ValidationPane &
 __
@@ -43,28 +45,21 @@ __
 -background_ : qtui::Background
 -busy_ : int
 -cancel_ : QPushButton *
--canvas_ : ui::CanvasView *
 -center_ : QStackedWidget *
 -check_ : std::function<doc::Readiness ()>
 -elements_ : ui::ElementList *
--exports_ : ui::ExportFlow
--files_ : ui::FileFlow
+-folders_ : ui::Window::Folders
 -library_ : doc::Library
--log_ : ui::LogPane *
--metrics_ : ui::MetricsPane *
 -not_ready_ : QLabel *
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
--panes_ : QTabWidget *
 -prompt_ : qtui::Prompt *
 -properties_ : ui::PropertyForm *
 -ready_ : doc::Readiness
 -refresh_timer_ : QTimer
 -retry_ : QPushButton *
--runs_ : ui::RunFlow
--session_ : doc::Session
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
--validation_ : ui::ValidationPane *
+-tabs_ : QTabWidget *
 }
 class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
@@ -88,16 +83,21 @@ class "ui::LogPane" as C_0011620295307077233600
 class C_0011620295307077233600 {
 __
 }
+class "ui::CanvasView" as C_0014872623636814869518
+class C_0014872623636814869518 {
+__
+}
 class "ui::ElementList" as C_0017920606684520224913
 class C_0017920606684520224913 {
 __
 }
-C_0015569221689972024407 ..> C_0002682346194768532382
+C_0015569221689972024407 ..> C_0014872623636814869518
+C_0015569221689972024407 ..> C_0000439460503619832577
+C_0015569221689972024407 ..> C_0011620295307077233600
+C_0015569221689972024407 ..> C_0002794256366161337099
+C_0015569221689972024407 o-- C_0002682346194768532382 : -folders_
 C_0015569221689972024407 --> C_0017920606684520224913 : -elements_
 C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
-C_0015569221689972024407 --> C_0000439460503619832577 : -validation_
-C_0015569221689972024407 --> C_0011620295307077233600 : -log_
-C_0015569221689972024407 --> C_0002794256366161337099 : -metrics_
 C_0002682346194768532382 --+ C_0015569221689972024407
 
 'Generated with clang-uml, version 0.7.0

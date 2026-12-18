@@ -12,11 +12,11 @@ namespace gps::commands {
 namespace {
 
 constexpr std::array kAll = {
-    Command::kNew,    Command::kOpen,         Command::kSave,
-    Command::kSaveAs, Command::kSaveTemplate, Command::kImport,
-    Command::kExport, Command::kQuit,         Command::kUndo,
-    Command::kRedo,   Command::kDelete,       Command::kValidate,
-    Command::kRun,    Command::kStop,
+    Command::kNew,      Command::kOpen,         Command::kSave,
+    Command::kSaveAs,   Command::kSaveTemplate, Command::kImport,
+    Command::kExport,   Command::kCloseTab,     Command::kQuit,
+    Command::kUndo,     Command::kRedo,         Command::kDelete,
+    Command::kValidate, Command::kRun,          Command::kStop,
 };
 
 // The first reason that is not "".
@@ -81,6 +81,8 @@ CommandText TextOf(Command command) {
       return {"New from &gst-launch…", "Ctrl+Shift+I"};
     case Command::kExport:
       return {"&Export Shared Library…", "Ctrl+E"};
+    case Command::kCloseTab:
+      return {"&Close Tab", "Ctrl+W"};
     case Command::kQuit:
       return {"&Quit", "Ctrl+Q"};
     case Command::kUndo:
@@ -101,15 +103,19 @@ CommandText TextOf(Command command) {
 
 std::string WhyOff(Command command, const State& s) {
   switch (command) {
-    case Command::kNew:
+    case Command::kNew:  // into a tab of its own
     case Command::kOpen:
+      return "";
     case Command::kSave:  // also with nothing changed: it writes
     case Command::kSaveAs:
       return std::string(Edit(s));
+    case Command::kCloseTab:
+      return FirstOf({If(s.running, "Stop the run to close it"),
+                      If(s.busy, "Wait: the studio is busy")});
     case Command::kSaveTemplate:
       return FirstOf({Edit(s), If(s.empty, "The canvas is empty")});
-    case Command::kImport:
-      return FirstOf({Engine(s), Edit(s)});
+    case Command::kImport:  // into a tab of its own
+      return std::string(Engine(s));
     case Command::kQuit:
       return "";
     case Command::kUndo:

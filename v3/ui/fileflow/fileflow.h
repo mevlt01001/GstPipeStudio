@@ -32,11 +32,9 @@ class FileFlow {
            qtui::Background& background, Hooks hooks);
 
   bool AskDiscard();  // the changes asked about; true: go on
-  void New();
   void Open(const std::string& path);
-  void OpenAsked();  // the path asked for
-  void Import();
-  bool Save();  // true: written
+  bool Import();  // false: nothing was asked for (cancelled, empty)
+  bool Save();    // true: written
   bool SaveAs();
   void SaveTemplate();
 

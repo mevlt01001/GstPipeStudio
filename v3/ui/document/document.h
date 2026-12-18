@@ -1,0 +1,131 @@
+// document.h – one open document of the window: a tab.
+// Secret (C37, the window): what a tab holds (the document, its canvas, its
+// validation, log and metrics), what an edit, a selection or a click on it
+// becomes, and how its flows are wired to it: ui.fileflow asks and writes its
+// file, ui.runflow validates and runs it, ui.exportflow packages it,
+// ui.docview says what is shown. Its work off the GUI thread goes through its
+// own qtui::Background: closing a tab waits for none of the others.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_UI_DOCUMENT_DOCUMENT_H_
+#define GPS_V3_UI_DOCUMENT_DOCUMENT_H_
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <QObject>
+#include <QWidget>
+
+#include "commands/commands.h"
+#include "doc/editrules/editrules.h"
+#include "doc/library/library.h"
+#include "doc/session/session.h"
+#include "qtui/background.h"
+#include "qtui/prompt.h"
+#include "ui/canvas/canvas.h"
+#include "ui/exportflow/exportflow.h"
+#include "ui/fileflow/fileflow.h"
+#include "ui/runflow/runflow.h"
+
+class QTabWidget;
+
+namespace gps::ui {
+
+class LogPane;
+class MetricsPane;
+class PropertyForm;
+class ValidationPane;
+
+class Document : public QWidget {
+  Q_OBJECT
+
+ public:
+  // What every tab of a window shares; it outlives them.
+  struct Shared {
+    doc::Library& library;
+    std::vector<std::string> template_libraries;  // absolute
+    qtui::Prompt& prompt;
+    ExportFlow::Folders packaging;
+    PropertyForm& properties;  // shows the current tab's selection
+    std::function<bool()> engine_ready;
+  };
+  explicit Document(Shared shared);
+  Document(const Document&) = delete;
+  Document& operator=(const Document&) = delete;
+  ~Document() override;  // its export stopped, its run ended
+
+  // Its commands: Save to Stop (not New, Open, Import, Close Tab, Quit).
+  void Do(commands::Command command);
+  // The commands' state of it: all but engine_ready.
+  void Fill(commands::State& state) const;
+  void Opened();  // a document is here: show it, validate at once
+  // Made the window's current tab (true), or not: the property form is the
+  // current tab's.
+  void SetCurrent(bool current);
+
+  // From the window's drawer.
+  void AddFactory(const std::string& factory);
+  void AddTemplate(const std::string& name);
+  void SetProperty(const std::string& property,
+                   const std::optional<std::string>& value);
+  void SetCaps(const std::string& caps);
+  void SetSinkPadProperty(const std::string& property,
+                          const std::optional<std::string>& value);
+
+  bool AskDiscard() { return files_.AskDiscard(); }  // true: it may go
+  void End();     // its export stopped, its run ended: before it goes
+  void Cancel();  // the status bar's Cancel: a validation, an export
+  std::string name() const;  // the file's, or "Untitled"
+  bool untouched() const;    // no file, no change: Open may take it
+  bool idle() const;         // nothing off the GUI thread, nothing due
+  bool exporting() const { return exports_.exporting(); }
+
+  FileFlow& files() { return files_; }
+  const doc::Session& session() const { return session_; }
+  CanvasView& canvas() const { return *canvas_; }
+  ValidationPane& validation() const { return *validation_; }
+  LogPane& log() const { return *log_; }
+  MetricsPane& metrics() const { return *metrics_; }
+
+ signals:
+  void StateChanged();  // its name, its commands' state
+  void Said(const std::string& text);
+  void TemplatesChanged();  // one was saved
+  void RunEnded();
+
+ private:
+  using Change = std::function<doc::Why(doc::Editor&)>;
+
+  void Lay();
+  void Connect();
+  void Edit(const Change& change);
+  void Changed();  // after an edit, an undo or a redo
+  void ShowDocument();
+  void ShowSelection();
+  // Asks the catalog off the GUI thread for what is not kept yet, then then().
+  void WithFactories(const std::vector<std::string>& factories,
+                     const std::function<void()>& then);
+  void Busy(int change);
+
+  doc::Library& library_;
+  qtui::Prompt& prompt_;
+  PropertyForm& properties_;
+  doc::Session session_;
+  int busy_ = 0;
+  bool current_ = false;
+
+  CanvasView* canvas_;
+  ValidationPane* validation_;
+  LogPane* log_;
+  MetricsPane* metrics_;
+  QTabWidget* panes_;
+  FileFlow files_;
+  RunFlow runs_;
+  ExportFlow exports_;
+  qtui::Background background_;  // last: gone first, its work waited for
+};
+
+}  // namespace gps::ui
+
+#endif  // GPS_V3_UI_DOCUMENT_DOCUMENT_H_

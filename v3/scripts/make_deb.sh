@@ -21,7 +21,7 @@ mapfile -t FILES < <(find "$PRIVATE" -type f \( -name '*.so*' -o -perm -u+x \) !
 LIBS="$(cd "$WORK" && dpkg-shlibdeps -O --ignore-missing-info -l"$PRIVATE/lib" "${FILES[@]}" 2>/dev/null |
         sed 's/^shlibs:Depends=//')"
 
-VERSION="$(sed -n 's/^project(GstPipeStudioV3 VERSION \([0-9.]*\).*/\1/p' v3/CMakeLists.txt)~7c"
+VERSION="$(sed -n 's/^project(GstPipeStudioV3 VERSION \([0-9.]*\).*/\1/p' v3/CMakeLists.txt)~7d"
 ARCH="$(dpkg --print-architecture)"
 UBUNTU="$(. /etc/os-release && echo "$VERSION_ID")"
 mkdir -p "$STAGE/DEBIAN"
@@ -37,9 +37,9 @@ Depends: gstreamer1.0-plugins-base (>= 1.20), $LIBS
 Recommends: gstreamer1.0-plugins-good, build-essential, cmake, pkg-config, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev
 Suggests: gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav
 Description: GstPipeStudio 3 preview: design, validate and run GStreamer pipelines
- The rebuilt studio's window (step 7c): one pipeline at a time, validated as
+ The rebuilt studio's window (step 7d): one pipeline at a time, validated as
  it is edited, run with its log and live metrics, exported as a shared
- library. Installs beside
+ library; several in tabs. Installs beside
  gstpipestudio as gstpipestudio-v3.
 CONTROL
 mkdir -p "$OUT"

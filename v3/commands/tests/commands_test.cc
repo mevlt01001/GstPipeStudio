@@ -52,9 +52,12 @@ int main() {
   std::puts("-- running: editing and playing off, Stop and Save as on");
   State s = Ready();
   s.running = true;
-  for (Command c : {Command::kNew, Command::kOpen, Command::kSave,
-                    Command::kImport, Command::kUndo, Command::kDelete}) {
+  for (Command c : {Command::kSave, Command::kUndo, Command::kDelete}) {
     GPS_CHECK(Off(c, s, "Stop the run to edit"));
+  }
+  GPS_CHECK(Off(Command::kCloseTab, s, "Stop the run to close it"));
+  for (Command c : {Command::kNew, Command::kOpen, Command::kImport}) {
+    GPS_CHECK(WhyOff(c, s).empty());  // into a tab of their own
   }
   GPS_CHECK(Off(Command::kRun, s, "The pipeline is running"));
   GPS_CHECK(Off(Command::kValidate, s, "The pipeline is running"));
@@ -110,6 +113,6 @@ int main() {
       rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
     }
   }
-  GPS_CHECK(keys.size() == 16);
+  GPS_CHECK(keys.size() == 17);
   return gps::testing::Finish("commands_test");
 }

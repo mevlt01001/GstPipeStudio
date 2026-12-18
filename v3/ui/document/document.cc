@@ -1,0 +1,323 @@
+// document.cc – see document.h.
+// SPDX-License-Identifier: MIT
+#include "ui/document/document.h"
+
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include <QSplitter>
+#include <QTabWidget>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <Qt>
+
+#include "commands/commands.h"
+#include "doc/editrules/editrules.h"
+#include "doc/session/session.h"
+#include "doc/templates/templates.h"
+#include "engine/api/api.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
+#include "ui/canvas/canvas.h"
+#include "ui/docview/docview.h"
+#include "ui/drawer/propertyform.h"
+#include "ui/exportflow/exportflow.h"
+#include "ui/fileflow/fileflow.h"
+#include "ui/panes/logpane.h"
+#include "ui/panes/metricspane.h"
+#include "ui/panes/validationpane.h"
+#include "ui/runflow/runflow.h"
+
+namespace gps::ui {
+namespace {
+
+using commands::Command;
+
+doc::Why Problem(std::variant<doc::Editor::Added, std::string> added) {
+  if (auto* why = std::get_if<std::string>(&added)) return *why;
+  return std::nullopt;
+}
+
+}  // namespace
+
+Document::Document(Shared shared)
+    : library_(shared.library),
+      prompt_(shared.prompt),
+      properties_(shared.properties),
+      session_(library_, std::move(shared.template_libraries)),
+      canvas_(new CanvasView),
+      validation_(new ValidationPane),
+      log_(new LogPane),
+      metrics_(new MetricsPane),
+      panes_(new QTabWidget),
+      files_(session_, library_, prompt_, background_,
+             {.opened =
+                  [this] {
+                    Opened();
+                    emit TemplatesChanged();  // those beside it
+                  },
+              .saved =
+                  [this] {
+                    emit TemplatesChanged();  // Save As may write one
+                    emit StateChanged();
+                  },
+              .busy = [this](int change) { Busy(change); },
+              .say = [this](const std::string& text) { emit Said(text); }}),
+      runs_(session_, library_, background_,
+            {*panes_, *validation_, *log_, *metrics_, *canvas_},
+            std::move(shared.engine_ready), [this] { return busy_ > 0; }),
+      exports_(session_, library_, prompt_, background_, *panes_, *log_,
+               std::move(shared.packaging),
+               {.busy = [this](int change) { Busy(change); },
+                .say = [this](const std::string& text) { emit Said(text); }}) {
+  Lay();
+  Connect();
+  ShowDocument();
+}
+
+Document::~Document() { End(); }
+
+void Document::Lay() {
+  panes_->addTab(validation_, "Validation");
+  panes_->addTab(log_, "Log");
+  panes_->addTab(metrics_, "Metrics");
+  auto* split = new QSplitter(Qt::Vertical);
+  split->addWidget(canvas_);
+  split->addWidget(panes_);
+  split->setStretchFactor(0, 3);
+  split->setStretchFactor(1, 1);
+  auto* layout = new QVBoxLayout(this);
+  layout->setContentsMargins(0, 0, 0, 0);
+  layout->addWidget(split);
+}
+
+void Document::Connect() {
+  connect(&runs_, &RunFlow::Changed, this, [this] { emit StateChanged(); });
+  connect(&runs_, &RunFlow::RunEnded, this, [this] { emit RunEnded(); });
+  connect(canvas_, &CanvasView::Selected, this, [this](const Selection&) {
+    ShowSelection();
+    emit StateChanged();
+  });
+  connect(canvas_, &CanvasView::LinkWanted, this,
+          [this](const std::string& src, const std::string& src_pad,
+                 const std::string& sink, const std::string& sink_pad) {
+            Edit([&](doc::Editor& e) {
+              return e.Connect({src, src_pad, sink, sink_pad}, "");
+            });
+          });
+  connect(canvas_, &CanvasView::DeleteWanted, this,
+          [this] { Do(Command::kDelete); });
+  connect(validation_, &ValidationPane::ElementClicked, this,
+          [this](const std::string& element) {
+            const auto owners = session_.Owners();  // a template's member
+            const auto owner = owners.find(element);
+            canvas_->Select(owner == owners.end() ? element : owner->second);
+            ShowSelection();
+            emit StateChanged();
+          });
+}
+
+void Document::Do(Command command) {
+  switch (command) {
+    case Command::kSave:
+      files_.Save();
+      break;
+    case Command::kSaveAs:
+      files_.SaveAs();
+      break;
+    case Command::kSaveTemplate:
+      files_.SaveTemplate();
+      break;
+    case Command::kExport:
+      exports_.Export();
+      break;
+    case Command::kUndo:
+      session_.Undo();
+      Changed();
+      break;
+    case Command::kRedo:
+      session_.Redo();
+      Changed();
+      break;
+    case Command::kDelete: {
+      const Selection selection = canvas_->selection();
+      if (const auto* id = std::get_if<std::string>(&selection)) {
+        Edit([&](doc::Editor& e) { return e.Remove(*id, false); });
+      } else if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {
+        Edit([&](doc::Editor& e) {
+          return e.Disconnect(key->element, model::PadText(*key));
+        });
+      }
+      break;
+    }
+    case Command::kValidate:
+      runs_.ValidateNow();
+      break;
+    case Command::kRun:
+      if (const auto why = runs_.Run()) emit Said(*why);
+      break;
+    case Command::kStop:
+      runs_.Stop();
+      emit Said("Stopping…");
+      break;
+    default:  // the window's
+      break;
+  }
+  emit StateChanged();
+}
+
+void Document::Fill(commands::State& s) const {
+  const model::Graph& g = session_.graph();
+  s.empty = g.elements().empty() && g.templates().empty();
+  s.can_undo = session_.CanUndo();
+  s.can_redo = session_.CanRedo();
+  s.has_selection =
+      !std::holds_alternative<std::monostate>(canvas_->selection());
+  s.validating = runs_.validating();
+  s.running = runs_.running();
+  s.busy = busy_ > 0;
+  if (const auto& v = session_.validation()) {
+    s.verdict = v->report.status != engine::Report::Status::kOk
+                    ? commands::Verdict::kProblem
+                : v->report.complete ? commands::Verdict::kReady
+                                     : commands::Verdict::kIncomplete;
+  }
+}
+
+void Document::Opened() {
+  validation_->ShowText("Not validated yet");
+  WithFactories(FactoriesOf(session_, session_.graph()), [this] {
+    ShowDocument();
+    runs_.ValidateNow();
+  });
+}
+
+void Document::SetCurrent(bool current) {
+  current_ = current;
+  ShowSelection();
+}
+
+void Document::AddFactory(const std::string& factory) {
+  WithFactories({factory}, [this, factory] {
+    Edit([&](doc::Editor& e) { return Problem(e.Add(factory, {})); });
+  });
+}
+
+void Document::AddTemplate(const std::string& name) {
+  const auto content = session_.templates()(name);
+  const auto* g = std::get_if<model::Graph>(&content);
+  WithFactories(
+      g ? FactoriesOf(session_, *g) : std::vector<std::string>{}, [this, name] {
+        Edit([&](doc::Editor& e) { return Problem(e.AddTemplate(name, {})); });
+      });
+}
+
+void Document::SetProperty(const std::string& property,
+                           const std::optional<std::string>& value) {
+  const auto* id = std::get_if<std::string>(&canvas_->selection());
+  if (!id) return;
+  const std::string element = *id;
+  Edit([&](doc::Editor& e) {
+    return e.SetProperties(element, {{property, value}});
+  });
+}
+
+void Document::SetCaps(const std::string& caps) {
+  const auto* key = std::get_if<model::SrcPadKey>(&canvas_->selection());
+  if (!key) return;
+  const model::SrcPadKey link = *key;
+  Edit([&](doc::Editor& e) {
+    return e.SetCaps(link.element, model::PadText(link), caps);
+  });
+}
+
+void Document::SetSinkPadProperty(const std::string& property,
+                                  const std::optional<std::string>& value) {
+  const auto* key = std::get_if<model::SrcPadKey>(&canvas_->selection());
+  if (!key) return;
+  const model::SrcPadKey link = *key;
+  Edit([&](doc::Editor& e) {
+    return e.SetSinkPadProperties(link.element, model::PadText(link),
+                                  {{property, value}});
+  });
+}
+
+void Document::End() {
+  exports_.Cancel();
+  runs_.EndNow();
+}
+
+void Document::Cancel() {
+  runs_.Cancel();
+  exports_.Cancel();
+}
+
+std::string Document::name() const {
+  const std::string& path = session_.path();
+  return path.empty() ? "Untitled" : path.substr(path.rfind('/') + 1);
+}
+
+bool Document::untouched() const {
+  const model::Graph& g = session_.graph();
+  return session_.path().empty() && !session_.modified() &&
+         g.elements().empty() && g.templates().empty();
+}
+
+bool Document::idle() const { return busy_ == 0 && runs_.idle(); }
+
+void Document::Edit(const Change& change) {
+  const doc::Why why = session_.Edit([&](model::Graph& g) {
+    doc::Editor editor(g, library_, session_.templates());
+    return change(editor);
+  });
+  if (why) {
+    emit Said(*why);
+    emit StateChanged();
+    return;
+  }
+  Changed();
+}
+
+void Document::Changed() {
+  ShowDocument();
+  runs_.Edited();
+}
+
+void Document::ShowDocument() {
+  runs_.Forget();  // a run's numbers are of the document it ran
+  canvas_->Show(session_.graph(), PadsOf(session_, library_));
+  ShowSelection();
+  emit StateChanged();
+}
+
+void Document::ShowSelection() {
+  if (current_) {
+    ShowSelected(properties_, session_, library_, canvas_->selection());
+  }
+}
+
+void Document::WithFactories(const std::vector<std::string>& factories,
+                             const std::function<void()>& then) {
+  const std::vector<std::string> missing = library_.Missing(factories);
+  if (missing.empty()) {
+    then();
+    return;
+  }
+  Busy(+1);
+  background_.Run([this, missing] { library_.Prefetch(missing); },
+                  [this, then] {
+                    Busy(-1);
+                    then();
+                  });
+}
+
+void Document::Busy(int change) {
+  busy_ += change;
+  emit StateChanged();
+}
+
+}  // namespace gps::ui

@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
   w.action(Command::kRun)->trigger();
   GPS_CHECK(QTest::qWaitFor([&] { return !w.log().text().empty(); }, 30000));
   GPS_CHECK(QTest::qWaitFor([&] { return w.metrics().rows() > 0; }, 30000));
-  w.findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
+  w.document().findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
   Shoot(w, "smoke-metrics");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(settled());

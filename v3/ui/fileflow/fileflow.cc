@@ -50,12 +50,6 @@ bool FileFlow::AskDiscard() {
   return false;
 }
 
-void FileFlow::New() {
-  if (!AskDiscard()) return;
-  session_.New();
-  hooks_.opened();
-}
-
 void FileFlow::Open(const std::string& path) {
   if (!AskDiscard()) return;
   session_.New();  // what was there is let go: Open does not go over it
@@ -63,22 +57,17 @@ void FileFlow::Open(const std::string& path) {
   hooks_.opened();
 }
 
-void FileFlow::OpenAsked() {
-  if (!AskDiscard()) return;
-  if (const auto path = prompt_.AskOpenPath()) Open(*path);
-}
-
-void FileFlow::Import() {
+bool FileFlow::Import() {
   const auto text = prompt_.AskLines(
       "Import gst-launch",
       "A gst-launch-1.0 command or pipeline; lines may go on with \\");
-  if (!text) return;
+  if (!text) return false;
   const std::string launch = doc::NormalizeLaunch(*text);
   if (launch.empty()) {
     prompt_.ShowError("There is no pipeline in it");
-    return;
+    return false;
   }
-  if (!AskDiscard()) return;
+  if (!AskDiscard()) return false;
   auto imported =
       std::make_shared<std::variant<model::Imported, std::string>>();
   hooks_.busy(+1);
@@ -101,6 +90,7 @@ void FileFlow::Import() {
         });
         hooks_.opened();
       });
+  return true;
 }
 
 bool FileFlow::Save() {
