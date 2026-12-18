@@ -34,6 +34,7 @@
 #include "doc/environment/environment.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
+#include "forge/workshop/workshop.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
@@ -63,6 +64,9 @@ struct Written : gps::qtui::Prompt {
   std::deque<SaveAnswer> saves;
   std::deque<std::string> paths, names, lines;
   std::deque<gps::qtui::PackageAnswer> packages;
+  std::deque<gps::qtui::ElementAnswer> elements;
+  std::deque<std::string> choices;          // the answers
+  std::vector<std::string> offered, shown;  // the choices asked, files shown
   std::vector<std::string> errors;
   std::string proposed;  // the last package name proposed
 
@@ -93,6 +97,21 @@ struct Written : gps::qtui::Prompt {
     packages.pop_front();
     return a;
   }
+  std::optional<gps::qtui::ElementAnswer> AskElement(
+      const std::vector<std::string>& kinds) override {
+    GPS_CHECK(!kinds.empty() && !elements.empty());
+    if (elements.empty()) return std::nullopt;
+    auto a = elements.front();
+    elements.pop_front();
+    return a;
+  }
+  std::optional<std::string> AskChoice(
+      const std::string&, const std::string&,
+      const std::vector<std::string>& from) override {
+    offered = from;
+    return Next(choices);
+  }
+  void ShowFile(const std::string& path) override { shown.push_back(path); }
 
   static std::optional<std::string> Next(std::deque<std::string>& from) {
     GPS_CHECK(!from.empty());
@@ -204,7 +223,9 @@ int main(int argc, char** argv) {
                  : gps::doc::Readiness{false, "GStreamer cannot start: test"};
   };
 
-  Window w(engine, {{library}, {}}, check, &prompt);
+  const gps::forge::WorkshopOptions elements{folder.path() + "/plugins",
+                                             folder.path() + "/no-sdk"};
+  Window w(engine, {{library}, {}, elements}, check, &prompt);
   w.show();
   w.Start();
 
@@ -260,6 +281,23 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(Contains(w.log().text(), "— Stopped after 1.5 s"));
   GPS_CHECK(!w.action(Command::kStop)->isEnabled());
+
+  std::puts("-- a custom element: made, shown, its build without an SDK fails");
+  prompt.elements.push_back({"my_filter", "My filter", 0});
+  w.action(Command::kNewElement)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(prompt.shown.size() == 1 &&
+            Contains(prompt.shown[0], folder.path() + "/plugins/") &&
+            gps::os::Exists(prompt.shown[0]));
+  GPS_CHECK(!prompt.errors.empty() &&
+            prompt.errors.back().starts_with("my_filter: "));
+  GPS_CHECK(Contains(w.log().text(), "Building the custom element my_filter"));
+  prompt.choices.push_back("my_filter");
+  w.action(Command::kBuildElement)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(prompt.offered == std::vector<std::string>{"my_filter"});
+  GPS_CHECK_EQ(prompt.errors.size(), 2U);
+  prompt.errors.clear();
 
   std::puts("-- export: no kit, so why; the folder stays as it was");
   GPS_CHECK(w.action(Command::kExport)->isEnabled());
@@ -371,7 +409,7 @@ int main(int argc, char** argv) {
 
   std::puts("-- the engine not ready: why, and Retry");
   ready = false;
-  Window late(engine, {{library}, {}}, check, &prompt);
+  Window late(engine, {{library}, {}, elements}, check, &prompt);
   late.show();
   late.Start();
   GPS_CHECK(Settled(late));

@@ -22,9 +22,11 @@
 #include "doc/environment/environment.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
+#include "forge/workshop/workshop.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
 #include "ui/document/document.h"
+#include "ui/elementflow/elementflow.h"
 #include "ui/exportflow/exportflow.h"
 
 class QAction;
@@ -50,6 +52,7 @@ class Window : public QMainWindow {
   struct Folders {                                // absolute
     std::vector<std::string> template_libraries;  // doc::Session's
     ExportFlow::Folders packaging;                // the kit, the plugins
+    forge::WorkshopOptions elements;  // the custom elements' and the SDK
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -116,6 +119,7 @@ class Window : public QMainWindow {
   QPushButton* retry_;
   std::map<commands::Command, QAction*> actions_;
   QTimer refresh_timer_;
+  ElementFlow custom_;           // custom elements
   qtui::Background background_;  // last: gone first, its work waited for
 };
 

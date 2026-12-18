@@ -47,6 +47,7 @@ __
 -cancel_ : QPushButton *
 -center_ : QStackedWidget *
 -check_ : std::function<doc::Readiness ()>
+-custom_ : ui::ElementFlow
 -elements_ : ui::ElementList *
 -folders_ : ui::Window::Folders
 -library_ : doc::Library
@@ -64,6 +65,7 @@ __
 class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
 __
++elements : forge::WorkshopOptions
 +packaging : ExportFlow::Folders
 +template_libraries : std::vector<std::string>
 }

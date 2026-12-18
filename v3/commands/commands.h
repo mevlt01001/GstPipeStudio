@@ -21,6 +21,8 @@ enum class Command {
   kImport,
   kExport,  // the document as a shared library (ship.package)
   kCloseTab,
+  kNewElement,    // a custom element (forge.workshop), built and installed
+  kBuildElement,  // one of them again, after its source was edited
   kQuit,
   kUndo,
   kRedo,
@@ -42,7 +44,8 @@ struct State {
   bool has_selection = false;
   bool validating = false;
   bool running = false;
-  bool busy = false;  // open, import or a catalog question runs off the GUI
+  bool busy = false;      // open, import or a catalog question runs off the GUI
+  bool building = false;  // a custom element is built and installed
   Verdict verdict = Verdict::kNone;
 };
 

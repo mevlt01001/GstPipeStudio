@@ -6,6 +6,8 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <variant>
+#include <vector>
 
 #include <QAction>
 #include <QApplication>
@@ -18,7 +20,9 @@
 #include "doc/environment/environment.h"
 #include "engine/api/api.h"
 #include "engine/supervisor/supervisor.h"
+#include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "qtui/prompt.h"
 #include "qtui/theme.h"
@@ -58,7 +62,17 @@ struct NoQuestions : gps::qtui::Prompt {
       const gps::qtui::PackageAnswer& p) override {
     return gps::qtui::PackageAnswer{p.name, "", "", folder};
   }
-  std::string folder;
+  std::optional<gps::qtui::ElementAnswer> AskElement(
+      const std::vector<std::string>&) override {
+    return gps::qtui::ElementAnswer{"smoke_filter", "Smoke filter", 0};
+  }
+  std::optional<std::string> AskChoice(
+      const std::string&, const std::string&,
+      const std::vector<std::string>&) override {
+    return std::nullopt;
+  }
+  void ShowFile(const std::string& path) override { shown = path; }
+  std::string folder, shown;
 };
 
 void Shoot(Window& w, const char* name) {
@@ -76,12 +90,15 @@ int main(int argc, char** argv) {
   GPS_CHECK(gps::gst::Init(&argc, &argv, &why));
   const QApplication app(argc, argv);
   gps::qtui::Apply();
-  gps::engine::SupervisorEngine engine({std::getenv("GPS_WORKER"), {}});
-  NoQuestions prompt;
   const gps::os::TempFolder out("gps-v3-gui-smoke");
+  const std::string plugins = out.path() + "/plugins";
+  gps::engine::SupervisorEngine engine(
+      {std::getenv("GPS_WORKER"), {gps::forge::Binaries(plugins)}});
+  NoQuestions prompt;
   prompt.folder = out.path();
   Window w(
-      engine, {{}, {std::getenv("GPS_KIT"), ""}},
+      engine,
+      {{}, {std::getenv("GPS_KIT"), ""}, {plugins, std::getenv("GPS_SDK")}},
       [&] { return gps::doc::Check("", engine.Version()); }, &prompt);
   w.show();
   w.Start();
@@ -120,5 +137,15 @@ int main(int argc, char** argv) {
             gps::os::Exists(out.path() + "/INTEGRATION.md"));
   GPS_CHECK(Contains(w.log().text(), "Made " + library));
   Shoot(w, "smoke-export");
+
+  std::puts("-- a custom element: made, built, installed, in the catalog");
+  w.action(Command::kNewElement)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 300000));
+  std::printf("%s\n", w.log().text().c_str());
+  GPS_CHECK(!prompt.shown.empty() && gps::os::Exists(prompt.shown));
+  GPS_CHECK(Contains(w.log().text(), "Installed "));
+  GPS_CHECK(std::holds_alternative<gps::model::FactoryInfo>(
+      engine.Factory("smoke_filter")));
+  Shoot(w, "smoke-element");
   return gps::testing::Finish("gui_smoke");
 }

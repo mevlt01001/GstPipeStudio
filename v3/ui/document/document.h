@@ -81,6 +81,9 @@ class Document : public QWidget {
   // A template was saved: what refers to one is shown and validated again
   // (not while it runs).
   void ReadTemplates();
+  // The catalog knows other factories: fetched, shown and validated again (not
+  // while it runs).
+  void ReadCatalog();
   std::string name() const;  // the file's, or "Untitled"
   bool untouched() const;    // no file, no change: Open may take it
   bool idle() const;         // nothing off the GUI thread, nothing due

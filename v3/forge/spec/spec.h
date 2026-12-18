@@ -108,6 +108,12 @@ const std::string& NameOf(E option) {
   return Names<E>()[static_cast<size_t>(option)];
 }
 
+// A new element's definition: its ports by archetype (a filter sink and src of
+// its media, a source a src, a sink a sink, video; a transform and a general
+// element sink and src of any caps). It follows every rule.
+Spec Starter(const std::string& id, const std::string& long_name,
+             Archetype archetype);
+
 // What a definition means.
 Archetype Resolved(const Spec& spec);  // Auto decided by the ports
 bool Has(const Spec& spec, Direction direction);

@@ -4,7 +4,10 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
+#include <QComboBox>
+#include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -17,6 +20,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QString>
+#include <QStringList>
+#include <QUrl>
 #include <QWidget>
 
 namespace gps::qtui {
@@ -139,6 +144,61 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
                        version->text().trimmed().toStdString(),
                        description->text().trimmed().toStdString(),
                        folder->text().trimmed().toStdString()};
+}
+
+std::optional<ElementAnswer> DialogPrompt::AskElement(
+    const std::vector<std::string>& kinds) {
+  QDialog dialog(parent_);
+  dialog.setWindowTitle("New Custom Element");
+  auto* id = new QLineEdit;
+  id->setPlaceholderText("my_filter");
+  auto* name = new QLineEdit;
+  name->setPlaceholderText("My filter");
+  auto* kind = new QComboBox;
+  for (const std::string& k : kinds) kind->addItem(Q(k));
+  auto* buttons =
+      new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  buttons->button(QDialogButtonBox::Ok)->setText("Create");
+  auto* form = new QFormLayout(&dialog);
+  form->addRow(new QLabel(
+      "A GStreamer element of your own, in C++. It is built and installed at "
+      "once; its source opens in your editor, and Build Custom Element makes "
+      "it again."));
+  form->addRow("Factory ID", id);
+  form->addRow("Name", name);
+  form->addRow("Kind", kind);
+  form->addRow(buttons);
+  const auto show = [&] {
+    buttons->button(QDialogButtonBox::Ok)
+        ->setEnabled(!id->text().trimmed().isEmpty());
+  };
+  QObject::connect(id, &QLineEdit::textChanged, &dialog, show);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
+                   &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
+  show();
+  if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+  const QString n = name->text().trimmed();
+  return ElementAnswer{id->text().trimmed().toStdString(),
+                       (n.isEmpty() ? id->text().trimmed() : n).toStdString(),
+                       kind->currentIndex()};
+}
+
+std::optional<std::string> DialogPrompt::AskChoice(
+    const std::string& title, const std::string& label,
+    const std::vector<std::string>& choices) {
+  QStringList items;
+  for (const std::string& c : choices) items << Q(c);
+  bool ok = false;
+  const QString chosen =
+      QInputDialog::getItem(parent_, Q(title), Q(label), items, 0, false, &ok);
+  if (!ok || chosen.isEmpty()) return std::nullopt;
+  return chosen.toStdString();
+}
+
+void DialogPrompt::ShowFile(const std::string& path) {
+  QDesktopServices::openUrl(QUrl::fromLocalFile(Q(path)));
 }
 
 }  // namespace gps::qtui

@@ -7,12 +7,20 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 class QWidget;
 
 namespace gps::qtui {
 
 enum class SaveAnswer { kSave, kDontSave, kCancel };
+
+// A new custom element: its factory id, its name, the kind it starts as (an
+// index into the kinds asked with).
+struct ElementAnswer {
+  std::string id, name;
+  int kind = 0;
+};
 
 // What a pipeline is packaged as, and where (ship.package's Order and
 // folder).
@@ -41,6 +49,14 @@ class Prompt {
   // proposed: what the fields start with. Taken only with a name and a folder.
   virtual std::optional<PackageAnswer> AskPackage(
       const PackageAnswer& proposed) = 0;
+  // kinds: what a new element may start as, by name.
+  virtual std::optional<ElementAnswer> AskElement(
+      const std::vector<std::string>& kinds) = 0;
+  virtual std::optional<std::string> AskChoice(
+      const std::string& title, const std::string& label,
+      const std::vector<std::string>& choices) = 0;
+  // Not a question: the file in the editor the desktop opens it with.
+  virtual void ShowFile(const std::string& path) = 0;
 };
 
 // Qt's dialogs, over parent.
@@ -58,6 +74,12 @@ class DialogPrompt : public Prompt {
   std::optional<std::string> AskSavePath() override;
   std::optional<PackageAnswer> AskPackage(
       const PackageAnswer& proposed) override;
+  std::optional<ElementAnswer> AskElement(
+      const std::vector<std::string>& kinds) override;
+  std::optional<std::string> AskChoice(
+      const std::string& title, const std::string& label,
+      const std::vector<std::string>& choices) override;
+  void ShowFile(const std::string& path) override;
 
  private:
   QWidget* parent_;

@@ -41,7 +41,9 @@
 #include "ui/document/document.h"
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
+#include "ui/elementflow/elementflow.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/panes/logpane.h"
 
 namespace gps::ui {
 namespace {
@@ -68,7 +70,18 @@ Window::Window(engine::Engine& engine, Folders folders,
       not_ready_(new QLabel),
       status_(new QLabel),
       cancel_(new QPushButton("Cancel")),
-      retry_(new QPushButton("Retry")) {
+      retry_(new QPushButton("Retry")),
+      custom_(library_, *prompt_, background_, folders_.elements,
+              {.busy = [this](int change) { Busy(change); },
+               .say = [this](const std::string& text) { Say(text); },
+               .log = [this]() -> LogPane& { return document().log(); },
+               .installed =
+                   [this] {
+                     ListElements();
+                     for (int i = 0; i < tabs_->count(); ++i) {
+                       static_cast<Document*>(tabs_->widget(i))->ReadCatalog();
+                     }
+                   }}) {
   Lay();
   BuildMenus();
   Connect();
@@ -79,6 +92,7 @@ Window::Window(engine::Engine& engine, Folders folders,
 }
 
 Window::~Window() {
+  custom_.Cancel();             // not waited for long
   tabs_->disconnect(this);      // no current tab while they go
   while (tabs_->count() > 0) {  // each one's work ended before the rest goes
     QWidget* tab = tabs_->widget(0);
@@ -181,8 +195,10 @@ void Window::Lay() {
 
 void Window::Connect() {
   connect(retry_, &QPushButton::clicked, this, [this] { Start(); });
-  connect(cancel_, &QPushButton::clicked, this,
-          [this] { document().Cancel(); });
+  connect(cancel_, &QPushButton::clicked, this, [this] {
+    document().Cancel();
+    custom_.Cancel();
+  });
   connect(tabs_, &QTabWidget::currentChanged, this,
           [this](int index) { Current(index); });
   connect(tabs_, &QTabWidget::tabCloseRequested, this, [this](int index) {
@@ -237,6 +253,10 @@ void Window::BuildMenus() {
   for (Command c : {Command::kValidate, Command::kRun, Command::kStop}) {
     pipeline->addAction(actions_[c]);
   }
+  QMenu* custom = menuBar()->addMenu("E&lements");
+  for (Command c : {Command::kNewElement, Command::kBuildElement}) {
+    custom->addAction(actions_[c]);
+  }
   // Delete on the canvas is the canvas's own key.
   actions_[Command::kDelete]->setShortcutContext(Qt::WidgetShortcut);
 }
@@ -257,6 +277,12 @@ void Window::Do(Command command) {
     case Command::kCloseTab:
       Close(&document());
       break;
+    case Command::kNewElement:
+      custom_.New();
+      break;
+    case Command::kBuildElement:
+      custom_.Build();
+      break;
     case Command::kQuit:
       close();
       break;
@@ -275,6 +301,7 @@ void Window::RefreshNow() {
   Document& d = document();
   commands::State s;
   s.engine_ready = ready_.ready;
+  s.building = custom_.building();
   d.Fill(s);  // busy: its own work; the window's is on the catalog
   for (const auto& [command, a] : actions_) {
     const std::string why = commands::WhyOff(command, s);
@@ -302,9 +329,10 @@ void Window::RefreshNow() {
   status_->setText(Q(s.running             ? "Running…"
                      : s.validating        ? "Validating…"
                      : exporting           ? "Exporting…"
+                     : s.building          ? "Building the custom element…"
                      : s.busy || busy_ > 0 ? "Working…"
                                            : ready_.text));
-  cancel_->setVisible(s.validating || exporting);
+  cancel_->setVisible(s.validating || exporting || s.building);
 }
 
 // ---- the tabs

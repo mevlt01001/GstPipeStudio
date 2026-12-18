@@ -528,3 +528,26 @@ Düzeltme: `Document::WithFactories` istekleri sırayla bekletir (`RunReady`), c
 belirlenimci olarak sınar: getirilmesi gereken `queue`'dan hemen sonra bilgisi hazır `cam` eklenir, adlar `queue_2`, `cam_3`'tür.
 Ayrıca durum çubuğundaki Cancel gizliyken de yerini korur (doğrulama başlayınca kanvas kaymaz) ve testin `Settled`'ı bekleyen
 olayları da işler.
+
+## 16. Adım 7f — özel elemanlar pencereden (Extend), 2026-12-19
+
+Ürünün dördüncü ayağı. v2'nin eklenti sihirbazı ve editörünün (718 satır) yerine küçük bir çekirdek: motor tarafı (`forge.*`) v3'te
+hazırdı.
+
+**Kararlar.**
+1. `Elements > New Custom Element…` (`kNewElement`): kimlik, ad ve başlangıç türü sorulur (`qtui::Prompt::AskElement`: video
+   filtresi, ses filtresi, dönüştürücü, kaynak, hedef, genel). Tanım `forge::Starter(id, ad, archetype)`'tan gelir (türün
+   portları `forge.spec`'in kuralı; MCP de kullanabilir). `Workshop::Create`, kaynak dosyası masaüstünün editöründe açılır
+   (`Prompt::ShowFile`), eleman hemen derlenip kurulur.
+2. `Elements > Build Custom Element…` (Ctrl+B, `kBuildElement`): hangisi sorulur (`Prompt::AskChoice`), derlenip kurulur.
+   Kaynağı düzenleyen kullanıcı bununla yeniden yapar.
+3. Derleme `ui.elementflow` (L7) ile arka planda; satırlar güncel sekmenin Log'una (sekme kapanırsa satırlar düşer:
+   `QPointer`), durum çubuğunda "Building the custom element…" ve Cancel. Kurulunca katalog yenilenir: eleman listesi ve her
+   sekme yeniden çizilip doğrulanır (`Document::ReadCatalog`; çalışırken değil). Kurallar: motor hazır, aynı anda tek derleme;
+   belge komutları açık kalır.
+4. Uygulama (gate) eleman klasörünü (`os::places().plugins`, motor da oradan yükler) ve SDK'yı (`element_sdk`) verir. `.deb`
+   SDK'yı `/usr/lib/gstpipestudio-v3/sdk` altına koyar (`GPS_ELEM_INSTALL_DIR`, SDK'nın kendi kurulum kuralları).
+
+Testler: `spec_test` (her türün başlangıç tanımı kurallara uyar, türü odur), `commands_test`, `window_test` (SDK yokken: eleman
+yapılır, kaynağı gösterilir, derleme hatası söylenir; Build hangisini sorar), `gui_smoke` (gerçek SDK ile `smoke_filter` derlenir,
+kurulur, motorun kataloğundadır). `.deb`'in SDK'sı ana makinede `gps-element` ile bir eleman derledi.

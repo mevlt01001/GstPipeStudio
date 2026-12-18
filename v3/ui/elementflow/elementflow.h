@@ -1,0 +1,67 @@
+// elementflow.h – custom elements made, built and installed from the window.
+// Secret (C37, the window): what is asked (the kind a new element starts as,
+// which one to build), that a new one opens in the desktop's editor and is
+// built and installed at once, how forge.workshop runs off the GUI thread and
+// is stopped, and where what it says is shown: the compiler's lines in a Log,
+// the outcome there and in the status bar, a failure as an error.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_UI_ELEMENTFLOW_ELEMENTFLOW_H_
+#define GPS_V3_UI_ELEMENTFLOW_ELEMENTFLOW_H_
+
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include <QObject>
+#include <QPointer>
+
+#include "engine/api/api.h"
+#include "forge/workshop/workshop.h"
+#include "qtui/background.h"
+#include "qtui/prompt.h"
+
+namespace gps::ui {
+
+class LogPane;
+
+class ElementFlow {
+ public:
+  struct Hooks {
+    std::function<void(int)> busy;  // +1 while it builds, -1 after
+    std::function<void(const std::string&)> say;
+    std::function<LogPane&()> log;    // where a build's lines go
+    std::function<void()> installed;  // the catalog knows another factory
+  };
+  // catalog: the one Install refreshes; it looks for plugins in
+  // forge::Binaries(folders.root). background: the window's, which outlives
+  // this.
+  ElementFlow(engine::Catalog& catalog, qtui::Prompt& prompt,
+              qtui::Background& background, forge::WorkshopOptions folders,
+              Hooks hooks);
+  ElementFlow(const ElementFlow&) = delete;
+  ElementFlow& operator=(const ElementFlow&) = delete;
+  ~ElementFlow() = default;
+
+  void New();    // asked, made, opened in the editor, built and installed
+  void Build();  // the one asked for, built and installed
+  void Cancel();
+  bool building() const { return building_; }
+
+ private:
+  void BuildAndInstall(const std::string& id);
+  void Line(const std::string& line);  // in the Log, if it is still there
+
+  qtui::Prompt& prompt_;
+  qtui::Background& background_;
+  Hooks hooks_;
+  forge::Workshop workshop_;
+  std::unique_ptr<QObject> receiver_;  // the lines come to it: gone with this
+  QPointer<LogPane> log_;              // a tab's: it may go while it builds
+  bool building_ = false;
+  std::shared_ptr<std::atomic<bool>> stop_;
+};
+
+}  // namespace gps::ui
+
+#endif  // GPS_V3_UI_ELEMENTFLOW_ELEMENTFLOW_H_

@@ -12,11 +12,12 @@ namespace gps::commands {
 namespace {
 
 constexpr std::array kAll = {
-    Command::kNew,      Command::kOpen,         Command::kSave,
-    Command::kSaveAs,   Command::kSaveTemplate, Command::kImport,
-    Command::kExport,   Command::kCloseTab,     Command::kQuit,
-    Command::kUndo,     Command::kRedo,         Command::kDelete,
-    Command::kValidate, Command::kRun,          Command::kStop,
+    Command::kNew,          Command::kOpen,         Command::kSave,
+    Command::kSaveAs,       Command::kSaveTemplate, Command::kImport,
+    Command::kExport,       Command::kCloseTab,     Command::kNewElement,
+    Command::kBuildElement, Command::kQuit,         Command::kUndo,
+    Command::kRedo,         Command::kDelete,       Command::kValidate,
+    Command::kRun,          Command::kStop,
 };
 
 // The first reason that is not "".
@@ -83,6 +84,10 @@ CommandText TextOf(Command command) {
       return {"&Export Shared Library…", "Ctrl+E"};
     case Command::kCloseTab:
       return {"&Close Tab", "Ctrl+W"};
+    case Command::kNewElement:
+      return {"&New Custom Element…", ""};
+    case Command::kBuildElement:
+      return {"&Build Custom Element…", "Ctrl+B"};
     case Command::kQuit:
       return {"&Quit", "Ctrl+Q"};
     case Command::kUndo:
@@ -109,6 +114,10 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kSave:  // also with nothing changed: it writes
     case Command::kSaveAs:
       return std::string(Edit(s));
+    case Command::kNewElement:
+    case Command::kBuildElement:
+      return FirstOf(
+          {Engine(s), If(s.building, "A custom element is being built")});
     case Command::kCloseTab:
       return FirstOf({If(s.running, "Stop the run to close it"),
                       If(s.busy, "Wait: the studio is busy")});

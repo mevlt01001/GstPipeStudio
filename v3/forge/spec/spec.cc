@@ -494,6 +494,44 @@ std::optional<std::string> Problem(const Spec& spec) {
   return DependenciesProblem(spec);
 }
 
+Spec Starter(const std::string& id, const std::string& long_name,
+             Archetype archetype) {
+  Spec spec;
+  spec.id = id;
+  spec.long_name = long_name;
+  spec.archetype = archetype;
+  const auto port = [](const char* name, Direction direction, Caps caps) {
+    Port p;
+    p.name = name;
+    p.direction = direction;
+    p.caps = caps;
+    return p;
+  };
+  switch (archetype) {
+    case Archetype::kSource:
+      spec.ports = {port("src", Direction::kSrc, Caps::kVideoRaw)};
+      break;
+    case Archetype::kSink:
+      spec.ports = {port("sink", Direction::kSink, Caps::kVideoRaw)};
+      break;
+    case Archetype::kAudioFilter:
+      spec.ports = {port("sink", Direction::kSink, Caps::kAudioRaw),
+                    port("src", Direction::kSrc, Caps::kAudioRaw)};
+      break;
+    case Archetype::kTransform:
+    case Archetype::kGeneralElement:
+      spec.ports = {port("sink", Direction::kSink, Caps::kAny),
+                    port("src", Direction::kSrc, Caps::kAny)};
+      break;
+    case Archetype::kAuto:
+    case Archetype::kVideoFilter:
+      spec.ports = {port("sink", Direction::kSink, Caps::kVideoRaw),
+                    port("src", Direction::kSrc, Caps::kVideoRaw)};
+      break;
+  }
+  return spec;
+}
+
 Archetype Resolved(const Spec& spec) {
   if (spec.archetype != Archetype::kAuto) return spec.archetype;
   if (!std::all_of(spec.ports.begin(), spec.ports.end(), Standard)) {

@@ -262,6 +262,10 @@ void Document::ReadTemplates() {
   Changed();
 }
 
+void Document::ReadCatalog() {
+  if (!runs_.running()) Opened();
+}
+
 void Document::Cancel() {
   runs_.Cancel();
   exports_.Cancel();

@@ -395,5 +395,13 @@ int main() {
   }
   GPS_CHECK_EQ(SourceFile("a"), std::string("a.cpp"));
   GPS_CHECK_EQ(ModuleFile("a"), std::string("libgsta.so"));
+  std::puts("-- a starter of each archetype follows every rule");
+  for (const Archetype a :
+       {Archetype::kVideoFilter, Archetype::kAudioFilter, Archetype::kTransform,
+        Archetype::kSource, Archetype::kSink, Archetype::kGeneralElement}) {
+    const Spec s = gps::forge::Starter("my_el", "My element", a);
+    GPS_CHECK(!gps::forge::Problem(s).has_value());
+    GPS_CHECK(gps::forge::Resolved(s) == a);
+  }
   return gps::testing::Finish("spec_test");
 }

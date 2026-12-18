@@ -64,6 +64,15 @@ int main() {
   GPS_CHECK(WhyOff(Command::kStop, s).empty() &&
             WhyOff(Command::kQuit, s).empty());
 
+  std::puts("-- custom elements: the engine, one build at a time");
+  s = Ready();
+  s.building = true;
+  GPS_CHECK(Off(Command::kNewElement, s, "being built") &&
+            Off(Command::kBuildElement, s, "being built"));
+  GPS_CHECK(WhyOff(Command::kRun, s).empty());  // a document is not held
+  s.engine_ready = false;
+  GPS_CHECK(Off(Command::kNewElement, s, "GStreamer is not ready"));
+
   std::puts("-- busy: editing and playing wait");
   s = Ready();
   s.busy = true;
@@ -113,6 +122,6 @@ int main() {
       rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
     }
   }
-  GPS_CHECK(keys.size() == 17);
+  GPS_CHECK(keys.size() == 18);
   return gps::testing::Finish("commands_test");
 }
