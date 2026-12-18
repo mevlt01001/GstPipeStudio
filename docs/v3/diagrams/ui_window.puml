@@ -7,33 +7,21 @@ class C_0015569221689972024407 {
 ..
 +operator=(const ui::Window &) = deleted : ui::Window &
 ..
--AskDiscard() : bool
 -BuildMenus() : void
 -Busy(int change) : void
 -Changed() : void
+-Connect() : void
 -Do(commands::Command command) : void
 -Edit(const ui::Window::Change & change) : void
--FactoriesOf(const model::Graph & graph) const : std::vector<std::string>
--Import() : void
+-Lay() : void
 -ListElements() : void
--New() : void
 +Open(const std::string & path) : void
--OpenAsked() : void
 -Opened() : void
 -Refresh() : void
 -RefreshNow() : void
--Run() : void
--RunFinished(const engine::RunResult & result) : void
--Sampled(const engine::MetricsSample & sample) : void
--Save() : bool
--SaveAs() : bool
--SaveTemplate() : void
 -Say(const std::string & text) : void
--Schedule() : void
 -ShowDocument() : void
--ShowProperties(const ui::Selection & selection) : void
 +Start() : void
--Validate() : void
 -WithFactories(const std::vector<std::string> & factories, const std::function<void ()> & then) : void
 +action(commands::Command command) const : QAction *
 +canvas() const : ui::CanvasView &
@@ -59,36 +47,23 @@ __
 -center_ : QStackedWidget *
 -check_ : std::function<doc::Readiness ()>
 -elements_ : ui::ElementList *
+-files_ : ui::FileFlow
 -library_ : doc::Library
 -log_ : ui::LogPane *
 -metrics_ : ui::MetricsPane *
 -not_ready_ : QLabel *
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
--owners_ : std::map<std::string,std::string>
 -panes_ : QTabWidget *
 -prompt_ : qtui::Prompt *
 -properties_ : ui::PropertyForm *
 -ready_ : doc::Readiness
 -refresh_timer_ : QTimer
--run_ : std::optional<engine::RunHandle>
--schedule_ : doc::ValidationSchedule
+-retry_ : QPushButton *
+-runs_ : ui::RunFlow
 -session_ : doc::Session
--started_ : bool
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
--token_ : std::shared_ptr<engine::CancelToken>
--trend_ : doc::Trend
 -validation_ : ui::ValidationPane *
--validation_timer_ : QTimer
-}
-class "ui::Window::Observer" as C_0005550493716368321221
-class C_0005550493716368321221 {
-+Finished(const engine::RunResult & result) : void
-+Log(const std::string & line) : void
-+Observer(ui::Window * window) : void
-+Sample(const engine::MetricsSample & sample) : void
-__
--window_ : ui::Window *
 }
 class "ui::PropertyForm" as C_0000187481565799218857
 class C_0000187481565799218857 {
@@ -115,8 +90,6 @@ C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
 C_0015569221689972024407 --> C_0000439460503619832577 : -validation_
 C_0015569221689972024407 --> C_0011620295307077233600 : -log_
 C_0015569221689972024407 --> C_0002794256366161337099 : -metrics_
-C_0005550493716368321221 --+ C_0015569221689972024407
-C_0005550493716368321221 --> C_0015569221689972024407 : -window_
 
 'Generated with clang-uml, version 0.7.0
 'LLVM version Ubuntu clang version 15.0.7

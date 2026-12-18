@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: MIT
 #include "ui/window/window.h"
 
-#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -21,7 +19,6 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
-#include <QMetaObject>
 #include <QPushButton>
 #include <QSplitter>
 #include <QStackedWidget>
@@ -35,76 +32,32 @@
 #include "commands/commands.h"
 #include "doc/editrules/editrules.h"
 #include "doc/environment/environment.h"
-#include "doc/importing/importing.h"
-#include "doc/launchtext/launchtext.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
-#include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
-#include "model/plan/plan.h"
-#include "os/clock/clock.h"
 #include "qtui/prompt.h"
 #include "ui/canvas/canvas.h"
+#include "ui/docview/docview.h"
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
+#include "ui/fileflow/fileflow.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
+#include "ui/runflow/runflow.h"
 
 namespace gps::ui {
 namespace {
 
 using commands::Command;
 
-// As the MCP's add_gst_launch: played this long, pads that come later are
-// found.
-constexpr std::int64_t kImportProbeMs = 1000;
 constexpr int kSayMs = 6000;
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
-
-bool Empty(const model::Graph& g) {
-  return g.elements().empty() && g.templates().empty();
-}
-
-const model::Graph::Template* Reference(const model::Graph& g,
-                                        const std::string& id) {
-  for (const model::Graph::Template& t : g.templates()) {
-    if (t.id == id && g.IsReference(t)) return &t;
-  }
-  return nullptr;
-}
-
-const model::Graph::Link* LinkOf(const model::Graph& g,
-                                 const model::SrcPadKey& key) {
-  for (const model::Graph::Link& l : g.links()) {
-    if (l.src == key) return &l;
-  }
-  return nullptr;
-}
-
-// A reference's template, as its file has it; none when it is not found.
-std::optional<model::Graph> ContentOf(const doc::Session& session,
-                                      const model::Graph::Template& t) {
-  const std::string* name = t.Get("template");
-  if (!name) return std::nullopt;
-  auto content = session.templates()(*name);
-  if (auto* g = std::get_if<model::Graph>(&content)) return std::move(*g);
-  return std::nullopt;
-}
-
-std::optional<model::FactoryInfo> InfoOf(doc::Library& library,
-                                         const std::string& factory) {
-  auto answer = library.Factory(factory);
-  if (auto* info = std::get_if<model::FactoryInfo>(&answer)) {
-    return std::move(*info);
-  }
-  return std::nullopt;
-}
 
 doc::Why Problem(std::variant<doc::Editor::Added, std::string> added) {
   if (auto* why = std::get_if<std::string>(&added)) return *why;
@@ -112,31 +65,6 @@ doc::Why Problem(std::variant<doc::Editor::Added, std::string> added) {
 }
 
 }  // namespace
-
-// A run's lines and end come on the engine's thread; they are told to the
-// window on its own. Posted events die with the window.
-class Window::Observer : public engine::RunObserver {
- public:
-  explicit Observer(Window* window) : window_(window) {}
-  void Log(const std::string& line) override {
-    QMetaObject::invokeMethod(
-        window_, [w = window_, line] { w->log_->Append(line); },
-        Qt::QueuedConnection);
-  }
-  void Sample(const engine::MetricsSample& sample) override {
-    QMetaObject::invokeMethod(
-        window_, [w = window_, sample] { w->Sampled(sample); },
-        Qt::QueuedConnection);
-  }
-  void Finished(const engine::RunResult& result) override {
-    QMetaObject::invokeMethod(
-        window_, [w = window_, result] { w->RunFinished(result); },
-        Qt::QueuedConnection);
-  }
-
- private:
-  Window* window_;
-};
 
 Window::Window(engine::Engine& engine,
                std::vector<std::string> template_libraries,
@@ -156,7 +84,68 @@ Window::Window(engine::Engine& engine,
       center_(new QStackedWidget),
       not_ready_(new QLabel),
       status_(new QLabel),
-      cancel_(new QPushButton("Cancel")) {
+      cancel_(new QPushButton("Cancel")),
+      retry_(new QPushButton("Retry")),
+      files_(session_, library_, *prompt_, background_,
+             {.opened = [this] { Opened(); },
+              .saved =
+                  [this] {
+                    ListElements();  // the templates beside it
+                    Refresh();
+                  },
+              .busy = [this](int change) { Busy(change); },
+              .say = [this](const std::string& text) { Say(text); }}),
+      runs_(
+          session_, library_, background_,
+          {*panes_, *validation_, *log_, *metrics_, *canvas_},
+          [this] { return ready_.ready; }, [this] { return busy_ > 0; }) {
+  Lay();
+  BuildMenus();
+  Connect();
+  refresh_timer_.setSingleShot(true);
+  connect(&refresh_timer_, &QTimer::timeout, this, [this] { RefreshNow(); });
+  ShowDocument();
+  RefreshNow();
+}
+
+Window::~Window() = default;
+
+void Window::Start() {
+  ready_ = {false, "Checking GStreamer…"};
+  auto answer = std::make_shared<doc::Readiness>();
+  Busy(+1);
+  background_.Run([this, answer] { *answer = check_(); },
+                  [this, answer] {
+                    Busy(-1);
+                    ready_ = *answer;
+                    not_ready_->setText(Q(ready_.text));
+                    center_->setCurrentIndex(ready_.ready ? 0 : 1);
+                    if (!ready_.ready) return;
+                    library_.Refresh();  // what was asked before it was ready
+                    Opened();
+                  });
+}
+
+void Window::Open(const std::string& path) { files_.Open(path); }
+
+bool Window::idle() const {
+  return busy_ == 0 && runs_.idle() && !refresh_timer_.isActive();
+}
+
+QAction* Window::action(Command command) const { return actions_.at(command); }
+
+void Window::closeEvent(QCloseEvent* event) {
+  if (!files_.AskDiscard()) {
+    event->ignore();
+    return;
+  }
+  runs_.EndNow();
+  event->accept();
+}
+
+// ---- the panels and what they say
+
+void Window::Lay() {
   resize(1280, 800);
   auto* drawer = new QSplitter(Qt::Vertical);
   drawer->addWidget(elements_);
@@ -165,10 +154,9 @@ Window::Window(engine::Engine& engine,
   auto* retry_layout = new QVBoxLayout(retry_page);
   not_ready_->setWordWrap(true);
   not_ready_->setAlignment(Qt::AlignCenter);
-  auto* retry = new QPushButton("Retry");
   retry_layout->addStretch();
   retry_layout->addWidget(not_ready_);
-  retry_layout->addWidget(retry, 0, Qt::AlignCenter);
+  retry_layout->addWidget(retry_, 0, Qt::AlignCenter);
   retry_layout->addStretch();
   center_->addWidget(canvas_);
   center_->addWidget(retry_page);
@@ -188,15 +176,16 @@ Window::Window(engine::Engine& engine,
   setCentralWidget(whole);
   statusBar()->addPermanentWidget(status_);
   statusBar()->addPermanentWidget(cancel_);
-  BuildMenus();
+}
 
-  connect(retry, &QPushButton::clicked, this, [this] { Start(); });
-  connect(cancel_, &QPushButton::clicked, this, [this] {
-    schedule_.Cancel();
-    Schedule();
-  });
+void Window::Connect() {
+  connect(retry_, &QPushButton::clicked, this, [this] { Start(); });
+  connect(cancel_, &QPushButton::clicked, this, [this] { runs_.Cancel(); });
+  connect(&runs_, &RunFlow::Changed, this, [this] { Refresh(); });
+  connect(&runs_, &RunFlow::RunEnded, this,
+          [this] { statusBar()->clearMessage(); });  // "Stopping…"
   connect(canvas_, &CanvasView::Selected, this, [this](const Selection& s) {
-    ShowProperties(s);
+    ShowSelected(*properties_, session_, library_, s);
     Refresh();
   });
   connect(canvas_, &CanvasView::LinkWanted, this,
@@ -218,12 +207,13 @@ Window::Window(engine::Engine& engine,
           [this](const std::string& name) {
             const auto content = session_.templates()(name);
             const auto* g = std::get_if<model::Graph>(&content);
-            WithFactories(g ? FactoriesOf(*g) : std::vector<std::string>{},
-                          [this, name] {
-                            Edit([&](doc::Editor& e) {
-                              return Problem(e.AddTemplate(name, {}));
-                            });
-                          });
+            WithFactories(
+                g ? FactoriesOf(session_, *g) : std::vector<std::string>{},
+                [this, name] {
+                  Edit([&](doc::Editor& e) {
+                    return Problem(e.AddTemplate(name, {}));
+                  });
+                });
           });
   connect(properties_, &PropertyForm::Changed, this,
           [this](const std::string& property,
@@ -259,63 +249,10 @@ Window::Window(engine::Engine& engine,
             const auto owners = session_.Owners();  // a template's member
             const auto owner = owners.find(element);
             canvas_->Select(owner == owners.end() ? element : owner->second);
-            ShowProperties(canvas_->selection());
+            ShowSelected(*properties_, session_, library_,
+                         canvas_->selection());
             Refresh();
           });
-
-  validation_timer_.setSingleShot(true);
-  connect(&validation_timer_, &QTimer::timeout, this, [this] { Validate(); });
-  refresh_timer_.setSingleShot(true);
-  connect(&refresh_timer_, &QTimer::timeout, this, [this] { RefreshNow(); });
-  ShowDocument();
-  RefreshNow();
-}
-
-Window::~Window() {
-  run_.reset();  // stops the run and waits for it: its observer posts here
-}
-
-void Window::Start() {
-  ready_ = {false, "Checking GStreamer…"};
-  auto answer = std::make_shared<doc::Readiness>();
-  Busy(+1);
-  background_.Run([this, answer] { *answer = check_(); },
-                  [this, answer] {
-                    Busy(-1);
-                    started_ = true;
-                    ready_ = *answer;
-                    not_ready_->setText(Q(ready_.text));
-                    center_->setCurrentIndex(ready_.ready ? 0 : 1);
-                    if (!ready_.ready) return;
-                    library_.Refresh();  // what was asked before it was ready
-                    ListElements();
-                    Opened();
-                  });
-}
-
-void Window::Open(const std::string& path) {
-  if (!AskDiscard()) return;
-  session_.New();  // what was there is let go: Open does not go over it
-  if (auto why = session_.Open(path)) prompt_->ShowError(*why);
-  ListElements();  // the templates beside it
-  Opened();
-}
-
-bool Window::idle() const {
-  return busy_ == 0 && !schedule_.running() &&
-         !schedule_.DueIn(os::Now()).has_value() && !run_ &&
-         !refresh_timer_.isActive();
-}
-
-QAction* Window::action(Command command) const { return actions_.at(command); }
-
-void Window::closeEvent(QCloseEvent* event) {
-  if (!AskDiscard()) {
-    event->ignore();
-    return;
-  }
-  run_.reset();
-  event->accept();
 }
 
 // ---- menus
@@ -354,22 +291,22 @@ void Window::Do(Command command) {
   if (!action(command)->isEnabled()) return;
   switch (command) {
     case Command::kNew:
-      New();
+      files_.New();
       break;
     case Command::kOpen:
-      OpenAsked();
+      files_.OpenAsked();
       break;
     case Command::kSave:
-      Save();
+      files_.Save();
       break;
     case Command::kSaveAs:
-      SaveAs();
+      files_.SaveAs();
       break;
     case Command::kSaveTemplate:
-      SaveTemplate();
+      files_.SaveTemplate();
       break;
     case Command::kImport:
-      Import();
+      files_.Import();
       break;
     case Command::kQuit:
       close();
@@ -394,14 +331,13 @@ void Window::Do(Command command) {
       break;
     }
     case Command::kValidate:
-      schedule_.DueNow();
-      Schedule();
+      runs_.ValidateNow();
       break;
     case Command::kRun:
-      Run();
+      if (const auto why = runs_.Run()) Say(*why);
       break;
     case Command::kStop:
-      if (run_) run_->Stop();
+      runs_.Stop();
       Say("Stopping…");
       break;
   }
@@ -416,13 +352,13 @@ void Window::RefreshNow() {
   const model::Graph& g = session_.graph();
   commands::State s;
   s.engine_ready = ready_.ready;
-  s.empty = Empty(g);
+  s.empty = g.elements().empty() && g.templates().empty();
   s.can_undo = session_.CanUndo();
   s.can_redo = session_.CanRedo();
   s.has_selection =
       !std::holds_alternative<std::monostate>(canvas_->selection());
-  s.validating = schedule_.running();
-  s.running = run_.has_value();
+  s.validating = runs_.validating();
+  s.running = runs_.running();
   s.busy = busy_ > 0;
   if (const auto& v = session_.validation()) {
     s.verdict = v->report.status != engine::Report::Status::kOk
@@ -473,77 +409,14 @@ void Window::Edit(const Change& change) {
 
 void Window::Changed() {
   ShowDocument();
-  schedule_.Edited(os::Now());
-  Schedule();
+  runs_.Edited();
 }
 
 void Window::ShowDocument() {
-  if (!trend_.empty()) {  // a run's numbers are of the document it ran
-    trend_.Clear();
-    canvas_->ShowNotes({});
-  }
-  const model::Graph& g = session_.graph();
-  Pads pads;
-  for (const model::Graph::Element& e : g.elements()) {
-    if (const auto info = InfoOf(library_, e.factory)) {
-      pads[e.name] = info->pad_templates;
-    }
-  }
-  for (const model::Graph::Template& t : g.templates()) {
-    if (!g.IsReference(t)) continue;
-    if (const auto content = ContentOf(session_, t)) {
-      pads[t.id] = doc::OpenPads(*content, library_);
-    }
-  }
-  canvas_->Show(g, pads);
-  ShowProperties(canvas_->selection());
+  runs_.Forget();  // a run's numbers are of the document it ran
+  canvas_->Show(session_.graph(), PadsOf(session_, library_));
+  ShowSelected(*properties_, session_, library_, canvas_->selection());
   Refresh();
-}
-
-void Window::ShowProperties(const Selection& selection) {
-  const model::Graph& g = session_.graph();
-  if (const auto* id = std::get_if<std::string>(&selection)) {
-    if (const model::Graph::Element* e = g.Find(*id)) {
-      if (const auto info = InfoOf(library_, e->factory)) {
-        properties_->ShowElement(*id, *info, e->props);
-        return;
-      }
-    }
-    if (const model::Graph::Template* t = Reference(g, *id)) {
-      std::vector<std::string> parameters;
-      if (const auto content = ContentOf(session_, *t)) {
-        for (const model::Graph::Expose& x : content->exposed()) {
-          parameters.push_back(x.name);
-        }
-      }
-      Values values;
-      for (const auto& [key, value] : t->keys) {
-        if (key.starts_with("prop.")) values[key.substr(5)] = value;
-      }
-      const std::string* name = t->Get("template");
-      properties_->ShowTemplate(*id, name ? *name : "", parameters, values);
-      return;
-    }
-  }
-  if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {
-    if (const model::Graph::Link* l = LinkOf(g, *key)) {
-      std::vector<model::PropertyInfo> sink_pad;
-      if (const model::Graph::Element* sink = g.Find(l->sink.element)) {
-        if (const auto info = InfoOf(library_, sink->factory)) {
-          for (const model::PadTemplateInfo& p : info->pad_templates) {
-            if (!p.is_src && p.name == l->sink.name) {
-              sink_pad = p.pad_properties;
-            }
-          }
-        }
-      }
-      properties_->ShowLink(
-          model::DisplayName(l->src) + " → " + model::DisplayName(l->sink),
-          l->caps, sink_pad, l->sink_pad_props);
-      return;
-    }
-  }
-  properties_->ShowNothing();
 }
 
 void Window::WithFactories(const std::vector<std::string>& factories,
@@ -559,18 +432,6 @@ void Window::WithFactories(const std::vector<std::string>& factories,
                     Busy(-1);
                     then();
                   });
-}
-
-std::vector<std::string> Window::FactoriesOf(const model::Graph& graph) const {
-  std::set<std::string> all;
-  for (const model::Graph::Element& e : graph.elements()) all.insert(e.factory);
-  for (const model::Graph::Template& t : graph.templates()) {
-    if (!graph.IsReference(t)) continue;
-    if (const auto content = ContentOf(session_, t)) {
-      for (const std::string& f : FactoriesOf(*content)) all.insert(f);
-    }
-  }
-  return {all.begin(), all.end()};
 }
 
 void Window::ListElements() {
@@ -592,209 +453,12 @@ void Window::ListElements() {
 }
 
 void Window::Opened() {
-  validation_->ShowText("Not validated yet");
-  WithFactories(FactoriesOf(session_.graph()), [this] {
-    ShowDocument();
-    schedule_.DueNow();
-    Schedule();
-  });
-}
-
-// ---- validation and runs
-
-void Window::Schedule() {
-  if (schedule_.cancel_wanted() && token_) token_->Cancel();
-  const auto in = schedule_.DueIn(os::Now());
-  if (in) {
-    validation_timer_.start(static_cast<int>(in->count()));
-  } else {
-    validation_timer_.stop();
-  }
-  Refresh();
-}
-
-void Window::Validate() {
-  if (busy_ > 0) {
-    validation_timer_.start(50);  // after what runs in the background
-    return;
-  }
-  const int id = schedule_.Started();
-  if (!ready_.ready || run_) {  // nothing can play it now
-    schedule_.Finished(id);
-    Refresh();
-    return;
-  }
-  if (Empty(session_.graph())) {
-    schedule_.Finished(id);
-    validation_->ShowText("The canvas is empty");
-    Refresh();
-    return;
-  }
-  auto started = session_.StartValidation();
-  if (const auto* why = std::get_if<std::string>(&started)) {
-    schedule_.Finished(id);
-    validation_->ShowText(*why);
-    Refresh();
-    return;
-  }
-  const auto job = std::make_shared<doc::ValidationJob>(
-      std::get<doc::ValidationJob>(std::move(started)));
-  auto token = std::make_shared<engine::CancelToken>();
-  auto report = std::make_shared<engine::Report>();
-  token_ = token;
-  background_.Run(
-      [this, job, token, report] {
-        *report = doc::Play(library_, *job, *token);
-      },
-      [this, id, job, token, report] {
-        if (token_ == token) token_.reset();
-        if (!token->cancelled()) {
-          if (const auto kept = session_.FinishValidation(*job, *report)) {
-            validation_->Show(*kept);
-            panes_->setCurrentWidget(validation_);  // an edit's answer
-          }
-        } else if (!schedule_.DueIn(os::Now())) {
-          validation_->ShowText("Validation cancelled — press Validate");
-        }
-        schedule_.Finished(id);
-        Schedule();
-      });
-  Refresh();
-}
-
-void Window::Run() {
-  const auto plan = session_.PlayedPlan();
-  if (const auto* why = std::get_if<std::string>(&plan)) {
-    Say(*why);
-    return;
-  }
-  log_->Clear();
-  panes_->setCurrentWidget(log_);
-  trend_.Clear();
-  owners_ = session_.Owners();
-  metrics_->Clear();
-  canvas_->ShowNotes({});
-  engine::RunOptions options;
-  options.measure = true;  // a run is watched
-  run_.emplace(library_.Run(std::get<model::Plan>(plan), {}, options,
-                            std::make_shared<Observer>(this)));
-  Refresh();
-}
-
-void Window::Sampled(const engine::MetricsSample& sample) {
-  trend_.Add(sample);
-  metrics_->Show(trend_);
-  canvas_->ShowNotes(trend_.Notes(owners_));
-}
-
-void Window::RunFinished(const engine::RunResult& result) {
-  log_->Finished(result);
-  statusBar()->clearMessage();  // "Stopping…"
-  if (run_) {
-    // Its end is here; letting it go still waits for the engine, off the GUI.
-    auto ended =
-        std::make_shared<std::optional<engine::RunHandle>>(std::move(run_));
-    run_.reset();
-    background_.Run([ended] { ended->reset(); }, [] {});
-  }
-  Refresh();
-}
-
-// ---- files
-
-bool Window::AskDiscard() {
-  if (!session_.modified()) return true;
-  const std::string& path = session_.path();
-  switch (prompt_->AskSave(path.empty() ? "Untitled" : path)) {
-    case qtui::SaveAnswer::kSave:
-      return Save();
-    case qtui::SaveAnswer::kDontSave:
-      return true;
-    case qtui::SaveAnswer::kCancel:
-      return false;
-  }
-  return false;
-}
-
-void Window::New() {
-  if (!AskDiscard()) return;
-  session_.New();
-  ListElements();
-  Opened();
-}
-
-void Window::OpenAsked() {
-  if (!AskDiscard()) return;
-  if (const auto path = prompt_->AskOpenPath()) Open(*path);
-}
-
-void Window::Import() {
-  const auto text = prompt_->AskLines(
-      "Import gst-launch",
-      "A gst-launch-1.0 command or pipeline; lines may go on with \\");
-  if (!text) return;
-  const std::string launch = doc::NormalizeLaunch(*text);
-  if (launch.empty()) {
-    prompt_->ShowError("There is no pipeline in it");
-    return;
-  }
-  if (!AskDiscard()) return;
-  auto imported =
-      std::make_shared<std::variant<model::Imported, std::string>>();
-  Busy(+1);
-  background_.Run(
-      [this, imported, launch] {
-        *imported = library_.Import(launch, kImportProbeMs);
-      },
-      [this, imported] {
-        Busy(-1);
-        if (const auto* why = std::get_if<std::string>(&*imported)) {
-          prompt_->ShowError("Cannot import it: " + *why);
-          return;
-        }
-        session_.New();
-        const model::Graph graph =
-            doc::GraphOf(std::get<model::Imported>(*imported));
-        session_.Edit([&](model::Graph& g) -> doc::Why {
-          g = graph;
-          return std::nullopt;
-        });
-        ListElements();
-        Opened();
-      });
-}
-
-bool Window::Save() {
-  if (session_.path().empty()) return SaveAs();
-  if (auto why = session_.Save("", false)) {
-    prompt_->ShowError(*why);
-    return false;
-  }
-  Refresh();
-  return true;
-}
-
-bool Window::SaveAs() {
-  const auto path = prompt_->AskSavePath();
-  if (!path) return false;
-  if (auto why = session_.Save(*path, true)) {  // the dialog asked about it
-    prompt_->ShowError(*why);
-    return false;
-  }
   ListElements();  // the templates beside it
-  Refresh();
-  return true;
-}
-
-void Window::SaveTemplate() {
-  const auto name = prompt_->AskName("Save as template", "Template name");
-  if (!name) return;
-  if (auto why = session_.SaveTemplate(*name, false)) {
-    prompt_->ShowError(*why);
-    return;
-  }
-  Say("Saved as template " + *name);
-  ListElements();
+  validation_->ShowText("Not validated yet");
+  WithFactories(FactoriesOf(session_, session_.graph()), [this] {
+    ShowDocument();
+    runs_.ValidateNow();
+  });
 }
 
 void Window::Busy(int change) {

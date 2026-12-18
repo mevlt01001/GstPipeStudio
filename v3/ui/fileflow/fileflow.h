@@ -1,0 +1,53 @@
+// fileflow.h – the file commands, and the question before a document is left.
+// Secret (C37, the file flow): which question comes before New, Open, Import
+// and closing (Save / Don't Save / Cancel); that Save goes to Save As when the
+// document is in no file; what Import asks, how long it plays to find late
+// pads, and that it opens a new document; the words of a failure. The window
+// shows what is opened or saved; this asks and writes.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_UI_FILEFLOW_FILEFLOW_H_
+#define GPS_V3_UI_FILEFLOW_FILEFLOW_H_
+
+#include <functional>
+#include <string>
+
+#include "doc/session/session.h"
+#include "engine/api/api.h"
+#include "qtui/background.h"
+#include "qtui/prompt.h"
+
+namespace gps::ui {
+
+class FileFlow {
+ public:
+  struct Hooks {
+    std::function<void()> opened;   // another document is here
+    std::function<void()> saved;    // a file or a template was written
+    std::function<void(int)> busy;  // +1, then -1: work off the GUI thread
+    std::function<void(const std::string&)> say;  // a short word of success
+  };
+  // engine: the one Import plays with. background: the window's, which
+  // outlives this.
+  FileFlow(doc::Session& session, engine::Engine& engine, qtui::Prompt& prompt,
+           qtui::Background& background, Hooks hooks);
+
+  bool AskDiscard();  // the changes asked about; true: go on
+  void New();
+  void Open(const std::string& path);
+  void OpenAsked();  // the path asked for
+  void Import();
+  bool Save();  // true: written
+  bool SaveAs();
+  void SaveTemplate();
+
+ private:
+  doc::Session& session_;
+  engine::Engine& engine_;
+  qtui::Prompt& prompt_;
+  qtui::Background& background_;
+  Hooks hooks_;
+};
+
+}  // namespace gps::ui
+
+#endif  // GPS_V3_UI_FILEFLOW_FILEFLOW_H_

@@ -434,3 +434,22 @@ ms", başvuruda "Max processing …". Kanvas notlarla birlikte grafiği yeniden 
 Testler: `templates_test` (sahipler), `session_test` (`Owners`), `trend_test` (hız, 120 sınırı, bilinmeyen = −1, kutu başına en kötü,
 yazılış), `panes_test` (tablo satırları), `canvas_test` (satırlar ve ekran görüntüsü), `window_test` (sahte motorun örnekleri → tablo ve
 kutu satırları), `gui_smoke` (gerçek motorla en az bir örnek).
+
+## 12. Pencerenin bölünmesi (2026-12-18)
+
+v3 ile v2'nin karşılaştırmasında `ui/window/window.cc` 809 satıra varmıştı (v2'nin `gui/mainwindow.cpp`'si 821): birbirinden ayrı
+değişen dört iş tek dosyadaydı. Kullanıcının kararıyla ("önce pencereyi böl") 7c'den önce sırlarına göre bölündü; davranış değişmedi.
+
+| Modül | Seviye | Sır |
+|---|---|---|
+| `ui.docview` | L6 | belgeden kanvasa ve forma ne verildiği: kutunun pad'leri, seçimin özellikleri, belgenin istediği fabrikalar (`PadsOf`, `ShowSelected`, `FactoriesOf`) |
+| `ui.fileflow` | L6 | dosya komutları ve belgeden çıkmadan önceki soru; içe alma yoklaması (`FileFlow`, kancalarla pencereye söyler) |
+| `ui.runflow` | L7 | düzenlemeden sonra doğrulama, doğrulamanın ve çalıştırmanın arka plana gidip gelmesi, cevapların gösterildiği yerler (`RunFlow`, `Changed`/`RunEnded` sinyalleri) |
+| `ui.window` | L8 (kapı L9) | yerleşim, hangi komutun açık olduğu, bir düzenlemenin, seçimin ve tıklamanın neye dönüştüğü |
+
+`window.cc` 473 satır. Akışlar pencerenin testleriyle (`window_test`, `gui_smoke`) sınanır; ayrı testleri yok (davranış aynı). Ayrıca
+`ui.fileflow`'da Save de şablon listesini yeniler (önce yalnız Save As yeniliyordu).
+
+Açık kalan: bölmeden sonraki ilk paralel koşuda `window_test` bir kez 0,32 sn'de segfault verdi; ardından GUI testlerinin 25 tekrarında,
+gdb altında 100'ü aşkın koşuda ve tüm paketin üç tam koşusunda yeniden görülmedi. Nedeni bilinmiyor (bölmeden önce de var mıydı,
+bilinmiyor).
