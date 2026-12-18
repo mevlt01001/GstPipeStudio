@@ -22,6 +22,7 @@ class C_0015692005555645138032 {
 +FinishValidation(const doc::ValidationJob & job, engine::Report report) : std::optional<Validation>
 +New() : void
 +Open(const std::string & path) : std::optional<std::string>
++Owners() const : std::map<std::string,std::string>
 +Plan() const : std::variant<model::Plan,std::string>
 +PlayedPlan() const : std::variant<model::Plan,std::string>
 +Redo() : void

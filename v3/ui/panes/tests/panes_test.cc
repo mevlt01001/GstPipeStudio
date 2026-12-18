@@ -1,5 +1,6 @@
-// panes_test.cc – the validation pane's head and rows, a row click, and the
-// log pane's lines and end. Saves what it drew to $GPS_SHOTS.
+// panes_test.cc – the validation pane's head and rows, a row click, the log
+// pane's lines and end, the metrics pane's table and chart. Saves what it drew
+// to $GPS_SHOTS.
 // SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <cstdlib>
@@ -10,20 +11,24 @@
 #include <QDir>
 #include <QLabel>
 #include <QString>
+#include <QTableWidget>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <QWidget>
 
 #include "doc/session/session.h"
+#include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/panes/logpane.h"
+#include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
 
 namespace engine = gps::engine;
 using gps::testing::Contains;
 using gps::ui::LogPane;
+using gps::ui::MetricsPane;
 using gps::ui::ValidationPane;
 
 namespace {
@@ -126,5 +131,31 @@ int main(int argc, char** argv) {
   Shoot(window, "panes-log");
   log->Clear();
   GPS_CHECK(log->text().empty());
+  std::puts("-- metrics: a row an element, the chart its trends");
+  MetricsPane metrics;
+  metrics.resize(900, 460);
+  metrics.show();
+  GPS_CHECK_EQ(metrics.rows(), 0);
+  gps::doc::Trend trend;
+  for (int i = 1; i <= 40; ++i) {
+    engine::ElementMetrics a;
+    a.element = "videotestsrc_0";
+    a.processing_ms = 1 + (i % 7) * 0.3;
+    a.output_buffers = 7;
+    engine::ElementMetrics b;
+    b.element = "x264enc_1";
+    b.processing_ms = 4 + (i % 5);
+    b.drop_rate_percent = 0;
+    trend.Add(engine::MetricsSample{250.0 * i, {a, b}});
+  }
+  metrics.Show(trend);
+  GPS_CHECK_EQ(metrics.rows(), 2);
+  auto* table = metrics.findChild<QTableWidget*>();
+  GPS_CHECK_EQ(table->item(0, 7)->text().toStdString(), "28.0");  // output/s
+  GPS_CHECK_EQ(table->item(0, 8)->text().toStdString(), "—");     // no QoS
+  GPS_CHECK_EQ(table->item(1, 8)->text().toStdString(), "0");
+  Shoot(metrics, "panes-metrics");
+  metrics.Clear();
+  GPS_CHECK_EQ(metrics.rows(), 0);
   return gps::testing::Finish("panes_test");
 }

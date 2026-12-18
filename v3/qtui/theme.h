@@ -35,6 +35,7 @@ struct Colors {
 };
 
 const Colors& Dark();
+QColor SeriesColor(int index);  // a chart's lines (v2's six, then again)
 QFont UiFont(int point_size = 10);
 QFont MonospaceFont(int point_size = 9);
 

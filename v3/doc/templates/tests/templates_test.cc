@@ -73,8 +73,12 @@ int main(int argc, char** argv) {
       "frames=30\nprop.width=640\n\n"
       "[link:0]\nsrc=cam#1\nsrcpad=f.src\nsink=k\nsinkpad=sink\n\n[expose:n]"
       "\ntarget=cam#1.v.num-buffers\n");
-  auto r = doc::Expand(doc, Library({{"cam", kCam}}));
+  std::map<std::string, std::string> owners;
+  auto r = doc::Expand(doc, Library({{"cam", kCam}}), &owners);
   GPS_CHECK(std::holds_alternative<Graph>(r));
+  GPS_CHECK((owners == std::map<std::string, std::string>{
+                           {"videotestsrc_0", "cam#1"},
+                           {"capsfilter_1", "cam#1"}}));  // k is its own
   if (auto* g = std::get_if<Graph>(&r)) {
     GPS_CHECK_EQ(g->elements().size(), size_t(3));
     GPS_CHECK(g->templates().empty());  // the reference became its content

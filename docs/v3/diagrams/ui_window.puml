@@ -24,6 +24,7 @@ class C_0015569221689972024407 {
 -RefreshNow() : void
 -Run() : void
 -RunFinished(const engine::RunResult & result) : void
+-Sampled(const engine::MetricsSample & sample) : void
 -Save() : bool
 -SaveAs() : bool
 -SaveTemplate() : void
@@ -41,6 +42,7 @@ class C_0015569221689972024407 {
 +idle() const : bool
 +log() const : ui::LogPane &
 +metaObject() const : const QMetaObject *
++metrics() const : ui::MetricsPane &
 +properties() const : ui::PropertyForm &
 +qt_metacall(QMetaObject::Call, int, void **) : int
 +qt_metacast(const char *) : void *
@@ -59,8 +61,10 @@ __
 -elements_ : ui::ElementList *
 -library_ : doc::Library
 -log_ : ui::LogPane *
+-metrics_ : ui::MetricsPane *
 -not_ready_ : QLabel *
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
+-owners_ : std::map<std::string,std::string>
 -panes_ : QTabWidget *
 -prompt_ : qtui::Prompt *
 -properties_ : ui::PropertyForm *
@@ -73,6 +77,7 @@ __
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
 -token_ : std::shared_ptr<engine::CancelToken>
+-trend_ : doc::Trend
 -validation_ : ui::ValidationPane *
 -validation_timer_ : QTimer
 }
@@ -81,6 +86,7 @@ class C_0005550493716368321221 {
 +Finished(const engine::RunResult & result) : void
 +Log(const std::string & line) : void
 +Observer(ui::Window * window) : void
++Sample(const engine::MetricsSample & sample) : void
 __
 -window_ : ui::Window *
 }
@@ -90,6 +96,10 @@ __
 }
 class "ui::ValidationPane" as C_0000439460503619832577
 class C_0000439460503619832577 {
+__
+}
+class "ui::MetricsPane" as C_0002794256366161337099
+class C_0002794256366161337099 {
 __
 }
 class "ui::LogPane" as C_0011620295307077233600
@@ -104,6 +114,7 @@ C_0015569221689972024407 --> C_0017920606684520224913 : -elements_
 C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
 C_0015569221689972024407 --> C_0000439460503619832577 : -validation_
 C_0015569221689972024407 --> C_0011620295307077233600 : -log_
+C_0015569221689972024407 --> C_0002794256366161337099 : -metrics_
 C_0005550493716368321221 --+ C_0015569221689972024407
 C_0005550493716368321221 --> C_0015569221689972024407 : -window_
 

@@ -25,6 +25,7 @@
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QString>
+#include <QTabWidget>
 #include <QTest>
 #include <QTreeWidget>
 #include <Qt>
@@ -44,6 +45,7 @@
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
 #include "ui/panes/logpane.h"
+#include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
 
 namespace engine = gps::engine;
@@ -160,9 +162,19 @@ int main(int argc, char** argv) {
     r.complete = true;
     return r;
   };
-  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions& options,
                       std::shared_ptr<engine::RunObserver> observer) {
     observer->Log("Setting pipeline to PLAYING");
+    GPS_CHECK(options.measure);
+    engine::ElementMetrics src;
+    src.element = "videotestsrc_0";
+    src.processing_ms = 0.4;
+    src.output_buffers = 30;
+    engine::ElementMetrics sink;
+    sink.element = "fakesink_1";
+    sink.processing_ms = 1.5;
+    sink.drop_rate_percent = 0;
+    observer->Sample(engine::MetricsSample{1000, {src, sink}});
     auto control = std::make_unique<Playing>();
     control->observer = std::move(observer);
     return engine::RunHandle(std::move(control));
@@ -220,9 +232,12 @@ int main(int argc, char** argv) {
   w.action(Command::kRun)->trigger();
   GPS_CHECK(QTest::qWaitFor([&] { return Contains(w.log().text(), "PLAYING"); },
                             5000));
+  GPS_CHECK(QTest::qWaitFor([&] { return w.metrics().rows() == 2; }, 5000));
   QApplication::processEvents();
   GPS_CHECK(!w.action(Command::kDelete)->isEnabled() &&
             w.action(Command::kStop)->isEnabled());
+  w.findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
+  Shoot(w, "window-metrics");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK(Contains(w.log().text(), "— Stopped after 1.5 s"));

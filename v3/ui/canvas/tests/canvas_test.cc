@@ -160,5 +160,16 @@ int main(int argc, char** argv) {
   canvas.Show(Document(false), kPads);
   GPS_CHECK(selected.size() == told + 1 &&
             canvas.selection() == Selection("q"));
+
+  std::puts("-- notes under a box make room; {} takes them away");
+  canvas.Show(Document(true), kPads);
+  const QPoint before = *canvas.PadPoint("k", "sink");
+  canvas.ShowNotes({{"v", {"Processing  1.2 ms", "Drop  0.0 %", "Age  —"}},
+                    {"cam#1", {"Max processing  3.0 ms"}}});
+  GPS_CHECK(canvas.PadPoint("v", "src") && canvas.PadPoint("cam#1", "v.src") &&
+            canvas.selection() == Selection("q"));
+  Shoot(canvas, "canvas-notes");
+  canvas.ShowNotes({});
+  GPS_CHECK(*canvas.PadPoint("k", "sink") == before);
   return gps::testing::Finish("canvas_test");
 }

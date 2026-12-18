@@ -22,6 +22,7 @@
 #include "doc/environment/environment.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
+#include "doc/trend/trend.h"
 #include "doc/validationschedule/validationschedule.h"
 #include "engine/api/api.h"
 #include "model/graph/graph.h"
@@ -41,6 +42,7 @@ namespace gps::ui {
 
 class ElementList;
 class LogPane;
+class MetricsPane;
 class PropertyForm;
 class ValidationPane;
 
@@ -69,6 +71,7 @@ class Window : public QMainWindow {
   PropertyForm& properties() const { return *properties_; }
   ValidationPane& validation() const { return *validation_; }
   LogPane& log() const { return *log_; }
+  MetricsPane& metrics() const { return *metrics_; }
 
  protected:
   void closeEvent(QCloseEvent* event) override;
@@ -96,6 +99,7 @@ class Window : public QMainWindow {
   void Schedule();
   void Validate();
   void Run();
+  void Sampled(const engine::MetricsSample& sample);
   void RunFinished(const engine::RunResult& result);
 
   bool AskDiscard();  // true: go on
@@ -117,6 +121,8 @@ class Window : public QMainWindow {
   doc::ValidationSchedule schedule_;
   std::shared_ptr<engine::CancelToken> token_;  // of the validation that runs
   std::optional<engine::RunHandle> run_;
+  doc::Trend trend_;  // of the last run, shown until the document changes
+  std::map<std::string, std::string> owners_;  // its elements' boxes
   int busy_ = 0;
   bool started_ = false;  // the first check has answered
 
@@ -125,6 +131,7 @@ class Window : public QMainWindow {
   PropertyForm* properties_;
   ValidationPane* validation_;
   LogPane* log_;
+  MetricsPane* metrics_;
   QTabWidget* panes_;
   QStackedWidget* center_;
   QLabel* not_ready_;

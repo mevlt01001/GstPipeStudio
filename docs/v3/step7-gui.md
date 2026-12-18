@@ -329,7 +329,7 @@ Ekran görüntülerine ben bakarım (v2'deki gibi). Kullanıcının denemesi §8
 ## 8. 7a'dan sonra sorulacaklar
 
 **Deneme yolu (2026-12-18, kullanıcının seçimi): `.deb`.** `v3/scripts/make_deb.sh` (Docker'da, Qt'nin olduğu yerde) `v3/packaging/`'in
-`studio` bileşenini kurar ve `build-deb-v3/GstPipeStudio-v3-<sürüm>~7a-<ubuntu>-<mimari>.deb` yapar: paket `gstpipestudio-v3`, v2'nin
+`studio` bileşenini kurar ve `build-deb-v3/GstPipeStudio-v3-<sürüm>~<adım>-<ubuntu>-<mimari>.deb` yapar: paket `gstpipestudio-v3`, v2'nin
 `gstpipestudio` paketinin yanına kurulur (`/usr/lib/gstpipestudio-v3`, komut `gstpipestudio-v3`, menüde "GstPipeStudio 3 (preview)").
 İçinde pencere, `gps-engine-worker` ve derlendiği Qt (RPATH + `qt.conf`; `sqldrivers` ve `egldeviceintegrations` dışarıda) var; sistem
 bağımlılıkları `dpkg-shlibdeps`'ten. SDK'lar, `gps-mcp` ve öteki araçlar bu pakette yok. Kullanıcı klasörleri v2'ninkilerle aynıdır
@@ -402,3 +402,35 @@ Carbon'un 2., 10. ve 12. bulguları; çözüm `style-google.md`'ye de yazılır.
 | 11 | `gui_smoke` sonsuz örnekte takılır; testler eksik | §4: Stop, senaryolu `Prompt`, eksik akışlar, `check_uses_test` |
 | 12 | `QObject` alt sınıfları ve clang-tidy; ad alanları; §9.2 | §9.3 (6), §2 ad alanları; §9.2 kullanıcının kararıyla çözüldü |
 | 13 | `model.history` ve `doc.environment` ince | Kalır (§2): ikisinin de ayrı değişen kararı var, arayüzleri yazıldı |
+
+## 11. Adım 7b — ölçüm (Observe), 2026-12-18
+
+Kullanıcı sırayı bana bıraktı ("devam edelim"). Ürünün üç ayağından tasarlamak 7a'da var; gözlemek (Observe) yalnız Log'du. 7b, v2'nin
+"Live metrics" panelini (`gui/document/panes/metrics/telemetrypanel.cpp`) ve kutuların altındaki ölçüm satırlarını
+(`elementitem.cpp`'nin `mergeTelemetry`'si) getirir. Motor tarafı hazır: `RunOptions::measure`, `RunObserver::Sample`, 250 ms'de bir
+örnek (`engine.metrics`).
+
+**Kararlar.**
+1. Run her zaman ölçer (v2'nin ayrı "Start monitoring" düğmesi yok): bir Run, bir gözlem.
+2. Şablon başvurusunun elemanları plana yeni adlarla girer (`doc.templates`'in `Place`'i). Hangi plan elemanının hangi kutuda çizildiğini
+   `doc.templates` bilir; `Expand` bunu isteyene söyler. Başvurunun kutusu, elemanlarının en kötüsünü gösterir (v2: "Max").
+3. Örneklerin tutulması, hızlar (arabellek/s) ve kutu başına en kötü değer Qt'siz bir modülün sırrıdır; panel ve kanvas yalnız gösterir.
+4. Ölçüm satırları bir sonraki Run'a ya da düzenlemeye kadar kalır.
+
+| Modül | Değişiklik | Sır / iş |
+|---|---|---|
+| `doc.templates` | `Expand(doc, source, owners = nullptr)` | yerleştirilen her elemanın başvurusu (`owners[eleman] = başvuru`) |
+| `doc.session` | `Owners()` | `Plan()`'ın her elemanının çizildiği kutu: kendisi ya da geldiği başvuru |
+| `doc.trend` (yeni, L3) | `Trend`: `Clear`, `Add(MetricsSample)`, `elements()`, `Row Last(element)`, `Series(element, Metric)`, `Notes(owners)`; `Text(value, Metric)` | bir Run'ın örnekleri: eleman başına son 120, hızlar, kutu başına en kötü; sayıların yazılışı |
+| `ui.canvas` | `ShowNotes(map<kutu, vector<string>>)` | kutunun altındaki satırlar (neyin yazıldığını bilmez) |
+| `ui.panes` | `MetricsPane`: `Show(const Trend&)`, `Clear()` | tablo, eleman ve ölçü seçimi, eğri |
+| `ui.window` | Run `measure=true`; `Sample` kuyrukla gelir; Metrics sekmesi; doğrulama satırına tıklamak başvuruyu seçer | akış |
+
+**Yapıldı (2026-12-18), tanımdan farkı:** `doc.trend` `Row`/`Point` ve `Number`/`NameOf`/`AllMetrics` verir; satırlar "Processing  1.2
+ms", başvuruda "Max processing …". Kanvas notlarla birlikte grafiği yeniden yerleştirir (notlar kutunun altına yer açar); bunun için
+çizdiği belgeyi ve pad'leri tutar. Grafiğin çizgi renkleri `qtui::SeriesColor` (v2'nin altı rengi). Doğrulama satırına tıklamak da
+`Owners()`'la başvurunun kutusunu seçer. `gui_smoke` gerçek motorla ilk örneği bekler (`smoke-metrics.png`).
+
+Testler: `templates_test` (sahipler), `session_test` (`Owners`), `trend_test` (hız, 120 sınırı, bilinmeyen = −1, kutu başına en kötü,
+yazılış), `panes_test` (tablo satırları), `canvas_test` (satırlar ve ekran görüntüsü), `window_test` (sahte motorun örnekleri → tablo ve
+kutu satırları), `gui_smoke` (gerçek motorla en az bir örnek).

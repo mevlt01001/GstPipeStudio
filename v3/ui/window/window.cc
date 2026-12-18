@@ -40,6 +40,7 @@
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
+#include "doc/trend/trend.h"
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -51,6 +52,7 @@
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
 #include "ui/panes/logpane.h"
+#include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
 
 namespace gps::ui {
@@ -121,6 +123,11 @@ class Window::Observer : public engine::RunObserver {
         window_, [w = window_, line] { w->log_->Append(line); },
         Qt::QueuedConnection);
   }
+  void Sample(const engine::MetricsSample& sample) override {
+    QMetaObject::invokeMethod(
+        window_, [w = window_, sample] { w->Sampled(sample); },
+        Qt::QueuedConnection);
+  }
   void Finished(const engine::RunResult& result) override {
     QMetaObject::invokeMethod(
         window_, [w = window_, result] { w->RunFinished(result); },
@@ -144,6 +151,7 @@ Window::Window(engine::Engine& engine,
       properties_(new PropertyForm),
       validation_(new ValidationPane),
       log_(new LogPane),
+      metrics_(new MetricsPane),
       panes_(new QTabWidget),
       center_(new QStackedWidget),
       not_ready_(new QLabel),
@@ -166,6 +174,7 @@ Window::Window(engine::Engine& engine,
   center_->addWidget(retry_page);
   panes_->addTab(validation_, "Validation");
   panes_->addTab(log_, "Log");
+  panes_->addTab(metrics_, "Metrics");
   auto* middle = new QSplitter(Qt::Vertical);
   middle->addWidget(center_);
   middle->addWidget(panes_);
@@ -247,7 +256,9 @@ Window::Window(engine::Engine& engine,
           });
   connect(validation_, &ValidationPane::ElementClicked, this,
           [this](const std::string& element) {
-            canvas_->Select(element);
+            const auto owners = session_.Owners();  // a template's member
+            const auto owner = owners.find(element);
+            canvas_->Select(owner == owners.end() ? element : owner->second);
             ShowProperties(canvas_->selection());
             Refresh();
           });
@@ -467,6 +478,10 @@ void Window::Changed() {
 }
 
 void Window::ShowDocument() {
+  if (!trend_.empty()) {  // a run's numbers are of the document it ran
+    trend_.Clear();
+    canvas_->ShowNotes({});
+  }
   const model::Graph& g = session_.graph();
   Pads pads;
   for (const model::Graph::Element& e : g.elements()) {
@@ -655,9 +670,21 @@ void Window::Run() {
   }
   log_->Clear();
   panes_->setCurrentWidget(log_);
-  run_.emplace(library_.Run(std::get<model::Plan>(plan), {}, {},
+  trend_.Clear();
+  owners_ = session_.Owners();
+  metrics_->Clear();
+  canvas_->ShowNotes({});
+  engine::RunOptions options;
+  options.measure = true;  // a run is watched
+  run_.emplace(library_.Run(std::get<model::Plan>(plan), {}, options,
                             std::make_shared<Observer>(this)));
   Refresh();
+}
+
+void Window::Sampled(const engine::MetricsSample& sample) {
+  trend_.Add(sample);
+  metrics_->Show(trend_);
+  canvas_->ShowNotes(trend_.Notes(owners_));
 }
 
 void Window::RunFinished(const engine::RunResult& result) {

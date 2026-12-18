@@ -10,6 +10,7 @@
 #define GPS_V3_DOC_TEMPLATES_TEMPLATES_H_
 
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <variant>
@@ -28,9 +29,11 @@ using TemplateSource = std::function<std::variant<model::Graph, std::string>(
 // its prop.<param> values set the template's exposed parameters:
 // "element.property", "element.caps.<field>" (the element's caps property, else
 // its one src link's caps) or "element.<srcpad>.caps.<field>" (that pad's
-// link); "" removes. Errors read "template <name>: <why>".
-std::variant<model::Graph, std::string> Expand(const model::Graph& doc,
-                                               const TemplateSource& source);
+// link); "" removes. Errors read "template <name>: <why>". owners, when given:
+// each element a reference placed, and that reference's id.
+std::variant<model::Graph, std::string> Expand(
+    const model::Graph& doc, const TemplateSource& source,
+    std::map<std::string, std::string>* owners = nullptr);
 
 // Template files: <folder>/templates/<safe name>.conf, then each library folder
 // in order; folder "": the document is in no file yet, the libraries only. A

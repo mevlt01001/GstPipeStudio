@@ -14,6 +14,7 @@
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
 #include "qtui/theme.h"

@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: MIT
 #include "qtui/theme.h"
 
+#include <array>
+#include <cstddef>
+
 #include <QApplication>
 #include <QColor>
 #include <QFont>
@@ -34,6 +37,13 @@ const Colors& Dark() {
       .selection = QColor("#1c3428"),
   };
   return kDark;
+}
+
+QColor SeriesColor(int index) {
+  static constexpr std::array<const char*, 6> kSeries{
+      "#6edc9f", "#7ab8ff", "#38bdf8", "#a78bfa", "#f2b54a", "#34d399"};
+  const int n = static_cast<int>(kSeries.size());
+  return {kSeries[static_cast<std::size_t>(((index % n) + n) % n)]};
 }
 
 QFont UiFont(int point_size) {

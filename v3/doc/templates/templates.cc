@@ -122,8 +122,9 @@ std::variant<Placed, std::string> Place(const Graph& tmpl,
 
 }  // namespace
 
-std::variant<Graph, std::string> Expand(const Graph& doc,
-                                        const TemplateSource& source) {
+std::variant<Graph, std::string> Expand(
+    const Graph& doc, const TemplateSource& source,
+    std::map<std::string, std::string>* owners) {
   model::ElementNames names(doc);
   std::map<std::string, Placed> placed;  // reference id -> what it became
   std::vector<Graph::Template> kept;
@@ -164,7 +165,10 @@ std::variant<Graph, std::string> Expand(const Graph& doc,
   out.SetHeader(header);
   for (const auto& e : doc.elements()) out.Add(e);
   for (const auto& [id, p] : placed) {
-    for (const auto& e : p.elements) out.Add(e);
+    for (const auto& e : p.elements) {
+      out.Add(e);
+      if (owners) (*owners)[e.name] = id;
+    }
     for (const auto& l : p.links) out.Add(l);
   }
   for (Graph::Link l : doc.links()) {

@@ -1,6 +1,6 @@
 // gui_smoke.cc – the window with the real engine: an example is opened,
-// validated, run until its first log line and stopped (the examples are live
-// and never end). Saves what it drew to $GPS_SHOTS.
+// validated, run until its first log line and sample, and stopped (the examples
+// are live and never end). Saves what it drew to $GPS_SHOTS.
 // SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QString>
+#include <QTabWidget>
 #include <QTest>
 
 #include "commands/commands.h"
@@ -22,6 +23,7 @@
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/panes/logpane.h"
+#include "ui/panes/metricspane.h"
 #include "ui/window/window.h"
 
 using gps::commands::Command;
@@ -90,7 +92,9 @@ int main(int argc, char** argv) {
   std::puts("-- run until it logs, then stop");
   w.action(Command::kRun)->trigger();
   GPS_CHECK(QTest::qWaitFor([&] { return !w.log().text().empty(); }, 30000));
-  QTest::qWait(500);
+  GPS_CHECK(QTest::qWaitFor([&] { return w.metrics().rows() > 0; }, 30000));
+  w.findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
+  Shoot(w, "smoke-metrics");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(settled());
   std::printf("%s\n", w.log().text().c_str());

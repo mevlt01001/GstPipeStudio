@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -81,6 +82,9 @@ class Session {
   std::variant<model::Plan, std::string> Plan()
       const;  // all of it, as it is run, saved and packaged; the string: why
               // there is none
+  // The box each element of Plan() is drawn in: itself, or the template
+  // reference it came from. Empty when there is no plan.
+  std::map<std::string, std::string> Owners() const;
   // What validation and Run play: the part a source leads to. The string:
   // there is no plan.
   std::variant<model::Plan, std::string> PlayedPlan() const;

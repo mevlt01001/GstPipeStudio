@@ -197,6 +197,8 @@ int main() {
   os::WriteFileAtomic(folder.path() + "/templates/cam.conf", k_template);
   GPS_CHECK(std::holds_alternative<Plan>(s.Plan()) &&
             std::get<Plan>(s.Plan()).Find("videotestsrc_0"));
+  GPS_CHECK(s.Owners().size() == 1 &&
+            s.Owners().at("videotestsrc_0") == "cam#1");
   Session library(engine, {folder.path() + "/templates"});
   GPS_CHECK(!library.Edit([](Graph& g) -> Why {
     g.Add(Graph::Template{"cam#1", {{"template", "cam"}}});

@@ -107,6 +107,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C55 | Bir metnin C++ kodunda nasıl yazıldığı | `cppliteral` | `cescape`, `pluginscaffolder` |
 | C56 | Yapay zekâya ne sunulduğu: araçlar ve argümanları, kaynaklar, istemler, kılavuz, MCP sürümleri | `ai.tools` | `mcpservercore`, `studio/agents/tools/` |
 | C57 | Bir andan bu yana geçen milisaniye: hangi saat (monoton) ve birim nasıl yazılır | `os.clock` | `engine.supervisor`, `engine.local`, `ai.tools` ve testlerdeki ayrı "geçen ms" yardımcıları |
+| C58 | Bir çalıştırmanın örneklerinden pencerede ne tutulduğu: dizi, hız, bir kutunun en kötüsü, ölçülen sayının yazılışı | `doc.trend` | `telemetrypanel.cpp`, `elementitem.cpp`'nin `mergeTelemetry`'si |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -134,7 +135,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 
 ### 2. Davranışı saklayanlar
 - **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.verdict` (C54), `engine.local` (aynı süreçte uygulama)
-- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.session` (bir belgenin parçalarını birleştiren sahip)
+- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.savepolicy` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.trend` (C58), `doc.session` (bir belgenin parçalarını birleştiren sahip)
 - **Atölye:** `forge.spec` (C28, C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32), `ship.manifest` (C52), `ship.module` (C53)
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (C56), `ui.*` (C37)

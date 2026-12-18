@@ -165,6 +165,16 @@ std::optional<std::string> Session::SaveTemplate(const std::string& name,
                            overwrite);
 }
 
+std::map<std::string, std::string> Session::Owners() const {
+  std::map<std::string, std::string> owners;
+  if (!std::holds_alternative<model::Graph>(
+          Expand(graph_, templates(), &owners))) {
+    return {};
+  }
+  for (const auto& e : graph_.elements()) owners[e.name] = e.name;
+  return owners;
+}
+
 std::variant<model::Plan, std::string> Session::PlayedPlan() const {
   const auto planned = Plan();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;

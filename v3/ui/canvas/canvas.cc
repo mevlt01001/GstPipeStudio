@@ -45,12 +45,14 @@
 namespace gps::ui {
 namespace {
 
-constexpr double kHeader = 40;   // the name and what it is
-constexpr double kRow = 20;      // a pad
-constexpr double kInset = 10;    // text from the box's edge
-constexpr double kDot = 4;       // a pad dot's radius
-constexpr double kHit = 7;       // how near a dot a press takes it
-constexpr double kLinkHit = 10;  // how wide a link is to the mouse
+constexpr double kHeader = 40;    // the name and what it is
+constexpr double kRow = 20;       // a pad
+constexpr double kInset = 10;     // text from the box's edge
+constexpr double kDot = 4;        // a pad dot's radius
+constexpr double kHit = 7;        // how near a dot a press takes it
+constexpr double kLinkHit = 10;   // how wide a link is to the mouse
+constexpr double kNoteLine = 16;  // a line under a box
+constexpr double kNoteGap = 4;    // between a box and its lines
 
 // A link takes a press near its curve, not inside its hull.
 class LinkItem : public QGraphicsPathItem {
@@ -109,7 +111,16 @@ CanvasView::CanvasView(QWidget* parent) : QGraphicsView(parent) {
 
 CanvasView::~CanvasView() = default;
 
+void CanvasView::ShowNotes(const Notes& notes) {
+  notes_ = notes;
+  const model::Graph graph = graph_;
+  const Pads pads = pads_;
+  Show(graph, pads);
+}
+
 void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
+  graph_ = graph;
+  pads_ = pads;
   drag_.reset();
   scene_.clear();
   boxes_.clear();
@@ -166,13 +177,23 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
         ++sink_rows;
       }
     }
-    const double width =
+    double width =
         std::max({bold_metrics.horizontalAdvance(Q(id)),
                   plain_metrics.horizontalAdvance(Q(What(graph, id))),
                   sinks + srcs + 3 * kInset}) +
         2 * kInset;
+    double notes = 0;  // under the box, placed with it
+    if (const auto it = notes_.find(id); it != notes_.end()) {
+      for (const std::string& line : it->second) {
+        width = std::max(width,
+                         plain_metrics.horizontalAdvance(Q(line)) + 2 * kInset);
+      }
+      notes = kNoteGap + kNoteLine * static_cast<double>(it->second.size()) +
+              kNoteGap;
+    }
     measured.push_back(
-        {id, width, kHeader + kRow * std::max({sink_rows, src_rows, 1})});
+        {id, width,
+         kHeader + kRow * std::max({sink_rows, src_rows, 1}) + notes});
   }
   std::vector<layoutengine::Edge> edges;
   for (const auto& l : graph.links()) {
@@ -183,7 +204,28 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
   const qtui::Colors& c = qtui::Dark();
   for (const layoutengine::Box& m : measured) {
     const layoutengine::Placed at = placed.at(m.id);
-    Box box{m.id, QRectF(at.x, at.y, m.width, m.height), {}, nullptr};
+    const auto notes = notes_.find(m.id);
+    const double note_height =
+        notes == notes_.end()
+            ? 0
+            : kNoteGap + kNoteLine * static_cast<double>(notes->second.size()) +
+                  kNoteGap;
+    Box box{
+        m.id, QRectF(at.x, at.y, m.width, m.height - note_height), {}, nullptr};
+    if (notes != notes_.end()) {
+      const QRectF under(box.rect.left(), box.rect.bottom() + kNoteGap,
+                         box.rect.width(), note_height - kNoteGap);
+      QPainterPath round;
+      round.addRoundedRect(under, 4, 4);
+      scene_.addPath(round, Qt::NoPen, QBrush(c.box));
+      double y = under.top() + kNoteGap / 2;
+      for (const std::string& line : notes->second) {
+        Text(scene_, line, font,
+             line == notes->second.front() ? c.text : c.muted,
+             QPointF(under.left() + kInset, y));
+        y += kNoteLine;
+      }
+    }
     QPainterPath outline;
     outline.addRoundedRect(box.rect, 6, 6);
     box.frame = scene_.addPath(outline, QPen(c.line), QBrush(c.panel));

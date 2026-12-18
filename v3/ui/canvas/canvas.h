@@ -36,6 +36,8 @@ using Selection = std::variant<std::monostate, std::string, model::SrcPadKey>;
 // The pads of each box: an element's templates, a reference's open pads
 // (doc::OpenPads). A pad a link names that is not here is drawn too.
 using Pads = std::map<std::string, std::vector<model::PadTemplateInfo>>;
+// Lines drawn under a box (a run's numbers), by box.
+using Notes = std::map<std::string, std::vector<std::string>>;
 
 class CanvasView : public QGraphicsView {
   Q_OBJECT
@@ -48,6 +50,9 @@ class CanvasView : public QGraphicsView {
 
   // Draws it anew; a selection that is gone is told as Selected(nothing).
   void Show(const model::Graph& graph, const Pads& pads);
+  // Lines under the boxes until the next ShowNotes; {} takes them away. The
+  // boxes are placed anew to make room.
+  void ShowNotes(const Notes& notes);
   void Select(const Selection& selection);  // and shows it; no Selected
   const Selection& selection() const { return selection_; }
 
@@ -102,6 +107,9 @@ class CanvasView : public QGraphicsView {
   void Paint();                             // the selection's look
 
   QGraphicsScene scene_;
+  model::Graph graph_;  // what Show drew, to draw it again with notes
+  Pads pads_;
+  Notes notes_;
   std::vector<Box> boxes_;
   std::vector<Link> links_;
   Selection selection_;
