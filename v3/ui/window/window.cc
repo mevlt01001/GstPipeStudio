@@ -30,6 +30,7 @@
 #include <Qt>
 
 #include "commands/commands.h"
+#include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
@@ -87,7 +88,13 @@ Window::Window(engine::Engine& engine, Folders folders,
   Connect();
   refresh_timer_.setSingleShot(true);
   connect(&refresh_timer_, &QTimer::timeout, this, [this] { RefreshNow(); });
-  AddDocument();
+  if (!folders_.backups.empty()) backups_.emplace(folders_.backups);
+  AddDocument();  // the backups first: every tab's work is backed up
+  if (backups_) {
+    for (const doc::Backup& backup : backups_->List()) {
+      Target().Restore(backup);
+    }
+  }
   RefreshNow();
 }
 
@@ -145,7 +152,10 @@ Document& Window::document() const {
 }
 
 void Window::closeEvent(QCloseEvent* event) {
-  for (int i = 0; i < tabs_->count(); ++i) {
+  for (int i = 0; backups_ && i < tabs_->count(); ++i) {  // asks nothing
+    static_cast<Document*>(tabs_->widget(i))->KeepBackup();
+  }
+  for (int i = 0; !backups_ && i < tabs_->count(); ++i) {
     auto* d = static_cast<Document*>(tabs_->widget(i));
     tabs_->setCurrentIndex(i);  // the one asked about is shown
     if (!d->AskDiscard()) {
@@ -340,7 +350,8 @@ void Window::RefreshNow() {
 Document* Window::AddDocument() {
   auto* d = new Document({library_, folders_.template_libraries, *prompt_,
                           folders_.packaging, *properties_,
-                          [this] { return ready_.ready; }});
+                          [this] { return ready_.ready; },
+                          backups_ ? &*backups_ : nullptr});
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
   connect(d, &Document::Said, this,
           [this](const std::string& text) { Say(text); });
@@ -375,6 +386,7 @@ void Window::Import() {
 
 void Window::Close(Document* document) {
   if (!document->AskDiscard()) return;
+  document->DropBackup();
   document->End();
   tabs_->removeTab(tabs_->indexOf(document));
   delete document;

@@ -17,6 +17,7 @@
 #include <Qt>
 
 #include "commands/commands.h"
+#include "doc/backups/backups.h"
 #include "doc/editrules/editrules.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
@@ -26,6 +27,7 @@
 #include "ui/docview/docview.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/hotexit/hotexit.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
@@ -74,6 +76,13 @@ Document::Document(Shared shared)
                std::move(shared.packaging),
                {.busy = [this](int change) { Busy(change); },
                 .say = [this](const std::string& text) { emit Said(text); }}) {
+  if (shared.backups) {
+    hot_exit_ = std::make_unique<HotExit>(
+        *shared.backups, session_,
+        [this](const std::string& text) { emit Said(text); });
+    connect(this, &Document::StateChanged, this,
+            [this] { hot_exit_->Changed(); });
+  }
   Lay();
   Connect();
   ShowDocument();
@@ -200,6 +209,25 @@ void Document::Opened() {
     ShowDocument();
     runs_.ValidateNow();
   });
+}
+
+void Document::Restore(const doc::Backup& backup) {
+  if (auto why = session_.Restore(backup.path, backup.text)) {
+    emit Said("Cannot reopen the backup " + backup.id + ": " + *why);
+    return;
+  }
+  if (hot_exit_) hot_exit_->ContinueFrom(backup.id);
+  Opened();
+  emit FileChanged();
+  emit StateChanged();
+}
+
+void Document::KeepBackup() {
+  if (hot_exit_) hot_exit_->Flush();
+}
+
+void Document::DropBackup() {
+  if (hot_exit_) hot_exit_->Drop();
 }
 
 void Document::SetCurrent(bool current) {

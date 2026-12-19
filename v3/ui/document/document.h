@@ -20,6 +20,7 @@
 #include <QWidget>
 
 #include "commands/commands.h"
+#include "doc/backups/backups.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
@@ -28,6 +29,7 @@
 #include "ui/canvas/canvas.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/hotexit/hotexit.h"
 #include "ui/runflow/runflow.h"
 
 class QTabWidget;
@@ -51,6 +53,7 @@ class Document : public QWidget {
     ExportFlow::Folders packaging;
     PropertyForm& properties;  // shows the current tab's selection
     std::function<bool()> engine_ready;
+    doc::Backups* backups = nullptr;  // hot exit's; none: it is off
   };
   explicit Document(Shared shared);
   Document(const Document&) = delete;
@@ -76,6 +79,11 @@ class Document : public QWidget {
                           const std::optional<std::string>& value);
 
   bool AskDiscard() { return files_.AskDiscard(); }  // true: it may go
+  // Hot exit: work not saved, back from its backup; the window quits (its
+  // backup written now); the tab closes (its backup goes).
+  void Restore(const doc::Backup& backup);
+  void KeepBackup();
+  void DropBackup();
   void End();     // its export stopped, its run ended: before it goes
   void Cancel();  // the status bar's Cancel: a validation, an export
   // A template was saved: what refers to one is shown and validated again
@@ -131,6 +139,7 @@ class Document : public QWidget {
     bool ready = false;
   };
   std::deque<std::shared_ptr<Waiting>> waiting_;
+  std::unique_ptr<HotExit> hot_exit_;  // none: hot exit is off
 
   CanvasView* canvas_;
   ValidationPane* validation_;

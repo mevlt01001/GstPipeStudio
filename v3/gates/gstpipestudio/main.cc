@@ -73,7 +73,8 @@ int main(int argc, char** argv) {
   gps::ui::Window window(engine,
                          {libraries,
                           {places.package_kit, places.plugins},
-                          {places.plugins, places.element_sdk}},
+                          {places.plugins, places.element_sdk},
+                          places.backups},
                          check);
   window.show();
   window.Start();

@@ -7,6 +7,7 @@
 #include "ui/window/window.h"
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -31,6 +32,7 @@
 #include <Qt>
 
 #include "commands/commands.h"
+#include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
@@ -225,7 +227,7 @@ int main(int argc, char** argv) {
 
   const gps::forge::WorkshopOptions elements{folder.path() + "/plugins",
                                              folder.path() + "/no-sdk"};
-  Window w(engine, {{library}, {}, elements}, check, &prompt);
+  Window w(engine, {{library}, {}, elements, ""}, check, &prompt);
   w.show();
   w.Start();
 
@@ -407,9 +409,50 @@ int main(int argc, char** argv) {
   prompt.saves.push_back(SaveAnswer::kDontSave);
   GPS_CHECK(w.close());
 
+  std::puts("-- hot exit: quitting asks nothing; the work comes back");
+  const std::string backups = folder.path() + "/backups";
+  std::size_t in_a = 0;
+  {
+    Window hot(engine, {{library}, {}, elements, backups}, check, &prompt);
+    hot.show();
+    hot.Start();
+    GPS_CHECK(Settled(hot));
+    emit hot.elements().FactoryAdded("fakesink");
+    GPS_CHECK(Settled(hot));
+    prompt.paths.push_back(a);
+    hot.action(Command::kOpen)->trigger();  // the changed one is not taken
+    GPS_CHECK(Settled(hot));
+    in_a = Doc(hot).elements().size();
+    emit hot.elements().FactoryAdded("fakesink");
+    GPS_CHECK(Settled(hot));
+    GPS_CHECK(hot.tabs().count() == 2 && hot.close());
+    GPS_CHECK_EQ(gps::doc::Backups(backups).List().size(), 2U);
+  }
+  {
+    Window again(engine, {{library}, {}, elements, backups}, check, &prompt);
+    again.show();
+    again.Start();
+    GPS_CHECK(Settled(again));
+    GPS_CHECK_EQ(again.tabs().count(), 2);
+    GPS_CHECK(again.session().path() == a && again.session().modified() &&
+              Doc(again).elements().size() == in_a + 1);
+    Shoot(again, "window-hot-exit");
+    prompt.saves.push_back(SaveAnswer::kDontSave);
+    again.action(Command::kCloseTab)->trigger();  // its backup goes
+    GPS_CHECK(Settled(again));
+    GPS_CHECK(again.tabs().count() == 1 && again.session().path().empty() &&
+              again.session().modified() && Doc(again).elements().size() == 1);
+    GPS_CHECK_EQ(gps::doc::Backups(backups).List().size(), 1U);
+    prompt.paths.push_back(folder.path() + "/c.conf");
+    again.action(Command::kSaveAs)->trigger();
+    GPS_CHECK(Settled(again));
+    GPS_CHECK(again.close());  // saved: nothing kept
+    GPS_CHECK(gps::doc::Backups(backups).List().empty());
+  }
+
   std::puts("-- the engine not ready: why, and Retry");
   ready = false;
-  Window late(engine, {{library}, {}, elements}, check, &prompt);
+  Window late(engine, {{library}, {}, elements, ""}, check, &prompt);
   late.show();
   late.Start();
   GPS_CHECK(Settled(late));

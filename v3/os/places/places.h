@@ -23,6 +23,7 @@ struct Places {  // full paths
   std::string plugins;    // custom elements
   std::string templates;  // the template library
   std::string mcp_audit;  // GPS_MCP_AUDIT_DIR
+  std::string backups;    // hot exit's: the documents not saved
   std::vector<std::string>
       template_path;  // GPS_TEMPLATE_PATH: template folders
                       // to look in, whoever the user is

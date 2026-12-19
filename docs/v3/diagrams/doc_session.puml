@@ -26,6 +26,7 @@ class C_0015692005555645138032 {
 +Plan() const : std::variant<model::Plan,std::string>
 +PlayedPlan() const : std::variant<model::Plan,std::string>
 +Redo() : void
++Restore(const std::string & path, std::string_view text) : std::optional<std::string>
 +Save(const std::string & path, bool overwrite) : std::optional<std::string>
 +SaveTemplate(const std::string & name, bool overwrite) const : std::optional<std::string>
 -Show() : void

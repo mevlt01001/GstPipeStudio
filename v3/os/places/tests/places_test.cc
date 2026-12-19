@@ -52,6 +52,7 @@ int main() {
   p = places();
   GPS_CHECK_EQ(p.plugins, S("/data/GstPipeStudio/gstpipestudio/plugins"));
   GPS_CHECK_EQ(p.mcp_audit, S("/state/GstPipeStudio/gstpipestudio/mcp"));
+  GPS_CHECK_EQ(p.backups, S("/state/GstPipeStudio/gstpipestudio/backups"));
 
   setenv("GPS_USER_DIR", "/u", 1);
   setenv("GPS_ELEMENT_SDK_DIR", "/sdk/../kits", 1);
@@ -60,7 +61,7 @@ int main() {
   setenv("GPS_TEMPLATE_PATH", "/a::/b", 1);
   p = places();
   GPS_CHECK(p.plugins == "/u/plugins" && p.templates == "/u/data/templates" &&
-            p.mcp_audit == "/u/state/mcp");
+            p.mcp_audit == "/u/state/mcp" && p.backups == "/u/state/backups");
   GPS_CHECK(p.agent_plugin == "/skills" && p.element_sdk == "/kits" &&
             p.package_kit.rfind("/kit") == p.package_kit.size() - 4);
   GPS_CHECK(p.template_path == (std::vector<S>{"/a", "/b"}));

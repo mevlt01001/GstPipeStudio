@@ -1,0 +1,52 @@
+// backups.cc – see backups.h.
+// SPDX-License-Identifier: MIT
+#include "doc/backups/backups.h"
+
+#include <chrono>
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "os/files/files.h"
+
+namespace gps::doc {
+
+std::string Backups::NewId() const {
+  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                      std::chrono::system_clock::now().time_since_epoch())
+                      .count();
+  for (int n = 0;; ++n) {
+    char id[48];
+    std::snprintf(id, sizeof id, "%015lld-%d", static_cast<long long>(ms), n);
+    if (!os::Exists(folder_ + "/" + id + ".conf") &&
+        !os::Exists(folder_ + "/" + id + ".path")) {
+      return id;
+    }
+  }
+}
+
+std::optional<std::string> Backups::Write(const Backup& backup) {
+  const std::string stem = folder_ + "/" + backup.id;
+  if (auto why = os::WriteFileAtomic(stem + ".conf", backup.text)) return why;
+  return os::WriteFileAtomic(stem + ".path", backup.path);
+}
+
+void Backups::Remove(const std::string& id) {
+  os::Remove(folder_ + "/" + id + ".path");  // not a backup from here on
+  os::Remove(folder_ + "/" + id + ".conf");
+}
+
+std::vector<Backup> Backups::List() const {
+  std::vector<Backup> list;
+  for (const std::string& file : os::FilesIn(folder_, ".path")) {
+    const std::string stem = file.substr(0, file.size() - 5);
+    const auto path = os::ReadFile(file);
+    const auto text = os::ReadFile(stem + ".conf");
+    if (!path || !text) continue;
+    list.push_back({stem.substr(stem.rfind('/') + 1), *path, *text});
+  }
+  return list;
+}
+
+}  // namespace gps::doc

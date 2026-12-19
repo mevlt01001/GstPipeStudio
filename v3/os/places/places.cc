@@ -55,6 +55,7 @@ Places places() {
   p.plugins = (user.empty() ? data : AbsolutePath(user)) + "/plugins";
   p.templates = data + "/templates";
   p.mcp_audit = folder("GPS_MCP_AUDIT_DIR", state + "/mcp");
+  p.backups = state + "/backups";
   p.template_path = PathList(Variable("GPS_TEMPLATE_PATH"));
   return p;
 }

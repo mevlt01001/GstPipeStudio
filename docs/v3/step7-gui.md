@@ -551,3 +551,26 @@ hazırdı.
 Testler: `spec_test` (her türün başlangıç tanımı kurallara uyar, türü odur), `commands_test`, `window_test` (SDK yokken: eleman
 yapılır, kaynağı gösterilir, derleme hatası söylenir; Build hangisini sorar), `gui_smoke` (gerçek SDK ile `smoke_filter` derlenir,
 kurulur, motorun kataloğundadır). `.deb`'in SDK'sı ana makinede `gps-element` ile bir eleman derledi.
+
+## 17. Adım 7g — sıcak çıkış (hot exit), 2026-12-19
+
+v2'nin `BackupService` + `DocumentBackup` + `documenttiming`'inin (C25'in sıcak çıkış yarısı) sade karşılığı.
+
+**Kararlar.**
+1. Kaydedilmemiş bir sekmenin işi, son değişiklikten 1 s sonra yedeklenir (`ui::HotExit`, her sekmede bir tane). Belge dosyasının
+   tuttuğuna dönünce (kaydedildi) yedeği gider.
+2. Pencereyi kapatmak bir şey sormaz: bekleyen yedekler o an yazılır. Sonraki açılış sekmeleri sırasıyla, değişiklikleriyle geri
+   getirir (`Session::Restore`: kaydedilene dek "değişmiş"; geri alma geçmişi yoktur). Sekmeyi kapatmak eskisi gibi sorar; kaydedilmeden
+   kapanan sekmenin yedeği gider.
+3. Yedeğin dosyaları `doc.backups`'ın sırrı (L1, Qt'siz): `<id>.conf` belgenin metni (önce yazılır), `<id>.path` hangi dosyanın
+   olduğu ("" hiçbiri; en son yazılır, o yoksa yedek sayılmaz). Kimlikler yapıldıkları sırayla dizilir.
+4. Klasör `os::places().backups` (`$XDG_STATE_HOME/GstPipeStudio/gstpipestudio/backups`, `GPS_USER_DIR` ile `<user>/state/backups`);
+   uygulama (gate) pencereye verir. Klasör verilmezse (testler) sıcak çıkış kapalıdır: kapatmak eskisi gibi her değişmiş sekmeyi sorar.
+5. Açılmayan bir yedek (bozuk metin) silinmez: durum çubuğu nedenini ve kimliğini söyler, metin klasörde kalır.
+
+**Bilinen sınırlar.** v2 aynı anda çalışan iki uygulamayı bir kilitle ayırıyordu; v3'te ikisi aynı yedekleri görür (ikincisi
+birincinin yedeklerini de açar). Sürüm geçmişi ve dosya izleyici gelmedi.
+
+Testler: `backups_test` (yazılır, sırayla listelenir, yarım olan sayılmaz, silinir), `session_test` (Restore: bozuk metin, değişmiş
+kalır, değişiklik üstüne açılmaz, kaydedince temiz), `places_test`, `window_test` (iki değişmiş sekme: kapatmak sormaz, iki yedek;
+yeni pencere ikisini geri açar; kaydedilmeden kapanan sekmenin yedeği gider; kaydedilenle kapatınca klasör boşalır).

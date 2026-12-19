@@ -186,6 +186,22 @@ int main() {
             s.graph().elements().size() == 2 && !s.validation() &&
             s.graph().header().complete);
 
+  std::puts("-- restore: a backup's text, modified until saved");
+  {
+    Session r(engine, {});
+    const std::string text = *os::ReadFile(file);
+    GPS_CHECK(Says(r.Restore(file, "x\n"), "line 1: expected key=value"));
+    GPS_CHECK(!r.Restore(file, text) && r.path() == file && r.modified() &&
+              r.graph().elements().size() == 2 && !r.CanUndo());
+    GPS_CHECK(!AddElement(r, "more", "fakesink"));
+    GPS_CHECK(Says(r.Restore("", text), "changes that are not saved"));
+    r.Undo();
+    GPS_CHECK(r.modified());  // still not what the file holds
+    GPS_CHECK(!r.Save("", false) && !r.modified());
+    Session u(engine, {});
+    GPS_CHECK(!u.Restore("", text) && u.path().empty() && u.modified());
+  }
+
   std::puts("-- templates: beside the file, then the library");
   const char* const k_template =
       "[gstpipestudio]\nversion=1\n\n[element:v]\nfactory=videotestsrc\n";

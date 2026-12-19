@@ -7,6 +7,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -121,6 +122,22 @@ std::optional<std::string> Session::Open(const std::string& path) {
   if (auto* e = std::get_if<ConfError>(&read)) return file + ": " + e->text();
   Start(std::get<model::Graph>(std::move(read)));
   path_ = file;
+  return std::nullopt;
+}
+
+std::optional<std::string> Session::Restore(const std::string& path,
+                                            std::string_view text) {
+  const bool empty = graph_.elements().empty() && graph_.templates().empty();
+  if (modified() && !empty) {
+    return "the document has changes that are not saved";
+  }
+  auto read = ReadConf(text);
+  if (auto* e = std::get_if<ConfError>(&read)) {
+    return (path.empty() ? std::string("the backup") : path) + ": " + e->text();
+  }
+  Start(std::get<model::Graph>(std::move(read)));
+  path_ = path.empty() ? path : os::AbsolutePath(path);
+  file_at_ = -1;  // no state of its history is in the file
   return std::nullopt;
 }
 

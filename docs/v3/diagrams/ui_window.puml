@@ -43,6 +43,7 @@ class C_0015569221689972024407 {
 __
 -actions_ : std::map<commands::Command,QAction *>
 -background_ : qtui::Background
+-backups_ : std::optional<doc::Backups>
 -busy_ : int
 -cancel_ : QPushButton *
 -center_ : QStackedWidget *
@@ -65,6 +66,7 @@ __
 class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
 __
++backups : std::string
 +elements : forge::WorkshopOptions
 +packaging : ExportFlow::Folders
 +template_libraries : std::vector<std::string>

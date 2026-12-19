@@ -98,7 +98,7 @@ int main(int argc, char** argv) {
   prompt.folder = out.path();
   Window w(
       engine,
-      {{}, {std::getenv("GPS_KIT"), ""}, {plugins, std::getenv("GPS_SDK")}},
+      {{}, {std::getenv("GPS_KIT"), ""}, {plugins, std::getenv("GPS_SDK")}, ""},
       [&] { return gps::doc::Check("", engine.Version()); }, &prompt);
   w.show();
   w.Start();

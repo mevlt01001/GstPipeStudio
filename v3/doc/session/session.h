@@ -11,6 +11,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -72,6 +73,10 @@ class Session {
       bool overwrite);  // "": the file it is in; overwrite: another file that
                         // is there
   void New();           // an empty document in no file; what was there is gone
+  // Work that was not saved, back from hot exit's backup: text, as a .conf, of
+  // the file at path ("": in none). Modified until saved; not over changes.
+  std::optional<std::string> Restore(const std::string& path,
+                                     std::string_view text);
 
   // A step back or forth is a change too: it takes the validation away.
   bool CanUndo() const { return history_.CanUndo(); }

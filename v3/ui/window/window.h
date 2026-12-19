@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,7 @@
 #include <QTimer>
 
 #include "commands/commands.h"
+#include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
@@ -53,6 +55,7 @@ class Window : public QMainWindow {
     std::vector<std::string> template_libraries;  // doc::Session's
     ExportFlow::Folders packaging;                // the kit, the plugins
     forge::WorkshopOptions elements;  // the custom elements' and the SDK
+    std::string backups;  // hot exit's: "" asks before quitting instead
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -103,6 +106,7 @@ class Window : public QMainWindow {
 
   doc::Library library_;
   Folders folders_;
+  std::optional<doc::Backups> backups_;  // none: hot exit is off
   std::function<doc::Readiness()> check_;
   std::unique_ptr<qtui::Prompt> own_prompt_;
   qtui::Prompt* prompt_;
