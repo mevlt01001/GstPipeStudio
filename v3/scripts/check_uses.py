@@ -17,6 +17,9 @@ cannot say:
 4. Every C++ file of v3 starts with its job line (// <file name> – <job>), its top comment ends with the license line,
    and a header is guarded as Google's: #ifndef/#define GPS_<PATH>_ right after that comment, #endif  // GPS_<PATH>_
    last (v3/doc/session/session.h -> GPS_V3_DOC_SESSION_SESSION_H_).
+5. Every module the window uses, but for the window's own (qtui, ui.*), is used by another program too: what the
+   interface can do, a command line can (docs/v3/step8-core.md, K2). WAITING names those only a long-lived program can
+   use, until that program is there; each says why.
 """
 import os
 import re
@@ -32,6 +35,14 @@ KEYWORDS = ("SOURCES", "DEPS", "LIBS", "TEST_DEPS")
 CXX = (".h", ".cc", ".cpp", ".cxx", ".c", ".hpp", ".hh", ".hxx")
 FILE_NAME = re.compile(r"[a-z0-9_]+\.(cc|h)")
 LICENSE = "// SPDX-License-Identifier: MIT"
+WINDOW = "gates.gstpipestudio"
+# Used by the window only, until the studio's server (step 8h) uses them: they need a program that lives on.
+WAITING = {
+    "commands": "which command can be given now: a running pipeline, the last validation",
+    "doc.hotexit": "when a backup is written: a second after the last change",
+    "doc.trend": "the metrics of a run as they come: rates, each box's worst",
+    "doc.validationschedule": "when a validation starts after an edit",
+}
 
 
 def read(path):
@@ -149,6 +160,28 @@ def check(root):
 
     for name in mods:
         level(name)
+
+    def reached(start):
+        seen, todo = set(), [start]
+        while todo:
+            for d in mods[todo.pop()]["deps"]:
+                if d in mods and d not in seen:
+                    seen.add(d)
+                    todo.append(d)
+        return seen
+
+    others = set()
+    for name in mods:
+        if name.startswith("gates.") and name != WINDOW:
+            others |= reached(name)
+    if WINDOW in mods:
+        for name in sorted(reached(WINDOW)):
+            if QT_MODULE.fullmatch(name) or name in others:
+                if name in WAITING and name in others:
+                    problems.append(f"{name}: another program uses it now; take it out of WAITING")
+                continue
+            if name not in WAITING:
+                problems.append(f"{name}: only the window uses it; give a command line program its use (K2)")
     return mods, problems, levels
 
 

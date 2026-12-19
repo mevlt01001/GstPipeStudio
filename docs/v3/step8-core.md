@@ -454,3 +454,25 @@ Yeni arayüz kendi tercihlerini nasıl saklayacağını kendi seçecek (tarayıc
 
 Testler: `projectfile_test` (yeni; v2'nin dosyası okunur), `cli_project_test.py` (yeni), `cli_doc_test.py` (projedeki bir
 pipeline'ın kaydı bir sürüm saklar, projeye yazılır).
+
+## 14. 8i yapıldı — K2 artık denetleniyor (2026-12-19)
+
+`check_uses.py`'nin 5. kuralı: pencerenin kullandığı her modül (pencerenin kendi modülleri `qtui`, `ui.*` dışında) başka bir
+program tarafından da kullanılır. Bu, K2'nin denetlenebilen yüzü: arayüzün yapabildiğini bir komut satırı programı da yapabilir.
+`lint.sh` ve CI bunu her çalışmada denetler.
+
+Bugün dört modüle yalnız pencere ulaşıyor; dördü de yaşayan bir süreç ister, bir komut satırı çağrısı değil. `WAITING`
+listesinde, nedenleriyle:
+
+| Modül | Neden yaşayan bir süreç |
+|---|---|
+| `commands` | Hangi komut şimdi verilebilir: çalışan bir pipeline, son doğrulama |
+| `doc.hotexit` | Yedeğin ne zaman yazıldığı: son değişiklikten bir saniye sonra |
+| `doc.trend` | Bir çalıştırmanın ölçümleri geldikçe: hızlar, her kutunun en kötüsü |
+| `doc.validationschedule` | Bir düzenlemeden sonra doğrulamanın ne zaman başladığı |
+
+Bunları 8h'nin sunucusu kullanacak; o zaman liste boşalır. Liste kendiliğinden eskimez: bir modül başka bir programca
+kullanılmaya başlarsa denetim onu listeden çıkarmayı ister.
+
+**K3 (`ui.*` kural taşımaz)** tam olarak denetlenemez: bir kuralın arayüzün içinde yazılı olduğunu bir araç bilemez. 8a ve 8f'de
+gözle bulunanlar indirildi; yeni arayüzün kodu da aynı gözle okunacak.
