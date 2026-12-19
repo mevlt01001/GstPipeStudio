@@ -109,6 +109,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C57 | Bir andan bu yana geçen milisaniye: hangi saat (monoton) ve birim nasıl yazılır | `os.clock` | `engine.supervisor`, `engine.local`, `ai.tools` ve testlerdeki ayrı "geçen ms" yardımcıları |
 | C58 | Bir çalıştırmanın örneklerinden pencerede ne tutulduğu: dizi, hız, bir kutunun en kötüsü, ölçülen sayının yazılışı | `doc.trend` | `telemetrypanel.cpp`, `elementitem.cpp`'nin `mergeTelemetry`'si |
 | C59 | Bir JSON çağrısının argümanları: türleri, hangi değerleri aldığı, yanlış bir çağrıya ne denir | `calls` | `ai.tools`'un `Argument`'ı ve denetimi |
+| C60 | Kataloğun bir arama ve üç seçimle süzülmesi: kaynak/süzgeç/hedef, pad türü, alan (sınıfın kelimeleri; DeepStream: NVIDIA'nın) ve seçimlerin komut satırı ile menüdeki adları | `model.factoryfilter` | `pickerpage.cpp`'nin rol, pad ve alan süzgeçleri |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 

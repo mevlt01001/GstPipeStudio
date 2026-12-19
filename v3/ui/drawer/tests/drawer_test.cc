@@ -16,6 +16,7 @@
 #include <QDir>
 #include <QEvent>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMetaObject>
@@ -26,6 +27,7 @@
 #include <Qt>
 
 #include "model/catalog/catalog.h"
+#include "model/factoryfilter/factoryfilter.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/drawer/elementlist.h"
@@ -88,9 +90,15 @@ int main(int argc, char** argv) {
                    [&](const std::string& f) { factories_added.push_back(f); });
   QObject::connect(list, &ElementList::TemplateAdded,
                    [&](const std::string& t) { templates_added.push_back(t); });
-  list->Show({Entry("videotestsrc", "Video test source"),
-              Entry("fakesink", "Fake Sink"), Entry("tee", "Tee pipe fitting")},
-             {"cam"});
+  model::FactoryEntry src = Entry("videotestsrc", "Video test source");
+  src.is_source = true;
+  model::FactoryEntry sink = Entry("fakesink", "Fake Sink");
+  sink.is_sink = true;
+  sink.klass = "Sink";
+  model::FactoryEntry tee = Entry("tee", "Tee pipe fitting");
+  tee.klass = "Generic";
+  tee.has_request_src = true;
+  list->Show({src, sink, tee}, {"cam"});
   GPS_CHECK_EQ(list->shown(), 4);
   auto* search = list->findChild<QLineEdit*>();
   QTest::keyClicks(search, "video test");
@@ -106,6 +114,30 @@ int main(int argc, char** argv) {
   auto* items = list->findChild<QListWidget*>();
   emit items->itemActivated(items->item(2));  // a double click on fakesink
   GPS_CHECK(factories_added.back() == "fakesink");
+
+  std::puts("-- the filters: role, pads, domain; a template only by text");
+  auto* toggle = list->findChild<QToolButton*>("FilterToggle");
+  auto* panel = list->findChild<QWidget*>("FilterPanel");
+  GPS_CHECK(!panel->isVisible());
+  toggle->click();
+  GPS_CHECK(panel->isVisible());
+  list->Choose(gps::model::RoleChoice::kSink, gps::model::PadsChoice::kAny,
+               gps::model::DomainChoice::kAny);
+  GPS_CHECK_EQ(list->shown(), 1);  // fakesink; the template is hidden
+  GPS_CHECK_EQ(toggle->text().toStdString(), "Filter · 1");
+  auto* domain = list->findChild<QComboBox*>("FilterDomain");
+  domain->setCurrentIndex(static_cast<int>(gps::model::DomainChoice::kVideo));
+  GPS_CHECK_EQ(list->shown(), 0);  // no video sink here
+  GPS_CHECK(list->findChild<QLabel*>("FilterCount")->text().startsWith("0 of"));
+  list->findChild<QToolButton*>("FilterClear")->click();
+  GPS_CHECK_EQ(list->shown(), 4);
+  GPS_CHECK_EQ(toggle->text().toStdString(), "Filter");
+  list->Choose(gps::model::RoleChoice::kSource, gps::model::PadsChoice::kAny,
+               gps::model::DomainChoice::kAny);
+  Shoot(drawer, "drawer-filters");
+  list->Choose(gps::model::RoleChoice::kAny, gps::model::PadsChoice::kAny,
+               gps::model::DomainChoice::kAny);
+  toggle->click();
 
   std::puts("-- an element: an editor by kind; read-only and object left out");
   Told changed;

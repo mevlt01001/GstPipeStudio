@@ -161,6 +161,13 @@ QToolButton#MetricChip:hover, QToolButton#ElementChip:hover {
 QToolButton#MetricChip:checked { background: @accent_soft;
   border-color: @accent; color: @text; }
 QToolButton#ElementChip:checked { background: @raised; color: @text; }
+QToolButton#FilterToggle { border: 1px solid @line; border-radius: 6px;
+  padding: 4px 8px; color: @muted; }
+QToolButton#FilterToggle:hover, QToolButton#FilterToggle:checked {
+  color: @text; border-color: @line_strong; }
+QToolButton#FilterToggle[active="true"] { color: @accent; border-color: @accent; }
+QToolButton#FilterClear { border: 0; color: @accent; padding: 2px 0; }
+QToolButton#FilterClear:hover { text-decoration: underline; }
 QToolButton#Search:hover { border-color: @line_strong; }
 QFrame#Palette { background: @raised; border: 1px solid @line_strong;
   border-radius: 10px; }

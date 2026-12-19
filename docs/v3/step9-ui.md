@@ -125,3 +125,16 @@ number means or watch several.
   ELEMENT chips in each line's colour (click hides a line, hover picks it out, a table row does too); a hover on
   a chart shows that moment's values. The table leaves out a column no element knows; its headers tell the same
   meaning. Charts and table share a dragged border.
+
+## 10. 10c – the element list's filters, as v2's picker had
+
+- `model.factoryfilter` (L2, new, C60): what a typed text (every word, anywhere in the name, long name or
+  class) and three choices leave of the catalog: role (sources, filters, sinks), pads (always, sometimes,
+  request) and domain (video, audio, network: the class's words; DeepStream: NVIDIA's own), and the words a
+  command line and a menu use for each.
+- `gps-inspect list [--text <words>] [--role source|filter|sink] [--pads always|sometimes|request]
+  [--domain video|audio|network|deepstream]` uses it: the same filter without the window.
+- The element list: a "Filter" button beside the search opens Role, Pads and Domain (each choice's hover
+  says what it means), says how many choices narrow ("Filter · 2") and "N of M shown"; "Clear filters". A
+  row shows the name and, under it, the long name; NVIDIA's elements have a green dot. A template has no role
+  or pads: only the text finds it, and a choice hides it.

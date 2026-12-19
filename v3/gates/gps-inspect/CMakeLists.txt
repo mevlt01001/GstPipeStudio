@@ -1,4 +1,4 @@
-gps_program(gates.gps-inspect gps-inspect SOURCES main.cc DEPS engine.api engine.local gst.base os.cli wire)
+gps_program(gates.gps-inspect gps-inspect SOURCES main.cc DEPS engine.api engine.local gst.base model.factoryfilter os.cli wire)
 
 # Acceptance: v2's own CLI test, unchanged.
 add_test(NAME gates.gps-inspect.cli_inspect

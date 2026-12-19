@@ -1,6 +1,7 @@
 // main.cc – gps-inspect: the registry's answers with v2's contract
 // (tests/cli/cli_inspect_test.py is its acceptance test).
-//   gps-inspect version | list | element <factory> | plugin-file <module> |
+//   gps-inspect version | list [--text <words>] [--role <r>] [--pads <p>]
+//   [--domain <d>] | element <factory> | plugin-file <module> |
 //   compatible [--caps <caps>] | caps <caps>
 // One JSON line on stdout. Exit 0 for every answer, errors included; 1 when
 // `version` finds GStreamer unable to start; 2 for usage. plugin-file loads the
@@ -9,8 +10,11 @@
 // rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
 #include <iterator>
+#include <optional>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -18,6 +22,7 @@
 #include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "gst/base/init.h"
+#include "model/factoryfilter/factoryfilter.h"
 #include "os/cli/cli.h"
 #include "wire/wire.h"
 
@@ -25,6 +30,7 @@ namespace {
 
 namespace engine = gps::engine;
 namespace gst = gps::gst;
+namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
 using Arguments = std::vector<std::string>;
@@ -49,14 +55,43 @@ bool NoOperands(const Arguments& args) { return args.size() == 1; }
 bool OneOperand(const Arguments& args) { return args.size() == 2; }
 auto same = [](const auto& v) { return v; };
 
+// list's options, each at most once; nothing when one is wrong.
+std::optional<model::FactoryFilter> FilterOf(const Arguments& args) {
+  model::FactoryFilter filter;
+  std::set<std::string> seen;
+  for (std::size_t i = 1; i < args.size(); i += 2) {
+    if (i + 1 >= args.size() || !seen.insert(args[i]).second) {
+      return std::nullopt;
+    }
+    const std::string& value = args[i + 1];
+    if (args[i] == "--text") {
+      filter.text = value;
+    } else if (args[i] == "--role" && model::RoleNamed(value)) {
+      filter.role = *model::RoleNamed(value);
+    } else if (args[i] == "--pads" && model::PadsNamed(value)) {
+      filter.pads = *model::PadsNamed(value);
+    } else if (args[i] == "--domain" && model::DomainNamed(value)) {
+      filter.domain = *model::DomainNamed(value);
+    } else {
+      return std::nullopt;
+    }
+  }
+  return filter;
+}
+
 const Command kCommands[]{
     {"version", "", NoOperands,
      [](engine::Catalog& c, const Arguments&) {
        return wire::ToJson(c.Version());
      }},
-    {"list", "", NoOperands,
-     [](engine::Catalog& c, const Arguments&) {
-       return wire::ToJson(wire::FactoryList{c.Factories()});
+    {"list",
+     " [--text <words>] [--role source|filter|sink]"
+     " [--pads always|sometimes|request]"
+     " [--domain video|audio|network|deepstream]",
+     [](const Arguments& a) { return FilterOf(a).has_value(); },
+     [](engine::Catalog& c, const Arguments& a) {
+       return wire::ToJson(
+           wire::FactoryList{model::Filtered(*FilterOf(a), c.Factories())});
      }},
     {"element", " <factory>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
