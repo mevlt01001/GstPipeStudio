@@ -58,6 +58,30 @@ with tempfile.TemporaryDirectory() as tmp:
     code, removed = run("edit", doc, "-", stdin='[{"op":"remove_element","element":"fakesink_1"}]')
     check(code == 0 and len(removed["graph"]["elements"]) == 1, f"from stdin: {removed}")
 
+    print("-- versions: a document's saves keep none (projects and templates do)")
+    code, versions = run("versions", doc)
+    check(code == 0 and versions["versions"] == [], f"versions: {versions}")
+
+    print("-- backups: listed, recovered into a file of their own, discarded")
+    backups = os.path.join(user, "state", "backups")
+    os.makedirs(backups)
+    for bid, path in (("001-0", doc), ("002-0", "")):
+        open(os.path.join(backups, bid + ".conf"), "w").write(open(doc).read())
+        open(os.path.join(backups, bid + ".path"), "w").write(path)
+    code, listed = run("backups")
+    check(code == 0 and listed["backups"] == [{"id": "001-0", "path": doc}, {"id": "002-0", "path": ""}],
+          f"backups: {listed}")
+    code, refused = run("recover", "001-0", doc)
+    check(code == 1 and "already" in refused["error"], f"not over a file: {refused}")
+    got = os.path.join(tmp, "got.conf")
+    code, recovered = run("recover", "001-0", got)
+    check(code == 0 and recovered["path"] == got and len(recovered["graph"]["elements"]) == 1 and os.path.exists(got),
+          f"recovered: {recovered}")
+    code, left = run("discard", "002-0")
+    check(code == 0 and left["backups"] == [], f"discarded: {left}")
+    code, none = run("discard", "002-0")
+    check(code == 1 and "no backup" in none["error"], f"no such backup: {none}")
+
     print("-- usage")
     for args in ((), ("edit", doc), ("edit", doc, "{not json"), ("show",), ("fly", doc)):
         code, answer = run(*args)

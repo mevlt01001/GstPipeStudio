@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "doc/conffile/conffile.h"
+#include "doc/versions/versions.h"
 #include "gst/value/caps.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -290,7 +291,9 @@ std::optional<std::string> SaveTemplate(const Graph& doc,
   Graph::Header header = content.header();
   header.name = name;
   content.SetHeader(header);
-  return os::WriteFileAtomic(path, WriteConf(content));
+  const std::string text = WriteConf(content);
+  if (auto why = KeepVersion(path, text)) return why;  // what it goes over
+  return os::WriteFileAtomic(path, text);
 }
 
 std::optional<std::string> KeepTemplates(const Graph& doc,

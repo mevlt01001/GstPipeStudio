@@ -16,6 +16,7 @@
 #include <gst/gst.h>
 
 #include "doc/conffile/conffile.h"
+#include "doc/versions/versions.h"
 #include "model/graph/graph.h"
 #include "testing/check.h"
 
@@ -225,6 +226,10 @@ int main(int argc, char** argv) {
       doc::SaveTemplate(good, source, "whole/rig", lib, false).value_or(""),
       "there is a template at " + lib + "/whole_rig.conf already");
   GPS_CHECK(!doc::SaveTemplate(good, source, "whole rig", lib, true));
+  GPS_CHECK(doc::Versions(lib + "/whole_rig.conf").empty());  // the same text
+  good.Add(Graph::Element{"more", "fakesink", "", {}, {}, {}});
+  GPS_CHECK(!doc::SaveTemplate(good, source, "whole rig", lib, true));
+  GPS_CHECK_EQ(doc::Versions(lib + "/whole_rig.conf").size(), 1U);  // went over
   GPS_CHECK(
       Contains(doc::SaveTemplate(Graph{}, source, "x", lib, false).value_or(""),
                "nothing in the document"));

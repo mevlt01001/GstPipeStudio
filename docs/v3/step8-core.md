@@ -320,3 +320,27 @@ Testler: `calls_test`, `editops_test`, `cli_doc_test.py` (yeni); `tools_test` ve
 
 **Kalan, 8b'nin dışında:** `doc.view`'ın cevaplarını (`pads`, seçimin gösterdiği) komut satırına açmak bir JSON biçimi ister;
 8f (yerleşim) ve 8h (sunucu) ile birlikte yapılacak.
+
+## 9. 8c yapıldı — yedekler ve sürüm geçmişi komut satırından (2026-12-19)
+
+- **`doc.versions` (L1, yeni):** Bir kaydın üstüne yazdığı dosyanın eski hâli yanında saklanır:
+  `<klasör>/.gpsstudio/history/<dosya adı>/<UTC zaman>-<sıra>.conf` (v2'nin yeri). En yeni 50 tanesi kalır. Dosya henüz yoksa ya da
+  aynı metni tutuyorsa bir şey saklanmaz. v2 bunu projeler ve kütüphane şablonları için yapıyordu; v3'te de öyle:
+  `doc::SaveTemplate` bir şablonun üstüne yazarken eskisini saklar. Projeler 8g'de gelince onlar da saklayacak. Sıradan bir
+  `.conf` kaydı sürüm saklamaz (v2 de saklamıyordu).
+- **`gps-doc`'a dört komut:**
+
+```
+gps-doc versions <pipeline.conf>                 # {"versions":[{"saved","path"}]}, en yeni önce
+gps-doc backups                                  # sıcak çıkışın yedekleri: [{"id","path"}]
+gps-doc recover <yedek id> <pipeline.conf>       # yedeği kendi dosyasına yazar (var olanın üstüne değil), yedek gider
+gps-doc discard <yedek id>                       # yedek gider
+```
+
+Yedekler `os::places().backups` klasöründen okunur; pencere ile aynı yer.
+
+Testler: `versions_test` (yeni), `templates_test` (üstüne yazınca bir sürüm; aynı metinde yok), `cli_doc_test.py` (versions, backups,
+recover, discard).
+
+**Bilinen sınır:** Bir sürümü geri yüklemek için ayrı bir komut yok; sürüm bir `.conf` dosyasıdır, `gps-doc show` ile okunur,
+kopyalanarak geri alınır.

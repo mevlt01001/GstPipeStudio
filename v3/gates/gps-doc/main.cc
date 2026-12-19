@@ -4,6 +4,10 @@
 //   gps-doc show <pipeline.conf>
 //   gps-doc edit <pipeline.conf> <operations JSON | ->
 //   gps-doc operations
+//   gps-doc versions <pipeline.conf>           what saves went over
+//   gps-doc backups                            hot exit's, not saved
+//   gps-doc recover <backup id> <pipeline.conf>
+//   gps-doc discard <backup id>
 // One JSON line on stdout; logs on stderr. Exit: 0 done, 1 not done (the file
 // is as it was), 2 usage or GStreamer cannot start. Each call opens the file,
 // does one thing and writes it: the file is the state. A gate: it reads
@@ -15,11 +19,15 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
+#include "doc/backups/backups.h"
 #include "doc/editops/editops.h"
+#include "doc/editrules/editrules.h"
 #include "doc/session/session.h"
+#include "doc/versions/versions.h"
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
@@ -38,7 +46,9 @@ namespace wire = gps::wire;
 
 const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
-    "<pipeline.conf> <operations JSON | -> | operations";
+    "<pipeline.conf> <operations JSON | -> | operations | versions "
+    "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
+    "discard <backup id>";
 
 int Usage(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
@@ -71,33 +81,84 @@ void Document(gps::json::Writer& w, const doc::Session& session) {
       .Raw(wire::ToJson(session.graph()));
 }
 
+int Versions(os::JsonOut& out, const std::string& file) {
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("versions").BeginArray();
+  for (const doc::Version& v : doc::Versions(file)) {
+    w.BeginObject()
+        .Key("saved")
+        .String(v.saved)
+        .Key("path")
+        .String(v.path)
+        .End();
+  }
+  out.Line(w.End().End().str());
+  return 0;
+}
+
+int Backups(os::JsonOut& out, const doc::Backups& backups) {
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("backups").BeginArray();
+  for (const doc::Backup& b : backups.List()) {
+    w.BeginObject().Key("id").String(b.id).Key("path").String(b.path).End();
+  }
+  out.Line(w.End().End().str());
+  return 0;
+}
+
+std::optional<doc::Backup> Find(const doc::Backups& backups,
+                                const std::string& id) {
+  for (doc::Backup& b : backups.List()) {
+    if (b.id == id) return b;
+  }
+  return std::nullopt;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   const std::string command = args.empty() ? "" : args[0];
+  const os::Places places = os::places();
+  doc::Backups backups(places.backups);
   if (command == "operations" && args.size() == 1) {
     out.Line(doc::OperationsJson());
     return 0;
   }
+  if (command == "versions" && args.size() == 2) {
+    return Versions(out, os::AbsolutePath(args[1]));
+  }
+  if (command == "backups" && args.size() == 1) return Backups(out, backups);
+  if (command == "discard" && args.size() == 2) {
+    if (!Find(backups, args[1])) return Failed(out, "no backup " + args[1]);
+    backups.Remove(args[1]);
+    return Backups(out, backups);
+  }
   const bool fits = (command == "new" && args.size() == 2) ||
                     (command == "show" && args.size() == 2) ||
-                    (command == "edit" && args.size() == 3);
+                    (command == "edit" && args.size() == 3) ||
+                    (command == "recover" && args.size() == 3);
   if (!fits) return Usage(out, kUsage);
-  const std::string path = os::AbsolutePath(args[1]);
+  const std::string path =
+      os::AbsolutePath(command == "recover" ? args[2] : args[1]);
 
   std::string why;
   if (!gps::gst::Init(nullptr, nullptr, &why)) {  // doc.templates reads caps
     return Usage(out, "GStreamer cannot start: " + why);
   }
-  const os::Places places = os::places();
   gps::engine::SupervisorEngine engine(
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   doc::Session session(engine, places.TemplateLibraries());
 
   if (command == "new") {
     if (auto bad = session.Save(path, false)) return Failed(out, *bad);
+  } else if (command == "recover") {  // into a file of its own, then it goes
+    const std::optional<doc::Backup> backup = Find(backups, args[1]);
+    if (!backup) return Failed(out, "no backup " + args[1]);
+    if (auto bad = session.Restore("", backup->text)) return Failed(out, *bad);
+    if (auto bad = session.Save(path, false)) return Failed(out, *bad);
+    backups.Remove(backup->id);
   } else if (auto bad = session.Open(path)) {
     return Failed(out, *bad);
   }
