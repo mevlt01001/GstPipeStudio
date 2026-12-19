@@ -1,6 +1,6 @@
 # Step 11 – the element studio: making a GStreamer element without writing C++
 
-Status: design, 2026-12-20. Nothing here is built yet. The user's request (2026-12-20, after trying 9d):
+Status: design, 2026-12-20; §3 decided by the user the same day; 11a built. The user's request (2026-12-20, after trying 9d):
 building an element should not ask for C++. Code is welcome but not required. Four views of one element are
 wanted: blocks (like Scratch), a small Python-like language, the template split into named parts, and the plain
 C++. Every change in any view is a change to the C++ file. The default editor checks code statically while it
@@ -66,30 +66,35 @@ build through the SDK's CMake package, the build status kept beside the files.
 
 ## 3. One source of truth, four views
 
-The danger in "four views of one element" is that they disagree. C++ cannot be turned back into blocks in
-general, so the C++ file cannot be what the others are made from. Decision (proposed):
+Decided by the user (2026-12-20): **the base is always the C++ file.** The three upper views are made from it and
+write into it; each change in any of them is a meaningful change in that file. There is no "take the C++" door.
 
-- **The source of truth is the definition and the bodies**, kept beside the C++ file: `plugin.json` (as today)
-  and `element.gps`, the bodies in the studio's language. The bodies are kept as a syntax tree; a body may hold
-  C++ blocks verbatim.
-- **The C++ file is always made from them**, the same text for the same input, on every change (each block
-  moved, each word typed): "a change in the view is a change in the C++" holds, and the C++ is never stale.
-- **Writing the whole C++ by hand is a one-way door.** The author may "take the C++" (as today): from then on
-  the C++ file is the truth, the blocks and language views are closed for that element, and the parts view shows
-  the file read-only around its holes. The studio says so before the door.
+- **The C++ file is divided into marked parts**, every line in one, each a line of its own:
+  `// gps:frozen <name>` or `// gps:hole <name>`, then `// gps:end <name>` (`forge.parts`). The parts and their
+  order are the same for every kind: `head`, `includes`, `class`, `identity`, `pads`, `properties`, `setup`,
+  `machinery`, `work.begin`, `work`, `work.end`, `helpers`, `values`, `register`.
+- **Frozen parts are the pattern (the boilerplate).** They are written from the kind and the definition
+  (`plugin.json`) and can never be changed by the author: a whole file whose frozen parts differ is refused
+  (`Workshop::SetSource`), `gps-element check` names them, `gps-element restore` (and every change of the
+  definition) writes them again. A view shows them dimmed and read-only.
+- **Holes are the author's**: `includes`, `work` (what happens to each buffer), `helpers` (members and functions
+  kept between buffers). They are kept, word for word, through every change of the definition.
+- **`plugin.json` is the definition**, written with the file; the frozen parts follow from it.
+- A file made before step 11a (`// BEGIN GPS_PLUGIN_SPEC` regions) still works: only its regions change.
 
 The four views, the lowest first:
 
-| View | Shows | Edits | Made from |
-|---|---|---|---|
-| **C++** | the whole generated file, fixed parts dimmed and folded, holes lit | nothing, or everything after "take the C++" | the definition + bodies |
-| **Parts** | the file as named parts: Identity, Pads, Properties, Start, Stop, Work, each with what it does and why it is fixed | the holes, in C++ | the same |
-| **Script** | the bodies in the studio's language, Python-like | the bodies; `cpp:` blocks inside | the syntax tree |
-| **Blocks** | the same tree as blocks (Scratch-like), and the buffer's way through the element | the bodies, by dragging | the syntax tree |
+| View | Shows | Edits |
+|---|---|---|
+| **C++** | the whole file, frozen parts dimmed and locked, holes lit | the holes, in C++ |
+| **Parts** | the file as named parts, each with what it does and why it is frozen ("the microscope") | the holes, in C++ |
+| **Script** | a hole in the studio's language, Python-like, made to write C++ more easily | the hole; `cpp:` blocks inside |
+| **Blocks** | the same as blocks (Scratch-like), and the buffer's way through the element; code blocks hold C++ or script | the hole, by dragging |
 
-Blocks and script are two pictures of one tree: a change in one is the other's at once, losslessly. The parts
-view's holes are the same bodies printed as C++ (a body written in script shows its C++ there, read-only; a
-body written as C++ is a `cpp:` block).
+Script and blocks are two pictures of one syntax tree. The tree is kept inside its hole, in a structured comment
+above the C++ made from it, so the C++ file alone holds everything: open it, and the script and blocks come back
+from it; build it, and the comment is only a comment. A hole written in C++ by hand is a `cpp:` block to the
+upper views.
 
 ## 4. The studio's language (working name: `gps`)
 
@@ -160,24 +165,28 @@ processing time) are written on the path.
 | Module | Secret | Uses | Level (est.) |
 |---|---|---|---|
 | `forge.spec` (exists) | the definition: `plugin.json`'s keys and rules | json | L1 |
-| `forge.parts` (new) | which parts an element's C++ has for its kind, which are holes, what each does | forge.spec | L2 |
+| `forge.parts` (11a, C61) | the parts of an element's C++: names, order, frozen or hole, what each does, the markers | forge.spec | L2 |
 | `forge.script` (new) | the language: grammar, syntax tree, names and types in scope per hook, the checks | forge.spec | L2 |
-| `forge.codegen` (exists, changes) | the C++ text: fixed parts per kind, holes filled from the tree, `#line` | forge.spec, forge.parts, forge.script | L3 |
+| `forge.codegen` (exists, changes) | the C++ text: each frozen part per kind, where the author begins in each hole; later the holes' C++ from the tree, `#line` | forge.spec, forge.parts, forge.script | L3 |
 | `forge.blocks` (new) | the blocks: families, shapes, slots; tree ⇄ blocks | forge.script | L3 |
 | `forge.analysis` (new) | clang's checks on the C++, mapped back to the script | forge.codegen, os.toolchain | L4 |
 | `forge.workshop` (exists) | building, the store | + forge.analysis | L5 |
 | `ui.elementstudio` (new, Qt) | the four views, the buffer's way, the editor widget | the above | UI |
 
 The command line comes first, as for every capability (K2): `gps-element parts <id>`, `gps-element check
-<id>`, `gps-element script <id> [--set <file>]`, `gps-element blocks <id>` (JSON), `gps-element take-cpp <id>`.
+<id>`, `gps-element set-hole <id> <hole> <file>`, `gps-element restore <id>` (11a); `gps-element script <id>
+[--set <file>]`, `gps-element blocks <id>` (JSON) later.
 MCP's tools (`ai.tools`) call the same: `element_parts`, `element_set_body`, `element_check`. The grammar is small
 enough to give a small model as a constrained grammar (GBNF), and every answer is checked before it is kept.
 
 ## 8. Steps
 
-- **11a** – the template right (§2): the kind found from the pads, each kind's cost said; no dead code; events forwarded; the author's name,
-  class and description asked for, no studio URL; no throw in class setup; `forge.parts` and
-  `gps-element parts`.
+- **11a** (done) – the template right (§2) and in parts (§3): no dead code (`processBatch` only when coordinated,
+  `textBuffer` only when used, `<cstring>` and `barrier.h` only when needed); STREAM_START forwarded with its id
+  (a stream id per output when there are several); no studio URL in the element; caps GStreamer cannot read give
+  a warning, not a throw in class setup; `forge.parts`; `gps-element parts | check | set-hole | restore`; the MCP
+  guide writes in holes. Checked by building and playing one element of every kind. Left for 11f: asking the
+  author's name and class in the window, each kind's cost shown there (`forge::CostOf` has the words).
 - **11b** – the language, first part: video filter and transform hooks, properties, numbers, `if`/`for`,
   pixels; `forge.script`, its C++ in `forge.codegen`, `gps-element check`.
 - **11c** – checking with clang: `forge.analysis`, `#line`, the `cpp:` block.

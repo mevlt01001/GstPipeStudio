@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "forge/codegen/codegen.h"
+#include "forge/parts/parts.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
 #include "model/catalog/catalog.h"
@@ -144,8 +145,71 @@ std::variant<Entry, std::string> Workshop::SetSource(const std::string& id,
                                                      const std::string& text) {
   const auto now = source(id);
   if (auto* why = std::get_if<std::string>(&now)) return *why;
+  if (HasParts(std::get<Source>(now).text)) {
+    const auto read = ReadParts(text);
+    if (const auto* why = std::get_if<std::string>(&read)) {
+      return "The file is in parts, and the new text is not: " + *why + ".";
+    }
+    const auto found = entry(id);
+    const auto changed = ChangedFrozen(std::get<Entry>(found).spec, text);
+    if (!changed.empty()) {
+      std::string names;
+      for (const std::string& n : changed) {
+        names += (names.empty() ? "" : ", ") + n;
+      }
+      return "Frozen parts changed (" + names +
+             "): the studio writes them from the definition. Write in the "
+             "holes, or change the definition.";
+    }
+  }
   if (auto why = store_.SetText(id, SourceFile(id), text)) return *why;
   return entry(id);
+}
+
+std::variant<std::vector<Part>, std::string> Workshop::Parts(
+    const std::string& id) const {
+  const auto now = source(id);
+  if (auto* why = std::get_if<std::string>(&now)) return *why;
+  const std::string& text = std::get<Source>(now).text;
+  if (!HasParts(text)) {
+    return std::string(
+        "This element was made before the studio wrote its C++ in parts; "
+        "it has none.");
+  }
+  return ReadParts(text);
+}
+
+std::variant<Entry, std::string> Workshop::SetHole(const std::string& id,
+                                                   const std::string& hole,
+                                                   const std::string& text) {
+  auto parts = Parts(id);
+  if (auto* why = std::get_if<std::string>(&parts)) return *why;
+  auto& list = std::get<std::vector<Part>>(parts);
+  if (auto why = forge::SetHole(list, hole, text)) return *why;
+  if (auto why = store_.SetText(id, SourceFile(id), WriteParts(list))) {
+    return *why;
+  }
+  return entry(id);
+}
+
+wire::ElementParts Workshop::PartsOf(const std::string& id) const {
+  const auto found = entry(id);
+  if (auto* why = std::get_if<std::string>(&found)) {
+    return PartsReply(Spec{}, *why, {});
+  }
+  const Spec& spec = std::get<Entry>(found).spec;
+  const auto parts = Parts(id);
+  const auto now = source(id);
+  return PartsReply(spec, parts,
+                    parts.index() == 0
+                        ? ChangedFrozen(spec, std::get<Source>(now).text)
+                        : std::vector<std::string>{});
+}
+
+std::variant<Entry, std::string> Workshop::Restore(const std::string& id) {
+  const auto found = entry(id);
+  if (auto* why = std::get_if<std::string>(&found)) return *why;
+  return Update(id, std::get<Entry>(found).spec);
 }
 
 std::optional<std::string> Workshop::Verify(const std::string& id,
@@ -280,6 +344,27 @@ wire::ElementReply Failure(const std::string& why) {
   wire::ElementReply reply;
   reply.status = "error";
   reply.message = why;
+  return reply;
+}
+
+wire::ElementParts PartsReply(
+    const Spec& spec, const std::variant<std::vector<Part>, std::string>& parts,
+    const std::vector<std::string>& changed) {
+  wire::ElementParts reply;
+  reply.id = spec.id;
+  reply.kind = NameOf(Resolved(spec));
+  if (const auto* why = std::get_if<std::string>(&parts)) {
+    reply.status = "error";
+    reply.message = *why;
+    return reply;
+  }
+  reply.status = "ok";
+  for (const Part& p : std::get<std::vector<Part>>(parts)) {
+    reply.parts.push_back(
+        {p.name, p.kind == PartKind::kHole ? "hole" : "frozen",
+         std::string(WhatOf(Resolved(spec), p.name)), p.first_line, p.text});
+  }
+  reply.changed = changed;
   return reply;
 }
 

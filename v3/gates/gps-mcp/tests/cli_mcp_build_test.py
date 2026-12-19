@@ -20,7 +20,7 @@ def element(m, folder):
     made = m.tool("scaffold_custom_plugin", spec=spec)
     check(made["status"] == "ok" and made["source"] == os.path.join(folder, "user/plugins/tint/tint.cpp"), f"made: {made}")
     code = m.tool("get_custom_plugin_code", id="tint")["code"]
-    mine = re.sub(r"    GstFlowReturn filterInPlace\(.*?\n    }\n", lambda _: body, code, count=1, flags=re.S)
+    mine = re.sub(r"(// gps:hole work\n).*?(// gps:end work\n)", lambda g: g[1] + body + g[2], code, count=1, flags=re.S)
     check(mine != code and "prop_amount_" in mine, "the guide's code has a place")
 
     m.tool("update_custom_plugin_code", id="tint", source=mine.replace("uint8_t* row", "nonsense* row"))
@@ -57,7 +57,7 @@ def element(m, folder):
 def cancelled(m):
     print("-- a build nobody waits for")
     code = m.tool("get_custom_plugin_code", id="tint")["code"]
-    m.tool("update_custom_plugin_code", id="tint", source=code + "// again\n")
+    m.tool("update_custom_plugin_code", id="tint", source=code.replace("// gps:hole helpers\n", "// gps:hole helpers\n// again\n"))
     m.last += 1
     m.send("tools/call", {"name": "build_custom_plugin", "arguments": {"id": "tint"}}, m.last)
     time.sleep(1)

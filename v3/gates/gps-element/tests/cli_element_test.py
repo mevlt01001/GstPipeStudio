@@ -10,7 +10,8 @@ import tempfile
 import time
 
 USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
-         " | build <id> | install <id> | import <folder or .so> | remove <id>")
+         " | build <id> | install <id> | import <folder or .so> | remove <id>"
+         " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -276,9 +277,24 @@ def main():
         refused(fixed, "update", "my_el", written("kind.json", {**two, "ports": two["ports"][:1]}))
         refused("There is no plugin none.", "update", "none", one)
         refused("There is no plugin ../plugins/my_el.", "update", "../plugins/my_el", one)
-        written(source, text.replace("// END GPS_PLUGIN_SPEC", ""))
-        refused("Restore the GPS_PLUGIN_SPEC markers", "update", "my_el", one)
+        # parts: the frozen ones the studio's, the holes the author's
+        code, d = tool("parts", "my_el")
+        names = [(p["name"], p["kind"]) for p in d["parts"]]
+        check(code == 0 and d["kind"] == "VideoFilter" and ("work", "hole") in names and ("machinery", "frozen") in names
+              and all(p["what"] for p in d["parts"]) and d["changed"] == [], f"parts: {code} {names}")
+        check(tool("check", "my_el")[0] == 0, "check: nothing changed by hand")
+        refused("the part head is frozen: the studio writes it from the definition", "set-hole", "my_el", "head", written("h.txt", "x"))
+        code, d = tool("set-hole", "my_el", "helpers", written("helpers.txt", "    int mine_ = 1;"))
+        check(code == 0 and "    int mine_ = 1;\n// gps:end helpers" in open(source).read(), f"set-hole: {code} {d}")
+        written(source, open(source).read().replace("return isInPlace();", "return false;"))
+        code, d = tool("check", "my_el")
+        check(code == 1 and d["changed"] == ["machinery"], f"check: a frozen part changed by hand: {code} {d}")
+        check(tool("restore", "my_el")[0] == 0 and tool("check", "my_el")[0] == 0 and "int mine_ = 1;" in open(source).read(), "restore: the frozen back, the holes kept")
+        text = open(source).read()
+        written(source, text.replace("// gps:end work\n", ""))
+        refused("part work has no end before the next part", "update", "my_el", one)
         check(json.load(open(os.path.join(folder, "plugin.json")))["properties"], "a refused update changes nothing")
+        written(source, text)
 
         # list, also when the folder is relative; a module without its source is listed and not changed
         os.mkdir(os.path.join(root, "bin_el"))

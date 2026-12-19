@@ -340,6 +340,23 @@ void Fields(V& v, ElementReply& r) {
   v("diagnostics", r.diagnostics);
 }
 template <class V>
+void Fields(V& v, ElementParts::Part& p) {
+  v("name", p.name);
+  v("kind", p.kind);
+  v("what", p.what);
+  v("firstLine", p.first_line);
+  v("text", p.text);
+}
+template <class V>
+void Fields(V& v, ElementParts& p) {
+  v("status", p.status);
+  v("message", p.message);
+  v("id", p.id);
+  v("kind", p.kind);
+  v("parts", p.parts);
+  v("changed", p.changed);
+}
+template <class V>
 void Fields(V& v, ElementList::Row& r) {
   v("id", r.id);
   v("longName", r.long_name);
@@ -699,6 +716,7 @@ std::string ToJson(const model::PropertyInfo& property) {
 std::string ToJson(const ImportReply& reply) { return Written(reply); }
 std::string ToJson(const ElementReply& reply) { return Written(reply); }
 std::string ToJson(const ElementList& list) { return Written(list); }
+std::string ToJson(const ElementParts& parts) { return Written(parts); }
 std::string ToJson(const ShipReply& reply) { return Written(reply); }
 std::string ToJson(const model::Graph& graph) { return Written(graph); }
 std::string ToJson(const FoundElements& found) { return Written(found); }

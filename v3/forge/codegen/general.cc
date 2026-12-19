@@ -157,10 +157,9 @@ std::string Options(const Spec& spec) {
          Quoted(primary ? primary->name : "") + "; }\n";
 }
 
-}  // namespace
-
-const ArchetypeCode kGeneral{"Element", Options, R"cpp(
-    bool onSinkCaps(SinkPort& port, const Caps& input) override {
+std::string Machinery(const Spec& spec) {
+  std::string text =
+      R"cpp(    bool onSinkCaps(SinkPort& port, const Caps& input) override {
         if (port.name() != primaryInput()) return true;
         for (auto* src : allSrcPorts()) {
             const auto output = input.intersect(src->templateCaps());
@@ -184,8 +183,19 @@ const ArchetypeCode kGeneral{"Element", Options, R"cpp(
             }
             gst_event_unref(event);
             return true;
-        case GST_EVENT_CAPS:
         case GST_EVENT_STREAM_START:
+            if (port.name() == primaryInput()) {  // the stream keeps its id
+                const gchar* id = nullptr;
+                gst_event_parse_stream_start(event, &id);
+                const auto outputs = allSrcPorts();
+                for (auto* src : outputs) {
+                    src->setStreamId(std::string(id ? id : "") +
+                                     (outputs.size() > 1 ? "/" + src->name() : ""));
+                }
+            }
+            gst_event_unref(event);
+            return true;
+        case GST_EVENT_CAPS:  // onSinkCaps has it; the outputs send their own
             gst_event_unref(event);
             return true;
         default:
@@ -193,28 +203,47 @@ const ArchetypeCode kGeneral{"Element", Options, R"cpp(
         }
     }
 
-    GstFlowReturn process(const std::string& input, Buffer buffer) {
-        // Read a mailbox input with sinkPort("name")->latest() when you need its latest value.
-        if (input != primaryInput()) return GST_FLOW_OK;
-        if (isSinkRole()) commitPreroll();
-        GstFlowReturn result = GST_FLOW_OK;
+    void endStream() {
+        if (isSinkRole()) postOrDeferEos();
+        for (auto* src : allSrcPorts()) src->pushEos();
+    }
+)cpp";
+  if (spec.coordination != Coordination::kIndependent) {
+    text += R"cpp(
+    GstFlowReturn processBatch(std::vector<std::optional<Buffer>>& batch) {
+        // One buffer from each coordinated input, in the pads' order; the
+        // first goes to the work.
+        if (batch.empty() || !batch.front()) return GST_FLOW_OK;
+        return process(primaryInput(), std::move(*batch.front()));
+    }
+)cpp";
+  }
+  return text;
+}
+
+std::string Work(const Spec& spec) {
+  std::string text =
+      "        // A mailbox input's newest buffer: "
+      "sinkPort(\"name\")->latest().\n"
+      "        if (input != primaryInput()) return GST_FLOW_OK;\n";
+  if (!Has(spec, Direction::kSrc)) text += "        commitPreroll();\n";
+  return text + R"cpp(        GstFlowReturn result = GST_FLOW_OK;
         for (auto* src : allSrcPorts()) {
             if (gst_pad_is_linked(src->pad())) result = src->push(buffer);
             if (result != GST_FLOW_OK) return result;
         }
         return result;
-    }
+)cpp";
+}
 
-    GstFlowReturn processBatch(std::vector<std::optional<Buffer>>& batch) {
-        // Coordinated inputs arrive in port declaration order. The starter forwards the first buffer.
-        if (batch.empty() || !batch.front()) return GST_FLOW_OK;
-        return process(primaryInput(), std::move(*batch.front()));
-    }
+}  // namespace
 
-    void endStream() {
-        if (isSinkRole()) postOrDeferEos();
-        for (auto* src : allSrcPorts()) src->pushEos();
-    }
-)cpp"};
+const ArchetypeCode kGeneral{
+    "Element",
+    Options,
+    Machinery,
+    "    GstFlowReturn process(const std::string& input, Buffer buffer) {\n",
+    Work,
+};
 
 }  // namespace gps::forge::codegen

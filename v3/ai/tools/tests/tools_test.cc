@@ -581,8 +581,11 @@ void elements() {
   GPS_CHECK(Contains(guide, "prop_amount_") &&
             Contains(guide, "GstFlowReturn filterInPlace(VideoFrame& frame)"));
 
-  const std::string changed = "{\"id\":\"tint\",\"source\":\"" +
-                              json::Escape(source + "// mine\n") + "\"}";
+  std::string mine = source;
+  mine.replace(mine.find("// gps:hole helpers\n"), 20,
+               "// gps:hole helpers\n// mine\n");
+  const std::string changed =
+      "{\"id\":\"tint\",\"source\":\"" + json::Escape(mine) + "\"}";
   GPS_CHECK(
       Contains(c.Tool("update_custom_plugin_code", changed), R"("id":"tint")"));
   std::string more = spec;

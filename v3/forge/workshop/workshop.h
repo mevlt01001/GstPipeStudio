@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "forge/parts/parts.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
 #include "os/toolchain/toolchain.h"
@@ -64,8 +65,21 @@ class Workshop {
   std::variant<Entry, std::string> Update(const std::string& id,
                                           const Spec& spec);
   std::variant<Source, std::string> source(const std::string& id) const;
+  // The whole file; refused when it changes a frozen part (forge.parts).
   std::variant<Entry, std::string> SetSource(const std::string& id,
                                              const std::string& text);
+
+  // The file as its parts, for a file made since step 11a.
+  std::variant<std::vector<Part>, std::string> Parts(
+      const std::string& id) const;
+  // One hole's text; the frozen parts stay as they are.
+  std::variant<Entry, std::string> SetHole(const std::string& id,
+                                           const std::string& hole,
+                                           const std::string& text);
+  // Every frozen part as the definition makes it; the holes kept.
+  std::variant<Entry, std::string> Restore(const std::string& id);
+  // The parts, what each does and which frozen ones were changed by hand.
+  wire::ElementParts PartsOf(const std::string& id) const;
 
   // Compiles it and loads the module in a process of its own; nothing is
   // installed. Blocks; line and stop as in os::build. A module that was
@@ -109,6 +123,10 @@ wire::ElementReply ReplyTo(
     const std::string& id);  // id "": of several
 wire::ElementReply ReplyTo(const BuildReport& report, const std::string& id);
 wire::ElementList ListOf(const std::vector<Entry>& entries);
+// The parts, what each does, and the frozen ones changed by hand.
+wire::ElementParts PartsReply(
+    const Spec& spec, const std::variant<std::vector<Part>, std::string>& parts,
+    const std::vector<std::string>& changed);
 
 }  // namespace gps::forge
 

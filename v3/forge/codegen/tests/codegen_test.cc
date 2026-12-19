@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "forge/parts/parts.h"
 #include "forge/spec/spec.h"
 #include "testing/check.h"
 
@@ -178,11 +179,51 @@ int main() {
     GPS_CHECK(Contains(cmake, "find_package(OpenCV REQUIRED)\n") &&
               Contains(cmake, "IMPORTED_TARGET one two)\n"));
   }
+  {  // in parts: frozen ones from the definition, holes the author's
+    const Spec s = spec({sink, src});
+    const std::string text = Generate(s).source;
+    GPS_CHECK(gps::forge::HasParts(text));
+    GPS_CHECK(gps::forge::ChangedFrozen(s, text).empty());
+    GPS_CHECK(Contains(text, "// gps:hole work\n        (void)frame;"));
+    GPS_CHECK(!Contains(text, "github") && !Contains(text, "textBuffer") &&
+              !Contains(text, "throw") && !Contains(text, "barrier.h"));
+    const std::string touched =
+        Replaced(text, "return isInPlace();", "return false;");
+    GPS_CHECK((gps::forge::ChangedFrozen(s, touched) ==
+               std::vector<std::string>{"machinery"}));
+    auto mended = Regenerate(s, {touched, Generate(s).cmake});
+    GPS_CHECK(std::get<Files>(mended).source == text);  // put back
+    const std::string holeless =
+        Replaced(text, "// gps:hole work\n", "// gps:frozen work\n");
+    GPS_CHECK(std::holds_alternative<std::string>(
+        Regenerate(s, {holeless, Generate(s).cmake})));
+  }
+  {  // a general element: the stream keeps its id; no batch when independent
+    const Port in = port("in", Direction::kSink);
+    const std::string text = Generate(spec({in, src})).source;
+    GPS_CHECK(Contains(text, "src->setStreamId(") &&
+              !Contains(text, "processBatch") &&
+              !Contains(text, "commitPreroll"));
+    GPS_CHECK(Contains(Generate(spec({in})).source, "commitPreroll();"));
+  }
+  {  // made before step 11a: only v2's regions change
+    const Spec s = spec({sink, src});
+    const Files old{
+        "// mine\n// BEGIN GPS_PLUGIN_SPEC\nold\n// END GPS_PLUGIN_SPEC\n"
+        "// BEGIN GPS_PLUGIN_PROPERTIES\n// END GPS_PLUGIN_PROPERTIES\n",
+        "# BEGIN GPS_PLUGIN_DEPENDENCIES\n# END GPS_PLUGIN_DEPENDENCIES\n"};
+    auto r = Regenerate(s, old);
+    GPS_CHECK(std::holds_alternative<Files>(r) &&
+              Contains(std::get<Files>(r).source, "// mine\n") &&
+              Contains(std::get<Files>(r).source, "b.setMetadata(") &&
+              !Contains(std::get<Files>(r).source, "old\n"));
+  }
   {  // a changed definition: the author's code stays, the regions are new
     Spec s = spec({sink, src});
     Files f = Generate(s);
-    f.source =
-        Replaced(f.source, "(void)frame;", "mine(frame);") + "// the end\n";
+    f.source = Replaced(f.source, "(void)frame;", "mine(frame);");
+    f.source = Replaced(f.source, "// gps:hole helpers\n",
+                        "// gps:hole helpers\n    // the end\n");
     f.cmake += "# mine\n";
     s.long_name = "New name";
     s.properties = {property("level", PropertyType::kInt, "3")};
@@ -212,17 +253,21 @@ int main() {
                           "Restore the GPS_PLUGIN_SPEC markers before editing "
                           "the specification.",
                       pair = "Use exactly one ordered pair of GPS_PLUGIN_";
+    // Made before step 11a: v2's markers.
+    const std::string old =
+        "// BEGIN GPS_PLUGIN_SPEC\n// END GPS_PLUGIN_SPEC\n"
+        "// BEGIN GPS_PLUGIN_PROPERTIES\n// END GPS_PLUGIN_PROPERTIES\n";
     GPS_CHECK_EQ(
-        WhyNot(s, {Replaced(f.source, "// END GPS_PLUGIN_SPEC", "// end"),
-                   f.cmake}),
+        WhyNot(s, {Replaced(old, "// END GPS_PLUGIN_SPEC", "// end"), f.cmake}),
         restore);
-    GPS_CHECK_EQ(WhyNot(s, {Replaced(f.source, "// BEGIN GPS_PLUGIN_SPEC",
+    GPS_CHECK_EQ(WhyNot(s, {Replaced(old, "// BEGIN GPS_PLUGIN_SPEC",
                                      " // BEGIN GPS_PLUGIN_SPEC"),
                             f.cmake}),
                  restore);  // not a whole line
-    GPS_CHECK_EQ(
-        WhyNot(s, {f.source + "// BEGIN GPS_PLUGIN_PROPERTIES\n", f.cmake}),
-        pair + "PROPERTIES markers.");
+    GPS_CHECK_EQ(WhyNot(s, {old + "// BEGIN GPS_PLUGIN_PROPERTIES\n", f.cmake}),
+                 pair + "PROPERTIES markers.");
+    GPS_CHECK(Contains(WhyNot(s, {f.source + "int x;\n", f.cmake}),
+                       ": outside every part"));
     GPS_CHECK_EQ(WhyNot(s, {f.source,
                             "# END GPS_PLUGIN_DEPENDENCIES\n# BEGIN "
                             "GPS_PLUGIN_DEPENDENCIES\n"}),

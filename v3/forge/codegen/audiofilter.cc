@@ -1,4 +1,4 @@
-// audiofilter.cc – an element that changes audio frames in place; see
+// audiofilter.cc – an element that changes audio samples in place; see
 // archetype.h.
 // SPDX-License-Identifier: MIT
 #include <string>
@@ -11,14 +11,15 @@ namespace gps::forge::codegen {
 const ArchetypeCode kAudioFilter{
     "AudioFilterElement",
     [](const Spec&) -> std::string { return "    void configure() {}\n"; },
-    R"cpp(
-    GstFlowReturn filterInPlace(AudioFrame& frame) override {
-        (void)frame;  // Add per-frame processing here.
-        return GST_FLOW_OK;
-    }
-
-    bool onAudioConfigured(const AudioInfo&, const AudioInfo&) override { return isInPlace(); }
-)cpp",
+    [](const Spec&) -> std::string {
+      return "    bool onAudioConfigured(const AudioInfo&, const AudioInfo&) "
+             "override { return isInPlace(); }\n";
+    },
+    "    GstFlowReturn filterInPlace(AudioFrame& frame) override {\n",
+    [](const Spec&) -> std::string {
+      return "        (void)frame;  // Change the samples here.\n"
+             "        return GST_FLOW_OK;\n";
+    },
 };
 
 }  // namespace gps::forge::codegen

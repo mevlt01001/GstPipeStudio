@@ -25,7 +25,9 @@ When no installed element does what is needed, make one, in C++17. It is compile
 1. `scaffold_custom_plugin` with a definition: writes a source that compiles as it is and passes the stream on.
    With the id of one that is there, its definition is changed and your code stays.
 2. `get_custom_plugin_code`, put your code into it, send the **whole** file back with `update_custom_plugin_code`.
-   Leave what is between `// BEGIN GPS_…` and `// END GPS_…` as it is: the definition writes it.
+   The file is in parts, each between `// gps:frozen <name>` or `// gps:hole <name>` and `// gps:end <name>`.
+   Write only in the holes (`includes`, `work`, `helpers`); a changed frozen part is refused, the definition writes
+   them. (A file made before parts has `// BEGIN GPS_…` / `// END GPS_…` regions instead: leave those as they are.)
 3. `build_custom_plugin`. When `status` is not `ok`, `diagnostics` and `message` say why: mend the code, build again.
 4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`.
 
@@ -55,8 +57,9 @@ The kind of element decides which method you write; the source has it already, e
 | `GeneralElement` | `GstFlowReturn process(const std::string& input, Buffer buffer)` | a buffer and the name of the port it came to; gives with `srcPort("name")->push(…)` |
 
 For the example, in place of the empty one:
+The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and `// gps:end work`, inside
+`GstFlowReturn filterInPlace(VideoFrame& frame) override {`, which is frozen:
 ```cpp
-    GstFlowReturn filterInPlace(VideoFrame& frame) override {
         for (int y = 0; y < frame.height(); ++y) {
             uint8_t* row = frame.row(0, y);
             for (int x = 0; x < frame.width(); ++x) {
@@ -65,7 +68,6 @@ For the example, in place of the empty one:
             }
         }
         return GST_FLOW_OK;
-    }
 ```
 - A property `my-gain` is the member `prop_my_gain_`; it may change while the pipeline plays.
 - `VideoFrame`: `format()` (a `GstVideoFormat`), `width()`, `height()`, `planeCount()`, `row(plane, y)`, `planeData(plane)`,
@@ -76,7 +78,8 @@ For the example, in place of the empty one:
 - A `Mailbox` port keeps the last thing that came: `sinkPort("name")->latest()` is an `std::optional<Buffer>`.
 - `bool start() override` and `bool stop() override`: called before the first buffer and after the last. A source, and a `GeneralElement`
   with queues, has one already: add to it.
-- To keep something between frames, add a member. `#include` what you use (`<algorithm>`, `<vector>`, …). A library: name its pkg-config
+- To keep something between frames, add a member in the `helpers` hole. `#include` what you use (`<algorithm>`, `<vector>`, …)
+  in the `includes` hole. A library: name its pkg-config
   package in `extraPkgConfig`.
 - A picture that changes its size or format is no `VideoFilter`: use `Transform`, or put `videoscale` / `videoconvert` beside it.
 )";

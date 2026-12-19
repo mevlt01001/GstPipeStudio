@@ -60,9 +60,16 @@ std::string Options(const Spec& spec) {
 
 }  // namespace
 
-const ArchetypeCode kSource{"SourceElement", Options, R"cpp(
-    GstFlowReturn produce(SrcPort& src) override {
-        if (index_ == 3) return GST_FLOW_EOS;
+const ArchetypeCode kSource{
+    "SourceElement",
+    Options,
+    [](const Spec&) -> std::string {
+      return "    uint64_t index_ = 0;  // buffers made since start()\n"
+             "    size_t bytes_ = 16;   // start(): one example frame's size\n";
+    },
+    "    GstFlowReturn produce(SrcPort& src) override {\n",
+    [](const Spec&) -> std::string {
+      return R"cpp(        if (index_ == 3) return GST_FLOW_EOS;  // three buffers, then the end
         Buffer buffer = Buffer::allocate(bytes_);
         {
             auto map = buffer.write();
@@ -72,10 +79,8 @@ const ArchetypeCode kSource{"SourceElement", Options, R"cpp(
         buffer.setPts(index_++ * 33 * GST_MSECOND);
         buffer.setDuration(33 * GST_MSECOND);
         return src.push(std::move(buffer));
-    }
-
-    uint64_t index_ = 0;
-    size_t bytes_ = 16;
-)cpp"};
+)cpp";
+    },
+};
 
 }  // namespace gps::forge::codegen

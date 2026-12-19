@@ -93,6 +93,22 @@ struct ElementReply {
       factories;  // install, the import of a module: what can be used now
   std::vector<BuildDiagnostic> diagnostics;  // build, also when it went well
 };
+// An element's C++ file as its parts (gps-element parts, check).
+struct ElementParts {
+  std::string status, message;  // "ok" and "", or "error" and why
+  std::string id, kind;         // kind: its archetype, as plugin.json says it
+  struct Part {
+    std::string name, kind;  // kind: frozen|hole
+    std::string what;        // what it does, for someone new
+    int first_line = 0;
+    std::string text;
+  };
+  std::vector<Part> parts;
+  std::vector<std::string> changed;  // frozen parts not as the definition says
+};
+// {"status","message","id","kind","parts":[{"name","kind","what","firstLine","text"}],"changed":[..]}
+std::string ToJson(const ElementParts& parts);
+
 struct ElementList {
   struct Row {
     std::string id, long_name;

@@ -1,5 +1,5 @@
-// codegen.cc – see codegen.h. The text is v2 studio/plugins/scaffold's, byte
-// for byte.
+// codegen.cc – see codegen.h. A file made since step 11a is in parts
+// (forge.parts); one made before keeps v2's marked regions.
 // SPDX-License-Identifier: MIT
 #include "forge/codegen/codegen.h"
 
@@ -7,11 +7,14 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "forge/codegen/archetype.h"
 #include "forge/codegen/literal.h"
+#include "forge/parts/parts.h"
 #include "forge/spec/spec.h"
 
 namespace gps::forge {
@@ -81,28 +84,42 @@ std::string PropertyLines(const Property& p) {
          ");\n";
 }
 
-std::string Description(const Spec& spec) {
-  std::string text =
-      "    static constexpr const char* pluginDescription = " +
-      Quoted(spec.description.empty() ? spec.long_name : spec.description) +
-      ";\n"
-      "    static constexpr const char* pluginVersion = " +
-      Quoted(spec.version) +
-      ";\n"
-      "    static constexpr const char* pluginLicense = " +
-      Quoted(spec.license) +
-      ";\n\n"
-      "    static void describe(ElementClassBuilder& b) {\n"
-      "        b.setMetadata(" +
-      Quoted(spec.long_name) + ", " + Quoted(Category(spec)) +
-      ", pluginDescription, " + Quoted(spec.author) + ");\n";
+std::string Identity(const Spec& spec) {
+  return "    static constexpr const char* pluginDescription = " +
+         Quoted(spec.description.empty() ? spec.long_name : spec.description) +
+         ";\n"
+         "    static constexpr const char* pluginVersion = " +
+         Quoted(spec.version) +
+         ";\n"
+         "    static constexpr const char* pluginLicense = " +
+         Quoted(spec.license) +
+         ";\n\n"
+         "    static void describe(ElementClassBuilder& b) {\n"
+         "        b.setMetadata(" +
+         Quoted(spec.long_name) + ", " + Quoted(Category(spec)) +
+         ", pluginDescription, " + Quoted(spec.author) + ");\n";
+}
+
+std::string Pads(const Spec& spec) {
+  std::string text;
   for (const Port& p : spec.ports) text += PortLine(p);
+  return text;
+}
+
+std::string Properties(const Spec& spec) {
+  std::string text;
   for (const Property& p : spec.properties) text += PropertyLines(p);
   if (!spec.uri_protocol.empty()) {
     text += "        b.enableUriHandler(GST_URI_SRC, {" +
             Quoted(spec.uri_protocol) + "});\n";
   }
-  return text + "    }\n" + CodeOf(spec).options(spec);
+  return text + "    }\n";
+}
+
+// v2's region: identity, pads, properties and setup in one.
+std::string Description(const Spec& spec) {
+  return Identity(spec) + Pads(spec) + Properties(spec) +
+         CodeOf(spec).setup(spec);
 }
 
 std::string Members(const Spec& spec) {
@@ -195,50 +212,136 @@ std::optional<std::string> Renew(const Region& region, const Spec& spec,
 
 // ---- the files
 
-const char* const kHead = R"cpp(#include "gps_elem/archetypes.h"
-#include "gps_elem/barrier.h"
-#include "gps_elem/register.h"
+// The setup's own text says whether it calls textBuffer.
+bool NeedsTextBuffer(const Spec& spec) {
+  return CodeOf(spec).setup(spec).find("textBuffer(") != std::string::npos;
+}
 
-#include <cstring>
-#include <limits>
-#include <stdexcept>
-#include <utility>
+// The SDK's headers: those this element's own text uses.
+std::string Head(const Spec& spec) {
+  std::string text = "#include \"gps_elem/archetypes.h\"\n";
+  if (spec.coordination != Coordination::kIndependent) {
+    text += "#include \"gps_elem/barrier.h\"\n";
+  }
+  text += "#include \"gps_elem/register.h\"\n\n";
+  if (Resolved(spec) == Archetype::kSource || NeedsTextBuffer(spec)) {
+    text += "#include <cstring>\n";
+  }
+  return text + "#include <string>\n#include <utility>\n";
+}
 
+// The namespace, the helpers the frozen text calls, the class's first lines.
+std::string ClassOf(const Spec& spec) {
+  const std::string base = CodeOf(spec).base;
+  std::string text = R"cpp(
 namespace {
 using namespace gps::elem;
 
+// Caps written in the definition; ones GStreamer cannot read give a pad that
+// takes nothing, and a warning, never a crash while the plugin loads.
 Caps readCaps(const std::string& text) {
     auto caps = Caps::fromString(text);
-    if (!caps.isValid() || caps.isEmpty()) throw std::invalid_argument("Invalid caps: " + text);
-    return caps;
+    if (caps.isValid() && !caps.isEmpty()) return caps;
+    g_warning("cannot read the caps \"%s\"", text.c_str());
+    return Caps::empty();
 }
-
-[[maybe_unused]] Buffer textBuffer(const std::string& text) {
+)cpp";
+  if (NeedsTextBuffer(spec)) {
+    text += R"cpp(
+Buffer textBuffer(const std::string& text) {
     auto buffer = Buffer::allocate(text.size());
     auto map = buffer.write();
     if (map.valid()) std::memcpy(map.data(), text.data(), text.size());
     return buffer;
 }
-
 )cpp";
+  }
+  return text + "\nclass CustomElement final : public " + base +
+         " {\npublic:\n    explicit CustomElement(GstElement* raw) : " + base +
+         "(raw) { configure(); }\n\n";
+}
 
-std::string SourceOf(const Spec& spec) {
-  const ArchetypeCode& code = CodeOf(spec);
-  const std::string base = code.base;
-  return kHead +
-         ("class CustomElement final : public " + base +
-          " {\npublic:\n"
-          "    explicit CustomElement(GstElement* raw) : " +
-          base + "(raw) { configure(); }\n\n") +
-         kDescription.Whole(spec) + "\nprivate:\n" + code.starter + "\n" +
-         kMembers.Whole(spec) +
-         "};\n}  // namespace\n\nGPS_ELEM_DEFINE_PLUGIN(" + spec.id +
+std::string Register(const Spec& spec) {
+  return "};\n}  // namespace\n\nGPS_ELEM_DEFINE_PLUGIN(" + spec.id +
          ", CustomElement::pluginDescription, CustomElement::pluginVersion, "
-         "CustomElement::pluginLicense,\n"
-         "    \"GstPipeStudio\", "
-         "\"https://github.com/mevlt01001/GstPipeStudio\", {\n"
+         "CustomElement::pluginLicense,\n    " +
+         Quoted(spec.id) +
+         ", \"Unknown package origin\", {\n"
          "    return registerElement<CustomElement>(plugin, " +
          Quoted(spec.id) + ");\n})\n";
+}
+
+// A frozen part's text as the definition makes it; "" for a hole.
+std::string FrozenText(const Spec& spec, std::string_view part) {
+  const ArchetypeCode& code = CodeOf(spec);
+  if (part == "head") return Head(spec);
+  if (part == "class") return ClassOf(spec);
+  if (part == "identity") return Identity(spec);
+  if (part == "pads") return Pads(spec);
+  if (part == "properties") return Properties(spec);
+  if (part == "setup") return code.setup(spec);
+  if (part == "machinery") {
+    const std::string fixed = code.machinery(spec);
+    return "\nprivate:\n" + fixed + (fixed.empty() ? "" : "\n");
+  }
+  if (part == "work.begin") return code.work_begin;
+  if (part == "work.end") return "    }\n";
+  if (part == "values") return Members(spec);
+  if (part == "register") return Register(spec);
+  return "";
+}
+
+// A hole's first text: where the author begins.
+std::string HoleText(const Spec& spec, std::string_view part) {
+  if (part == "work") return CodeOf(spec).work(spec);
+  return "";
+}
+
+std::string SourceOf(const Spec& spec) {
+  std::vector<Part> parts;
+  for (const PartInfo& info : PartsOf(Resolved(spec))) {
+    Part p;
+    p.name = std::string(info.name);
+    p.kind = info.kind;
+    p.text = info.kind == PartKind::kHole ? HoleText(spec, info.name)
+                                          : FrozenText(spec, info.name);
+    parts.push_back(std::move(p));
+  }
+  return WriteParts(parts);
+}
+
+// A file in parts for a changed definition: every frozen part made again,
+// every hole kept. The answer says why it could not.
+std::optional<std::string> RenewParts(const Spec& spec, std::string& source) {
+  const bool crlf = source.find("\r\n") != std::string::npos;
+  auto read = ReadParts(source);
+  if (auto* why = std::get_if<std::string>(&read)) return *why;
+  const auto& now = std::get<std::vector<Part>>(read);
+  std::vector<Part> next;
+  for (const PartInfo& info : PartsOf(Resolved(spec))) {
+    Part p;
+    p.name = std::string(info.name);
+    p.kind = info.kind;
+    const Part* had = Find(now, info.name);
+    if (info.kind == PartKind::kFrozen) {
+      p.text = FrozenText(spec, info.name);
+    } else if (had && had->kind == PartKind::kHole) {
+      p.text = had->text;
+    } else {
+      return "the hole " + p.name + " is missing; restore its markers";
+    }
+    next.push_back(std::move(p));
+  }
+  source = WriteParts(next);
+  if (crlf) {  // the file's own way of ending lines
+    std::string out;
+    for (char c : source) {
+      if (c == '\n') out += '\r';
+      if (c != '\r') out += c;
+    }
+    source = std::move(out);
+  }
+  return std::nullopt;
 }
 
 std::string CmakeOf(const Spec& spec) {
@@ -276,10 +379,31 @@ const std::vector<std::string>& PkgConfigPackages() {
 std::variant<Files, std::string> Regenerate(const Spec& spec,
                                             const Files& now) {
   Files next = now;
+  if (HasParts(now.source)) {
+    if (auto why = RenewParts(spec, next.source)) return *why;
+    if (auto why = Renew(kDependencies, spec, next.cmake)) return *why;
+    return next;
+  }
   if (auto why = Renew(kDescription, spec, next.source)) return *why;
   if (auto why = Renew(kMembers, spec, next.source)) return *why;
   if (auto why = Renew(kDependencies, spec, next.cmake)) return *why;
   return next;
+}
+
+std::vector<std::string> ChangedFrozen(const Spec& spec,
+                                       const std::string& source) {
+  std::vector<std::string> changed;
+  const auto read = ReadParts(source);
+  const auto* parts = std::get_if<std::vector<Part>>(&read);
+  for (const PartInfo& info : PartsOf(Resolved(spec))) {
+    if (info.kind != PartKind::kFrozen) continue;
+    const Part* now = parts ? Find(*parts, info.name) : nullptr;
+    if (!now || now->kind != PartKind::kFrozen ||
+        now->text != FrozenText(spec, info.name)) {
+      changed.emplace_back(info.name);
+    }
+  }
+  return changed;
 }
 
 }  // namespace gps::forge

@@ -3,7 +3,11 @@
 //   gps-element [--plugins <folder>] new <definition.json> | update <id>
 //   <definition.json> | list
 //                                | build <id> | install <id> | import <folder
-//                                or .so> | remove <id>
+//                                or .so> | remove <id> | parts <id> | check
+//                                <id> | set-hole <id> <hole> <file> | restore
+//                                <id>
+// parts: the C++ file as its frozen parts and holes; check: exit 1 when a
+// frozen part was changed by hand; restore puts the frozen parts back.
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
@@ -35,7 +39,8 @@ namespace wire = gps::wire;
 const char* const kUsage =
     "gps-element [--plugins <folder>] new <definition.json> | update <id> "
     "<definition.json> | list"
-    " | build <id> | install <id> | import <folder or .so> | remove <id>";
+    " | build <id> | install <id> | import <folder or .so> | remove <id>"
+    " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
 constexpr std::int64_t kForceEndMs = 5000;
@@ -85,6 +90,20 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
     return {0, wire::ToJson(forge::ListOf(workshop.List()))};
   }
   if (command == "build" && words.size() == 2) return Built(workshop, words[1]);
+  if ((command == "parts" || command == "check") && words.size() == 2) {
+    const wire::ElementParts parts = workshop.PartsOf(words[1]);
+    const bool fine =
+        parts.status == "ok" && (command == "parts" || parts.changed.empty());
+    return {fine ? 0 : 1, wire::ToJson(parts)};
+  }
+  if (command == "set-hole" && words.size() == 4) {
+    const auto text = os::ReadFile(words[3]);
+    if (!text) return Said(forge::Failure("cannot read " + words[3]));
+    return Said(forge::ReplyTo(workshop.SetHole(words[1], words[2], *text)));
+  }
+  if (command == "restore" && words.size() == 2) {
+    return Said(forge::ReplyTo(workshop.Restore(words[1])));
+  }
   if (command == "install" && words.size() == 2) {
     return Said(forge::ReplyTo(workshop.Install(words[1]), words[1]));
   }

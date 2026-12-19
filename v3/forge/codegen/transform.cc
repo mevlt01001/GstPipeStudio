@@ -11,11 +11,11 @@ namespace gps::forge::codegen {
 const ArchetypeCode kTransform{
     "TransformElement",
     [](const Spec&) -> std::string { return "    void configure() {}\n"; },
-    R"cpp(
-    GstFlowReturn transform(Buffer& buffer, SrcPort& src) override {
-        return src.push(std::move(buffer));
-    }
-)cpp",
+    [](const Spec&) -> std::string { return ""; },
+    "    GstFlowReturn transform(Buffer& buffer, SrcPort& src) override {\n",
+    [](const Spec&) -> std::string {
+      return "        return src.push(std::move(buffer));  // as it came\n";
+    },
 };
 
 }  // namespace gps::forge::codegen

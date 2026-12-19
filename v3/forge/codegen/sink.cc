@@ -1,4 +1,5 @@
-// sink.cc – an element that consumes buffers; see archetype.h.
+// sink.cc – an element that takes buffers out of the pipeline; see
+// archetype.h.
 // SPDX-License-Identifier: MIT
 #include <string>
 
@@ -14,12 +15,12 @@ const ArchetypeCode kSink{
       return "    void configure() { clockSync().setEnabled(" +
              std::string(Boolean(spec.clock_sync)) + "); }\n";
     },
-    R"cpp(
-    GstFlowReturn consume(Buffer& buffer) override {
-        (void)buffer;  // Handle an incoming buffer here.
-        return GST_FLOW_OK;
-    }
-)cpp",
+    [](const Spec&) -> std::string { return ""; },
+    "    GstFlowReturn consume(Buffer& buffer) override {\n",
+    [](const Spec&) -> std::string {
+      return "        (void)buffer;  // Take the buffer out here.\n"
+             "        return GST_FLOW_OK;\n";
+    },
 };
 
 }  // namespace gps::forge::codegen
