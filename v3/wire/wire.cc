@@ -340,6 +340,24 @@ void Fields(V& v, ElementReply& r) {
   v("diagnostics", r.diagnostics);
 }
 template <class V>
+void Fields(V& v, ScriptProblem& p) {
+  v("line", p.line);
+  v("column", p.column);
+  v("severity", p.severity);
+  v("message", p.message);
+  v("fix", p.fix);
+}
+template <class V>
+void Fields(V& v, ElementScript& s) {
+  v("status", s.status);
+  v("message", s.message);
+  v("id", s.id);
+  v("hole", s.hole);
+  v("language", s.language);
+  v("script", s.script);
+  v("problems", s.problems);
+}
+template <class V>
 void Fields(V& v, ElementParts::Part& p) {
   v("name", p.name);
   v("kind", p.kind);
@@ -355,6 +373,7 @@ void Fields(V& v, ElementParts& p) {
   v("kind", p.kind);
   v("parts", p.parts);
   v("changed", p.changed);
+  v("problems", p.problems);
 }
 template <class V>
 void Fields(V& v, ElementList::Row& r) {
@@ -717,6 +736,7 @@ std::string ToJson(const ImportReply& reply) { return Written(reply); }
 std::string ToJson(const ElementReply& reply) { return Written(reply); }
 std::string ToJson(const ElementList& list) { return Written(list); }
 std::string ToJson(const ElementParts& parts) { return Written(parts); }
+std::string ToJson(const ElementScript& script) { return Written(script); }
 std::string ToJson(const ShipReply& reply) { return Written(reply); }
 std::string ToJson(const model::Graph& graph) { return Written(graph); }
 std::string ToJson(const FoundElements& found) { return Written(found); }

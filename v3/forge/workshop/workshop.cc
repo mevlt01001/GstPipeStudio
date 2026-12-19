@@ -4,15 +4,18 @@
 #include "forge/workshop/workshop.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "forge/codegen/codegen.h"
 #include "forge/parts/parts.h"
+#include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
 #include "model/catalog/catalog.h"
@@ -67,6 +70,73 @@ Spec SpecOf(const model::FactoryEntry& factory) {
   return spec;
 }
 
+std::vector<wire::ScriptProblem> WireProblems(
+    const std::vector<ScriptProblem>& problems) {
+  std::vector<wire::ScriptProblem> out;
+  for (const ScriptProblem& p : problems) {
+    out.push_back({p.line, p.column, p.severity, p.message, p.fix});
+  }
+  return out;
+}
+
+std::string FirstError(const std::vector<ScriptProblem>& problems) {
+  for (const ScriptProblem& p : problems) {
+    if (p.severity == "error") {
+      return "line " + std::to_string(p.line) + ": " + p.message;
+    }
+  }
+  return "";
+}
+
+std::string Trimmed(std::string_view text) {
+  const size_t from = text.find_first_not_of(" \t");
+  if (from == std::string_view::npos) return "";
+  const size_t to = text.find_last_not_of(" \t\r");
+  return std::string(text.substr(from, to - from + 1));
+}
+
+// The work hole made from the script, and the headers it needs added to the
+// includes hole (never taken away).
+void WriteScript(std::vector<Part>& parts, const std::string& script,
+                 const CompiledScript& compiled) {
+  (void)SetHole(parts, "work", HoleWith(script, compiled.cpp));
+  const Part* includes = Find(parts, "includes");
+  std::string text = includes ? includes->text : "";
+  for (const std::string& header : compiled.includes) {
+    const std::string line = "#include " + header;
+    bool there = false;
+    size_t from = 0;
+    while (from < text.size()) {
+      size_t end = text.find('\n', from);
+      if (end == std::string::npos) end = text.size();
+      there = there ||
+              Trimmed(std::string_view(text).substr(from, end - from)) == line;
+      from = end + 1;
+    }
+    if (!there) text += line + "\n";
+  }
+  (void)SetHole(parts, "includes", text);
+}
+
+// A file in parts whose script-written work hole is made again for this
+// definition; the answer says why it could not be.
+std::optional<std::string> Rescript(const Spec& spec, std::string& source) {
+  if (!HasParts(source)) return std::nullopt;
+  auto read = ReadParts(source);
+  auto* parts = std::get_if<std::vector<Part>>(&read);
+  if (parts == nullptr) return std::nullopt;
+  const Part* work = Find(*parts, "work");
+  const auto script = work ? ScriptIn(work->text) : std::nullopt;
+  if (!script) return std::nullopt;
+  const CompiledScript compiled = CompileScript(spec, *script);
+  if (!compiled.Ok()) {
+    return "The script in the work hole does not fit this definition: " +
+           FirstError(compiled.problems) + ".";
+  }
+  WriteScript(*parts, *script, compiled);
+  source = WriteParts(*parts);
+  return std::nullopt;
+}
 }  // namespace
 
 std::variant<Entry, std::string> Workshop::entry(const std::string& id) const {
@@ -120,7 +190,8 @@ std::variant<Entry, std::string> Workshop::Update(const std::string& id,
   }
   const auto next = Regenerate(spec, {*source, *cmake});
   if (auto* why = std::get_if<std::string>(&next)) return *why;
-  const Files& files = std::get<Files>(next);
+  Files files = std::get<Files>(next);
+  if (auto why = Rescript(spec, files.source)) return *why;
   if (auto why = store_.Replace(
           spec, {{SourceFile(id), files.source}, {kCMakeFile, files.cmake}})) {
     return *why;
@@ -199,11 +270,75 @@ wire::ElementParts Workshop::PartsOf(const std::string& id) const {
   }
   const Spec& spec = std::get<Entry>(found).spec;
   const auto parts = Parts(id);
+  if (parts.index() != 0) return PartsReply(spec, parts, {});
   const auto now = source(id);
-  return PartsReply(spec, parts,
-                    parts.index() == 0
-                        ? ChangedFrozen(spec, std::get<Source>(now).text)
-                        : std::vector<std::string>{});
+  std::vector<std::string> changed =
+      ChangedFrozen(spec, std::get<Source>(now).text);
+  wire::ElementParts reply = PartsReply(spec, parts, {});
+  const Part* work = Find(std::get<std::vector<Part>>(parts), "work");
+  if (const auto script = work ? ScriptIn(work->text) : std::nullopt) {
+    const CompiledScript compiled = CompileScript(spec, *script);
+    reply.problems = WireProblems(compiled.problems);
+    if (compiled.Ok() && work->text != HoleWith(*script, compiled.cpp)) {
+      changed.emplace_back("work");
+    }
+  }
+  reply.changed = std::move(changed);
+  return reply;
+}
+
+wire::ElementScript Workshop::Script(const std::string& id) const {
+  wire::ElementScript reply;
+  reply.id = id;
+  reply.hole = "work";
+  const auto found = entry(id);
+  const auto parts = Parts(id);
+  if (const auto* why = std::get_if<std::string>(&parts)) {
+    reply.status = "error";
+    reply.message = *why;
+    return reply;
+  }
+  reply.status = "ok";
+  const Part* work = Find(std::get<std::vector<Part>>(parts), "work");
+  const auto script = work ? ScriptIn(work->text) : std::nullopt;
+  reply.language = script ? "script" : "cpp";
+  if (script) {
+    reply.script = *script;
+    reply.problems = WireProblems(
+        CompileScript(std::get<Entry>(found).spec, *script).problems);
+  }
+  return reply;
+}
+
+wire::ElementScript Workshop::SetScript(const std::string& id,
+                                        const std::string& script) {
+  wire::ElementScript reply;
+  reply.id = id;
+  reply.hole = "work";
+  reply.script = script;
+  reply.language = "script";
+  auto fail = [&](const std::string& why) {
+    reply.status = "error";
+    reply.message = why;
+    return reply;
+  };
+  const auto found = entry(id);
+  auto parts = Parts(id);
+  if (const auto* why = std::get_if<std::string>(&parts)) return fail(*why);
+  const CompiledScript compiled =
+      CompileScript(std::get<Entry>(found).spec, script);
+  reply.problems = WireProblems(compiled.problems);
+  if (!compiled.Ok()) {
+    return fail("The script has errors; nothing was written: " +
+                FirstError(compiled.problems) + ".");
+  }
+  auto& list = std::get<std::vector<Part>>(parts);
+  WriteScript(list, script, compiled);
+  if (auto why = store_.SetText(id, SourceFile(id), WriteParts(list))) {
+    return fail(*why);
+  }
+  reply.status = "ok";
+  return reply;
 }
 
 std::variant<Entry, std::string> Workshop::Restore(const std::string& id) {

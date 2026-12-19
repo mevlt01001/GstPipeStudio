@@ -573,6 +573,23 @@ std::string CapsText(const Port& port) {
   return media + ",format=(string){" + detail + "}";
 }
 
+std::vector<std::string> FormatsOf(const Port& port) {
+  const std::string detail = Trimmed(port.caps_detail);
+  std::vector<std::string> formats;
+  if ((port.caps != Caps::kVideoRaw && port.caps != Caps::kAudioRaw) ||
+      detail.empty() || detail[0] == ',') {
+    return formats;
+  }
+  size_t from = 0;
+  while (from <= detail.size()) {
+    const size_t comma = std::min(detail.find(',', from), detail.size());
+    const std::string one = Trimmed(detail.substr(from, comma - from));
+    if (!one.empty()) formats.push_back(one);
+    from = comma + 1;
+  }
+  return formats;
+}
+
 std::string Category(const Spec& spec) {
   if (!Blank(spec.klass)) return spec.klass;
   if (!Has(spec, Direction::kSink)) return "Source";

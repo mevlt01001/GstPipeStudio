@@ -27,6 +27,9 @@ Files Generate(const Spec& spec);
 // must be those the files were made with.
 std::variant<Files, std::string> Regenerate(const Spec& spec, const Files& now);
 
+// The field a property's current value is kept in: "prop_my_gain_".
+std::string MemberOf(const Property& p);
+
 // The frozen parts of a file that are not what the definition makes: changed
 // by hand, or missing. Every one when the file is not in parts.
 std::vector<std::string> ChangedFrozen(const Spec& spec,

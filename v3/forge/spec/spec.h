@@ -118,6 +118,8 @@ Spec Starter(const std::string& id, const std::string& long_name,
 Archetype Resolved(const Spec& spec);  // Auto decided by the ports
 bool Has(const Spec& spec, Direction direction);
 std::string CapsText(const Port& port);
+// The formats a raw video or audio port names ("RGBA,GRAY8"); none: any.
+std::vector<std::string> FormatsOf(const Port& port);
 std::string Category(
     const Spec& spec);  // its klass, or Source, Sink or Filter by its ports
 

@@ -111,6 +111,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C59 | Bir JSON çağrısının argümanları: türleri, hangi değerleri aldığı, yanlış bir çağrıya ne denir | `calls` | `ai.tools`'un `Argument`'ı ve denetimi |
 | C60 | Kataloğun bir arama ve üç seçimle süzülmesi: kaynak/süzgeç/hedef, pad türü, alan (sınıfın kelimeleri; DeepStream: NVIDIA'nın) ve seçimlerin komut satırı ile menüdeki adları | `model.factoryfilter` | `pickerpage.cpp`'nin rol, pad ve alan süzgeçleri |
 | C61 | Özel elemanın C++ dosyasının parçaları: adları, sırası, hangisinin donuk (desen, tanımdan yazılır) hangisinin boşluk (yazarın) olduğu, her birinin ne işe yaradığı ve işaret satırları | `forge.parts` | `scaffold`'ın `BEGIN/END` bölgeleri |
+| C62 | Stüdyonun eleman dili: Python'a benzeyen bir metnin dilbilgisi, her türün kancasında hangi adların ve türlerin bulunduğu, denetimler ve sözleri, her satırın C++ karşılığı, betiğin boşlukta `//|` satırları olarak saklanışı | `forge.script` | — (yeni) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 

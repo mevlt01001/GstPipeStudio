@@ -1,0 +1,451 @@
+// parser.cc – a script's syntax tree, from its words. A line that cannot be
+// read is one problem, and the parser goes on at the next line.
+// SPDX-License-Identifier: MIT
+
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "forge/script/script.h"
+#include "forge/script/tree.h"
+
+namespace gps::forge::script {
+namespace {
+
+class Parser {
+ public:
+  Parser(const std::vector<Token>& tokens, std::vector<ScriptProblem>& problems)
+      : tokens_(tokens), problems_(problems) {}
+
+  Tree Run() {
+    Tree tree;
+    while (!At(TokenKind::kEnd)) {
+      if (Take(TokenKind::kNewline)) continue;
+      if (IsWord("on")) {
+        Hook hook = OneHook();
+        if (failed_) {
+          failed_ = false;
+          SkipBlock();
+        } else {
+          tree.hooks.push_back(std::move(hook));
+        }
+        continue;
+      }
+      const Token& t = Peek();
+      Problem(problems_, t.line, t.column, "error",
+              "only hooks stand at the left edge: `on frame(f):`, and the "
+              "lines of a hook are indented under it");
+      SkipBlock();
+    }
+    return tree;
+  }
+
+ private:
+  const Token& Peek(size_t ahead = 0) const {
+    return tokens_[std::min(at_ + ahead, tokens_.size() - 1)];
+  }
+  bool At(TokenKind kind) const { return Peek().kind == kind; }
+  bool IsOp(const char* op) const {
+    return At(TokenKind::kOp) && Peek().text == op;
+  }
+  bool IsWord(const char* word) const {
+    return At(TokenKind::kName) && Peek().text == word;
+  }
+  bool Take(TokenKind kind) {
+    if (!At(kind)) return false;
+    ++at_;
+    return true;
+  }
+  bool TakeOp(const char* op) {
+    if (!IsOp(op)) return false;
+    ++at_;
+    return true;
+  }
+  const Token& Next() { return tokens_[std::min(at_++, tokens_.size() - 1)]; }
+
+  // The line cannot be read: one problem, the first; the line is then given
+  // up by the block reading it.
+  void Fail(const std::string& message, const std::string& fix = "") {
+    if (failed_) return;
+    const Token& t = Peek();
+    Problem(problems_, t.line, t.column, "error", message, fix);
+    failed_ = true;
+  }
+  bool ExpectOp(const char* op, const std::string& message) {
+    if (failed_) return false;
+    if (TakeOp(op)) return true;
+    Fail(message, op);
+    return false;
+  }
+  bool ExpectNewline() {
+    if (failed_) return false;
+    if (Take(TokenKind::kNewline)) return true;
+    Fail("the line should end here");
+    return false;
+  }
+  std::string ExpectName(const std::string& message) {
+    if (failed_) return "";
+    if (!At(TokenKind::kName) || Keyword(Peek().text)) {
+      Fail(message);
+      return "";
+    }
+    return Next().text;
+  }
+
+  static bool Keyword(const std::string& w) {
+    static const char* const kWords[]{
+        "on",    "if",   "elif", "else",  "for",      "in",
+        "while", "pass", "drop", "break", "continue", "return",
+        "and",   "or",   "not",  "True",  "False",    "cpp"};
+    for (const char* k : kWords) {
+      if (w == k) return true;
+    }
+    return false;
+  }
+
+  void SkipLine() {
+    while (!At(TokenKind::kEnd) && !Take(TokenKind::kNewline)) ++at_;
+    if (At(TokenKind::kRaw)) {
+      ++at_;
+      Take(TokenKind::kNewline);
+    }
+  }
+  void SkipBlock() {
+    SkipLine();
+    if (!Take(TokenKind::kIndent)) return;
+    int depth = 1;
+    while (depth > 0 && !At(TokenKind::kEnd)) {
+      if (At(TokenKind::kIndent)) ++depth;
+      if (At(TokenKind::kDedent)) --depth;
+      ++at_;
+    }
+  }
+
+  Hook OneHook() {
+    Hook hook;
+    hook.line = Peek().line;
+    hook.column = Peek().column;
+    ++at_;  // on
+    hook.name = ExpectName("a hook's name comes after `on`: `on frame(f):`");
+    ExpectOp("(", "a hook names what it is given in ( ): `on frame(f):`");
+    if (!failed_ && !IsOp(")")) {
+      hook.param = ExpectName("the name of what the hook is given");
+    }
+    ExpectOp(")", "only one name goes in a hook's ( )");
+    ExpectOp(":", "a hook's line ends with a colon");
+    if (!failed_) hook.body = Block();
+    return hook;
+  }
+
+  std::vector<Stmt> Block() {
+    std::vector<Stmt> body;
+    if (!ExpectNewline()) return body;
+    if (!Take(TokenKind::kIndent)) {
+      Fail("the lines of this block should be indented under it",
+           "indent them, or write `pass`");
+      return body;
+    }
+    while (!At(TokenKind::kDedent) && !At(TokenKind::kEnd)) {
+      if (Take(TokenKind::kNewline)) continue;
+      Stmt s = Statement();
+      if (failed_) {
+        failed_ = false;
+        SkipBlock();
+      } else {
+        body.push_back(std::move(s));
+      }
+    }
+    Take(TokenKind::kDedent);
+    return body;
+  }
+
+  Stmt Statement() {
+    Stmt s;
+    s.line = Peek().line;
+    s.column = Peek().column;
+    if (At(TokenKind::kIndent)) {
+      Fail("this line is indented more than the one above it");
+      return s;
+    }
+    if (IsWord("if")) return If(std::move(s));
+    if (IsWord("elif") || IsWord("else")) {
+      Fail("an `" + Peek().text + "` belongs right after an `if` block");
+      return s;
+    }
+    if (IsWord("for")) {
+      ++at_;
+      s.kind = Stmt::Kind::kFor;
+      s.op = ExpectName("a for names its variable: `for p in f.pixels():`");
+      if (failed_) return s;
+      if (!IsWord("in")) {
+        Fail("a for goes `for <name> in <what>:`", "in");
+        return s;
+      }
+      ++at_;
+      s.value = Expression();
+      if (ExpectOp(":", "a for's line ends with a colon")) {
+        s.blocks.push_back(Block());
+      }
+      return s;
+    }
+    if (IsWord("while")) {
+      ++at_;
+      s.kind = Stmt::Kind::kWhile;
+      s.value = Expression();
+      if (ExpectOp(":", "a while's line ends with a colon")) {
+        s.blocks.push_back(Block());
+      }
+      return s;
+    }
+    if (IsWord("cpp")) {
+      ++at_;
+      s.kind = Stmt::Kind::kCpp;
+      if (!ExpectOp(":", "a cpp block's line ends with a colon") ||
+          !ExpectNewline()) {
+        return s;
+      }
+      if (!At(TokenKind::kRaw)) {
+        Fail("a cpp block holds C++ lines indented under it");
+        return s;
+      }
+      std::string text = Next().text;
+      size_t from = 0;
+      while (from < text.size()) {
+        const size_t end = text.find('\n', from);
+        s.lines.push_back(text.substr(from, end - from));
+        from = end + 1;
+      }
+      Take(TokenKind::kNewline);
+      return s;
+    }
+    static const std::pair<const char*, Stmt::Kind> kSimple[]{
+        {"pass", Stmt::Kind::kPass},
+        {"drop", Stmt::Kind::kDrop},
+        {"break", Stmt::Kind::kBreak},
+        {"continue", Stmt::Kind::kContinue},
+        {"return", Stmt::Kind::kReturn}};
+    for (const auto& [word, kind] : kSimple) {
+      if (IsWord(word)) {
+        ++at_;
+        s.kind = kind;
+        if (kind == Stmt::Kind::kReturn && !At(TokenKind::kNewline)) {
+          Fail(
+              "`return` stands alone: it ends the hook; what goes on is "
+              "decided by the kind");
+          return s;
+        }
+        ExpectNewline();
+        return s;
+      }
+    }
+    auto left = Expression();
+    if (failed_) return s;
+    static const char* const kAssign[]{"=", "+=", "-=", "*=", "/="};
+    for (const char* op : kAssign) {
+      if (TakeOp(op)) {
+        if (left->kind != Expr::Kind::kName &&
+            left->kind != Expr::Kind::kMember) {
+          Problem(problems_, left->line, left->column, "error",
+                  "only a name or a member like `p.r` can be given a value");
+        }
+        s.kind = Stmt::Kind::kAssign;
+        s.op = op;
+        s.target = std::move(left);
+        s.value = Expression();
+        ExpectNewline();
+        return s;
+      }
+    }
+    s.kind = Stmt::Kind::kExpr;
+    s.value = std::move(left);
+    ExpectNewline();
+    return s;
+  }
+
+  Stmt If(Stmt s) {
+    s.kind = Stmt::Kind::kIf;
+    ++at_;  // if
+    s.conditions.push_back(Expression());
+    if (!ExpectOp(":", "an if's line ends with a colon")) return s;
+    s.blocks.push_back(Block());
+    while (!failed_ && IsWord("elif")) {
+      ++at_;
+      s.conditions.push_back(Expression());
+      if (!ExpectOp(":", "an elif's line ends with a colon")) return s;
+      s.blocks.push_back(Block());
+    }
+    if (!failed_ && IsWord("else")) {
+      ++at_;
+      if (!ExpectOp(":", "`else` is followed by a colon")) return s;
+      s.blocks.push_back(Block());
+    }
+    return s;
+  }
+
+  std::unique_ptr<Expr> Make(Expr::Kind kind, std::string text, int line,
+                             int column) {
+    auto e = std::make_unique<Expr>();
+    e->kind = kind;
+    e->text = std::move(text);
+    e->line = line;
+    e->column = column;
+    return e;
+  }
+  std::unique_ptr<Expr> Binary(std::string op, std::unique_ptr<Expr> a,
+                               std::unique_ptr<Expr> b, const Token& at) {
+    auto e = Make(Expr::Kind::kBinary, std::move(op), at.line, at.column);
+    e->args.push_back(std::move(a));
+    e->args.push_back(std::move(b));
+    return e;
+  }
+
+  std::unique_ptr<Expr> Expression() { return Or(); }
+
+  std::unique_ptr<Expr> Or() {
+    auto e = And();
+    while (IsWord("or")) {
+      const Token at = Next();
+      e = Binary("or", std::move(e), And(), at);
+    }
+    return e;
+  }
+  std::unique_ptr<Expr> And() {
+    auto e = Not();
+    while (IsWord("and")) {
+      const Token at = Next();
+      e = Binary("and", std::move(e), Not(), at);
+    }
+    return e;
+  }
+  std::unique_ptr<Expr> Not() {
+    if (IsWord("not")) {
+      const Token at = Next();
+      auto e = Make(Expr::Kind::kUnary, "not", at.line, at.column);
+      e->args.push_back(Not());
+      return e;
+    }
+    return Compare();
+  }
+  std::unique_ptr<Expr> Compare() {
+    auto e = Sum();
+    static const char* const kOps[]{"==", "!=", "<=", ">=", "<", ">"};
+    for (const char* op : kOps) {
+      if (IsOp(op)) {
+        const Token at = Next();
+        e = Binary(op, std::move(e), Sum(), at);
+        for (const char* again : kOps) {
+          if (IsOp(again)) {
+            Fail("compare two things at a time: `a < b and b < c`");
+          }
+        }
+        break;
+      }
+    }
+    return e;
+  }
+  std::unique_ptr<Expr> Sum() {
+    auto e = Term();
+    while (IsOp("+") || IsOp("-")) {
+      const Token at = Next();
+      e = Binary(at.text, std::move(e), Term(), at);
+    }
+    return e;
+  }
+  std::unique_ptr<Expr> Term() {
+    auto e = Unary();
+    while (IsOp("*") || IsOp("/") || IsOp("//") || IsOp("%")) {
+      const Token at = Next();
+      e = Binary(at.text, std::move(e), Unary(), at);
+    }
+    return e;
+  }
+  std::unique_ptr<Expr> Unary() {
+    if (IsOp("-")) {
+      const Token at = Next();
+      auto e = Make(Expr::Kind::kUnary, "-", at.line, at.column);
+      e->args.push_back(Unary());
+      return e;
+    }
+    return Postfix();
+  }
+  std::unique_ptr<Expr> Postfix() {
+    auto e = Atom();
+    while (true) {
+      if (IsOp(".")) {
+        const Token at = Next();
+        auto m = Make(Expr::Kind::kMember,
+                      ExpectName("a member's name comes after the dot"),
+                      at.line, at.column + 1);
+        m->args.push_back(std::move(e));
+        e = std::move(m);
+      } else if (IsOp("(")) {
+        const Token at = Next();
+        auto c = Make(Expr::Kind::kCall, "", e->line, e->column);
+        c->args.push_back(std::move(e));
+        if (!IsOp(")")) {
+          c->args.push_back(Expression());
+          while (TakeOp(",")) c->args.push_back(Expression());
+        }
+        ExpectOp(")", "a call's ( ) is not closed");
+        (void)at;
+        e = std::move(c);
+        if (failed_) return e;
+      } else {
+        return e;
+      }
+      if (failed_) return e;
+    }
+  }
+  std::unique_ptr<Expr> Atom() {
+    const Token& t = Peek();
+    if (t.kind == TokenKind::kNumber) {
+      ++at_;
+      return Make(Expr::Kind::kNumber, t.text, t.line, t.column);
+    }
+    if (t.kind == TokenKind::kString) {
+      ++at_;
+      return Make(Expr::Kind::kString, t.text, t.line, t.column);
+    }
+    if (t.kind == TokenKind::kName && (t.text == "True" || t.text == "False")) {
+      ++at_;
+      return Make(Expr::Kind::kBool, t.text, t.line, t.column);
+    }
+    if (t.kind == TokenKind::kName && (t.text == "true" || t.text == "false")) {
+      Fail("True and False are written with a capital letter",
+           t.text == "true" ? "True" : "False");
+      return Make(Expr::Kind::kNumber, "0", t.line, t.column);
+    }
+    if (t.kind == TokenKind::kName && !Keyword(t.text)) {
+      ++at_;
+      return Make(Expr::Kind::kName, t.text, t.line, t.column);
+    }
+    if (TakeOp("(")) {
+      auto e = Expression();
+      ExpectOp(")", "a ( is not closed on this line");
+      return e;
+    }
+    if (t.kind == TokenKind::kNewline) {
+      Fail("the line ends where a value should come");
+    } else {
+      Fail("a value should come here, not `" + t.text + "`");
+    }
+    return Make(Expr::Kind::kNumber, "0", t.line, t.column);
+  }
+
+  const std::vector<Token>& tokens_;
+  std::vector<ScriptProblem>& problems_;
+  size_t at_ = 0;
+  bool failed_ = false;
+};
+
+}  // namespace
+
+Tree Parse(const std::vector<Token>& tokens,
+           std::vector<ScriptProblem>& problems) {
+  return Parser(tokens, problems).Run();
+}
+
+}  // namespace gps::forge::script

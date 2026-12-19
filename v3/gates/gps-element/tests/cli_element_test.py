@@ -11,7 +11,8 @@ import time
 
 USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
          " | build <id> | install <id> | import <folder or .so> | remove <id>"
-         " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>")
+         " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
+         " | script <id> | set-script <id> <file>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -295,6 +296,28 @@ def main():
         refused("part work has no end before the next part", "update", "my_el", one)
         check(json.load(open(os.path.join(folder, "plugin.json")))["properties"], "a refused update changes nothing")
         written(source, text)
+
+        # the language: the work hole written from a script
+        code, d = tool("script", "my_el")
+        check((code, d["language"], d["script"], d["hole"]) == (0, "cpp", "", "work"), f"script: written in C++: {d}")
+        bad = "on frame(f):\n    levl = 1\n    level = 2\n"
+        code, d = tool("set-script", "my_el", written("bad.gps", bad))
+        check(code == 1 and d["status"] == "error" and d["problems"][0]["message"].startswith("`level` is a property")
+              and open(source).read() == text, f"set-script: an error writes nothing: {code} {d}")
+        good = "on frame(f):\n    for p in f.pixels():\n        p.r = clamp(p.r + level, 0, 255)\n"
+        code, d = tool("set-script", "my_el", written("good.gps", good))
+        now = open(source).read()
+        check(code == 0 and [(p["severity"], p["line"]) for p in d["problems"]] == [("warning", 2)]  # any format
+              and "        //| on frame(f):\n" in now and "#include <algorithm>\n// gps:end includes" in now,
+              f"set-script: {code} {d}")
+        check(tool("script", "my_el")[1]["script"] == good and tool("check", "my_el")[0] == 0, "the script comes back; check is clean")
+        written(source, now.replace("gps_sat(std::clamp", "gps_sat(1 + std::clamp"))
+        code, d = tool("check", "my_el")
+        check(code == 1 and d["changed"] == ["work"], f"check: the C++ under the script changed by hand: {code} {d}")
+        written(source, now)
+        refused("The script in the work hole does not fit this definition: line 3: there is no name `level`.",
+                "update", "my_el", written("nolevel.json", {**two, "properties": []}))
+        check(open(source).read() == now, "a refused update changes nothing")
 
         # list, also when the folder is relative; a module without its source is listed and not changed
         os.mkdir(os.path.join(root, "bin_el"))

@@ -1,6 +1,6 @@
 # Step 11 – the element studio: making a GStreamer element without writing C++
 
-Status: design, 2026-12-20; §3 decided by the user the same day; 11a built. The user's request (2026-12-20, after trying 9d):
+Status: design, 2026-12-20; §3 decided by the user the same day; 11a and 11b built. The user's request (2026-12-20, after trying 9d):
 building an element should not ask for C++. Code is welcome but not required. Four views of one element are
 wanted: blocks (like Scratch), a small Python-like language, the template split into named parts, and the plain
 C++. Every change in any view is a change to the C++ file. The default editor checks code statically while it
@@ -96,38 +96,45 @@ above the C++ made from it, so the C++ file alone holds everything: open it, and
 from it; build it, and the comment is only a comment. A hole written in C++ by hand is a `cpp:` block to the
 upper views.
 
-## 4. The studio's language (working name: `gps`)
+## 4. The studio's language (`forge.script`, C62)
 
-Python-like, small, typed by inference, compiled to C++ with no runtime of its own. A video filter:
+Python-like, small, typed by inference, written as C++ with no runtime of its own. It writes a hole: the script
+is kept inside the hole as `//|` lines, above the C++ made from it, so the base C++ file holds everything
+(§3). The definition (pads, properties, identity) stays in `plugin.json`; the script is the work.
+
+Built in 11b: the video filter's and the transform's work.
 
 ```text
-element brighten
-  kind video filter
-  input  sink: video/x-raw format=RGBA,GRAY8
-  output src:  same as sink
-  property amount: int = 20, 0..255, "How much brighter", changes while playing
-
 on frame(f):
-  for p in f.pixels():
-    p.r = clamp(p.r + amount, 0, 255)
-    p.g = clamp(p.g + amount, 0, 255)
-    p.b = clamp(p.b + amount, 0, 255)
+    for p in f.pixels():
+        p.r = clamp(p.r + amount, 0, 255)
+        if p.x < 2:
+            p.g = 200
 ```
 
-- **Hooks by kind**: video filter `on frame(f)`; audio filter `on samples(a)`; transform `on buffer(b)`
-  returning a buffer or `drop`; source `on produce()` returning a buffer or `end`; sink `on consume(b)`; general
-  `on buffer(port, b)` with `push(port, b)`; any kind `on start()`, `on stop()`, `on change(property)`.
-- **Values**: numbers, text, booleans, lists; a buffer (`pts`, `duration`, `size`, `bytes`), a frame (`width`,
-  `height`, `format`, `pixels()`, `pixel(x, y)`, `row(y)`), audio samples, a property by its name, metadata
-  (`meta.get(T)`, DeepStream's `batch.frames`, `frame.objects`), time (`ms`, `s`).
-- **Statements**: assignment, `if`/`elif`/`else`, `for … in`, `while`, `return`, functions (`def`), `log`.
-- **C++ inside**: a `cpp:` block holds C++ verbatim with the same names in scope; the checker passes it to
-  clang (§5).
-- **What it is not**: no classes, no pointers, no threads, no allocation by hand; a body cannot touch pads,
-  events or state, which are fixed.
+- **Hooks**: a video filter `on frame(f)`; a transform `on buffer(b)` (it goes on at the end; `drop` drops it).
+  Later (11d): source `on produce()`, sink `on consume(b)`, audio `on samples(a)`, general
+  `on buffer(port, b)`, any kind `on start()`, `on stop()`.
+- **Values**: whole numbers (`int64_t`), numbers (`double`), `True`/`False`, texts; the frame (`width`,
+  `height`, `format`, `pixels()`), the pixel of a `for p in f.pixels():` (`x`, `y`, and the channels `r`, `g`,
+  `b`, `a`, `gray`: a value given to a channel is kept within 0..255), the buffer (`size`, `pts`, `duration`;
+  times in nanoseconds, -1: none; `pts` and `duration` can be set), each property by its name (read only).
+- **Statements**: assignment (`=`, `+=`, `-=`, `*=`, `/=`), `if`/`elif`/`else`, `for … in range(…)` and
+  `for p in f.pixels()`, `while`, `break`, `continue`, `pass`, `return`, `drop`, `print(…)` (to the
+  terminal), `log(…)` (GStreamer's log, `GST_DEBUG=default:4`).
+- **Functions**: `clamp`, `min`, `max`, `abs`, `int`, `float`, `round`, `sqrt`. `/` gives a number with a
+  point; `//` and `%` count as Python does.
+- **Pixel formats**: `pixels()` reads RGBA, BGRA, ARGB, ABGR, RGBx, BGRx, xRGB, xBGR, RGB, BGR and GRAY8;
+  frames in another format go on unchanged, and the checker says so.
+- **C++ inside**: a `cpp:` block holds C++ lines as they are, with the script's names in scope (the frame is
+  `f`, a pixel is a `uint8_t*`); 11c checks it with clang.
+- **What it is not**: no classes, no pointers, no threads; it cannot touch pads, events or state, which are
+  frozen.
 
-The compiler (`forge.script`) is a lexer, a parser to a syntax tree, a checker, and a writer of C++ per hook.
-Each emitted line carries `#line` back to the script, so a C++ error points at the script line.
+The compiler is a lexer, a parser to a syntax tree, and a translator that checks the tree and writes the C++
+of each line. The headers the C++ needs (`<algorithm>` for `clamp`) are added to the `includes` hole, never
+taken away. A change of the definition writes the script's C++ again; when the script no longer fits (a
+property it reads was taken away), the change is refused and nothing is written.
 
 ## 5. Checking while typing
 
@@ -166,16 +173,16 @@ processing time) are written on the path.
 |---|---|---|---|
 | `forge.spec` (exists) | the definition: `plugin.json`'s keys and rules | json | L1 |
 | `forge.parts` (11a, C61) | the parts of an element's C++: names, order, frozen or hole, what each does, the markers | forge.spec | L2 |
-| `forge.script` (new) | the language: grammar, syntax tree, names and types in scope per hook, the checks | forge.spec | L2 |
-| `forge.codegen` (exists, changes) | the C++ text: each frozen part per kind, where the author begins in each hole; later the holes' C++ from the tree, `#line` | forge.spec, forge.parts, forge.script | L3 |
+| `forge.script` (11b, C62) | the language: grammar, syntax tree, names and types in scope per hook, the checks, the C++ of each line, how a script is kept in its hole | forge.spec, forge.codegen | L4 |
+| `forge.codegen` (exists, changes) | the C++ text: each frozen part per kind, where the author begins in each hole, a property's field name | forge.spec, forge.parts | L3 |
 | `forge.blocks` (new) | the blocks: families, shapes, slots; tree ⇄ blocks | forge.script | L3 |
 | `forge.analysis` (new) | clang's checks on the C++, mapped back to the script | forge.codegen, os.toolchain | L4 |
 | `forge.workshop` (exists) | building, the store | + forge.analysis | L5 |
 | `ui.elementstudio` (new, Qt) | the four views, the buffer's way, the editor widget | the above | UI |
 
 The command line comes first, as for every capability (K2): `gps-element parts <id>`, `gps-element check
-<id>`, `gps-element set-hole <id> <hole> <file>`, `gps-element restore <id>` (11a); `gps-element script <id>
-[--set <file>]`, `gps-element blocks <id>` (JSON) later.
+<id>`, `gps-element set-hole <id> <hole> <file>`, `gps-element restore <id>` (11a); `gps-element script <id>`,
+`gps-element set-script <id> <file>` (11b); `gps-element blocks <id>` (JSON) later.
 MCP's tools (`ai.tools`) call the same: `element_parts`, `element_set_body`, `element_check`. The grammar is small
 enough to give a small model as a constrained grammar (GBNF), and every answer is checked before it is kept.
 
@@ -187,8 +194,10 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   a warning, not a throw in class setup; `forge.parts`; `gps-element parts | check | set-hole | restore`; the MCP
   guide writes in holes. Checked by building and playing one element of every kind. Left for 11f: asking the
   author's name and class in the window, each kind's cost shown there (`forge::CostOf` has the words).
-- **11b** – the language, first part: video filter and transform hooks, properties, numbers, `if`/`for`,
-  pixels; `forge.script`, its C++ in `forge.codegen`, `gps-element check`.
+- **11b** (done) – the language, first part (§4): video filter and transform hooks, properties, numbers,
+  `if`/`for`/`while`, pixels, `print`/`log`, `cpp:` blocks; `forge.script`; `gps-element script | set-script`;
+  `check` also says when the C++ under a script was changed by hand. Checked by building and playing an element
+  written in it (its pixels read back).
 - **11c** – checking with clang: `forge.analysis`, `#line`, the `cpp:` block.
 - **11d** – the other hooks (source, sink, audio, general, start/stop, metadata, DeepStream).
 - **11e** – blocks as data: `forge.blocks`, `gps-element blocks`.

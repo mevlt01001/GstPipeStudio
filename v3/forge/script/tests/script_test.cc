@@ -1,0 +1,228 @@
+// script_test.cc – the language: what it writes, and what it says is wrong.
+// SPDX-License-Identifier: MIT
+
+#include "forge/script/script.h"
+
+#include <cstddef>
+#include <cstdio>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "forge/spec/spec.h"
+#include "testing/check.h"
+
+namespace {
+
+using gps::forge::Caps;
+using gps::forge::CompiledScript;
+using gps::forge::CompileScript;
+using gps::forge::Direction;
+using gps::forge::Port;
+using gps::forge::Property;
+using gps::forge::PropertyType;
+using gps::forge::Spec;
+
+Spec Filter(const std::string& formats = "RGBA") {
+  Spec s;
+  s.id = "brighten";
+  s.long_name = "Brighten";
+  Port in, out;
+  in.name = "sink";
+  out.name = "src";
+  out.direction = Direction::kSrc;
+  in.caps_detail = out.caps_detail = formats;
+  s.ports = {in, out};
+  Property amount;
+  amount.name = "amount";
+  amount.type = PropertyType::kInt;
+  amount.default_value = "20";
+  s.properties = {amount};
+  return s;
+}
+
+Spec Transform() {
+  Spec s = Filter();
+  s.ports[0].caps = s.ports[1].caps = Caps::kAny;
+  return s;
+}
+
+bool Contains(const std::string& text, const std::string& part) {
+  return text.find(part) != std::string::npos;
+}
+
+// The first problem's words, "line:column severity message (fix)".
+std::string First(const CompiledScript& c) {
+  if (c.problems.empty()) return "";
+  const auto& p = c.problems.front();
+  return std::to_string(p.line) + ":" + std::to_string(p.column) + " " +
+         p.severity + " " + p.message +
+         (p.fix.empty() ? "" : " (" + p.fix + ")");
+}
+
+}  // namespace
+
+int main() {
+  std::puts("-- a video filter: the pixels, a property, the end");
+  {
+    const CompiledScript c =
+        CompileScript(Filter(),
+                      "on frame(f):\n"
+                      "    for p in f.pixels():\n"
+                      "        p.r = clamp(p.r + amount, 0, 255)\n"
+                      "        p.g += amount\n");
+    GPS_CHECK_EQ(First(c), "");
+    GPS_CHECK(c.Ok());
+    for (const char* part :
+         {"[[maybe_unused]] VideoFrame& f = frame;",
+          "[[maybe_unused]] const int64_t amount = "
+          "static_cast<int64_t>(prop_amount_);",
+          "int gps_r = -1, gps_g = -1;",
+          "case GST_VIDEO_FORMAT_RGBA: gps_r = 0; gps_g = 1; break;",
+          "for (int gps_y = 0; gps_y < frame.height(); ++gps_y) {",
+          "[[maybe_unused]] uint8_t* p = gps_row + gps_x * "
+          "frame.pixelStride(0);",
+          "p[gps_r] = gps_sat(std::clamp<int64_t>((int64_t{p[gps_r]} + "
+          "amount), 0, 255));",
+          "p[gps_g] = gps_sat(int64_t{p[gps_g]} + (amount));",
+          "        return GST_FLOW_OK;\n"}) {
+      GPS_CHECK(Contains(c.cpp, part));
+    }
+    GPS_CHECK(!Contains(c.cpp, "gps_known"));  // RGBA: every frame is read
+    GPS_CHECK((c.includes == std::vector<std::string>{"<algorithm>"}));
+  }
+  {  // a format pixels() cannot read: those frames go on unchanged
+    const CompiledScript c = CompileScript(
+        Filter("RGBA,NV12"),
+        "on frame(f):\n    for p in f.pixels():\n        p.b = 0\n");
+    GPS_CHECK(c.Ok() && Contains(c.cpp, "if (gps_known) {") &&
+              Contains(c.cpp, "default: gps_known = false; break;"));
+    GPS_CHECK_EQ(First(c),
+                 "2:5 warning pixels() does not read NV12: frames in it go on "
+                 "unchanged");
+    GPS_CHECK_EQ(c.problems.size(), size_t{1});
+  }
+  {  // GRAY8 has no r: a warning, and the write is guarded
+    const CompiledScript c = CompileScript(
+        Filter("RGBA,GRAY8"),
+        "on frame(f):\n    for p in f.pixels():\n        p.r = 255 - p.r\n");
+    GPS_CHECK(c.Ok() && Contains(c.cpp, "if (gps_r >= 0) p[gps_r]"));
+    GPS_CHECK_EQ(First(c),
+                 "3:9 warning GRAY8 has no `r`: there it reads 0, and giving "
+                 "it a value does nothing");
+  }
+
+  std::puts("-- a transform: drop, a time, if and range");
+  {
+    const CompiledScript c =
+        CompileScript(Transform(),
+                      "on buffer(b):\n"
+                      "    if b.size < 10:\n"
+                      "        drop\n"
+                      "    total = 0\n"
+                      "    for i in range(3):\n"
+                      "        total += i\n"
+                      "    b.pts = b.pts + total * 1000\n"
+                      "    print(\"size\", b.size, total / 2)\n");
+    GPS_CHECK_EQ(First(c), "");
+    for (const char* part :
+         {"if ((static_cast<int64_t>(buffer.size()) < 10)) {",
+          "return GST_FLOW_OK;  // dropped",
+          "[[maybe_unused]] int64_t total = 0;",
+          "for (i = 0; i < gps_end1; i += 1) {",
+          "buffer.setPts(gps_value < 0 ? GST_CLOCK_TIME_NONE : "
+          "static_cast<GstClockTime>(gps_value));",
+          "g_print(\"%s\\n\", gps_line.c_str());",
+          "return src.push(std::move(buffer));\n"}) {
+      GPS_CHECK(Contains(c.cpp, part));
+    }
+  }
+
+  std::puts("-- what it says");
+  const std::pair<const char*, const char*> wrong[]{
+      {"on frame(f):\n    for p in f.pixels():\n        p.r = amout\n",
+       "3:15 error there is no name `amout` (amount)"},
+      {"on frame(f):\n    amount = 3\n",
+       "2:5 error `amount` is a property: it is set from outside the element "
+       "(gst-launch, the "
+       "inspector); copy it into a name of your own to change it (my_amount = "
+       "amount)"},
+      {"on buffer(b):\n    pass\n",
+       "1:1 error this element has one hook: `on frame(…)` (frame)"},
+      {"on frame(f):\n\tpass\n",
+       "2:1 error a tab in the indentation: indent with spaces only"},
+      {"on frame(f):\n    drop\n",
+       "2:5 error a video filter passes every frame on; to drop buffers, make "
+       "the element a "
+       "transform"},
+      {"on frame(f):\n    return\n    x = 1\n",
+       "3:5 warning this line is never reached"},
+      {"on frame(f):\n    x = 1\n",
+       "2:5 warning `x` is given a value but never used"},
+      {"on frame(f):\n    x = 1\n    x = \"a\"\n    print(x)\n",
+       "2:5 error `x` is given two kinds of value; one name holds one kind"},
+      {"on frame(f):\n    if f.width:\n        pass\n",
+       "2:8 error a condition is True or False: compare it, as `x > 0`"},
+      {"on frame(f):\n    x = f.width / 0\n    print(x)\n",
+       "2:19 error a division by zero"},
+      {"on frame(f):\n    x = true\n",
+       "2:9 error True and False are written with a capital letter (True)"},
+      {"on frame(f):\n    f.width = 3\n",
+       "2:5 error `f.width` can be read, not changed"},
+      {"on frame(f):\n    for p in f.pixels():\n        p.x = 1\n",
+       "3:9 error a pixel's place is where the loop is: it cannot be changed"},
+      {"on frame(f):\n    for p in f.pixels():\n        p.red = 1\n",
+       "3:11 error a pixel has x, y and its channels r, g, b, a, gray (r)"},
+      {"x = 1\n",
+       "1:1 error only hooks stand at the left edge: `on frame(f):`, and the "
+       "lines of a hook are "
+       "indented under it"},
+      {"on frame(f):\n    if 1 < 2 < 3:\n        pass\n",
+       "2:14 error compare two things at a time: `a < b and b < c`"},
+      {"on frame(f):\n    for p in f.pixels():\n        p.a = 1\n",
+       "3:9 error none of the input's formats has `a`"},
+      {"on frame(f):\n    break\n",
+       "2:5 error `break` belongs inside a for or a while"},
+  };
+  for (const auto& [script, said] : wrong) {
+    Spec spec = Filter();
+    if (std::string(script).find("p.a") != std::string::npos) {
+      spec = Filter("RGBx");
+    }
+    GPS_CHECK_EQ(First(CompileScript(spec, script)), std::string(said));
+  }
+  GPS_CHECK(!CompileScript(Filter(), "on frame(f):\n    amount = 3\n").Ok());
+  GPS_CHECK(
+      CompileScript(Filter(), "on frame(f):\n    amount = 3\n").cpp.empty());
+
+  std::puts("-- cpp: blocks, kinds it does not write, the starter");
+  {
+    const CompiledScript c =
+        CompileScript(Filter(),
+                      "on frame(f):\n    n = 0\n    cpp:\n        n = "
+                      "f.width() * 2;\n\n        if (n) {}\n");
+    GPS_CHECK_EQ(First(c), "");
+    GPS_CHECK(
+        Contains(c.cpp, "        n = f.width() * 2;\n\n        if (n) {}\n"));
+  }
+  Spec source = Filter();
+  source.ports.erase(source.ports.begin());
+  GPS_CHECK_EQ(First(CompileScript(source, "on produce():\n    pass\n")),
+               "1:1 error the language writes video filters and transforms so "
+               "far; write this "
+               "kind's work in C++");
+  GPS_CHECK(CompileScript(Filter(), gps::forge::StarterScript(Filter())).Ok());
+  GPS_CHECK(
+      CompileScript(Transform(), gps::forge::StarterScript(Transform())).Ok());
+  GPS_CHECK(gps::forge::StarterScript(source).empty());
+
+  std::puts("-- kept in its hole");
+  const std::string script = "on frame(f):\n    pass\n\n    # done\n";
+  const std::string hole =
+      gps::forge::HoleWith(script, "        return GST_FLOW_OK;\n");
+  GPS_CHECK(Contains(
+      hole, "        //| on frame(f):\n        //|     pass\n        //|\n"));
+  GPS_CHECK_EQ(gps::forge::ScriptIn(hole).value_or(""), script);
+  GPS_CHECK(!gps::forge::ScriptIn("        (void)frame;\n"));
+  return gps::testing::Finish("script_test");
+}

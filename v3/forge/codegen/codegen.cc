@@ -53,11 +53,17 @@ std::string Joined(const std::vector<std::string>& parts, const char* between) {
 
 // ---- what the definition owns
 
-std::string Member(const Property& p) {
+}  // namespace
+
+std::string MemberOf(const Property& p) {
   std::string name = p.name;
   std::replace(name.begin(), name.end(), '-', '_');
   return "prop_" + name + "_";
 }
+
+namespace {
+
+std::string Member(const Property& p) { return MemberOf(p); }
 
 std::string PortLine(const Port& p) {
   const std::string same = Quoted(p.name) + ", " + codegen::Caps(p) +

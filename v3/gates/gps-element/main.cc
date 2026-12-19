@@ -6,8 +6,11 @@
 //                                or .so> | remove <id> | parts <id> | check
 //                                <id> | set-hole <id> <hole> <file> | restore
 //                                <id>
+//                                | script <id> | set-script <id> <file>
 // parts: the C++ file as its frozen parts and holes; check: exit 1 when a
 // frozen part was changed by hand; restore puts the frozen parts back.
+// script: the work hole in the element language (forge.script), and its
+// problems; set-script writes the hole from a script, or says why not.
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
@@ -40,7 +43,8 @@ const char* const kUsage =
     "gps-element [--plugins <folder>] new <definition.json> | update <id> "
     "<definition.json> | list"
     " | build <id> | install <id> | import <folder or .so> | remove <id>"
-    " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>";
+    " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
+    " | script <id> | set-script <id> <file>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
 constexpr std::int64_t kForceEndMs = 5000;
@@ -92,14 +96,29 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
   if (command == "build" && words.size() == 2) return Built(workshop, words[1]);
   if ((command == "parts" || command == "check") && words.size() == 2) {
     const wire::ElementParts parts = workshop.PartsOf(words[1]);
+    bool errors = false;
+    for (const wire::ScriptProblem& p : parts.problems) {
+      errors = errors || p.severity == "error";
+    }
     const bool fine =
-        parts.status == "ok" && (command == "parts" || parts.changed.empty());
+        parts.status == "ok" &&
+        (command == "parts" || (parts.changed.empty() && !errors));
     return {fine ? 0 : 1, wire::ToJson(parts)};
   }
   if (command == "set-hole" && words.size() == 4) {
     const auto text = os::ReadFile(words[3]);
     if (!text) return Said(forge::Failure("cannot read " + words[3]));
     return Said(forge::ReplyTo(workshop.SetHole(words[1], words[2], *text)));
+  }
+  if (command == "script" && words.size() == 2) {
+    const wire::ElementScript script = workshop.Script(words[1]);
+    return {script.status == "ok" ? 0 : 1, wire::ToJson(script)};
+  }
+  if (command == "set-script" && words.size() == 3) {
+    const auto text = os::ReadFile(words[2]);
+    if (!text) return Said(forge::Failure("cannot read " + words[2]));
+    const wire::ElementScript script = workshop.SetScript(words[1], *text);
+    return {script.status == "ok" ? 0 : 1, wire::ToJson(script)};
   }
   if (command == "restore" && words.size() == 2) {
     return Said(forge::ReplyTo(workshop.Restore(words[1])));

@@ -157,5 +157,35 @@ anlaşmak, GStreamer'a kendini tanıtmak. Bunları elle değiştirmek, kodu derl
 (örneğin STREAM_START yutulursa akışın kimliği kaybolur). Donuk tutmak, sizi yalnız işin kendisiyle baş başa
 bırakır; işin geri kalanını stüdyo doğru yazar.
 
-Sonraki adımlarda `work` boşluğu C++ yerine Python'a benzeyen küçük bir dille ya da Scratch gibi bloklarla da
-yazılabilecek; ikisi de aynı boşluğa C++ olarak yazılacak (bkz. `step11-element-studio.md`).
+## 7. Aynı iş, C++ yazmadan: stüdyonun dili
+
+`work` boşluğu Python'a benzeyen küçük bir dille de yazılabilir. Aynı `brighten`, `brighten.gps`:
+
+```text
+on frame(f):
+    for p in f.pixels():
+        p.r = clamp(p.r + amount, 0, 255)
+        p.g = clamp(p.g + amount, 0, 255)
+        p.b = clamp(p.b + amount, 0, 255)
+```
+
+- `on frame(f):` bir video süzgecinin kancasıdır: her kare geldiğinde çalışır, kareye `f` adı verilir.
+- `for p in f.pixels():` karenin her pikselini sırayla `p` yapar; `p.r`, `p.g`, `p.b` renkleri, `p.x` ve
+  `p.y` yeri. Bir renge verilen değer kendiliğinden 0–255 arasında tutulur.
+- `amount` özelliğin adıdır; okunur, değiştirilemez (dışarıdan, `gst-launch` ya da pencere verir).
+
+```bash
+gps-element set-script brighten brighten.gps
+```
+
+Stüdyo betiği denetler ve `work` boşluğuna yazar: betik `//|` satırları olarak boşlukta kalır, altına ondan
+üretilen C++ gelir; `clamp` için gereken `#include <algorithm>` `includes` boşluğuna eklenir. Dosyayı açınca
+ikisini yan yana görürsünüz: her betik satırının C++'ta ne olduğunu. Betikte bir hata varsa hiçbir şey
+yazılmaz ve neden söylenir, örneğin `amout` yazdıysanız: "there is no name `amout` (amount)".
+
+```bash
+gps-element script brighten
+```
+
+Betiği ve sorunlarını JSON olarak verir. Sonraki adımda aynı ağaç Scratch gibi bloklarla da gösterilecek; bir
+bloğu taşımak da yine aynı boşluğa C++ olarak yazılacak (bkz. `step11-element-studio.md`).

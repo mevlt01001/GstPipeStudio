@@ -1,0 +1,1320 @@
+// translate.cc – a script's tree checked and written as C++: the types and
+// names in each hook, the problems, and the C++ of each line.
+// SPDX-License-Identifier: MIT
+
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <map>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "cppliteral/cppliteral.h"
+#include "forge/codegen/codegen.h"
+#include "forge/script/script.h"
+#include "forge/script/tree.h"
+#include "forge/spec/spec.h"
+
+namespace gps::forge::script {
+
+namespace {
+
+enum class Type {
+  kInt,
+  kFloat,
+  kBool,
+  kText,
+  kFrame,
+  kPixel,
+  kBuffer,
+  kRange,
+  kPixels,
+  kError
+};
+
+const char* Words(Type t) {
+  switch (t) {
+    case Type::kInt:
+      return "a whole number";
+    case Type::kFloat:
+      return "a number";
+    case Type::kBool:
+      return "True or False";
+    case Type::kText:
+      return "a text";
+    case Type::kFrame:
+      return "a frame";
+    case Type::kPixel:
+      return "a pixel";
+    case Type::kBuffer:
+      return "a buffer";
+    case Type::kRange:
+      return "a range";
+    case Type::kPixels:
+      return "a frame's pixels";
+    case Type::kError:
+      break;
+  }
+  return "something";
+}
+
+bool Number(Type t) { return t == Type::kInt || t == Type::kFloat; }
+
+const char* CppType(Type t) {
+  switch (t) {
+    case Type::kFloat:
+      return "double";
+    case Type::kBool:
+      return "bool";
+    case Type::kText:
+      return "std::string";
+    default:
+      return "int64_t";
+  }
+}
+
+const char* Zero(Type t) {
+  switch (t) {
+    case Type::kFloat:
+      return " = 0.0";
+    case Type::kBool:
+      return " = false";
+    case Type::kText:
+      return "";
+    default:
+      return " = 0";
+  }
+}
+
+// What a kind's hook is given and how it ends.
+struct HookShape {
+  const char* hook;   // "frame"
+  Type param;         // what the script's name for it is
+  const char* given;  // the C++ parameter: "frame"
+  const char* given_type;
+  const char* end;  // the C++ that ends the work
+  bool can_drop;
+};
+
+const HookShape* ShapeOf(Archetype kind) {
+  static const HookShape kFrame{"frame",       Type::kFrame,          "frame",
+                                "VideoFrame&", "return GST_FLOW_OK;", false};
+  static const HookShape kBuffer{"buffer",
+                                 Type::kBuffer,
+                                 "buffer",
+                                 "Buffer&",
+                                 "return src.push(std::move(buffer));",
+                                 true};
+  if (kind == Archetype::kVideoFilter) return &kFrame;
+  if (kind == Archetype::kTransform) return &kBuffer;
+  return nullptr;
+}
+
+struct Layout {
+  const char* name;
+  int r, g, b, a, gray;
+};
+constexpr Layout kLayouts[]{
+    {"RGBA", 0, 1, 2, 3, -1},    {"BGRA", 2, 1, 0, 3, -1},
+    {"ARGB", 1, 2, 3, 0, -1},    {"ABGR", 3, 2, 1, 0, -1},
+    {"RGBx", 0, 1, 2, -1, -1},   {"BGRx", 2, 1, 0, -1, -1},
+    {"xRGB", 1, 2, 3, -1, -1},   {"xBGR", 3, 2, 1, -1, -1},
+    {"RGB", 0, 1, 2, -1, -1},    {"BGR", 2, 1, 0, -1, -1},
+    {"GRAY8", -1, -1, -1, -1, 0}};
+constexpr const char* kChannels[]{"r", "g", "b", "a", "gray"};
+
+int ChannelIn(const Layout& l, std::string_view c) {
+  if (c == "r") return l.r;
+  if (c == "g") return l.g;
+  if (c == "b") return l.b;
+  if (c == "a") return l.a;
+  return l.gray;
+}
+bool IsChannel(std::string_view m) {
+  return std::find(std::begin(kChannels), std::end(kChannels), m) !=
+         std::end(kChannels);
+}
+
+const char* const kFunctions[]{"clamp", "min",   "max",   "abs",
+                               "int",   "float", "round", "sqrt",
+                               "range", "print", "log"};
+bool IsFunction(std::string_view n) {
+  return std::find(std::begin(kFunctions), std::end(kFunctions), n) !=
+         std::end(kFunctions);
+}
+
+bool CppReserved(const std::string& n) {
+  static const std::set<std::string> kWords{
+      "alignas",  "alignof",   "asm",       "auto",     "bitand",   "bitor",
+      "bool",     "case",      "catch",     "char",     "class",    "compl",
+      "const",    "constexpr", "decltype",  "default",  "delete",   "do",
+      "double",   "enum",      "explicit",  "export",   "extern",   "final",
+      "float",    "friend",    "goto",      "inline",   "int",      "long",
+      "mutable",  "namespace", "new",       "noexcept", "nullptr",  "operator",
+      "override", "private",   "protected", "public",   "register", "short",
+      "signed",   "sizeof",    "static",    "struct",   "switch",   "template",
+      "this",     "throw",     "try",       "typedef",  "typename", "union",
+      "unsigned", "using",     "virtual",   "void",     "volatile", "xor",
+      "std",      "src",       "frame",     "buffer",   "uint8_t",  "int64_t",
+      "true",     "false",     "default"};
+  return kWords.count(n) > 0 || n.rfind("gps_", 0) == 0 ||
+         n.rfind("prop_", 0) == 0;
+}
+
+size_t Distance(const std::string& a, const std::string& b) {
+  std::vector<size_t> row(b.size() + 1);
+  for (size_t j = 0; j <= b.size(); ++j) row[j] = j;
+  for (size_t i = 1; i <= a.size(); ++i) {
+    size_t diagonal = row[0];
+    row[0] = i;
+    for (size_t j = 1; j <= b.size(); ++j) {
+      const size_t up = row[j];
+      row[j] = std::min({row[j] + 1, row[j - 1] + 1,
+                         diagonal + (a[i - 1] == b[j - 1] ? 0 : 1)});
+      diagonal = up;
+    }
+  }
+  return row[b.size()];
+}
+
+std::string Closest(const std::string& name,
+                    const std::vector<std::string>& known) {
+  std::string best;
+  size_t least = 3;
+  for (const std::string& k : known) {
+    const size_t d = Distance(name, k);
+    if (d < least) {
+      least = d;
+      best = k;
+    }
+  }
+  return best;
+}
+
+// Where an expression starts: its leftmost word.
+const Expr& StartOf(const Expr& e) {
+  if ((e.kind == Expr::Kind::kMember || e.kind == Expr::Kind::kCall ||
+       e.kind == Expr::Kind::kBinary) &&
+      !e.args.empty()) {
+    return StartOf(*e.args[0]);
+  }
+  return e;
+}
+
+struct Value {
+  Type type = Type::kError;
+  std::string cpp;
+};
+
+struct Local {
+  Type type = Type::kError;
+  int order = 0;
+  bool conflict = false;
+  bool read = false;
+};
+
+class Translator {
+ public:
+  Translator(const Spec& spec, const Tree& tree,
+             std::vector<ScriptProblem> problems)
+      : tree_(tree), problems_(std::move(problems)), kind_(Resolved(spec)) {
+    for (const Property& p : spec.properties) {
+      std::string name = p.name;
+      std::replace(name.begin(), name.end(), '-', '_');
+      properties_[name] = &p;
+    }
+    for (const Port& p : spec.ports) {
+      if (p.direction == Direction::kSink) formats_ = FormatsOf(p);
+    }
+  }
+
+  CompiledScript Run() {
+    const HookShape* shape = ShapeOf(kind_);
+    if (shape == nullptr) {
+      Say(1, 1, "error",
+          "the language writes video filters and transforms so far; write "
+          "this kind's work in C++");
+      return Done("");
+    }
+    shape_ = shape;
+    const Hook* hook = nullptr;
+    for (const Hook& h : tree_.hooks) {
+      if (h.name != shape->hook) {
+        Say(h.line, h.column, "error",
+            std::string("this element has one hook: `on ") + shape->hook +
+                "(…)`",
+            shape->hook);
+      } else if (hook != nullptr) {
+        Say(h.line, h.column, "error",
+            std::string("`on ") + shape->hook + "` is written twice");
+      } else {
+        hook = &h;
+      }
+    }
+    std::string cpp;
+    if (hook == nullptr) {
+      if (tree_.hooks.empty() && problems_.empty()) {
+        Say(1, 1, "warning",
+            std::string("nothing happens yet: write `on ") + shape->hook +
+                (kind_ == Archetype::kVideoFilter ? "(f):`" : "(b):`"));
+      }
+      cpp = std::string(kIndent) + shape->end + "\n";
+    } else {
+      cpp = HookCpp(*hook);
+    }
+    return Done(cpp);
+  }
+
+ private:
+  static constexpr const char* kIndent = "        ";
+
+  void Say(int line, int column, const char* severity, std::string message,
+           std::string fix = "") {
+    Problem(problems_, line, column, severity, std::move(message),
+            std::move(fix));
+  }
+  template <class Node>
+  void SayAt(const Node& n, const char* severity, std::string message,
+             std::string fix = "") {
+    Say(n.line, n.column, severity, std::move(message), std::move(fix));
+  }
+
+  CompiledScript Done(std::string cpp) {
+    CompiledScript out;
+    // Errors first, then warnings; each in the script's order.
+    std::stable_sort(problems_.begin(), problems_.end(),
+                     [](const ScriptProblem& a, const ScriptProblem& b) {
+                       if (a.severity != b.severity) {
+                         return a.severity == "error";
+                       }
+                       return a.line != b.line ? a.line < b.line
+                                               : a.column < b.column;
+                     });
+    out.problems = std::move(problems_);
+    if (out.Ok()) {
+      out.cpp = std::move(cpp);
+      out.includes.assign(includes_.begin(), includes_.end());
+    }
+    return out;
+  }
+
+  // ---- the hook ----
+
+  std::string HookCpp(const Hook& hook) {
+    param_ = hook.param;
+    if (!param_.empty() && param_ != shape_->given && CppReserved(param_)) {
+      SayAt(hook, "error", "`" + param_ + "` is a name C++ keeps for itself");
+    }
+    // First pass: every local and its type.
+    report_ = false;
+    for (int round = 0; round < 4; ++round) Collect(hook.body);
+    report_ = true;
+    for (auto& [name, local] : locals_) {
+      if (local.conflict) {
+        Say(first_at_[name].first, first_at_[name].second, "error",
+            "`" + name +
+                "` is given two kinds of value; one name holds one kind");
+      }
+    }
+    // Second pass: the C++.
+    std::string body = Block(hook.body, 0);
+    std::string top;
+    if (!param_.empty() && param_ != shape_->given) {
+      top += std::string(kIndent) + "[[maybe_unused]] " + shape_->given_type +
+             " " + param_ + " = " + shape_->given + ";\n";
+    }
+    for (const auto& [name, p] : properties_) {
+      if (!used_properties_.count(name)) continue;
+      top += std::string(kIndent) + "[[maybe_unused]] const " +
+             CppType(TypeOfProperty(*p)) + " " + name + " = " +
+             PropertyValue(*p) + ";\n";
+    }
+    std::vector<std::pair<int, std::string>> order;
+    for (const auto& [name, local] : locals_) {
+      order.emplace_back(local.order, name);
+    }
+    std::sort(order.begin(), order.end());
+    for (const auto& [n, name] : order) {
+      const Local& local = locals_[name];
+      top += std::string(kIndent) + "[[maybe_unused]] " + CppType(local.type) +
+             " " + name + Zero(local.type) + ";\n";
+      if (!local.read) {
+        Say(first_at_[name].first, first_at_[name].second, "warning",
+            "`" + name + "` is given a value but never used");
+      }
+    }
+    if (sat_) {
+      top += std::string(kIndent) +
+             "auto gps_sat = [](double v) { return static_cast<uint8_t>(v < 0 "
+             "? 0 : (v > 255 ? 255 : v)); };\n";
+    }
+    if (mod_) {
+      top +=
+          std::string(kIndent) +
+          "auto gps_mod = [](int64_t a, int64_t b) { const int64_t r = a % b; "
+          "return r != 0 && ((r < 0) != (b < 0)) ? r + b : r; };\n";
+    }
+    if (floordiv_) {
+      top += std::string(kIndent) +
+             "auto gps_floordiv = [](int64_t a, int64_t b) { const int64_t q = "
+             "a / b; "
+             "return a % b != 0 && ((a < 0) != (b < 0)) ? q - 1 : q; };\n";
+    }
+    if (pixels_used_) top += ChannelSetup();
+    return top + body + kIndent + shape_->end + "\n";
+  }
+
+  Type TypeOfProperty(const Property& p) const {
+    switch (p.type) {
+      case PropertyType::kBool:
+        return Type::kBool;
+      case PropertyType::kFloat:
+      case PropertyType::kDouble:
+        return Type::kFloat;
+      case PropertyType::kString:
+        return Type::kText;
+      default:
+        return Type::kInt;
+    }
+  }
+  std::string PropertyValue(const Property& p) const {
+    const std::string member = MemberOf(p);
+    switch (p.type) {
+      case PropertyType::kBool:
+      case PropertyType::kString:
+        return member;
+      case PropertyType::kFloat:
+      case PropertyType::kDouble:
+        return "static_cast<double>(" + member + ")";
+      default:
+        return "static_cast<int64_t>(" + member + ")";
+    }
+  }
+
+  // ---- pixels ----
+
+  // The channels the frame's formats have, set once for the frame.
+  std::string ChannelSetup() {
+    std::vector<const Layout*> layouts;
+    for (const std::string& f : formats_) {
+      const Layout* found = nullptr;
+      for (const Layout& l : kLayouts) {
+        if (f == l.name) found = &l;
+      }
+      if (found != nullptr) {
+        layouts.push_back(found);
+      } else {
+        Say(pixels_line_, pixels_column_, "warning",
+            "pixels() does not read " + f + ": frames in it go on unchanged");
+      }
+    }
+    if (formats_.empty()) {
+      Say(pixels_line_, pixels_column_, "warning",
+          "the input takes any format, and pixels() reads only RGB-like "
+          "formats and GRAY8: name the formats in the input's caps");
+      for (const Layout& l : kLayouts) layouts.push_back(&l);
+    }
+    std::string text = kIndent;
+    bool first = true;
+    for (const char* c : kChannels) {
+      if (!channels_.count(c)) continue;
+      text += std::string(first ? "int " : ", ") + "gps_" + c + " = -1";
+      first = false;
+    }
+    text = first ? "" : text + ";\n";
+    if (Guarded()) text += std::string(kIndent) + "bool gps_known = true;\n";
+    text +=
+        std::string(kIndent) + "switch (" + shape_->given + ".format()) {\n";
+    for (const Layout* l : layouts) {
+      text +=
+          std::string(kIndent) + "    case GST_VIDEO_FORMAT_" + l->name + ":";
+      for (const char* c : kChannels) {
+        if (channels_.count(c) && ChannelIn(*l, c) >= 0) {
+          text += std::string(" gps_") + c + " = " +
+                  std::to_string(ChannelIn(*l, c)) + ";";
+        }
+      }
+      text += " break;\n";
+    }
+    text += std::string(kIndent) +
+            "    default:" + (Guarded() ? " gps_known = false;" : "") +
+            " break;\n" + kIndent + "}\n";
+    for (const char* c : kChannels) {
+      if (!channels_.count(c)) continue;
+      size_t having = 0;
+      std::string without;
+      for (const Layout* l : layouts) {
+        if (ChannelIn(*l, c) >= 0) {
+          ++having;
+        } else if (!formats_.empty()) {
+          without += (without.empty() ? "" : ", ") + std::string(l->name);
+        }
+      }
+      const auto [line, column] = channels_[c];
+      if (having == 0) {
+        Say(line, column, "error",
+            std::string("none of the input's formats has `") + c + "`");
+      } else if (!without.empty()) {
+        Say(line, column, "warning",
+            without + " has no `" + c +
+                "`: there it reads 0, and giving it a "
+                "value does nothing");
+      }
+    }
+    return text;
+  }
+
+  // The C++ that reads a channel, and whether it may be missing.
+  bool ChannelAlways(const std::string& c) const {
+    if (formats_.empty()) return false;
+    for (const std::string& f : formats_) {
+      bool has = false;
+      for (const Layout& l : kLayouts) {
+        if (f == l.name && ChannelIn(l, c) >= 0) has = true;
+      }
+      if (!has) return false;
+    }
+    return true;
+  }
+
+  // ---- first pass ----
+
+  void Collect(const std::vector<Stmt>& body) {
+    for (const Stmt& s : body) {
+      if (s.kind == Stmt::Kind::kAssign &&
+          s.target->kind == Expr::Kind::kName) {
+        const std::string& name = s.target->text;
+        if (properties_.count(name) || name == param_ || IsFunction(name) ||
+            name == pixel_var_) {
+          continue;
+        }
+        Type t = Eval(*s.value).type;
+        if (s.op != "=") {
+          auto it = locals_.find(name);
+          const Type now = it == locals_.end() ? Type::kError : it->second.type;
+          t = Arithmetic(s.op.substr(0, 1), now, t);
+        }
+        Merge(name, t, s.target->line, s.target->column);
+      }
+      if (s.kind == Stmt::Kind::kFor) {
+        const bool pixels = IsPixels(*s.value);
+        if (!pixels) Merge(s.op, Type::kInt, s.line, s.column + 4);
+        const std::string outer = pixel_var_;
+        if (pixels) pixel_var_ = s.op;
+        Collect(s.blocks[0]);
+        pixel_var_ = outer;
+        continue;
+      }
+      for (const auto& block : s.blocks) Collect(block);
+    }
+  }
+
+  void Merge(const std::string& name, Type t, int line, int column) {
+    auto [it, fresh] = locals_.try_emplace(name);
+    Local& local = it->second;
+    if (fresh) {
+      local.order = next_order_++;
+      first_at_[name] = {line, column};
+    }
+    if (t == Type::kError) return;
+    if (local.type == Type::kError || local.type == t) {
+      local.type = t;
+    } else if (Number(local.type) && Number(t)) {
+      local.type = Type::kFloat;
+    } else if (!(t == Type::kFrame || t == Type::kPixel ||
+                 t == Type::kBuffer)) {
+      local.conflict = true;
+    }
+  }
+
+  static Type Arithmetic(const std::string& op, Type a, Type b) {
+    if (a == Type::kError || b == Type::kError) return Type::kError;
+    if (op == "/") return Number(a) && Number(b) ? Type::kFloat : Type::kError;
+    if (op == "+" && a == Type::kText && b == Type::kText) return Type::kText;
+    if (Number(a) && Number(b)) {
+      return a == Type::kFloat || b == Type::kFloat ? Type::kFloat : Type::kInt;
+    }
+    return Type::kError;
+  }
+
+  bool IsPixels(const Expr& e) const {
+    return e.kind == Expr::Kind::kCall && e.args.size() == 1 &&
+           e.args[0]->kind == Expr::Kind::kMember &&
+           e.args[0]->text == "pixels";
+  }
+
+  // ---- values ----
+
+  void Bad(const Expr& e, std::string message, std::string fix = "") {
+    if (report_) SayAt(e, "error", std::move(message), std::move(fix));
+  }
+
+  std::vector<std::string> KnownNames() const {
+    std::vector<std::string> names;
+    for (const auto& [n, l] : locals_) names.push_back(n);
+    for (const auto& [n, p] : properties_) names.push_back(n);
+    for (const char* f : kFunctions) names.emplace_back(f);
+    if (!param_.empty()) names.push_back(param_);
+    if (!pixel_var_.empty()) names.push_back(pixel_var_);
+    return names;
+  }
+
+  Value Eval(const Expr& e) {
+    switch (e.kind) {
+      case Expr::Kind::kNumber:
+        return NumberValue(e);
+      case Expr::Kind::kString:
+        return {Type::kText, "std::string(" + CppLiteral(e.text) + ")"};
+      case Expr::Kind::kBool:
+        return {Type::kBool, e.text == "True" ? "true" : "false"};
+      case Expr::Kind::kName:
+        return NameValue(e);
+      case Expr::Kind::kMember:
+        return MemberValue(e);
+      case Expr::Kind::kCall:
+        return CallValue(e);
+      case Expr::Kind::kUnary:
+        return UnaryValue(e);
+      case Expr::Kind::kBinary:
+        return BinaryValue(e);
+    }
+    return {};
+  }
+
+  Value NumberValue(const Expr& e) {
+    const std::string& t = e.text;
+    if (t.find_first_of(".eE") != std::string::npos) {
+      return {Type::kFloat, t[0] == '.' ? "0" + t : t};
+    }
+    uint64_t n = 0;
+    for (char c : t) {
+      const auto most =
+          static_cast<uint64_t>(std::numeric_limits<int64_t>::max());
+      if (n > (most - static_cast<uint64_t>(c - '0')) / 10) {
+        Bad(e, "this number is too big for a whole number");
+        return {Type::kInt, "0"};
+      }
+      n = n * 10 + static_cast<uint64_t>(c - '0');
+    }
+    return {Type::kInt, n > 2147483647ULL ? t + "LL" : t};
+  }
+
+  Value NameValue(const Expr& e) {
+    const std::string& n = e.text;
+    if (n == pixel_var_ && !n.empty()) {
+      Bad(e, "a pixel is used through its members: `" + n + ".r`, `" + n +
+                 ".x` …");
+      return {};
+    }
+    if (n == param_ && !n.empty()) {
+      Bad(e, "`" + n + "` is used through its members, such as `" + n +
+                 (shape_->param == Type::kFrame ? ".width`" : ".size`"));
+      return {};
+    }
+    if (auto it = locals_.find(n); it != locals_.end()) {
+      if (report_) {
+        it->second.read = true;
+        if (!assigned_.count(n)) {
+          SayAt(e, "warning",
+                "`" + n + "` may be used before it is given a value");
+          assigned_.insert(n);
+        }
+      }
+      return {it->second.type, n};
+    }
+    if (auto it = properties_.find(n); it != properties_.end()) {
+      if (report_) used_properties_.insert(n);
+      return {TypeOfProperty(*it->second), n};
+    }
+    if (IsFunction(n)) {
+      Bad(e, "`" + n + "` is a function: call it, as `" + n + "(…)`");
+      return {};
+    }
+    Bad(e, "there is no name `" + n + "`", Closest(n, KnownNames()));
+    return {};
+  }
+
+  Value MemberValue(const Expr& e) {
+    const Expr& object = *e.args[0];
+    const std::string& m = e.text;
+    Type type = Type::kError;
+    if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
+        !pixel_var_.empty()) {
+      type = Type::kPixel;
+    } else if (object.kind == Expr::Kind::kName && object.text == param_ &&
+               !param_.empty()) {
+      type = shape_->param;
+    } else {
+      const Value v = Eval(object);
+      if (v.type != Type::kError) {
+        Bad(e, std::string(Words(v.type)) + " has no members");
+      }
+      return {};
+    }
+    const std::string& g = shape_->given;
+    if (type == Type::kFrame) {
+      if (m == "width" || m == "height") {
+        return {Type::kInt, "static_cast<int64_t>(" + g + "." + m + "())"};
+      }
+      if (m == "format") {
+        return {Type::kText,
+                "std::string(gst_video_format_to_string(" + g + ".format()))"};
+      }
+      if (m == "pixels") {
+        Bad(e, "pixels() is walked by a for: `for p in " + object.text +
+                   ".pixels():`");
+        return {};
+      }
+      Bad(e, "a frame has width, height, format and pixels()",
+          Closest(m, {"width", "height", "format", "pixels"}));
+      return {};
+    }
+    if (type == Type::kPixel) {
+      if (m == "x" || m == "y") {
+        return {Type::kInt, std::string("int64_t{gps_") + m + "}"};
+      }
+      if (IsChannel(m)) {
+        if (report_) {
+          channels_.try_emplace(
+              m, std::make_pair(StartOf(e).line, StartOf(e).column));
+        }
+        const std::string at = object.text + "[gps_" + m + "]";
+        if (ChannelAlways(m)) return {Type::kInt, "int64_t{" + at + "}"};
+        return {Type::kInt,
+                "(gps_" + m + " >= 0 ? int64_t{" + at + "} : int64_t{0})"};
+      }
+      Bad(e, "a pixel has x, y and its channels r, g, b, a, gray",
+          Closest(m, {"x", "y", "r", "g", "b", "a", "gray"}));
+      return {};
+    }
+    // a buffer
+    if (m == "size") {
+      return {Type::kInt, "static_cast<int64_t>(" + g + ".size())"};
+    }
+    if (m == "pts" || m == "duration") {
+      return {Type::kInt, "(GST_CLOCK_TIME_IS_VALID(" + g + "." + m +
+                              "()) ? static_cast<int64_t>(" + g + "." + m +
+                              "()) : int64_t{-1})"};
+    }
+    Bad(e, "a buffer has size, pts and duration",
+        Closest(m, {"size", "pts", "duration"}));
+    return {};
+  }
+
+  Value CallValue(const Expr& e) {
+    const Expr& callee = *e.args[0];
+    std::vector<Value> args;
+    if (callee.kind == Expr::Kind::kMember) {
+      if (callee.text == "pixels" && e.args.size() == 1 &&
+          callee.args[0]->kind == Expr::Kind::kName &&
+          callee.args[0]->text == param_ && shape_->param == Type::kFrame) {
+        return {Type::kPixels, ""};
+      }
+      const Value v = MemberValue(callee);
+      if (v.type != Type::kError) {
+        Bad(e, "`" + callee.text + "` is not a function: leave out the ( )");
+      }
+      return {};
+    }
+    if (callee.kind != Expr::Kind::kName || !IsFunction(callee.text)) {
+      const Value v = Eval(callee);
+      if (v.type != Type::kError) {
+        Bad(e, std::string(Words(v.type)) + " cannot be called");
+      }
+      return {};
+    }
+    const std::string& f = callee.text;
+    for (size_t i = 1; i < e.args.size(); ++i) args.push_back(Eval(*e.args[i]));
+    for (const Value& a : args) {
+      if (a.type == Type::kError) return {};
+    }
+    auto count = [&](size_t least, size_t most, const char* how) {
+      if (args.size() < least || args.size() > most) {
+        Bad(e, "`" + f + "` takes " + how);
+        return false;
+      }
+      return true;
+    };
+    auto numbers = [&]() {
+      for (size_t i = 0; i < args.size(); ++i) {
+        if (!Number(args[i].type)) {
+          Bad(*e.args[i + 1],
+              "`" + f + "` works on numbers, not " + Words(args[i].type));
+          return false;
+        }
+      }
+      return true;
+    };
+    auto widest = [&]() {
+      for (const Value& a : args) {
+        if (a.type == Type::kFloat) return Type::kFloat;
+      }
+      return Type::kInt;
+    };
+    auto list = [&]() {
+      std::string text;
+      for (const Value& a : args) text += (text.empty() ? "" : ", ") + a.cpp;
+      return text;
+    };
+    if (f == "print" || f == "log") {
+      Bad(e, "`" + f + "` stands on a line of its own");
+      return {};
+    }
+    if (f == "range") {
+      Bad(e, "range(…) is walked by a for: `for i in range(10):`");
+      return {};
+    }
+    if (f == "clamp") {
+      if (!count(3, 3, "three numbers: clamp(value, lowest, highest)") ||
+          !numbers()) {
+        return {};
+      }
+      includes_.insert("<algorithm>");
+      const Type t = widest();
+      return {t, std::string("std::clamp<") + CppType(t) + ">(" + list() + ")"};
+    }
+    if (f == "min" || f == "max") {
+      if (!count(2, 16, "two numbers or more") || !numbers()) return {};
+      includes_.insert("<algorithm>");
+      const Type t = widest();
+      return {t, "std::" + f + "<" + CppType(t) + ">({" + list() + "})"};
+    }
+    if (!count(1, 1, "one number") || !numbers()) return {};
+    const Value& a = args[0];
+    if (f == "abs") {
+      includes_.insert("<cmath>");
+      includes_.insert("<cstdlib>");
+      return {a.type, "std::abs(" + a.cpp + ")"};
+    }
+    if (f == "int") return {Type::kInt, "static_cast<int64_t>(" + a.cpp + ")"};
+    if (f == "float") {
+      return {Type::kFloat, "static_cast<double>(" + a.cpp + ")"};
+    }
+    includes_.insert("<cmath>");
+    if (f == "round") {
+      return {Type::kInt, "static_cast<int64_t>(std::llround(" + a.cpp + "))"};
+    }
+    return {Type::kFloat,
+            "std::sqrt(static_cast<double>(" + a.cpp + "))"};  // sqrt
+  }
+
+  Value UnaryValue(const Expr& e) {
+    const Value a = Eval(*e.args[0]);
+    if (a.type == Type::kError) return {};
+    if (e.text == "not") {
+      if (a.type != Type::kBool) {
+        Bad(e, "`not` turns True or False around, not " +
+                   std::string(Words(a.type)));
+        return {};
+      }
+      return {Type::kBool, "(!" + a.cpp + ")"};
+    }
+    if (!Number(a.type)) {
+      Bad(e, "a minus goes before a number, not " + std::string(Words(a.type)));
+      return {};
+    }
+    return {a.type, "(-" + a.cpp + ")"};
+  }
+
+  Value BinaryValue(const Expr& e) {
+    const Value a = Eval(*e.args[0]);
+    const Value b = Eval(*e.args[1]);
+    if (a.type == Type::kError || b.type == Type::kError) return {};
+    const std::string& op = e.text;
+    const std::string both =
+        std::string(Words(a.type)) + " and " + Words(b.type);
+    if (op == "and" || op == "or") {
+      if (a.type != Type::kBool || b.type != Type::kBool) {
+        Bad(e,
+            "`" + op + "` joins two conditions (True or False), not " + both);
+        return {};
+      }
+      return {Type::kBool,
+              "(" + a.cpp + (op == "and" ? " && " : " || ") + b.cpp + ")"};
+    }
+    if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" ||
+        op == ">=") {
+      const bool same = (Number(a.type) && Number(b.type)) || a.type == b.type;
+      const bool ordered = Number(a.type) && Number(b.type);
+      if (!same || (!ordered && op != "==" && op != "!=") ||
+          a.type == Type::kPixels || a.type == Type::kRange) {
+        Bad(e, "cannot compare " + both + " with `" + op + "`");
+        return {};
+      }
+      return {Type::kBool, "(" + a.cpp + " " + op + " " + b.cpp + ")"};
+    }
+    if (op == "/" && e.args[1]->kind == Expr::Kind::kNumber &&
+        e.args[1]->text.find_first_not_of("0.") == std::string::npos) {
+      Bad(*e.args[1], "a division by zero");
+      return {};
+    }
+    const Type t =
+        Arithmetic(op == "//" || op == "%" ? "*" : op, a.type, b.type);
+    if (t == Type::kError) {
+      Bad(e, "cannot use `" + op + "` with " + both);
+      return {};
+    }
+    if (op == "/") {
+      return {t, "(static_cast<double>(" + a.cpp + ") / static_cast<double>(" +
+                     b.cpp + "))"};
+    }
+    if (op == "//" || op == "%") {
+      if (t == Type::kInt) {
+        (op == "//" ? floordiv_ : mod_) = true;
+        return {t, std::string(op == "//" ? "gps_floordiv(" : "gps_mod(") +
+                       a.cpp + ", " + b.cpp + ")"};
+      }
+      includes_.insert("<cmath>");
+      return {t, op == "//" ? "std::floor(" + a.cpp + " / " + b.cpp + ")"
+                            : "std::fmod(" + a.cpp + ", " + b.cpp + ")"};
+    }
+    return {t, "(" + a.cpp + " " + op + " " + b.cpp + ")"};
+  }
+
+  // ---- statements ----
+
+  std::string Pad(int depth) const {
+    return std::string(kIndent) + std::string(4 * depth, ' ');
+  }
+
+  bool Ends(const Stmt& s) const {
+    return s.kind == Stmt::Kind::kReturn || s.kind == Stmt::Kind::kDrop ||
+           s.kind == Stmt::Kind::kBreak || s.kind == Stmt::Kind::kContinue;
+  }
+
+  std::string Block(const std::vector<Stmt>& body, int depth) {
+    std::string text;
+    for (size_t i = 0; i < body.size(); ++i) {
+      if (i > 0 && Ends(body[i - 1])) {
+        SayAt(body[i], "warning", "this line is never reached");
+      }
+      text += Statement(body[i], depth);
+    }
+    return text;
+  }
+
+  std::string Condition(const Expr& e) {
+    const Value v = Eval(e);
+    if (v.type != Type::kError && v.type != Type::kBool) {
+      SayAt(StartOf(e), "error",
+            "a condition is True or False: compare it, as `x > 0`");
+    }
+    return v.cpp;
+  }
+
+  std::string Statement(const Stmt& s, int depth) {
+    const std::string pad = Pad(depth);
+    switch (s.kind) {
+      case Stmt::Kind::kPass:
+        return "";
+      case Stmt::Kind::kAssign:
+        return Assign(s, depth);
+      case Stmt::Kind::kIf: {
+        std::string text;
+        for (size_t i = 0; i < s.blocks.size(); ++i) {
+          if (i < s.conditions.size()) {
+            text += (i == 0 ? pad + "if (" : pad + "} else if (") +
+                    Condition(*s.conditions[i]) + ") {\n";
+          } else {
+            text += pad + "} else {\n";
+          }
+          text += Block(s.blocks[i], depth + 1);
+        }
+        return text + pad + "}\n";
+      }
+      case Stmt::Kind::kWhile: {
+        std::string text = pad + "while (" + Condition(*s.value) + ") {\n";
+        ++loops_;
+        text += Block(s.blocks[0], depth + 1);
+        --loops_;
+        return text + pad + "}\n";
+      }
+      case Stmt::Kind::kFor:
+        return For(s, depth);
+      case Stmt::Kind::kBreak:
+      case Stmt::Kind::kContinue:
+        if (loops_ == 0) {
+          SayAt(s, "error",
+                std::string("`") +
+                    (s.kind == Stmt::Kind::kBreak ? "break" : "continue") +
+                    "` belongs inside a for or a while");
+          return "";
+        }
+        if (s.kind == Stmt::Kind::kBreak && pixel_loop_ == loops_) {
+          return pad + "goto gps_done" + std::to_string(pixel_label_) + ";\n";
+        }
+        return pad +
+               (s.kind == Stmt::Kind::kBreak ? "break;\n" : "continue;\n");
+      case Stmt::Kind::kReturn:
+        return pad + shape_->end + "\n";
+      case Stmt::Kind::kDrop:
+        if (!shape_->can_drop) {
+          SayAt(
+              s, "error",
+              "a video filter passes every frame on; to drop buffers, make the "
+              "element a transform");
+          return "";
+        }
+        return pad + "return GST_FLOW_OK;  // dropped\n";
+      case Stmt::Kind::kCpp: {
+        std::string text;
+        for (const std::string& line : s.lines) {
+          text += line.empty() ? "\n" : pad + line + "\n";
+          MarkWordsIn(line);
+        }
+        return text;
+      }
+      case Stmt::Kind::kExpr:
+        return Expression(s, depth);
+    }
+    return "";
+  }
+
+  // Names a cpp block mentions count as used.
+  void MarkWordsIn(const std::string& line) {
+    size_t i = 0;
+    while (i < line.size()) {
+      if (std::isalpha(static_cast<unsigned char>(line[i])) || line[i] == '_') {
+        size_t j = i;
+        while (j < line.size() &&
+               (std::isalnum(static_cast<unsigned char>(line[j])) ||
+                line[j] == '_')) {
+          ++j;
+        }
+        const std::string word = line.substr(i, j - i);
+        if (auto it = locals_.find(word); it != locals_.end()) {
+          it->second.read = true;
+          assigned_.insert(word);
+        }
+        if (properties_.count(word)) used_properties_.insert(word);
+        i = j;
+      } else {
+        ++i;
+      }
+    }
+  }
+
+  std::string Expression(const Stmt& s, int depth) {
+    const Expr& e = *s.value;
+    if (e.kind == Expr::Kind::kCall && e.args[0]->kind == Expr::Kind::kName &&
+        (e.args[0]->text == "print" || e.args[0]->text == "log")) {
+      const bool print = e.args[0]->text == "print";
+      if (pixel_loop_ > 0) {
+        SayAt(
+            s, "warning",
+            "`" + e.args[0]->text +
+                "` inside a pixel loop runs for every pixel: it is very slow");
+      }
+      const std::string pad = Pad(depth);
+      std::string text = pad + "{\n" + pad + "    std::string gps_line;\n";
+      for (size_t i = 1; i < e.args.size(); ++i) {
+        const Value v = Eval(*e.args[i]);
+        std::string piece;
+        if (v.type == Type::kText) {
+          piece = v.cpp;
+        } else if (Number(v.type)) {
+          piece = "std::to_string(" + v.cpp + ")";
+        } else if (v.type == Type::kBool) {
+          piece = "std::string(" + v.cpp + " ? \"True\" : \"False\")";
+        } else if (v.type != Type::kError) {
+          SayAt(*e.args[i], "error",
+                std::string(Words(v.type)) + " cannot be written out");
+        }
+        if (i > 1) text += pad + "    gps_line += \" \";\n";
+        text += pad + "    gps_line += " + piece + ";\n";
+      }
+      text += pad + (print ? "    g_print(\"%s\\n\", gps_line.c_str());\n"
+                           : "    GST_INFO(\"%s\", gps_line.c_str());\n");
+      return text + pad + "}\n";
+    }
+    const Value v = Eval(e);
+    if (v.type != Type::kError) {
+      SayAt(s, "warning", "this line works out a value and drops it");
+    }
+    return "";
+  }
+
+  std::string Assign(const Stmt& s, int depth) {
+    const std::string pad = Pad(depth);
+    const Expr& target = *s.target;
+    if (target.kind == Expr::Kind::kMember && IsChannel(target.text) &&
+        target.args[0]->kind == Expr::Kind::kName &&
+        target.args[0]->text == pixel_var_) {
+      channels_.try_emplace(
+          target.text,
+          std::make_pair(StartOf(target).line, StartOf(target).column));
+    }
+    const Value v = Eval(*s.value);
+    if (target.kind == Expr::Kind::kName) {
+      const std::string& n = target.text;
+      if (properties_.count(n)) {
+        SayAt(target, "error",
+              "`" + n +
+                  "` is a property: it is set from outside the element "
+                  "(gst-launch, the inspector); copy it into a name of your "
+                  "own to change it",
+              "my_" + n + " = " + n);
+        return "";
+      }
+      if (n == param_ || n == pixel_var_ || IsFunction(n)) {
+        SayAt(target, "error", "`" + n + "` cannot be given a value");
+        return "";
+      }
+      if (CppReserved(n)) {
+        SayAt(target, "error",
+              "`" + n + "` is a name C++ or the studio keeps for itself");
+        return "";
+      }
+      auto it = locals_.find(n);
+      if (it == locals_.end() || v.type == Type::kError) return "";
+      if (v.type == Type::kFrame || v.type == Type::kPixel ||
+          v.type == Type::kBuffer || v.type == Type::kPixels ||
+          v.type == Type::kRange) {
+        SayAt(*s.value, "error",
+              std::string(Words(v.type)) + " cannot be kept in a name");
+        return "";
+      }
+      if (s.op != "=") {
+        if (!assigned_.count(n)) {
+          SayAt(target, "warning",
+                "`" + n + "` may be used before it is given a value");
+        }
+        it->second.read = true;
+        if (Arithmetic(s.op.substr(0, 1), it->second.type, v.type) ==
+            Type::kError) {
+          SayAt(s, "error",
+                "cannot use `" + s.op + "` with " + Words(it->second.type) +
+                    " and " + Words(v.type));
+          return "";
+        }
+      }
+      assigned_.insert(n);
+      return pad + n + " " + s.op + " " + v.cpp + ";\n";
+    }
+    // a member
+    const Expr& object = *target.args[0];
+    const std::string& m = target.text;
+    if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
+        !pixel_var_.empty()) {
+      if (m == "x" || m == "y") {
+        SayAt(StartOf(target), "error",
+              "a pixel's place is where the loop is: it cannot be changed");
+        return "";
+      }
+      if (!IsChannel(m)) {
+        (void)MemberValue(target);
+        return "";
+      }
+      if (v.type == Type::kError) return "";
+      if (!Number(v.type)) {
+        SayAt(*s.value, "error",
+              "a channel holds a number from 0 to 255, not " +
+                  std::string(Words(v.type)));
+        return "";
+      }
+      channels_.try_emplace(
+          m, std::make_pair(StartOf(target).line, StartOf(target).column));
+      sat_ = true;
+      const std::string at = object.text + "[gps_" + m + "]";
+      std::string value = v.cpp;
+      if (s.op == "/=") {
+        value = "static_cast<double>(" + at + ") / static_cast<double>(" +
+                v.cpp + ")";
+      } else if (s.op != "=") {
+        value = "int64_t{" + at + "} " + s.op.substr(0, 1) + " (" + v.cpp + ")";
+      }
+      const std::string line = at + " = gps_sat(" + value + ");\n";
+      return pad +
+             (ChannelAlways(m) ? line : "if (gps_" + m + " >= 0) " + line);
+    }
+    if (object.kind == Expr::Kind::kName && object.text == param_ &&
+        !param_.empty() && shape_->param == Type::kBuffer &&
+        (m == "pts" || m == "duration")) {
+      if (v.type == Type::kError) return "";
+      if (v.type != Type::kInt) {
+        SayAt(*s.value, "error",
+              "a time is a whole number of nanoseconds (-1: none)");
+        return "";
+      }
+      std::string value = v.cpp;
+      if (s.op != "=") {
+        value = MemberValue(target).cpp + " " + s.op.substr(0, 1) + " (" +
+                v.cpp + ")";
+      }
+      const std::string g = shape_->given;
+      const std::string setter = m == "pts" ? "setPts" : "setDuration";
+      return pad + "{\n" + pad + "    const int64_t gps_value = " + value +
+             ";\n" + pad + "    " + g + "." + setter +
+             "(gps_value < 0 ? GST_CLOCK_TIME_NONE : "
+             "static_cast<GstClockTime>(gps_value));\n" +
+             pad + "}\n";
+    }
+    if (MemberValue(target).type != Type::kError) {
+      SayAt(StartOf(target), "error",
+            "`" + object.text + "." + m + "` can be read, not changed");
+    }
+    return "";
+  }
+
+  std::string For(const Stmt& s, int depth) {
+    const std::string pad = Pad(depth);
+    const Expr& what = *s.value;
+    if (IsPixels(what)) {
+      const Value v = CallValue(what);
+      if (v.type != Type::kPixels) return "";
+      if (!pixel_var_.empty()) {
+        SayAt(s, "error", "a pixel loop cannot be inside another one");
+        return "";
+      }
+      if (locals_.count(s.op) || properties_.count(s.op) || s.op == param_ ||
+          CppReserved(s.op)) {
+        SayAt(s, "error",
+              "`" + s.op + "` is taken: give the pixel a name of its own");
+        return "";
+      }
+      pixels_used_ = true;
+      if (pixels_line_ == 0) {
+        pixels_line_ = s.line;
+        pixels_column_ = s.column;
+      }
+      const int label = ++labels_;
+      pixel_var_ = s.op;
+      ++loops_;
+      const int outer_loop = pixel_loop_;
+      const int outer_label = pixel_label_;
+      pixel_loop_ = loops_;
+      pixel_label_ = label;
+      const bool guard = Guarded();
+      const std::string inner = Block(s.blocks[0], depth + 2 + (guard ? 1 : 0));
+      const bool breaks = inner.find("goto gps_done" + std::to_string(label) +
+                                     ";") != std::string::npos;
+      pixel_loop_ = outer_loop;
+      pixel_label_ = outer_label;
+      --loops_;
+      pixel_var_.clear();
+      const std::string& g = shape_->given;
+      std::string text;
+      std::string p = pad;
+      if (guard) {
+        text += pad + "if (gps_known) {\n";
+        p = Pad(depth + 1);
+      }
+      text +=
+          p + "for (int gps_y = 0; gps_y < " + g + ".height(); ++gps_y) {\n";
+      text += p + "    uint8_t* gps_row = " + g + ".row(0, gps_y);\n";
+      text +=
+          p + "    for (int gps_x = 0; gps_x < " + g + ".width(); ++gps_x) {\n";
+      text += p + "        [[maybe_unused]] uint8_t* " + s.op +
+              " = gps_row + gps_x * " + g + ".pixelStride(0);\n";
+      text += inner;
+      text += p + "    }\n" + p + "}\n";
+      if (breaks) text += p + "gps_done" + std::to_string(label) + ":;\n";
+      if (guard) text += pad + "}\n";
+      return text;
+    }
+    if (what.kind == Expr::Kind::kCall &&
+        what.args[0]->kind == Expr::Kind::kName &&
+        what.args[0]->text == "range") {
+      std::vector<Value> args;
+      for (size_t i = 1; i < what.args.size(); ++i) {
+        args.push_back(Eval(*what.args[i]));
+      }
+      if (args.empty() || args.size() > 3) {
+        SayAt(what, "error",
+              "range takes one to three whole numbers: range(end), "
+              "range(start, end, step)");
+        return "";
+      }
+      for (size_t i = 0; i < args.size(); ++i) {
+        if (args[i].type != Type::kInt && args[i].type != Type::kError) {
+          SayAt(*what.args[i + 1], "error", "range counts in whole numbers");
+          return "";
+        }
+      }
+      std::string step = "1";
+      bool down = false;
+      if (args.size() == 3) {
+        const Expr& st = *what.args[3];
+        const bool literal = st.kind == Expr::Kind::kNumber ||
+                             (st.kind == Expr::Kind::kUnary && st.text == "-" &&
+                              st.args[0]->kind == Expr::Kind::kNumber);
+        if (!literal || args[2].cpp == "0" || args[2].cpp == "(-0)") {
+          SayAt(st, "error",
+                "a range's step is a whole number written out, not 0: "
+                "range(10, 0, -1)");
+          return "";
+        }
+        step = args[2].cpp;
+        down = st.kind == Expr::Kind::kUnary;
+      }
+      const std::string from = args.size() == 1 ? "0" : args[0].cpp;
+      const std::string to = args.size() == 1 ? args[0].cpp : args[1].cpp;
+      if (locals_.count(s.op)) {
+        locals_[s.op].read = true;
+        assigned_.insert(s.op);
+      }
+      if (properties_.count(s.op) || s.op == param_ || CppReserved(s.op)) {
+        SayAt(s, "error",
+              "`" + s.op + "` is taken: give the counter a name of its own");
+        return "";
+      }
+      const std::string end = "gps_end" + std::to_string(++labels_);
+      ++loops_;
+      const std::string inner = Block(s.blocks[0], depth + 2);
+      --loops_;
+      return pad + "{\n" + pad + "    const int64_t " + end + " = " + to +
+             ";\n" + pad + "    for (" + s.op + " = " + from + "; " + s.op +
+             (down ? " > " : " < ") + end + "; " + s.op + " += " + step +
+             ") {\n" + inner + pad + "    }\n" + pad + "}\n";
+    }
+    const Value v = Eval(what);
+    if (v.type != Type::kError) {
+      SayAt(what, "error",
+            "a for walks a range(…) or a frame's pixels(): `for p in "
+            "f.pixels():`");
+    }
+    return "";
+  }
+
+  // Frames in a format pixels() cannot read go on unchanged.
+  bool Guarded() const { return formats_.empty() || !AllFormatsKnown(); }
+
+  bool AllFormatsKnown() const {
+    for (const std::string& f : formats_) {
+      bool known = false;
+      for (const Layout& l : kLayouts) known = known || f == l.name;
+      if (!known) return false;
+    }
+    return true;
+  }
+
+  const Tree& tree_;
+  std::vector<ScriptProblem> problems_;
+  Archetype kind_;
+  const HookShape* shape_ = nullptr;
+  std::map<std::string, const Property*> properties_;
+  std::vector<std::string> formats_;
+  std::string param_, pixel_var_;
+  std::map<std::string, Local> locals_;
+  std::map<std::string, std::pair<int, int>> first_at_;
+  std::set<std::string> assigned_, used_properties_, includes_;
+  std::map<std::string, std::pair<int, int>> channels_;  // used: first place
+  bool report_ = true, sat_ = false, mod_ = false, floordiv_ = false;
+  bool pixels_used_ = false;
+  int pixels_line_ = 0, pixels_column_ = 0, next_order_ = 0, loops_ = 0,
+      pixel_loop_ = 0, pixel_label_ = 0, labels_ = 0;
+};
+
+}  // namespace
+
+CompiledScript Translate(const Spec& spec, const Tree& tree,
+                         std::vector<ScriptProblem> problems) {
+  return Translator(spec, tree, std::move(problems)).Run();
+}
+
+}  // namespace gps::forge::script

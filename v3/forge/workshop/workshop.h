@@ -81,6 +81,13 @@ class Workshop {
   // The parts, what each does and which frozen ones were changed by hand.
   wire::ElementParts PartsOf(const std::string& id) const;
 
+  // The work hole's script (forge.script), and what it says is wrong.
+  wire::ElementScript Script(const std::string& id) const;
+  // The work hole written from this script, and the headers it needs added to
+  // the includes hole; nothing is written when the script has an error.
+  wire::ElementScript SetScript(const std::string& id,
+                                const std::string& script);
+
   // Compiles it and loads the module in a process of its own; nothing is
   // installed. Blocks; line and stop as in os::build. A module that was
   // installed goes on working whatever comes of it.

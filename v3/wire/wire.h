@@ -93,6 +93,22 @@ struct ElementReply {
       factories;  // install, the import of a module: what can be used now
   std::vector<BuildDiagnostic> diagnostics;  // build, also when it went well
 };
+// A problem the element language found: where, how bad, and what to do.
+struct ScriptProblem {
+  int line = 0, column = 0;
+  std::string severity, message, fix;  // severity: error|warning
+};
+// The script of an element's work hole (gps-element script).
+struct ElementScript {
+  std::string status, message;  // "ok" and "", or "error" and why
+  std::string id, hole;         // hole: "work"
+  std::string language;         // script|cpp: how the hole is written now
+  std::string script;           // "" when it is written in C++
+  std::vector<ScriptProblem> problems;
+};
+// {"status","message","id","hole","language","script","problems":[{"line","column","severity","message","fix"}]}
+std::string ToJson(const ElementScript& script);
+
 // An element's C++ file as its parts (gps-element parts, check).
 struct ElementParts {
   std::string status, message;  // "ok" and "", or "error" and why
@@ -104,9 +120,12 @@ struct ElementParts {
     std::string text;
   };
   std::vector<Part> parts;
-  std::vector<std::string> changed;  // frozen parts not as the definition says
+  std::vector<std::string> changed;     // frozen parts not as the definition
+                                        // says; a script's hole not as its
+                                        // script makes it
+  std::vector<ScriptProblem> problems;  // of the scripts in the holes
 };
-// {"status","message","id","kind","parts":[{"name","kind","what","firstLine","text"}],"changed":[..]}
+// {"status","message","id","kind","parts":[{"name","kind","what","firstLine","text"}],"changed":[..],"problems":[..]}
 std::string ToJson(const ElementParts& parts);
 
 struct ElementList {
