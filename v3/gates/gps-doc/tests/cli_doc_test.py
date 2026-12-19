@@ -1,0 +1,69 @@
+"""gps-doc: a document made and changed from the command line.   cli_doc_test.py <gps-doc>"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+GPS_DOC = sys.argv[1]
+failed = []
+
+
+def check(ok, what):
+    if not ok:
+        failed.append(what)
+        print("FAIL", what)
+
+
+def run(*args, stdin=None):
+    p = subprocess.run([GPS_DOC, *args], input=stdin, capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "GPS_USER_DIR": user})
+    lines = p.stdout.strip().splitlines()
+    check(len(lines) == 1, f"one JSON line from {args[:2]}: {p.stdout!r} {p.stderr!r}")
+    return p.returncode, json.loads(lines[-1]) if lines else {}
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    user = os.path.join(tmp, "user")  # not the real user's folders
+    doc = os.path.join(tmp, "a.conf")
+
+    print("-- the operations it takes are the MCP's")
+    code, ops = run("operations")
+    names = [o["name"] for o in ops["operations"]]
+    check(code == 0 and "add_element" in names and "connect" in names, f"operations: {names}")
+
+    print("-- new, then not over a file")
+    code, made = run("new", doc)
+    check(code == 0 and made["ok"] and made["path"] == doc and made["graph"]["elements"] == [], f"new: {made}")
+    code, again = run("new", doc)
+    check(code == 1 and not again["ok"] and "already" in again["error"], f"new over a file: {again}")
+
+    print("-- edit: in order, written; ids name what the call made")
+    ops = [{"op": "add_element", "factory": "videotestsrc", "id": "s", "props": {"num-buffers": 5}},
+           {"op": "add_element", "factory": "fakesink", "id": "k"},
+           {"op": "connect", "src": "s", "sink": "k", "caps": "video/x-raw"}]
+    code, edited = run("edit", doc, json.dumps(ops))
+    check(code == 0 and edited["created"] == ["videotestsrc_0", "fakesink_1"] and not edited["modified"],
+          f"edit: {edited}")
+    code, shown = run("show", doc)
+    check(code == 0 and len(shown["graph"]["elements"]) == 2 and len(shown["graph"]["links"]) == 1,
+          f"show: {shown}")
+
+    print("-- from stdin; one that cannot be done leaves the file as it was")
+    before = open(doc).read()
+    code, bad = run("edit", doc, "-", stdin=json.dumps(
+        [{"op": "remove_element", "element": "fakesink_1"}, {"op": "add_element", "factory": "nosuchfactory"}]))
+    check(code == 1 and "op[1] add_element" in bad["error"], f"refused: {bad}")
+    check(open(doc).read() == before, "the file is as it was")
+    code, removed = run("edit", doc, "-", stdin='[{"op":"remove_element","element":"fakesink_1"}]')
+    check(code == 0 and len(removed["graph"]["elements"]) == 1, f"from stdin: {removed}")
+
+    print("-- usage")
+    for args in ((), ("edit", doc), ("edit", doc, "{not json"), ("show",), ("fly", doc)):
+        code, answer = run(*args)
+        check(code == 2 and "error" in answer, f"usage {args}: {code} {answer}")
+    code, answer = run("show", os.path.join(tmp, "none.conf"))
+    check(code == 1 and "cannot read" in answer["error"], f"no file: {answer}")
+
+print("cli_doc_test:", "FAILED" if failed else "ok")
+sys.exit(1 if failed else 0)

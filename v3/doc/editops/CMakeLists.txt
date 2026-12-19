@@ -1,0 +1,5 @@
+gps_module(doc.editops SOURCES editops.cc
+           DEPS calls doc.editrules doc.importing doc.templates engine.api
+                engine.policy json model.graph model.plan)
+gps_test(doc.editops editops_test tests/editops_test.cc
+         DEPS calls doc.templates engine.api json model.graph)

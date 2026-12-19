@@ -285,3 +285,38 @@ Testler: `view_test` ve `hotexit_test` (yeni), `package_test` (`SuggestFor`). `w
 Modül sayısı 76 kaldı: iki `ui.*` gitti, iki `doc.*` geldi.
 
 `doc.view` ve `doc.hotexit` henüz bir komut satırı programından kullanılamıyor; ikisi de 8b ve 8c'de `gps-doc`'a açılacak.
+
+## 8. 8b yapıldı — belge komut satırından: `gps-doc` (2026-12-19)
+
+**Tek düzenleme dili.** MCP'nin `edit_pipeline` işlemleri (`add_element`, `connect`, `set_property`, …) `ai.tools`'un içindeydi.
+`gps-doc` onları ikinci kez yazmasın diye iki modül aşağı indi:
+
+- **`calls` (L1, yeni):** bir JSON çağrısının argümanları: türleri, denetimi, okunması (C59). `ai.tools`'un araçları da, düzenleme
+  işlemleri de bununla okunur.
+- **`doc.editops` (L5, yeni):** işlemlerin tablosu (adları, alanları, ne yaptıkları), bir işlem listesini bir belgeye uygulamak
+  (`Apply`: sırayla; `id` ile bu çağrıda yapılana ad; ilk yapılamayan "op[2] connect: …" der), işlemlerin JSON tarifi
+  (`OperationsJson`) ve cevabın `created`/`warnings` alanları (`Write`). MCP'nin `edit_pipeline`'ı ve `gps-doc` bunu kullanır;
+  yeni arayüzün sunucusu (8h) da kullanacak.
+
+**`gps-doc` (yeni program).** Her çağrı dosyayı açar, bir iş yapar, yazar; durum dosyadadır. Bir JSON satırı; çıkış 0 yapıldı, 1
+yapılmadı (dosya olduğu gibi kalır), 2 kullanım ya da GStreamer başlamadı.
+
+```
+gps-doc new <pipeline.conf>
+gps-doc show <pipeline.conf>
+gps-doc edit <pipeline.conf> '<JSON işlem listesi>'   # ya da - ile stdin'den
+gps-doc operations
+```
+
+Motoru stüdyonunki gibidir (`engine.supervisor`, özel elemanlarla); şablonlar belgenin klasöründe, sonra `GPS_TEMPLATE_PATH`'te,
+sonra kullanıcının kütüphanesinde aranır. Bu sıranın tek sahibi artık `os::Places::TemplateLibraries()` (üç programda ayrı ayrı
+yazılmıştı).
+
+**Ayrıca.** Bir modülün testi, test için kullandığı modülün test yardımcılarını da kullanabilir (`cmake/module.cmake`: test DEPS'in
+`.tests`'i). `hotexit_test` ve `view_test` sahte motoru böyle kullanır.
+
+Testler: `calls_test`, `editops_test`, `cli_doc_test.py` (yeni); `tools_test` ve MCP'nin komut satırı testleri değişmeden geçer
+(yalnız bir hata metni: "a list of objects").
+
+**Kalan, 8b'nin dışında:** `doc.view`'ın cevaplarını (`pads`, seçimin gösterdiği) komut satırına açmak bir JSON biçimi ister;
+8f (yerleşim) ve 8h (sunucu) ile birlikte yapılacak.

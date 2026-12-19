@@ -190,11 +190,9 @@ int Serve(const std::string& audit_folder) {
   os::CatchStopSignals(kForceEndMs);
 
   const os::Places places = os::places();
-  std::vector<std::string> libraries = places.template_path;
-  libraries.push_back(places.templates);
   engine::SupervisorEngine engine(
       {places.worker, {forge::Binaries(places.plugins)}});
-  doc::Session session(engine, libraries);
+  doc::Session session(engine, places.TemplateLibraries());
   ai::AuditLog log(audit_folder.empty() ? places.mcp_audit : audit_folder);
   forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
   ai::Server server({session, engine, workshop, places.package_kit}, log,

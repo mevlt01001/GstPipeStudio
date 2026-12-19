@@ -10,7 +10,8 @@
 # whose headers a module may include: gps_write_module_map() writes them as a clang module map, and clang's layering
 # check (-fmodules-decluse, run by clang-tidy) refuses any other include (docs/v3/style-google.md §1.3).
 #   modules.map   module "<name>" { header <its .h> use <DEPS> use "lib.<LIBS target>" }
-#                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test DEPS and LIBS, "testing", "<DEPS>.tests" }
+#                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test DEPS and LIBS, "testing",
+#                 "<DEPS>.tests", "<test DEPS>.tests" }
 #                 module "lib.<target>" { one umbrella per include folder of the target, the compiler's own excluded }
 # MOC: the module's Q_OBJECT headers; Qt's moc writes their code, which is built apart, without clang-tidy (it is
 # Qt's, not ours; CMake 3.22 has no SKIP_LINTING), and linked into the module.
@@ -85,8 +86,10 @@ function(gps_write_module_map)
         get_property(test_uses GLOBAL PROPERTY GPS_MAP_TEST_USES_${m})
         file(GLOB headers ${dir}/tests/*.h)
         set(all ${m} ${uses} ${test_uses} testing)
-        foreach(d IN LISTS deps)
-            list(APPEND all ${d}.tests)
+        foreach(d IN LISTS deps test_uses)        # a test may use the test helpers of what it uses
+            if(d IN_LIST modules)
+                list(APPEND all ${d}.tests)
+            endif()
         endforeach()
         list(REMOVE_DUPLICATES all)
         gps_map_block(${m}.tests "${headers}" "${all}")

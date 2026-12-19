@@ -1,0 +1,132 @@
+// main.cc – gps-doc: a pipeline document made and changed from the command
+// line, with the same edit operations as the MCP's edit_pipeline.
+//   gps-doc new <pipeline.conf>
+//   gps-doc show <pipeline.conf>
+//   gps-doc edit <pipeline.conf> <operations JSON | ->
+//   gps-doc operations
+// One JSON line on stdout; logs on stderr. Exit: 0 done, 1 not done (the file
+// is as it was), 2 usage or GStreamer cannot start. Each call opens the file,
+// does one thing and writes it: the file is the state. A gate: it reads
+// arguments, wires the modules and turns their answer into an exit code; it
+// holds no rule.
+// SPDX-License-Identifier: MIT
+#include <cstdio>
+#include <iostream>
+#include <iterator>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "doc/editops/editops.h"
+#include "doc/session/session.h"
+#include "engine/supervisor/supervisor.h"
+#include "forge/store/store.h"
+#include "gst/base/init.h"
+#include "json/json.h"
+#include "model/graph/graph.h"
+#include "os/cli/cli.h"
+#include "os/files/files.h"
+#include "os/places/places.h"
+#include "wire/wire.h"
+
+namespace {
+
+namespace doc = gps::doc;
+namespace os = gps::os;
+namespace wire = gps::wire;
+
+const char* const kUsage =
+    "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
+    "<pipeline.conf> <operations JSON | -> | operations";
+
+int Usage(os::JsonOut& out, const std::string& message) {
+  std::fprintf(stderr, "%s\n", message.c_str());
+  out.Line(wire::ToJson(wire::ErrorReply{message}));
+  return 2;
+}
+
+int Failed(os::JsonOut& out, const std::string& message) {
+  gps::json::Writer w;
+  out.Line(w.BeginObject()
+               .Key("ok")
+               .Boolean(false)
+               .Key("error")
+               .String(message)
+               .End()
+               .str());
+  return 1;
+}
+
+// {"ok":true,"path":..,"modified":..,"graph":..}, before more keys.
+void Document(gps::json::Writer& w, const doc::Session& session) {
+  w.BeginObject()
+      .Key("ok")
+      .Boolean(true)
+      .Key("path")
+      .String(session.path())
+      .Key("modified")
+      .Boolean(session.modified())
+      .Key("graph")
+      .Raw(wire::ToJson(session.graph()));
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  os::JsonOut out;
+  const std::vector<std::string> args(argv + 1, argv + argc);
+  const std::string command = args.empty() ? "" : args[0];
+  if (command == "operations" && args.size() == 1) {
+    out.Line(doc::OperationsJson());
+    return 0;
+  }
+  const bool fits = (command == "new" && args.size() == 2) ||
+                    (command == "show" && args.size() == 2) ||
+                    (command == "edit" && args.size() == 3);
+  if (!fits) return Usage(out, kUsage);
+  const std::string path = os::AbsolutePath(args[1]);
+
+  std::string why;
+  if (!gps::gst::Init(nullptr, nullptr, &why)) {  // doc.templates reads caps
+    return Usage(out, "GStreamer cannot start: " + why);
+  }
+  const os::Places places = os::places();
+  gps::engine::SupervisorEngine engine(
+      {places.worker, {gps::forge::Binaries(places.plugins)}});
+  doc::Session session(engine, places.TemplateLibraries());
+
+  if (command == "new") {
+    if (auto bad = session.Save(path, false)) return Failed(out, *bad);
+  } else if (auto bad = session.Open(path)) {
+    return Failed(out, *bad);
+  }
+  gps::json::Writer w;
+  if (command == "edit") {
+    const std::string text =
+        args[2] == "-" ? std::string(std::istreambuf_iterator<char>(std::cin),
+                                     std::istreambuf_iterator<char>())
+                       : args[2];
+    const std::optional<gps::json::Value> operations = gps::json::Parse(text);
+    if (!operations || operations->type != gps::json::Value::Type::kArray) {
+      return Usage(out, "the operations are a JSON list: [{\"op\":..}, ..]");
+    }
+    doc::Edited edited;
+    const doc::Why not_done =
+        session.Edit([&](gps::model::Graph& g) -> doc::Why {
+          auto done = doc::Apply(g, engine, session.templates(), *operations,
+                                 [] { return false; });
+          if (auto* bad = std::get_if<std::string>(&done)) return *bad;
+          edited = std::get<doc::Edited>(std::move(done));
+          return std::nullopt;
+        });
+    if (not_done) return Failed(out, *not_done);
+    if (auto bad = session.Save("", false)) return Failed(out, *bad);
+    Document(w, session);
+    doc::Write(w, edited);
+  } else {
+    Document(w, session);
+  }
+  out.Line(w.End().str());
+  return 0;
+}

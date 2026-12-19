@@ -62,6 +62,7 @@ int main() {
   p = places();
   GPS_CHECK(p.plugins == "/u/plugins" && p.templates == "/u/data/templates" &&
             p.mcp_audit == "/u/state/mcp" && p.backups == "/u/state/backups");
+  GPS_CHECK(p.TemplateLibraries().back() == "/u/data/templates");
   GPS_CHECK(p.agent_plugin == "/skills" && p.element_sdk == "/kits" &&
             p.package_kit.rfind("/kit") == p.package_kit.size() - 4);
   GPS_CHECK(p.template_path == (std::vector<S>{"/a", "/b"}));

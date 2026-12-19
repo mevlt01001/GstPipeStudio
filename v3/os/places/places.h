@@ -27,6 +27,14 @@ struct Places {  // full paths
   std::vector<std::string>
       template_path;  // GPS_TEMPLATE_PATH: template folders
                       // to look in, whoever the user is
+
+  // Where a document looks for the templates it refers to, after its own
+  // folder: template_path, then the user's library.
+  std::vector<std::string> TemplateLibraries() const {
+    std::vector<std::string> all = template_path;
+    all.push_back(templates);
+    return all;
+  }
 };
 
 Places places();

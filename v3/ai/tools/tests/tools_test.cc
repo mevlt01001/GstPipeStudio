@@ -310,7 +310,7 @@ void Arguments() {
                std::string("save_pipeline: overwrite must be true or false"));
   GPS_CHECK_EQ(
       c.No("edit_pipeline", R"({"operations":{}})"),
-      std::string("edit_pipeline: operations must be a list of operations"));
+      std::string("edit_pipeline: operations must be a list of objects"));
   GPS_CHECK_EQ(c.No("edit_pipeline", R"({"operations":[]})"),
                std::string("edit_pipeline: operations is empty"));
   GPS_CHECK(c.Result("tools/call", R"({"name":"get_pipeline_state"})")

@@ -11,31 +11,15 @@
 #include <vector>
 
 #include "ai/tools/tools.h"
+#include "calls/calls.h"
+#include "doc/editops/editops.h"
 #include "json/json.h"
 
 namespace gps::ai {
 
 using Stop = std::function<bool()>;
 
-struct Argument {
-  enum class Type {
-    kText,
-    kNumber,
-    kFlag,
-    kObject,
-    kJson,
-    kOperations
-  };  // Text: a number, true and false are taken too; Object: texts by
-      // name; Json: any object, also as a text
-  std::string name;
-  Type type = Type::kText;
-  std::string help = {};  // "": taken and ignored, or another name of one;
-                          // nobody is told about it
-  bool required = false;
-  bool nullable = false;  // null says something; otherwise it is as if the
-                          // argument were not given
-  std::vector<std::string> one_of = {};
-};
+using calls::Argument;
 
 struct Answer {
   std::string text;
@@ -52,29 +36,17 @@ struct Tool {
 };
 const std::vector<Tool>& Tools();
 
-struct Editing;
-struct Operation {
-  std::string name, help;
-  std::vector<Argument> arguments;
-  std::function<std::optional<std::string>(Editing&, const json::Value&)>
-      run;  // why not
-};
-const std::vector<Operation>& Operations();
+using doc::Operation;  // edit_pipeline's
+using doc::Operations;
 
 // ---- a call
 
-// Why it cannot be one, or nullopt: an argument nobody knows, a missing one, a
-// wrong type.
-std::optional<std::string> Problem(const std::vector<Argument>& takes,
-                                   const json::Value& given);
-
-const json::Value* Given(const json::Value& arguments,
-                         const char* name);  // nullptr: not there, or null
-std::string Text(const json::Value& arguments,
-                 const char* name);  // "" when it is not given
-std::string TextOf(const json::Value& value);
-double Number(const json::Value& arguments, const char* name, double otherwise);
-bool Flag(const json::Value& arguments, const char* name, bool otherwise);
+using calls::Flag;
+using calls::Given;
+using calls::Number;
+using calls::Problem;
+using calls::Text;
+using calls::TextOf;
 
 // ---- what a client is told
 

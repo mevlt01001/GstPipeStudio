@@ -6,7 +6,6 @@
 // SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <string>
-#include <vector>
 
 #include <QApplication>
 
@@ -57,8 +56,6 @@ int main(int argc, char** argv) {
   gps::qtui::Apply();
 
   const os::Places places = os::places();
-  std::vector<std::string> libraries = places.template_path;
-  libraries.push_back(places.templates);
   gps::engine::SupervisorEngine engine(
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   // Off the GUI thread, at the start and on Retry.
@@ -71,7 +68,7 @@ int main(int argc, char** argv) {
                                       : gps::model::VersionInfo{});
   };
   gps::ui::Window window(engine,
-                         {libraries,
+                         {places.TemplateLibraries(),
                           {places.package_kit, places.plugins},
                           {places.plugins, places.element_sdk},
                           places.backups},
