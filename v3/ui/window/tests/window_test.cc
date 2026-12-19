@@ -51,6 +51,7 @@
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
+#include "ui/topbar/topbar.h"
 
 namespace engine = gps::engine;
 namespace model = gps::model;
@@ -338,6 +339,9 @@ int main(int argc, char** argv) {
   emit rows->itemClicked(rows->topLevelItem(rows->topLevelItemCount() - 1), 0);
   GPS_CHECK(w.canvas().selection() == Selection("queue_2"));
   Shoot(w, "window-validation");
+  GPS_CHECK_EQ(  // the top bar says it too
+      static_cast<gps::ui::TopBar*>(w.menuWidget())->Word().toStdString(),
+      "Not complete");
 
   std::puts("-- Delete on the canvas removes what is selected");
   Click(w, link);

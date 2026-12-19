@@ -32,9 +32,9 @@
 #include "ui/elementflow/elementflow.h"
 #include "ui/exportflow/exportflow.h"
 
-class QAction;
 class QCloseEvent;
 class QLabel;
+class QMenuBar;
 class QPushButton;
 class QStackedWidget;
 class QTabWidget;
@@ -127,6 +127,7 @@ class Window : public QMainWindow {
   ElementList* elements_;
   PropertyForm* properties_;
   QTabWidget* tabs_;  // of Documents
+  QMenuBar* menus_;   // in the top bar
   QStackedWidget* center_;
   QLabel* not_ready_;
   QLabel* status_;

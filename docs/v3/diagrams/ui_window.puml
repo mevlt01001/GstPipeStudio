@@ -55,6 +55,7 @@ __
 -elements_ : ui::ElementList *
 -folders_ : ui::Window::Folders
 -library_ : doc::Library
+-menus_ : QMenuBar *
 -not_ready_ : QLabel *
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
 -prompt_ : qtui::Prompt *

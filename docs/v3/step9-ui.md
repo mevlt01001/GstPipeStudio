@@ -35,7 +35,7 @@ fill stays NVIDIA's #76B900 on both.
 | Step | What | Done |
 |---|---|---|
 | 9a | Two schemes in `qtui` (dark, light; System follows the desktop), View > Theme, the choice kept in `os::Places::settings` by the gate; every screen draws again when the scheme changes | ✓ |
-| 9b | The frame: a top bar (tabs, the command search, the validation's word, Validate / Stop / Run), a rail, an inspector on the right, the drawer below; every border dragged, lit while held, a corner moving two | |
+| 9b | The frame: a top bar (the menus, the pipeline's word, Validate / Stop / Run), a rail, an inspector on the right, the drawer below; every border dragged, lit while held, a corner moving two | ✓ |
 | 9c | The canvas's look: boxes with name and factory, pads as dots, NVIDIA's mark, square links that flow while running, a rate on a sink, zoom buttons | |
 | 9d | The command palette (Ctrl+K): every command and every element, typed for | |
 
@@ -51,3 +51,22 @@ fill stays NVIDIA's #76B900 on both.
 - The settings file: `$XDG_CONFIG_HOME/GstPipeStudio/gstpipestudio/settings.ini`, or `GPS_USER_DIR/config/` (tests).
   The gate reads `theme` before the window opens and writes it when View > Theme changes; modules keep no state.
 - A validation that is complete is now told in `live` (green), not in the accent: the accent is designing's.
+
+## 5. 9b – the frame
+
+- `qtui/splitter` (`qtui::Splitter`): a border is a hairline in `line`, 3 px of `accent` while the mouse is on it
+  or it is held. Pressed where a border of the other direction meets it (looked for 4 px around the press, under
+  the mouse), it moves that one too and lights it; the cursor shows the four arrows there. The window's panes
+  (elements | tabs | inspector) and each document's (canvas over drawer) use it, so the drawer's top and the
+  inspector's left move together from their T.
+- `ui.topbar` (new, L1 among the UI): the menus (a QMenuBar inside the bar, not the desktop's), the pipeline's
+  word (Running, Validating…, ✓ Valid · n elements, Not complete, Problems, Not validated; nothing for an empty
+  canvas), and Validate, Stop and Run as QToolButtons on the window's actions, so they are on, off and explained
+  as the menus are. It is the window's menu widget.
+- The window: a rail (one button for now: the element list), the element list on the left, the tabs in the
+  middle, the inspector (the property form) on the right. Tabs close with the scheme's "×".
+- `qtui`'s style sheet names the frame's parts (`TopBar`, `Rail`, `RailButton`, `Side`, `Inspector`,
+  `PaneTitle`, `Validate`, `Stop`, `Run`, `TabClose`) and makes lists, tabs, headers and fields flat; it is put
+  again with each scheme.
+- Not yet: tabs in the top bar (they stay over the canvas), the command search (9d), the rail's other panes
+  (Explorer, Templates, Plugins: none of them exists yet).

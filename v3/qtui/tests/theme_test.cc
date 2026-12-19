@@ -1,5 +1,5 @@
-// theme_test.cc – Apply puts a scheme's palette, the Fusion style and the
-// font on the application, and every widget hears of a change.
+// theme_test.cc – Apply puts a scheme's palette, the Fusion style, the font
+// and the style sheet on the application, and every widget hears of a change.
 // SPDX-License-Identifier: MIT
 #include "qtui/theme.h"
 
@@ -8,7 +8,6 @@
 #include <QApplication>
 #include <QEvent>
 #include <QPalette>
-#include <QStyle>
 #include <QWidget>
 
 #include "testing/check.h"
@@ -40,7 +39,8 @@ int main(int argc, char** argv) {
   GPS_CHECK(palette.color(QPalette::Disabled, QPalette::Text) == dark.disabled);
   GPS_CHECK(&gps::qtui::Current() == &dark);
   GPS_CHECK(gps::qtui::IsDark());
-  GPS_CHECK_EQ(QApplication::style()->name().toStdString(), "fusion");
+  GPS_CHECK(qApp->styleSheet().contains("QToolButton#Run"));
+  GPS_CHECK(qApp->styleSheet().contains(dark.run.name()));
   GPS_CHECK_EQ(QApplication::font().family().toStdString(), "DejaVu Sans");
 
   std::puts("-- light: the palette and every widget");

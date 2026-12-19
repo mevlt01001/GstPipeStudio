@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include <QApplication>
 #include <QColor>
@@ -17,6 +18,7 @@
 #include <QGuiApplication>
 #include <QObject>
 #include <QPalette>
+#include <QString>
 #include <QStyleHints>
 #include <Qt>
 
@@ -98,6 +100,77 @@ State& Now() {
   return state;
 }
 
+// The frame's named parts (objectName) and the flat look of lists, tabs and
+// fields. @role is the scheme's colour.
+QString Sheet(const Colors& c) {
+  QString sheet(R"(
+QAbstractScrollArea { border: 0; }
+QWidget#TopBar { background: @panel; border-bottom: 1px solid @line; }
+QWidget#TopBar QMenuBar { background: transparent; }
+QWidget#TopBar QMenuBar::item { padding: 4px 8px; border-radius: 6px; }
+QWidget#TopBar QMenuBar::item:selected { background: @raised; }
+QWidget#Rail { background: @panel; border-right: 1px solid @line; }
+QToolButton#RailButton { border: 0; border-radius: 6px; color: @muted;
+  font-size: 18px; min-width: 34px; min-height: 34px; }
+QToolButton#RailButton:hover { background: @raised; }
+QToolButton#RailButton:checked { background: @accent_soft; color: @text; }
+QWidget#Side, QWidget#Inspector { background: @panel; }
+QWidget#Side QAbstractScrollArea, QWidget#Inspector QAbstractScrollArea,
+QWidget#Inspector QScrollArea > QWidget > QWidget {
+  background: transparent; }
+QLabel#PaneTitle { color: @muted; font-size: 8pt; font-weight: 600;
+  letter-spacing: 1px; }
+QLineEdit { background: @raised; border: 1px solid @line; border-radius: 6px;
+  padding: 4px 8px; selection-background-color: @accent; }
+QLineEdit:focus { border-color: @accent; }
+QListWidget::item { padding: 3px 4px; border-radius: 4px; }
+QListWidget::item:hover { background: @raised; }
+QListWidget::item:selected { background: @accent_soft; color: @text; }
+QTabBar::tab { background: transparent; border: 0; padding: 7px 12px;
+  color: @muted; border-bottom: 2px solid transparent; }
+QTabBar::tab:hover { color: @text; }
+QTabBar::tab:selected { color: @text; border-bottom: 2px solid @accent; }
+QTabWidget::pane { border: 0; border-top: 1px solid @line; }
+QToolButton#TabClose { border: 0; border-radius: 4px; color: @muted;
+  padding: 0 4px; }
+QToolButton#TabClose:hover { background: @raised; color: @text; }
+QHeaderView::section { background: @panel; color: @muted; border: 0;
+  border-bottom: 1px solid @line; padding: 4px 8px; }
+QToolButton#Validate, QToolButton#Stop { border: 1px solid @line_strong;
+  border-radius: 6px; padding: 5px 12px; color: @text; }
+QToolButton#Stop { color: @error; }
+QToolButton#Validate:hover, QToolButton#Stop:hover { background: @raised; }
+QToolButton#Run { background: @run; color: @on_run; border: 0;
+  border-radius: 6px; padding: 6px 16px; font-weight: 600; }
+QToolButton#Run:hover { background: @run_hover; }
+QToolButton#Validate:disabled, QToolButton#Stop:disabled {
+  color: @disabled; border-color: @line; }
+QToolButton#Run:disabled { background: @box; color: @disabled; }
+QStatusBar { background: @panel; border-top: 1px solid @line; color: @muted; }
+)");
+  const std::array<std::pair<const char*, QColor>, 15> roles{{
+      {"@panel", c.panel},
+      {"@raised", c.raised},
+      {"@box", c.box},
+      {"@line_strong", c.line_strong},  // before @line: it starts so
+      {"@line", c.line},
+      {"@text", c.text},
+      {"@muted", c.muted},
+      {"@disabled", c.disabled},
+      {"@accent_soft", c.accent_soft},  // before @accent
+      {"@accent", c.accent},
+      {"@run_hover", c.run.lighter(112)},  // before @run
+      {"@run", c.run},
+      {"@on_run", c.on_run},
+      {"@error", c.error},
+      {"@warning", c.warning},
+  }};
+  for (const auto& [role, color] : roles) {
+    sheet.replace(role, color.name());
+  }
+  return sheet;
+}
+
 void Put(const Colors& c) {
   Now().current = &c;
   QPalette palette;
@@ -119,6 +192,7 @@ void Put(const Colors& c) {
   palette.setColor(QPalette::Link, c.accent);
   palette.setColor(QPalette::LinkVisited, c.accent_hover);
   QApplication::setPalette(palette);
+  qApp->setStyleSheet(Sheet(c));
 }
 
 }  // namespace

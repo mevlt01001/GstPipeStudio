@@ -10,7 +10,6 @@
 #include <variant>
 #include <vector>
 
-#include <QSplitter>
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -26,6 +25,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
+#include "qtui/splitter.h"
 #include "ui/canvas/canvas.h"
 #include "ui/drawer/propertyform.h"
 #include "ui/exportflow/exportflow.h"
@@ -112,7 +112,7 @@ void Document::Lay() {
   panes_->addTab(validation_, "Validation");
   panes_->addTab(log_, "Log");
   panes_->addTab(metrics_, "Metrics");
-  auto* split = new QSplitter(Qt::Vertical);
+  auto* split = new qtui::Splitter(Qt::Vertical);
   split->addWidget(canvas_);
   split->addWidget(panes_);
   split->setStretchFactor(0, 3);
