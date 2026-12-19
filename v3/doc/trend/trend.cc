@@ -5,13 +5,14 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
-#include <cstdio>
 #include <deque>
 #include <map>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -45,11 +46,96 @@ std::string_view NameOf(Metric metric) {
   return "";
 }
 
+std::string_view TitleOf(Metric metric) {
+  switch (metric) {
+    case Metric::kProcessing:
+      return "Processing";
+    case Metric::kPending:
+      return "Pending";
+    case Metric::kDrop:
+      return "Dropped";
+    case Metric::kAge:
+      return "Latency";
+    case Metric::kQueue:
+      return "Queued";
+    case Metric::kInputRate:
+      return "Input rate";
+    case Metric::kOutputRate:
+      return "Throughput";
+  }
+  return "";
+}
+
+std::string_view UnitOf(Metric metric) {
+  switch (metric) {
+    case Metric::kDrop:
+      return "%";
+    case Metric::kInputRate:
+    case Metric::kOutputRate:
+      return "buffers/s";
+    default:
+      return "ms";
+  }
+}
+
+std::string_view WhatOf(Metric metric) {
+  switch (metric) {
+    case Metric::kProcessing:
+      return "How long the element works on a buffer: from a buffer coming in "
+             "to the next one going out. A rising line is the element falling "
+             "behind.";
+    case Metric::kPending:
+      return "How long the buffer in the element now has waited to go out.";
+    case Metric::kDrop:
+      return "Of the buffers the element was told about by QoS, how many it "
+             "threw away because they came too late. Above zero means lost "
+             "frames.";
+    case Metric::kAge:
+      return "Live sources only: how late the buffers leaving the element are "
+             "against the clock. What a viewer sees as delay.";
+    case Metric::kQueue:
+      return "Queues only: how much time of data the queue holds. Growing "
+             "means what comes after it is too slow.";
+    case Metric::kInputRate:
+      return "Buffers coming into the element each second.";
+    case Metric::kOutputRate:
+      return "Buffers leaving the element each second: for video, its frames "
+             "per second.";
+  }
+  return "";
+}
+
+std::vector<Metric> ChartMetrics() {
+  return {Metric::kOutputRate, Metric::kProcessing, Metric::kAge, Metric::kDrop,
+          Metric::kQueue};
+}
+
 std::string Number(double value) {
   if (value < 0 || !std::isfinite(value)) return "—";
-  std::array<char, 32> text{};
-  std::snprintf(text.data(), text.size(), "%.1f", value);
-  return text.data();
+  if (value == 0) return "0";
+  // Three figures: as many decimals as that leaves, three at most.
+  const int whole = static_cast<int>(std::floor(std::log10(value)));
+  const int decimals = std::clamp(2 - whole, 0, 3);
+  std::array<char, 48> text{};
+  const auto [end, error] =
+      std::to_chars(text.data(), text.data() + text.size(), value,
+                    std::chars_format::fixed, decimals);
+  if (error != std::errc()) return "—";
+  std::string out(text.data(), end);
+  if (out.find('.') != std::string::npos) {  // "3.00" says no more than "3"
+    out.erase(out.find_last_not_of('0') + 1);
+    if (out.back() == '.') out.pop_back();
+  }
+  return out == "0" ? "<0.001" : out;
+}
+
+double ScaleTop(double highest) {
+  if (!(highest > 0) || !std::isfinite(highest)) return 1;
+  const double power = std::pow(10.0, std::floor(std::log10(highest)));
+  for (double step : {1.0, 2.0, 2.5, 5.0, 10.0}) {
+    if (step * power >= highest * (1 - 1e-9)) return step * power;
+  }
+  return 10 * power;
 }
 
 void Trend::Clear() { *this = Trend(); }
@@ -61,6 +147,7 @@ void Trend::Add(const engine::MetricsSample& sample) {
   rows_.clear();
   for (const engine::ElementMetrics& m : sample.elements) {
     Row row{m.element, {}, m.qos_processed, m.qos_dropped};
+    row.point.ms = sample.elapsed_ms;
     row.point.values = {m.processing_ms,
                         m.pending_ms,
                         m.drop_rate_percent,
@@ -82,12 +169,12 @@ void Trend::Add(const engine::MetricsSample& sample) {
   }
 }
 
-std::vector<double> Trend::Series(const std::string& element,
-                                  Metric metric) const {
-  std::vector<double> out;
+std::vector<Trend::Timed> Trend::Series(const std::string& element,
+                                        Metric metric) const {
+  std::vector<Timed> out;
   const auto it = kept_.find(element);
   if (it == kept_.end()) return out;
-  for (const Point& p : it->second) out.push_back(p.of(metric));
+  for (const Point& p : it->second) out.push_back({p.ms, p.of(metric)});
   return out;
 }
 

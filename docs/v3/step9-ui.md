@@ -109,3 +109,19 @@ top bar's buttons went off the window's side.
   window's buttons are always inside.
 - The property form shrinks: a value goes under its name when the pane is narrow (`WrapLongRows`), a list is
   as wide as six letters, a long title wraps, and the form never scrolls sideways.
+
+## 9. 10b – the metrics pane: what to watch, and what it means
+
+The user's review: the chart drew things not wanted, its scale read "0 … 0,0", and a user could not tell what a
+number means or watch several.
+
+- `doc.trend` owns what the numbers mean: `TitleOf`, `UnitOf`, `WhatOf` (a sentence for someone new to
+  GStreamer), and `ChartMetrics()`, the numbers worth a chart, the most telling first: throughput, processing,
+  latency, dropped, queued. Pending and input rate stay in the table only.
+- `Number` writes three figures and never by the locale (`std::to_chars`): "0.042", not "0,0". `ScaleTop` rounds
+  a chart's top to 1, 2, 2.5 or 5 of a power of ten. A sample's time is kept, so a chart's time axis is real
+  ("−6 s … now"), and a short run fills the chart.
+- The pane: WATCH chips (several at once, a chart each, side by side; a hover tells what the number means),
+  ELEMENT chips in each line's colour (click hides a line, hover picks it out, a table row does too); a hover on
+  a chart shows that moment's values. The table leaves out a column no element knows; its headers tell the same
+  meaning. Charts and table share a dragged border.

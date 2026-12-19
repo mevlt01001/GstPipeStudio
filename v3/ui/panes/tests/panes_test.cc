@@ -10,8 +10,11 @@
 #include <QApplication>
 #include <QDir>
 #include <QLabel>
+#include <QMouseEvent>
+#include <QPointF>
 #include <QString>
 #include <QTableWidget>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -151,10 +154,38 @@ int main(int argc, char** argv) {
   metrics.Show(trend);
   GPS_CHECK_EQ(metrics.rows(), 2);
   auto* table = metrics.findChild<QTableWidget*>();
-  GPS_CHECK_EQ(table->item(0, 7)->text().toStdString(), "28.0");  // output/s
-  GPS_CHECK_EQ(table->item(0, 8)->text().toStdString(), "—");     // no QoS
+  GPS_CHECK_EQ(table->item(0, 7)->text().toStdString(), "28");  // output/s
+  GPS_CHECK_EQ(table->item(0, 8)->text().toStdString(), "—");   // no QoS
   GPS_CHECK_EQ(table->item(1, 8)->text().toStdString(), "0");
+  GPS_CHECK(table->isColumnHidden(4));   // age: no element knows it
+  GPS_CHECK(!table->isColumnHidden(1));  // processing
+  std::puts("-- metrics: a chart a number watched, a chip an element");
+  GPS_CHECK(metrics.Watched().size() == 2U);  // throughput, processing
+  GPS_CHECK_EQ(metrics.findChildren<QToolButton*>("ElementChip").size(), 2);
+  for (auto* chip : metrics.findChildren<QToolButton*>("MetricChip")) {
+    GPS_CHECK(chip->toolTip().size() > 40);  // what the number tells
+    if (chip->text() == "Dropped") chip->click();
+  }
+  GPS_CHECK(metrics.Watched().size() == 3U);
+  GPS_CHECK(metrics.Watched().back() == gps::doc::Metric::kDrop);
+  metrics.Highlight("x264enc_1");
   Shoot(metrics, "panes-metrics");
+  {  // the mouse over a chart: that time's values
+    QWidget* chart = metrics.findChild<QWidget*>("Chart");
+    GPS_CHECK(chart != nullptr);
+    const QPointF at(chart->width() / 2.0, chart->height() / 2.0);
+    QMouseEvent move(QEvent::MouseMove, at, chart->mapToGlobal(at),
+                     Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(chart, &move);
+    QApplication::processEvents();
+    Shoot(metrics, "panes-metrics-hover");
+  }
+  metrics.Draw("x264enc_1", false);  // its line off every chart
+  for (auto* chip : metrics.findChildren<QToolButton*>("ElementChip")) {
+    GPS_CHECK_EQ(chip->isChecked(), chip->text() != "x264enc_1");
+  }
+  metrics.Watch(gps::doc::Metric::kDrop, false);
+  GPS_CHECK(metrics.Watched().size() == 2U);
   metrics.Clear();
   GPS_CHECK_EQ(metrics.rows(), 0);
   return gps::testing::Finish("panes_test");

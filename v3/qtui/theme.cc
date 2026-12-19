@@ -153,6 +153,14 @@ QToolButton#WindowButton, QToolButton#WindowClose { border: 0;
   font-size: 13px; }
 QToolButton#WindowButton:hover { background: @raised; color: @text; }
 QToolButton#WindowClose:hover { background: #e81123; color: #ffffff; }
+QToolButton#MetricChip, QToolButton#ElementChip { border: 1px solid @line;
+  border-radius: 11px; padding: 2px 10px; color: @muted;
+  background: transparent; }
+QToolButton#MetricChip:hover, QToolButton#ElementChip:hover {
+  border-color: @line_strong; color: @text; }
+QToolButton#MetricChip:checked { background: @accent_soft;
+  border-color: @accent; color: @text; }
+QToolButton#ElementChip:checked { background: @raised; color: @text; }
 QToolButton#Search:hover { border-color: @line_strong; }
 QFrame#Palette { background: @raised; border: 1px solid @line_strong;
   border-radius: 10px; }

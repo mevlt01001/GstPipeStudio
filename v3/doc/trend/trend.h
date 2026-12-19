@@ -1,7 +1,8 @@
 // trend.h – a run's samples, kept for the window to show.
 // Secret (C58): what is kept of a run (the last kKept samples of each
 // element), how a rate is made of counts, what a box shows of the elements
-// drawn in it (their worst), and how a measured number is written.
+// drawn in it (their worst), which numbers are worth a chart and what each
+// means, and how a measured number is written and scaled.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_DOC_TREND_TREND_H_
 #define GPS_V3_DOC_TREND_TREND_H_
@@ -30,12 +31,24 @@ enum class Metric {
 };
 inline constexpr std::size_t kMetricCount = 7;
 std::array<Metric, kMetricCount> AllMetrics();
-std::string_view NameOf(Metric metric);  // "Processing (ms)"
-// "1.2"; "—" when it is unknown (negative).
+std::string_view NameOf(Metric metric);   // "Processing (ms)": a column
+std::string_view TitleOf(Metric metric);  // "Processing": a chart
+std::string_view UnitOf(Metric metric);   // "ms"
+// What the number tells, in a sentence for someone new to GStreamer.
+std::string_view WhatOf(Metric metric);
+// The numbers worth watching on a chart, the most telling first; the rest
+// (pending, input rate) only in the table.
+std::vector<Metric> ChartMetrics();
+// Three figures at most, never in the locale's way: "28.0", "1.25",
+// "0.042", "1250"; "0" for zero; "—" when it is unknown (negative).
 std::string Number(double value);
+// The top of a chart's scale: 1, 2, 2.5 or 5 times a power of ten, at least
+// highest; 1 when nothing above zero is known.
+double ScaleTop(double highest);
 
 // One element's numbers in one sample; a negative one is unknown.
 struct Point {
+  double ms = 0;  // the sample's time since the run began
   std::array<double, kMetricCount> values{-1, -1, -1, -1, -1, -1, -1};
   double of(Metric metric) const {
     return values[static_cast<std::size_t>(metric)];
@@ -58,7 +71,13 @@ class Trend {
   const std::vector<Row>& rows() const { return rows_; }  // the last sample
   // Every element heard, the first heard first.
   const std::vector<std::string>& elements() const { return order_; }
-  std::vector<double> Series(const std::string& element, Metric metric) const;
+  // One element's number over the kept time, the oldest first.
+  struct Timed {
+    double ms;
+    double value;  // negative: unknown then
+    bool operator==(const Timed&) const = default;
+  };
+  std::vector<Timed> Series(const std::string& element, Metric metric) const;
   // The lines under each box: the worst processing, drop and age of the last
   // sample over the elements drawn in it. owners: element -> its box; one not
   // there is its own box.
