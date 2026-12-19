@@ -23,7 +23,7 @@ mapfile -t FILES < <(find "$PRIVATE" -type f \( -name '*.so*' -o -perm -u+x \) !
 LIBS="$(cd "$WORK" && dpkg-shlibdeps -O --ignore-missing-info -l"$PRIVATE/lib" "${FILES[@]}" 2>/dev/null |
         sed 's/^shlibs:Depends=//')"
 
-VERSION="$(sed -n 's/^project(GstPipeStudioV3 VERSION \([0-9.]*\).*/\1/p' v3/CMakeLists.txt)~9d"
+VERSION="$(sed -n 's/^project(GstPipeStudioV3 VERSION \([0-9.]*\).*/\1/p' v3/CMakeLists.txt)~10c"
 ARCH="$(dpkg --print-architecture)"
 UBUNTU="$(. /etc/os-release && echo "$VERSION_ID")"
 mkdir -p "$STAGE/DEBIAN"
