@@ -97,9 +97,9 @@ class Parser {
 
   static bool Keyword(const std::string& w) {
     static const char* const kWords[]{
-        "on",    "if",   "elif", "else",  "for",      "in",
-        "while", "pass", "drop", "break", "continue", "return",
-        "and",   "or",   "not",  "True",  "False",    "cpp"};
+        "on",   "if",   "elif",  "else",     "for",    "in",  "while",
+        "pass", "drop", "break", "continue", "return", "and", "or",
+        "not",  "True", "False", "cpp",      "stop"};
     for (const char* k : kWords) {
       if (w == k) return true;
     }
@@ -222,11 +222,9 @@ class Parser {
       return s;
     }
     static const std::pair<const char*, Stmt::Kind> kSimple[]{
-        {"pass", Stmt::Kind::kPass},
-        {"drop", Stmt::Kind::kDrop},
-        {"break", Stmt::Kind::kBreak},
-        {"continue", Stmt::Kind::kContinue},
-        {"return", Stmt::Kind::kReturn}};
+        {"pass", Stmt::Kind::kPass},         {"drop", Stmt::Kind::kDrop},
+        {"stop", Stmt::Kind::kStop},         {"break", Stmt::Kind::kBreak},
+        {"continue", Stmt::Kind::kContinue}, {"return", Stmt::Kind::kReturn}};
     for (const auto& [word, kind] : kSimple) {
       if (IsWord(word)) {
         ++at_;

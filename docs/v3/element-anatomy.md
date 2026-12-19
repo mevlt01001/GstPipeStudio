@@ -174,6 +174,28 @@ on frame(f):
   `p.y` yeri. Bir renge verilen değer kendiliğinden 0–255 arasında tutulur.
 - `amount` özelliğin adıdır; okunur, değiştirilemez (dışarıdan, `gst-launch` ya da pencere verir).
 
+Her türün kendi kancası var:
+
+| Tür | Kanca | Ne verilir |
+|---|---|---|
+| Video süzgeci | `on frame(f):` | `f.width`, `f.height`, `f.format`; `for p in f.pixels():` |
+| Ses süzgeci | `on samples(a):` | `a.channels`, `a.rate`, `a.count`; `for s in a.samples():` ile `s.value` (−1…1), `s.channel`, `s.index` |
+| Dönüştürücü | `on buffer(b):` | `b.size`, `b.pts`, `b.duration`; `drop` buffer'ı atar |
+| Hedef (sink) | `on buffer(b):` | aynı; buffer burada biter |
+| Kaynak (source) | `on buffer(b):` | sıfırlarla dolu yeni bir buffer; `b.index` öncekilerin sayısı; `stop` akışı bitirir |
+
+Örneğin ses kanallarından birini kısan bir süzgeç:
+
+```text
+on samples(a):
+    for s in a.samples():
+        if s.channel == 0:
+            s.value = s.value * percent / 100
+```
+
+Ses yalnız S16LE ve F32LE (iç içe, interleaved) biçimlerde okunur; başka biçimdeki buffer'lar değişmeden geçer,
+stüdyo bunu uyarıyla söyler. Birden çok pad'li genel elemanlar şimdilik C++ ile yazılır.
+
 ```bash
 gps-element set-script brighten brighten.gps
 ```

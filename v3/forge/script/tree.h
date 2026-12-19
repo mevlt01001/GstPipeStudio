@@ -62,6 +62,7 @@ struct Stmt {
     kWhile,
     kPass,
     kDrop,
+    kStop,
     kBreak,
     kContinue,
     kReturn,

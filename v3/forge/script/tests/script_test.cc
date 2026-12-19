@@ -48,6 +48,24 @@ Spec Transform() {
   return s;
 }
 
+Spec Audio(const std::string& formats = "S16LE,F32LE") {
+  Spec s = Filter(formats);
+  s.ports[0].caps = s.ports[1].caps = Caps::kAudioRaw;
+  return s;
+}
+
+Spec Sink() {
+  Spec s = Filter();
+  s.ports.pop_back();
+  return s;
+}
+
+Spec Source() {
+  Spec s = Filter();
+  s.ports.erase(s.ports.begin());
+  return s;
+}
+
 bool Contains(const std::string& text, const std::string& part) {
   return text.find(part) != std::string::npos;
 }
@@ -206,16 +224,79 @@ int main() {
     GPS_CHECK(
         Contains(c.cpp, "        n = f.width() * 2;\n\n        if (n) {}\n"));
   }
-  Spec source = Filter();
-  source.ports.erase(source.ports.begin());
-  GPS_CHECK_EQ(First(CompileScript(source, "on produce():\n    pass\n")),
-               "1:1 error the language writes video filters and transforms so "
-               "far; write this "
-               "kind's work in C++");
-  GPS_CHECK(CompileScript(Filter(), gps::forge::StarterScript(Filter())).Ok());
-  GPS_CHECK(
-      CompileScript(Transform(), gps::forge::StarterScript(Transform())).Ok());
-  GPS_CHECK(gps::forge::StarterScript(source).empty());
+  Spec general = Filter();
+  general.ports.push_back(general.ports[0]);
+  general.ports.back().name = "other";
+  GPS_CHECK_EQ(First(CompileScript(general, "on buffer(b):\n    pass\n")),
+               "1:1 error the language writes video and audio filters, "
+               "transforms, sources and sinks; write a general element's work "
+               "in C++");
+  GPS_CHECK(gps::forge::StarterScript(general).empty());
+  for (const Spec& kind : {Filter(), Transform(), Audio(), Sink(), Source()}) {
+    GPS_CHECK(CompileScript(kind, gps::forge::StarterScript(kind)).Ok());
+  }
+
+  std::puts("-- an audio filter: samples, their value, the formats");
+  {
+    const CompiledScript c = CompileScript(
+        Audio(),
+        "on samples(a):\n    for s in a.samples():\n        if s.channel == 1:"
+        "\n            s.value *= amount / 100\n        if s.index > a.count:\n"
+        "            break\n");
+    GPS_CHECK_EQ(First(c), "");
+    GPS_CHECK(Contains(c.cpp, "if (gps_f32 || gps_s16) {"));
+    GPS_CHECK(Contains(c.cpp, "gps_put(gps_at, gps_get(gps_at) * ("));
+    GPS_CHECK(Contains(c.cpp, "if ((int64_t{gps_c} == 1)) {"));
+    GPS_CHECK(Contains(c.cpp, "goto gps_done1;"));
+    GPS_CHECK(Contains(c.cpp, "m_inInfo->format() == GST_AUDIO_FORMAT_F32LE"));
+    GPS_CHECK(std::count(c.includes.begin(), c.includes.end(), "<cmath>") == 1);
+  }
+  GPS_CHECK_EQ(
+      First(CompileScript(Audio("S16LE,S32LE"),
+                          "on samples(a):\n    for s in a.samples():\n        "
+                          "s.value = 0\n")),
+      "2:5 warning samples() reads S16LE and F32LE only: buffers in other "
+      "formats go on unchanged");
+  GPS_CHECK_EQ(First(CompileScript(Audio(),
+                                   "on samples(a):\n    for s in a.samples():"
+                                   "\n        s.channel = 0\n")),
+               "3:9 error a sample's place is where the loop is: only its "
+               "value can be changed");
+  GPS_CHECK_EQ(First(CompileScript(Audio(), "on samples(a):\n    n = a.rat\n")),
+               "2:11 error an audio buffer has channels, rate, count (samples "
+               "in each channel) and samples() (rate)");
+  GPS_CHECK_EQ(First(CompileScript(Audio(), "on samples(a):\n    drop\n")),
+               "2:5 error an audio filter passes every buffer on; to drop "
+               "buffers, make the element a transform");
+
+  std::puts("-- a sink and a source: the buffer, stop");
+  {
+    const CompiledScript c =
+        CompileScript(Sink(), "on buffer(b):\n    print(b.size)\n");
+    GPS_CHECK_EQ(First(c), "");
+    GPS_CHECK(Contains(c.cpp, "        return GST_FLOW_OK;\n"));
+    GPS_CHECK(!Contains(c.cpp, "src.push"));
+    GPS_CHECK_EQ(First(CompileScript(Sink(), "on buffer(b):\n    drop\n")),
+                 "2:5 error a sink is where buffers end: there is nothing to "
+                 "drop; `return` ends the work early");
+    GPS_CHECK_EQ(First(CompileScript(Sink(), "on buffer(b):\n    stop\n")),
+                 "2:5 error `stop` ends a source's stream; other elements end "
+                 "when their input ends");
+  }
+  {
+    const CompiledScript c = CompileScript(
+        Source(), "on buffer(b):\n    if b.index == 10:\n        stop\n");
+    GPS_CHECK_EQ(First(c), "");
+    GPS_CHECK(Contains(c.cpp, "Buffer buffer = Buffer::allocate(bytes_);"));
+    GPS_CHECK(Contains(c.cpp,
+                       "if ((gps_index == 10)) {\n            return "
+                       "GST_FLOW_EOS;"));
+    GPS_CHECK(Contains(c.cpp, "        return src.push(std::move(buffer));\n"));
+    GPS_CHECK_EQ(
+        First(CompileScript(Sink(), "on buffer(b):\n    n = b.index\n")),
+        "2:11 error a buffer has size, pts and duration");
+    GPS_CHECK(CompileScript(Source(), "on buffer(b):\n    b.pts = 0\n").Ok());
+  }
 
   std::puts("-- each line of C++ knows its script line");
   {

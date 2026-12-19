@@ -57,6 +57,13 @@ std::string StarterScript(const Spec& spec) {
     case Archetype::kTransform:
       return "on buffer(b):\n    pass  # b goes on as it came; `drop` drops "
              "it\n";
+    case Archetype::kAudioFilter:
+      return "on samples(a):\n    pass  # change a's samples here\n";
+    case Archetype::kSink:
+      return "on buffer(b):\n    pass  # b ends here: read it\n";
+    case Archetype::kSource:
+      return "on buffer(b):\n    pass  # b is a new buffer of zeros; `stop` "
+             "ends the stream\n";
     default:
       return "";
   }

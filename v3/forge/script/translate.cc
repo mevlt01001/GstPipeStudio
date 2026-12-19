@@ -6,6 +6,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <map>
 #include <set>
@@ -34,6 +35,9 @@ enum class Type {
   kBuffer,
   kRange,
   kPixels,
+  kAudio,
+  kSample,
+  kSamples,
   kError
 };
 
@@ -57,6 +61,12 @@ const char* Words(Type t) {
       return "a range";
     case Type::kPixels:
       return "a frame's pixels";
+    case Type::kAudio:
+      return "an audio buffer";
+    case Type::kSample:
+      return "a sample";
+    case Type::kSamples:
+      return "a buffer's samples";
     case Type::kError:
       break;
   }
@@ -97,22 +107,89 @@ struct HookShape {
   Type param;         // what the script's name for it is
   const char* given;  // the C++ parameter: "frame"
   const char* given_type;
-  const char* end;  // the C++ that ends the work
-  bool can_drop;
+  const char* end;      // the C++ that ends the work
+  const char* no_drop;  // why `drop` cannot be written; "" when it can
+  const char* prelude;  // the C++ before the script's (a source's new buffer)
+  const char* index;    // the C++ for b.index; "" when there is none
+  const char* example;  // the hook's parameter as written: "(f)"
 };
 
 const HookShape* ShapeOf(Archetype kind) {
-  static const HookShape kFrame{"frame",       Type::kFrame,          "frame",
-                                "VideoFrame&", "return GST_FLOW_OK;", false};
+  static const HookShape kFrame{
+      "frame",
+      Type::kFrame,
+      "frame",
+      "VideoFrame&",
+      "return GST_FLOW_OK;",
+      "a video filter passes every frame on; to drop buffers, make the "
+      "element a transform",
+      "",
+      "",
+      "(f)"};
   static const HookShape kBuffer{"buffer",
                                  Type::kBuffer,
                                  "buffer",
                                  "Buffer&",
                                  "return src.push(std::move(buffer));",
-                                 true};
-  if (kind == Archetype::kVideoFilter) return &kFrame;
-  if (kind == Archetype::kTransform) return &kBuffer;
-  return nullptr;
+                                 "",
+                                 "",
+                                 "",
+                                 "(b)"};
+  static const HookShape kSamples{
+      "samples",
+      Type::kAudio,
+      "frame",
+      "AudioFrame&",
+      "return GST_FLOW_OK;",
+      "an audio filter passes every buffer on; to drop buffers, make the "
+      "element a transform",
+      "",
+      "",
+      "(a)"};
+  static const HookShape kConsumed{
+      "buffer",
+      Type::kBuffer,
+      "buffer",
+      "Buffer&",
+      "return GST_FLOW_OK;",
+      "a sink is where buffers end: there is nothing to drop; `return` "
+      "ends the work early",
+      "",
+      "",
+      "(b)"};
+  static const HookShape kMade{
+      "buffer",
+      Type::kBuffer,
+      "buffer",
+      "Buffer&",
+      "return src.push(std::move(buffer));",
+      "a source makes its buffers: `stop` ends the stream instead",
+      "const int64_t gps_index = static_cast<int64_t>(index_++);\n"
+      "Buffer buffer = Buffer::allocate(bytes_);\n"
+      "{\n"
+      "    auto map = buffer.write();\n"
+      "    if (!map.valid()) return GST_FLOW_ERROR;\n"
+      "    std::memset(map.data(), 0, map.size());\n"
+      "}\n"
+      "buffer.setPts(static_cast<GstClockTime>(gps_index) * 33 * "
+      "GST_MSECOND);\n"
+      "buffer.setDuration(33 * GST_MSECOND);\n",
+      "gps_index",
+      "(b)"};
+  switch (kind) {
+    case Archetype::kVideoFilter:
+      return &kFrame;
+    case Archetype::kTransform:
+      return &kBuffer;
+    case Archetype::kAudioFilter:
+      return &kSamples;
+    case Archetype::kSink:
+      return &kConsumed;
+    case Archetype::kSource:
+      return &kMade;
+    default:
+      return nullptr;
+  }
 }
 
 struct Layout {
@@ -256,8 +333,8 @@ class Translator {
     const HookShape* shape = ShapeOf(kind_);
     if (shape == nullptr) {
       Say(1, 1, "error",
-          "the language writes video filters and transforms so far; write "
-          "this kind's work in C++");
+          "the language writes video and audio filters, transforms, sources "
+          "and sinks; write a general element's work in C++");
       return Done("");
     }
     shape_ = shape;
@@ -280,9 +357,9 @@ class Translator {
       if (tree_.hooks.empty() && problems_.empty()) {
         Say(1, 1, "warning",
             std::string("nothing happens yet: write `on ") + shape->hook +
-                (kind_ == Archetype::kVideoFilter ? "(f):`" : "(b):`"));
+                shape->example + ":`");
       }
-      cpp = std::string(kIndent) + shape->end + "\n";
+      cpp = Prelude() + std::string(kIndent) + shape->end + "\n";
     } else {
       cpp = Tagged(HookCpp(*hook), hook->line);
     }
@@ -338,6 +415,16 @@ class Translator {
 
   // ---- the hook ----
 
+  std::string Prelude() const {
+    std::string text;
+    for (const char* at = shape_->prelude; *at != '\0';) {
+      const char* end = std::strchr(at, '\n');
+      text += std::string(kIndent) + std::string(at, end - at) + "\n";
+      at = end + 1;
+    }
+    return text;
+  }
+
   std::string HookCpp(const Hook& hook) {
     param_ = hook.param;
     if (!param_.empty() && param_ != shape_->given && CppReserved(param_)) {
@@ -356,7 +443,7 @@ class Translator {
     }
     // Second pass: the C++.
     std::string body = Block(hook.body, 0);
-    std::string top;
+    std::string top = Prelude();
     if (!param_.empty() && param_ != shape_->given) {
       top += std::string(kIndent) + "[[maybe_unused]] " + shape_->given_type +
              " " + param_ + " = " + shape_->given + ";\n";
@@ -399,6 +486,7 @@ class Translator {
              "return a % b != 0 && ((a < 0) != (b < 0)) ? q - 1 : q; };\n";
     }
     if (pixels_used_) top += ChannelSetup();
+    if (samples_used_) top += SampleSetup();
     return top + body + kIndent + shape_->end + "\n";
   }
 
@@ -427,6 +515,45 @@ class Translator {
       default:
         return "static_cast<int64_t>(" + member + ")";
     }
+  }
+
+  // ---- samples ----
+
+  // How a sample is read and written: S16LE and F32LE, interleaved.
+  std::string SampleSetup() {
+    bool other = formats_.empty();
+    for (const std::string& f : formats_) {
+      other = other || (f != "S16LE" && f != "F32LE");
+    }
+    if (formats_.empty()) {
+      Say(samples_line_, samples_column_, "warning",
+          "the input takes any format, and samples() reads S16LE and F32LE: "
+          "name the formats in the input's caps");
+    } else if (other) {
+      Say(samples_line_, samples_column_, "warning",
+          "samples() reads S16LE and F32LE only: buffers in other formats go "
+          "on unchanged");
+    }
+    includes_.insert("<cmath>");
+    const std::string g = shape_->given, i = kIndent;
+    return i +
+           "const bool gps_f32 = m_inInfo->format() == "
+           "GST_AUDIO_FORMAT_F32LE && " +
+           g + ".isInterleaved();\n" + i +
+           "const bool gps_s16 = m_inInfo->format() == "
+           "GST_AUDIO_FORMAT_S16LE && " +
+           g + ".isInterleaved();\n" + i +
+           "auto gps_get = [&](int at) { return gps_f32 ? double{" + g +
+           ".samplesAs<float>()[at]} : " + g +
+           ".samplesAs<int16_t>()[at] / 32768.0; };\n" + i +
+           "auto gps_put = [&](int at, double v) {\n" + i +
+           "    v = v < -1.0 ? -1.0 : (v > 1.0 ? 1.0 : v);\n" + i +
+           "    if (gps_f32) {\n" + i + "        " + g +
+           ".samplesAs<float>()[at] = static_cast<float>(v);\n" + i +
+           "    } else {\n" + i + "        " + g +
+           ".samplesAs<int16_t>()[at] = "
+           "static_cast<int16_t>(std::lround(v * 32767.0));\n" +
+           i + "    }\n" + i + "};\n";
   }
 
   // ---- pixels ----
@@ -535,12 +662,17 @@ class Translator {
         Merge(name, t, s.target->line, s.target->column);
       }
       if (s.kind == Stmt::Kind::kFor) {
-        const bool pixels = IsPixels(*s.value);
-        if (!pixels) Merge(s.op, Type::kInt, s.line, s.column + 4);
+        const bool walk = IsWalk(*s.value);
+        if (!walk) Merge(s.op, Type::kInt, s.line, s.column + 4);
         const std::string outer = pixel_var_;
-        if (pixels) pixel_var_ = s.op;
+        const Type outer_walk = walk_;
+        if (walk) {
+          pixel_var_ = s.op;
+          walk_ = WalkOf(*s.value);
+        }
         Collect(s.blocks[0]);
         pixel_var_ = outer;
+        walk_ = outer_walk;
         continue;
       }
       for (const auto& block : s.blocks) Collect(block);
@@ -575,10 +707,14 @@ class Translator {
     return Type::kError;
   }
 
-  bool IsPixels(const Expr& e) const {
+  // pixels() and samples(): what a for walks one item at a time.
+  bool IsWalk(const Expr& e) const {
     return e.kind == Expr::Kind::kCall && e.args.size() == 1 &&
            e.args[0]->kind == Expr::Kind::kMember &&
-           e.args[0]->text == "pixels";
+           (e.args[0]->text == "pixels" || e.args[0]->text == "samples");
+  }
+  static Type WalkOf(const Expr& e) {
+    return e.args[0]->text == "samples" ? Type::kSample : Type::kPixel;
   }
 
   // ---- values ----
@@ -678,7 +814,7 @@ class Translator {
     Type type = Type::kError;
     if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
         !pixel_var_.empty()) {
-      type = Type::kPixel;
+      type = walk_;
     } else if (object.kind == Expr::Kind::kName && object.text == param_ &&
                !param_.empty()) {
       type = shape_->param;
@@ -705,6 +841,34 @@ class Translator {
       }
       Bad(e, "a frame has width, height, format and pixels()",
           Closest(m, {"width", "height", "format", "pixels"}));
+      return {};
+    }
+    if (type == Type::kAudio) {
+      if (m == "channels" || m == "rate") {
+        return {Type::kInt, "static_cast<int64_t>(" + g + "." + m + "())"};
+      }
+      if (m == "count") {
+        return {Type::kInt, "static_cast<int64_t>(" + g + ".samples())"};
+      }
+      if (m == "samples") {
+        Bad(e, "samples() is walked by a for: `for s in " + object.text +
+                   ".samples():`");
+        return {};
+      }
+      Bad(e,
+          "an audio buffer has channels, rate, count (samples in each "
+          "channel) and samples()",
+          Closest(m, {"channels", "rate", "count", "samples"}));
+      return {};
+    }
+    if (type == Type::kSample) {
+      if (m == "value") return {Type::kFloat, "gps_get(gps_at)"};
+      if (m == "channel") return {Type::kInt, "int64_t{gps_c}"};
+      if (m == "index") return {Type::kInt, "int64_t{gps_i}"};
+      Bad(e,
+          "a sample has value (from -1 to 1), channel and index (its place in "
+          "the channel)",
+          Closest(m, {"value", "channel", "index"}));
       return {};
     }
     if (type == Type::kPixel) {
@@ -734,8 +898,18 @@ class Translator {
                               "()) ? static_cast<int64_t>(" + g + "." + m +
                               "()) : int64_t{-1})"};
     }
-    Bad(e, "a buffer has size, pts and duration",
-        Closest(m, {"size", "pts", "duration"}));
+    if (m == "index" && *shape_->index != '\0') {
+      return {Type::kInt, shape_->index};
+    }
+    if (*shape_->index != '\0') {
+      Bad(e,
+          "a buffer has size, pts, duration and index (how many came before "
+          "it)",
+          Closest(m, {"size", "pts", "duration", "index"}));
+    } else {
+      Bad(e, "a buffer has size, pts and duration",
+          Closest(m, {"size", "pts", "duration"}));
+    }
     return {};
   }
 
@@ -747,6 +921,11 @@ class Translator {
           callee.args[0]->kind == Expr::Kind::kName &&
           callee.args[0]->text == param_ && shape_->param == Type::kFrame) {
         return {Type::kPixels, ""};
+      }
+      if (callee.text == "samples" && e.args.size() == 1 &&
+          callee.args[0]->kind == Expr::Kind::kName &&
+          callee.args[0]->text == param_ && shape_->param == Type::kAudio) {
+        return {Type::kSamples, ""};
       }
       const Value v = MemberValue(callee);
       if (v.type != Type::kError) {
@@ -917,7 +1096,8 @@ class Translator {
 
   bool Ends(const Stmt& s) const {
     return s.kind == Stmt::Kind::kReturn || s.kind == Stmt::Kind::kDrop ||
-           s.kind == Stmt::Kind::kBreak || s.kind == Stmt::Kind::kContinue;
+           s.kind == Stmt::Kind::kStop || s.kind == Stmt::Kind::kBreak ||
+           s.kind == Stmt::Kind::kContinue;
   }
 
   std::string Block(const std::vector<Stmt>& body, int depth) {
@@ -986,14 +1166,19 @@ class Translator {
       case Stmt::Kind::kReturn:
         return pad + shape_->end + "\n";
       case Stmt::Kind::kDrop:
-        if (!shape_->can_drop) {
-          SayAt(
-              s, "error",
-              "a video filter passes every frame on; to drop buffers, make the "
-              "element a transform");
+        if (*shape_->no_drop != '\0') {
+          SayAt(s, "error", shape_->no_drop);
           return "";
         }
         return pad + "return GST_FLOW_OK;  // dropped\n";
+      case Stmt::Kind::kStop:
+        if (kind_ != Archetype::kSource) {
+          SayAt(s, "error",
+                "`stop` ends a source's stream; other elements end when "
+                "their input ends");
+          return "";
+        }
+        return pad + "return GST_FLOW_EOS;  // the end of the stream\n";
       case Stmt::Kind::kCpp: {
         std::string text;
         int number = s.line;
@@ -1079,7 +1264,7 @@ class Translator {
     const Expr& target = *s.target;
     if (target.kind == Expr::Kind::kMember && IsChannel(target.text) &&
         target.args[0]->kind == Expr::Kind::kName &&
-        target.args[0]->text == pixel_var_) {
+        target.args[0]->text == pixel_var_ && walk_ == Type::kPixel) {
       channels_.try_emplace(
           target.text,
           std::make_pair(StartOf(target).line, StartOf(target).column));
@@ -1109,7 +1294,8 @@ class Translator {
       if (it == locals_.end() || v.type == Type::kError) return "";
       if (v.type == Type::kFrame || v.type == Type::kPixel ||
           v.type == Type::kBuffer || v.type == Type::kPixels ||
-          v.type == Type::kRange) {
+          v.type == Type::kRange || v.type == Type::kAudio ||
+          v.type == Type::kSample || v.type == Type::kSamples) {
         SayAt(*s.value, "error",
               std::string(Words(v.type)) + " cannot be kept in a name");
         return "";
@@ -1134,6 +1320,29 @@ class Translator {
     // a member
     const Expr& object = *target.args[0];
     const std::string& m = target.text;
+    if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
+        !pixel_var_.empty() && walk_ == Type::kSample) {
+      if (m != "value") {
+        if (MemberValue(target).type != Type::kError) {
+          SayAt(StartOf(target), "error",
+                "a sample's place is where the loop is: only its value can be "
+                "changed");
+        }
+        return "";
+      }
+      if (v.type == Type::kError) return "";
+      if (!Number(v.type)) {
+        SayAt(*s.value, "error",
+              "a sample's value is a number from -1 to 1, not " +
+                  std::string(Words(v.type)));
+        return "";
+      }
+      std::string value = v.cpp;
+      if (s.op != "=") {
+        value = "gps_get(gps_at) " + s.op.substr(0, 1) + " (" + v.cpp + ")";
+      }
+      return pad + "gps_put(gps_at, " + value + ");\n";
+    }
     if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
         !pixel_var_.empty()) {
       if (m == "x" || m == "y") {
@@ -1199,32 +1408,40 @@ class Translator {
   std::string For(const Stmt& s, int depth) {
     const std::string pad = Pad(depth);
     const Expr& what = *s.value;
-    if (IsPixels(what)) {
+    if (IsWalk(what)) {
       const Value v = CallValue(what);
-      if (v.type != Type::kPixels) return "";
+      if (v.type != Type::kPixels && v.type != Type::kSamples) return "";
+      const bool samples = v.type == Type::kSamples;
+      const char* item = samples ? "sample" : "pixel";
       if (!pixel_var_.empty()) {
-        SayAt(s, "error", "a pixel loop cannot be inside another one");
+        SayAt(s, "error",
+              std::string("a ") + item + " loop cannot be inside another one");
         return "";
       }
       if (locals_.count(s.op) || properties_.count(s.op) || s.op == param_ ||
           CppReserved(s.op)) {
-        SayAt(s, "error",
-              "`" + s.op + "` is taken: give the pixel a name of its own");
+        SayAt(
+            s, "error",
+            "`" + s.op + "` is taken: give the " + item + " a name of its own");
         return "";
       }
-      pixels_used_ = true;
-      if (pixels_line_ == 0) {
+      (samples ? samples_used_ : pixels_used_) = true;
+      if (samples && samples_line_ == 0) {
+        samples_line_ = s.line;
+        samples_column_ = s.column;
+      } else if (!samples && pixels_line_ == 0) {
         pixels_line_ = s.line;
         pixels_column_ = s.column;
       }
       const int label = ++labels_;
       pixel_var_ = s.op;
+      walk_ = samples ? Type::kSample : Type::kPixel;
       ++loops_;
       const int outer_loop = pixel_loop_;
       const int outer_label = pixel_label_;
       pixel_loop_ = loops_;
       pixel_label_ = label;
-      const bool guard = Guarded();
+      const bool guard = samples || Guarded();
       const std::string inner = Block(s.blocks[0], depth + 2 + (guard ? 1 : 0));
       const bool breaks = inner.find("goto gps_done" + std::to_string(label) +
                                      ";") != std::string::npos;
@@ -1232,12 +1449,27 @@ class Translator {
       pixel_label_ = outer_label;
       --loops_;
       pixel_var_.clear();
+      walk_ = Type::kPixel;
       const std::string& g = shape_->given;
       std::string text;
       std::string p = pad;
       if (guard) {
-        text += pad + "if (gps_known) {\n";
+        text += pad + (samples ? "if (gps_f32 || gps_s16) {\n"
+                               : "if (gps_known) {\n");
         p = Pad(depth + 1);
+      }
+      if (samples) {
+        text +=
+            p + "for (int gps_i = 0; gps_i < " + g + ".samples(); ++gps_i) {\n";
+        text += p + "    for (int gps_c = 0; gps_c < " + g +
+                ".channels(); ++gps_c) {\n";
+        text += p + "        [[maybe_unused]] const int gps_at = gps_i * " + g +
+                ".channels() + gps_c;\n";
+        text += inner;
+        text += p + "    }\n" + p + "}\n";
+        if (breaks) text += p + "gps_done" + std::to_string(label) + ":;\n";
+        if (guard) text += pad + "}\n";
+        return text;
       }
       text +=
           p + "for (int gps_y = 0; gps_y < " + g + ".height(); ++gps_y) {\n";
@@ -1340,7 +1572,9 @@ class Translator {
   std::set<std::string> assigned_, used_properties_, includes_;
   std::map<std::string, std::pair<int, int>> channels_;  // used: first place
   bool report_ = true, sat_ = false, mod_ = false, floordiv_ = false;
-  bool pixels_used_ = false;
+  bool pixels_used_ = false, samples_used_ = false;
+  Type walk_ = Type::kPixel;  // what pixel_var_ is: a pixel or a sample
+  int samples_line_ = 0, samples_column_ = 0;
   int pixels_line_ = 0, pixels_column_ = 0, next_order_ = 0, loops_ = 0,
       pixel_loop_ = 0, pixel_label_ = 0, labels_ = 0;
 };

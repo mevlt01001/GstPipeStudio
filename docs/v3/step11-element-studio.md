@@ -1,6 +1,6 @@
 # Step 11 – the element studio: making a GStreamer element without writing C++
 
-Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11c built. The user's request (2026-12-20, after trying 9d):
+Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11d built. The user's request (2026-12-20, after trying 9d):
 building an element should not ask for C++. Code is welcome but not required. Four views of one element are
 wanted: blocks (like Scratch), a small Python-like language, the template split into named parts, and the plain
 C++. Every change in any view is a change to the C++ file. The default editor checks code statically while it
@@ -112,9 +112,17 @@ on frame(f):
             p.g = 200
 ```
 
-- **Hooks**: a video filter `on frame(f)`; a transform `on buffer(b)` (it goes on at the end; `drop` drops it).
-  Later (11d): source `on produce()`, sink `on consume(b)`, audio `on samples(a)`, general
-  `on buffer(port, b)`, any kind `on start()`, `on stop()`.
+- **Hooks**, one per kind:
+  - video filter `on frame(f)`: `f.width`, `f.height`, `f.format`, `for p in f.pixels():` (`p.r`… 0–255, `p.x`, `p.y`);
+  - transform `on buffer(b)`: `b.size`, `b.pts`, `b.duration`; it goes on at the end, `drop` drops it;
+  - audio filter `on samples(a)` (11d): `a.channels`, `a.rate`, `a.count`, `for s in a.samples():` with
+    `s.value` (−1…1, kept in range), `s.channel`, `s.index`; S16LE and F32LE, interleaved; other formats go
+    on unchanged, with a warning;
+  - sink `on buffer(b)` (11d): the buffer ends there; `drop` is an error, `return` ends early;
+  - source `on buffer(b)` (11d): `b` is a new buffer of zeros, its time set (33 ms each), `b.index` counts the
+    buffers before it; `stop` ends the stream (`GST_FLOW_EOS`).
+  - Not yet: a general element (several pads: write it in C++), `on start()`, `on stop()`, the bytes of a
+    buffer and a source's pixels (a `cpp:` block can), metadata and DeepStream.
 - **Values**: whole numbers (`int64_t`), numbers (`double`), `True`/`False`, texts; the frame (`width`,
   `height`, `format`, `pixels()`), the pixel of a `for p in f.pixels():` (`x`, `y`, and the channels `r`, `g`,
   `b`, `a`, `gray`: a value given to a channel is kept within 0..255), the buffer (`size`, `pts`, `duration`;
@@ -205,7 +213,9 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   `gps-element analyze`; build diagnostics carry their part and script line. No `forge.analysis` module and no
   `#line`: how to check is `os.toolchain`'s secret, which line came from where is `forge.script`'s, and the
   workshop joins them.
-- **11d** – the other hooks (source, sink, audio, general, start/stop, metadata, DeepStream).
+- **11d** (done) – the audio filter, sink and source hooks, `stop`, a starter script for each kind. Checked by
+  building and playing one of each (`halve` on S16LE and F32LE read back, `zeros count=3 ! counter`). Left
+  for later, when someone needs them: general elements, start/stop hooks, bytes, metadata, DeepStream.
 - **11e** – blocks as data: `forge.blocks`, `gps-element blocks`.
 - **11f** – the window: `ui.elementstudio` (designed first as an artifact, as step 9 was).
 - **11g** – MCP tools and a try with a small model.
