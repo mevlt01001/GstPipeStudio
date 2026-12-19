@@ -10,17 +10,26 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QMenuBar>
+#include <QMouseEvent>
 #include <QPalette>
+#include <QResizeEvent>
+#include <QSizePolicy>
 #include <QString>
 #include <QToolButton>
 #include <QWidget>
 #include <Qt>
 
 #include "commands/commands.h"
+#include "qtui/frame.h"
 #include "qtui/theme.h"
 
 namespace gps::ui {
 namespace {
+
+// Below these widths the bar leaves a part out; Run never goes off the side.
+constexpr int kBrandFrom = 1100;
+constexpr int kWordFrom = 920;
+constexpr int kSearchTextFrom = 1180;
 
 QToolButton* Button(QAction* action, const char* name) {
   auto* button = new QToolButton;
@@ -35,36 +44,58 @@ QToolButton* Button(QAction* action, const char* name) {
 
 TopBar::TopBar(QMenuBar* menus, QAction* search, QAction* validate,
                QAction* stop, QAction* run, QWidget* parent)
-    : QWidget(parent), word_(new QLabel) {
+    : QWidget(parent),
+      brand_(new QLabel("GstPipeStudio")),
+      word_(new QLabel),
+      search_(new QToolButton),
+      maximize_(new QToolButton),
+      search_text_("Search commands and elements      " +
+                   search->shortcut().toString(QKeySequence::NativeText)) {
   setObjectName("TopBar");
   setAttribute(Qt::WA_StyledBackground);
   setFixedHeight(48);
-  auto* brand = new QLabel("GstPipeStudio");
-  brand->setObjectName("Brand");
+  brand_->setObjectName("Brand");
   QFont bold = qtui::UiFont(11);
   bold.setBold(true);
-  brand->setFont(bold);
+  brand_->setFont(bold);
   menus->setNativeMenuBar(false);  // in the bar, not the desktop's
+  menus->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+  search_->setObjectName("Search");  // looks like a field; opens the palette
+  search_->setText(search_text_);
+  search_->setToolTip(search->text().remove('&'));
+  search_->setCursor(Qt::PointingHandCursor);
+  search_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+  connect(search_, &QToolButton::clicked, search, &QAction::trigger);
   auto* layout = new QHBoxLayout(this);
-  layout->setContentsMargins(12, 0, 12, 0);
+  layout->setContentsMargins(12, 0, 6, 0);
   layout->setSpacing(8);
-  layout->addWidget(brand);
+  layout->addWidget(brand_);
   layout->addWidget(menus, 0, Qt::AlignVCenter);
   layout->addStretch(1);
-  auto* find = new QToolButton;  // looks like a field; opens the palette
-  find->setObjectName("Search");
-  find->setText("Search commands and elements      " +
-                search->shortcut().toString(QKeySequence::NativeText));
-  find->setToolTip(search->text().remove('&'));
-  find->setCursor(Qt::PointingHandCursor);
-  connect(find, &QToolButton::clicked, search, &QAction::trigger);
-  layout->addWidget(find);
+  layout->addWidget(search_);
   layout->addStretch(1);
   layout->addWidget(word_);
   layout->addSpacing(4);
   layout->addWidget(Button(validate, "Validate"));
   layout->addWidget(Button(stop, "Stop"));
   layout->addWidget(Button(run, "Run"));
+  layout->addSpacing(8);
+  // The window's own: it has no title bar of the desktop's.
+  const auto own = [this, layout](const char* text, const char* name,
+                                  const char* tip, auto what) {
+    auto* b = new QToolButton;
+    b->setText(text);
+    b->setObjectName(name);
+    b->setToolTip(tip);
+    b->setFocusPolicy(Qt::NoFocus);
+    connect(b, &QToolButton::clicked, this, what);
+    layout->addWidget(b);
+    return b;
+  };
+  own("—", "WindowButton", "Minimize", [this] { window()->showMinimized(); });
+  maximize_ = own("□", "WindowButton", "Maximize",
+                  [this] { qtui::ToggleMaximized(this); });
+  own("✕", "WindowClose", "Close", [this] { window()->close(); });
   Color();
 }
 
@@ -102,8 +133,42 @@ void TopBar::ShowState(const commands::State& state, int elements) {
 
 QString TopBar::Word() const { return word_->text(); }
 
+void TopBar::mousePressEvent(QMouseEvent* event) {
+  if (event->button() == Qt::LeftButton) qtui::MoveWindow(this);
+  QWidget::mousePressEvent(event);
+}
+
+void TopBar::mouseDoubleClickEvent(QMouseEvent* event) {
+  if (event->button() == Qt::LeftButton) qtui::ToggleMaximized(this);
+  QWidget::mouseDoubleClickEvent(event);
+}
+
+void TopBar::resizeEvent(QResizeEvent* event) {
+  QWidget::resizeEvent(event);
+  Fit();
+}
+
+bool TopBar::eventFilter(QObject* watched, QEvent* event) {
+  if (watched == window() && event->type() == QEvent::WindowStateChange) {
+    const bool big = window()->isMaximized();
+    maximize_->setText(big ? "❐" : "□");
+    maximize_->setToolTip(big ? "Restore" : "Maximize");
+  }
+  return QWidget::eventFilter(watched, event);
+}
+
+void TopBar::Fit() {
+  const int w = width();
+  brand_->setVisible(w >= kBrandFrom);
+  word_->setVisible(w >= kWordFrom);
+  search_->setText(w >= kSearchTextFrom ? search_text_ : "Search…");
+}
+
 void TopBar::changeEvent(QEvent* event) {
   QWidget::changeEvent(event);
+  if (event->type() == QEvent::ParentChange && window() != this) {
+    window()->installEventFilter(this);  // its maximized state
+  }
   if (qtui::IsSchemeChange(*event)) Color();
 }
 

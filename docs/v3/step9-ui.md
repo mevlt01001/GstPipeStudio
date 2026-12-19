@@ -94,3 +94,18 @@ fill stays NVIDIA's #76B900 on both.
   the templates and the elements the element list shows (NVIDIA's said). An element or a template is added as a
   double click in the list adds it. View > Command Palette… and Ctrl+K open it, and the top bar's search field.
 - The palette finds; it decides nothing: what can run is `commands`' rule, what an element is the catalog's.
+
+## 8. 10a – the studio's own frame, and narrow windows
+
+The user's review of the 9d .deb (2026-12-20): one bar, not two; the inspector slid sideways when narrowed; the
+top bar's buttons went off the window's side.
+
+- `qtui/frame`: `Frameless(window)` takes the desktop's title bar away; the window's edges (6 px) resize it
+  through `QWindow::startSystemResize`, so the desktop snaps and tiles it as before. `MoveWindow` and
+  `ToggleMaximized` are what a press and a double click on a bar do.
+- The top bar is the title bar: dragged it moves the window, double-clicked it maximizes; minimize, maximize
+  (restore) and close are on its right. Narrower than 1180 px the search says "Search…", than 1100 the brand
+  goes, than 920 the pipeline's word; the menus fold into "»". The window is at least 760 × 480, so Run and the
+  window's buttons are always inside.
+- The property form shrinks: a value goes under its name when the pane is narrow (`WrapLongRows`), a list is
+  as wide as six letters, a long title wraps, and the form never scrolls sideways.

@@ -27,6 +27,7 @@
 #include <QLineEdit>
 #include <QObject>
 #include <QPushButton>
+#include <QSize>
 #include <QStackedWidget>
 #include <QString>
 #include <QTabWidget>
@@ -316,6 +317,16 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements()[0].props.at("pattern"), "ball");
   Shoot(w, "window-property");
+  {  // narrow: nothing goes off the side, the frame is the studio's own
+    const QSize was = w.size();
+    w.resize(760, 520);
+    QApplication::processEvents();
+    Shoot(w, "window-narrow");
+    GPS_CHECK(w.windowFlags() & Qt::FramelessWindowHint);
+    GPS_CHECK(w.properties().width() <= w.properties().parentWidget()->width());
+    w.resize(was);
+    QApplication::processEvents();
+  }
   w.action(Command::kUndo)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements()[0].props.empty());

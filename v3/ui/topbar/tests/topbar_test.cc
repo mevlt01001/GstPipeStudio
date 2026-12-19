@@ -75,5 +75,18 @@ int main(int argc, char** argv) {
     }
   }
   GPS_CHECK_EQ(searches, 1);
+
+  std::puts("-- narrow: Run and the window's buttons stay inside");
+  bar.resize(760, 48);
+  bar.show();
+  QApplication::processEvents();
+  int own = 0;
+  for (auto* b : bar.findChildren<QToolButton*>()) {
+    if (!b->isVisible()) continue;
+    GPS_CHECK(b->geometry().right() < bar.width());
+    own += b->objectName().startsWith("Window") ? 1 : 0;
+  }
+  GPS_CHECK_EQ(own, 3);              // minimize, maximize, close
+  GPS_CHECK(bar.Word().size() > 0);  // still said, though not shown
   return gps::testing::Finish("topbar_test");
 }

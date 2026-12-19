@@ -1,7 +1,9 @@
 // topbar.h – the bar over the window: the menus, the search, what the
-// pipeline is now, and Validate, Stop and Run.
+// pipeline is now, Validate, Stop and Run, and the window's own buttons.
 // Secret (C37, the frame): what the bar says for a state (a word and its
-// colour) and how its buttons follow their commands.
+// colour), how its buttons follow their commands, and what it leaves out
+// when the window is narrow. It is the window's title bar: dragged, it moves
+// the window; double-clicked, it maximizes it.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_UI_TOPBAR_TOPBAR_H_
 #define GPS_V3_UI_TOPBAR_TOPBAR_H_
@@ -16,6 +18,9 @@ class QAction;
 class QEvent;
 class QLabel;
 class QMenuBar;
+class QMouseEvent;
+class QResizeEvent;
+class QToolButton;
 
 namespace gps::ui {
 
@@ -37,13 +42,23 @@ class TopBar : public QWidget {
   QString Word() const;  // what it says now; "" says nothing
 
  protected:
-  void changeEvent(QEvent* event) override;  // the colours: again
+  void changeEvent(QEvent* event) override;           // the colours: again
+  void mousePressEvent(QMouseEvent* event) override;  // moves
+  void mouseDoubleClickEvent(QMouseEvent* event) override;  // maximizes
+  void resizeEvent(QResizeEvent* event) override;           // what fits
+  bool eventFilter(QObject* watched, QEvent* event) override;
 
  private:
   enum class Tone { kMuted, kLive, kWarning, kError };
   void Color();
 
+  void Fit();  // narrow: the brand, the word and the search's text go first
+
+  QLabel* brand_;
   QLabel* word_;
+  QToolButton* search_;
+  QToolButton* maximize_;
+  QString search_text_;
   Tone tone_ = Tone::kMuted;
 };
 

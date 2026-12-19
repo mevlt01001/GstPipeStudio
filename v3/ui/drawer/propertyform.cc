@@ -57,10 +57,18 @@ PropertyForm::PropertyForm(QWidget* parent)
   bold.setBold(true);
   title_->setFont(bold);
   subtitle_->setForegroundRole(QPalette::PlaceholderText);  // muted
+  for (QLabel* l : {title_, subtitle_}) {
+    l->setWordWrap(true);  // a long name does not widen the pane
+    l->setMinimumWidth(0);
+  }
+  // Narrow: a value goes under its name, never off the side.
+  form_->setRowWrapPolicy(QFormLayout::WrapLongRows);
+  form_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
   layout->addWidget(title_);
   layout->addWidget(subtitle_);
   auto* scroll = new QScrollArea;
   scroll->setWidgetResizable(true);
+  scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   scroll->setFrameShape(QFrame::NoFrame);
   scroll->setWidget(rows_);
   layout->addWidget(scroll, 1);
@@ -155,6 +163,8 @@ void PropertyForm::AddRow(const model::PropertyInfo& property,
     editor = box;
   } else if (property.kind == "enum") {
     auto* list = new QComboBox;
+    list->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    list->setMinimumContentsLength(6);  // not its longest value's width
     for (const model::EnumValue& e : property.enum_values) {
       list->addItem(Q(e.nick), Q(e.nick));
     }
@@ -174,6 +184,7 @@ void PropertyForm::AddRow(const model::PropertyInfo& property,
     editor = text;
   }
   editor->setObjectName(Q(name));
+  editor->setMinimumWidth(48);
   editor->setToolTip(Q(property.blurb));
   line->addWidget(editor, 1);
   auto* reset = new QToolButton;
@@ -185,6 +196,8 @@ void PropertyForm::AddRow(const model::PropertyInfo& property,
           [tell, name] { tell(name, std::nullopt); });
   line->addWidget(reset);
   auto* label = new QLabel(Q(name));
+  label->setToolTip(
+      Q(property.blurb.empty() ? name : name + "\n" + property.blurb));
   if (value) {
     QFont bold = label->font();
     bold.setBold(true);  // set, not the default

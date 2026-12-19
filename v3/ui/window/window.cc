@@ -41,6 +41,7 @@
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
+#include "qtui/frame.h"
 #include "qtui/prompt.h"
 #include "qtui/splitter.h"
 #include "qtui/theme.h"
@@ -192,6 +193,8 @@ void Window::closeEvent(QCloseEvent* event) {
 
 void Window::Lay() {
   resize(1280, 800);
+  setMinimumSize(760, 480);  // the top bar's buttons always fit
+  qtui::Frameless(this);
   setMenuWidget(new TopBar(menus_, palette_action_,
                            actions_[Command::kValidate],
                            actions_[Command::kStop], actions_[Command::kRun]));
@@ -241,6 +244,8 @@ void Window::Lay() {
   inspector_layout->setContentsMargins(12, 10, 12, 8);
   inspector_layout->addWidget(Title("INSPECTOR"));
   inspector_layout->addWidget(properties_);
+  inspector->setMinimumWidth(180);
+  side->setMinimumWidth(160);
 
   auto* panes = new qtui::Splitter(Qt::Horizontal);
   panes->addWidget(side);
