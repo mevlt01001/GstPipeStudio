@@ -57,8 +57,9 @@ std::string ToJson(
 std::string ToJson(const model::FactoryInfo&
                        info);  // the entry's keys flat, then description,
                                // author, padTemplates, properties
-std::string ToJson(const CompatibleFactories& c);       // {"factories":[..]}
-std::string ToJson(const model::PadTemplateInfo& pad);  // as in padTemplates
+std::string ToJson(const CompatibleFactories& c);         // {"factories":[..]}
+std::string ToJson(const model::PadTemplateInfo& pad);    // as in padTemplates
+std::string ToJson(const model::PropertyInfo& property);  // as in properties
 // {"ok","error","text","structures"}: error "" when ok; text and structures
 // empty when not.
 std::string ToJson(const std::variant<model::ParsedCaps, std::string>& caps);

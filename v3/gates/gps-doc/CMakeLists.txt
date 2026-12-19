@@ -1,5 +1,5 @@
 gps_program(gates.gps-doc gps-doc SOURCES main.cc
-            DEPS doc.backups doc.conffile doc.diagram doc.projectfile doc.editops doc.editrules doc.library doc.view doc.session doc.templates doc.versions model.graph engine.api engine.supervisor forge.store gst.base json os.cli os.files os.places wire)
+            DEPS doc.backups doc.conffile doc.diagram doc.projectfile doc.editops doc.editrules doc.library doc.view doc.session doc.templates doc.versions model.graph model.padkey engine.api engine.supervisor forge.store gst.base json os.cli os.files os.places wire)
 add_dependencies(gps-doc gps-engine-worker)
 
 add_test(NAME gates.gps-doc.cli_doc

@@ -270,6 +270,9 @@ Artifact bir web sayfasıdır, tarayıcıda çalışır; bilgisayardaki GStreame
 
 Artifact asıl arayüz mü, yoksa tasarım ve prototip için mi? Bu, 8h'nin kapsamını belirler; 8a–8g bu karardan bağımsızdır.
 
+**Karar (2026-12-19, kullanıcı):** artifact yalnız tasarım içindir; arayüz Qt ile, elimizdeki pencereyle gerçeklenir. 8h (yerel
+sunucu) yapılmaz. Bkz. §15.
+
 ## 7. 8a yapıldı — kurallar `ui.*`'dan aşağı (2026-12-19)
 
 Davranış değişmedi; `ui.*` inceldi. §4.2'nin her satırı:
@@ -476,3 +479,22 @@ kullanılmaya başlarsa denetim onu listeden çıkarmayı ister.
 
 **K3 (`ui.*` kural taşımaz)** tam olarak denetlenemez: bir kuralın arayüzün içinde yazılı olduğunu bir araç bilemez. 8a ve 8f'de
 gözle bulunanlar indirildi; yeni arayüzün kodu da aynı gözle okunacak.
+
+## 15. Adım 8 bitti (2026-12-19)
+
+**8h yapılmadı.** Kullanıcının kararı: artifact'le arayüz tasarlanır, Qt ile gerçeklenir. Tarayıcıya bir sunucu gerekmez.
+
+**Yalnız pencerenin kullandığı dört modül** (`commands`, `doc.hotexit`, `doc.trend`, `doc.validationschedule`) böyle kalır.
+Kuralları modüllerde ve testlidir; ama bir insanın zaman içinde çalıştığı bir program isterler (son düzenlemeden 35 ms sonra
+doğrulama, bir saniye sonra yedek, çalışırken akan ölçümler, şu an hangi komutun verilebileceği). Bir komut satırı çağrısı bir
+an yaşar. `check_uses.py`'de `INTERACTIVE` listesinde, nedenleriyle; başka bir modül yalnız pencereden kullanılırsa denetim
+hata verir.
+
+**`gps-doc link`:** bir bağlantının gösterdiği (caps, sink pad'in özellikleri ve verilen değerleri) de komut satırında:
+
+```
+gps-doc link <pipeline.conf> <eleman> <src pad>   # pad .conf'taki gibi: src, src_%u#0
+```
+
+**Adım 9'a kalan, arayüze ait olanlar:** ayarlar (`os.settings`: pencere, tema, son dosyalar), tanı logu, yapay zekânın açık
+pencereyi sürmesi (`ai.bridge`), kutuları elle taşımak.

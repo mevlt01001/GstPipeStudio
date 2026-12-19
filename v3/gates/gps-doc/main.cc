@@ -6,6 +6,9 @@
 //   gps-doc operations
 //   gps-doc view <pipeline.conf>               its boxes and their pads
 //   gps-doc box <pipeline.conf> <box>          what a box shows
+//   gps-doc link <pipeline.conf> <element> <src pad>
+//                                              what a link shows; the pad as
+//                                              in the .conf: src, src_%u#0
 //   gps-doc layout <pipeline.conf> [<sizes JSON | ->]
 //                                              where its boxes go;
 //                                              {"<box>":{"width","height"}}
@@ -51,6 +54,7 @@
 #include "gst/base/init.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
@@ -65,7 +69,8 @@ namespace wire = gps::wire;
 const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
     "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
-    "| box <pipeline.conf> <box> | layout <pipeline.conf> [<sizes JSON | ->] "
+    "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
+    "| layout <pipeline.conf> [<sizes JSON | ->] "
     "| versions "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
     "discard <backup id> | templates | template-rename <name> <new name> | "
@@ -187,6 +192,17 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
     } else {
       return Failed(out, "no box " + args[2] + ", or its factory is not known");
     }
+  } else if (args[0] == "link") {
+    const auto key = gps::model::SrcFromText(args[2], args[3]);
+    const doc::Shown shown =
+        key ? doc::LinkShows(session, library, *key) : doc::Shown{};
+    const auto* l = std::get_if<doc::LinkView>(&shown);
+    if (!l) return Failed(out, "no link from " + args[2] + "." + args[3]);
+    w.Key("kind").String("link").Key("title").String(l->title);
+    w.Key("caps").String(l->caps).Key("sink_pad").BeginArray();
+    for (const auto& p : l->sink_pad) w.Raw(gps::wire::ToJson(p));
+    w.End();
+    Values(w, l->values);
   } else {  // layout
     std::map<std::string, doc::BoxSize> sizes;
     if (args.size() == 3) {
@@ -284,6 +300,7 @@ int main(int argc, char** argv) {
       (command == "edit" && args.size() == 3) ||
       (command == "view" && args.size() == 2) ||
       (command == "box" && args.size() == 3) ||
+      (command == "link" && args.size() == 4) ||
       (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
       (command == "recover" && args.size() == 3);
   if (!fits) return Usage(out, kUsage);
@@ -319,7 +336,8 @@ int main(int argc, char** argv) {
   } else if (auto bad = session.Open(path)) {
     return Failed(out, *bad);
   }
-  if (command == "view" || command == "box" || command == "layout") {
+  if (command == "view" || command == "box" || command == "link" ||
+      command == "layout") {
     return Viewed(out, args, session, engine);
   }
   gps::json::Writer w;
