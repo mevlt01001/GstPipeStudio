@@ -18,12 +18,15 @@
 #include <QEvent>
 #include <QFont>
 #include <QFontMetricsF>
+#include <QFrame>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsPathItem>
 #include <QGraphicsScene>
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsView>
+#include <QHBoxLayout>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -31,8 +34,14 @@
 #include <QPen>
 #include <QPoint>
 #include <QPointF>
+#include <QPolygonF>
+#include <QRect>
 #include <QRectF>
+#include <QResizeEvent>
 #include <QString>
+#include <QTimer>
+#include <QToolButton>
+#include <QTransform>
 #include <QWheelEvent>
 #include <QWidget>
 #include <Qt>
@@ -42,6 +51,7 @@
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "nvidia/badge/badge.h"
 #include "qtui/theme.h"
 
 namespace gps::ui {
@@ -55,6 +65,14 @@ constexpr double kHit = 7;        // how near a dot a press takes it
 constexpr double kLinkHit = 10;   // how wide a link is to the mouse
 constexpr double kNoteLine = 16;  // a line under a box
 constexpr double kNoteGap = 4;    // between a box and its lines
+constexpr double kOut = 14;       // a link's way out of a box, round it
+constexpr double kMark = 3;       // NVIDIA's mark's radius
+constexpr double kGrid = 16;      // between the canvas's dots
+constexpr double kFlowStep = 1;   // a flowing link's dashes, each tick
+constexpr int kFlowMs = 40;
+constexpr double kZoomStep = 1.15;  // a wheel's notch, a button's press
+constexpr double kMinZoom = 0.25;
+constexpr double kMaxZoom = 3;
 
 // A link takes a press near its curve, not inside its hull.
 class LinkItem : public QGraphicsPathItem {
@@ -67,11 +85,31 @@ class LinkItem : public QGraphicsPathItem {
   }
 };
 
-QPainterPath Curve(QPointF from, QPointF to) {
-  const double dx = std::max(40.0, std::abs(to.x() - from.x()) / 2);
+// A link's way: across, down or up, across; a sink behind its src is gone
+// round, out of both boxes.
+QPainterPath Square(QPointF from, QPointF to) {
   QPainterPath path(from);
-  path.cubicTo(from + QPointF(dx, 0), to - QPointF(dx, 0), to);
+  if (to.x() - from.x() >= 2 * kOut) {
+    const double middle = (from.x() + to.x()) / 2;
+    path.lineTo(middle, from.y());
+    path.lineTo(middle, to.y());
+  } else {
+    const double between = std::abs(to.y() - from.y()) < 2 * kOut
+                               ? std::max(from.y(), to.y()) + 3 * kOut
+                               : (from.y() + to.y()) / 2;
+    path.lineTo(from.x() + kOut, from.y());
+    path.lineTo(from.x() + kOut, between);
+    path.lineTo(to.x() - kOut, between);
+    path.lineTo(to.x() - kOut, to.y());
+  }
+  path.lineTo(to);
   return path;
+}
+
+// Whether a box gets NVIDIA's mark: nvidia.badge's rule on its factory.
+bool Nvidia(const model::Graph& graph, const std::string& id) {
+  const model::Graph::Element* e = graph.Find(id);
+  return e && nvidia::Badge("", e->factory);
 }
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
@@ -102,13 +140,42 @@ QGraphicsSimpleTextItem* Text(QGraphicsScene& scene, const std::string& text,
 
 }  // namespace
 
-CanvasView::CanvasView(QWidget* parent) : QGraphicsView(parent) {
+CanvasView::CanvasView(QWidget* parent)
+    : QGraphicsView(parent),
+      zoom_bar_(new QWidget(this)),
+      zoom_label_(new QLabel) {
   setScene(&scene_);
   setRenderHint(QPainter::Antialiasing);
-  setBackgroundBrush(qtui::Current().background);
   setDragMode(QGraphicsView::ScrollHandDrag);
   setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
   setFocusPolicy(Qt::StrongFocus);
+  setFrameShape(QFrame::NoFrame);
+  connect(&flow_timer_, &QTimer::timeout, this, [this] {
+    flow_ += kFlowStep;
+    Paint();
+  });
+  // The zoom, over the canvas's corner.
+  zoom_bar_->setObjectName("ZoomBar");
+  zoom_bar_->setAttribute(Qt::WA_StyledBackground);
+  auto* bar = new QHBoxLayout(zoom_bar_);
+  bar->setContentsMargins(3, 3, 3, 3);
+  bar->setSpacing(2);
+  const auto button = [this, bar](const char* text, const char* tip,
+                                  auto what) {
+    auto* b = new QToolButton;
+    b->setText(text);
+    b->setToolTip(tip);
+    b->setFocusPolicy(Qt::NoFocus);
+    connect(b, &QToolButton::clicked, this, what);
+    bar->addWidget(b);
+  };
+  button("−", "Zoom out", [this] { Zoom(ZoomLevel() / kZoomStep); });
+  zoom_label_->setMinimumWidth(40);
+  zoom_label_->setAlignment(Qt::AlignCenter);
+  bar->addWidget(zoom_label_);
+  button("+", "Zoom in", [this] { Zoom(ZoomLevel() * kZoomStep); });
+  button("⤢", "Fit the pipeline", [this] { Fit(); });
+  Zoom(1);
 }
 
 CanvasView::~CanvasView() = default;
@@ -123,8 +190,7 @@ void CanvasView::ShowNotes(const Notes& notes) {
 void CanvasView::changeEvent(QEvent* event) {
   QGraphicsView::changeEvent(event);
   if (!qtui::IsSchemeChange(*event)) return;
-  setBackgroundBrush(qtui::Current().background);  // the scheme changed
-  ShowNotes(notes_);
+  ShowNotes(notes_);  // the scheme changed: drawn in its colours
 }
 
 void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
@@ -165,8 +231,9 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
         ++sink_rows;
       }
     }
+    const double mark = Nvidia(graph, id) ? 3 * kMark + 2 : 0;
     double width =
-        std::max({bold_metrics.horizontalAdvance(Q(id)),
+        std::max({bold_metrics.horizontalAdvance(Q(id)) + mark,
                   plain_metrics.horizontalAdvance(Q(What(graph, id))),
                   sinks + srcs + 3 * kInset}) +
         2 * kInset;
@@ -213,7 +280,7 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
       }
     }
     QPainterPath outline;
-    outline.addRoundedRect(box.rect, 6, 6);
+    outline.addRoundedRect(box.rect, 8, 8);
     box.frame = scene_.addPath(outline, QPen(c.line), QBrush(c.panel));
     const QPainterPath head = outline.intersected(  // round on top only
         [&] {
@@ -226,6 +293,19 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
     scene_.addPath(head, Qt::NoPen,
                    QBrush(reference ? c.template_header : c.element_header));
     Text(scene_, m.id, bold, c.text, box.rect.topLeft() + QPointF(kInset, 4));
+    if (Nvidia(graph, m.id)) {
+      const QPointF at =
+          box.rect.topLeft() +
+          QPointF(kInset + bold_metrics.horizontalAdvance(Q(m.id)) + 2 * kMark,
+                  4 + bold_metrics.height() / 2);
+      scene_
+          .addEllipse(
+              QRectF(at - QPointF(kMark, kMark), QSizeF(2 * kMark, 2 * kMark)),
+              Qt::NoPen, QBrush(c.nvidia))
+          ->setToolTip("NVIDIA");
+    }
+    scene_.addLine(box.rect.left(), box.rect.top() + kHeader, box.rect.right(),
+                   box.rect.top() + kHeader, QPen(c.line));
     Text(scene_, What(graph, m.id), font, c.muted,
          box.rect.topLeft() + QPointF(kInset, 21));
     int sink_row = 0;
@@ -261,7 +341,7 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
       if (!r.is_src && r.pad == l.sink.name) b = r.dot;
     }
     if (!a || !b) continue;
-    auto* item = new LinkItem(Curve(*a, *b));
+    auto* item = new LinkItem(Square(*a, *b));
     scene_.addItem(item);  // the scene owns it
     links_.push_back({l.src, item});
   }
@@ -326,7 +406,7 @@ void CanvasView::mousePressEvent(QMouseEvent* event) {
   const Box* box = nullptr;
   if (const Row* row = PadAt(at, &box); row && row->is_src) {
     drag_ = Drag{box->id, row->pad, row->dot, nullptr};
-    drag_->line = scene_.addPath(Curve(row->dot, at),
+    drag_->line = scene_.addPath(Square(row->dot, at),
                                  QPen(qtui::Current().accent, 2, Qt::DashLine));
     return;
   }
@@ -348,7 +428,7 @@ void CanvasView::mouseMoveEvent(QMouseEvent* event) {
     return;
   }
   drag_->line->setPath(
-      Curve(drag_->from, mapToScene(event->position().toPoint())));
+      Square(drag_->from, mapToScene(event->position().toPoint())));
 }
 
 void CanvasView::mouseReleaseEvent(QMouseEvent* event) {
@@ -393,8 +473,7 @@ void CanvasView::wheelEvent(QWheelEvent* event) {
     QGraphicsView::wheelEvent(event);
     return;
   }
-  const double factor = std::pow(1.15, event->angleDelta().y() / 120.0);
-  scale(factor, factor);
+  Zoom(ZoomLevel() * std::pow(kZoomStep, event->angleDelta().y() / 120.0));
 }
 
 const CanvasView::Box* CanvasView::BoxAt(QPointF point) const {
@@ -448,9 +527,72 @@ void CanvasView::Paint() {
   const auto* key = std::get_if<model::SrcPadKey>(&selection_);
   for (const Link& l : links_) {
     const bool chosen = key && *key == l.src;
-    l.item->setPen(chosen ? QPen(c.text, 3) : QPen(c.link, 2));
+    QPen pen(chosen ? c.text : flowing_ ? c.live : c.link, chosen ? 3 : 2);
+    pen.setJoinStyle(Qt::RoundJoin);
+    if (flowing_) {
+      pen.setDashPattern({4, 3});
+      pen.setDashOffset(-flow_);
+    }
+    l.item->setPen(pen);
     l.item->setZValue(chosen ? 2 : 1);
   }
+}
+
+void CanvasView::Flow(bool on) {
+  if (on == flowing_) return;
+  flowing_ = on;
+  flow_ = 0;
+  if (on) {
+    flow_timer_.start(kFlowMs);
+  } else {
+    flow_timer_.stop();
+  }
+  Paint();
+}
+
+void CanvasView::Zoom(double factor) {
+  const double z = std::clamp(factor, kMinZoom, kMaxZoom);
+  setTransform(QTransform::fromScale(z, z));
+  zoom_label_->setText(QString("%1%").arg(std::lround(z * 100)));
+}
+
+double CanvasView::ZoomLevel() const { return transform().m11(); }
+
+void CanvasView::Fit() {
+  if (boxes_.empty()) {
+    Zoom(1);
+    return;
+  }
+  fitInView(scene_.itemsBoundingRect().adjusted(-24, -24, 24, 24),
+            Qt::KeepAspectRatio);
+  Zoom(std::min(ZoomLevel(), 1.0));  // never larger than life
+}
+
+void CanvasView::drawBackground(QPainter* painter, const QRectF& rect) {
+  const qtui::Colors& c = qtui::Current();
+  painter->fillRect(rect, c.background);
+  if (ZoomLevel() < 0.5) return;  // dots too close: none
+  QPolygonF dots;
+  for (double x = std::floor(rect.left() / kGrid) * kGrid; x < rect.right();
+       x += kGrid) {
+    for (double y = std::floor(rect.top() / kGrid) * kGrid; y < rect.bottom();
+         y += kGrid) {
+      dots << QPointF(x, y);
+    }
+  }
+  QPen pen(c.grid, 2);
+  pen.setCosmetic(true);
+  pen.setCapStyle(Qt::RoundCap);
+  painter->setPen(pen);
+  painter->drawPoints(dots);
+}
+
+void CanvasView::resizeEvent(QResizeEvent* event) {
+  QGraphicsView::resizeEvent(event);
+  zoom_bar_->adjustSize();
+  const QRect view = viewport()->geometry();
+  zoom_bar_->move(view.right() - zoom_bar_->width() - 12,
+                  view.bottom() - zoom_bar_->height() - 12);
 }
 
 }  // namespace gps::ui

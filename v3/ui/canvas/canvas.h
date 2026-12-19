@@ -18,6 +18,7 @@
 #include <QPoint>
 #include <QPointF>
 #include <QRectF>
+#include <QTimer>
 
 #include "doc/diagram/diagram.h"
 #include "model/catalog/catalog.h"
@@ -25,6 +26,9 @@
 #include "model/padkey/padkey.h"
 
 class QEvent;
+class QLabel;
+class QPainter;
+class QResizeEvent;
 class QGraphicsPathItem;
 class QKeyEvent;
 class QMouseEvent;
@@ -56,6 +60,13 @@ class CanvasView : public QGraphicsView {
   // boxes are placed anew to make room.
   void ShowNotes(const Notes& notes);
   void Select(const Selection& selection);  // and shows it; no Selected
+  // The links flow (dashes that move) while a pipeline runs.
+  void Flow(bool on);
+  bool Flowing() const { return flowing_; }
+  // 1 is life size; kept between 25% and 300%. Fit shows every box.
+  void Zoom(double factor);
+  double ZoomLevel() const;
+  void Fit();
   const Selection& selection() const { return selection_; }
 
   // Where a pad's dot or a selection is, in the view's coordinates (the
@@ -80,6 +91,8 @@ class CanvasView : public QGraphicsView {
   void keyPressEvent(QKeyEvent* event) override;
   void wheelEvent(QWheelEvent* event) override;
   void changeEvent(QEvent* event) override;  // the colours: drawn again
+  void drawBackground(QPainter* painter, const QRectF& rect) override;
+  void resizeEvent(QResizeEvent* event) override;  // the zoom keeps its corner
 
  private:
   struct Row {
@@ -119,6 +132,11 @@ class CanvasView : public QGraphicsView {
   std::vector<Link> links_;
   Selection selection_;
   std::optional<Drag> drag_;
+  bool flowing_ = false;
+  double flow_ = 0;  // the dashes' offset
+  QTimer flow_timer_;
+  QWidget* zoom_bar_;  // −, the zoom, +, fit
+  QLabel* zoom_label_;
 };
 
 }  // namespace gps::ui

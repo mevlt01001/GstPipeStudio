@@ -398,7 +398,8 @@ void Window::RefreshNow() {
   commands::State editing = s;
   editing.has_selection = true;
   const bool can_edit = commands::WhyOff(Command::kDelete, editing).empty();
-  d.canvas().setEnabled(can_edit || s.validating);
+  d.canvas().setEnabled(can_edit || s.validating || s.running);
+  d.canvas().Flow(s.running);
   elements_->setEnabled(can_edit && ready_.ready);
   properties_->setEnabled(can_edit);
 

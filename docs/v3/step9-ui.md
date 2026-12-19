@@ -36,7 +36,7 @@ fill stays NVIDIA's #76B900 on both.
 |---|---|---|
 | 9a | Two schemes in `qtui` (dark, light; System follows the desktop), View > Theme, the choice kept in `os::Places::settings` by the gate; every screen draws again when the scheme changes | ✓ |
 | 9b | The frame: a top bar (the menus, the pipeline's word, Validate / Stop / Run), a rail, an inspector on the right, the drawer below; every border dragged, lit while held, a corner moving two | ✓ |
-| 9c | The canvas's look: boxes with name and factory, pads as dots, NVIDIA's mark, square links that flow while running, a rate on a sink, zoom buttons | |
+| 9c | The canvas's look: a dotted ground, boxes with name and factory, NVIDIA's mark, square links that flow while running, zoom buttons | ✓ |
 | 9d | The command palette (Ctrl+K): every command and every element, typed for | |
 
 ## 4. 9a – the schemes
@@ -70,3 +70,16 @@ fill stays NVIDIA's #76B900 on both.
   again with each scheme.
 - Not yet: tabs in the top bar (they stay over the canvas), the command search (9d), the rail's other panes
   (Explorer, Templates, Plugins: none of them exists yet).
+
+## 6. 9c – the canvas
+
+- The ground is drawn by the canvas (`drawBackground`): `background`, and a dot of `grid` every 16 px while the
+  zoom is 50% or more.
+- A box: rounded 8, a line under its name and factory; an element whose factory `nvidia::Badge` names gets a dot
+  of NVIDIA green after its name (tooltip "NVIDIA"); the rule stays in `nvidia.badge`.
+- Links go square (across, up or down, across); a sink behind its src is gone round, out of both boxes. While
+  a pipeline runs (`CanvasView::Flow`, from the window's command state) they are dashes of `live` that move every
+  40 ms; otherwise a line of `link`.
+- The zoom: −, the level, + and Fit in the canvas's corner; Ctrl+wheel as before. Kept between 25% and 300%; Fit
+  shows every box, never larger than life.
+- Not yet: a rate badge on a sink (the notes under the boxes say the numbers), boxes moved by hand.

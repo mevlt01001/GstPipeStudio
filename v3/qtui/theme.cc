@@ -146,6 +146,12 @@ QToolButton#Run:hover { background: @run_hover; }
 QToolButton#Validate:disabled, QToolButton#Stop:disabled {
   color: @disabled; border-color: @line; }
 QToolButton#Run:disabled { background: @box; color: @disabled; }
+QWidget#ZoomBar { background: @raised; border: 1px solid @line;
+  border-radius: 8px; }
+QWidget#ZoomBar QToolButton { border: 0; border-radius: 6px; color: @text;
+  min-width: 24px; min-height: 24px; font-size: 13px; }
+QWidget#ZoomBar QToolButton:hover { background: @accent_soft; }
+QWidget#ZoomBar QLabel { color: @muted; }
 QStatusBar { background: @panel; border-top: 1px solid @line; color: @muted; }
 )");
   const std::array<std::pair<const char*, QColor>, 15> roles{{

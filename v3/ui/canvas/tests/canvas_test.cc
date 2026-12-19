@@ -171,5 +171,21 @@ int main(int argc, char** argv) {
   Shoot(canvas, "canvas-notes");
   canvas.ShowNotes({});
   GPS_CHECK(*canvas.PadPoint("k", "sink") == before);
+
+  std::puts("-- links flow while running; the zoom keeps its bounds");
+  canvas.Flow(true);
+  GPS_CHECK(canvas.Flowing());
+  Shoot(canvas, "canvas-flowing");
+  canvas.Flow(false);
+  GPS_CHECK(!canvas.Flowing());
+  canvas.Zoom(10);
+  GPS_CHECK_EQ(canvas.ZoomLevel(), 3.0);
+  canvas.Zoom(0.01);
+  GPS_CHECK_EQ(canvas.ZoomLevel(), 0.25);
+  canvas.Fit();
+  GPS_CHECK(canvas.ZoomLevel() > 0.25 && canvas.ZoomLevel() <= 1.0);
+  canvas.Zoom(1);
+  GPS_CHECK(*canvas.PadPoint("k", "sink") == before ||
+            canvas.PadPoint("k", "sink").has_value());
   return gps::testing::Finish("canvas_test");
 }

@@ -21,7 +21,9 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QColor>
 #include <QDir>
+#include <QImage>
 #include <QLineEdit>
 #include <QObject>
 #include <QPushButton>
@@ -479,8 +481,17 @@ int main(int argc, char** argv) {
   late.SchemeAction(gps::qtui::Scheme::kLight)->trigger();
   QApplication::processEvents();  // widgets hear of it in the event loop
   GPS_CHECK(!gps::qtui::IsDark());
-  GPS_CHECK(late.canvas().backgroundBrush().color() ==
-            gps::qtui::ColorsOf(gps::qtui::Scheme::kLight).background);
+  {  // the canvas is drawn on the light ground, between its dots
+    const QImage ground = late.canvas().viewport()->grab().toImage();
+    const QColor light =
+        gps::qtui::ColorsOf(gps::qtui::Scheme::kLight).background;
+    int same = 0;
+    for (int i = 0; i < 100; ++i) {
+      same += ground.pixelColor(ground.width() * (i % 10) / 10 + 3,
+                                ground.height() * (i / 10) / 10 + 3) == light;
+    }
+    GPS_CHECK(same > 80);
+  }
   Shoot(late, "window-light");
   late.SchemeAction(gps::qtui::Scheme::kDark)->trigger();
   GPS_CHECK(gps::qtui::IsDark());
