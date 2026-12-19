@@ -49,6 +49,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check(code == 0 and len(shown["graph"]["elements"]) == 2 and len(shown["graph"]["links"]) == 1,
           f"show: {shown}")
 
+    print("-- view, box, layout: what the document shows")
+    code, view = run("view", doc)
+    boxes = {b["id"]: b for b in view.get("boxes", [])}
+    check(code == 0 and list(boxes) == ["videotestsrc_0", "fakesink_1"] and
+          [p["direction"] for p in boxes["videotestsrc_0"]["pads"]] == ["src"], f"view: {view}")
+    code, box = run("box", doc, "videotestsrc_0")
+    check(code == 0 and box["kind"] == "element" and box["factory"]["factory"] == "videotestsrc" and
+          box["values"] == {"num-buffers": "5"}, f"box: {box}")
+    code, none = run("box", doc, "nobox")
+    check(code == 1 and "no box nobox" in none["error"], f"no box: {none}")
+    code, laid = run("layout", doc, '{"videotestsrc_0": {"width": 300, "height": 50}}')
+    at = {b["id"]: b for b in laid.get("boxes", [])}
+    check(code == 0 and at["videotestsrc_0"]["width"] == 300 and at["fakesink_1"]["width"] == 180 and
+          at["fakesink_1"]["x"] >= at["videotestsrc_0"]["x"] + 300, f"layout: {laid}")
+    code, _ = run("layout", doc, "[1]")
+    check(code == 2, "sizes are an object")
+
     print("-- from stdin; one that cannot be done leaves the file as it was")
     before = open(doc).read()
     code, bad = run("edit", doc, "-", stdin=json.dumps(

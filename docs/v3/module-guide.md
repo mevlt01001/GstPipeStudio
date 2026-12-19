@@ -54,7 +54,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C10 | Kullanıcı tercihlerinin saklanma biçimi | `os.settings` | `Settings`, `processenv` |
 | C11 | Derleme sistemi ve derleyici (CMake, Ninja, hata satırı biçimi) | `os.toolchain` | `plugintoolchain`, `modulebuild`, `pipelinecompiler` |
 | C12 | DeepStream kurulum yeri, kütüphaneleri, NVMM yüzey yardımcıları, sürücü kontrolü; ayrıca görüntü rozeti kuralı (`nv`/`deepstream` öneki) | `nvidia.*` (rozet: `nvidia.badge`, 2. adım; sürücü kontrolü: 6. adım); SDK kısmı `sdk.element`'te | SDK CMake, `deepstream.h`, `environmentservice`, `startupcheck` |
-| C13 | Yerleşim motoru (elkjs/QuickJS) | `layoutengine` | `layout/elk` |
+| C13 | Yerleşim motoru (elkjs/QuickJS) | `layoutengine` (algoritma), `doc.diagram` (belgenin hangi kutuları, pad satırları ve çizgileri çizilir) | `layout/elk` |
 | C14 | MCP taşıması (stdio JSON-RPC) | `ai.transport` | `mcpservercore` |
 | C15 | Yapay zekâ istemcilerinin kayıt dosyaları (Claude, Codex, Antigravity…) | `ai.clients` | `mcpclientinstaller` |
 | C16 | GUI ile `gps-mcp` arasındaki canlı köprü (yerel soket) | `ai.bridge` | `mcpbridge`, `mcpservercore` |

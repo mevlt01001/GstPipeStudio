@@ -4,6 +4,11 @@
 //   gps-doc show <pipeline.conf>
 //   gps-doc edit <pipeline.conf> <operations JSON | ->
 //   gps-doc operations
+//   gps-doc view <pipeline.conf>               its boxes and their pads
+//   gps-doc box <pipeline.conf> <box>          what a box shows
+//   gps-doc layout <pipeline.conf> [<sizes JSON | ->]
+//                                              where its boxes go;
+//                                              {"<box>":{"width","height"}}
 //   gps-doc versions <pipeline.conf>           what saves went over
 //   gps-doc backups                            hot exit's, not saved
 //   gps-doc recover <backup id> <pipeline.conf>
@@ -22,6 +27,7 @@
 #include <cstdio>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -29,11 +35,15 @@
 #include <vector>
 
 #include "doc/backups/backups.h"
+#include "doc/diagram/diagram.h"
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
+#include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
 #include "doc/versions/versions.h"
+#include "doc/view/view.h"
+#include "engine/api/api.h"
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
@@ -52,7 +62,9 @@ namespace wire = gps::wire;
 
 const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
-    "<pipeline.conf> <operations JSON | -> | operations | versions "
+    "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
+    "| box <pipeline.conf> <box> | layout <pipeline.conf> [<sizes JSON | ->] "
+    "| versions "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
     "discard <backup id> | templates | template-rename <name> <new name> | "
     "template-remove <name> | template-export <name> <file.conf> | "
@@ -131,6 +143,87 @@ int Library(os::JsonOut& out, const os::Places& places,
   return not_done ? Failed(out, *not_done) : Templates(out, places);
 }
 
+std::string Input(const std::string& given) {
+  return given == "-" ? std::string(std::istreambuf_iterator<char>(std::cin),
+                                    std::istreambuf_iterator<char>())
+                      : given;
+}
+
+void Values(gps::json::Writer& w, const doc::Values& values) {
+  w.Key("values").BeginObject();
+  for (const auto& [key, value] : values) w.Key(key).String(value);
+  w.End();
+}
+
+// view, box and layout: what the document shows, on an open session.
+int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
+           const doc::Session& session, gps::engine::Engine& engine) {
+  doc::Library library(engine);
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
+  if (args[0] == "view") {
+    w.Key("boxes").BeginArray();
+    for (const doc::DiagramBox& b :
+         doc::BoxesOf(session.graph(), doc::PadsOf(session, library))) {
+      w.BeginObject().Key("id").String(b.id).Key("pads").BeginArray();
+      for (const auto& pad : b.pads) w.Raw(gps::wire::ToJson(pad));
+      w.End().End();
+    }
+    w.End();
+  } else if (args[0] == "box") {
+    const doc::Shown shown = doc::BoxShows(session, library, args[2]);
+    if (const auto* e = std::get_if<doc::ElementView>(&shown)) {
+      w.Key("kind").String("element").Key("name").String(e->name);
+      w.Key("factory").Raw(gps::wire::ToJson(e->info));
+      Values(w, e->values);
+    } else if (const auto* r = std::get_if<doc::ReferenceView>(&shown)) {
+      w.Key("kind").String("reference").Key("id").String(r->id);
+      w.Key("template").String(r->template_name).Key("parameters").BeginArray();
+      for (const std::string& p : r->parameters) w.String(p);
+      w.End();
+      Values(w, r->values);
+    } else {
+      return Failed(out, "no box " + args[2] + ", or its factory is not known");
+    }
+  } else {  // layout
+    std::map<std::string, doc::BoxSize> sizes;
+    if (args.size() == 3) {
+      const auto given = gps::json::Parse(Input(args[2]));
+      if (!given || given->type != gps::json::Value::Type::kObject) {
+        return Usage(out,
+                     "the sizes are a JSON object: {\"<box>\":"
+                     "{\"width\":..,\"height\":..}}");
+      }
+      for (const auto& [box, size] : given->members) {
+        const gps::json::Value* width = size.Find("width");
+        const gps::json::Value* height = size.Find("height");
+        if (width && height) sizes[box] = {width->number, height->number};
+      }
+    }
+    w.Key("boxes").BeginArray();
+    for (const auto& [box, at] : doc::Placement(session.graph(), sizes)) {
+      const auto it = sizes.find(box);
+      const doc::BoxSize size =
+          it == sizes.end() ? doc::kUnmeasured : it->second;
+      w.BeginObject()
+          .Key("id")
+          .String(box)
+          .Key("x")
+          .Number(at.x)
+          .Key("y")
+          .Number(at.y)
+          .Key("width")
+          .Number(size.width)
+          .Key("height")
+          .Number(size.height)
+          .End();
+    }
+    w.End();
+  }
+  out.Line(w.End().str());
+  return 0;
+}
+
 std::optional<doc::Backup> Find(const doc::Backups& backups,
                                 const std::string& id) {
   for (doc::Backup& b : backups.List()) {
@@ -183,10 +276,14 @@ int main(int argc, char** argv) {
     return Library(out, places,
                    why ? std::optional<std::string>(*why) : std::nullopt);
   }
-  const bool fits = (command == "new" && args.size() == 2) ||
-                    (command == "show" && args.size() == 2) ||
-                    (command == "edit" && args.size() == 3) ||
-                    (command == "recover" && args.size() == 3);
+  const bool fits =
+      (command == "new" && args.size() == 2) ||
+      (command == "show" && args.size() == 2) ||
+      (command == "edit" && args.size() == 3) ||
+      (command == "view" && args.size() == 2) ||
+      (command == "box" && args.size() == 3) ||
+      (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
+      (command == "recover" && args.size() == 3);
   if (!fits) return Usage(out, kUsage);
   const std::string path =
       os::AbsolutePath(command == "recover" ? args[2] : args[1]);
@@ -210,13 +307,13 @@ int main(int argc, char** argv) {
   } else if (auto bad = session.Open(path)) {
     return Failed(out, *bad);
   }
+  if (command == "view" || command == "box" || command == "layout") {
+    return Viewed(out, args, session, engine);
+  }
   gps::json::Writer w;
   if (command == "edit") {
-    const std::string text =
-        args[2] == "-" ? std::string(std::istreambuf_iterator<char>(std::cin),
-                                     std::istreambuf_iterator<char>())
-                       : args[2];
-    const std::optional<gps::json::Value> operations = gps::json::Parse(text);
+    const std::optional<gps::json::Value> operations =
+        gps::json::Parse(Input(args[2]));
     if (!operations || operations->type != gps::json::Value::Type::kArray) {
       return Usage(out, "the operations are a JSON list: [{\"op\":..}, ..]");
     }

@@ -9,6 +9,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/diagram/diagram.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "engine/api/tests/fake.h"

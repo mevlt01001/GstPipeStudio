@@ -692,6 +692,7 @@ std::string ToJson(const model::VersionInfo& v) { return Written(v); }
 std::string ToJson(const FactoryList& list) { return Written(list); }
 std::string ToJson(const model::FactoryInfo& info) { return Written(info); }
 std::string ToJson(const CompatibleFactories& c) { return Written(c); }
+std::string ToJson(const model::PadTemplateInfo& pad) { return Written(pad); }
 std::string ToJson(const ImportReply& reply) { return Written(reply); }
 std::string ToJson(const ElementReply& reply) { return Written(reply); }
 std::string ToJson(const ElementList& list) { return Written(list); }

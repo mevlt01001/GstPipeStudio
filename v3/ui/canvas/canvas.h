@@ -19,6 +19,7 @@
 #include <QPointF>
 #include <QRectF>
 
+#include "doc/diagram/diagram.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -35,7 +36,7 @@ namespace gps::ui {
 using Selection = std::variant<std::monostate, std::string, model::SrcPadKey>;
 // The pads of each box: an element's templates, a reference's open pads
 // (doc::OpenPads). A pad a link names that is not here is drawn too.
-using Pads = std::map<std::string, std::vector<model::PadTemplateInfo>>;
+using Pads = doc::Pads;
 // Lines drawn under a box (a run's numbers), by box.
 using Notes = std::map<std::string, std::vector<std::string>>;
 

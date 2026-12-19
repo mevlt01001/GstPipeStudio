@@ -36,6 +36,7 @@
 #include <QWidget>
 #include <Qt>
 
+#include "doc/diagram/diagram.h"
 #include "layoutengine/layoutengine.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -126,33 +127,12 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
   boxes_.clear();
   links_.clear();
 
-  // The boxes and their pads; a pad only a link names is added.
+  // The boxes and their pads (doc.diagram's rule).
   std::vector<std::string> ids;
-  for (const auto& e : graph.elements()) ids.push_back(e.name);
-  for (const auto& t : graph.templates()) {
-    if (graph.IsReference(t)) ids.push_back(t.id);
-  }
   std::map<std::string, std::vector<model::PadTemplateInfo>> rows;
-  for (const std::string& id : ids) {
-    const auto it = pads.find(id);
-    rows[id] =
-        it == pads.end() ? std::vector<model::PadTemplateInfo>{} : it->second;
-  }
-  auto ensure = [&](const std::string& box, const std::string& pad,
-                    bool is_src) {
-    const auto it = rows.find(box);
-    if (it == rows.end()) return;
-    for (const auto& p : it->second) {
-      if (p.name == pad && p.is_src == is_src) return;
-    }
-    model::PadTemplateInfo added;
-    added.name = pad;
-    added.is_src = is_src;
-    it->second.push_back(added);
-  };
-  for (const auto& l : graph.links()) {
-    ensure(l.src.element, l.src.template_name, true);
-    ensure(l.sink.element, l.sink.name, false);
+  for (doc::DiagramBox& b : doc::BoxesOf(graph, pads)) {
+    ids.push_back(b.id);
+    rows[b.id] = std::move(b.pads);
   }
 
   // Their sizes, then where they go.
@@ -195,11 +175,9 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
         {id, width,
          kHeader + kRow * std::max({sink_rows, src_rows, 1}) + notes});
   }
-  std::vector<layoutengine::Edge> edges;
-  for (const auto& l : graph.links()) {
-    edges.push_back({l.src.element, l.sink.element});
-  }
-  const auto placed = layoutengine::LayOut(measured, edges);
+  std::map<std::string, doc::BoxSize> sizes;
+  for (const layoutengine::Box& m : measured) sizes[m.id] = {m.width, m.height};
+  const auto placed = doc::Placement(graph, sizes);
 
   const qtui::Colors& c = qtui::Dark();
   for (const layoutengine::Box& m : measured) {

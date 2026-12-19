@@ -1,4 +1,4 @@
-gps_module(doc.view SOURCES view.cc DEPS doc.session doc.library doc.editrules
+gps_module(doc.view SOURCES view.cc DEPS doc.diagram doc.session doc.library doc.editrules
                doc.templates model.graph model.catalog model.padkey)
-gps_test(doc.view view_test tests/view_test.cc DEPS doc.session doc.library
+gps_test(doc.view view_test tests/view_test.cc DEPS doc.diagram doc.session doc.library
          engine.api model.graph model.catalog model.padkey os.files)

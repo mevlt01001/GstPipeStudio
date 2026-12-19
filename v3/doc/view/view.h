@@ -17,6 +17,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/diagram/diagram.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "model/catalog/catalog.h"
@@ -26,8 +27,6 @@
 namespace gps::doc {
 
 using Values = std::map<std::string, std::string>;
-// Each box's pads: by element name or reference id.
-using Pads = std::map<std::string, std::vector<model::PadTemplateInfo>>;
 
 struct ElementView {
   std::string name;

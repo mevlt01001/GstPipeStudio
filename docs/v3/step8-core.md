@@ -399,3 +399,31 @@ Testler: `machine_test`, `support_test`, `cli_doctor_test.py` (yeni).
 
 **Kalan:** v2'nin tanı logu (`diagnosticlog`: kanallara ayrılmış uygulama logu) yok; raporun `--log`'u bir dosya alır. Logu kimin
 yazacağı arayüzle (Adım 9) birlikte karar verilecek.
+
+## 12. 8f yapıldı — yerleşim ve görünüm komut satırından (2026-12-19)
+
+**Kanvastan inen kural.** Bir belgenin hangi kutuları olduğu (önce elemanlar, sonra şablon başvuruları), her kutunun pad
+satırları (yalnız bir bağlantının adını verdiği pad de çizilir) ve hangi çizgilerin kutuları birleştirdiği `ui.canvas`'ın
+içindeydi. Yeni arayüz aynı kuralı yeniden yazmasın diye aşağı indi:
+
+- **`doc.diagram` (L2, yeni):** `BoxesOf(graph, pads)`, `Placement(graph, sizes)`; ölçülmemiş kutunun boyu `kUnmeasured`
+  (180×72). Kutunun yerini `layoutengine` bulur; boyunu çağıran söyler, çünkü yazının genişliğini yalnız o bilir (Qt'nin yazı
+  tipi, tarayıcının yazı tipi). `doc.view`'ın `Pads`'i de artık buradan.
+- **`ui.canvas`:** kutuları ölçer ve çizer; hangi kutuların ve nerede olduğunu `doc.diagram`'a sorar.
+- **`wire`:** `ToJson(PadTemplateInfo)`, `padTemplates`'teki biçimle.
+
+```
+gps-doc view <pipeline.conf>                       # {"boxes":[{"id","pads":[..]}]}
+gps-doc box <pipeline.conf> <kutu>                 # eleman: {"kind":"element","name","factory":{..},"values"}
+                                                   # başvuru: {"kind":"reference","id","template","parameters","values"}
+gps-doc layout <pipeline.conf> [<boylar JSON | ->] # {"boxes":[{"id","x","y","width","height"}]}
+                                                   # boylar: {"<kutu>":{"width":..,"height":..}}
+```
+
+**ELK kararı:** şimdilik yok. v3'ün katmanlı yerleşimi (v2'nin ELK aralıklarıyla) yetiyor; ELK gerekirse `layoutengine`'in aynı
+yüzünün arkasına girer, kimse değişmez. Kutuların elle taşınıp saklanması (C44 `geometry`) v2 kararıyla yok.
+
+**Kalan:** bir bağlantının gösterdiği (`LinkShows`: caps, sink pad'in özellikleri) komut satırında yok; bağlantıyı adlandırmanın
+biçimi (`src.pad`) 8h'nin sunucusuyla birlikte seçilecek.
+
+Testler: `diagram_test` (yeni), `cli_doc_test.py` (view, box, layout); `canvas_test` ve `window_test` değişmeden geçer.
