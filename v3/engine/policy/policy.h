@@ -26,6 +26,9 @@ constexpr std::int64_t kStopPollMs =
 constexpr std::int64_t kMaxTimeoutMs = 86'400'000;
 constexpr std::int64_t kMaxProbeMs =
     10'000;  // how long an import may play what it imports
+constexpr std::int64_t kStudioProbeMs =
+    1000;  // the studio's imports (the window, MCP) play this long, to find
+           // the pads that come later; gps-import's own default is 0 (v2's)
 static_assert(kStopForceKillMs > kEosWaitMs,
               "the forced end must leave EOS its time");
 

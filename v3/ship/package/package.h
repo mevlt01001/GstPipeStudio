@@ -64,6 +64,14 @@ wire::ShipReply ReplyTo(const Outcome& outcome);  // as gps-ship answers
 // would start with "gst".
 std::string NameFor(std::string_view text);
 
+// What is offered when a .conf is packaged: a name from its file's (NameFor),
+// beside it; "pipeline" and no folder ("") when it is in no file.
+struct Suggestion {
+  std::string name;
+  std::string folder;
+};
+Suggestion SuggestFor(const std::string& conf_path);
+
 // What a package's INTEGRATION.md will say, without making one.
 struct Guide {
   std::string text;

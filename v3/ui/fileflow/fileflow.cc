@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 #include "ui/fileflow/fileflow.h"
 
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,19 +12,13 @@
 #include "doc/launchtext/launchtext.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
+#include "engine/policy/policy.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
 
 namespace gps::ui {
-namespace {
-
-// As the MCP's add_gst_launch: played this long, pads that come later are
-// found.
-constexpr std::int64_t kImportProbeMs = 1000;
-
-}  // namespace
 
 FileFlow::FileFlow(doc::Session& session, engine::Engine& engine,
                    qtui::Prompt& prompt, qtui::Background& background,
@@ -73,7 +66,7 @@ bool FileFlow::Import() {
   hooks_.busy(+1);
   background_.Run(
       [this, imported, launch] {
-        *imported = engine_.Import(launch, kImportProbeMs);
+        *imported = engine_.Import(launch, engine::policy::kStudioProbeMs);
       },
       [this, imported] {
         hooks_.busy(-1);

@@ -3,7 +3,7 @@
 // validation, log and metrics), what an edit, a selection or a click on it
 // becomes, and how its flows are wired to it: ui.fileflow asks and writes its
 // file, ui.runflow validates and runs it, ui.exportflow packages it,
-// ui.docview says what is shown. Its work off the GUI thread goes through its
+// doc.view says what is shown. Its work off the GUI thread goes through its
 // own qtui::Background: closing a tab waits for none of the others.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_UI_DOCUMENT_DOCUMENT_H_
@@ -17,11 +17,13 @@
 #include <vector>
 
 #include <QObject>
+#include <QTimer>
 #include <QWidget>
 
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/editrules/editrules.h"
+#include "doc/hotexit/hotexit.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "qtui/background.h"
@@ -29,7 +31,6 @@
 #include "ui/canvas/canvas.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
-#include "ui/hotexit/hotexit.h"
 #include "ui/runflow/runflow.h"
 
 class QTabWidget;
@@ -127,6 +128,7 @@ class Document : public QWidget {
                      std::function<void()> then);
   void RunReady();  // the waiting ones at the front whose answer is here
   void Busy(int change);
+  void WriteBackup();
 
   doc::Library& library_;
   qtui::Prompt& prompt_;
@@ -139,7 +141,8 @@ class Document : public QWidget {
     bool ready = false;
   };
   std::deque<std::shared_ptr<Waiting>> waiting_;
-  std::unique_ptr<HotExit> hot_exit_;  // none: hot exit is off
+  std::optional<doc::HotExit> hot_exit_;  // none: hot exit is off
+  QTimer backup_timer_;                   // when its Write is due
 
   CanvasView* canvas_;
   ValidationPane* validation_;

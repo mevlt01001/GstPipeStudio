@@ -70,7 +70,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C22 | Şablon kuralları: parametreler (caps alanları dahil), revizyon, parmak izi, şablon dosyalarının yeri ve kütüphane | `doc.templates` | `templates`, `graph`, `templatelibrary`, `templateinstances`, kanvas (`isTemplate` dalları) |
 | C23 | Belgeden çalıştırılacak `Plan`'ı çıkarma: şablonları açma, **şablon** parametrelerini uygulama (çalışma anı değerlerini `gst.pipeline` uygular), kaynaktan ulaşılabilen alt grafik, konumları atma | `doc.planning` | `pipeline::executed`, `executionKey`, `conf::read`, `trackedSubplan`, `pipelinecompiler` |
 | C24 | Düzenleme kuralları (src-pad algoritması, zincirleme silme, kuyruk ekleme) | `doc.editrules` | `graph`, `pipeline`, `nodes` |
-| C25 | Kaydetme, sıcak çıkış yedeği ve sürüm geçmişi politikası | `doc.backups` (yedeğin dosyaları), `ui.hotexit` (ne zaman yazılır, ne zaman gider); sürüm geçmişi açılmadı | `savetarget`, `backup`, `backupservice`, `versionhistory`, `documenttiming` |
+| C25 | Kaydetme, sıcak çıkış yedeği ve sürüm geçmişi politikası | `doc.backups` (yedeğin dosyaları), `doc.hotexit` (ne zaman yazılır, ne zaman gider); sürüm geçmişi açılmadı | `savetarget`, `backup`, `backupservice`, `versionhistory`, `documenttiming` |
 | C26 | Doğrulamanın ne zaman isteneceği (bekleme, eskiyi iptal) | `doc.validationschedule` | `validationsession`, `executioncoordinator` |
 | C27 | Şablon kütüphanesi ve fabrika kataloğu önbelleği (nerede, nasıl tazelenir) | `doc.library` | `templatelibrary`, `factorycatalog` |
 | C28 | Özel eleman tanım formatı ve kuralları | `forge.spec` | `pluginspec`, sihirbaz, `agent_plugin` metni |
@@ -135,7 +135,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 
 ### 2. Davranışı saklayanlar
 - **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.verdict` (C54), `engine.local` (aynı süreçte uygulama)
-- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.backups` (C25), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.trend` (C58), `doc.session` (bir belgenin parçalarını birleştiren sahip)
+- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.backups`, `doc.hotexit` (C25), `doc.view` (C37'nin ekransız kuralları), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.trend` (C58), `doc.session` (bir belgenin parçalarını birleştiren sahip)
 - **Atölye:** `forge.spec` (C28, C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32), `ship.manifest` (C52), `ship.module` (C53)
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (C56), `ui.*` (C37)

@@ -19,15 +19,17 @@
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/editrules/editrules.h"
+#include "doc/hotexit/hotexit.h"
 #include "doc/session/session.h"
+#include "doc/view/view.h"
 #include "engine/api/api.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "os/clock/clock.h"
 #include "ui/canvas/canvas.h"
-#include "ui/docview/docview.h"
+#include "ui/drawer/propertyform.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
-#include "ui/hotexit/hotexit.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
@@ -37,6 +39,19 @@ namespace gps::ui {
 namespace {
 
 using commands::Command;
+
+// What a selection shows (doc.view), drawn in the form.
+void ShowIn(PropertyForm& form, const doc::Shown& shown) {
+  if (const auto* e = std::get_if<doc::ElementView>(&shown)) {
+    form.ShowElement(e->name, e->info, e->values);
+  } else if (const auto* r = std::get_if<doc::ReferenceView>(&shown)) {
+    form.ShowTemplate(r->id, r->template_name, r->parameters, r->values);
+  } else if (const auto* l = std::get_if<doc::LinkView>(&shown)) {
+    form.ShowLink(l->title, l->caps, l->sink_pad, l->values);
+  } else {
+    form.ShowNothing();
+  }
+}
 
 doc::Why Problem(std::variant<doc::Editor::Added, std::string> added) {
   if (auto* why = std::get_if<std::string>(&added)) return *why;
@@ -77,11 +92,14 @@ Document::Document(Shared shared)
                {.busy = [this](int change) { Busy(change); },
                 .say = [this](const std::string& text) { emit Said(text); }}) {
   if (shared.backups) {
-    hot_exit_ = std::make_unique<HotExit>(
-        *shared.backups, session_,
-        [this](const std::string& text) { emit Said(text); });
-    connect(this, &Document::StateChanged, this,
-            [this] { hot_exit_->Changed(); });
+    hot_exit_.emplace(*shared.backups);
+    backup_timer_.setSingleShot(true);
+    connect(&backup_timer_, &QTimer::timeout, this, [this] { WriteBackup(); });
+    connect(this, &Document::StateChanged, this, [this] {
+      const os::Moment now = os::Now();
+      hot_exit_->Changed(now);
+      backup_timer_.start(*hot_exit_->DueIn(now));
+    });
   }
   Lay();
   Connect();
@@ -122,7 +140,7 @@ void Document::Connect() {
           [this] { Do(Command::kDelete); });
   connect(canvas_, &CanvasView::OpenWanted, this,
           [this](const std::string& box) {
-            if (const auto path = TemplatePathOf(session_, box)) {
+            if (const auto path = doc::TemplatePathOf(session_, box)) {
               emit OpenWanted(*path);
             }
           });
@@ -205,7 +223,7 @@ void Document::Fill(commands::State& s) const {
 
 void Document::Opened() {
   validation_->ShowText("Not validated yet");
-  WithFactories(FactoriesOf(session_, session_.graph()), [this] {
+  WithFactories(doc::FactoriesOf(session_, session_.graph()), [this] {
     ShowDocument();
     runs_.ValidateNow();
   });
@@ -223,11 +241,20 @@ void Document::Restore(const doc::Backup& backup) {
 }
 
 void Document::KeepBackup() {
-  if (hot_exit_) hot_exit_->Flush();
+  if (hot_exit_) WriteBackup();
 }
 
 void Document::DropBackup() {
-  if (hot_exit_) hot_exit_->Drop();
+  if (!hot_exit_) return;
+  backup_timer_.stop();
+  hot_exit_->Drop();
+}
+
+void Document::WriteBackup() {
+  backup_timer_.stop();
+  if (auto why = hot_exit_->Write(session_)) {
+    emit Said("Not backed up: " + *why);
+  }
 }
 
 void Document::SetCurrent(bool current) {
@@ -245,7 +272,8 @@ void Document::AddTemplate(const std::string& name) {
   const auto content = session_.templates()(name);
   const auto* g = std::get_if<model::Graph>(&content);
   WithFactories(
-      g ? FactoriesOf(session_, *g) : std::vector<std::string>{}, [this, name] {
+      g ? doc::FactoriesOf(session_, *g) : std::vector<std::string>{},
+      [this, name] {
         Edit([&](doc::Editor& e) { return Problem(e.AddTemplate(name, {})); });
       });
 }
@@ -332,14 +360,21 @@ void Document::Changed() {
 
 void Document::ShowDocument() {
   runs_.Forget();  // a run's numbers are of the document it ran
-  canvas_->Show(session_.graph(), PadsOf(session_, library_));
+  canvas_->Show(session_.graph(), doc::PadsOf(session_, library_));
   ShowSelection();
   emit StateChanged();
 }
 
 void Document::ShowSelection() {
   if (current_) {
-    ShowSelected(properties_, session_, library_, canvas_->selection());
+    const Selection& s = canvas_->selection();
+    if (const auto* box = std::get_if<std::string>(&s)) {
+      ShowIn(properties_, doc::BoxShows(session_, library_, *box));
+    } else if (const auto* link = std::get_if<model::SrcPadKey>(&s)) {
+      ShowIn(properties_, doc::LinkShows(session_, library_, *link));
+    } else {
+      properties_.ShowNothing();
+    }
   }
 }
 

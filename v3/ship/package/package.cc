@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <functional>
 #include <optional>
 #include <string>
@@ -70,6 +71,15 @@ std::string NameFor(std::string_view text) {
   }
   while (name.back() == '_') name.pop_back();
   return name;
+}
+
+Suggestion SuggestFor(const std::string& conf_path) {
+  if (conf_path.empty()) return {NameFor("pipeline"), ""};
+  const std::size_t slash = conf_path.rfind('/');
+  const std::string file =
+      slash == std::string::npos ? conf_path : conf_path.substr(slash + 1);
+  return {NameFor(file.substr(0, file.rfind('.'))),
+          slash == std::string::npos ? "" : conf_path.substr(0, slash)};
 }
 
 namespace {

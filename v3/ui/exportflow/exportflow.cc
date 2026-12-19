@@ -3,7 +3,6 @@
 #include "ui/exportflow/exportflow.h"
 
 #include <atomic>
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -24,17 +23,6 @@
 #include "ui/panes/logpane.h"
 
 namespace gps::ui {
-namespace {
-
-// The document's file name without its extension, and its folder.
-std::pair<std::string, std::string> StemAndFolder(const std::string& path) {
-  if (path.empty()) return {"pipeline", ""};
-  const size_t slash = path.rfind('/');
-  const std::string file = path.substr(slash + 1);
-  return {file.substr(0, file.rfind('.')), path.substr(0, slash)};
-}
-
-}  // namespace
 
 ExportFlow::ExportFlow(const doc::Session& session, engine::Catalog& catalog,
                        qtui::Prompt& prompt, qtui::Background& background,
@@ -55,9 +43,9 @@ void ExportFlow::Export() {
     prompt_.ShowError(*why);
     return;
   }
-  const auto [stem, folder] = StemAndFolder(session_.path());
+  const ship::Suggestion offered = ship::SuggestFor(session_.path());
   const std::optional<qtui::PackageAnswer> answer =
-      prompt_.AskPackage({ship::NameFor(stem), "", "", folder});
+      prompt_.AskPackage({offered.name, "", "", offered.folder});
   if (!answer) return;
   auto order = std::make_shared<ship::Order>(
       ship::Order{answer->name,

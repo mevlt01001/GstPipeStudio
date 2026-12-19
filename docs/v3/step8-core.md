@@ -269,3 +269,19 @@ Artifact bir web sayfasıdır, tarayıcıda çalışır; bilgisayardaki GStreame
 - **(b) MCP (`gps-mcp`):** Sayfayı Claude yönetir; insan arayüzü için dolaylı bir yol.
 
 Artifact asıl arayüz mü, yoksa tasarım ve prototip için mi? Bu, 8h'nin kapsamını belirler; 8a–8g bu karardan bağımsızdır.
+
+## 7. 8a yapıldı — kurallar `ui.*`'dan aşağı (2026-12-19)
+
+Davranış değişmedi; `ui.*` inceldi. §4.2'nin her satırı:
+
+| Kural | Önce | Şimdi |
+|---|---|---|
+| Bir belgenin pad'leri, seçimin neyi gösterdiği, istediği fabrikalar, başvurunun dosyası | `ui.docview` (Qt) | `doc.view` (L6, Qt'siz): `PadsOf`, `BoxShows`, `LinkShows` (`ElementView` / `ReferenceView` / `LinkView`), `FactoriesOf`, `TemplatePathOf`. `ui.docview` kalktı; sekme cevabı forma çizer (`ShowIn`) |
+| Sıcak çıkışın zamanlaması (1 s bekleme, temizse silme, yeniden açılan yedeğe devam) | `ui.hotexit` (`QTimer`) | `doc.hotexit` (L6, Qt'siz, `doc.validationschedule` gibi: `Changed(now)`, `DueIn(now)`, `Write`, `Drop`, `ContinueFrom`). `ui.hotexit` kalktı; sekmenin zamanlayıcısı `DueIn`'i bekler |
+| Stüdyonun içe alma süresi (1000 ms) | `ui.fileflow` ve `ai.tools`'ta ayrı ayrı | `engine::policy::kStudioProbeMs`, tek sahip. `gps-import`'un varsayılanı 0 kaldı (v2 sözleşmesi) |
+| Dışa aktarmada önerilen ad ve klasör | `ui.exportflow` | `ship::SuggestFor(conf_path)` |
+
+Testler: `view_test` ve `hotexit_test` (yeni), `package_test` (`SuggestFor`). `window_test` ve `gui_smoke` aynı davranışı sınıyor.
+Modül sayısı 76 kaldı: iki `ui.*` gitti, iki `doc.*` geldi.
+
+`doc.view` ve `doc.hotexit` henüz bir komut satırı programından kullanılamıyor; ikisi de 8b ve 8c'de `gps-doc`'a açılacak.

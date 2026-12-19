@@ -1,0 +1,68 @@
+// view.h – what a document shows of itself: each box's pads, what a selected
+// box or link shows, the factories it needs, and a reference's file.
+// Secret (C37's rules, without a screen): which of the catalog's answers a
+// box shows (an element's pad templates, a reference's open pads); what a
+// selection shows (an element's factory and values, a reference's template,
+// parameters and values, a link's caps and its sink pad's properties); which
+// factories a document asks the catalog for (those of the templates it
+// refers to too); which file a reference's box opens. Any interface draws
+// these; it asks the catalog that is kept (doc::Library).
+// SPDX-License-Identifier: MIT
+#ifndef GPS_V3_DOC_VIEW_VIEW_H_
+#define GPS_V3_DOC_VIEW_VIEW_H_
+
+#include <map>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "doc/library/library.h"
+#include "doc/session/session.h"
+#include "model/catalog/catalog.h"
+#include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
+
+namespace gps::doc {
+
+using Values = std::map<std::string, std::string>;
+// Each box's pads: by element name or reference id.
+using Pads = std::map<std::string, std::vector<model::PadTemplateInfo>>;
+
+struct ElementView {
+  std::string name;
+  model::FactoryInfo info;
+  Values values;  // its properties set
+};
+struct ReferenceView {
+  std::string id;
+  std::string template_name;
+  std::vector<std::string> parameters;  // its template's; none: not found
+  Values values;                        // the parameters set
+};
+struct LinkView {
+  std::string title;  // "src → sink"
+  std::string caps;
+  std::vector<model::PropertyInfo> sink_pad;  // its sink pad's properties
+  Values values;                              // those set
+};
+// Nothing: what is selected is not there, or its factory is not known.
+using Shown =
+    std::variant<std::monostate, ElementView, ReferenceView, LinkView>;
+
+Pads PadsOf(const Session& session, Library& library);
+Shown BoxShows(const Session& session, Library& library,
+               const std::string& box);
+Shown LinkShows(const Session& session, Library& library,
+                const model::SrcPadKey& link);
+// Of a graph's elements and of the templates its references open, once each.
+std::vector<std::string> FactoriesOf(const Session& session,
+                                     const model::Graph& graph);
+// The template file of a reference's box; none for an element, or when its
+// template is not found.
+std::optional<std::string> TemplatePathOf(const Session& session,
+                                          const std::string& box);
+
+}  // namespace gps::doc
+
+#endif  // GPS_V3_DOC_VIEW_VIEW_H_

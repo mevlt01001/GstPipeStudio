@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -17,6 +16,7 @@
 #include "doc/importing/importing.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
+#include "engine/policy/policy.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
@@ -46,8 +46,6 @@ using doc::Why;
 using Type = Argument::Type;
 
 constexpr bool kRequired = true;
-constexpr std::int64_t kImportProbeMs =
-    1000;  // add_gst_launch plays what it adds, to find pads that come later
 
 Answer No(const std::string& why) { return {why, false}; }
 
@@ -153,7 +151,8 @@ Why SetProperty(Editing& e, const json::Value& op) {
 }
 
 Why AddLaunch(Editing& e, const json::Value& op) {
-  const auto answer = e.engine.Import(Text(op, "description"), kImportProbeMs);
+  const auto answer =
+      e.engine.Import(Text(op, "description"), engine::policy::kStudioProbeMs);
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   const auto& imported = std::get<model::Imported>(answer);
   for (const std::string& name :

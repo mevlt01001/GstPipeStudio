@@ -118,6 +118,15 @@ int main() {
   GPS_CHECK(NameFor("gst_demo") == "pipeline_gst_demo");
   GPS_CHECK(NameFor("__") == "pipeline");
   GPS_CHECK(NameFor("ok") == "ok");
+  {
+    using gps::ship::SuggestFor;
+    const auto a = SuggestFor("/x/y/01-live-baseline.conf");
+    GPS_CHECK(a.name == "pipeline_01_live_baseline" && a.folder == "/x/y");
+    const auto b = SuggestFor("");
+    GPS_CHECK(b.name == "pipeline" && b.folder.empty());
+    GPS_CHECK(SuggestFor("/demo").name == "demo" &&
+              SuggestFor("/demo").folder.empty());
+  }
 
   os::TempFolder tmp("gps-v3-package");
   const std::string tools = tmp.path() + "/tools", kit = tmp.path() + "/kit",
