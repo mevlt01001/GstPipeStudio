@@ -81,7 +81,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C33 | Runtime ABI sürümü ve fonksiyon tablosu | `sdk.runtime` | `abi.h`, `sdk/runtime/src/pipeline.cpp`, üretilen kod |
 | C34 | Stüdyo komutları ve argüman kuralları | `commands` | GUI `commandset` + `contextmenus`, MCP araçları |
 | C35 | MCP denetim kaydının biçimi ve yeri | `ai.audit` | `mcpaudit` |
-| C36 | Başlangıç ortam kontrolü ve destek raporu | `doc.environment` | `startupcheck`, `environmentservice`, `supportreport` |
+| C36 | Başlangıç ortam kontrolü ve destek raporu | `doc.environment`, `doc.support`, `os.machine` | `startupcheck`, `environmentservice`, `supportreport` |
 | C37 | Ekranlar ve görünüm (kutu ölçüleri, yönlendirme tercihleri dahil) | `ui.*` | `gui/*`, `canvasmetrics`, `viewpreferences` |
 
 ### 2.3 Yazılım kararları

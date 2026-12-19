@@ -45,7 +45,8 @@ case "$TIDY" in *gps-lint*) EXTRA+=(--extra-arg="-isystem$GCC_DIR/include") ;; e
 # The files: given, every one, or the changed ones.
 if [ ${#FILES[@]} -eq 0 ]; then
     if [ $ALL = 1 ]; then
-        mapfile -t FILES < <(git ls-files 'v3/*.cpp' 'v3/*.cc' 'v3/*.h')
+        mapfile -t FILES < <(git ls-files --cached --others --exclude-standard 'v3/*.cpp' 'v3/*.cc' 'v3/*.h' |
+            sort -u)  # also what is new and not added yet
     else
         mapfile -t FILES < <({ git diff --name-only HEAD -- v3; git ls-files --others --exclude-standard v3; } |
             grep -E '\.(cpp|cc|h)$' | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)

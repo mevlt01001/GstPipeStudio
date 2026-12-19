@@ -371,3 +371,31 @@ gps-element remove <id>                        # çöp kutusuna; cevap: kalan el
 
 Testler: `files_test` (çöp kutusu), `places_test`, `templates_test`, `store_test` (yeni bölümler), `cli_doc_test.py`,
 `cli_element_test.py` (iki fabrikalı modülden biri silinince öteki çalışır).
+
+## 11. 8e yapıldı — ortam ve destek: `gps-doctor` (2026-12-19)
+
+- **`os.machine` (L1, yeni):** bilgisayarın ne olduğu: sistem (`/etc/os-release`), işlemci (`uname`), NVIDIA sürücüsü
+  (`/proc/driver/nvidia/version`), kullanıcı ve ana makinenin adı. Yalnız programlar okur.
+- **`doc.support` (L0, yeni):** destek raporu, v2'nin kuralları: ne yazdığı ve hangi sırayla; bilgisayardan hiç çıkmayanlar (ev
+  klasörü `~` olur, başka bir `/home/<ad>` da; ana makinenin ve kullanıcının adı tam kelime olarak `<host>`, `<user>` olur; önce
+  ana makine, çünkü adında çoğu zaman kullanıcının adı geçer); satır en çok 300 karakter; GitHub issue linki 6000 karaktere
+  sığmazsa en eski log satırları çıkar. Log bir kez gizlenir ve ölçülür (ilk yazılışı her satır için baştan yapıyordu, 1000
+  satırda dakikalar sürdü).
+- **`gps-doctor` (yeni program):**
+
+```
+gps-doctor check        # {"ready","text","app","system","arch","driver","gstreamer","minimum","nvidia_elements"}; çıkış 0 hazır, 1 değil
+gps-doctor report [--title <metin>] [--action <metin>] [--validation <metin>] [--log <dosya>]
+                        # {"title","body","url"}; bir şey açmaz, linki açmak arayüzün işi
+```
+
+`check`'in kararı `doc.environment`'ın (`Check`, `kMinGst`); program yalnız sorup yazar.
+
+**Lint'te bir açık kapandı.** `lint.sh --all` yalnız git'in izlediği dosyalara bakıyordu; commit edilmemiş yeni dosyalar
+denetlenmiyordu (8c'nin `doc.versions`'ı commit'ten önce böyle kaçtı; şimdi denetlendi, temiz). Artık yeni dosyalar da
+denetleniyor.
+
+Testler: `machine_test`, `support_test`, `cli_doctor_test.py` (yeni).
+
+**Kalan:** v2'nin tanı logu (`diagnosticlog`: kanallara ayrılmış uygulama logu) yok; raporun `--log`'u bir dosya alır. Logu kimin
+yazacağı arayüzle (Adım 9) birlikte karar verilecek.
