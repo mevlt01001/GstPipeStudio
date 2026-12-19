@@ -8,6 +8,11 @@
 //   gps-doc backups                            hot exit's, not saved
 //   gps-doc recover <backup id> <pipeline.conf>
 //   gps-doc discard <backup id>
+//   gps-doc templates                          the library's and
+//   GPS_TEMPLATE_PATH's gps-doc template-rename <name> <new name>  the user's
+//   library only gps-doc template-remove <name>             to the trash
+//   gps-doc template-export <name> <file.conf>
+//   gps-doc template-import <file.conf> [<name>]
 // One JSON line on stdout; logs on stderr. Exit: 0 done, 1 not done (the file
 // is as it was), 2 usage or GStreamer cannot start. Each call opens the file,
 // does one thing and writes it: the file is the state. A gate: it reads
@@ -27,6 +32,7 @@
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
 #include "doc/session/session.h"
+#include "doc/templates/templates.h"
 #include "doc/versions/versions.h"
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
@@ -48,7 +54,9 @@ const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
     "<pipeline.conf> <operations JSON | -> | operations | versions "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
-    "discard <backup id>";
+    "discard <backup id> | templates | template-rename <name> <new name> | "
+    "template-remove <name> | template-export <name> <file.conf> | "
+    "template-import <file.conf> [<name>]";
 
 int Usage(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
@@ -106,6 +114,23 @@ int Backups(os::JsonOut& out, const doc::Backups& backups) {
   return 0;
 }
 
+int Templates(os::JsonOut& out, const os::Places& places) {
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("templates").BeginArray();
+  for (const doc::TemplateFile& t :
+       doc::TemplateFiles("", places.TemplateLibraries())) {
+    w.BeginObject().Key("name").String(t.name).Key("path").String(t.path).End();
+  }
+  out.Line(w.End().End().str());
+  return 0;
+}
+
+// What the library's template commands did: the templates as they are now.
+int Library(os::JsonOut& out, const os::Places& places,
+            const std::optional<std::string>& not_done) {
+  return not_done ? Failed(out, *not_done) : Templates(out, places);
+}
+
 std::optional<doc::Backup> Find(const doc::Backups& backups,
                                 const std::string& id) {
   for (doc::Backup& b : backups.List()) {
@@ -134,6 +159,29 @@ int main(int argc, char** argv) {
     if (!Find(backups, args[1])) return Failed(out, "no backup " + args[1]);
     backups.Remove(args[1]);
     return Backups(out, backups);
+  }
+  const std::string& library = places.templates;  // the user's, writable
+  if (command == "templates" && args.size() == 1) {
+    return Templates(out, places);
+  }
+  if (command == "template-rename" && args.size() == 3) {
+    return Library(out, places, doc::RenameTemplate(library, args[1], args[2]));
+  }
+  if (command == "template-remove" && args.size() == 2) {
+    return Library(out, places,
+                   doc::RemoveTemplate(library, args[1], places.trash));
+  }
+  if (command == "template-export" && args.size() == 3) {
+    return Library(
+        out, places,
+        doc::ExportTemplate(library, args[1], os::AbsolutePath(args[2])));
+  }
+  if (command == "template-import" && (args.size() == 2 || args.size() == 3)) {
+    const auto imported = doc::ImportTemplate(
+        library, os::AbsolutePath(args[1]), args.size() == 3 ? args[2] : "");
+    const auto* why = std::get_if<std::string>(&imported);
+    return Library(out, places,
+                   why ? std::optional<std::string>(*why) : std::nullopt);
   }
   const bool fits = (command == "new" && args.size() == 2) ||
                     (command == "show" && args.size() == 2) ||

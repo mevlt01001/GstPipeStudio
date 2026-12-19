@@ -18,6 +18,7 @@
 #include "doc/conffile/conffile.h"
 #include "doc/versions/versions.h"
 #include "model/graph/graph.h"
+#include "os/files/files.h"
 #include "testing/check.h"
 
 namespace doc = gps::doc;
@@ -235,6 +236,31 @@ int main(int argc, char** argv) {
                "nothing in the document"));
   GPS_CHECK(Contains(
       doc::SaveTemplate(good, source, "", lib, false).value_or(""), "no name"));
+
+  std::puts("-- the library: rename, export, import, remove");
+  GPS_CHECK(!doc::RenameTemplate(lib, "whole rig", "rig two"));
+  GPS_CHECK(!gps::os::Exists(lib + "/whole_rig.conf"));
+  const auto renamed = source("rig two");
+  GPS_CHECK(std::holds_alternative<Graph>(renamed) &&
+            std::get<Graph>(renamed).header().name == "rig two");
+  GPS_CHECK(Contains(doc::RenameTemplate(lib, "none", "x").value_or(""),
+                     "no template named none"));
+  const std::string out = std::string(base) + "/out.conf";
+  GPS_CHECK(!doc::ExportTemplate(lib, "rig two", out) &&
+            gps::os::ReadFile(out) == gps::os::ReadFile(lib + "/rig_two.conf"));
+  GPS_CHECK(Contains(doc::ExportTemplate(lib, "rig two", out).value_or(""),
+                     "already"));  // not over a file
+  GPS_CHECK(std::get<std::string>(doc::ImportTemplate(lib, out, "")) ==
+            "there is a template at " + lib + "/rig_two.conf already");
+  const auto imported = doc::ImportTemplate(lib, out, "rig three");
+  GPS_CHECK(std::holds_alternative<doc::TemplateFile>(imported) &&
+            std::get<doc::TemplateFile>(imported).path ==
+                lib + "/rig_three.conf");
+  const std::string trash = std::string(base) + "/trash";
+  GPS_CHECK(!doc::RemoveTemplate(lib, "rig three", trash));
+  GPS_CHECK(!gps::os::Exists(lib + "/rig_three.conf") &&
+            gps::os::Exists(trash + "/files/rig_three.conf"));
+  GPS_CHECK(!std::holds_alternative<Graph>(source("rig three")));
 
   const std::string away = std::string(base) + "/away";
   GPS_CHECK(

@@ -329,4 +329,11 @@ wire::ElementList ListOf(const std::vector<Entry>& entries) {
   return list;
 }
 
+std::optional<std::string> Workshop::Remove(const std::string& id,
+                                            const std::string& trash) {
+  if (auto why = store_.Remove(id, trash)) return why;
+  catalog_.Refresh();
+  return std::nullopt;
+}
+
 }  // namespace gps::forge

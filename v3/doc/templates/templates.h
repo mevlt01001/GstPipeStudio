@@ -56,6 +56,23 @@ std::optional<std::string> SaveTemplate(const model::Graph& doc,
                                         const std::string& name,
                                         const std::string& library,
                                         bool overwrite);
+
+// The templates of one library folder, kept: renamed (references to the old
+// name are not changed), moved to the trash, written out to a file (not over
+// one), taken in from a file (name "": the name it holds, or its file's).
+// Why not, or nullopt; Import says the template's name.
+std::optional<std::string> RenameTemplate(const std::string& library,
+                                          const std::string& from,
+                                          const std::string& to);
+std::optional<std::string> RemoveTemplate(const std::string& library,
+                                          const std::string& name,
+                                          const std::string& trash);
+std::optional<std::string> ExportTemplate(const std::string& library,
+                                          const std::string& name,
+                                          const std::string& file);
+std::variant<TemplateFile, std::string> ImportTemplate(
+    const std::string& library, const std::string& file,
+    const std::string& name);
 // What a document in folder needs to be opened there without the libraries:
 // each template it refers to, itself opened, in <folder>/templates when it is
 // not there. One that is not found is left out.

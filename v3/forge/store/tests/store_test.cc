@@ -223,6 +223,13 @@ int main() {
     GPS_CHECK(is(State::kOutdated, Installed::kOld));
     put("el/.build-status.json", "not json");
     GPS_CHECK(is(State::kNeedsBuild, Installed::kOld));
+    // removed: the sources to the trash, the installed module gone
+    const std::string trash = tmp.path() + "/trash";
+    GPS_CHECK(!s.Remove("el", trash));
+    GPS_CHECK(!s.Find("el") && !os::Exists(module) &&
+              os::ReadFile(trash + "/files/el/el.cpp").has_value());
+    GPS_CHECK(s.Remove("el", trash).value_or("") ==
+              "there is no custom element el");
   }
   {  // from elsewhere
     const std::string own = tmp.path() + "/bringing",

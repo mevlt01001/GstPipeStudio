@@ -56,6 +56,9 @@ Places places() {
   p.templates = data + "/templates";
   p.mcp_audit = folder("GPS_MCP_AUDIT_DIR", state + "/mcp");
   p.backups = state + "/backups";
+  p.trash = user.empty()
+                ? folder("XDG_DATA_HOME", Home() + "/.local/share") + "/Trash"
+                : AbsolutePath(user) + "/trash";
   p.template_path = PathList(Variable("GPS_TEMPLATE_PATH"));
   return p;
 }

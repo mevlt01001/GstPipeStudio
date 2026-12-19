@@ -12,11 +12,13 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <fstream>
 #include <ios>
 #include <optional>
@@ -242,6 +244,48 @@ void Remove(const std::string& path) {
         return ::remove(one);
       },
       16, FTW_DEPTH | FTW_PHYS);
+}
+
+std::optional<std::string> MoveToTrash(const std::string& path,
+                                       const std::string& trash) {
+  const std::string full = AbsolutePath(path);
+  if (!Exists(full)) return "there is nothing at " + full;
+  for (const char* part : {"/files", "/info"}) {
+    if (auto why = MakeFolder(trash + part)) return why;
+  }
+  const std::string base = full.substr(full.rfind('/') + 1);
+  std::string name = base;
+  for (int n = 2; Exists(trash + "/files/" + name) ||
+                  Exists(trash + "/info/" + name + ".trashinfo");
+       ++n) {
+    name = base + "." + std::to_string(n);
+  }
+  std::string url;  // the path, percent-encoded but for its safe characters
+  for (const unsigned char c : full) {
+    if (std::isalnum(c) || std::strchr("/-_.~", c)) {
+      url += static_cast<char>(c);
+    } else {
+      char hex[4];
+      std::snprintf(hex, sizeof hex, "%%%02X", c);
+      url += hex;
+    }
+  }
+  const std::time_t now = std::time(nullptr);
+  std::tm local{};
+  localtime_r(&now, &local);
+  char date[32];
+  std::strftime(date, sizeof date, "%Y-%m-%dT%H:%M:%S", &local);
+  const std::string info = trash + "/info/" + name + ".trashinfo";
+  if (auto why = WriteFileAtomic(info, "[Trash Info]\nPath=" + url +
+                                           "\nDeletionDate=" + date + "\n")) {
+    return why;
+  }
+  if (::rename(full.c_str(), (trash + "/files/" + name).c_str()) != 0) {
+    const std::string why = std::strerror(errno);
+    ::remove(info.c_str());
+    return "cannot move " + full + " to the trash: " + why;
+  }
+  return std::nullopt;
 }
 
 std::int64_t WrittenAt(const std::string& path) {

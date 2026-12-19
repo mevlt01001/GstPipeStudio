@@ -92,6 +92,10 @@ class Store {
   std::optional<std::string> Record(const std::string& id, const Build& build);
   std::optional<std::string> Publish(
       const std::string& id);  // puts the built module into Binaries()
+  // Its folder (the sources) to the trash, its installed module gone: GStreamer
+  // no longer finds it. A module another element also comes from stays.
+  std::optional<std::string> Remove(const std::string& id,
+                                    const std::string& trash);
 
   // Bringing elements in from elsewhere. The string says why not; nothing is
   // then left of it.

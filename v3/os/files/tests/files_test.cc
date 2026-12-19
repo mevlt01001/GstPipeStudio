@@ -183,5 +183,28 @@ int main() {
   GPS_CHECK_EQ(gps::os::AbsolutePath("/"), std::string("/"));
   GPS_CHECK(gps::os::AbsolutePath("x").size() > 2 &&
             gps::os::AbsolutePath("x")[0] == '/');
+  std::puts("-- to the trash: put where a file manager finds it");
+  {
+    const gps::os::TempFolder t("gps-trash");
+    const std::string trash = t.path() + "/Trash";
+    GPS_CHECK(!gps::os::WriteFileAtomic(t.path() + "/a b.conf", "x"));
+    GPS_CHECK(!gps::os::MoveToTrash(t.path() + "/a b.conf", trash));
+    GPS_CHECK(!gps::os::Exists(t.path() + "/a b.conf") &&
+              gps::os::ReadFile(trash + "/files/a b.conf") == "x");
+    const auto info = gps::os::ReadFile(trash + "/info/a b.conf.trashinfo");
+    GPS_CHECK(info &&
+              gps::testing::Contains(
+                  *info, "[Trash Info]\nPath=" + t.path() + "/a%20b.conf") &&
+              gps::testing::Contains(*info, "DeletionDate="));
+    GPS_CHECK(!gps::os::WriteFileAtomic(t.path() + "/a b.conf", "y"));
+    GPS_CHECK(!gps::os::MakeFolder(t.path() + "/dir"));
+    GPS_CHECK(!gps::os::MoveToTrash(t.path() + "/a b.conf", trash) &&
+              !gps::os::MoveToTrash(t.path() + "/dir", trash));
+    GPS_CHECK(gps::os::ReadFile(trash + "/files/a b.conf.2") == "y" &&
+              gps::os::IsFolder(trash + "/files/dir"));
+    GPS_CHECK(gps::testing::Contains(
+        gps::os::MoveToTrash(t.path() + "/none", trash).value_or(""),
+        "nothing at"));
+  }
   return gps::testing::Finish("files_test");
 }

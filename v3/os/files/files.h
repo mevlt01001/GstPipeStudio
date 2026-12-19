@@ -45,6 +45,11 @@ std::optional<std::string> CopyFile(const std::string& from,
                                     const std::string& to);
 void Remove(const std::string& path);  // a file, or a folder with everything in
                                        // it; nothing when it is not there
+// A file or a folder moved to a trash folder the freedesktop way (files/ and
+// info/<name>.trashinfo), where a file manager can put it back; why not, or
+// nullopt. Nothing is moved when the trash is on another disk.
+std::optional<std::string> MoveToTrash(const std::string& path,
+                                       const std::string& trash);
 // When a file was last written, in whole seconds; 0 when there is none.
 std::int64_t WrittenAt(const std::string& path);
 void SetWrittenAt(const std::string& path, std::int64_t seconds);

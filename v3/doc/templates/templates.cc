@@ -296,6 +296,89 @@ std::optional<std::string> SaveTemplate(const Graph& doc,
   return os::WriteFileAtomic(path, text);
 }
 
+namespace {
+
+// The library's template of that name, or why there is none.
+std::variant<TemplateFile, std::string> Own(const std::string& library,
+                                            const std::string& name) {
+  for (const TemplateFile& f : TemplateFiles("", {library})) {
+    if (f.name == name) return f;
+  }
+  return "there is no template named " + name + " in " + library;
+}
+
+// The graph written as the template name in the library, not over another.
+std::variant<TemplateFile, std::string> Write(const std::string& library,
+                                              Graph content,
+                                              const std::string& name,
+                                              const std::string& replacing) {
+  if (name.empty()) return std::string("the template has no name");
+  const std::string path = FileOf(library, name);
+  if (path != replacing && os::Exists(path)) {
+    return "there is a template at " + path + " already";
+  }
+  Graph::Header header = content.header();
+  header.name = name;
+  content.SetHeader(header);
+  if (auto why = os::WriteFileAtomic(path, WriteConf(content))) return *why;
+  return TemplateFile{name, path};
+}
+
+}  // namespace
+
+std::optional<std::string> RenameTemplate(const std::string& library,
+                                          const std::string& from,
+                                          const std::string& to) {
+  const auto own = Own(library, from);
+  if (const auto* why = std::get_if<std::string>(&own)) return *why;
+  const std::string old = std::get<TemplateFile>(own).path;
+  auto read = ReadConf(os::ReadFile(old).value_or(""));
+  if (const auto* e = std::get_if<ConfError>(&read)) {
+    return old + ": " + e->text();
+  }
+  const auto written =
+      Write(library, std::get<Graph>(std::move(read)), to, old);
+  if (const auto* why = std::get_if<std::string>(&written)) return *why;
+  if (std::get<TemplateFile>(written).path != old) os::Remove(old);
+  return std::nullopt;
+}
+
+std::optional<std::string> RemoveTemplate(const std::string& library,
+                                          const std::string& name,
+                                          const std::string& trash) {
+  const auto own = Own(library, name);
+  if (const auto* why = std::get_if<std::string>(&own)) return *why;
+  return os::MoveToTrash(std::get<TemplateFile>(own).path, trash);
+}
+
+std::optional<std::string> ExportTemplate(const std::string& library,
+                                          const std::string& name,
+                                          const std::string& file) {
+  const auto own = Own(library, name);
+  if (const auto* why = std::get_if<std::string>(&own)) return *why;
+  if (os::Exists(file)) return "there is a file at " + file + " already";
+  return os::CopyFile(std::get<TemplateFile>(own).path, file);
+}
+
+std::variant<TemplateFile, std::string> ImportTemplate(
+    const std::string& library, const std::string& file,
+    const std::string& name) {
+  const auto text = os::ReadFile(file);
+  if (!text) return "cannot read " + file;
+  auto read = ReadConf(*text);
+  if (const auto* e = std::get_if<ConfError>(&read)) {
+    return file + ": " + e->text();
+  }
+  Graph& content = std::get<Graph>(read);
+  if (content.elements().empty()) return file + " holds no elements";
+  std::string chosen = name.empty() ? content.header().name : name;
+  if (chosen.empty()) {
+    const std::string base = file.substr(file.rfind('/') + 1);
+    chosen = base.substr(0, base.rfind('.'));
+  }
+  return Write(library, std::move(content), chosen, "");
+}
+
 std::optional<std::string> KeepTemplates(const Graph& doc,
                                          const TemplateSource& source,
                                          const std::string& folder) {

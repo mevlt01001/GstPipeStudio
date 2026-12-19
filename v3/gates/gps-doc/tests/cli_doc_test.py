@@ -82,6 +82,24 @@ with tempfile.TemporaryDirectory() as tmp:
     code, none = run("discard", "002-0")
     check(code == 1 and "no backup" in none["error"], f"no such backup: {none}")
 
+    print("-- the template library: list, import, rename, export, remove")
+    code, listed = run("templates")
+    check(code == 0 and listed["templates"] == [], f"none yet: {listed}")
+    code, imported = run("template-import", doc, "rig")
+    library = os.path.join(user, "data", "templates")
+    check(code == 0 and imported["templates"] == [{"name": "rig", "path": os.path.join(library, "rig.conf")}],
+          f"imported: {imported}")
+    code, renamed = run("template-rename", "rig", "big rig")
+    check(code == 0 and [t["name"] for t in renamed["templates"]] == ["big rig"], f"renamed: {renamed}")
+    out = os.path.join(tmp, "rig-out.conf")
+    code, _ = run("template-export", "big rig", out)
+    check(code == 0 and os.path.exists(out), "exported")
+    code, removed = run("template-remove", "big rig")
+    check(code == 0 and removed["templates"] == [] and
+          os.path.exists(os.path.join(user, "trash", "files", "big_rig.conf")), f"removed: {removed}")
+    code, none = run("template-remove", "big rig")
+    check(code == 1 and "no template named" in none["error"], f"no such template: {none}")
+
     print("-- usage")
     for args in ((), ("edit", doc), ("edit", doc, "{not json"), ("show",), ("fly", doc)):
         code, answer = run(*args)

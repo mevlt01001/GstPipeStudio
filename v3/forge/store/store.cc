@@ -353,6 +353,18 @@ std::optional<std::string> Store::Record(const std::string& id,
                              json::Indented(out.str()));
 }
 
+std::optional<std::string> Store::Remove(const std::string& id,
+                                         const std::string& trash) {
+  const std::optional<Entry> entry = Find(id);
+  if (!entry) return "there is no custom element " + id;
+  if (auto why = os::MoveToTrash(FolderOf(id), trash)) return why;
+  for (const Entry& other : List()) {  // a module of several factories
+    if (other.module == entry->module) return std::nullopt;
+  }
+  os::Remove(Binaries(root_) + "/" + entry->module);
+  return std::nullopt;
+}
+
 std::optional<std::string> Store::Publish(const std::string& id) {
   const auto entry = Find(id);
   const auto bytes = os::ReadFile(BuiltModule(id));

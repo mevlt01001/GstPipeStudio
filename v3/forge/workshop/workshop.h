@@ -82,6 +82,10 @@ class Workshop {
   // A module without its source: an element for each of its factories,
   // installed. Factories that are not seen after all stay installed.
   std::variant<Installation, std::string> ImportModule(const std::string& file);
+  // Its sources to the trash, its module gone; the catalog then no longer
+  // knows its factory. Why not, or nullopt.
+  std::optional<std::string> Remove(const std::string& id,
+                                    const std::string& trash);
 
  private:
   std::variant<Entry, std::string> entry(const std::string& id) const;

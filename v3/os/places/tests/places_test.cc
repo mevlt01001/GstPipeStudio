@@ -32,6 +32,7 @@ int main() {
   GPS_CHECK_EQ(p.mcp_audit,
                S("/home/someone/.local/state/GstPipeStudio/gstpipestudio/mcp"));
   GPS_CHECK(p.template_path.empty());
+  GPS_CHECK_EQ(p.trash, S("/home/someone/.local/share/Trash"));
   const S programs = p.worker.substr(0, p.worker.rfind('/'));
   GPS_CHECK(programs[0] == '/' && p.worker == programs + "/gps-engine-worker");
   GPS_CHECK(p.element_sdk == programs.substr(0, programs.rfind('/')) + "/sdk" &&
@@ -63,6 +64,7 @@ int main() {
   GPS_CHECK(p.plugins == "/u/plugins" && p.templates == "/u/data/templates" &&
             p.mcp_audit == "/u/state/mcp" && p.backups == "/u/state/backups");
   GPS_CHECK(p.TemplateLibraries().back() == "/u/data/templates");
+  GPS_CHECK_EQ(p.trash, S("/u/trash"));  // a test's: never the user's
   GPS_CHECK(p.agent_plugin == "/skills" && p.element_sdk == "/kits" &&
             p.package_kit.rfind("/kit") == p.package_kit.size() - 4);
   GPS_CHECK(p.template_path == (std::vector<S>{"/a", "/b"}));

@@ -10,7 +10,7 @@ import tempfile
 import time
 
 USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
-         " | build <id> | install <id> | import <folder or .so>")
+         " | build <id> | install <id> | import <folder or .so> | remove <id>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -195,6 +195,16 @@ def building(tmp, env):
     refused("", "import", shutil.copy(os.path.join(modules, "libgpstestcrash.so"), os.path.join(tmp, "libgstgpstestcrash.so")))
     refused("There is no plugin none.", "build", "none")
     refused("There is no plugin none.", "install", "none")
+
+    # removed: the sources to the trash; a module another element comes from stays
+    user = {"GPS_USER_DIR": os.path.join(tmp, "user")}
+    code, d, _ = tool("remove", "gpstesttwo", **user)
+    check(code == 0 and "gpstesttwo" not in [r["id"] for r in d["plugins"]], f"remove: {code} {d}")
+    check(state("gpstesttwo_more") == "built current", "the other factory of its module stays")
+    code, d, _ = tool("remove", "gps_far", **user)
+    check(code == 0 and state("gps_far") is None and not os.path.exists(os.path.join(home, "libgstgps_far.so")), f"remove: {d}")
+    check(os.path.exists(os.path.join(tmp, "user", "trash", "files", "gps_far", "gps_far.cpp")), "in the trash")
+    refused("there is no custom element gps_far", "remove", "gps_far", **user)
 
 
 def cmdline(pid):

@@ -24,6 +24,7 @@ struct Places {  // full paths
   std::string templates;  // the template library
   std::string mcp_audit;  // GPS_MCP_AUDIT_DIR
   std::string backups;    // hot exit's: the documents not saved
+  std::string trash;      // what is removed goes here: the desktop's trash
   std::vector<std::string>
       template_path;  // GPS_TEMPLATE_PATH: template folders
                       // to look in, whoever the user is

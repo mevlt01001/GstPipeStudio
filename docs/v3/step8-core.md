@@ -344,3 +344,30 @@ recover, discard).
 
 **Bilinen sınır:** Bir sürümü geri yüklemek için ayrı bir komut yok; sürüm bir `.conf` dosyasıdır, `gps-doc show` ile okunur,
 kopyalanarak geri alınır.
+
+## 10. 8d yapıldı — kütüphaneler komut satırından (2026-12-19)
+
+v2'nin şablon kütüphanesi yeniden adlandırma, silme, dışa ve içe verme biliyordu; özel elemanlar silinebiliyordu. v3'te bunlar
+yoktu, şimdi komut satırından var. Silinen her şey kalıcı olarak gitmez, masaüstünün çöp kutusuna gider (v2 de öyleydi).
+
+- **`os.files`:** `MoveToTrash(path, trash)`: freedesktop çöp kutusu (`files/` ve `info/<ad>.trashinfo`); dosya yöneticisi geri
+  koyabilir. Aynı adda bir şey varsa `.2`, `.3` eklenir.
+- **`os.places`:** `trash`: `$XDG_DATA_HOME/Trash`; `GPS_USER_DIR` verilmişse onun altında `trash` (testler gerçek çöp kutusuna
+  dokunmaz).
+- **`doc.templates`:** `RenameTemplate`, `RemoveTemplate`, `ExportTemplate`, `ImportTemplate`. Yalnız bir kütüphane klasörünün
+  kendi şablonları; adın kuralı yine `SaveTemplate`'inki (dosya adı `SafeName`, var olanın üstüne yazılmaz). Yeniden adlandırma,
+  eski adı kullanan belgeleri değiştirmez (v2 de değiştirmiyordu).
+- **`forge.store` / `forge.workshop`:** `Remove(id, trash)`: kaynak klasörü çöp kutusuna, kurulu modül silinir; katalog yenilenir.
+  Aynı modülden gelen başka bir eleman varsa modül kalır.
+
+```
+gps-doc templates                              # [{"name","path"}]: kullanıcının kütüphanesi ve GPS_TEMPLATE_PATH
+gps-doc template-rename <ad> <yeni ad>         # yalnız kullanıcının kütüphanesinde
+gps-doc template-remove <ad>                   # çöp kutusuna
+gps-doc template-export <ad> <dosya.conf>      # var olan bir dosyanın üstüne değil
+gps-doc template-import <dosya.conf> [<ad>]    # ad verilmezse dosyanın içindeki, o da yoksa dosyanın adı
+gps-element remove <id>                        # çöp kutusuna; cevap: kalan elemanların listesi
+```
+
+Testler: `files_test` (çöp kutusu), `places_test`, `templates_test`, `store_test` (yeni bölümler), `cli_doc_test.py`,
+`cli_element_test.py` (iki fabrikalı modülden biri silinince öteki çalışır).

@@ -3,7 +3,7 @@
 //   gps-element [--plugins <folder>] new <definition.json> | update <id>
 //   <definition.json> | list
 //                                | build <id> | install <id> | import <folder
-//                                or .so>
+//                                or .so> | remove <id>
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
@@ -35,7 +35,7 @@ namespace wire = gps::wire;
 const char* const kUsage =
     "gps-element [--plugins <folder>] new <definition.json> | update <id> "
     "<definition.json> | list"
-    " | build <id> | install <id> | import <folder or .so>";
+    " | build <id> | install <id> | import <folder or .so> | remove <id>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
 constexpr std::int64_t kForceEndMs = 5000;
@@ -90,6 +90,12 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
   }
   if (command == "import" && words.size() == 2) {
     return Imported(workshop, words[1]);
+  }
+  if (command == "remove" && words.size() == 2) {
+    if (auto why = workshop.Remove(words[1], os::places().trash)) {
+      return Said(forge::Failure(*why));
+    }
+    return {0, wire::ToJson(forge::ListOf(workshop.List()))};
   }
   const bool create = command == "new" && words.size() == 2;
   if (!create && !(command == "update" && words.size() == 3)) return Usage();
