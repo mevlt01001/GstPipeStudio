@@ -11,6 +11,7 @@
 #include <vector>
 
 #include <QAction>
+#include <QActionGroup>
 #include <QCloseEvent>
 #include <QKeySequence>
 #include <QLabel>
@@ -38,6 +39,7 @@
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
 #include "qtui/prompt.h"
+#include "qtui/theme.h"
 #include "ui/canvas/canvas.h"
 #include "ui/document/document.h"
 #include "ui/drawer/elementlist.h"
@@ -125,6 +127,10 @@ void Window::Start() {
                       static_cast<Document*>(tabs_->widget(i))->Opened();
                     }
                   });
+}
+
+void Window::ShowScheme(qtui::Scheme scheme) {
+  schemes_.at(scheme)->setChecked(true);
 }
 
 void Window::Open(const std::string& path) {
@@ -267,6 +273,23 @@ void Window::BuildMenus() {
   for (Command c : {Command::kNewElement, Command::kBuildElement}) {
     custom->addAction(actions_[c]);
   }
+  QMenu* view = menuBar()->addMenu("&View");
+  QMenu* theme = view->addMenu("&Theme");
+  auto* group = new QActionGroup(this);
+  for (const auto& [scheme, text] :
+       {std::pair{qtui::Scheme::kSystem, "&System"},
+        std::pair{qtui::Scheme::kDark, "&Dark"},
+        std::pair{qtui::Scheme::kLight, "&Light"}}) {
+    QAction* a = theme->addAction(text);
+    a->setCheckable(true);
+    group->addAction(a);
+    connect(a, &QAction::triggered, this, [this, s = scheme] {
+      qtui::Apply(s);
+      emit SchemeChosen(s);
+    });
+    schemes_[scheme] = a;
+  }
+  schemes_[qtui::Scheme::kSystem]->setChecked(true);
   // Delete on the canvas is the canvas's own key.
   actions_[Command::kDelete]->setShortcutContext(Qt::WidgetShortcut);
 }

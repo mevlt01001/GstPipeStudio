@@ -60,6 +60,10 @@ Places places() {
   p.trash = user.empty()
                 ? folder("XDG_DATA_HOME", Home() + "/.local/share") + "/Trash"
                 : AbsolutePath(user) + "/trash";
+  p.settings =
+      (user.empty() ? folder("XDG_CONFIG_HOME", Home() + "/.config") + app
+                    : AbsolutePath(user) + "/config") +
+      "/settings.ini";
   p.template_path = PathList(Variable("GPS_TEMPLATE_PATH"));
   return p;
 }

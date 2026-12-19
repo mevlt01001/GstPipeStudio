@@ -21,6 +21,9 @@ class C_0015569221689972024407 {
 -Refresh() : void
 -RefreshNow() : void
 -Say(const std::string & text) : void
++SchemeAction(qtui::Scheme scheme) const : QAction *
++SchemeChosen(qtui::Scheme scheme) : void
++ShowScheme(qtui::Scheme scheme) : void
 +Start() : void
 -Target() : ui::Document &
 +action(commands::Command command) const : QAction *
@@ -59,6 +62,7 @@ __
 -ready_ : doc::Readiness
 -refresh_timer_ : QTimer
 -retry_ : QPushButton *
+-schemes_ : std::map<qtui::Scheme,QAction *>
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
 -tabs_ : QTabWidget *

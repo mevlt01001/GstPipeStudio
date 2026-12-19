@@ -8,6 +8,10 @@
 #include <string>
 
 #include <QApplication>
+#include <QObject>
+#include <QSettings>
+#include <QString>
+#include <QVariant>
 
 #include "doc/environment/environment.h"
 #include "engine/supervisor/supervisor.h"
@@ -53,9 +57,16 @@ int main(int argc, char** argv) {
     }
     path = a;
   }
-  gps::qtui::Apply();
 
   const os::Places places = os::places();
+  // The user's choices: the theme, "system" until one is chosen.
+  QSettings settings(QString::fromStdString(places.settings),
+                     QSettings::IniFormat);
+  const auto scheme =
+      gps::qtui::SchemeNamed(
+          settings.value("theme", "system").toString().toStdString())
+          .value_or(gps::qtui::Scheme::kSystem);
+  gps::qtui::Apply(scheme);
   gps::engine::SupervisorEngine engine(
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   // Off the GUI thread, at the start and on Retry.
@@ -73,6 +84,13 @@ int main(int argc, char** argv) {
                           {places.plugins, places.element_sdk},
                           places.backups},
                          check);
+  window.ShowScheme(scheme);
+  QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,
+                   [&settings](gps::qtui::Scheme chosen) {
+                     settings.setValue(
+                         "theme", QString::fromStdString(
+                                      std::string(gps::qtui::NameOf(chosen))));
+                   });
   window.show();
   window.Start();
   if (!path.empty()) window.Open(os::AbsolutePath(path));

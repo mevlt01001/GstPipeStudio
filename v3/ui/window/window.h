@@ -27,6 +27,7 @@
 #include "forge/workshop/workshop.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
+#include "qtui/theme.h"
 #include "ui/document/document.h"
 #include "ui/elementflow/elementflow.h"
 #include "ui/exportflow/exportflow.h"
@@ -70,6 +71,9 @@ class Window : public QMainWindow {
   // In its tab if it is open; else in the current tab when that is untouched,
   // or in a new one.
   void Open(const std::string& path);
+  // The scheme View > Theme shows as chosen; it puts nothing on (the gate
+  // applied it).
+  void ShowScheme(qtui::Scheme scheme);
 
   // What tests and the gate look at; the panes are the current tab's.
   bool idle() const;  // nothing runs in the background, no validation is due
@@ -83,6 +87,13 @@ class Window : public QMainWindow {
   MetricsPane& metrics() const { return document().metrics(); }
   ElementList& elements() const { return *elements_; }
   PropertyForm& properties() const { return *properties_; }
+  QAction* SchemeAction(qtui::Scheme scheme) const {
+    return schemes_.at(scheme);
+  }
+
+ signals:
+  // View > Theme: it is on already; the gate keeps the choice.
+  void SchemeChosen(gps::qtui::Scheme scheme);
 
  protected:
   void closeEvent(QCloseEvent* event) override;
@@ -122,6 +133,7 @@ class Window : public QMainWindow {
   QPushButton* cancel_;
   QPushButton* retry_;
   std::map<commands::Command, QAction*> actions_;
+  std::map<qtui::Scheme, QAction*> schemes_;  // View > Theme
   QTimer refresh_timer_;
   ElementFlow custom_;           // custom elements
   qtui::Background background_;  // last: gone first, its work waited for

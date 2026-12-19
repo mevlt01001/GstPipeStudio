@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include <QEvent>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QListWidgetItem>
@@ -49,6 +50,17 @@ ElementList::ElementList(QWidget* parent)
 
 ElementList::~ElementList() = default;
 
+void ElementList::changeEvent(QEvent* event) {
+  QWidget::changeEvent(event);
+  if (!qtui::IsSchemeChange(*event)) return;
+  for (int i = 0; i < list_->count(); ++i) {
+    QListWidgetItem* item = list_->item(i);
+    if (item->data(kTemplateRole).toBool()) {
+      item->setForeground(qtui::Current().accent);
+    }
+  }
+}
+
 void ElementList::Show(const std::vector<model::FactoryEntry>& factories,
                        const std::vector<std::string>& templates) {
   list_->clear();
@@ -58,7 +70,7 @@ void ElementList::Show(const std::vector<model::FactoryEntry>& factories,
     item->setData(kNameRole, QString::fromStdString(name));
     item->setData(kTemplateRole, true);
     item->setData(kSearchRole, QString::fromStdString(name));
-    item->setForeground(qtui::Dark().accent);
+    item->setForeground(qtui::Current().accent);
     list_->addItem(item);  // the list owns it
   }
   for (const model::FactoryEntry& f : factories) {

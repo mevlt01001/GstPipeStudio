@@ -46,7 +46,7 @@ class Chart : public QWidget {
 
  protected:
   void paintEvent(QPaintEvent* /*event*/) override {
-    const qtui::Colors& c = qtui::Dark();
+    const qtui::Colors& c = qtui::Current();
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     p.setFont(qtui::UiFont(9));

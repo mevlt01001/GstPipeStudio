@@ -24,6 +24,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 
+class QEvent;
 class QGraphicsPathItem;
 class QKeyEvent;
 class QMouseEvent;
@@ -78,6 +79,7 @@ class CanvasView : public QGraphicsView {
   void mouseDoubleClickEvent(QMouseEvent* event) override;
   void keyPressEvent(QKeyEvent* event) override;
   void wheelEvent(QWheelEvent* event) override;
+  void changeEvent(QEvent* event) override;  // the colours: drawn again
 
  private:
   struct Row {

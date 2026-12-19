@@ -26,6 +26,7 @@ struct Places {  // full paths
   std::string backups;    // hot exit's: the documents not saved
   std::string projects;   // the file that lists the user's projects
   std::string trash;      // what is removed goes here: the desktop's trash
+  std::string settings;   // the window's choices (an INI file): the theme
   std::vector<std::string>
       template_path;  // GPS_TEMPLATE_PATH: template folders
                       // to look in, whoever the user is

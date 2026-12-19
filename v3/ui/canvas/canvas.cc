@@ -15,6 +15,7 @@
 
 #include <QBrush>
 #include <QColor>
+#include <QEvent>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QGraphicsEllipseItem>
@@ -104,7 +105,7 @@ QGraphicsSimpleTextItem* Text(QGraphicsScene& scene, const std::string& text,
 CanvasView::CanvasView(QWidget* parent) : QGraphicsView(parent) {
   setScene(&scene_);
   setRenderHint(QPainter::Antialiasing);
-  setBackgroundBrush(qtui::Dark().background);
+  setBackgroundBrush(qtui::Current().background);
   setDragMode(QGraphicsView::ScrollHandDrag);
   setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
   setFocusPolicy(Qt::StrongFocus);
@@ -117,6 +118,13 @@ void CanvasView::ShowNotes(const Notes& notes) {
   const model::Graph graph = graph_;
   const Pads pads = pads_;
   Show(graph, pads);
+}
+
+void CanvasView::changeEvent(QEvent* event) {
+  QGraphicsView::changeEvent(event);
+  if (!qtui::IsSchemeChange(*event)) return;
+  setBackgroundBrush(qtui::Current().background);  // the scheme changed
+  ShowNotes(notes_);
 }
 
 void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
@@ -179,7 +187,7 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
   for (const layoutengine::Box& m : measured) sizes[m.id] = {m.width, m.height};
   const auto placed = doc::Placement(graph, sizes);
 
-  const qtui::Colors& c = qtui::Dark();
+  const qtui::Colors& c = qtui::Current();
   for (const layoutengine::Box& m : measured) {
     const layoutengine::Placed at = placed.at(m.id);
     const auto notes = notes_.find(m.id);
@@ -319,7 +327,7 @@ void CanvasView::mousePressEvent(QMouseEvent* event) {
   if (const Row* row = PadAt(at, &box); row && row->is_src) {
     drag_ = Drag{box->id, row->pad, row->dot, nullptr};
     drag_->line = scene_.addPath(Curve(row->dot, at),
-                                 QPen(qtui::Dark().accent, 2, Qt::DashLine));
+                                 QPen(qtui::Current().accent, 2, Qt::DashLine));
     return;
   }
   if (const Box* hit = BoxAt(at)) {
@@ -431,7 +439,7 @@ void CanvasView::Choose(const Selection& selection) {
 }
 
 void CanvasView::Paint() {
-  const qtui::Colors& c = qtui::Dark();
+  const qtui::Colors& c = qtui::Current();
   const auto* id = std::get_if<std::string>(&selection_);
   for (const Box& b : boxes_) {
     const bool chosen = id && *id == b.id;

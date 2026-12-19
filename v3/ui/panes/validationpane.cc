@@ -5,13 +5,17 @@
 #include <cstdio>
 #include <string>
 
+#include <QColor>
+#include <QEvent>
 #include <QHeaderView>
 #include <QLabel>
+#include <QPalette>
 #include <QString>
 #include <QStringList>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QVBoxLayout>
+#include <QVariant>
 #include <QWidget>
 #include <Qt>
 
@@ -74,11 +78,7 @@ void ValidationPane::Show(const doc::Validation& validation) {
       (r.ms > 0 ? ms : "");
   if (!r.message.empty()) head += " — " + r.message;
   status_->setText(Q(head));
-  const qtui::Colors& c = qtui::Dark();
-  status_->setStyleSheet("color: " + (!ok          ? c.error
-                                      : r.complete ? c.accent
-                                                   : c.warning)
-                                         .name());
+  tone_ = !ok ? Tone::kError : r.complete ? Tone::kGood : Tone::kWarning;
 
   if (!r.error_element.empty()) Row(r.error_element, "", r.message, true);
   for (const engine::Diagnostic& d : r.diagnostics) {
@@ -100,12 +100,35 @@ void ValidationPane::Show(const doc::Validation& validation) {
   for (const std::string& e : validation.left) {
     Row(e, "", "not played: no source leads to it", false);
   }
+  Color();
 }
 
 void ValidationPane::ShowText(const std::string& text) {
   rows_->clear();
   status_->setText(Q(text));
-  status_->setStyleSheet("color: " + qtui::Dark().muted.name());
+  tone_ = Tone::kMuted;
+  Color();
+}
+
+void ValidationPane::changeEvent(QEvent* event) {
+  QWidget::changeEvent(event);
+  if (qtui::IsSchemeChange(*event)) Color();
+}
+
+void ValidationPane::Color() {
+  const qtui::Colors& c = qtui::Current();
+  const QColor tone = tone_ == Tone::kError     ? c.error
+                      : tone_ == Tone::kGood    ? c.live
+                      : tone_ == Tone::kWarning ? c.warning
+                                                : c.muted;
+  QPalette palette = status_->palette();
+  palette.setColor(QPalette::WindowText, tone);
+  status_->setPalette(palette);
+  for (int i = 0; i < rows_->topLevelItemCount(); ++i) {
+    QTreeWidgetItem* item = rows_->topLevelItem(i);
+    item->setForeground(
+        2, item->data(2, Qt::UserRole).toBool() ? c.error : c.warning);
+  }
 }
 
 int ValidationPane::rows() const { return rows_->topLevelItemCount(); }
@@ -113,7 +136,9 @@ int ValidationPane::rows() const { return rows_->topLevelItemCount(); }
 void ValidationPane::Row(const std::string& element, const std::string& pad,
                          const std::string& message, bool error) {
   auto* item = new QTreeWidgetItem(QStringList{Q(element), Q(pad), Q(message)});
-  item->setForeground(2, error ? qtui::Dark().error : qtui::Dark().warning);
+  item->setData(2, Qt::UserRole, error);
+  item->setForeground(2,
+                      error ? qtui::Current().error : qtui::Current().warning);
   item->setToolTip(2, Q(message));
   rows_->addTopLevelItem(item);  // the tree owns it
 }

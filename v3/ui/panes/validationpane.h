@@ -11,6 +11,7 @@
 
 #include "doc/session/session.h"
 
+class QEvent;
 class QLabel;
 class QTreeWidget;
 
@@ -31,6 +32,9 @@ class ValidationPane : public QWidget {
   void ShowText(const std::string& text);  // "Not validated yet", no rows
   int rows() const;
 
+ protected:
+  void changeEvent(QEvent* event) override;  // the colours: again
+
  signals:
   void ElementClicked(const std::string& element);  // a row of one
 
@@ -38,8 +42,12 @@ class ValidationPane : public QWidget {
   void Row(const std::string& element, const std::string& pad,
            const std::string& message, bool error);
 
+  enum class Tone { kMuted, kError, kGood, kWarning };
+  void Color();  // the status and the rows, in the scheme's colours
+
   QLabel* status_;
   QTreeWidget* rows_;
+  Tone tone_ = Tone::kMuted;
 };
 
 }  // namespace gps::ui

@@ -56,7 +56,7 @@ PropertyForm::PropertyForm(QWidget* parent)
   QFont bold = qtui::UiFont(11);
   bold.setBold(true);
   title_->setFont(bold);
-  subtitle_->setStyleSheet("color: " + qtui::Dark().muted.name());
+  subtitle_->setForegroundRole(QPalette::PlaceholderText);  // muted
   layout->addWidget(title_);
   layout->addWidget(subtitle_);
   auto* scroll = new QScrollArea;

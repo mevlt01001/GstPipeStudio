@@ -23,6 +23,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QLineEdit>
+#include <QObject>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QString>
@@ -466,6 +467,24 @@ int main(int argc, char** argv) {
   }
   GPS_CHECK(Settled(late));
   GPS_CHECK_EQ(center->currentIndex(), 0);
+
+  std::puts("-- View > Theme: on at once, and said to the gate");
+  std::vector<gps::qtui::Scheme> chosen;
+  QObject::connect(&late, &Window::SchemeChosen, &late,
+                   [&chosen](gps::qtui::Scheme s) { chosen.push_back(s); });
+  late.SchemeAction(gps::qtui::Scheme::kLight)->trigger();
+  QApplication::processEvents();  // widgets hear of it in the event loop
+  GPS_CHECK(!gps::qtui::IsDark());
+  GPS_CHECK(late.canvas().backgroundBrush().color() ==
+            gps::qtui::ColorsOf(gps::qtui::Scheme::kLight).background);
+  Shoot(late, "window-light");
+  late.SchemeAction(gps::qtui::Scheme::kDark)->trigger();
+  GPS_CHECK(gps::qtui::IsDark());
+  GPS_CHECK(chosen ==
+            (std::vector<gps::qtui::Scheme>{gps::qtui::Scheme::kLight,
+                                            gps::qtui::Scheme::kDark}));
+  late.ShowScheme(gps::qtui::Scheme::kSystem);
+  GPS_CHECK(late.SchemeAction(gps::qtui::Scheme::kSystem)->isChecked());
   GPS_CHECK(prompt.saves.empty() && prompt.paths.empty() &&
             prompt.names.empty() && prompt.lines.empty());
   return gps::testing::Finish("window_test");

@@ -12,6 +12,7 @@
 
 #include "model/catalog/catalog.h"
 
+class QEvent;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
@@ -31,6 +32,9 @@ class ElementList : public QWidget {
   void Show(const std::vector<model::FactoryEntry>& factories,
             const std::vector<std::string>& templates);
   int shown() const;  // how many the search leaves
+
+ protected:
+  void changeEvent(QEvent* event) override;  // the colours: again
 
  signals:
   // A double click, or Enter on the chosen one.

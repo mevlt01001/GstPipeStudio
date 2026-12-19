@@ -1,47 +1,169 @@
-// theme.cc – see theme.h. The values are v2's dark ones
-// (gui/base/theme/theme.cpp).
+// theme.cc – see theme.h. The values are the "combined" direction of the
+// design (docs/v3/step9-ui.md §2): a neutral graphite or paper, GStreamer's
+// blue for designing, NVIDIA's green for running, GStreamer's red for errors.
 // SPDX-License-Identifier: MIT
 #include "qtui/theme.h"
 
 #include <array>
 #include <cstddef>
+#include <optional>
+#include <string_view>
 
 #include <QApplication>
 #include <QColor>
+#include <QEvent>
 #include <QFont>
 #include <QFontDatabase>
+#include <QGuiApplication>
+#include <QObject>
 #include <QPalette>
+#include <QStyleHints>
+#include <Qt>
 
 namespace gps::qtui {
+namespace {
 
-const Colors& Dark() {
+const Colors& DarkColors() {
   static const Colors kDark{
-      .background = QColor("#111413"),
-      .panel = QColor("#171b1a"),
-      .box = QColor("#1e2322"),
-      .line = QColor("#2a302e"),
-      .line_strong = QColor("#66706b"),
-      .text = QColor("#e6ebe8"),
-      .muted = QColor("#97a19c"),
-      .disabled = QColor("#5d6762"),
-      .accent = QColor("#6edc9f"),
-      .accent_hover = QColor("#8ae6b3"),
-      .on_accent = QColor("#0a1f13"),
-      .live = QColor("#7ab8ff"),
-      .error = QColor("#ff7b72"),
+      .background = QColor("#111214"),
+      .panel = QColor("#17191c"),
+      .raised = QColor("#1f2226"),
+      .box = QColor("#1f2226"),
+      .line = QColor("#2a2e33"),
+      .line_strong = QColor("#6b717a"),
+      .text = QColor("#e7e9ec"),
+      .muted = QColor("#9aa0a8"),
+      .disabled = QColor("#5d636b"),
+      .accent = QColor("#8c8cff"),
+      .accent_hover = QColor("#a5a5ff"),
+      .accent_soft = QColor("#25264a"),
+      .on_accent = QColor("#0c0c2e"),
+      .run = QColor("#76b900"),
+      .on_run = QColor("#0b1400"),
+      .live = QColor("#8fd400"),
+      .error = QColor("#ff6b6b"),
       .warning = QColor("#f2b54a"),
-      .grid = QColor("#232927"),
-      .element_header = QColor("#171b1a"),
-      .template_header = QColor("#1c3428"),
-      .link = QColor("#6edc9f"),
-      .selection = QColor("#1c3428"),
+      .grid = QColor("#24272c"),
+      .element_header = QColor("#17191c"),
+      .template_header = QColor("#25264a"),
+      .link = QColor("#6b717a"),
+      .selection = QColor("#25264a"),
+      .nvidia = QColor("#76b900"),
   };
   return kDark;
 }
 
+const Colors& LightColors() {
+  static const Colors kLight{
+      .background = QColor("#f4f5f7"),
+      .panel = QColor("#ffffff"),
+      .raised = QColor("#ffffff"),
+      .box = QColor("#eceef2"),
+      .line = QColor("#dee1e6"),
+      .line_strong = QColor("#868b94"),
+      .text = QColor("#181a1f"),
+      .muted = QColor("#575c66"),
+      .disabled = QColor("#9ea3ab"),
+      .accent = QColor("#3232cc"),
+      .accent_hover = QColor("#2828a8"),
+      .accent_soft = QColor("#e3e3fa"),
+      .on_accent = QColor("#ffffff"),
+      .run = QColor("#76b900"),
+      .on_run = QColor("#0b1400"),
+      .live = QColor("#4f7d00"),
+      .error = QColor("#c81e1e"),
+      .warning = QColor("#8a5a00"),
+      .grid = QColor("#d9dce2"),
+      .element_header = QColor("#ffffff"),
+      .template_header = QColor("#e3e3fa"),
+      .link = QColor("#868b94"),
+      .selection = QColor("#e3e3fa"),
+      .nvidia = QColor("#76b900"),
+  };
+  return kLight;
+}
+
+bool SystemIsDark() {
+  // Unknown (no desktop says): dark, the studio's first look.
+  return QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light;
+}
+
+struct State {
+  Scheme chosen = Scheme::kSystem;  // what Apply was last given
+  const Colors* current = nullptr;
+};
+
+State& Now() {
+  static State state;
+  return state;
+}
+
+void Put(const Colors& c) {
+  Now().current = &c;
+  QPalette palette;
+  palette.setColor(QPalette::Window, c.background);
+  palette.setColor(QPalette::Base, c.panel);
+  palette.setColor(QPalette::AlternateBase, c.raised);
+  palette.setColor(QPalette::Button, c.raised);
+  for (const auto role : {QPalette::WindowText, QPalette::Text,
+                          QPalette::ButtonText, QPalette::ToolTipText}) {
+    palette.setColor(role, c.text);
+    palette.setColor(QPalette::Disabled, role, c.disabled);
+  }
+  palette.setColor(QPalette::PlaceholderText, c.muted);
+  palette.setColor(QPalette::ToolTipBase, c.raised);
+  palette.setColor(QPalette::Mid, c.line);
+  palette.setColor(QPalette::Dark, c.line_strong);
+  palette.setColor(QPalette::Highlight, c.accent);
+  palette.setColor(QPalette::HighlightedText, c.on_accent);
+  palette.setColor(QPalette::Link, c.accent);
+  palette.setColor(QPalette::LinkVisited, c.accent_hover);
+  QApplication::setPalette(palette);
+}
+
+}  // namespace
+
+const Colors& ColorsOf(Scheme scheme) {
+  switch (scheme) {
+    case Scheme::kDark:
+      return DarkColors();
+    case Scheme::kLight:
+      return LightColors();
+    case Scheme::kSystem:
+      break;
+  }
+  return SystemIsDark() ? DarkColors() : LightColors();
+}
+
+const Colors& Current() {
+  return Now().current ? *Now().current : DarkColors();
+}
+
+bool IsDark() { return &Current() == &DarkColors(); }
+
+std::string_view NameOf(Scheme scheme) {
+  switch (scheme) {
+    case Scheme::kDark:
+      return "dark";
+    case Scheme::kLight:
+      return "light";
+    case Scheme::kSystem:
+      break;
+  }
+  return "system";
+}
+
+std::optional<Scheme> SchemeNamed(std::string_view name) {
+  for (const Scheme s : {Scheme::kSystem, Scheme::kDark, Scheme::kLight}) {
+    if (NameOf(s) == name) return s;
+  }
+  return std::nullopt;
+}
+
 QColor SeriesColor(int index) {
+  // Read on both: GStreamer's blue, NVIDIA's green, then four more.
   static constexpr std::array<const char*, 6> kSeries{
-      "#6edc9f", "#7ab8ff", "#38bdf8", "#a78bfa", "#f2b54a", "#34d399"};
+      "#6f6ff2", "#76b900", "#0ea5c6", "#c06ad8", "#e0a030", "#e05a5a"};
   const int n = static_cast<int>(kSeries.size());
   return {kSeries[static_cast<std::size_t>(((index % n) + n) % n)]};
 }
@@ -58,27 +180,26 @@ QFont MonospaceFont(int point_size) {
   return font;
 }
 
-void Apply() {
-  const Colors& c = Dark();
-  QApplication::setStyle("Fusion");
-  QApplication::setFont(UiFont());
-  QPalette palette;
-  palette.setColor(QPalette::Window, c.background);
-  palette.setColor(QPalette::Base, c.panel);
-  palette.setColor(QPalette::AlternateBase, QColor("#151918"));
-  palette.setColor(QPalette::Button, c.box);
-  for (const auto role : {QPalette::WindowText, QPalette::Text,
-                          QPalette::ButtonText, QPalette::ToolTipText}) {
-    palette.setColor(role, c.text);
-    palette.setColor(QPalette::Disabled, role, c.disabled);
-  }
-  palette.setColor(QPalette::PlaceholderText, c.muted);
-  palette.setColor(QPalette::ToolTipBase, c.box);
-  palette.setColor(QPalette::Highlight, c.accent);
-  palette.setColor(QPalette::HighlightedText, c.on_accent);
-  palette.setColor(QPalette::Link, c.accent);
-  palette.setColor(QPalette::LinkVisited, c.accent_hover);
-  QApplication::setPalette(palette);
+bool IsSchemeChange(const QEvent& event) {
+  return event.type() == QEvent::PaletteChange ||
+         event.type() == QEvent::ApplicationPaletteChange;
+}
+
+void Apply(Scheme scheme) {
+  static const bool kFollowing = [] {  // once: the desktop's changes
+    QObject::connect(QGuiApplication::styleHints(),
+                     &QStyleHints::colorSchemeChanged, qApp, [] {
+                       if (Now().chosen == Scheme::kSystem) {
+                         Put(ColorsOf(Scheme::kSystem));
+                       }
+                     });
+    QApplication::setStyle("Fusion");
+    QApplication::setFont(UiFont());
+    return true;
+  }();
+  (void)kFollowing;
+  Now().chosen = scheme;
+  Put(ColorsOf(scheme));
 }
 
 }  // namespace gps::qtui
