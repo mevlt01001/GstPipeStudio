@@ -2,8 +2,10 @@
 // packaged pipeline. See table.h.
 // SPDX-License-Identifier: MIT
 #include <string>
+#include <utility>
 
 #include "ai/tools/table.h"
+#include "forge/script/script.h"
 #include "forge/spec/spec.h"
 
 namespace gps::ai {
@@ -24,11 +26,20 @@ When no installed element does what is needed, make one, in C++17. It is compile
 
 1. `scaffold_custom_plugin` with a definition: writes a source that compiles as it is and passes the stream on.
    With the id of one that is there, its definition is changed and your code stays.
-2. `get_custom_plugin_code`, put your code into it, send the **whole** file back with `update_custom_plugin_code`.
-   The file is in parts, each between `// gps:frozen <name>` or `// gps:hole <name>` and `// gps:end <name>`.
-   Write only in the holes (`includes`, `work`, `helpers`); a changed frozen part is refused, the definition writes
-   them. (A file made before parts has `// BEGIN GPS_…` / `// END GPS_…` regions instead: leave those as they are.)
-3. `build_custom_plugin`. When `status` is not `ok`, `diagnostics` and `message` say why: mend the code, build again.
+2. Write its work, in one of three ways. The C++ file is always the truth; the other two write it.
+   - **The element language** (a `VideoFilter`, `AudioFilter`, `Transform`, `Source` or `Sink`): write a short script
+     and send it with `set_custom_plugin_script`. It is checked first: with an error nothing is written, and
+     `problems` say the line, the column and why. See "The element language" below. The easiest way.
+   - **Blocks**: `get_custom_plugin_blocks` gives the work as blocks and the `palette` of blocks its kind can use,
+     each with its words and its script; change the blocks and send them with `set_custom_plugin_blocks`.
+   - **C++**: the file is in parts, each between `// gps:frozen <name>` or `// gps:hole <name>` and `// gps:end <name>`.
+     `get_custom_plugin_parts` lists them. Write a hole (`includes`, `work`, `helpers`) with `set_custom_plugin_hole`,
+     or send the **whole** file (`get_custom_plugin_code`) back with `update_custom_plugin_code`. A changed frozen part
+     is refused: the definition writes them. (A file made before parts has `// BEGIN GPS_…` / `// END GPS_…` regions
+     instead: leave those as they are.)
+3. `analyze_custom_plugin` checks the C++ without building it, in seconds; then `build_custom_plugin`. When `status` is
+   not `ok`, `diagnostics` and `message` say why, each diagnostic with its `part` and, under a script, its `scriptLine`:
+   mend it, build again.
 4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`.
 
 ## The definition
@@ -82,6 +93,28 @@ The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and 
   in the `includes` hole. A library: name its pkg-config
   package in `extraPkgConfig`.
 - A picture that changes its size or format is no `VideoFilter`: use `Transform`, or put `videoscale` / `videoconvert` beside it.
+)";
+
+const char* const kLanguage = R"(
+## The element language
+A Python-like text for the work of an element: each line becomes C++ in the `work` hole, which keeps the script
+above its C++. Indent with four spaces. The script has one hook, the kind's:
+)";
+
+const char* const kLanguageRest = R"(
+- A name holds a number, a text or True/False: `n = 0`, `n += 1`. A property `my-gain` is the name `my_gain`, read only.
+- `if …:`, `elif …:`, `else:`, `for i in range(10):`, `while …:`, `break`, `continue`, `return` (ends the work), `pass`.
+- Numbers, `"text"`, `True`, `False`; `+ - * / // %`, `== != < <= > >=`, `and or not`; `clamp(v, lowest, highest)`,
+  `min`, `max`, `abs`, `int`, `float`, `round`, `sqrt`. A channel is kept from 0 to 255, a sample from -1 to 1.
+- `print(a, b)` writes a line to the terminal, `log(a, b)` to GStreamer's log.
+- `cpp:` with C++ lines indented under it: they go in as they are. `# a note` is kept, as a `// note` in the C++.
+
+The example's work, as a script:
+```text
+on frame(f):
+    for p in f.pixels():
+        p.r = clamp(p.r + amount, 0, 255)
+```
 )";
 
 const char* const kRuntime = R"(# Packaged pipelines
@@ -162,7 +195,34 @@ std::string Keys() {
 
 }  // namespace
 
-std::string ElementGuide() { return kElement + Keys() + kExample; }
+// Each kind's hook and what it is given, as forge.script says them.
+std::string Hooks() {
+  using gps::forge::Archetype;
+  std::string out = "\n| Kind | Hook | Gives |\n|---|---|---|\n";
+  const std::pair<Archetype, const char*> kinds[]{
+      {Archetype::kVideoFilter, "VideoFilter"},
+      {Archetype::kAudioFilter, "AudioFilter"},
+      {Archetype::kTransform, "Transform"},
+      {Archetype::kSink, "Sink"},
+      {Archetype::kSource, "Source"}};
+  for (const auto& [kind, name] : kinds) {
+    forge::Spec spec;
+    spec.archetype = kind;
+    std::string hook, gives;
+    for (const forge::ScriptWord& w : forge::WordsOf(spec)) {
+      if (w.shape == "hat") hook = w.script;
+      if (w.family == "Frame" || w.family == "Audio" || w.family == "Buffer") {
+        gives += (gives.empty() ? "`" : ", `") + w.script + "`";
+      }
+    }
+    out += "| `" + std::string(name) + "` | `" + hook + "` | " + gives + " |\n";
+  }
+  return out;
+}
+
+std::string ElementGuide() {
+  return kElement + Keys() + kExample + kLanguage + Hooks() + kLanguageRest;
+}
 std::string RuntimeGuide() { return kRuntime; }
 
 }  // namespace gps::ai

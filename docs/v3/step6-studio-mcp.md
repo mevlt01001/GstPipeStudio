@@ -361,6 +361,11 @@ süreçleri yetim bırakırdı. Kayıt seçenekleri (`--client-status` …) sunu
 | `scaffold_custom_plugin` `spec` (nesne ya da metin) | `forge::specOf` → `Workshop::create`; o kimlikte bir eleman varsa `update` (kod kalır) → `ElementReply` |
 | `get_custom_plugin_code` `id` (yeni) | `{"id","path","code"}` |
 | `update_custom_plugin_code` `id`, `source` | `Workshop::setSource`: kaynağı olmayan elemanı reddeder (`This plugin has no editable source.`), atomik yazar → `ElementReply` |
+| `get_custom_plugin_parts` `id` (11g) | `Workshop::PartsOf`: dosyanın parçaları, donuk mu boşluk mu, ne işe yaradığı; elle değişmiş donuk parçalar `changed` → `ElementParts` |
+| `set_custom_plugin_hole` `id`, `hole`, `text` (11g) | `Workshop::SetHole`: yalnız bir boşluğu yazar (`includes`, `work`, `helpers`); donuk parça reddedilir → `ElementReply` |
+| `get_custom_plugin_script` / `set_custom_plugin_script` (11g) | `Workshop::Script` / `SetScript`: işin eleman dilindeki betiği; yazılmadan önce denetlenir, hatada `problems` satır ve sütunla → `ElementScript` |
+| `get_custom_plugin_blocks` / `set_custom_plugin_blocks` (11g) | `Workshop::Blocks` / `SetBlocks`: iş bloklar olarak ve türün `palette`'i; bloklar betik olarak yazılır → `ElementBlocks` |
+| `analyze_custom_plugin` `id` (11g) | `Workshop::Analyze`: derleyici C++'ı derlemeden denetler; her tanı `part` ve `scriptLine` ile → `ElementReply` |
 | `build_custom_plugin` `id` | `Workshop::build`, iyiyse ve durdurulmadıysa `install`. Yanıt: derlemenin `diagnostics`'i ile kurulumun `module` ve `factories`'i, tek `ElementReply`. Süre sınırı yok, iptal edilebilir (v2: 60 sn'de vazgeçer, derleme arkada sürerdi) |
 | `export_pipeline_so` `moduleName`, `outputDir`, `version`?, `description`? | `Session::plan` → `ship::package`; göreli klasör reddedilir |
 | `generate_host_integration_prompt` `moduleName`, `targetAudience`?, `extraNotes`? | başlık + `ship::guideOf(catalog, order)` + notlar. Paketlemez |

@@ -243,7 +243,8 @@ void Protocol() {
     const bool reads =
         name.rfind("get_", 0) == 0 || name.rfind("list_", 0) == 0 ||
         name.rfind("inspect_", 0) == 0 || name == "search_elements" ||
-        name == "generate_host_integration_prompt";
+        name == "generate_host_integration_prompt" ||
+        name == "analyze_custom_plugin";
     GPS_CHECK_EQ(t.Find("annotations") != nullptr, reads);
     if (name != "edit_pipeline") continue;
     const auto& fields = t.Find("inputSchema")
@@ -598,6 +599,56 @@ void elements() {
   GPS_CHECK(Contains(now, "// mine") && Contains(now, "prop_strength_") &&
             !Contains(now, "prop_amount_"));
 
+  std::puts("-- a custom element's work: a script, blocks, a hole, a check");
+  GPS_CHECK(Contains(guide, "| `AudioFilter` | `on samples(a):` |") &&
+            Contains(guide, "`s.value`") &&
+            Contains(guide, "| `Source` | `on buffer(b):` |") &&
+            Contains(guide, "set_custom_plugin_script"));
+  const std::string script =
+      "on frame(f):\n    for p in f.pixels():\n        p.r = clamp(p.r + "
+      "strength, 0, 255)\n";
+  GPS_CHECK(Contains(
+      c.Tool("set_custom_plugin_script",
+             "{\"id\":\"tint\",\"script\":\"" + json::Escape(script) + "\"}"),
+      R"("status":"ok")"));
+  const auto read =
+      json::Parse(c.Tool("get_custom_plugin_script", R"({"id":"tint"})"));
+  GPS_CHECK(read && read->Find("language")->text == "script" &&
+            read->Find("script")->text == script);
+  GPS_CHECK(Contains(
+      c.No("set_custom_plugin_script",
+           R"({"id":"tint","script":"on frame(f):\n    n = amount\n"})"),
+      "there is no name `amount`"));
+  const std::string blocks =
+      c.Tool("get_custom_plugin_blocks", R"({"id":"tint"})");
+  GPS_CHECK(Contains(blocks, R"("block":"for")") &&
+            Contains(blocks, R"("palette":[)"));
+  GPS_CHECK(Contains(
+      c.Tool(
+          "set_custom_plugin_blocks",
+          R"({"id":"tint","blocks":{"hooks":[{"block":"hook","name":"frame","param":"f","body":[{"block":"pass","note":"from blocks"}]}]}})"),
+      R"("status":"ok")"));
+  const auto from_blocks =
+      json::Parse(c.Tool("get_custom_plugin_script", R"({"id":"tint"})"));
+  GPS_CHECK(from_blocks && from_blocks->Find("script")->text ==
+                               "on frame(f):\n    pass  # from blocks\n");
+  GPS_CHECK(Contains(
+      c.No("set_custom_plugin_blocks", R"({"id":"tint","blocks":"{"})"),
+      "The blocks are not a script: the blocks are not JSON"));
+  GPS_CHECK(Contains(c.Tool("get_custom_plugin_parts", R"({"id":"tint"})"),
+                     R"("name":"work","kind":"hole")"));
+  GPS_CHECK(
+      Contains(c.Tool("set_custom_plugin_hole",
+                      R"({"id":"tint","hole":"helpers","text":"// mine2\n"})"),
+               R"("id":"tint")"));
+  GPS_CHECK(Contains(c.Tool("get_custom_plugin_code", R"({"id":"tint"})"),
+                     "// mine2"));
+  GPS_CHECK(Contains(c.No("set_custom_plugin_hole",
+                          R"({"id":"tint","hole":"class","text":""})"),
+                     "the part class is frozen"));
+  GPS_CHECK(Contains(c.No("analyze_custom_plugin", R"({"id":"tint"})"),
+                     "GpsElementSdkConfig.cmake was not found"));
+
   GPS_CHECK_EQ(
       c.No(
           "scaffold_custom_plugin",
@@ -617,7 +668,8 @@ void elements() {
                std::string("scaffold_custom_plugin: spec must be an object"));
   for (const char* tool :
        {"get_custom_plugin_code", "update_custom_plugin_code",
-        "build_custom_plugin"}) {
+        "build_custom_plugin", "get_custom_plugin_parts",
+        "get_custom_plugin_script", "get_custom_plugin_blocks"}) {
     GPS_CHECK(
         Contains(c.No(tool, std::string(R"({"id":"none")") +
                                 (tool[0] == 'u' ? R"(,"source":""})" : "}")),

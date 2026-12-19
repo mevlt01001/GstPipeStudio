@@ -268,6 +268,59 @@ const std::vector<Tool>& Tools() {
         {"source", Type::kText, "the whole file", kRequired}},
        true,
        UpdateCustomPluginCode},
+      {"get_custom_plugin_parts",
+       "The C++ file of a custom element as its parts: each frozen one (the "
+       "definition writes it) or a hole (yours: `includes`, `work`, "
+       "`helpers`), what it is for, its text; `changed` names frozen parts "
+       "changed by hand.",
+       {{"id", Type::kText, "the element's id", kRequired}},
+       false,
+       GetCustomPluginParts},
+      {"set_custom_plugin_hole",
+       "Writes one hole of a custom element's C++ file (`includes`, `work`, "
+       "`helpers`), the rest stays; build it then.",
+       {{"id", Type::kText, "the element's id", kRequired},
+        {"hole", Type::kText, "includes, work or helpers", kRequired},
+        {"text", Type::kText, "the hole's lines", kRequired}},
+       true,
+       SetCustomPluginHole},
+      {"get_custom_plugin_script",
+       "The script of a custom element's work, in the studio's element "
+       "language, and its `problems`; `language` is `cpp` when the work is "
+       "written in C++.",
+       {{"id", Type::kText, "the element's id", kRequired}},
+       false,
+       GetCustomPluginScript},
+      {"set_custom_plugin_script",
+       "Writes a custom element's work from a script in the element language: "
+       "checked, then its C++ goes into the `work` hole. With an error nothing "
+       "is written and `problems` say where (line, column) and why.",
+       {{"id", Type::kText, "the element's id", kRequired},
+        {"script", Type::kText, "the whole script", kRequired}},
+       true,
+       SetCustomPluginScript},
+      {"get_custom_plugin_blocks",
+       "A custom element's work as blocks (the script as JSON), and the "
+       "`palette`: every block its kind can use, with its words, its script "
+       "and the line it must stand under.",
+       {{"id", Type::kText, "the element's id", kRequired}},
+       false,
+       GetCustomPluginBlocks},
+      {"set_custom_plugin_blocks",
+       "Writes a custom element's work from blocks: the `blocks` of "
+       "get_custom_plugin_blocks, changed. They are written as the script, "
+       "and the script as C++.",
+       {{"id", Type::kText, "the element's id", kRequired},
+        {"blocks", Type::kJson, "{\"hooks\": […]}", kRequired}},
+       true,
+       SetCustomPluginBlocks},
+      {"analyze_custom_plugin",
+       "The compiler checks a custom element's C++ without building it, in "
+       "seconds. Each diagnostic names its `part` and, under a script, the "
+       "script's line (`scriptLine`).",
+       {{"id", Type::kText, "the element's id", kRequired}},
+       false,
+       AnalyzeCustomPlugin},
       {"build_custom_plugin",
        "Compiles a custom element and installs it: `add_element` then knows "
        "its id as a factory. When it fails, `diagnostics` "

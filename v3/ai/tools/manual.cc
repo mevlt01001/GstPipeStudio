@@ -165,9 +165,11 @@ const Prompt kPrompts[] = {
               "': " + TextOr(a, "purpose", "ask what it must do") +
               ".\n1. Call search_elements: perhaps an installed element does "
               "it.\n2. Call get_studio_manual with topic element-sdk.\n"
-              "3. Call scaffold_custom_plugin, then get_custom_plugin_code and "
-              "update_custom_plugin_code with the processing in it.\n"
-              "4. Call build_custom_plugin until its status is ok.\n5. Use it "
+              "3. Call scaffold_custom_plugin, then write its work: "
+              "set_custom_plugin_script with a script in the element "
+              "language, or set_custom_plugin_hole with C++.\n"
+              "4. Call analyze_custom_plugin, then build_custom_plugin until "
+              "its status is ok.\n5. Use it "
               "in a small pipeline and call validate_pipeline.";
      }},
     {"host_ui_integration_handoff",

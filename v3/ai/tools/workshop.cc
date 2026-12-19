@@ -1,8 +1,10 @@
-// workshop.cc – the tools of the custom elements: list, define, read, write,
-// build. See table.h.
+// workshop.cc – the tools of the custom elements: list, define, read, write
+// (the file, a hole, the script, the blocks), check, build. See table.h.
 // SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 
+#include <optional>
+#include <string>
 #include <variant>
 
 #include "ai/tools/table.h"
@@ -62,6 +64,58 @@ Answer UpdateCustomPluginCode(const Studio& studio,
                               const json::Value& arguments, const Stop&) {
   return Said(forge::ReplyTo(studio.workshop.SetSource(
       Text(arguments, "id"), Text(arguments, "source"))));
+}
+
+Answer GetCustomPluginParts(const Studio& studio, const json::Value& arguments,
+                            const Stop&) {
+  const wire::ElementParts parts =
+      studio.workshop.PartsOf(Text(arguments, "id"));
+  return {wire::ToJson(parts), parts.status == "ok"};
+}
+
+Answer SetCustomPluginHole(const Studio& studio, const json::Value& arguments,
+                           const Stop&) {
+  const std::string id = Text(arguments, "id");
+  return Said(forge::ReplyTo(studio.workshop.SetHole(
+      id, Text(arguments, "hole"), Text(arguments, "text"))));
+}
+
+Answer GetCustomPluginScript(const Studio& studio, const json::Value& arguments,
+                             const Stop&) {
+  const wire::ElementScript script =
+      studio.workshop.Script(Text(arguments, "id"));
+  return {wire::ToJson(script), script.status == "ok"};
+}
+
+Answer SetCustomPluginScript(const Studio& studio, const json::Value& arguments,
+                             const Stop&) {
+  const wire::ElementScript script = studio.workshop.SetScript(
+      Text(arguments, "id"), Text(arguments, "script"));
+  return {wire::ToJson(script), script.status == "ok"};
+}
+
+Answer GetCustomPluginBlocks(const Studio& studio, const json::Value& arguments,
+                             const Stop&) {
+  const wire::ElementBlocks blocks =
+      studio.workshop.Blocks(Text(arguments, "id"));
+  return {wire::ToJson(blocks), blocks.status == "ok"};
+}
+
+Answer SetCustomPluginBlocks(const Studio& studio, const json::Value& arguments,
+                             const Stop&) {
+  const json::Value& given = *arguments.Find("blocks");
+  const std::string text = given.type == json::Value::Type::kString
+                               ? given.text
+                               : json::Writer().value(given).str();
+  const wire::ElementBlocks blocks =
+      studio.workshop.SetBlocks(Text(arguments, "id"), text);
+  return {wire::ToJson(blocks), blocks.status == "ok"};
+}
+
+Answer AnalyzeCustomPlugin(const Studio& studio, const json::Value& arguments,
+                           const Stop& stop) {
+  return Said(
+      studio.workshop.Analyze(Text(arguments, "id"), std::nullopt, stop));
 }
 
 Answer BuildCustomPlugin(const Studio& studio, const json::Value& arguments,

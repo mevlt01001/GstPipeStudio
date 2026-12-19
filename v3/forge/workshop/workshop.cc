@@ -440,6 +440,11 @@ wire::ElementReply Workshop::Analyze(const std::string& id,
   const Entry& element = std::get<Entry>(found);
   if (element.binary_only) return Failure(kNoSource);
   const std::string package = options_.sdk + "/cmake";
+  if (!os::Exists(package + "/" + kSdkPackage + "Config.cmake")) {
+    return Failure(std::string(kSdkPackage) +
+                   "Config.cmake was not found. Reinstall GstPipeStudio or set "
+                   "GPS_ELEMENT_SDK_DIR to the SDK directory.");
+  }
   const std::string written =
       text ? *text : store_.Text(id, SourceFile(id)).value_or("");
   const os::BuildResult checked =

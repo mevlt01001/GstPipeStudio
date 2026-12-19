@@ -1,6 +1,6 @@
 # Step 11 – the element studio: making a GStreamer element without writing C++
 
-Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11e built. The user's request (2026-12-20, after trying 9d):
+Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11e and 11g built; 11f (the window) is next. The user's request (2026-12-20, after trying 9d):
 building an element should not ask for C++. Code is welcome but not required. Four views of one element are
 wanted: blocks (like Scratch), a small Python-like language, the template split into named parts, and the plain
 C++. Every change in any view is a change to the C++ file. The default editor checks code statically while it
@@ -230,7 +230,13 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   in the C++) and writes a tree back as a script (`PrintScript`), so script → blocks → script gives the same
   script. Each kind's words (`WordsOf`) are the palette, each one checked to compile.
 - **11f** – the window: `ui.elementstudio` (designed first as an artifact, as step 9 was).
-- **11g** – MCP tools and a try with a small model.
+- **11g** (done) – MCP tools: `get_custom_plugin_parts`, `set_custom_plugin_hole`, `get_/set_custom_plugin_script`,
+  `get_/set_custom_plugin_blocks`, `analyze_custom_plugin`. The `element-sdk` guide teaches the three ways (the
+  language first) and its table of hooks is made from `forge::WordsOf`, so the guide and the language cannot
+  disagree. Checked through the real `gps-mcp`: the guide's own script written, a `cpp:` mistake found by
+  `analyze_custom_plugin` on its script line, the blocks sent back unchanged give the same script, built and played
+  (its pixels read back). Not done: a try with a small model (it spends the user's quota; the kit in
+  `~/.cache/gps-mcp-trial` can run it later).
 
 A learning page goes with 11a: an element taken apart, each part of `deneme.cpp` beside the C it replaces, for
 someone who has never made one.

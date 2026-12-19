@@ -54,6 +54,36 @@ def element(m, folder):
     check("blue" in [p["name"] for p in m.tool("inspect_element", factory="tint")["properties"]], "the new property is known")
 
 
+def scripted(m, folder):
+    print("-- an element written in the element language, by the guide's own script")
+    ok, guide = m.call("get_studio_manual", topic="element-sdk")
+    spec = json.loads(re.search(r"```json\n(.*?)```", guide, re.S).group(1))
+    script = re.search(r"```text\n(.*?)```", guide, re.S).group(1)
+    spec.update(id="redden", longName="Redden")
+    check(m.tool("scaffold_custom_plugin", spec=spec)["status"] == "ok", "made")
+    written = m.tool("set_custom_plugin_script", id="redden", script=script)
+    check(written["status"] == "ok" and not [p for p in written["problems"] if p["severity"] == "error"], f"written: {written}")
+    # a mistake in a cpp: block is found by the compiler before a build, on its script line
+    wrong = script + "    cpp:\n        nonsense_call();\n"
+    m.tool("set_custom_plugin_script", id="redden", script=wrong)
+    bad = json.loads(m.no("analyze_custom_plugin", id="redden").removeprefix("analyze_custom_plugin: "))
+    check(any(d["part"] == "work" and d["scriptLine"] == 5 and "nonsense_call" in d["message"] for d in bad["diagnostics"]), f"analyzed: {bad}")
+    m.tool("set_custom_plugin_script", id="redden", script=script)
+    check(m.tool("analyze_custom_plugin", id="redden")["status"] == "ok", "clean")
+    # the same work as blocks, sent back: the same script
+    blocks = m.tool("get_custom_plugin_blocks", id="redden")
+    check(any(e["script"] == "amount" for e in blocks["palette"]), "the palette has the property")
+    m.tool("set_custom_plugin_blocks", id="redden", blocks=blocks["blocks"])
+    check(m.tool("get_custom_plugin_script", id="redden")["script"] == script, "blocks are the script")
+    check(m.tool("build_custom_plugin", id="redden")["factories"] == ["redden"], "built")
+    raw = os.path.join(folder, "r.raw")
+    m.edit({"op": "clear"}, {"op": "add_gst_launch", "description": "videotestsrc num-buffers=1 pattern=black ! videoconvert ! "
+            f"video/x-raw,format=RGBA,width=4,height=4 ! redden amount=99 ! filesink location={raw}"})
+    check(m.tool("probe_pipeline_metrics", durationMs=20000)["status"] == "eos", "played")
+    with open(raw, "rb") as f:
+        check(f.read(4) == bytes([99, 0, 0, 255]), "the picture")
+
+
 def cancelled(m):
     print("-- a build nobody waits for")
     code = m.tool("get_custom_plugin_code", id="tint")["code"]
@@ -63,7 +93,7 @@ def cancelled(m):
     time.sleep(1)
     began = time.monotonic()
     m.send("notifications/cancelled", {"requestId": m.last})
-    state = m.tool("list_custom_plugins")["plugins"][0]  # the next one is answered, and nothing before it
+    state = next(p for p in m.tool("list_custom_plugins")["plugins"] if p["id"] == "tint")  # the next one is answered, and nothing before it
     check(time.monotonic() - began < 5 and state["state"] == "needs-build", f"stopped: {state}")
     m.tool("build_custom_plugin", id="tint")
 
@@ -89,6 +119,7 @@ def main():
         m = Mcp(bin, folder)
         m.ask("initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "test", "version": "1"}, "capabilities": {}})
         element(m, folder)
+        scripted(m, folder)
         cancelled(m)
         package(m, folder)
         code, rest, err = m.end()
