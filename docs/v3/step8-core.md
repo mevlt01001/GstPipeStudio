@@ -1,0 +1,271 @@
+# Adım 8 — arayüzden önce çekirdek: envanter ve kapsam (2026-12-19)
+
+## 1. Karar
+
+Kullanıcının kararı (2026-12-19): arayüzle ilgisi olmayan her şey önce tamamlanır, arayüz en son yapılır. Yeni arayüz ayrı
+yapılacak (artifact ile planlanıyor).
+
+- Arayüz olmasa da her yetenek komut satırından kullanılabilir.
+- Her modül ayrı derlenir.
+- Arayüz yalnız bu modülleri kullanır; kendi kuralı olmaz.
+
+Bu belge 7g'den sonraki durumu sayar (76 modül, `72521db`), bulduklarını yazar ve Adım 8'in kapsamını önerir. Kod değişmedi.
+
+## 2. Kurallar
+
+Adım 8'den sonra bunlar denetlenir.
+
+- **K1. Ayrı derleme.** Her modül tek bir CMake hedefidir ve tek başına derlenip test edilir. Bu zaten böyle:
+  `cmake --build build --target gps_<modül>` (örnek: `gps_doc_session`).
+- **K2. Komut satırı.** Arayüz dışı her modülün yeteneği en az bir programdan (`gates/`) kullanılabilir. Aşağıdaki tablonun
+  "Komut satırından" sütununda arayüz dışı bir modül için **yok** kalmaz. `gps-mcp` bir yapay zekâ istemcisi içindir, insan
+  için komut satırı sayılmaz.
+- **K3. Arayüz kural taşımaz.** `ui.*` ve `qtui` yalnız gösterir, sorar ve işi GUI iş parçacığının dışına taşır. Bir sayı, bir
+  sıra ya da bir karar (ne zaman, ne kadar, hangisi) aşağıda, Qt'siz bir modüldedir. Böylece yeni arayüz onu yeniden yazmaz.
+- **K4. Yeni arayüz yalnız kullanır.** Artifact arayüzü motorla yerel bir program üzerinden konuşur (§6). O program da K1–K3'e
+  uyan bir kapıdır.
+
+K2 ve K3 bugün `check_uses.py` ile denetlenmiyor. Adım 8'in sonunda bir denetim eklenir: arayüz dışı her modül, Qt'siz bir
+programdan erişilebilir olmalı.
+
+## 3. Envanter
+
+Tablodaki sütunlar:
+
+- **Sv.:** seviye (`check_uses.py --levels`).
+- **İşi:** modülün başlık dosyasının ilk cümlesi, olduğu gibi.
+- **Satır:** testler hariç kaynak satırı.
+- **Test:** modülün test sayısı. "CLI", programın komut satırı testleri demek; "—", testi yok demek. `engine.api`,
+  `model.caps`, `model.catalog` ve `model.meter` yalnız tür tanımı olduğu için testleri yok; onları kullananların testleri
+  sınıyor.
+- **Komut satırından:** modülü bağlayan programlar. `gstpipestudio` sayılmadı.
+
+### İşletim sistemi
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `os.cli` | L0 | a command-line tool's process plumbing: its one JSON line on the real stdout, and its stop signals | 112 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +6 |
+| `os.clock` | L0 | how long it is since a moment, in milliseconds | 38 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +6 |
+| `os.files` | L0 | reading and writing files whole, the names and paths files are found by, and temporary folders | 430 | 1 | `gps-element`, `gps-import`, `gps-mcp` +5 |
+| `os.process` | L0 | one child process: found, started, waited for, ended | 272 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+| `os.places` | L1 | where the programs' own files and the user's are | 99 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+| `os.toolchain` | L1 | building a CMake project | 318 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+
+### Biçimler
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `cppliteral` | L0 | a text as it is written in C++ code | 44 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+| `json` | L0 | writes and reads JSON text; no dependency, the output is always valid UTF-8 | 513 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +6 |
+| `wire` | L3 | the engine's answers as JSON lines, the form other programs read, and the engine worker's protocol | 1053 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +6 |
+
+### Değerler (model)
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `model.caps` | L0 | a caps structure as plain values: what a pad can carry, readable without GStreamer | 56 | — | `gps-element`, `gps-engine-worker`, `gps-import` +7 |
+| `model.meter` | L0 | the raw counts of what flowed through one plan element between two readings | 29 | — | `gps-engine-worker`, `gps-import`, `gps-inspect` +4 |
+| `model.padkey` | L0 | the name of a pad inside a plan | 190 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +7 |
+| `model.catalog` | L1 | what the registry tells about element factories, as plain values | 84 | — | `gps-element`, `gps-engine-worker`, `gps-import` +7 |
+| `model.graph` | L1 | a pipeline document as it is held in memory | 171 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +7 |
+| `model.plan` | L1 | what the engine runs: elements, links and run-time parameters, as plain values | 209 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +7 |
+| `model.history` | L2 | the undo history of a document | 83 | 1 | yalnız `gps-mcp` |
+
+### GStreamer
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `gst.base` | L0 | how v3 talks to the GStreamer and GLib C API, for gst.* modules only | 120 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +6 |
+| `nvidia.badge` | L0 | whether a factory gets the NVIDIA badge in listings | 41 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+| `gst.value` | L2 | writes a property from text, but only a text that really is a value of that property; reads caps as values | 625 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +6 |
+| `gst.parse` | L3 | a pipeline description (gst-launch) as a plan | 313 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+| `gst.pipeline` | L3 | a live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free | 1994 | 3 | `gps-engine-worker`, `gps-import`, `gps-inspect` +4 |
+| `gst.registry` | L3 | what the GStreamer registry of this process knows about element factories; no GStreamer header | 275 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+
+### Motor
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `engine.api` | L2 | what every engine offers, wherever it runs (in this process or in a child process) | 236 | — | `gps-element`, `gps-engine-worker`, `gps-import` +6 |
+| `engine.metrics` | L3 | what a run's samples say, and how often they come | 67 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+| `engine.policy` | L3 | how long things may take, when a validation has seen enough, and what a run that met a problem ends as | 204 | 1 | `gps-element`, `gps-engine-worker`, `gps-import` +6 |
+| `engine.supervisor` | L4 | the engine in child processes: what the engine does, where a crash or a hang cannot reach the caller | 621 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+| `engine.verdict` | L4 | what a live pipeline's state means as a run's result | 103 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+| `engine.local` | L5 | the engine in this process: answers the registry's questions, validates, runs and imports pipelines | 470 | 2 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+
+### Belge
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `doc.launchtext` | L0 | a gst-launch command as a person pastes it: recognised, and cleaned into a pipeline description | 215 | 1 | `gps-engine-worker`, `gps-import`, `gps-inspect` +3 |
+| `doc.backups` | L1 | hot exit's backups: the documents not saved, kept in a folder, so that quitting asks nothing and a crash loses little | 91 | 1 | **yok** |
+| `doc.validationschedule` | L1 | when a document is validated again | 97 | 1 | **yok** |
+| `doc.conffile` | L2 | turns .conf text into a Graph and a Graph into .conf text | 288 | 1 | `gps-import`, `gps-mcp`, `gps-monitor` +4 |
+| `doc.environment` | L2 | whether the engine can be used, and why not | 68 | 1 | **yok** |
+| `doc.importing` | L2 | an imported pipeline as a new document | 93 | 1 | `gps-import`, `gps-mcp` |
+| `doc.library` | L3 | the factory catalog, asked once | 197 | 1 | **yok** |
+| `doc.templates` | L3 | the templates: found, kept, and the references to them in a document opened | 382 | 1 | `gps-mcp`, `gps-monitor`, `gps-run` +3 |
+| `doc.trend` | L3 | a run's samples, kept for the window to show | 206 | 1 | **yok** |
+| `doc.editrules` | L4 | edits a document | 777 | 1 | yalnız `gps-mcp` |
+| `doc.planning` | L4 | the Plan to run, taken out of a document | 150 | 1 | `gps-mcp`, `gps-monitor`, `gps-run` +3 |
+| `doc.session` | L5 | one document at work: opened, changed, undone, validated, saved | 364 | 1 | yalnız `gps-mcp` |
+
+### Özel eleman (Extend)
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `forge.spec` | L1 | a custom element's definition: what plugin.json says, what kinds of element there are, and when it is right | 770 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+| `forge.codegen` | L2 | the C++ and CMake text of a custom element, made from its definition | 861 | 1 | `gps-element`, `gps-mcp` |
+| `forge.store` | L2 | the custom elements on the disk: one folder each | 574 | 1 | `gps-element`, `gps-mcp`, `gps-ship` |
+| `forge.workshop` | L4 | custom elements from a definition to an installed module: the steps and their order. The modules it wires: forge.spec says what is right, forge.codegen writes the code, forge.store keeps it, os.toolchain compiles it, the engine knows which names are taken and loads a module where it cannot harm | 443 | 1 | `gps-element`, `gps-mcp` |
+
+### Paket (Ship)
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `ship.manifest` | L1 | what a packaged pipeline says about itself: its name, its parameters, its open ports | 149 | 1 | `gps-mcp`, `gps-ship` |
+| `ship.package` | L4 | a pipeline made into a package: a shared library that other programs load | 667 | 1 | `gps-mcp`, `gps-ship` |
+| `ship.module` | L5 | a packaged pipeline: one shared library that is both a C module and a GStreamer plugin | 715 | — | paketin içinde (`gps-ship` derler) |
+
+### Yapay zekâ (MCP)
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `ai.audit` | L1 | the record of what AI clients asked and what they were told | 176 | 1 | yalnız `gps-mcp` |
+| `ai.clients` | L1 | the studio's MCP server registered with the AI clients of this machine | 423 | 1 | yalnız `gps-mcp` |
+| `ai.transport` | L1 | carries requests from an AI client and the answers back: MCP's stdio transport | 241 | 1 | yalnız `gps-mcp` |
+| `ai.tools` | L6 | what an AI client can ask the studio, and the answers | 2163 | 1 | yalnız `gps-mcp` |
+
+### Arayüze yakın, Qt'siz
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `commands` | L0 | the studio's commands: names, keys, and why one is off | 211 | 1 | **yok** |
+| `layoutengine` | L0 | where each box of a graph is drawn | 157 | 1 | **yok** |
+
+### Arayüz (Qt)
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `qtui` (Qt) | L0 | work done off the GUI thread, its end told back on it | 516 | 2 | **yok** |
+| `ui.canvas` (Qt) | L2 | the document drawn and edited by hand | 593 | 1 | **yok** |
+| `ui.drawer` (Qt) | L2 | the installed elements and the library's templates, to add | 423 | 1 | **yok** |
+| `ui.docview` (Qt) | L6 | what the canvas and the property form are given of a document | 197 | — | **yok** |
+| `ui.fileflow` | L6 | the file commands, and the question before a document is left | 179 | — | **yok** |
+| `ui.hotexit` (Qt) | L6 | one document's part in hot exit: when its unsaved work is written to the backups and when its backup goes | 96 | — | **yok** |
+| `ui.panes` (Qt) | L6 | what a run says, line by line, and how it ended | 525 | 1 | **yok** |
+| `ui.elementflow` (Qt) | L7 | custom elements made, built and installed from the window | 219 | — | **yok** |
+| `ui.exportflow` (Qt) | L7 | the open document made into a shared library, from the window | 184 | — | **yok** |
+| `ui.runflow` (Qt) | L7 | the document validated and run, off the GUI thread, and shown | 306 | — | **yok** |
+| `ui.document` (Qt) | L8 | one open document of the window: a tab | 535 | — | **yok** |
+| `ui.window` (Qt) | L9 | the main window: menus, the drawer, the open documents' tabs | 565 | 2 | **yok** |
+
+### Programlar
+
+| Modül | Sv. | İşi (başlığının ilk cümlesi) | Satır | Test | Komut satırından |
+|---|---|---|---|---|---|
+| `gates.gps-element` | L5 | gps-element: makes and changes custom GStreamer elements | 133 | CLI | kendisi |
+| `gates.gps-ship` | L5 | gps-ship: makes a .conf into a shared library for other programs | 118 | CLI | kendisi |
+| `gates.gstgpsconf` | L5 | libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a GStreamer element named after its file | 71 | CLI | kendisi |
+| `gates.gps-engine-worker` | L6 | gps-engine-worker: the engine in a child process of engine.supervisor | 117 | CLI | kendisi |
+| `gates.gps-import` | L6 | gps-import: writes a gst-launch description as a .conf, with v2's contract | 96 | CLI | kendisi |
+| `gates.gps-inspect` | L6 | gps-inspect: the registry's answers with v2's contract | 127 | CLI | kendisi |
+| `gates.gps-monitor` | L6 | gps-monitor: runs a .conf and tells what flows through it, with v2's contract | 104 | CLI | kendisi |
+| `gates.gps-run` | L6 | gps-run: runs a .conf for real, with v2's contract | 119 | CLI | kendisi |
+| `gates.gps-update` | L6 | gps-update: validates a .conf with v2's contract | 102 | CLI | kendisi |
+| `gates.gps-mcp` | L7 | gps-mcp: the studio for an AI client, over the Model Context Protocol | 229 | CLI | kendisi |
+| `gates.gstpipestudio` (Qt) | L10 | gstpipestudio: the studio's window, one pipeline at work | 83 | CLI | kendisi |
+
+### Programlar ve açtıkları
+
+| Program | Ne yapar | Biçim |
+|---|---|---|
+| `gps-inspect` | Kayıt sorguları: `version`, `list`, `element`, `plugin-file`, `compatible [--caps]`, `caps` | tek JSON satırı (v2 sözleşmesi) |
+| `gps-update` | Bir `.conf`'u doğrular | tek JSON satırı |
+| `gps-run` | Bir `.conf`'u çalıştırır; `name=value` çalışma parametreleri | tek JSON satırı |
+| `gps-monitor` | Çalıştırır ve ölçer | JSON satırları |
+| `gps-import` | gst-launch açıklamasını `.conf` olarak yazar (`--probe-ms`) | tek JSON satırı |
+| `gps-element` | Özel eleman: `new`, `update`, `list`, `build`, `install`, `import` | JSON |
+| `gps-ship` | `.conf`'u paylaşılan kütüphaneye çevirir | JSON |
+| `gps-mcp` | Yapay zekâ istemcisi için stüdyo (MCP araçları: düzenleme, şablon, doğrulama, ölçüm, eleman, dışa aktarma) | MCP stdio |
+| `gps-engine-worker` | Motorun alt süreci (`engine.supervisor`'un) | wire satırları |
+| `gstgpsconf` | `GPS_PIPELINE_PATH`'teki her `.conf` bir GStreamer elemanı | GStreamer eklentisi |
+| `gstpipestudio` | Pencere | Qt |
+
+## 4. Bulgular
+
+### 4.1 Komut satırından erişilemeyen arayüz dışı modüller (K2)
+
+| Modül | Bugün kim kullanıyor | Eksik olan |
+|---|---|---|
+| `doc.session`, `doc.editrules`, `model.history` | `gps-mcp`, pencere | Bir `.conf`'u komut satırından adım adım düzenlemek: eleman ekle/sil, bağla/çöz, özellik, caps, şablon, kaydet |
+| `doc.backups` | pencere | Yedekleri listelemek, geri açmak, silmek |
+| `doc.library` | pencere | Katalog önbelleği; `gps-inspect` aynı bilgiyi önbelleksiz veriyor. Komut satırında gerekmiyor olabilir (§5'te karar) |
+| `doc.environment` | pencere | "GStreamer kullanılabilir mi, neden değil": `gps-inspect version` yarısını veriyor, karar metni vermiyor |
+| `doc.trend` | pencere | Örneklerden hız ve en kötü değer; `gps-monitor` ham sayıları veriyor, bunları vermiyor |
+| `doc.validationschedule` | pencere | Yalnız etkileşimli düzenlemede anlamlı ("ne zaman yeniden doğrulanır"); komut satırına gerek yok, Qt'siz kalması yeter |
+| `layoutengine` | pencere (kanvas) | Kutuların yeri; komut satırından istenemiyor. Yeni arayüz de kendi yerleşimini isteyecek |
+| `commands` | pencere | Hangi komutun neden kapalı olduğu; yeni arayüz de aynı kuralları isteyecek |
+
+### 4.2 `ui.*` içinde kalan arayüz dışı kurallar (K3)
+
+| Nerede | Kural | Nereye inmeli |
+|---|---|---|
+| `ui.docview` | Bir belgenin hangi fabrikaları istediği (`FactoriesOf`), bir kutunun pad'leri (`PadsOf`), seçimin neyi gösterdiği (elemanın özellikleri, başvurunun parametreleri, bağın caps'i ve sink pad özellikleri), bir başvurunun hangi dosyayı açtığı (`TemplatePathOf`) | Yeni Qt'siz bir modül (`doc.view`); `ui.docview` yalnız forma ve kanvasa verir |
+| `ui.hotexit` | Değişiklikten 1 s sonra yazmak, temizlenince silmek, çıkarken hemen yazmak | Qt'siz `doc.hotexit` (`doc.validationschedule` gibi, `os.clock` ile "ne zaman" sorusu); `ui.hotexit` yalnız zamanlayıcıyı kurar |
+| `ui.fileflow` | İçe almada 1000 ms çalıştırıp geç gelen pad'leri beklemek (`kImportProbeMs`) | `engine.policy`. Aynı sayı `ai.tools`'ta ikinci kez yazılmış; `gps-import`'un varsayılanı ise 0. Tek sahip ve tek varsayılan olmalı |
+| `ui.exportflow` | Önerilen paket adı ve klasörü (dosya adından, belgenin klasörü) | `ship.package` (adın kuralı zaten orada: `NameFor`); `gps-ship` de adı verilmeyince aynısını önerebilir |
+| `ui.runflow` | Doğrulamanın ne zaman yapılacağı `doc.validationschedule`'da; runflow yalnız uyguluyor. Meşgulken yeniden bakma aralığı (`kAfterBusyMs`) Qt'ye ait | Kalır |
+| `ui.window`, `ui.document` | Hangi sekmenin kullanılacağı, menüler, kancalar | Kalır (arayüzün işi) |
+
+### 4.3 Planlanıp yapılmayan modüller (`module-guide.md`)
+
+| Sır | Modül | Durum |
+|---|---|---|
+| C10 | `os.settings` (kullanıcı tercihlerinin saklanması) | Yok |
+| C13 | `layoutengine` (ELK) | Basit katmanlı yerleşim var; ELK yok |
+| C16 | `ai.bridge` (açık stüdyo ile `gps-mcp` arasındaki canlı köprü) | Yok |
+| C21 | `doc.projectfile` (proje dosyası) | Yok |
+| C25 | Sürüm geçmişi (sıcak çıkışın kalanı) | Yok |
+| C36 | Destek raporu (`doc.environment`'ın yarısı) | Yok |
+| C44 | `geometry` (yeni kutunun yeri, eklenen kuyruğun yeri) | Yok (konumlar saklanmıyor, v2 kararı) |
+| C12 | `nvidia.*` (rozetten başka: DeepStream yeri, sürücü kontrolü) | Yalnız `nvidia.badge` var |
+
+### 4.4 v2'de olup v3'te karşılığı olmayan arayüz dışı işler
+
+- **Şablon ve özel eleman kütüphanesi yönetimi:** Yeniden adlandırmak, silmek, dışa vermek (v2 `IComponentLibrary`). v3'te
+  `doc.templates` ve `forge.store` bunları sunmuyor.
+- **Dosya izleyici:** Açık belgenin dosyası dışarıda değişince fark etmek.
+- **Tanı logu** (`diagnosticlog`) ve **yapı bilgisi** (`buildinfo`: sürüm, revizyon, kanal).
+
+## 5. Kapsam önerisi: Adım 8
+
+Her alt adımın kendi testi, komut satırı testi ve belgesi olur. Her biri ayrı commit edilir. Arayüze yeni iş eklenmez; yalnız
+kuralı aşağı inen yerlerde `ui.*` incelir.
+
+| Alt adım | İş | Programdan |
+|---|---|---|
+| 8a | Kuralları aşağı indirmek (§4.2): `doc.view`, `doc.hotexit`, `engine.policy`'de içe alma süresi, `ship.package`'da öneri. Davranış değişmez | `gps-import`, `gps-ship` varsayılanları |
+| 8b | Belgeyi komut satırından düzenlemek: yeni `gps-doc` programı. Her çağrı dosyayı açar, bir düzenleme yapar, kaydeder; durum dosyadadır. MCP'nin düzenleme araçlarının hepsi burada da olur; aynı modülleri kullanır | `gps-doc new/add/remove/connect/disconnect/set/caps/template/expose/show` |
+| 8c | Yedekler ve sürüm geçmişi (C25'in kalanı) | `gps-doc backups list/restore/drop`, `gps-doc history` |
+| 8d | Kütüphane yönetimi: şablon ve özel eleman için yeniden adlandırma, silme, dışa verme (§4.4) | `gps-doc template ...`, `gps-element rename/remove` |
+| 8e | Ortam ve destek: `doc.environment`'ın karar metni, destek raporu, yapı bilgisi | `gps-doctor` |
+| 8f | Yerleşim: `layoutengine` ve `geometry`'yi komut satırına açmak; ELK kararı | `gps-doc layout` (JSON: kutuların yeri) |
+| 8g | Ayarlar ve proje (`os.settings`, `doc.projectfile`) | `gps-project` |
+| 8h | Yeni arayüzün konuşacağı yerel sunucu (§6) | `gps-studio-server` (ad önerisi) |
+| 8i | K2/K3 denetimi `check_uses.py`'ye | lint |
+
+Sonra Adım 9: arayüz, yalnız bunları kullanarak.
+
+**Önerilen sıra:** 8a, 8b, 8c, 8d, 8e, 8f, 8g, 8h, 8i. 8a önce gelir, çünkü sonrakiler indirilen kuralları kullanır. 8h
+§6'daki karara bağlıdır.
+
+## 6. Açık soru: artifact arayüzü motora nasıl ulaşır
+
+Artifact bir web sayfasıdır, tarayıcıda çalışır; bilgisayardaki GStreamer'a doğrudan ulaşamaz. Arada yerel bir program gerekir.
+
+- **(a) Yerel HTTP/WebSocket sunucusu:** Sayfa `localhost`'a JSON gönderir. Komutlar `gps-doc` ile aynı, çalıştırma ve ölçümler
+  akış olarak gelir.
+- **(b) MCP (`gps-mcp`):** Sayfayı Claude yönetir; insan arayüzü için dolaylı bir yol.
+
+Artifact asıl arayüz mü, yoksa tasarım ve prototip için mi? Bu, 8h'nin kapsamını belirler; 8a–8g bu karardan bağımsızdır.
