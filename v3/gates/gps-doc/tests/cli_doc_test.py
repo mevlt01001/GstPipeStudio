@@ -117,6 +117,16 @@ with tempfile.TemporaryDirectory() as tmp:
     code, none = run("template-remove", "big rig")
     check(code == 1 and "no template named" in none["error"], f"no such template: {none}")
 
+    print("-- a pipeline of a project: its saves keep versions and tell the project")
+    project = os.path.join(tmp, "proj")
+    os.makedirs(project)
+    open(os.path.join(project, "proj.gpsproj"), "w").write("[project]\nname=proj\nformat=1\n")
+    inside = os.path.join(project, "p.conf")
+    code, _ = run("new", inside)
+    code, _ = run("edit", inside, '[{"op":"add_element","factory":"fakesink"}]')
+    check(code == 0 and len(run("versions", inside)[1]["versions"]) == 1, "a version kept")
+    check("[conf p.conf]" in open(os.path.join(project, "proj.gpsproj")).read(), "the project knows it")
+
     print("-- usage")
     for args in ((), ("edit", doc), ("edit", doc, "{not json"), ("show",), ("fly", doc)):
         code, answer = run(*args)

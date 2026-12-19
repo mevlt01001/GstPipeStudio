@@ -427,3 +427,30 @@ yüzünün arkasına girer, kimse değişmez. Kutuların elle taşınıp saklanm
 biçimi (`src.pad`) 8h'nin sunucusuyla birlikte seçilecek.
 
 Testler: `diagram_test` (yeni), `cli_doc_test.py` (view, box, layout); `canvas_test` ve `window_test` değişmeden geçer.
+
+## 13. 8g yapıldı — projeler komut satırından: `gps-project` (2026-12-19)
+
+- **`doc.projectfile` (yeni):** v2'nin projesi: bir klasör, içindeki pipeline'lar ve hepsini bilen
+  `<klasör>/<klasör adı>.gpsproj` (v2'nin INI biçimi, okunur ve yazılır: `[project]` adı ve biçimi, her pipeline için
+  `[conf <dosya>]`, kullandığı şablonlar adları hex olarak ve kullandığı revizyonla). Ana pipeline `<klasör adı>.conf`.
+  Kullanıcının proje listesi (`os::Places::projects`, satır başına bir yol; diskte olmayan düşer): bir şablonun değişikliğinin
+  hangi projelere ulaştığını söyler (`ProjectsUsing`).
+- **Bir projenin pipeline'ını kaydetmek** (v2'nin kuralı, tek sahibi `doc.projectfile`): önce dosyanın eski hâli saklanır
+  (`BeforeSave` → `doc.versions`), sonra proje onu kaydeder ve liste projeyi hatırlar (`AfterSave`). `gps-doc` new, edit ve
+  recover bunu kullanır.
+
+```
+gps-project new <klasör>                 # klasör, ana pipeline, .gpsproj; listeye girer
+gps-project show <klasör | dosya.gpsproj>   # {"name","confs":[{"file","templates":{ad: revizyon}}],"templates"}
+gps-project record <pipeline.conf>       # kaydedildi: projesi öğrenir
+gps-project forget <pipeline.conf>       # projeden çıktı
+gps-project list                         # kullanıcının projeleri
+gps-project using <şablon>               # onu kullanan projeler
+```
+
+**Ayarlar (`os.settings`) Adım 9'a kaldı.** v2'nin ayarlarının hepsi arayüzün tercihleri: pencerenin yeri, tema, bağlantı çizimi,
+son dosyalar, ilk açılış rehberi, son oturumun sekmeleri. Arayüz dışı bir ayar yok; projelerin klasörü `os.places`'ten gelir.
+Yeni arayüz kendi tercihlerini nasıl saklayacağını kendi seçecek (tarayıcıda çalışıyorsa orada).
+
+Testler: `projectfile_test` (yeni; v2'nin dosyası okunur), `cli_project_test.py` (yeni), `cli_doc_test.py` (projedeki bir
+pipeline'ın kaydı bir sürüm saklar, projeye yazılır).

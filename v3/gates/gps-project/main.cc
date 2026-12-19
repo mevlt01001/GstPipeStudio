@@ -1,0 +1,157 @@
+// main.cc – gps-project: projects, folders of pipelines, from the command line
+// (docs/v3/step8-core.md, 8g).
+//   gps-project new <folder>          the folder, its main pipeline, its file
+//   gps-project show <folder | file.gpsproj>
+//   gps-project record <pipeline.conf>   it was saved: its project learns it
+//   gps-project forget <pipeline.conf>   it left its project
+//   gps-project list                  the user's projects
+//   gps-project using <template>      the projects that use it
+// One JSON line; exit 0 done, 1 not done, 2 usage. A gate: it reads arguments,
+// wires the modules and holds no rule.
+// SPDX-License-Identifier: MIT
+#include <cstdio>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "doc/conffile/conffile.h"
+#include "doc/projectfile/projectfile.h"
+#include "doc/templates/templates.h"
+#include "gst/base/init.h"
+#include "json/json.h"
+#include "model/graph/graph.h"
+#include "os/cli/cli.h"
+#include "os/files/files.h"
+#include "os/places/places.h"
+#include "wire/wire.h"
+
+namespace {
+
+namespace doc = gps::doc;
+namespace os = gps::os;
+
+const char* const kUsage =
+    "gps-project new <folder> | show <folder | file.gpsproj> | record "
+    "<pipeline.conf> | forget <pipeline.conf> | list | using <template>";
+
+int Usage(os::JsonOut& out, const std::string& message) {
+  std::fprintf(stderr, "%s\n", message.c_str());
+  out.Line(gps::wire::ToJson(gps::wire::ErrorReply{message}));
+  return 2;
+}
+
+int Failed(os::JsonOut& out, const std::string& message) {
+  gps::json::Writer w;
+  out.Line(w.BeginObject()
+               .Key("ok")
+               .Boolean(false)
+               .Key("error")
+               .String(message)
+               .End()
+               .str());
+  return 1;
+}
+
+void Used(gps::json::Writer& w, const doc::TemplatesUsed& used) {
+  w.BeginObject();
+  for (const auto& [name, revision] : used) w.Key(name).Integer(revision);
+  w.End();
+}
+
+int Show(os::JsonOut& out, const std::string& path) {
+  if (!os::Exists(path)) return Failed(out, "there is no project at " + path);
+  const doc::ProjectFile p = doc::ProjectFile::Load(path);
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("path").String(p.path());
+  w.Key("name").String(p.name()).Key("confs").BeginArray();
+  for (const std::string& conf : p.Confs()) {
+    w.BeginObject().Key("file").String(conf).Key("templates");
+    Used(w, p.TemplatesOf(conf));
+    w.End();
+  }
+  w.End().Key("templates");
+  Used(w, p.Templates());
+  out.Line(w.End().str());
+  return 0;
+}
+
+int Paths(os::JsonOut& out, const std::vector<std::string>& projects) {
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("projects").BeginArray();
+  for (const std::string& p : projects) w.String(p);
+  out.Line(w.End().End().str());
+  return 0;
+}
+
+// The project a pipeline's change goes to, written and remembered.
+int Changed(os::JsonOut& out, const os::Places& places, const std::string& conf,
+            bool forget) {
+  const std::optional<std::string> project = doc::ProjectFile::Of(conf);
+  if (!project) return Failed(out, conf + " is not part of a project");
+  doc::ProjectFile p = doc::ProjectFile::Load(*project);
+  if (forget) {
+    if (!p.Forget(conf)) return Failed(out, conf + " is not in its project");
+  } else {
+    const auto read = doc::ReadConf(os::ReadFile(conf).value_or(""));
+    if (const auto* e = std::get_if<doc::ConfError>(&read)) {
+      return Failed(out, conf + ": " + e->text());
+    }
+    std::string why;
+    if (!gps::gst::Init(nullptr, nullptr, &why)) {  // templates read caps
+      return Usage(out, "GStreamer cannot start: " + why);
+    }
+    p.Record(conf, std::get<gps::model::Graph>(read),
+             doc::FileSource(os::FolderOf(conf), places.TemplateLibraries()));
+  }
+  if (auto why = p.Save()) return Failed(out, *why);
+  if (auto why = doc::RememberProject(places.projects, p.path())) {
+    return Failed(out, *why);
+  }
+  return Show(out, p.path());
+}
+
+int New(os::JsonOut& out, const os::Places& places, const std::string& folder) {
+  const std::string conf = doc::ProjectFile::MainConf(folder);
+  if (os::Exists(doc::ProjectFile::PathFor(folder)) || os::Exists(conf)) {
+    return Failed(out, "there is a project at " + folder + " already");
+  }
+  if (auto why = os::MakeFolder(folder)) return Failed(out, *why);
+  if (auto why =
+          os::WriteFileAtomic(conf, doc::WriteConf(gps::model::Graph{}))) {
+    return Failed(out, *why);
+  }
+  doc::ProjectFile p =
+      doc::ProjectFile::Load(doc::ProjectFile::PathFor(folder));
+  p.Record(conf, gps::model::Graph{}, doc::FileSource(folder, {}));
+  if (auto why = p.Save()) return Failed(out, *why);
+  if (auto why = doc::RememberProject(places.projects, p.path())) {
+    return Failed(out, *why);
+  }
+  return Show(out, p.path());
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  os::JsonOut out;
+  const std::vector<std::string> args(argv + 1, argv + argc);
+  const std::string command = args.empty() ? "" : args[0];
+  const os::Places places = os::places();
+  if (command == "list" && args.size() == 1) {
+    return Paths(out, doc::Projects(places.projects));
+  }
+  if (args.size() != 2) return Usage(out, kUsage);
+  const std::string path = os::AbsolutePath(args[1]);
+  if (command == "new") return New(out, places, path);
+  if (command == "show") {
+    return Show(out,
+                os::IsFolder(path) ? doc::ProjectFile::PathFor(path) : path);
+  }
+  if (command == "record") return Changed(out, places, path, false);
+  if (command == "forget") return Changed(out, places, path, true);
+  if (command == "using") {
+    return Paths(out, doc::ProjectsUsing(places.projects, args[1]));
+  }
+  return Usage(out, kUsage);
+}

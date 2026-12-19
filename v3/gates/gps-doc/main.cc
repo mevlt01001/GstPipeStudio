@@ -35,10 +35,12 @@
 #include <vector>
 
 #include "doc/backups/backups.h"
+#include "doc/conffile/conffile.h"
 #include "doc/diagram/diagram.h"
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
+#include "doc/projectfile/projectfile.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
 #include "doc/versions/versions.h"
@@ -296,13 +298,23 @@ int main(int argc, char** argv) {
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   doc::Session session(engine, places.TemplateLibraries());
 
+  // A save of a project's pipeline: the old file kept, the project told.
+  const auto save = [&](const std::string& to) -> doc::Why {  // "": its file
+    const std::string file = to.empty() ? session.path() : to;
+    if (auto why = doc::BeforeSave(file, doc::WriteConf(session.graph()))) {
+      return why;
+    }
+    if (auto why = session.Save(to, false)) return why;
+    return doc::AfterSave(session.path(), session.graph(), session.templates(),
+                          places.projects);
+  };
   if (command == "new") {
-    if (auto bad = session.Save(path, false)) return Failed(out, *bad);
+    if (auto bad = save(path)) return Failed(out, *bad);
   } else if (command == "recover") {  // into a file of its own, then it goes
     const std::optional<doc::Backup> backup = Find(backups, args[1]);
     if (!backup) return Failed(out, "no backup " + args[1]);
     if (auto bad = session.Restore("", backup->text)) return Failed(out, *bad);
-    if (auto bad = session.Save(path, false)) return Failed(out, *bad);
+    if (auto bad = save(path)) return Failed(out, *bad);
     backups.Remove(backup->id);
   } else if (auto bad = session.Open(path)) {
     return Failed(out, *bad);
@@ -327,7 +339,7 @@ int main(int argc, char** argv) {
           return std::nullopt;
         });
     if (not_done) return Failed(out, *not_done);
-    if (auto bad = session.Save("", false)) return Failed(out, *bad);
+    if (auto bad = save("")) return Failed(out, *bad);
     Document(w, session);
     doc::Write(w, edited);
   } else {
