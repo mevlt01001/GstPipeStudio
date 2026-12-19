@@ -112,6 +112,7 @@ struct HookShape {
   const char* prelude;  // the C++ before the script's (a source's new buffer)
   const char* index;    // the C++ for b.index; "" when there is none
   const char* example;  // the hook's parameter as written: "(f)"
+  const char* event;    // when the hook runs, in words
 };
 
 const HookShape* ShapeOf(Archetype kind) {
@@ -125,7 +126,8 @@ const HookShape* ShapeOf(Archetype kind) {
       "element a transform",
       "",
       "",
-      "(f)"};
+      "(f)",
+      "when a frame comes"};
   static const HookShape kBuffer{"buffer",
                                  Type::kBuffer,
                                  "buffer",
@@ -134,7 +136,8 @@ const HookShape* ShapeOf(Archetype kind) {
                                  "",
                                  "",
                                  "",
-                                 "(b)"};
+                                 "(b)",
+                                 "when a buffer comes"};
   static const HookShape kSamples{
       "samples",
       Type::kAudio,
@@ -145,7 +148,8 @@ const HookShape* ShapeOf(Archetype kind) {
       "element a transform",
       "",
       "",
-      "(a)"};
+      "(a)",
+      "when an audio buffer comes"};
   static const HookShape kConsumed{
       "buffer",
       Type::kBuffer,
@@ -156,7 +160,8 @@ const HookShape* ShapeOf(Archetype kind) {
       "ends the work early",
       "",
       "",
-      "(b)"};
+      "(b)",
+      "when a buffer reaches the end"};
   static const HookShape kMade{
       "buffer",
       Type::kBuffer,
@@ -175,7 +180,8 @@ const HookShape* ShapeOf(Archetype kind) {
       "GST_MSECOND);\n"
       "buffer.setDuration(33 * GST_MSECOND);\n",
       "gps_index",
-      "(b)"};
+      "(b)",
+      "when a new buffer is needed"};
   switch (kind) {
     case Archetype::kVideoFilter:
       return &kFrame;
@@ -1094,6 +1100,13 @@ class Translator {
     return std::string(kIndent) + std::string(4 * depth, ' ');
   }
 
+  // A comment's text as a C++ comment: a backslash at its end would join the
+  // next line to it.
+  static std::string CommentText(std::string text) {
+    while (!text.empty() && text.back() == '\\') text.pop_back();
+    return text;
+  }
+
   bool Ends(const Stmt& s) const {
     return s.kind == Stmt::Kind::kReturn || s.kind == Stmt::Kind::kDrop ||
            s.kind == Stmt::Kind::kStop || s.kind == Stmt::Kind::kBreak ||
@@ -1102,11 +1115,24 @@ class Translator {
 
   std::string Block(const std::vector<Stmt>& body, int depth) {
     std::string text;
-    for (size_t i = 0; i < body.size(); ++i) {
-      if (i > 0 && Ends(body[i - 1])) {
-        SayAt(body[i], "warning", "this line is never reached");
+    const Stmt* last = nullptr;
+    for (const Stmt& s : body) {
+      if (s.kind != Stmt::Kind::kNote) {
+        if (last != nullptr && Ends(*last)) {
+          SayAt(s, "warning", "this line is never reached");
+        }
+        last = &s;
       }
-      text += Tagged(Statement(body[i], depth), body[i].line);
+      std::string cpp = Statement(s, depth);
+      if (!s.note.empty()) {  // the comment comes along, on the first line
+        const size_t end = cpp.find('\n');
+        if (end == std::string::npos) {
+          cpp = Pad(depth) + "// " + CommentText(s.note) + "\n";
+        } else {
+          cpp.insert(end, "  // " + CommentText(s.note));
+        }
+      }
+      text += Tagged(cpp, s.line);
     }
     return text;
   }
@@ -1125,6 +1151,8 @@ class Translator {
     switch (s.kind) {
       case Stmt::Kind::kPass:
         return "";
+      case Stmt::Kind::kNote:
+        return pad + "// " + CommentText(s.op) + "\n";
       case Stmt::Kind::kAssign:
         return Assign(s, depth);
       case Stmt::Kind::kIf: {
@@ -1587,3 +1615,134 @@ CompiledScript Translate(const Spec& spec, const Tree& tree,
 }
 
 }  // namespace gps::forge::script
+
+namespace gps::forge {
+
+std::vector<ScriptWord> WordsOf(const Spec& spec) {
+  using script::HookShape;
+  using script::Type;
+  const HookShape* shape = script::ShapeOf(Resolved(spec));
+  if (shape == nullptr) return {};
+  const std::string p(1, shape->example[1]);  // "(f)": f
+  std::vector<ScriptWord> words{
+      {"Events", "hat", shape->event,
+       std::string("on ") + shape->hook + shape->example + ":", ""}};
+  auto add = [&](const char* family, const char* form, std::string what,
+                 std::string text, std::string inside = "") {
+    words.push_back(
+        {family, form, std::move(what), std::move(text), std::move(inside)});
+  };
+  if (shape->param == Type::kFrame) {
+    add("Frame", "reporter", "the frame's width, in pixels", p + ".width");
+    add("Frame", "reporter", "the frame's height, in pixels", p + ".height");
+    add("Frame", "reporter", "the frame's pixel format, as text: \"RGBA\"",
+        p + ".format");
+    const std::string loop = "for p in " + p + ".pixels():";
+    add("Frame", "c", "for each pixel p of the frame", loop);
+    std::vector<std::string> formats;
+    for (const Port& port : spec.ports) {
+      if (port.direction == Direction::kSink) formats = FormatsOf(port);
+    }
+    for (const char* c : {"r", "g", "b", "a", "gray"}) {
+      bool there = formats.empty();  // any format: every channel may be
+      for (const std::string& f : formats) {
+        for (const script::Layout& l : script::kLayouts) {
+          there = there || (f == l.name && script::ChannelIn(l, c) >= 0);
+        }
+      }
+      if (!there) continue;
+      add("Frame", "reporter",
+          std::string("the pixel's ") + c +
+              " channel, 0 to 255: set it to change the pixel",
+          std::string("p.") + c, loop);
+    }
+    add("Frame", "reporter", "the pixel's column, from 0 at the left", "p.x",
+        loop);
+    add("Frame", "reporter", "the pixel's row, from 0 at the top", "p.y", loop);
+  } else if (shape->param == Type::kAudio) {
+    add("Audio", "reporter", "how many channels: 2 for stereo",
+        p + ".channels");
+    add("Audio", "reporter", "samples in a second, in each channel",
+        p + ".rate");
+    add("Audio", "reporter", "how many samples each channel has here",
+        p + ".count");
+    const std::string loop = "for s in " + p + ".samples():";
+    add("Audio", "c", "for each sample s, channel by channel", loop);
+    add("Audio", "reporter",
+        "the sample's value, from -1 to 1: set it to change the sound",
+        "s.value", loop);
+    add("Audio", "reporter", "the sample's channel, from 0", "s.channel", loop);
+    add("Audio", "reporter", "the sample's place in its channel, from 0",
+        "s.index", loop);
+  } else {
+    add("Buffer", "reporter", "the buffer's size, in bytes", p + ".size");
+    add("Buffer", "reporter",
+        "when the buffer is to be shown, in nanoseconds (-1: not said)",
+        p + ".pts");
+    add("Buffer", "reporter", "how long the buffer lasts, in nanoseconds",
+        p + ".duration");
+    if (*shape->index != '\0') {
+      add("Buffer", "reporter", "how many buffers were made before this one",
+          p + ".index");
+    }
+  }
+  if (*shape->no_drop == '\0') {
+    add("Buffer", "cap", "throw the buffer away: it does not go on", "drop");
+  }
+  if (Resolved(spec) == Archetype::kSource) {
+    add("Buffer", "cap", "end the stream: no buffer comes after", "stop");
+  }
+  for (const Property& prop : spec.properties) {
+    std::string name = prop.name;
+    std::replace(name.begin(), name.end(), '-', '_');
+    add("Properties", "reporter",
+        "the property " + prop.name +
+            ": set from outside the element, read here" +
+            (prop.blurb.empty() ? "" : " (" + prop.blurb + ")"),
+        name);
+  }
+  add("Variables", "stack", "give a name a value", "n = 0");
+  add("Variables", "stack", "change a name's value by an amount", "n += 1");
+  add("Control", "c", "if it is so", "if n > 0:\n    pass");
+  add("Control", "c", "if it is so, else",
+      "if n > 0:\n    pass\nelse:\n    pass");
+  add("Control", "c", "repeat for i from 0 to 9", "for i in range(10):");
+  add("Control", "c", "repeat while it is so", "while n > 0:");
+  add("Control", "stack", "do nothing", "pass");
+  add("Control", "cap", "leave the loop", "break", "for i in range(10):");
+  add("Control", "cap", "go on with the loop's next turn", "continue",
+      "for i in range(10):");
+  add("Control", "cap", "end the work here", "return");
+  add("Math", "reporter", "a number", "0");
+  add("Math", "reporter", "a text", "\"text\"");
+  add("Math", "boolean", "true", "True");
+  add("Math", "boolean", "false", "False");
+  for (const char* op : {"+", "-", "*", "/", "//", "%"}) {
+    add("Math", "reporter", std::string("a ") + op + " b",
+        std::string("a ") + op + " b");
+  }
+  for (const char* op : {"==", "!=", "<", "<=", ">", ">="}) {
+    add("Math", "boolean", std::string("a ") + op + " b",
+        std::string("a ") + op + " b");
+  }
+  add("Math", "boolean", "both are so", "a and b");
+  add("Math", "boolean", "one of them is so", "a or b");
+  add("Math", "boolean", "it is not so", "not a");
+  add("Math", "reporter", "the value kept between a lowest and a highest",
+      "clamp(v, 0, 255)");
+  add("Math", "reporter", "the smaller one", "min(a, b)");
+  add("Math", "reporter", "the larger one", "max(a, b)");
+  add("Math", "reporter", "without its sign", "abs(a)");
+  add("Math", "reporter", "as a whole number, cut toward 0", "int(a)");
+  add("Math", "reporter", "as a number with a point", "float(a)");
+  add("Math", "reporter", "to the nearest whole number", "round(a)");
+  add("Math", "reporter", "its square root", "sqrt(a)");
+  add("Output", "stack", "write a line to the terminal", "print(\"n is\", n)");
+  add("Output", "stack", "write a line to GStreamer's log (GST_DEBUG)",
+      "log(\"n is\", n)");
+  add("C++", "stack", "C++ written by hand, as it is", "cpp:\n    // C++ here");
+  add("Notes", "stack", "a note for people: it does nothing", "# a note");
+  return words;
+}
+
+}  // namespace gps::forge

@@ -1,4 +1,5 @@
-// tree.h – a script's words and its syntax tree, inside forge.script.
+// tree.h – a script's words and its syntax tree: inside forge.script, and the
+// face the views of a script read and write it by (forge.blocks).
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_FORGE_SCRIPT_TREE_H_
 #define GPS_V3_FORGE_SCRIPT_TREE_H_
@@ -31,9 +32,18 @@ struct Token {
   int line = 0, column = 0;
 };
 
+// A comment: "# text"; alone on its line, or after a line's words.
+struct Comment {
+  int line = 0, column = 0;
+  std::string text;  // after the "#" and one space
+  bool alone = false;
+};
+
 // The script's words; what cannot be read becomes a problem and is skipped.
+// comments: where its comments go, when they are wanted.
 std::vector<Token> Lex(std::string_view script,
-                       std::vector<ScriptProblem>& problems);
+                       std::vector<ScriptProblem>& problems,
+                       std::vector<Comment>* comments = nullptr);
 
 struct Expr {
   enum class Kind {
@@ -66,7 +76,8 @@ struct Stmt {
     kBreak,
     kContinue,
     kReturn,
-    kCpp
+    kCpp,
+    kNote  // a comment alone on its line: op holds its text
   };
   Kind kind = Kind::kPass;
   std::string op;  // an assignment's "=", "+=" …; a for's variable
@@ -76,6 +87,7 @@ struct Stmt {
   std::vector<std::vector<Stmt>> blocks;  // if: one per condition, then else;
                                           // for, while: one
   std::vector<std::string> lines;         // cpp: its lines, dedented
+  std::string note;  // the comment after its (first) line; "" when none
   int line = 0, column = 0;
 };
 
@@ -83,14 +95,25 @@ struct Hook {
   std::string name, param;
   int line = 0, column = 0;
   std::vector<Stmt> body;
+  std::vector<std::string> notes;  // the comments above it
+  std::string note;                // the comment after its line
 };
 
 struct Tree {
   std::vector<Hook> hooks;
+  std::vector<std::string> tail;  // comments below the last hook
 };
 
+// comments: those Lex found; each is kept in the tree where it stands.
 Tree Parse(const std::vector<Token>& tokens,
-           std::vector<ScriptProblem>& problems);
+           std::vector<ScriptProblem>& problems,
+           const std::vector<Comment>& comments = {});
+
+// A script's tree with its comments; what cannot be read is in problems.
+Tree ParseScript(std::string_view script, std::vector<ScriptProblem>& problems);
+// The tree as a script: four spaces a level, one space around an operator,
+// brackets only where they are needed; ParseScript reads back the same tree.
+std::string PrintScript(const Tree& tree);
 
 // The tree checked, and its C++ when there is no error; problems: those
 // already found.

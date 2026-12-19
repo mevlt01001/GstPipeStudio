@@ -12,7 +12,8 @@ import time
 USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
          " | build <id> | install <id> | import <folder or .so> | remove <id>"
          " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
-         " | script <id> | set-script <id> <file> | analyze <id>")
+         " | script <id> | set-script <id> <file> | analyze <id>"
+         " | blocks <id> | set-blocks <id> <file>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -327,6 +328,19 @@ def main():
               any(x["part"] == "work" and x["scriptLine"] == 5 and "nonsense_call" in x["message"] for x in d["diagnostics"]),
               f"analyze: {code} {d}")
         check(tool("set-script", "my_el", written("good.gps", good))[0] == 0 and tool("analyze", "my_el")[0] == 0, "analyze: clean")
+
+        # blocks: the same work, a change made with blocks is a change of the script
+        code, d = tool("blocks", "my_el")
+        hook = d["blocks"]["hooks"][0] if code == 0 and d["blocks"] else {}
+        check(code == 0 and d["language"] == "script" and hook.get("block") == "hook" and hook["body"][0]["block"] == "for"
+              and any(e["script"] == "level" and e["family"] == "Properties" for e in d["palette"]), f"blocks: {code} {d}")
+        hook["body"].append({"block": "note", "text": "from blocks"})
+        code, d = tool("set-blocks", "my_el", written("b.json", json.dumps(d["blocks"])))
+        check(code == 0 and d["status"] == "ok" and d["blocks"]["hooks"][0]["body"][-1]["text"] == "from blocks", f"set-blocks: {code} {d}")
+        check(tool("script", "my_el")[1]["script"] == good + "    # from blocks\n", "the script the blocks are")
+        code, d = tool("set-blocks", "my_el", written("bad.json", '{"hooks":[{"block":"hook","name":"frame","param":"f","body":[{"block":"fly"}]}]}'))
+        check(code == 1 and d["message"] == 'The blocks are not a script: "fly" is not a block that stands in a body', f"bad blocks: {code} {d}")
+        check(tool("script", "my_el")[1]["script"] == good + "    # from blocks\n", "refused blocks change nothing")
 
         # list, also when the folder is relative; a module without its source is listed and not changed
         os.mkdir(os.path.join(root, "bin_el"))

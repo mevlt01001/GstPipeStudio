@@ -38,6 +38,19 @@ CompiledScript CompileScript(const Spec& spec, std::string_view script);
 // not write yet.
 std::string StarterScript(const Spec& spec);
 
+// One thing a script may write in this kind's hook: a block of the palette.
+struct ScriptWord {
+  std::string family;  // Events|Control|Frame|Audio|Buffer|Properties|
+                       // Variables|Math|Output|C++|Notes
+  std::string shape;   // hat|stack|c|cap|reporter|boolean
+  std::string words;   // what it does, for someone new to GStreamer
+  std::string script;  // how it is written
+  std::string inside;  // the line it stands under; "" when anywhere in the hook
+};
+// What this kind's hook can be written with; none for a kind the language
+// does not write.
+std::vector<ScriptWord> WordsOf(const Spec& spec);
+
 // A hole's script, when it was written in the language.
 std::optional<std::string> ScriptIn(std::string_view hole);
 // A hole that keeps the script above the C++ made from it.

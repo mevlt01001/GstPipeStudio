@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "forge/script/tree.h"
 #include "forge/spec/spec.h"
 #include "testing/check.h"
 
@@ -326,6 +327,83 @@ int main() {
     GPS_CHECK_EQ(gps::forge::ScriptLineOf(Filter(), hole, hole_line), 4);
     GPS_CHECK_EQ(gps::forge::ScriptLineOf(Filter(), hole, 2), 2);  // a //| line
     GPS_CHECK_EQ(gps::forge::ScriptLineOf(Filter(), "        int x;\n", 1), 0);
+  }
+
+  std::puts("-- the words of each kind: what they say compiles");
+  for (const Spec& kind : {Filter(), Transform(), Audio(), Sink(), Source()}) {
+    const std::vector<gps::forge::ScriptWord> words = gps::forge::WordsOf(kind);
+    GPS_CHECK(!words.empty() && words[0].shape == "hat");
+    const std::string hook = words[0].script;
+    for (const auto& w : words) {
+      if (w.family == "Math" || w.family == "Events") continue;
+      std::string body = w.script;
+      if (w.shape == "reporter") body = "x = " + w.script + "\nprint(x)";
+      if (body.back() == ':') body += "\n    pass";
+      std::string text = hook + "\n    n = 0\n    print(n)\n";
+      std::string pad = "    ";
+      if (!w.inside.empty()) {
+        text += pad + w.inside + "\n";
+        pad += "    ";
+      }
+      for (size_t at = 0; at <= body.size();) {
+        size_t end = body.find('\n', at);
+        if (end == std::string::npos) end = body.size();
+        text += pad + body.substr(at, end - at) + "\n";
+        at = end + 1;
+      }
+      const CompiledScript c = CompileScript(kind, text);
+      if (!c.Ok()) std::printf("%s\n%s\n", text.c_str(), First(c).c_str());
+      GPS_CHECK(c.Ok());
+    }
+  }
+  GPS_CHECK(gps::forge::WordsOf(general).empty());
+
+  std::puts("-- a tree written back: the same script, its comments kept");
+  {
+    namespace sc = gps::forge::script;
+    auto again = [](const std::string& text) {
+      std::vector<gps::forge::ScriptProblem> problems;
+      const sc::Tree tree = sc::ParseScript(text, problems);
+      return problems.empty() ? sc::PrintScript(tree) : "problems";
+    };
+    const std::string canonical =
+        "# brightens the picture\n"
+        "on frame(f):  # every frame\n"
+        "    # the light part\n"
+        "    n = (amount + 1) * 2 - (3 - 1)\n"
+        "    if not (n > 3 and n < 9) or n == -(n // 2):\n"
+        "        print(\"a \\\"b\\\"\\n\", n % 3, f.width)\n"
+        "    elif n >= 4:\n"
+        "        pass  # nothing\n"
+        "    else:\n"
+        "        cpp:\n"
+        "            if (n) {\n"
+        "\n"
+        "              n = 0;  # not a comment of the script\n"
+        "            }\n"
+        "        # the end of else\n"
+        "    for p in f.pixels():\n"
+        "        p.r = clamp(p.r + n, 0, 255)\n"
+        "    while n > 0:\n"
+        "        n -= 1.5e2\n"
+        "        break\n"
+        "# after\n";
+    GPS_CHECK_EQ(again(canonical), canonical);
+    GPS_CHECK_EQ(again("on frame(f):\n  x=1+2   #hi\n  y=( x )\n"),
+                 "on frame(f):\n    x = 1 + 2  # hi\n    y = x\n");
+    sc::Tree empty;
+    empty.hooks.emplace_back();
+    empty.hooks[0].name = "frame";
+    empty.hooks[0].param = "f";
+    GPS_CHECK_EQ(sc::PrintScript(empty), "on frame(f):\n    pass\n");
+    const CompiledScript c = CompileScript(
+        Filter(),
+        "on frame(f):\n    # light\n    n = 1  # one\\\n    pass  # x\n");
+    GPS_CHECK(Contains(
+        c.cpp, "        // light\n        n = 1;  // one\n        // x\n"));
+    GPS_CHECK_EQ(First(CompileScript(Transform(),
+                                     "on buffer(b):\n    drop\n    # why\n")),
+                 "");
   }
 
   std::puts("-- kept in its hole");

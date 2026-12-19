@@ -1,6 +1,6 @@
 # Step 11 – the element studio: making a GStreamer element without writing C++
 
-Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11d built. The user's request (2026-12-20, after trying 9d):
+Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11e built. The user's request (2026-12-20, after trying 9d):
 building an element should not ask for C++. Code is welcome but not required. Four views of one element are
 wanted: blocks (like Scratch), a small Python-like language, the template split into named parts, and the plain
 C++. Every change in any view is a change to the C++ file. The default editor checks code statically while it
@@ -173,6 +173,14 @@ Blocks are the syntax tree drawn: a hook is a hat block ("when a frame comes"), 
 values are round slots, conditions hexagonal (Scratch's shapes, the studio's own colours). Families by colour:
 Buffer, Frame, Audio, Properties, Metadata, Math, Control, Variables, Functions, C++ (a block holding code).
 
+**As data** (11e): a block is a JSON object with its `block` kind (`hook`, `set`, `do`, `if`, `for`, `while`,
+`pass`, `drop`, `stop`, `break`, `continue`, `return`, `cpp`, `note`; values `number`, `text`, `bool`, `name`,
+`member`, `call`, `op`), its `family`, `shape` and `words`, the script `line` it stands on, an optional `note`,
+and its slots (`target`, `value`, `conditions`/`bodies`, `variable`/`in`/`body`, `args` …). Only the kind and
+the slots are read back; the words are for people. The palette lists, for the element's kind, every block with
+its words, its script and the line it must stand under (a pixel's `p.r` under `for p in f.pixels():`), and
+offers only what the input can have (no `p.gray` for RGBA).
+
 Beside the blocks, **the buffer's way**: the element as a box, its pads on the sides, the hook's path from
 input to output drawn as steps (`frame comes in → for every pixel → change r, g, b → goes out`); a step lights
 when its block is chosen. While a pipeline runs with the element in it, the counts of `doc.trend` (rate,
@@ -184,10 +192,10 @@ processing time) are written on the path.
 |---|---|---|---|
 | `forge.spec` (exists) | the definition: `plugin.json`'s keys and rules | json | L1 |
 | `forge.parts` (11a, C61) | the parts of an element's C++: names, order, frozen or hole, what each does, the markers | forge.spec | L2 |
-| `forge.script` (11b, C62) | the language: grammar, syntax tree, names and types in scope per hook, the checks, the C++ of each line, how a script is kept in its hole | forge.spec, forge.codegen | L4 |
+| `forge.script` (11b, C62) | the language: grammar, syntax tree (with its comments), names and types in scope per hook, the checks, the C++ of each line, how a script is kept in its hole; the tree written back as a script; the words of each kind's hook | forge.spec, forge.codegen | L4 |
 | `forge.codegen` (exists, changes) | the C++ text: each frozen part per kind, where the author begins in each hole, a property's field name | forge.spec, forge.parts | L3 |
-| `forge.blocks` (new) | the blocks: families, shapes, slots; tree ⇄ blocks | forge.script | L3 |
-| `forge.workshop` (exists) | building, checking, the store; places a compiler's diagnostic in its part and script line | + forge.script | L5 |
+| `forge.blocks` (11e, C63) | the blocks: kinds, families, shapes, words, slots; tree ⇄ blocks JSON; the palette | forge.script, json | L5 |
+| `forge.workshop` (exists) | building, checking, the store; places a compiler's diagnostic in its part and script line | + forge.script, forge.blocks | L6 |
 | `os.toolchain` (exists, grows) | + checking one file without building it: the compile command from CMake, `-fsyntax-only` | + json | L1 |
 | `ui.elementstudio` (new, Qt) | the four views, the buffer's way, the editor widget | the above | UI |
 
@@ -216,7 +224,11 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
 - **11d** (done) – the audio filter, sink and source hooks, `stop`, a starter script for each kind. Checked by
   building and playing one of each (`halve` on S16LE and F32LE read back, `zeros count=3 ! counter`). Left
   for later, when someone needs them: general elements, start/stop hooks, bytes, metadata, DeepStream.
-- **11e** – blocks as data: `forge.blocks`, `gps-element blocks`.
+- **11e** (done) – blocks as data: `forge.blocks` (C63); `gps-element blocks <id>` gives the work as blocks
+  and the palette of its kind, `gps-element set-blocks <id> <file>` writes the work from blocks. Blocks are the
+  script's tree: `forge.script` keeps comments in the tree (a comment becomes a note block and a `// …` line
+  in the C++) and writes a tree back as a script (`PrintScript`), so script → blocks → script gives the same
+  script. Each kind's words (`WordsOf`) are the palette, each one checked to compile.
 - **11f** – the window: `ui.elementstudio` (designed first as an artifact, as step 9 was).
 - **11g** – MCP tools and a try with a small model.
 

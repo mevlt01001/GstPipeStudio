@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,15 +18,23 @@ namespace {
 
 class Parser {
  public:
-  Parser(const std::vector<Token>& tokens, std::vector<ScriptProblem>& problems)
-      : tokens_(tokens), problems_(problems) {}
+  Parser(const std::vector<Token>& tokens, std::vector<ScriptProblem>& problems,
+         const std::vector<Comment>& comments)
+      : tokens_(tokens), problems_(problems), comments_(comments) {}
 
   Tree Run() {
     Tree tree;
     while (!At(TokenKind::kEnd)) {
       if (Take(TokenKind::kNewline)) continue;
       if (IsWord("on")) {
+        std::vector<std::string> above;
+        while (note_ < comments_.size() &&
+               comments_[note_].line < Peek().line) {
+          if (comments_[note_].alone) above.push_back(comments_[note_].text);
+          ++note_;
+        }
         Hook hook = OneHook();
+        hook.notes = std::move(above);
         if (failed_) {
           failed_ = false;
           SkipBlock();
@@ -39,6 +48,9 @@ class Parser {
               "only hooks stand at the left edge: `on frame(f):`, and the "
               "lines of a hook are indented under it");
       SkipBlock();
+    }
+    for (; note_ < comments_.size(); ++note_) {
+      if (comments_[note_].alone) tree.tail.push_back(comments_[note_].text);
     }
     return tree;
   }
@@ -124,10 +136,39 @@ class Parser {
     }
   }
 
+  // The comment after the words of this line, when there is one.
+  std::string NoteOn(int line) {
+    if (note_ < comments_.size() && comments_[note_].line == line &&
+        !comments_[note_].alone) {
+      return comments_[note_++].text;
+    }
+    return "";
+  }
+
+  // The comments alone on their lines above this line, as statements of the
+  // block whose lines start at this column; those further left are another
+  // block's.
+  void Notes(int before, int column, std::vector<Stmt>& body) {
+    while (note_ < comments_.size() && comments_[note_].line < before) {
+      const Comment& c = comments_[note_];
+      if (c.alone && c.column < column) return;
+      if (c.alone) {
+        Stmt s;
+        s.kind = Stmt::Kind::kNote;
+        s.op = c.text;
+        s.line = c.line;
+        s.column = c.column;
+        body.push_back(std::move(s));
+      }
+      ++note_;  // a note after a line that could not be read goes with it
+    }
+  }
+
   Hook OneHook() {
     Hook hook;
     hook.line = Peek().line;
     hook.column = Peek().column;
+    hook.note = NoteOn(hook.line);
     ++at_;  // on
     hook.name = ExpectName("a hook's name comes after `on`: `on frame(f):`");
     ExpectOp("(", "a hook names what it is given in ( ): `on frame(f):`");
@@ -148,8 +189,10 @@ class Parser {
            "indent them, or write `pass`");
       return body;
     }
+    const int column = Peek().column;
     while (!At(TokenKind::kDedent) && !At(TokenKind::kEnd)) {
       if (Take(TokenKind::kNewline)) continue;
+      Notes(Peek().line, column, body);
       Stmt s = Statement();
       if (failed_) {
         failed_ = false;
@@ -158,6 +201,7 @@ class Parser {
         body.push_back(std::move(s));
       }
     }
+    Notes(Peek().line, column, body);
     Take(TokenKind::kDedent);
     return body;
   }
@@ -166,6 +210,7 @@ class Parser {
     Stmt s;
     s.line = Peek().line;
     s.column = Peek().column;
+    s.note = NoteOn(s.line);
     if (At(TokenKind::kIndent)) {
       Fail("this line is indented more than the one above it");
       return s;
@@ -435,6 +480,8 @@ class Parser {
 
   const std::vector<Token>& tokens_;
   std::vector<ScriptProblem>& problems_;
+  const std::vector<Comment>& comments_;
+  size_t note_ = 0;  // the first comment not yet kept
   size_t at_ = 0;
   bool failed_ = false;
 };
@@ -442,8 +489,16 @@ class Parser {
 }  // namespace
 
 Tree Parse(const std::vector<Token>& tokens,
-           std::vector<ScriptProblem>& problems) {
-  return Parser(tokens, problems).Run();
+           std::vector<ScriptProblem>& problems,
+           const std::vector<Comment>& comments) {
+  return Parser(tokens, problems, comments).Run();
+}
+
+Tree ParseScript(std::string_view script,
+                 std::vector<ScriptProblem>& problems) {
+  std::vector<Comment> comments;
+  const std::vector<Token> tokens = Lex(script, problems, &comments);
+  return Parse(tokens, problems, comments);
 }
 
 }  // namespace gps::forge::script

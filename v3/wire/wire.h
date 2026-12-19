@@ -120,6 +120,23 @@ struct ElementScript {
 // {"status","message","id","hole","language","script","problems":[{"line","column","severity","message","fix"}]}
 std::string ToJson(const ElementScript& script);
 
+// JSON written by another module, kept as it is; null when empty.
+struct RawJson {
+  std::string json;
+};
+// An element's work as blocks (gps-element blocks, set-blocks): the blocks are
+// forge.blocks' JSON.
+struct ElementBlocks {
+  std::string status, message;  // "ok" and "", or "error" and why
+  std::string id, hole;         // hole: "work"
+  std::string language;         // script|cpp: how the hole is written now
+  RawJson blocks;   // null when the work is C++ or its script cannot be read
+  RawJson palette;  // the blocks this kind's hook can be written with
+  std::vector<ScriptProblem> problems;
+};
+// {"status","message","id","hole","language","blocks":{"hooks":[…],"notes":[…]},"palette":[…],"problems":[…]}
+std::string ToJson(const ElementBlocks& blocks);
+
 // An element's C++ file as its parts (gps-element parts, check).
 struct ElementParts {
   std::string status, message;  // "ok" and "", or "error" and why

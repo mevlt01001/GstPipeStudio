@@ -218,5 +218,23 @@ gps-element analyze brighten
 Derleyici dosyayı derlemeden (`-fsyntax-only`) denetler. Her hata hangi parçada olduğunu ve, betikle yazılmış
 bir boşluktaysa, betiğin hangi satırından geldiğini söyler (`part`, `scriptLine`). Betiğe `cpp:` bloğuyla C++
 yazdıysanız oradaki yanlışlar da böyle betiğin satırında görünür. `gps-element build`'ün hataları da aynı
-biçimde yerleştirilir. Sonraki adımda aynı ağaç Scratch gibi bloklarla da gösterilecek; bir
-bloğu taşımak da yine aynı boşluğa C++ olarak yazılacak (bkz. `step11-element-studio.md`).
+biçimde yerleştirilir.
+
+## 8. Aynı betik, bloklarla
+
+```bash
+gps-element blocks brighten
+```
+
+Betiği Scratch gibi bloklar olarak verir (JSON): kanca bir "şapka" bloğudur ("when a frame comes"), her satır
+bir bloktur, değerler blokların içindeki yuvalardır. Her bloğun ailesi (Frame, Control, Math, Properties …)
+ve biçimi (hat, c, stack, cap, reporter, boolean) yazılıdır. Yanında `palette` var: bu tür elemanın
+kullanabileceği bütün bloklar, her birinin ne yaptığı ve betikte nasıl yazıldığı.
+
+```bash
+gps-element set-blocks brighten bloklar.json
+```
+
+Blokları geri yazar. Bloklar yalnızca betiğin başka bir görünüşüdür: değiştirilen bir blok betiği, betik de
+`work` boşluğundaki C++'ı değiştirir. Betikteki `#` notları da kaybolmaz: blokta not olur, C++'ta `// …`
+satırı olur.

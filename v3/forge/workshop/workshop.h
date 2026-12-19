@@ -88,6 +88,10 @@ class Workshop {
   // the includes hole; nothing is written when the script has an error.
   wire::ElementScript SetScript(const std::string& id,
                                 const std::string& script);
+  // The work as blocks, with the blocks its kind can use (forge.blocks).
+  wire::ElementBlocks Blocks(const std::string& id) const;
+  // The work written from blocks: the script they are, through SetScript.
+  wire::ElementBlocks SetBlocks(const std::string& id, const std::string& json);
 
   // The C++ file checked by the compiler without building it; text: what is
   // being written, nullopt for the file as it is saved. Blocks; stop as in

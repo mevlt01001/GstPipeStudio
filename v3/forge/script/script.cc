@@ -45,8 +45,7 @@ bool CompiledScript::Ok() const {
 
 CompiledScript CompileScript(const Spec& spec, std::string_view script) {
   std::vector<ScriptProblem> problems;
-  const std::vector<script::Token> tokens = script::Lex(script, problems);
-  const script::Tree tree = script::Parse(tokens, problems);
+  const script::Tree tree = script::ParseScript(script, problems);
   return script::Translate(spec, tree, std::move(problems));
 }
 

@@ -1,0 +1,721 @@
+// blocks.cc – see blocks.h: the script's tree written as blocks, and blocks
+// read back into a tree that forge.script writes as the script.
+// SPDX-License-Identifier: MIT
+
+#include "forge/blocks/blocks.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "forge/script/script.h"
+#include "forge/script/tree.h"
+#include "forge/spec/spec.h"
+#include "json/json.h"
+
+namespace gps::forge {
+namespace {
+
+using script::Expr;
+using script::Hook;
+using script::Stmt;
+using script::Tree;
+
+const char* const kAssignOps[]{"=", "+=", "-=", "*=", "/="};
+const char* const kBinaryOps[]{"or", "and", "==", "!=", "<", "<=", ">",
+                               ">=", "+",   "-",  "*",  "/", "//", "%"};
+const char* const kFunctions[]{"clamp", "min",   "max",   "abs",
+                               "int",   "float", "round", "sqrt",
+                               "range", "print", "log"};
+
+template <size_t N>
+bool OneOf(const std::string& text, const char* const (&all)[N]) {
+  return std::find(std::begin(all), std::end(all), text) != std::end(all);
+}
+
+bool Boolean(const Expr& e) {
+  if (e.kind == Expr::Kind::kBool) return true;
+  if (e.kind == Expr::Kind::kUnary) return e.text == "not";
+  if (e.kind != Expr::Kind::kBinary) return false;
+  return e.text != "+" && e.text != "-" && e.text != "*" && e.text != "/" &&
+         e.text != "//" && e.text != "%";
+}
+
+// ---- the tree as blocks
+
+class Writer {
+ public:
+  explicit Writer(const Spec& spec) {
+    for (const Property& p : spec.properties) {
+      std::string name = p.name;
+      std::replace(name.begin(), name.end(), '-', '_');
+      properties_.insert(name);
+    }
+    const std::vector<ScriptWord> words = WordsOf(spec);
+    if (!words.empty()) event_ = words[0].words;
+    for (const ScriptWord& w : words) {
+      if (w.shape == "hat") continue;
+      if (w.family == "Frame" || w.family == "Audio" || w.family == "Buffer") {
+        given_family_ = w.family;  // the family of what the hook is given
+        break;
+      }
+    }
+  }
+
+  json::Writer w;
+
+  // What is in scope in the hook: what it is given, and a loop's item.
+  void Scope(const Hook& h) {
+    names_.clear();
+    names_[h.param] = given_family_;
+  }
+  void Name(const std::string& name, const std::string& family) {
+    names_[name] = family;
+  }
+
+  void HookBlock(const Hook& h) {
+    Scope(h);
+    w.BeginObject();
+    Common("hook", "Events", "hat",
+           event_.empty() ? "when " + h.name + " comes" : event_, h.line);
+    w.Key("name").String(h.name);
+    w.Key("param").String(h.param);
+    Strings("notes", h.notes);
+    if (!h.note.empty()) w.Key("note").String(h.note);
+    w.Key("body");
+    Body(h.body);
+    w.End();
+  }
+
+  void Strings(const char* key, const std::vector<std::string>& all) {
+    w.Key(key).BeginArray();
+    for (const std::string& s : all) w.String(s);
+    w.End();
+  }
+
+  void Body(const std::vector<Stmt>& body) {
+    w.BeginArray();
+    for (const Stmt& s : body) Statement(s);
+    w.End();
+  }
+
+  void Statement(const Stmt& s) {
+    w.BeginObject();
+    switch (s.kind) {
+      case Stmt::Kind::kAssign: {
+        static const std::map<std::string, std::string> kWords{
+            {"=", "set"},
+            {"+=", "change by"},
+            {"-=", "decrease by"},
+            {"*=", "multiply by"},
+            {"/=", "divide by"}};
+        Common("set", FamilyOf(*s.target, "Variables"), "stack",
+               kWords.at(s.op), s.line);
+        w.Key("op").String(s.op);
+        w.Key("target");
+        Value(*s.target);
+        w.Key("value");
+        Value(*s.value);
+        break;
+      }
+      case Stmt::Kind::kExpr: {
+        std::string name;
+        if (s.value->kind == Expr::Kind::kCall &&
+            s.value->args[0]->kind == Expr::Kind::kName) {
+          name = s.value->args[0]->text;
+        }
+        const bool out = name == "print" || name == "log";
+        Common("do", out ? "Output" : "Control", "stack", out ? name : "do",
+               s.line);
+        w.Key("value");
+        Value(*s.value);
+        break;
+      }
+      case Stmt::Kind::kIf: {
+        Common("if", "Control", "c",
+               s.blocks.size() > s.conditions.size() ? "if else" : "if",
+               s.line);
+        w.Key("conditions").BeginArray();
+        for (const auto& c : s.conditions) Value(*c);
+        w.End();
+        w.Key("bodies").BeginArray();
+        for (const auto& b : s.blocks) Body(b);
+        w.End();
+        break;
+      }
+      case Stmt::Kind::kFor: {
+        std::string family = "Control";
+        if (s.value->kind == Expr::Kind::kCall &&
+            s.value->args[0]->kind == Expr::Kind::kMember) {
+          const std::string& walked = s.value->args[0]->text;
+          if (walked == "pixels") family = "Frame";
+          if (walked == "samples") family = "Audio";
+        }
+        Common("for", family, "c", "for each", s.line);
+        w.Key("variable").String(s.op);
+        w.Key("in");
+        Value(*s.value);
+        const std::string outer = names_.count(s.op) ? names_[s.op] : "";
+        names_[s.op] = family == "Control" ? "Variables" : family;
+        w.Key("body");
+        Body(s.blocks[0]);
+        if (outer.empty()) {
+          names_.erase(s.op);
+        } else {
+          names_[s.op] = outer;
+        }
+        break;
+      }
+      case Stmt::Kind::kWhile:
+        Common("while", "Control", "c", "repeat while", s.line);
+        w.Key("condition");
+        Value(*s.value);
+        w.Key("body");
+        Body(s.blocks[0]);
+        break;
+      case Stmt::Kind::kCpp:
+        Common("cpp", "C++", "stack", "C++", s.line);
+        Strings("lines", s.lines);
+        break;
+      case Stmt::Kind::kNote:
+        Common("note", "Notes", "stack", "note", s.line);
+        w.Key("text").String(s.op);
+        break;
+      case Stmt::Kind::kPass:
+        Common("pass", "Control", "stack", "do nothing", s.line);
+        break;
+      case Stmt::Kind::kDrop:
+        Common("drop", "Buffer", "cap", "drop the buffer", s.line);
+        break;
+      case Stmt::Kind::kStop:
+        Common("stop", "Buffer", "cap", "end the stream", s.line);
+        break;
+      case Stmt::Kind::kBreak:
+        Common("break", "Control", "cap", "leave the loop", s.line);
+        break;
+      case Stmt::Kind::kContinue:
+        Common("continue", "Control", "cap", "next turn", s.line);
+        break;
+      case Stmt::Kind::kReturn:
+        Common("return", "Control", "cap", "end the work", s.line);
+        break;
+    }
+    if (!s.note.empty()) w.Key("note").String(s.note);
+    w.End();
+  }
+
+  void Value(const Expr& e) {
+    w.BeginObject();
+    const char* shape = Boolean(e) ? "boolean" : "reporter";
+    switch (e.kind) {
+      case Expr::Kind::kNumber:
+        Common("number", "Math", shape, e.text, e.line);
+        w.Key("value").String(e.text);
+        break;
+      case Expr::Kind::kString:
+        Common("text", "Math", shape, e.text, e.line);
+        w.Key("value").String(e.text);
+        break;
+      case Expr::Kind::kBool:
+        Common("bool", "Math", shape, e.text, e.line);
+        w.Key("value").String(e.text);
+        break;
+      case Expr::Kind::kName:
+        Common("name", FamilyOf(e, "Variables"), shape, e.text, e.line);
+        w.Key("name").String(e.text);
+        break;
+      case Expr::Kind::kMember:
+        Common("member", FamilyOf(e, "Variables"), shape, e.text, e.line);
+        w.Key("of");
+        Value(*e.args[0]);
+        w.Key("member").String(e.text);
+        break;
+      case Expr::Kind::kCall: {
+        const Expr& callee = *e.args[0];
+        std::string family = FamilyOf(callee, "Math");
+        if (callee.kind == Expr::Kind::kName &&
+            (callee.text == "print" || callee.text == "log")) {
+          family = "Output";
+        }
+        Common("call", family, shape, callee.text, e.line);
+        w.Key("callee");
+        Value(callee);
+        w.Key("args").BeginArray();
+        for (size_t i = 1; i < e.args.size(); ++i) Value(*e.args[i]);
+        w.End();
+        break;
+      }
+      case Expr::Kind::kUnary:
+      case Expr::Kind::kBinary:
+        Common("op", "Math", shape, e.text, e.line);
+        w.Key("op").String(e.text);
+        w.Key("args").BeginArray();
+        for (const auto& a : e.args) Value(*a);
+        w.End();
+        break;
+    }
+    w.End();
+  }
+
+ private:
+  void Common(const char* block, const std::string& family, const char* shape,
+              const std::string& words, int line) {
+    w.Key("block").String(block);
+    w.Key("family").String(family);
+    w.Key("shape").String(shape);
+    w.Key("words").String(words);
+    w.Key("line").Integer(line);
+  }
+
+  // A name's family: what it stands for; a member's is its object's.
+  std::string FamilyOf(const Expr& e, const std::string& otherwise) const {
+    if (e.kind == Expr::Kind::kMember) return FamilyOf(*e.args[0], otherwise);
+    if (e.kind != Expr::Kind::kName) return otherwise;
+    if (properties_.count(e.text)) return "Properties";
+    auto it = names_.find(e.text);
+    if (it != names_.end() && !it->second.empty()) return it->second;
+    if (OneOf(e.text, kFunctions)) return "Math";
+    return otherwise;
+  }
+
+  std::set<std::string> properties_;
+  std::string given_family_ = "Buffer";
+  std::string event_;                         // the hook's words
+  std::map<std::string, std::string> names_;  // in scope: the family of each
+};
+
+// ---- blocks read back into a tree
+
+bool IsName(const std::string& text) {
+  if (text.empty() || (text[0] >= '0' && text[0] <= '9')) return false;
+  for (char c : text) {
+    const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                    (c >= '0' && c <= '9') || c == '_';
+    if (!ok) return false;
+  }
+  return true;
+}
+
+bool IsNumber(const std::string& text) {
+  if (text.empty()) return false;
+  for (char c : text) {
+    const bool ok = (c >= '0' && c <= '9') || c == '.' || c == 'e' ||
+                    c == 'E' || c == '+' || c == '-';
+    if (!ok) return false;
+  }
+  return text[0] != '+' && text[0] != '-';
+}
+
+bool OneLine(const std::string& text) {
+  return text.find('\n') == std::string::npos &&
+         text.find('\r') == std::string::npos;
+}
+
+class Reader {
+ public:
+  std::string why;
+
+  std::optional<Tree> Run(const json::Value& all) {
+    Tree tree;
+    const json::Value* hooks = Member(all, "hooks", json::Value::Type::kArray);
+    if (hooks == nullptr) return std::nullopt;
+    for (const json::Value& h : hooks->items) {
+      Hook hook;
+      if (!Is(h, "hook")) {
+        return std::nullopt;
+      }
+      if (!Name(h, "name", hook.name) || !Name(h, "param", hook.param) ||
+          !Notes(h, "notes", hook.notes) || !Note(h, hook.note) ||
+          !Body(h, "body", hook.body)) {
+        return std::nullopt;
+      }
+      tree.hooks.push_back(std::move(hook));
+    }
+    if (all.Find("notes") != nullptr && !Notes(all, "notes", tree.tail)) {
+      return std::nullopt;
+    }
+    return tree;
+  }
+
+ private:
+  bool Fail(const std::string& message) {
+    if (why.empty()) why = message;
+    return false;
+  }
+
+  const json::Value* Member(const json::Value& v, const char* key,
+                            json::Value::Type type) {
+    const json::Value* m =
+        v.type == json::Value::Type::kObject ? v.Find(key) : nullptr;
+    if (m == nullptr || m->type != type) {
+      Fail(std::string("a block has no ") + key + " where one is needed");
+      return nullptr;
+    }
+    return m;
+  }
+
+  bool Text(const json::Value& v, const char* key, std::string& out) {
+    const json::Value* m = Member(v, key, json::Value::Type::kString);
+    if (m == nullptr) return false;
+    out = m->text;
+    return true;
+  }
+
+  bool Is(const json::Value& v, const char* block) {
+    const json::Value* m = v.Find("block");
+    if (m != nullptr && m->text == block) return true;
+    return Fail(std::string("a ") + block + " block is needed here");
+  }
+
+  bool Name(const json::Value& v, const char* key, std::string& out) {
+    if (!Text(v, key, out)) return false;
+    if (!IsName(out)) {
+      return Fail("\"" + out + "\" is not a name: letters, digits and _");
+    }
+    return true;
+  }
+
+  bool Note(const json::Value& v, std::string& out) {
+    const json::Value* m = v.Find("note");
+    if (m == nullptr) return true;
+    if (m->type != json::Value::Type::kString || !OneLine(m->text)) {
+      return Fail("a note is one line of text");
+    }
+    out = m->text;
+    return true;
+  }
+
+  bool Notes(const json::Value& v, const char* key,
+             std::vector<std::string>& out) {
+    const json::Value* m = v.Find(key);
+    if (m == nullptr) return true;
+    if (m->type != json::Value::Type::kArray) {
+      return Fail(std::string(key) + " is a list of texts");
+    }
+    for (const json::Value& n : m->items) {
+      if (n.type != json::Value::Type::kString || !OneLine(n.text)) {
+        return Fail("a note is one line of text");
+      }
+      out.push_back(n.text);
+    }
+    return true;
+  }
+
+  bool Body(const json::Value& v, const char* key, std::vector<Stmt>& out) {
+    const json::Value* m = Member(v, key, json::Value::Type::kArray);
+    return m != nullptr && Statements(*m, out);
+  }
+
+  bool Statements(const json::Value& list, std::vector<Stmt>& out) {
+    if (list.type != json::Value::Type::kArray) {
+      return Fail("a body is a list of blocks");
+    }
+    for (const json::Value& item : list.items) {
+      Stmt s;
+      if (!Statement(item, s)) return false;
+      out.push_back(std::move(s));
+    }
+    return true;
+  }
+
+  bool Statement(const json::Value& v, Stmt& s) {
+    std::string block;
+    if (!Text(v, "block", block) || !Note(v, s.note)) return false;
+    static const std::map<std::string, Stmt::Kind> kSimple{
+        {"pass", Stmt::Kind::kPass},         {"drop", Stmt::Kind::kDrop},
+        {"stop", Stmt::Kind::kStop},         {"break", Stmt::Kind::kBreak},
+        {"continue", Stmt::Kind::kContinue}, {"return", Stmt::Kind::kReturn}};
+    if (auto it = kSimple.find(block); it != kSimple.end()) {
+      s.kind = it->second;
+      return true;
+    }
+    if (block == "set") {
+      s.kind = Stmt::Kind::kAssign;
+      if (!Text(v, "op", s.op)) return false;
+      if (!OneOf(s.op, kAssignOps)) {
+        return Fail("\"" + s.op + "\" is not a set block's way: = += -= *= /=");
+      }
+      s.target = Value(v, "target");
+      if (s.target == nullptr) return false;
+      if (s.target->kind != Expr::Kind::kName &&
+          s.target->kind != Expr::Kind::kMember) {
+        return Fail("a set block gives a value to a name or a member");
+      }
+      s.value = Value(v, "value");
+      return s.value != nullptr;
+    }
+    if (block == "do") {
+      s.kind = Stmt::Kind::kExpr;
+      s.value = Value(v, "value");
+      return s.value != nullptr;
+    }
+    if (block == "if") {
+      s.kind = Stmt::Kind::kIf;
+      const json::Value* conditions =
+          Member(v, "conditions", json::Value::Type::kArray);
+      const json::Value* bodies =
+          Member(v, "bodies", json::Value::Type::kArray);
+      if (conditions == nullptr || bodies == nullptr) return false;
+      if (conditions->items.empty() ||
+          (bodies->items.size() != conditions->items.size() &&
+           bodies->items.size() != conditions->items.size() + 1)) {
+        return Fail(
+            "an if block has a body for each condition, and one more for "
+            "else");
+      }
+      for (const json::Value& c : conditions->items) {
+        auto e = ValueOf(c);
+        if (e == nullptr) return false;
+        s.conditions.push_back(std::move(e));
+      }
+      for (const json::Value& b : bodies->items) {
+        s.blocks.emplace_back();
+        if (!Statements(b, s.blocks.back())) return false;
+      }
+      return true;
+    }
+    if (block == "for") {
+      s.kind = Stmt::Kind::kFor;
+      if (!Name(v, "variable", s.op)) return false;
+      s.value = Value(v, "in");
+      if (s.value == nullptr) return false;
+      s.blocks.emplace_back();
+      return Body(v, "body", s.blocks.back());
+    }
+    if (block == "while") {
+      s.kind = Stmt::Kind::kWhile;
+      s.value = Value(v, "condition");
+      if (s.value == nullptr) return false;
+      s.blocks.emplace_back();
+      return Body(v, "body", s.blocks.back());
+    }
+    if (block == "cpp") {
+      s.kind = Stmt::Kind::kCpp;
+      const json::Value* lines = Member(v, "lines", json::Value::Type::kArray);
+      if (lines == nullptr) return false;
+      for (const json::Value& l : lines->items) {
+        if (l.type != json::Value::Type::kString || !OneLine(l.text)) {
+          return Fail("a C++ block's lines are texts of one line each");
+        }
+        s.lines.push_back(l.text);
+      }
+      if (std::all_of(s.lines.begin(), s.lines.end(), [](const std::string& l) {
+            return l.find_first_not_of(' ') == std::string::npos;
+          })) {
+        return Fail("a C++ block holds at least one line of C++");
+      }
+      return true;
+    }
+    if (block == "note") {
+      s.kind = Stmt::Kind::kNote;
+      if (!Text(v, "text", s.op)) return false;
+      if (!OneLine(s.op)) return Fail("a note is one line of text");
+      return true;
+    }
+    return Fail("\"" + block + "\" is not a block that stands in a body");
+  }
+
+  std::unique_ptr<Expr> Value(const json::Value& v, const char* key) {
+    const json::Value* m = Member(v, key, json::Value::Type::kObject);
+    return m == nullptr ? nullptr : ValueOf(*m);
+  }
+
+  std::unique_ptr<Expr> Make(Expr::Kind kind, std::string text) {
+    auto e = std::make_unique<Expr>();
+    e->kind = kind;
+    e->text = std::move(text);
+    return e;
+  }
+
+  std::unique_ptr<Expr> ValueOf(const json::Value& v) {
+    std::string block, text;
+    if (!Text(v, "block", block)) return nullptr;
+    if (block == "number") {
+      if (!Text(v, "value", text)) return nullptr;
+      if (!IsNumber(text)) {
+        Fail("\"" + text + "\" is not a number");
+        return nullptr;
+      }
+      return Make(Expr::Kind::kNumber, text);
+    }
+    if (block == "text") {
+      if (!Text(v, "value", text)) return nullptr;
+      return Make(Expr::Kind::kString, text);
+    }
+    if (block == "bool") {
+      if (!Text(v, "value", text)) return nullptr;
+      if (text != "True" && text != "False") {
+        Fail("a true or false block holds True or False");
+        return nullptr;
+      }
+      return Make(Expr::Kind::kBool, text);
+    }
+    if (block == "name") {
+      if (!Name(v, "name", text)) return nullptr;
+      return Make(Expr::Kind::kName, text);
+    }
+    if (block == "member") {
+      if (!Name(v, "member", text)) return nullptr;
+      auto of = Value(v, "of");
+      if (of == nullptr) return nullptr;
+      auto e = Make(Expr::Kind::kMember, text);
+      e->args.push_back(std::move(of));
+      return e;
+    }
+    if (block == "call") {
+      auto callee = Value(v, "callee");
+      const json::Value* args = Member(v, "args", json::Value::Type::kArray);
+      if (callee == nullptr || args == nullptr) return nullptr;
+      auto e = Make(Expr::Kind::kCall, "");
+      e->args.push_back(std::move(callee));
+      for (const json::Value& a : args->items) {
+        auto arg = ValueOf(a);
+        if (arg == nullptr) return nullptr;
+        e->args.push_back(std::move(arg));
+      }
+      return e;
+    }
+    if (block == "op") {
+      const json::Value* args = Member(v, "args", json::Value::Type::kArray);
+      if (!Text(v, "op", text) || args == nullptr) return nullptr;
+      const bool unary =
+          args->items.size() == 1 && (text == "-" || text == "not");
+      const bool binary = args->items.size() == 2 && OneOf(text, kBinaryOps);
+      if (!unary && !binary) {
+        Fail("\"" + text + "\" with " + std::to_string(args->items.size()) +
+             " values is not an operation");
+        return nullptr;
+      }
+      auto e = Make(unary ? Expr::Kind::kUnary : Expr::Kind::kBinary, text);
+      for (const json::Value& a : args->items) {
+        auto arg = ValueOf(a);
+        if (arg == nullptr) return nullptr;
+        e->args.push_back(std::move(arg));
+      }
+      return e;
+    }
+    Fail("\"" + block + "\" is not a block that holds a value");
+    return nullptr;
+  }
+};
+
+// A body that is only `pass`: a palette block's empty slot.
+void Empty(std::vector<Stmt>& body) {
+  if (body.size() == 1 && body[0].kind == Stmt::Kind::kPass) body.clear();
+}
+
+std::string Indented(const std::string& text, const std::string& pad) {
+  std::string out;
+  size_t at = 0;
+  while (at <= text.size()) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) end = text.size();
+    out += pad + text.substr(at, end - at) + "\n";
+    at = end + 1;
+  }
+  return out;
+}
+
+}  // namespace
+
+ScriptBlocks BlocksOf(const Spec& spec, std::string_view text) {
+  ScriptBlocks out;
+  const Tree tree = script::ParseScript(text, out.problems);
+  if (!out.problems.empty()) return out;
+  Writer writer(spec);
+  writer.w.BeginObject();
+  writer.w.Key("hooks").BeginArray();
+  for (const Hook& h : tree.hooks) writer.HookBlock(h);
+  writer.w.End();
+  writer.Strings("notes", tree.tail);
+  writer.w.End();
+  out.json = writer.w.str();
+  return out;
+}
+
+BlocksScript ScriptOf(std::string_view json) {
+  const auto value = json::Parse(std::string(json));
+  if (!value) return {"", "the blocks are not JSON"};
+  Reader reader;
+  const std::optional<Tree> tree = reader.Run(*value);
+  if (!tree) return {"", reader.why};
+  std::string text = script::PrintScript(*tree);
+  std::vector<ScriptProblem> problems;
+  (void)script::ParseScript(text, problems);
+  if (!problems.empty()) {
+    return {"", "line " + std::to_string(problems[0].line) + ": " +
+                    problems[0].message};
+  }
+  return {std::move(text), ""};
+}
+
+std::string PaletteOf(const Spec& spec) {
+  const std::vector<ScriptWord> words = WordsOf(spec);
+  Writer writer(spec);
+  writer.w.BeginArray();
+  if (words.empty()) {
+    writer.w.End();
+    return writer.w.str();
+  }
+  const std::string hook = words[0].script;
+  for (const ScriptWord& word : words) {
+    // The word placed in a hook, so that it is read with what it stands in.
+    std::string text = hook + "\n";
+    std::string pad = "    ";
+    if (!word.inside.empty()) {
+      text += pad + word.inside + "\n";
+      pad += "    ";
+    }
+    const bool value = word.shape == "reporter" || word.shape == "boolean";
+    std::string body = value ? "gps_value = " + word.script : word.script;
+    if (word.shape == "hat") body = "pass";
+    if (body.back() == ':') body += "\n    pass";
+    text += Indented(body, pad);
+    if (word.family == "Notes") text += pad + "pass\n";
+    std::vector<ScriptProblem> problems;
+    Tree tree = script::ParseScript(text, problems);
+    if (!problems.empty() || tree.hooks.empty()) continue;
+    std::vector<Stmt>* body_of = &tree.hooks[0].body;
+    if (!word.inside.empty() && !body_of->empty() &&
+        !body_of->front().blocks.empty()) {
+      body_of = &body_of->front().blocks[0];
+    }
+    writer.w.BeginObject();
+    writer.w.Key("family").String(word.family);
+    writer.w.Key("shape").String(word.shape);
+    writer.w.Key("words").String(word.words);
+    writer.w.Key("script").String(word.script);
+    writer.w.Key("inside").String(word.inside);
+    writer.w.Key("block");
+    if (word.shape == "hat") {
+      tree.hooks[0].body.clear();
+      writer.HookBlock(tree.hooks[0]);
+    } else if (!body_of->empty()) {
+      writer.Scope(tree.hooks[0]);
+      if (!word.inside.empty()) {
+        writer.Name(tree.hooks[0].body.front().op, word.family);
+      }
+      Stmt& s = body_of->front();
+      for (auto& b : s.blocks) Empty(b);
+      if (value) {
+        writer.Value(*s.value);
+      } else {
+        writer.Statement(s);
+      }
+    } else {
+      writer.w.Null();
+    }
+    writer.w.End();
+  }
+  writer.w.End();
+  return writer.w.str();
+}
+
+}  // namespace gps::forge

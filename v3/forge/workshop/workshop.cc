@@ -13,6 +13,7 @@
 #include <variant>
 #include <vector>
 
+#include "forge/blocks/blocks.h"
 #include "forge/codegen/codegen.h"
 #include "forge/parts/parts.h"
 #include "forge/script/script.h"
@@ -339,6 +340,44 @@ wire::ElementScript Workshop::Script(const std::string& id) const {
     reply.script = *script;
     reply.problems = WireProblems(
         CompileScript(std::get<Entry>(found).spec, *script).problems);
+  }
+  return reply;
+}
+
+wire::ElementBlocks Workshop::Blocks(const std::string& id) const {
+  const wire::ElementScript script = Script(id);
+  wire::ElementBlocks reply;
+  reply.status = script.status;
+  reply.message = script.message;
+  reply.id = id;
+  reply.hole = script.hole;
+  reply.language = script.language;
+  reply.problems = script.problems;
+  const auto found = entry(id);
+  if (const Entry* e = std::get_if<Entry>(&found)) {
+    reply.palette.json = PaletteOf(e->spec);
+    if (script.language == "script") {
+      reply.blocks.json = BlocksOf(e->spec, script.script).json;
+    }
+  }
+  return reply;
+}
+
+wire::ElementBlocks Workshop::SetBlocks(const std::string& id,
+                                        const std::string& json) {
+  const BlocksScript script = ScriptOf(json);
+  if (!script.why.empty()) {
+    wire::ElementBlocks reply = Blocks(id);
+    reply.status = "error";
+    reply.message = "The blocks are not a script: " + script.why;
+    return reply;
+  }
+  const wire::ElementScript written = SetScript(id, script.script);
+  wire::ElementBlocks reply = Blocks(id);
+  if (written.status != "ok") {
+    reply.status = written.status;
+    reply.message = written.message;
+    reply.problems = written.problems;
   }
   return reply;
 }

@@ -358,6 +358,17 @@ void Fields(V& v, ScriptProblem& p) {
   v("fix", p.fix);
 }
 template <class V>
+void Fields(V& v, ElementBlocks& r) {
+  v("status", r.status);
+  v("message", r.message);
+  v("id", r.id);
+  v("hole", r.hole);
+  v("language", r.language);
+  v("blocks", r.blocks);
+  v("palette", r.palette);
+  v("problems", r.problems);
+}
+template <class V>
 void Fields(V& v, ElementScript& s) {
   v("status", s.status);
   v("message", s.message);
@@ -585,6 +596,13 @@ class Writer {
   void value(const model::SrcPadKey& k) { w.String(model::DisplayName(k)); }
   void value(const model::SinkPadKey& k) { w.String(model::DisplayName(k)); }
   void value(const engine::LinkRefusal& f) { w.String(RefusalText(f)); }
+  void value(const RawJson& r) {
+    if (r.json.empty()) {
+      w.Null();
+    } else {
+      w.Raw(r.json);
+    }
+  }
   template <class E, std::enable_if_t<std::is_enum_v<E>, int> = 0>
   void value(E e) {
     for (const auto& [known, name] : Names(e)) {
@@ -747,6 +765,7 @@ std::string ToJson(const ElementReply& reply) { return Written(reply); }
 std::string ToJson(const ElementList& list) { return Written(list); }
 std::string ToJson(const ElementParts& parts) { return Written(parts); }
 std::string ToJson(const ElementScript& script) { return Written(script); }
+std::string ToJson(const ElementBlocks& blocks) { return Written(blocks); }
 std::string ToJson(const ShipReply& reply) { return Written(reply); }
 std::string ToJson(const model::Graph& graph) { return Written(graph); }
 std::string ToJson(const FoundElements& found) { return Written(found); }

@@ -57,15 +57,22 @@ bool Blank(std::string_view line) {
 
 class Lexer {
  public:
-  Lexer(std::string_view script, std::vector<ScriptProblem>& problems)
-      : lines_(Lines(script)), problems_(problems) {}
+  Lexer(std::string_view script, std::vector<ScriptProblem>& problems,
+        std::vector<Comment>* comments)
+      : lines_(Lines(script)), problems_(problems), comments_(comments) {}
 
   std::vector<Token> Run() {
     std::vector<int> indents{0};
     for (size_t i = 0; i < lines_.size(); ++i) {
       const std::string_view line = lines_[i];
       const int number = static_cast<int>(i) + 1;
-      if (Blank(line)) continue;
+      if (Blank(line)) {
+        const size_t hash = line.find('#');
+        if (hash != std::string_view::npos) {
+          Keep(line, hash, number, true);
+        }
+        continue;
+      }
       if (line.substr(0, line.find_first_not_of(" \t")).find('\t') !=
           std::string_view::npos) {
         Problem(problems_, number, 1, "error",
@@ -100,6 +107,17 @@ class Lexer {
   }
 
  private:
+  void Keep(std::string_view line, size_t hash, int number, bool alone) {
+    if (comments_ == nullptr) return;
+    std::string_view text = line.substr(hash + 1);
+    if (!text.empty() && text[0] == ' ') text.remove_prefix(1);
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\t')) {
+      text.remove_suffix(1);
+    }
+    comments_->push_back(
+        {number, static_cast<int>(hash) + 1, std::string(text), alone});
+  }
+
   void Add(TokenKind kind, std::string text, int line, int column) {
     tokens_.push_back({kind, std::move(text), line, column});
   }
@@ -146,6 +164,7 @@ class Lexer {
       if (c == ' ') {
         ++i;
       } else if (c == '#') {
+        Keep(line, i, number, false);
         return;
       } else if (IsNameStart(c)) {
         size_t j = i;
@@ -240,14 +259,16 @@ class Lexer {
 
   std::vector<std::string_view> lines_;
   std::vector<ScriptProblem>& problems_;
+  std::vector<Comment>* comments_;
   std::vector<Token> tokens_;
 };
 
 }  // namespace
 
 std::vector<Token> Lex(std::string_view script,
-                       std::vector<ScriptProblem>& problems) {
-  return Lexer(script, problems).Run();
+                       std::vector<ScriptProblem>& problems,
+                       std::vector<Comment>* comments) {
+  return Lexer(script, problems, comments).Run();
 }
 
 }  // namespace gps::forge::script
