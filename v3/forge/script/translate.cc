@@ -206,6 +206,25 @@ const Expr& StartOf(const Expr& e) {
   return e;
 }
 
+// Each line of C++ is tagged with its script line while it is written; the
+// tags are taken out at the end, into CompiledScript::lines.
+constexpr char kTagOpen = '\x01', kTagClose = '\x02';
+
+std::string Tagged(const std::string& text, int line) {
+  std::string out;
+  size_t at = 0;
+  while (at < text.size()) {
+    size_t end = text.find('\n', at);
+    if (end == std::string::npos) end = text.size();
+    if (text[at] != kTagOpen) {
+      out += kTagOpen + std::to_string(line) + kTagClose;
+    }
+    out += text.substr(at, end - at) + "\n";
+    at = end + 1;
+  }
+  return out;
+}
+
 struct Value {
   Type type = Type::kError;
   std::string cpp;
@@ -265,7 +284,7 @@ class Translator {
       }
       cpp = std::string(kIndent) + shape->end + "\n";
     } else {
-      cpp = HookCpp(*hook);
+      cpp = Tagged(HookCpp(*hook), hook->line);
     }
     return Done(cpp);
   }
@@ -297,7 +316,21 @@ class Translator {
                      });
     out.problems = std::move(problems_);
     if (out.Ok()) {
-      out.cpp = std::move(cpp);
+      size_t at = 0;
+      while (at < cpp.size()) {
+        size_t end = cpp.find('\n', at);
+        if (end == std::string::npos) end = cpp.size();
+        std::string line = cpp.substr(at, end - at);
+        int from = 0;
+        if (!line.empty() && line[0] == kTagOpen) {
+          const size_t close = line.find(kTagClose);
+          from = std::stoi(line.substr(1, close - 1));
+          line.erase(0, close + 1);
+        }
+        out.cpp += line + "\n";
+        out.lines.push_back(from);
+        at = end + 1;
+      }
       out.includes.assign(includes_.begin(), includes_.end());
     }
     return out;
@@ -893,7 +926,7 @@ class Translator {
       if (i > 0 && Ends(body[i - 1])) {
         SayAt(body[i], "warning", "this line is never reached");
       }
-      text += Statement(body[i], depth);
+      text += Tagged(Statement(body[i], depth), body[i].line);
     }
     return text;
   }
@@ -963,8 +996,10 @@ class Translator {
         return pad + "return GST_FLOW_OK;  // dropped\n";
       case Stmt::Kind::kCpp: {
         std::string text;
+        int number = s.line;
         for (const std::string& line : s.lines) {
-          text += line.empty() ? "\n" : pad + line + "\n";
+          text += kTagOpen + std::to_string(++number) + kTagClose +
+                  (line.empty() ? "" : pad + line) + "\n";
           MarkWordsIn(line);
         }
         return text;

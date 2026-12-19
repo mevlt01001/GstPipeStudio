@@ -34,7 +34,8 @@ struct BuildReport {
   bool ok = false;
   std::string message;  // "" when ok
   std::string module;   // the file that was made and verified
-  std::vector<os::Diagnostic> diagnostics;
+  std::vector<wire::ElementDiagnostic> diagnostics;  // each with its part and
+                                                     // script line
 };
 
 struct Source {  // the file its author writes in
@@ -87,6 +88,13 @@ class Workshop {
   // the includes hole; nothing is written when the script has an error.
   wire::ElementScript SetScript(const std::string& id,
                                 const std::string& script);
+
+  // The C++ file checked by the compiler without building it; text: what is
+  // being written, nullopt for the file as it is saved. Blocks; stop as in
+  // Build. status "error" when the compiler found an error.
+  wire::ElementReply Analyze(const std::string& id,
+                             const std::optional<std::string>& text,
+                             const std::function<bool()>& stop);
 
   // Compiles it and loads the module in a process of its own; nothing is
   // installed. Blocks; line and stop as in os::build. A module that was

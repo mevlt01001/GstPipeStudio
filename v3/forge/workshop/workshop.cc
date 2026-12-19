@@ -137,6 +137,39 @@ std::optional<std::string> Rescript(const Spec& spec, std::string& source) {
   source = WriteParts(*parts);
   return std::nullopt;
 }
+
+size_t LineCount(const std::string& text) {
+  return static_cast<size_t>(std::count(text.begin(), text.end(), '\n'));
+}
+
+// The compiler's diagnostics, each placed in the element: its part and, in a
+// hole written from a script, the script's line.
+std::vector<wire::ElementDiagnostic> Located(
+    const Spec& spec, const std::string& path, const std::string& text,
+    const std::vector<os::Diagnostic>& found) {
+  const auto read = HasParts(text)
+                        ? ReadParts(text)
+                        : std::variant<std::vector<Part>, std::string>(
+                              std::string("no parts"));
+  const auto* parts = std::get_if<std::vector<Part>>(&read);
+  std::vector<wire::ElementDiagnostic> out;
+  for (const os::Diagnostic& d : found) {
+    wire::ElementDiagnostic e{d.file,    d.line, d.column, d.severity,
+                              d.message, "",     0};
+    if (parts != nullptr && d.file == path) {
+      for (const Part& p : *parts) {
+        const int last = p.first_line + static_cast<int>(LineCount(p.text)) - 1;
+        if (d.line < p.first_line || d.line > last) continue;
+        e.part = p.name;
+        if (p.kind == PartKind::kHole) {
+          e.script_line = ScriptLineOf(spec, p.text, d.line - p.first_line + 1);
+        }
+      }
+    }
+    out.push_back(std::move(e));
+  }
+  return out;
+}
 }  // namespace
 
 std::variant<Entry, std::string> Workshop::entry(const std::string& id) const {
@@ -360,6 +393,33 @@ std::optional<std::string> Workshop::Verify(const std::string& id,
   return "The module did not register the expected factory " + id + ".";
 }
 
+wire::ElementReply Workshop::Analyze(const std::string& id,
+                                     const std::optional<std::string>& text,
+                                     const std::function<bool()>& stop) {
+  const auto found = entry(id);
+  if (auto* why = std::get_if<std::string>(&found)) return Failure(*why);
+  const Entry& element = std::get<Entry>(found);
+  if (element.binary_only) return Failure(kNoSource);
+  const std::string package = options_.sdk + "/cmake";
+  const std::string written =
+      text ? *text : store_.Text(id, SourceFile(id)).value_or("");
+  const os::BuildResult checked =
+      os::CheckSyntax({element.folder,
+                       store_.BuildFolder(id),
+                       {{std::string(kSdkPackage) + "_DIR", package}},
+                       PkgConfigPackages()},
+                      element.source, written, stop);
+  wire::ElementReply reply;
+  reply.id = id;
+  reply.source = element.source;
+  reply.diagnostics =
+      Located(element.spec, element.source, written, checked.diagnostics);
+  const std::string why = FailureOf(checked.end) + os::Unexplained(checked);
+  reply.status = why.empty() ? "ok" : "error";
+  reply.message = why;
+  return reply;
+}
+
 BuildReport Workshop::Build(const std::string& id,
                             const std::function<void(const std::string&)>& line,
                             const std::function<bool()>& stop) {
@@ -392,7 +452,9 @@ BuildReport Workshop::Build(const std::string& id,
                                {{std::string(kSdkPackage) + "_DIR", package}},
                                PkgConfigPackages()},
                               line, stop);
-  report.diagnostics = made.diagnostics;
+  report.diagnostics =
+      Located(element.spec, element.source,
+              store_.Text(id, SourceFile(id)).value_or(""), made.diagnostics);
   std::string why = FailureOf(made.end) + os::Unexplained(made);
   if (made.end == os::BuildResult::End::kStopped) return failed(why);
   const std::string module = store_.ModuleHash(
@@ -532,10 +594,7 @@ wire::ElementReply ReplyTo(const BuildReport& report, const std::string& id) {
   reply.message = report.message;
   reply.id = id;
   reply.module = report.module;
-  for (const os::Diagnostic& d : report.diagnostics) {
-    reply.diagnostics.push_back(
-        {d.file, d.line, d.column, d.severity, d.message});
-  }
+  reply.diagnostics = report.diagnostics;
   return reply;
 }
 

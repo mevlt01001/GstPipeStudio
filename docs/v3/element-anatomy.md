@@ -187,5 +187,14 @@ yazılmaz ve neden söylenir, örneğin `amout` yazdıysanız: "there is no name
 gps-element script brighten
 ```
 
-Betiği ve sorunlarını JSON olarak verir. Sonraki adımda aynı ağaç Scratch gibi bloklarla da gösterilecek; bir
+Betiği ve sorunlarını JSON olarak verir.
+
+```bash
+gps-element analyze brighten
+```
+
+Derleyici dosyayı derlemeden (`-fsyntax-only`) denetler. Her hata hangi parçada olduğunu ve, betikle yazılmış
+bir boşluktaysa, betiğin hangi satırından geldiğini söyler (`part`, `scriptLine`). Betiğe `cpp:` bloğuyla C++
+yazdıysanız oradaki yanlışlar da böyle betiğin satırında görünür. `gps-element build`'ün hataları da aynı
+biçimde yerleştirilir. Sonraki adımda aynı ağaç Scratch gibi bloklarla da gösterilecek; bir
 bloğu taşımak da yine aynı boşluğa C++ olarak yazılacak (bkz. `step11-element-studio.md`).

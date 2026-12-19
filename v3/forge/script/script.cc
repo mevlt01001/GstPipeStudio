@@ -88,4 +88,15 @@ std::string HoleWith(std::string_view script, const std::string& cpp) {
   return hole + std::string(kIndent) + std::string(kNote) + "\n" + cpp;
 }
 
+int ScriptLineOf(const Spec& spec, std::string_view hole, int hole_line) {
+  const auto script = ScriptIn(hole);
+  if (!script || hole_line < 1) return 0;
+  const int written = static_cast<int>(Lines(*script).size());
+  if (hole_line <= written) return hole_line;
+  const CompiledScript compiled = CompileScript(spec, *script);
+  const int at = hole_line - written - 2;  // past the note
+  if (at < 0 || at >= static_cast<int>(compiled.lines.size())) return 0;
+  return compiled.lines[static_cast<size_t>(at)];
+}
+
 }  // namespace gps::forge

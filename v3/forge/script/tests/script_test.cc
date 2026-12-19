@@ -3,6 +3,7 @@
 
 #include "forge/script/script.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <string>
@@ -215,6 +216,36 @@ int main() {
   GPS_CHECK(
       CompileScript(Transform(), gps::forge::StarterScript(Transform())).Ok());
   GPS_CHECK(gps::forge::StarterScript(source).empty());
+
+  std::puts("-- each line of C++ knows its script line");
+  {
+    const std::string text =
+        "on frame(f):\n    n = 1\n    cpp:\n        n += 2;\n    for p in "
+        "f.pixels():\n        p.r = n\n";
+    const CompiledScript c = CompileScript(Filter(), text);
+    GPS_CHECK(c.Ok() &&
+              c.lines.size() == static_cast<size_t>(std::count(
+                                    c.cpp.begin(), c.cpp.end(), '\n')));
+    auto line_of = [&](const std::string& part) {
+      size_t at = c.cpp.find(part), number = 0;
+      for (size_t i = 0; i < at; ++i) number += c.cpp[i] == '\n';
+      return at == std::string::npos ? -1 : c.lines[number];
+    };
+    GPS_CHECK_EQ(line_of("        n = 1;"), 2);
+    GPS_CHECK_EQ(line_of("        n += 2;"), 4);  // the cpp: block's own line
+    GPS_CHECK_EQ(line_of("for (int gps_y"), 5);
+    GPS_CHECK_EQ(line_of("p[gps_r] = gps_sat(n);"), 6);
+    GPS_CHECK_EQ(line_of("return GST_FLOW_OK;"), 1);
+    const std::string hole = gps::forge::HoleWith(text, c.cpp);
+    int hole_line = 0, n = 0;
+    for (size_t i = 0; i < hole.size(); ++i) {
+      if (hole.compare(i, 14, "        n += 2") == 0) hole_line = n + 1;
+      n += hole[i] == '\n';
+    }
+    GPS_CHECK_EQ(gps::forge::ScriptLineOf(Filter(), hole, hole_line), 4);
+    GPS_CHECK_EQ(gps::forge::ScriptLineOf(Filter(), hole, 2), 2);  // a //| line
+    GPS_CHECK_EQ(gps::forge::ScriptLineOf(Filter(), "        int x;\n", 1), 0);
+  }
 
   std::puts("-- kept in its hole");
   const std::string script = "on frame(f):\n    pass\n\n    # done\n";

@@ -12,7 +12,7 @@ import time
 USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
          " | build <id> | install <id> | import <folder or .so> | remove <id>"
          " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
-         " | script <id> | set-script <id> <file>")
+         " | script <id> | set-script <id> <file> | analyze <id>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -318,6 +318,15 @@ def main():
         refused("The script in the work hole does not fit this definition: line 3: there is no name `level`.",
                 "update", "my_el", written("nolevel.json", {**two, "properties": []}))
         check(open(source).read() == now, "a refused update changes nothing")
+
+        # analyze: the compiler checks without building; a mistake in a cpp: block is placed on its script line
+        broken = good + "        cpp:\n            nonsense_call();\n"
+        check(tool("set-script", "my_el", written("broken.gps", broken))[0] == 0, "the language does not read cpp: blocks")
+        code, d = tool("analyze", "my_el")
+        check(code == 1 and d["status"] == "error" and
+              any(x["part"] == "work" and x["scriptLine"] == 5 and "nonsense_call" in x["message"] for x in d["diagnostics"]),
+              f"analyze: {code} {d}")
+        check(tool("set-script", "my_el", written("good.gps", good))[0] == 0 and tool("analyze", "my_el")[0] == 0, "analyze: clean")
 
         # list, also when the folder is relative; a module without its source is listed and not changed
         os.mkdir(os.path.join(root, "bin_el"))

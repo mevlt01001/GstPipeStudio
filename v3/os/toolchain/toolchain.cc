@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <functional>
@@ -20,6 +21,7 @@
 #include <variant>
 #include <vector>
 
+#include "json/json.h"
 #include "os/files/files.h"
 #include "os/process/process.h"
 
@@ -216,6 +218,137 @@ std::string Unexplained(const BuildResult& result) {
   return text.substr(at);
 }
 
+namespace {
+
+// CMake's configure command: the same for a build and for a check.
+std::vector<std::string> ConfigureCommand(const CMakeBuild& what,
+                                          const std::string& cmake) {
+  std::vector<std::string> configure{cmake,
+                                     "-S",
+                                     what.source,
+                                     "-B",
+                                     what.build,
+                                     "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+                                     "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"};
+  for (const auto& [name, value] : what.variables) {
+    configure.push_back("-D" + name + "=" + value);
+  }
+  if (!Exists(what.build + "/CMakeCache.txt")) {  // the generator of a build
+                                                  // folder cannot change
+    configure.push_back("-G");
+    configure.push_back(FindProgram("ninja").empty() ? "Unix Makefiles"
+                                                     : "Ninja");
+  }
+  return configure;
+}
+
+// A compile_commands.json "command": its words, as a shell would split them.
+std::vector<std::string> Words(const std::string& command) {
+  std::vector<std::string> words;
+  std::string word;
+  bool in_word = false, quoted = false;
+  for (size_t i = 0; i < command.size(); ++i) {
+    const char c = command[i];
+    if (c == '\\' && i + 1 < command.size()) {
+      word += command[++i];
+      in_word = true;
+    } else if (c == '"') {
+      quoted = !quoted;
+      in_word = true;
+    } else if (c == ' ' && !quoted) {
+      if (in_word) words.push_back(word);
+      word.clear();
+      in_word = false;
+    } else {
+      word += c;
+      in_word = true;
+    }
+  }
+  if (in_word) words.push_back(word);
+  return words;
+}
+
+// The compiler's command for the file, made to check this other file only.
+std::vector<std::string> SyntaxCommand(const std::string& commands,
+                                       const std::string& file,
+                                       const std::string& checked) {
+  const auto all = json::Parse(commands);
+  if (!all) return {};
+  for (const json::Value& entry : all->items) {
+    const json::Value* name = entry.Find("file");
+    const json::Value* command = entry.Find("command");
+    if (name == nullptr || command == nullptr || name->text != file) continue;
+    std::vector<std::string> words = Words(command->text), argv;
+    for (size_t i = 0; i < words.size(); ++i) {
+      if (words[i] == "-o" || words[i] == "-MF" || words[i] == "-MT" ||
+          words[i] == "-MQ") {
+        ++i;
+      } else if (words[i] == "-c" || words[i] == "-MD" || words[i] == "-MMD") {
+      } else if (words[i] == file) {
+        argv.push_back(checked);
+      } else {
+        argv.push_back(words[i]);
+      }
+    }
+    argv.emplace_back("-fsyntax-only");
+    return argv;
+  }
+  return {};
+}
+
+std::string Replaced(std::string text, const std::string& from,
+                     const std::string& to) {
+  for (size_t at = text.find(from); at != std::string::npos;
+       at = text.find(from, at + to.size())) {
+    text.replace(at, from.size(), to);
+  }
+  return text;
+}
+
+}  // namespace
+
+BuildResult CheckSyntax(const CMakeBuild& what, const std::string& file,
+                        const std::string& text,
+                        const std::function<bool()>& stop) {
+  const std::function<void(const std::string&)> quiet;  // Building keeps a
+                                                        // reference to it
+  const std::string commands = what.build + "/compile_commands.json";
+  if (!Exists(commands)) {
+    // Configured once: the build later goes on from here.
+    const std::string cmake = FindProgram("cmake");
+    const std::vector<std::string> configure = ConfigureCommand(what, cmake);
+    Building configuring(quiet, stop);
+    if (cmake.empty()) {
+      configuring.Say("cmake was not found");
+      configuring.result.end = End::kMissingTool;
+      return configuring.result;
+    }
+    if (!configuring.Play({configure, End::kConfigureFailed})) {
+      configuring.result.diagnostics = DiagnosticsOf(configuring.result.output);
+      return configuring.result;
+    }
+  }
+  Building checking(quiet, stop);
+  const auto read = ReadFile(commands);
+  const std::string checked = what.build + "/gps-syntax-check.cpp";
+  const std::vector<std::string> argv =
+      read ? SyntaxCommand(*read, file, checked) : std::vector<std::string>{};
+  if (argv.empty()) {
+    checking.Say("the compiler's command for " + file + " was not found");
+    checking.result.end = End::kConfigureFailed;
+    return checking.result;
+  }
+  if (auto why = WriteFileAtomic(checked, text)) {
+    checking.Say(*why);
+    checking.result.end = End::kCompileFailed;
+    return checking.result;
+  }
+  checking.Play({argv, End::kCompileFailed});
+  checking.result.output = Replaced(checking.result.output, checked, file);
+  checking.result.diagnostics = DiagnosticsOf(checking.result.output);
+  return checking.result;
+}
+
 BuildResult Build(const CMakeBuild& what,
                   const std::function<void(const std::string&)>& line,
                   const std::function<bool()>& stop) {
@@ -233,18 +366,7 @@ BuildResult Build(const CMakeBuild& what,
   }
   std::vector<std::string> packages{pkg_config, "--exists", "--print-errors"};
   packages.insert(packages.end(), what.packages.begin(), what.packages.end());
-  std::vector<std::string> configure{
-      cmake, "-S",       what.source,
-      "-B",  what.build, "-DCMAKE_BUILD_TYPE=RelWithDebInfo"};
-  for (const auto& [name, value] : what.variables) {
-    configure.push_back("-D" + name + "=" + value);
-  }
-  if (!Exists(what.build + "/CMakeCache.txt")) {  // the generator of a build
-                                                  // folder cannot change
-    configure.push_back("-G");
-    configure.push_back(FindProgram("ninja").empty() ? "Unix Makefiles"
-                                                     : "Ninja");
-  }
+  const std::vector<std::string> configure = ConfigureCommand(what, cmake);
   std::vector<Step> steps{{packages, End::kMissingPackages},
                           {configure, End::kConfigureFailed},
                           {{cmake, "--build", what.build, "--parallel", kJobs},

@@ -1,6 +1,6 @@
 # Step 11 – the element studio: making a GStreamer element without writing C++
 
-Status: design, 2026-12-20; §3 decided by the user the same day; 11a and 11b built. The user's request (2026-12-20, after trying 9d):
+Status: design, 2026-12-20; §3 decided by the user the same day; 11a–11c built. The user's request (2026-12-20, after trying 9d):
 building an element should not ask for C++. Code is welcome but not required. Four views of one element are
 wanted: blocks (like Scratch), a small Python-like language, the template split into named parts, and the plain
 C++. Every change in any view is a change to the C++ file. The default editor checks code statically while it
@@ -145,12 +145,15 @@ pipeline):
    property's range, writing to a frame mapped for reading, a source's `produce` with a way out that returns
    nothing, unreachable lines, unused variables, a property changed while playing that may not be, a pixel
    format the body does not handle (`f.format` checks).
-2. **clang's** (on the generated C++, through `clangd` when it is installed, else one `clang++ -fsyntax-only`
-   after a pause): for `cpp:` blocks and for "take the C++". Diagnostics map back through `#line`.
+2. **The compiler's** (11c): the element's own compile command (CMake's `compile_commands.json`) run with
+   `-fsyntax-only` on the text being written, nothing built (`os::CheckSyntax`): for `cpp:` blocks and holes
+   written in C++. Each diagnostic names the part it is in and, in a hole written from a script, the script
+   line it comes from: every line of C++ the language writes knows its script line
+   (`CompiledScript::lines`, `ScriptLineOf`). A build's diagnostics are placed the same way.
 
 A diagnostic has a place, a severity, a sentence for someone new to GStreamer, and a fix when one is sure
-("did you mean `amount`?"). The same list comes from `gps-element check <id>` (JSON), so the window, the CLI
-and MCP all see one truth.
+("did you mean `amount`?"). The same lists come from the command line, `gps-element script <id>` (the
+language's) and `gps-element analyze <id>` (the compiler's), so the window, the CLI and MCP all see one truth.
 
 **The editor**: the studio's own by default (a code editor with highlighting, completion from the checker's
 names, problems underlined). `$VISUAL` or a chosen program may be used instead; the studio watches the files
@@ -176,8 +179,8 @@ processing time) are written on the path.
 | `forge.script` (11b, C62) | the language: grammar, syntax tree, names and types in scope per hook, the checks, the C++ of each line, how a script is kept in its hole | forge.spec, forge.codegen | L4 |
 | `forge.codegen` (exists, changes) | the C++ text: each frozen part per kind, where the author begins in each hole, a property's field name | forge.spec, forge.parts | L3 |
 | `forge.blocks` (new) | the blocks: families, shapes, slots; tree ⇄ blocks | forge.script | L3 |
-| `forge.analysis` (new) | clang's checks on the C++, mapped back to the script | forge.codegen, os.toolchain | L4 |
-| `forge.workshop` (exists) | building, the store | + forge.analysis | L5 |
+| `forge.workshop` (exists) | building, checking, the store; places a compiler's diagnostic in its part and script line | + forge.script | L5 |
+| `os.toolchain` (exists, grows) | + checking one file without building it: the compile command from CMake, `-fsyntax-only` | + json | L1 |
 | `ui.elementstudio` (new, Qt) | the four views, the buffer's way, the editor widget | the above | UI |
 
 The command line comes first, as for every capability (K2): `gps-element parts <id>`, `gps-element check
@@ -198,7 +201,10 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   `if`/`for`/`while`, pixels, `print`/`log`, `cpp:` blocks; `forge.script`; `gps-element script | set-script`;
   `check` also says when the C++ under a script was changed by hand. Checked by building and playing an element
   written in it (its pixels read back).
-- **11c** – checking with clang: `forge.analysis`, `#line`, the `cpp:` block.
+- **11c** (done) – checking with the compiler: `os::CheckSyntax`, the script line of every C++ line,
+  `gps-element analyze`; build diagnostics carry their part and script line. No `forge.analysis` module and no
+  `#line`: how to check is `os.toolchain`'s secret, which line came from where is `forge.script`'s, and the
+  workshop joins them.
 - **11d** – the other hooks (source, sink, audio, general, start/stop, metadata, DeepStream).
 - **11e** – blocks as data: `forge.blocks`, `gps-element blocks`.
 - **11f** – the window: `ui.elementstudio` (designed first as an artifact, as step 9 was).

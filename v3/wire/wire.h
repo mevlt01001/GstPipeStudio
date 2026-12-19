@@ -82,6 +82,16 @@ struct BuildDiagnostic {  // what the compiler said about a place in a file
   int line = 0, column = 0;
   std::string severity, message;
 };
+// What the compiler said about a place in an element's C++ file, and where
+// that is in the element: the part (forge.parts) and, in a hole written in the
+// element language, the script's line.
+struct ElementDiagnostic {
+  std::string file;
+  int line = 0, column = 0;
+  std::string severity, message;
+  std::string part;     // "" when not in a part
+  int script_line = 0;  // 0 when not from a script
+};
 struct ElementReply {
   std::string status,
       message;  // "ok" and "", or "error" and why; the rest is then empty
@@ -91,7 +101,8 @@ struct ElementReply {
       module;  // build, install, the import of a module: the module's file
   std::vector<std::string>
       factories;  // install, the import of a module: what can be used now
-  std::vector<BuildDiagnostic> diagnostics;  // build, also when it went well
+  std::vector<ElementDiagnostic> diagnostics;  // build, analyze; also when it
+                                               // went well
 };
 // A problem the element language found: where, how bad, and what to do.
 struct ScriptProblem {
@@ -140,7 +151,7 @@ struct ElementList {
 };
 std::string ToJson(
     const ElementReply&
-        reply);  // {"status","message","id","folder","source","module","factories","diagnostics"}
+        reply);  // {"status","message","id","folder","source","module","factories","diagnostics":[{"file","line","column","severity","message","part","scriptLine"}]}
 std::string ToJson(const ElementList& list);  // {"plugins":[{"id",..}]}
 
 struct ShipReply {

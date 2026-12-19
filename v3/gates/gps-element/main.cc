@@ -7,10 +7,13 @@
 //                                <id> | set-hole <id> <hole> <file> | restore
 //                                <id>
 //                                | script <id> | set-script <id> <file>
+//                                | analyze <id>
 // parts: the C++ file as its frozen parts and holes; check: exit 1 when a
 // frozen part was changed by hand; restore puts the frozen parts back.
 // script: the work hole in the element language (forge.script), and its
 // problems; set-script writes the hole from a script, or says why not.
+// analyze: the compiler checks the C++ without building it; each diagnostic
+// names its part and, under a script, the script's line.
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
@@ -19,6 +22,7 @@
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -44,7 +48,7 @@ const char* const kUsage =
     "<definition.json> | list"
     " | build <id> | install <id> | import <folder or .so> | remove <id>"
     " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
-    " | script <id> | set-script <id> <file>";
+    " | script <id> | set-script <id> <file> | analyze <id>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
 constexpr std::int64_t kForceEndMs = 5000;
@@ -109,6 +113,11 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
     const auto text = os::ReadFile(words[3]);
     if (!text) return Said(forge::Failure("cannot read " + words[3]));
     return Said(forge::ReplyTo(workshop.SetHole(words[1], words[2], *text)));
+  }
+  if (command == "analyze" && words.size() == 2) {
+    const wire::ElementReply reply =
+        workshop.Analyze(words[1], std::nullopt, {});
+    return {reply.status == "ok" ? 0 : 1, wire::ToJson(reply)};
   }
   if (command == "script" && words.size() == 2) {
     const wire::ElementScript script = workshop.Script(words[1]);

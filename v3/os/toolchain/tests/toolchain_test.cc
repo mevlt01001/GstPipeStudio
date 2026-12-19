@@ -75,7 +75,9 @@ int main() {
   GPS_CHECK(r.end == End::kOk && r.diagnostics.empty() && has("cmake C"));
   const std::string configure =
       "<-S>\n</src dir>\n<-B>\n<" + folder +
-      ">\n<-DCMAKE_BUILD_TYPE=RelWithDebInfo>\n<-DX_DIR=/x y>\n";
+      ">\n<-DCMAKE_BUILD_TYPE=RelWithDebInfo>\n<-DCMAKE_EXPORT_COMPILE_"
+      "COMMANDS=ON>\n<-DX_DIR=/x "
+      "y>\n";
   const std::string compile =
       "<--build>\n<" + folder + ">\n<--parallel>\n<4>\n";
   GPS_CHECK_EQ(os::ReadFile(said).value_or(""),
@@ -115,8 +117,10 @@ int main() {
     const auto begin = std::chrono::steady_clock::now();
     lines.clear();
     r = os::Build(project, hear, [&] {
+      const std::string written = os::ReadFile(pids).value_or("");
       return std::count(lines.begin(), lines.end(), "begun") > 0 &&
-             os::ReadFile(pids).value_or("").size() > 8;
+             std::count(written.begin(), written.end(), '\n') >= 2;  // both
+                                                                     // pids
     });
     const auto took = std::chrono::steady_clock::now() - begin;
     GPS_CHECK(r.end == End::kStopped);
@@ -163,6 +167,33 @@ int main() {
     os::DiagnosticsOf(
         "x.cpp:1:1: error: " +
         std::string(5'000'000, 'x'));  // no limit on a line's length
+  }
+  {  // one file checked without building: the compiler's own command, made
+     // to check the text
+    std::ofstream(folder + "/compile_commands.json")
+        << "[{\"directory\": \"" << folder
+        << "\", \"file\": \"/src dir/a.cpp\","
+        << " \"command\": \"" << tools
+        << "/c++ -DX \\\"-I/inc lude\\\" -o a.o -MD -MF a.d -c \\\"/src "
+           "dir/a.cpp\\\"\"}]";
+    Script(tools + "/c++",
+           "for a; do echo \"<$a>\" >> " + said +
+               "; done\necho \"$3:1:1: warning: odd\"; exit 1\n");
+    unlink(said.c_str());
+    const os::BuildResult r =
+        os::CheckSyntax(project, "/src dir/a.cpp", "int x\n", {});
+    const std::string checked = folder + "/gps-syntax-check.cpp";
+    GPS_CHECK_EQ(os::ReadFile(said).value_or(""),
+                 "<-DX>\n<-I/inc lude>\n<" + checked + ">\n<-fsyntax-only>\n");
+    GPS_CHECK_EQ(os::ReadFile(checked).value_or(""), "int x\n");
+    GPS_CHECK(r.end == End::kCompileFailed && r.diagnostics.size() == 1);
+    if (r.diagnostics.size() == 1) {
+      GPS_CHECK(r.diagnostics[0].file == "/src dir/a.cpp" &&
+                r.diagnostics[0].line == 1 &&
+                r.diagnostics[0].severity == "warning");
+    }
+    GPS_CHECK(os::CheckSyntax(project, "/src dir/b.cpp", "", {}).end ==
+              End::kConfigureFailed);  // no command for it
   }
   return testing::Finish("toolchain_test");
 }

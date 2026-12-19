@@ -48,6 +48,14 @@ extern const char* const kInstallTools;
 BuildResult Build(const CMakeBuild& what,
                   const std::function<void(const std::string&)>& line,
                   const std::function<bool()>& stop);
+// One file of the project checked without building it: the project is
+// configured once, then the compiler's own command for that file is run with
+// -fsyntax-only on this text (what is being written, not yet saved). The
+// diagnostics name the file. Blocks; stop as in Build.
+BuildResult CheckSyntax(const CMakeBuild& what, const std::string& file,
+                        const std::string& text,
+                        const std::function<bool()>& stop);
+
 std::vector<Diagnostic> DiagnosticsOf(const std::string& output);
 // The last lines of the output, after a newline, when the build failed and no
 // diagnostic is an error: what CMake or the linker said. Otherwise "".

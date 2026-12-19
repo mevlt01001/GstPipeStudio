@@ -27,7 +27,8 @@ struct CompiledScript {
   std::string cpp;  // the work hole's C++; "" when there is an error
   std::vector<std::string> includes;  // headers it needs: "<cmath>"
   std::vector<ScriptProblem> problems;
-  bool Ok() const;  // no error
+  std::vector<int> lines;  // the script line each line of cpp comes from
+  bool Ok() const;         // no error
 };
 
 // The script of the work hole, for the element of this definition.
@@ -41,6 +42,9 @@ std::string StarterScript(const Spec& spec);
 std::optional<std::string> ScriptIn(std::string_view hole);
 // A hole that keeps the script above the C++ made from it.
 std::string HoleWith(std::string_view script, const std::string& cpp);
+// The script line a line of such a hole comes from (both from 1); 0 when the
+// hole has no script or the line is the note between them.
+int ScriptLineOf(const Spec& spec, std::string_view hole, int hole_line);
 
 }  // namespace gps::forge
 

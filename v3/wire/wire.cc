@@ -329,6 +329,16 @@ void Fields(V& v, BuildDiagnostic& d) {
   v("message", d.message);
 }
 template <class V>
+void Fields(V& v, ElementDiagnostic& d) {
+  v("file", d.file);
+  v("line", d.line);
+  v("column", d.column);
+  v("severity", d.severity);
+  v("message", d.message);
+  v("part", d.part);
+  v("scriptLine", d.script_line);
+}
+template <class V>
 void Fields(V& v, ElementReply& r) {
   v("status", r.status);
   v("message", r.message);
