@@ -37,7 +37,7 @@ fill stays NVIDIA's #76B900 on both.
 | 9a | Two schemes in `qtui` (dark, light; System follows the desktop), View > Theme, the choice kept in `os::Places::settings` by the gate; every screen draws again when the scheme changes | ✓ |
 | 9b | The frame: a top bar (the menus, the pipeline's word, Validate / Stop / Run), a rail, an inspector on the right, the drawer below; every border dragged, lit while held, a corner moving two | ✓ |
 | 9c | The canvas's look: a dotted ground, boxes with name and factory, NVIDIA's mark, square links that flow while running, zoom buttons | ✓ |
-| 9d | The command palette (Ctrl+K): every command and every element, typed for | |
+| 9d | The command palette (Ctrl+K): every command and every element, typed for | ✓ |
 
 ## 4. 9a – the schemes
 
@@ -83,3 +83,14 @@ fill stays NVIDIA's #76B900 on both.
 - The zoom: −, the level, + and Fit in the canvas's corner; Ctrl+wheel as before. Kept between 25% and 300%; Fit
   shows every box, never larger than life.
 - Not yet: a rate badge on a sink (the notes under the boxes say the numbers), boxes moved by hand.
+
+## 7. 9d – the command palette
+
+- `ui.palette` (new): `CommandPalette`, a pop-up under the top bar, and `Match`, how typed text picks an entry
+  (the whole text, its start, a word's start, inside, its letters in order; case does not matter). Up and Down
+  choose, Enter runs, Escape or a click on the window goes. An entry that cannot run now is shown greyed with
+  why, and is not run. It is as tall as its rows, up to twelve.
+- The window gives it every command (its keys, and the command rule's reason when it is off), the three themes,
+  the templates and the elements the element list shows (NVIDIA's said). An element or a template is added as a
+  double click in the list adds it. View > Command Palette… and Ctrl+K open it, and the top bar's search field.
+- The palette finds; it decides nothing: what can run is `commands`' rule, what an element is the catalog's.

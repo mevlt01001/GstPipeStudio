@@ -7,6 +7,7 @@
 #include <QEvent>
 #include <QFont>
 #include <QHBoxLayout>
+#include <QKeySequence>
 #include <QLabel>
 #include <QMenuBar>
 #include <QPalette>
@@ -32,8 +33,8 @@ QToolButton* Button(QAction* action, const char* name) {
 
 }  // namespace
 
-TopBar::TopBar(QMenuBar* menus, QAction* validate, QAction* stop, QAction* run,
-               QWidget* parent)
+TopBar::TopBar(QMenuBar* menus, QAction* search, QAction* validate,
+               QAction* stop, QAction* run, QWidget* parent)
     : QWidget(parent), word_(new QLabel) {
   setObjectName("TopBar");
   setAttribute(Qt::WA_StyledBackground);
@@ -49,6 +50,15 @@ TopBar::TopBar(QMenuBar* menus, QAction* validate, QAction* stop, QAction* run,
   layout->setSpacing(8);
   layout->addWidget(brand);
   layout->addWidget(menus, 0, Qt::AlignVCenter);
+  layout->addStretch(1);
+  auto* find = new QToolButton;  // looks like a field; opens the palette
+  find->setObjectName("Search");
+  find->setText("Search commands and elements      " +
+                search->shortcut().toString(QKeySequence::NativeText));
+  find->setToolTip(search->text().remove('&'));
+  find->setCursor(Qt::PointingHandCursor);
+  connect(find, &QToolButton::clicked, search, &QAction::trigger);
+  layout->addWidget(find);
   layout->addStretch(1);
   layout->addWidget(word_);
   layout->addSpacing(4);

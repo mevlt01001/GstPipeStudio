@@ -42,6 +42,7 @@ class QTabWidget;
 namespace gps::ui {
 
 class CanvasView;
+class CommandPalette;
 class ElementList;
 class LogPane;
 class MetricsPane;
@@ -87,6 +88,7 @@ class Window : public QMainWindow {
   MetricsPane& metrics() const { return document().metrics(); }
   ElementList& elements() const { return *elements_; }
   PropertyForm& properties() const { return *properties_; }
+  QAction* PaletteAction() const { return palette_action_; }  // Ctrl+K
   QAction* SchemeAction(qtui::Scheme scheme) const {
     return schemes_.at(scheme);
   }
@@ -112,6 +114,7 @@ class Window : public QMainWindow {
   void Close(Document* document);  // its changes asked about first
   void Current(int index);         // the tab at index is now the current one
   void ListElements();
+  void OpenPalette();  // every command, theme, template and element
   void Busy(int change);
   void Say(const std::string& text);  // the status bar, for a while
 
@@ -135,6 +138,11 @@ class Window : public QMainWindow {
   QPushButton* retry_;
   std::map<commands::Command, QAction*> actions_;
   std::map<qtui::Scheme, QAction*> schemes_;  // View > Theme
+  QAction* palette_action_ = nullptr;
+  CommandPalette* palette_ = nullptr;
+  // What the element list shows, for the palette too.
+  std::vector<model::FactoryEntry> factories_;
+  std::vector<std::string> templates_;
   QTimer refresh_timer_;
   ElementFlow custom_;           // custom elements
   qtui::Background background_;  // last: gone first, its work waited for

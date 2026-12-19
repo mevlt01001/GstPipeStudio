@@ -53,7 +53,7 @@ foreach(m commands layoutengine json calls cppliteral os/cli os/clock os/files o
     endif()
 endforeach()
 if(Qt6_FOUND)
-    foreach(m qtui ui/canvas ui/drawer ui/panes ui/topbar ui/fileflow ui/runflow ui/exportflow ui/elementflow ui/document ui/window gates/gstpipestudio)
+    foreach(m qtui ui/canvas ui/drawer ui/panes ui/topbar ui/palette ui/fileflow ui/runflow ui/exportflow ui/elementflow ui/document ui/window gates/gstpipestudio)
         add_subdirectory(${m})
     endforeach()
     add_subdirectory(packaging)  # the .deb (scripts/make_deb.sh)

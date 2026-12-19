@@ -18,6 +18,8 @@ class C_0015569221689972024407 {
 -Lay() : void
 -ListElements() : void
 +Open(const std::string & path) : void
+-OpenPalette() : void
++PaletteAction() const : QAction *
 -Refresh() : void
 -RefreshNow() : void
 -Say(const std::string & text) : void
@@ -53,11 +55,14 @@ __
 -check_ : std::function<doc::Readiness ()>
 -custom_ : ui::ElementFlow
 -elements_ : ui::ElementList *
+-factories_ : std::vector<model::FactoryEntry>
 -folders_ : ui::Window::Folders
 -library_ : doc::Library
 -menus_ : QMenuBar *
 -not_ready_ : QLabel *
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
+-palette_ : ui::CommandPalette *
+-palette_action_ : QAction *
 -prompt_ : qtui::Prompt *
 -properties_ : ui::PropertyForm *
 -ready_ : doc::Readiness
@@ -67,6 +72,7 @@ __
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
 -tabs_ : QTabWidget *
+-templates_ : std::vector<std::string>
 }
 class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
@@ -88,6 +94,10 @@ class "ui::MetricsPane" as C_0002794256366161337099
 class C_0002794256366161337099 {
 __
 }
+class "ui::CommandPalette" as C_0006534498053271132846
+class C_0006534498053271132846 {
+__
+}
 class "ui::LogPane" as C_0011620295307077233600
 class C_0011620295307077233600 {
 __
@@ -107,6 +117,7 @@ C_0015569221689972024407 ..> C_0002794256366161337099
 C_0015569221689972024407 o-- C_0002682346194768532382 : -folders_
 C_0015569221689972024407 --> C_0017920606684520224913 : -elements_
 C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
+C_0015569221689972024407 --> C_0006534498053271132846 : -palette_
 C_0002682346194768532382 --+ C_0015569221689972024407
 
 'Generated with clang-uml, version 0.7.0

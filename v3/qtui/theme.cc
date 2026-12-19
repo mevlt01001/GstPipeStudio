@@ -146,6 +146,16 @@ QToolButton#Run:hover { background: @run_hover; }
 QToolButton#Validate:disabled, QToolButton#Stop:disabled {
   color: @disabled; border-color: @line; }
 QToolButton#Run:disabled { background: @box; color: @disabled; }
+QToolButton#Search { background: @raised; border: 1px solid @line;
+  border-radius: 6px; padding: 5px 12px; color: @muted; min-width: 280px;
+  text-align: left; }
+QToolButton#Search:hover { border-color: @line_strong; }
+QFrame#Palette { background: @raised; border: 1px solid @line_strong;
+  border-radius: 10px; }
+QFrame#Palette QListWidget::item { padding: 4px 8px; border-radius: 6px; }
+QFrame#Palette QListWidget::item:selected { background: @accent_soft;
+  color: @text; }
+QFrame#Palette QListWidget::item:disabled { color: @disabled; }
 QWidget#ZoomBar { background: @raised; border: 1px solid @line;
   border-radius: 8px; }
 QWidget#ZoomBar QToolButton { border: 0; border-radius: 6px; color: @text;

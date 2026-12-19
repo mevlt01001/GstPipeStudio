@@ -1,8 +1,8 @@
 gps_module(ui.window SOURCES window.cc MOC window.h
-           DEPS ui.document ui.topbar ui.canvas ui.drawer ui.fileflow ui.exportflow ui.elementflow ui.panes qtui commands forge.workshop doc.backups doc.session doc.library doc.templates
+           DEPS ui.document ui.topbar ui.palette ui.canvas ui.drawer ui.fileflow ui.exportflow ui.elementflow ui.panes qtui commands forge.workshop doc.backups doc.session doc.library doc.templates
                 doc.environment engine.api model.catalog
            LIBS Qt6::Widgets)
-gps_test(ui.window window_test tests/window_test.cc DEPS ui.topbar doc.backups forge.workshop ui.panes model.graph model.padkey model.plan os.files LIBS Qt6::Test
+gps_test(ui.window window_test tests/window_test.cc DEPS ui.topbar ui.palette doc.backups forge.workshop ui.panes model.graph model.padkey model.plan os.files LIBS Qt6::Test
          ENV QT_QPA_PLATFORM=offscreen GPS_SHOTS=${CMAKE_BINARY_DIR}/shots)
 # With the real engine (its worker program) on one of the examples.
 gps_test(ui.window gui_smoke tests/gui_smoke.cc DEPS forge.store model.catalog ui.panes engine.supervisor gst.base os.files LIBS Qt6::Test

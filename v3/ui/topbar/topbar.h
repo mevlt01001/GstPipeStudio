@@ -1,5 +1,5 @@
-// topbar.h – the bar over the window: the menus, what the pipeline is now,
-// and Validate, Stop and Run.
+// topbar.h – the bar over the window: the menus, the search, what the
+// pipeline is now, and Validate, Stop and Run.
 // Secret (C37, the frame): what the bar says for a state (a word and its
 // colour) and how its buttons follow their commands.
 // SPDX-License-Identifier: MIT
@@ -24,8 +24,9 @@ class TopBar : public QWidget {
 
  public:
   // The buttons show the actions: their text, whether they are on, why not.
-  TopBar(QMenuBar* menus, QAction* validate, QAction* stop, QAction* run,
-         QWidget* parent = nullptr);
+  // search: what the field in the middle opens (the command palette).
+  TopBar(QMenuBar* menus, QAction* search, QAction* validate, QAction* stop,
+         QAction* run, QWidget* parent = nullptr);
   TopBar(const TopBar&) = delete;
   TopBar& operator=(const TopBar&) = delete;
   ~TopBar() override;

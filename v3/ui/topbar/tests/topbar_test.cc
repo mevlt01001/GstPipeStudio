@@ -7,7 +7,9 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QKeySequence>
 #include <QMenuBar>
+#include <QObject>
 #include <QToolButton>
 
 #include "commands/commands.h"
@@ -22,7 +24,9 @@ int main(int argc, char** argv) {
   QAction validate("&Validate");
   QAction stop("&Stop");
   QAction run("&Run");
-  gps::ui::TopBar bar(new QMenuBar, &validate, &stop, &run);
+  QAction search("Command &Palette");
+  search.setShortcut(QKeySequence("Ctrl+K"));
+  gps::ui::TopBar bar(new QMenuBar, &search, &validate, &stop, &run);
 
   std::puts("-- the word");
   State s;
@@ -62,5 +66,14 @@ int main(int argc, char** argv) {
   QObject::connect(&run, &QAction::triggered, [&runs] { ++runs; });
   button->click();
   GPS_CHECK_EQ(runs, 1);
+  int searches = 0;
+  QObject::connect(&search, &QAction::triggered, [&searches] { ++searches; });
+  for (auto* b : bar.findChildren<QToolButton*>()) {
+    if (b->objectName() == "Search") {
+      GPS_CHECK(b->text().contains("Ctrl+K"));
+      b->click();
+    }
+  }
+  GPS_CHECK_EQ(searches, 1);
   return gps::testing::Finish("topbar_test");
 }

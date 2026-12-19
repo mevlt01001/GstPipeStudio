@@ -50,6 +50,7 @@
 #include "ui/canvas/canvas.h"
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
+#include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
@@ -183,6 +184,55 @@ void Type(QLineEdit* line, const std::string& text) {
 const model::Graph& Doc(const Window& w) { return w.session().graph(); }
 
 }  // namespace
+
+// The command palette adds an element and runs a command; View > Theme
+// changes the scheme at once and tells the gate.
+void PaletteAndTheme(Window& w) {
+  std::puts("-- the palette: an element, typed, then Enter");
+  const std::size_t had = Doc(w).elements().size();
+  w.PaletteAction()->trigger();
+  auto* palette = w.findChild<gps::ui::CommandPalette*>();
+  GPS_CHECK(palette && palette->isVisible());
+  QTest::keyClicks(&palette->SearchField(), "fakesink");
+  GPS_CHECK(palette->shown() >= 1);
+  Shoot(w, "window-palette");
+  QTest::keyClick(&palette->SearchField(), Qt::Key_Return);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!palette->isVisible());
+  GPS_CHECK_EQ(Doc(w).elements().size(), had + 1);
+  w.PaletteAction()->trigger();  // a command: undo it
+  QTest::keyClicks(&palette->SearchField(), "undo");
+  QTest::keyClick(&palette->SearchField(), Qt::Key_Return);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements().size(), had);
+
+  std::puts("-- View > Theme: on at once, and said to the gate");
+  std::vector<gps::qtui::Scheme> chosen;
+  QObject::connect(&w, &Window::SchemeChosen, &w,
+                   [&chosen](gps::qtui::Scheme s) { chosen.push_back(s); });
+  w.SchemeAction(gps::qtui::Scheme::kLight)->trigger();
+  QApplication::processEvents();  // widgets hear of it in the event loop
+  GPS_CHECK(!gps::qtui::IsDark());
+  {  // the canvas is drawn on the light ground, between its dots
+    const QImage ground = w.canvas().viewport()->grab().toImage();
+    const QColor light =
+        gps::qtui::ColorsOf(gps::qtui::Scheme::kLight).background;
+    int same = 0;
+    for (int i = 0; i < 100; ++i) {
+      same += ground.pixelColor(ground.width() * (i % 10) / 10 + 3,
+                                ground.height() * (i / 10) / 10 + 3) == light;
+    }
+    GPS_CHECK(same > 80);
+  }
+  Shoot(w, "window-light");
+  w.SchemeAction(gps::qtui::Scheme::kDark)->trigger();
+  GPS_CHECK(gps::qtui::IsDark());
+  GPS_CHECK(chosen ==
+            (std::vector<gps::qtui::Scheme>{gps::qtui::Scheme::kLight,
+                                            gps::qtui::Scheme::kDark}));
+  w.ShowScheme(gps::qtui::Scheme::kSystem);
+  GPS_CHECK(w.SchemeAction(gps::qtui::Scheme::kSystem)->isChecked());
+}
 
 int main(int argc, char** argv) {
   const QApplication app(argc, argv);
@@ -474,32 +524,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(late));
   GPS_CHECK_EQ(center->currentIndex(), 0);
 
-  std::puts("-- View > Theme: on at once, and said to the gate");
-  std::vector<gps::qtui::Scheme> chosen;
-  QObject::connect(&late, &Window::SchemeChosen, &late,
-                   [&chosen](gps::qtui::Scheme s) { chosen.push_back(s); });
-  late.SchemeAction(gps::qtui::Scheme::kLight)->trigger();
-  QApplication::processEvents();  // widgets hear of it in the event loop
-  GPS_CHECK(!gps::qtui::IsDark());
-  {  // the canvas is drawn on the light ground, between its dots
-    const QImage ground = late.canvas().viewport()->grab().toImage();
-    const QColor light =
-        gps::qtui::ColorsOf(gps::qtui::Scheme::kLight).background;
-    int same = 0;
-    for (int i = 0; i < 100; ++i) {
-      same += ground.pixelColor(ground.width() * (i % 10) / 10 + 3,
-                                ground.height() * (i / 10) / 10 + 3) == light;
-    }
-    GPS_CHECK(same > 80);
-  }
-  Shoot(late, "window-light");
-  late.SchemeAction(gps::qtui::Scheme::kDark)->trigger();
-  GPS_CHECK(gps::qtui::IsDark());
-  GPS_CHECK(chosen ==
-            (std::vector<gps::qtui::Scheme>{gps::qtui::Scheme::kLight,
-                                            gps::qtui::Scheme::kDark}));
-  late.ShowScheme(gps::qtui::Scheme::kSystem);
-  GPS_CHECK(late.SchemeAction(gps::qtui::Scheme::kSystem)->isChecked());
+  PaletteAndTheme(late);
   GPS_CHECK(prompt.saves.empty() && prompt.paths.empty() &&
             prompt.names.empty() && prompt.lines.empty());
   return gps::testing::Finish("window_test");

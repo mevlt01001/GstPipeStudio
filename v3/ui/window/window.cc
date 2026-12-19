@@ -50,6 +50,7 @@
 #include "ui/drawer/propertyform.h"
 #include "ui/elementflow/elementflow.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
 #include "ui/topbar/topbar.h"
 
@@ -191,7 +192,8 @@ void Window::closeEvent(QCloseEvent* event) {
 
 void Window::Lay() {
   resize(1280, 800);
-  setMenuWidget(new TopBar(menus_, actions_[Command::kValidate],
+  setMenuWidget(new TopBar(menus_, palette_action_,
+                           actions_[Command::kValidate],
                            actions_[Command::kStop], actions_[Command::kRun]));
 
   // Left: the rail and the element list it shows.
@@ -253,6 +255,7 @@ void Window::Lay() {
   whole_layout->addWidget(rail);
   whole_layout->addWidget(panes, 1);
   setCentralWidget(whole);
+  palette_ = new CommandPalette(this);
   statusBar()->addPermanentWidget(status_);
   statusBar()->addPermanentWidget(cancel_);
   // Its place is kept: the canvas does not move when a validation starts.
@@ -326,6 +329,11 @@ void Window::BuildMenus() {
     custom->addAction(actions_[c]);
   }
   QMenu* view = menus_->addMenu("&View");
+  palette_action_ = view->addAction("Command &Palette…");
+  palette_action_->setShortcut(QKeySequence("Ctrl+K"));
+  connect(palette_action_, &QAction::triggered, this,
+          [this] { OpenPalette(); });
+  view->addSeparator();
   QMenu* theme = view->addMenu("&Theme");
   auto* group = new QActionGroup(this);
   for (const auto& [scheme, text] :
@@ -494,7 +502,9 @@ void Window::ListElements() {
   for (const doc::TemplateFile& t : document().session().TemplateFiles()) {
     templates.push_back(t.name);
   }
+  templates_ = templates;
   if (!ready_.ready) {
+    factories_.clear();
     elements_->Show({}, templates);
     return;
   }
@@ -503,8 +513,42 @@ void Window::ListElements() {
   background_.Run([this, factories] { *factories = library_.Factories(); },
                   [this, factories, templates] {
                     Busy(-1);
+                    factories_ = *factories;
                     elements_->Show(*factories, templates);
                   });
+}
+
+void Window::OpenPalette() {
+  RefreshNow();  // what can run now
+  std::vector<PaletteEntry> entries;
+  for (Command c : commands::All()) {
+    const QAction* a = actions_.at(c);
+    entries.push_back({a->text().remove('&'), "Command",
+                       a->shortcut().toString(QKeySequence::NativeText),
+                       a->isEnabled() ? "" : a->toolTip(),
+                       [this, c] { Do(c); }});
+  }
+  for (const auto& scheme : schemes_) {
+    QAction* a = scheme.second;  // a name, not a binding: lambdas take it
+    entries.push_back({"Theme: " + a->text().remove('&'), "View", "", "",
+                       [a] { a->trigger(); }});
+  }
+
+  const QString why =
+      elements_->isEnabled() ? "" : "The pipeline cannot be edited now";
+  for (const std::string& name : templates_) {
+    entries.push_back({Q(name), "Template", "", why,
+                       [this, name] { document().AddTemplate(name); }});
+  }
+  for (const model::FactoryEntry& f : factories_) {
+    entries.push_back(
+        {Q(f.factory),
+         Q("Element" + (f.long_name.empty() ? "" : " · " + f.long_name) +
+           (f.nvidia ? " · NVIDIA" : "")),
+         "", why,
+         [this, factory = f.factory] { document().AddFactory(factory); }});
+  }
+  palette_->Open(std::move(entries));
 }
 
 void Window::Busy(int change) {
