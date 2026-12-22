@@ -12,6 +12,9 @@
 int main(int argc, char** argv) {
   std::string error;
   GPS_CHECK(gps::gst::Init(&argc, &argv, &error));
+  // What lets several video windows play at once (seen with two
+  // autovideosinks: Xlib aborted).
+  GPS_CHECK(g_getenv("GST_GL_XINITTHREADS") != nullptr);
   auto known = [] {
     GstElementFactory* f = gst_element_factory_find("gpstestsound");
     if (f) gst_object_unref(f);

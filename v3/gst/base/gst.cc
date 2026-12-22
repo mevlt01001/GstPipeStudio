@@ -10,6 +10,9 @@
 namespace gps::gst {
 
 bool Init(int* argc, char*** argv, std::string* error) {
+  // As gst-launch does: the GL plugin then tells Xlib that threads use it.
+  // Without it two video windows at once crash or hang the process.
+  g_setenv("GST_GL_XINITTHREADS", "1", FALSE);
   GError* e = nullptr;
   if (gst_init_check(argc, argv, &e)) return true;
   if (error) *error = e && e->message ? e->message : "no reason given";

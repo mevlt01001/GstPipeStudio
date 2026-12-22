@@ -106,6 +106,10 @@ read or wrote; the rule is `doc.session`'s (`CheckDisk`), for the window and the
 | `qtui::FileWatch` (new) | how Qt is made to tell of it, also when a file is replaced |
 | `ui.disknotice` (new) | when it is looked at, and how it is told |
 
+**13d, found on the way:** a pipeline with two video windows (`autovideosink` twice) hung its validation for 18 s, then
+said "the engine worker stopped answering": Xlib was not told that threads use it. `gst::Init` now tells it as
+`gst-launch` does (C1).
+
 ## 7. Still v2's
 
 Settings, a first tour, notifications, the bridge that lets an AI drive the open window.
