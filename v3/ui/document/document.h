@@ -17,6 +17,7 @@
 #include <vector>
 
 #include <QObject>
+#include <QPoint>
 #include <QTimer>
 #include <QWidget>
 
@@ -27,6 +28,7 @@
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "qtui/background.h"
+#include "qtui/dragged.h"
 #include "qtui/prompt.h"
 #include "ui/canvas/canvas.h"
 #include "ui/exportflow/exportflow.h"
@@ -73,6 +75,13 @@ class Document : public QWidget {
   // From the window's drawer.
   void AddFactory(const std::string& factory);
   void AddTemplate(const std::string& name);
+  // Behind a src pad, linked, or into the link that is there (doc.editrules);
+  // pad "": the one that can. or_alone: added also when it cannot be linked.
+  void AddAfter(const std::string& factory, const std::string& box,
+                const std::string& pad, bool or_alone);
+  // The caps a src pad gives, for what can follow it (doc.view).
+  std::optional<std::string> OfferOf(const std::string& box,
+                                     const std::string& pad) const;
   void SetProperty(const std::string& property,
                    const std::optional<std::string>& value);
   void SetCaps(const std::string& caps);
@@ -112,14 +121,19 @@ class Document : public QWidget {
   void TemplatesChanged();  // one may have been saved
   void OpenWanted(const std::string& path);  // a reference's template
   void RunEnded();
+  void FollowWanted(const std::string& box, const std::string& pad);
+  void MenuWanted(const QPoint& global);  // of the canvas's selection
 
  private:
+  void Take(const qtui::Dragged& what, const Selection& on);
+
   using Change = std::function<doc::Why(doc::Editor&)>;
 
   void Lay();
   void Connect();
-  void Edit(const Change& change);
-  void Changed();  // after an edit, an undo or a redo
+  doc::Why Put(const Change& change);  // why not: then nothing changed
+  void Edit(const Change& change);     // the same, and says why not
+  void Changed();                      // after an edit, an undo or a redo
   void ShowDocument();
   void ShowSelection();
   // Asks the catalog off the GUI thread for what is not kept yet, then then():

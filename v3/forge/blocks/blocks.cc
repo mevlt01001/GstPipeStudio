@@ -700,6 +700,15 @@ class Reader {
   }
 };
 
+// The word that sets what this one reads ("p.r = 0" for "p.r"), or nullptr.
+const ScriptWord* SetterOf(const ScriptWord& word,
+                           const std::vector<ScriptWord>& words) {
+  for (const ScriptWord& w : words) {
+    if (w.script == word.script + " = 0") return &w;
+  }
+  return nullptr;
+}
+
 // A body that is only `pass`: a palette block's empty slot.
 void Empty(std::vector<Stmt>& body) {
   if (body.size() == 1 && body[0].kind == Stmt::Kind::kPass) body.clear();
@@ -715,6 +724,33 @@ std::string Indented(const std::string& text, const std::string& pad) {
     at = end + 1;
   }
   return out;
+}
+
+// It stands under a loop over the frame's or the samples' own parts.
+bool LoopOver(const ScriptWord& word) {
+  return !word.inside.empty() &&
+         (word.family == "Frame" || word.family == "Audio");
+}
+
+// A palette entry's "set" (the step that sets a value) and "wrapped" (the
+// step in its loop).
+void Step(Writer& writer, const ScriptWord& step, const std::string& hook,
+          bool set) {
+  std::vector<ScriptProblem> problems;
+  const Tree tree = script::ParseScript(
+      hook + "\n    " + step.inside + "\n        " + step.script + "\n",
+      problems);
+  if (!problems.empty()) return;
+  const Stmt& loop = tree.hooks[0].body.front();
+  writer.Scope(tree.hooks[0]);
+  if (set) {
+    writer.w.Key("set");
+    writer.Name(loop.op, step.family);
+    writer.Statement(loop.blocks[0].front());
+  }
+  writer.Scope(tree.hooks[0]);
+  writer.w.Key("wrapped");
+  writer.Statement(loop);
 }
 
 }  // namespace
@@ -805,6 +841,12 @@ std::string PaletteOf(const Spec& spec) {
       }
     } else {
       writer.w.Null();
+    }
+    // Where it is put as a step: itself, or what sets it; and that in the
+    // loop it needs (PutWord).
+    const ScriptWord* step = value ? SetterOf(word, words) : &word;
+    if (step != nullptr && (value || LoopOver(*step))) {
+      Step(writer, *step, hook, value);
     }
     writer.w.End();
   }

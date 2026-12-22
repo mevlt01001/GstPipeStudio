@@ -64,8 +64,8 @@ int main() {
   const auto notes = t.Notes({{"x", "cam#1"}, {"y", "cam#1"}});
   GPS_CHECK_EQ(notes.size(), 2U);
   GPS_CHECK((notes.at("cam#1") ==
-             std::vector<std::string>{"Max processing  3 ms", "Max drop  5 %",
-                                      "Max age  —"}));
+             std::vector<std::string>{"Max processing  3 ms",
+                                      "Max dropped  5 %", "Max latency  —"}));
   GPS_CHECK_EQ(notes.at("k")[0], "Processing  —");
 
   std::puts("-- numbers and names");

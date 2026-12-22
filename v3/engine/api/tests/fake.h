@@ -31,6 +31,7 @@ struct FakeEngine : engine::Engine {
       on_run;
   std::function<std::variant<model::Imported, std::string>(const std::string&)>
       on_import;
+  std::vector<std::string> compatible;  // of any caps
 
   // pads: "sink|<src_%u?"; '<' a src pad, '?' at the end Request, '~'
   // Sometimes, else Always. properties: "-name" read-only.
@@ -97,6 +98,7 @@ struct FakeEngine : engine::Engine {
   model::VersionInfo Version() override { return {}; }
   std::variant<std::vector<std::string>, std::string> Compatible(
       const std::string&) override {
+    if (!compatible.empty()) return compatible;
     return std::string("fake");
   }
   std::variant<model::ParsedCaps, std::string> Caps(

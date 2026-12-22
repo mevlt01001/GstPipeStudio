@@ -9,10 +9,11 @@ class C_0015569221689972024407 {
 ..
 -AddDocument() : ui::Document *
 -AddTab(QWidget * tab, const QString & name) : void
+-AskNext(const std::string & box, const std::string & pad) : void
 -BuildMenus() : void
 -Busy(int change) : void
--Close(ui::Document * document) : void
 -Close(ui::ElementStudio * studio) : void
+-Close(ui::Document * document) : void
 -Connect() : void
 -Current(int index) : void
 -Do(commands::Command command) : void
@@ -29,11 +30,13 @@ class C_0015569221689972024407 {
 -Say(const std::string & text) : void
 +SchemeAction(qtui::Scheme scheme) const : QAction *
 +SchemeChosen(qtui::Scheme scheme) : void
+-ShowMenu(const QPoint & at) : void
 +ShowScheme(qtui::Scheme scheme) : void
 -ShowSides() : void
 +Start() : void
 -Studios() const : std::vector<ElementStudio *>
 -Target() : ui::Document &
+-Use(const std::string & id) : void
 +action(commands::Command command) const : QAction *
 +canvas() const : ui::CanvasView &
 #closeEvent(QCloseEvent * event) : void

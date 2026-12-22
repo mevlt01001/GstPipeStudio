@@ -1,5 +1,5 @@
 gps_program(gates.gps-element gps-element SOURCES main.cc
-            DEPS engine.supervisor forge.spec forge.store forge.workshop os.cli os.files os.places wire)
+            DEPS engine.api engine.supervisor forge.spec forge.store forge.trial forge.workshop os.cli os.files os.places wire)
 add_dependencies(gps-element gps-engine-worker gps_element_sdk_plugin)
 
 add_test(NAME gates.gps-element.cli_element

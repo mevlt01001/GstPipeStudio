@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #include "ui/fileflow/fileflow.h"
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -61,20 +63,30 @@ bool FileFlow::Import() {
     return false;
   }
   if (!AskDiscard()) return false;
+  Read(launch, engine::policy::kStudioProbeMs, [this] { session_.New(); });
+  return true;
+}
+
+void FileFlow::Begin(const std::string& launch) {
+  Read(launch, 0, [] {});
+}
+
+void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
+                    const std::function<void()>& before) {
   auto imported =
       std::make_shared<std::variant<model::Imported, std::string>>();
   hooks_.busy(+1);
   background_.Run(
-      [this, imported, launch] {
-        *imported = engine_.Import(launch, engine::policy::kStudioProbeMs);
+      [this, imported, launch, probe_ms] {
+        *imported = engine_.Import(launch, probe_ms);
       },
-      [this, imported] {
+      [this, imported, before] {
         hooks_.busy(-1);
         if (const auto* why = std::get_if<std::string>(&*imported)) {
           prompt_.ShowError("Cannot import it: " + *why);
           return;
         }
-        session_.New();
+        before();
         const model::Graph graph =
             doc::GraphOf(std::get<model::Imported>(*imported));
         session_.Edit([&](model::Graph& g) -> std::optional<std::string> {
@@ -83,7 +95,6 @@ bool FileFlow::Import() {
         });
         hooks_.opened();
       });
-  return true;
 }
 
 bool FileFlow::Save() {

@@ -151,6 +151,20 @@ struct ElementWay {
 // {"status","message","id","steps":[{"title","about","line","depth"}]}
 std::string ToJson(const ElementWay& way);
 
+// An element tried on a moving test picture (gps-element try).
+struct ElementTrial {
+  std::string status, message;  // "ok" and "", or "error" and why
+  std::string id;
+  std::string summary;  // what happened to the picture, in words
+  int frames_in = 0, frames_out = 0;
+  double changed_percent = 0;                   // of the pixels
+  std::vector<double> mean_before, mean_after;  // red, green, blue, 0-255
+  std::vector<std::string> files;               // the pictures written
+};
+// {"status","message","id","summary","framesIn","framesOut","changedPercent",
+// "meanBefore":[r,g,b],"meanAfter":[r,g,b],"files":[…]}
+std::string ToJson(const ElementTrial& trial);
+
 // An element's C++ file as its parts (gps-element parts, check).
 struct ElementParts {
   std::string status, message;  // "ok" and "", or "error" and why

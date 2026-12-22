@@ -44,7 +44,9 @@ class CommandPalette : public QFrame {
 
   // Shows them, the search empty and in focus; Enter runs the chosen one if
   // it can be run, and the palette goes.
-  void Open(std::vector<PaletteEntry> entries);
+  // asks: the empty search's words, what is chosen here.
+  void Open(std::vector<PaletteEntry> entries,
+            const QString& asks = "Type a command or an element");
   int shown() const;  // how many the search leaves
   QLineEdit& SearchField() const { return *search_; }
 

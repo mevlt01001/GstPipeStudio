@@ -47,7 +47,8 @@ class ElementList : public QWidget {
   void changeEvent(QEvent* event) override;  // the colours: again
 
  signals:
-  // A double click, or Enter on the chosen one.
+  // A double click, or Enter on the chosen one. A row dragged out is a
+  // qtui::Dragged; who takes it adds it.
   void FactoryAdded(const std::string& factory);
   void TemplateAdded(const std::string& name);
 

@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -13,15 +14,22 @@
 #include <vector>
 
 #include <QApplication>
+#include <QContextMenuEvent>
 #include <QDir>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QPoint>
 #include <QString>
 #include <QTest>
+#include <QToolButton>
 #include <Qt>
 
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "qtui/dragged.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 
@@ -84,6 +92,17 @@ void Drag(CanvasView& canvas, QPoint from, QPoint to) {
   QTest::mouseRelease(canvas.viewport(), Qt::LeftButton, {}, to);
 }
 
+void Drop(CanvasView& canvas, const std::string& factory, QPoint at) {
+  const std::unique_ptr<QMimeData> mime(gps::qtui::ToMime({factory, false}));
+  QDragEnterEvent enter(at, Qt::CopyAction, mime.get(), Qt::LeftButton, {});
+  QApplication::sendEvent(canvas.viewport(), &enter);
+  QDragMoveEvent move(at, Qt::CopyAction, mime.get(), Qt::LeftButton, {});
+  QApplication::sendEvent(canvas.viewport(), &move);
+  QDropEvent drop(at, Qt::CopyAction, mime.get(), Qt::LeftButton, {});
+  QApplication::sendEvent(canvas.viewport(), &drop);
+  GPS_CHECK(enter.isAccepted() && drop.isAccepted());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -104,6 +123,22 @@ int main(int argc, char** argv) {
   QObject::connect(&canvas, &CanvasView::DeleteWanted,
                    [&](const Selection& s) { deleted.push_back(s); });
 
+  std::vector<std::string> followed;
+  QObject::connect(&canvas, &CanvasView::FollowWanted,
+                   [&](const std::string& box, const std::string& pad) {
+                     followed.push_back(box + "." + pad);
+                   });
+
+  std::puts("-- an empty canvas says how to begin");
+  int begun = 0;
+  QObject::connect(&canvas, &CanvasView::BeginWanted, [&] { ++begun; });
+  canvas.Show(Graph{}, {});
+  auto* begin = canvas.findChild<QToolButton*>("Primary");
+  GPS_CHECK(begin && begin->isVisible());
+  Shoot(canvas, "canvas-empty");
+  if (begin) begin->click();
+  GPS_CHECK_EQ(begun, 1);
+
   std::puts("-- every element and reference is a box with its pads");
   canvas.Show(Document(true), kPads);
   for (const auto& [box, pad] :
@@ -116,6 +151,7 @@ int main(int argc, char** argv) {
   }
   GPS_CHECK(canvas.PadPoint("v", "src")->x() <
             canvas.PadPoint("t", "sink")->x());
+  GPS_CHECK(begin && !begin->isVisible());
   Shoot(canvas, "canvas");
 
   std::puts("-- a press selects a box, a link, or nothing");
@@ -147,6 +183,35 @@ int main(int argc, char** argv) {
   Drag(canvas, *canvas.PadPoint("q", "src"), QPoint(2, 2));  // to nothing
   Drag(canvas, *canvas.PadPoint("k", "sink"), *canvas.Where(Selection("q")));
   GPS_CHECK(wanted.size() == 2);  // nor from a sink pad
+
+  std::puts("-- a src pad's click, or a drag to nothing, asks what comes next");
+  GPS_CHECK(followed == std::vector<std::string>{"q.src"});  // the drag above
+  QTest::mouseClick(canvas.viewport(), Qt::LeftButton, {},
+                    *canvas.PadPoint("q", "src") + QPoint(14, 0));  // its "+"
+  QTest::mouseClick(canvas.viewport(), Qt::LeftButton, {},
+                    *canvas.PadPoint("v", "src"));  // linked: also
+  GPS_CHECK(followed == (std::vector<std::string>{"q.src", "q.src", "v.src"}));
+
+  std::puts("-- dropped from a list: on nothing, a box, a link");
+  std::vector<std::pair<std::string, Selection>> dropped;
+  QObject::connect(&canvas, &CanvasView::Dropped,
+                   [&](const gps::qtui::Dragged& d, const Selection& on) {
+                     dropped.emplace_back(d.name, on);
+                   });
+  Drop(canvas, "queue", QPoint(2, 2));
+  Drop(canvas, "queue", *canvas.Where(Selection("k")));
+  Drop(canvas, "queue", *canvas.Where(link));
+  GPS_CHECK(dropped.size() == 3 && dropped[0].first == "queue" &&
+            dropped[0].second == Selection() &&
+            dropped[1].second == Selection("k") && dropped[2].second == link);
+
+  std::puts("-- a right click selects what it is on");
+  int menus = 0;
+  QObject::connect(&canvas, &CanvasView::MenuWanted, [&] { ++menus; });
+  QContextMenuEvent right(QContextMenuEvent::Mouse,
+                          *canvas.Where(Selection("k")), QPoint(5, 5));
+  QApplication::sendEvent(canvas.viewport(), &right);
+  GPS_CHECK(menus == 1 && canvas.selection() == Selection("k"));
 
   std::puts("-- Select shows; a selection that is gone is told");
   canvas.Select(Selection("t"));

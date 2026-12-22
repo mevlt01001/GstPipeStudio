@@ -75,6 +75,11 @@ int main() {
   GPS_CHECK(std::holds_alternative<std::monostate>(
       doc::LinkShows(s, library, {"mix", "src", -1})));
 
+  std::puts("-- what a src pad gives");
+  GPS_CHECK(doc::OfferOf(s, library, "src", "src").has_value());
+  GPS_CHECK(!doc::OfferOf(s, library, "src", "nosuch"));
+  GPS_CHECK(!doc::OfferOf(s, library, "none", "src"));
+
   std::puts("-- factories: the document's and its templates'; a file");
   GPS_CHECK(
       doc::FactoriesOf(s, s.graph()) ==

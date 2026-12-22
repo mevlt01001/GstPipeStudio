@@ -30,8 +30,10 @@ class TopBar : public QWidget {
  public:
   // The buttons show the actions: their text, whether they are on, why not.
   // search: what the field in the middle opens (the command palette).
-  TopBar(QMenuBar* menus, QAction* search, QAction* validate, QAction* stop,
-         QAction* run, QWidget* parent = nullptr);
+  struct Actions {
+    QAction *undo, *redo, *search, *validate, *stop, *run;
+  };
+  TopBar(QMenuBar* menus, const Actions& actions, QWidget* parent = nullptr);
   TopBar(const TopBar&) = delete;
   TopBar& operator=(const TopBar&) = delete;
   ~TopBar() override;

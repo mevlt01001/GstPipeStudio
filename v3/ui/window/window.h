@@ -17,6 +17,7 @@
 
 #include <QMainWindow>
 #include <QObject>
+#include <QPoint>
 #include <QTimer>
 
 #include "commands/commands.h"
@@ -125,6 +126,11 @@ class Window : public QMainWindow {
   void Close(Document* document);  // its changes asked about first
   void Current(int index);         // the tab at index is now the current one
   void ListElements();
+  // Asks what comes behind a src pad: the elements that can take what it gives.
+  void AskNext(const std::string& box, const std::string& pad);
+  void ShowMenu(const QPoint& at);  // of what is selected on the canvas
+  // An element of one's own, in a pipeline that shows what it does.
+  void Use(const std::string& id);
   void OpenPalette();  // every command, theme, template and element
   void Busy(int change);
   void Say(const std::string& text);  // the status bar, for a while

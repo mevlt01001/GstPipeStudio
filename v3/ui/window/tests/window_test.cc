@@ -25,6 +25,7 @@
 #include <QDir>
 #include <QImage>
 #include <QLineEdit>
+#include <QMenu>
 #include <QObject>
 #include <QPushButton>
 #include <QSize>
@@ -241,6 +242,64 @@ void CustomElements(Window& w, Written& prompt) {
 
 }  // namespace
 
+// An empty tab: begun with the button, gone on with from a src pad, dropped
+// onto from the list; closed again.
+void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
+  std::puts("-- the empty canvas's button begins a pipeline");
+  const auto import_before = engine.on_import;
+  engine.on_import = [](const std::string& text)
+      -> std::variant<model::Imported, std::string> {
+    GPS_CHECK(Contains(text, "videotestsrc !"));
+    model::Imported imported;
+    imported.plan.elements = {{"v", "videotestsrc", {}, {}}};
+    return imported;
+  };
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  Shoot(w, "window-empty");
+  emit w.canvas().BeginWanted();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements().size(), 1U);
+  engine.on_import = import_before;
+
+  std::puts("-- a click on a src pad: only what can follow is offered");
+  engine.compatible = {"fakesink", "queue"};
+  QTest::mouseClick(w.canvas().viewport(), Qt::LeftButton, {},
+                    *w.canvas().PadPoint("v", "src"));
+  GPS_CHECK(Settled(w));
+  auto* palette = w.findChild<gps::ui::CommandPalette*>();
+  GPS_CHECK(palette && palette->isVisible());
+  GPS_CHECK_EQ(palette->shown(), 2);
+  Shoot(w, "window-next");
+  QTest::keyClicks(&palette->SearchField(), "fakesink");
+  QTest::keyClick(&palette->SearchField(), Qt::Key_Return);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
+
+  std::puts("-- dropped on the link: in between; where it cannot be: beside");
+  emit w.canvas().Dropped({"queue", false}, model::SrcPadKey{"v", "src", -1});
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 2);
+  emit w.canvas().Dropped({"videotestsrc", false}, Selection("v"));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 4 && Doc(w).links().size() == 2);
+  w.action(Command::kUndo)->trigger();
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
+
+  std::puts("-- a right click's menu");
+  emit w.canvas().MenuWanted(w.mapToGlobal(QPoint(300, 300)));
+  auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+  GPS_CHECK(menu && !menu->actions().empty());
+  if (menu) menu->close();
+
+  engine.compatible.clear();
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+}
+
 // The command palette adds an element and runs a command; View > Theme
 // changes the scheme at once and tells the gate.
 void PaletteAndTheme(Window& w) {
@@ -451,6 +510,8 @@ int main(int argc, char** argv) {
   QTest::keyClick(w.canvas().viewport(), Qt::Key_Delete);
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).links().empty());
+
+  Newcomer(w, engine, prompt);
 
   std::puts("-- import: into a tab of its own, nothing asked");
   engine.on_import = [](const std::string& text)

@@ -48,7 +48,8 @@ int main() {
                  "    cpp:\n"
                  "        f.height();\n")),
       std::string("Comes in at sink | RGBA, agreed with the element before\n"
-                  "Opened for writing | a locked part does this\n"
+                  "Opened for writing | done for you, the same in every one of "
+                  "its kind\n"
                   "For each pixel | width × height times @3\n"
                   "  The pixel's red changes | p.r = p.r + 1 @4\n"
                   "n is set | n = 0 @5\n"

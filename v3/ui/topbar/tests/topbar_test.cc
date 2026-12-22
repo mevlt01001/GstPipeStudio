@@ -26,7 +26,10 @@ int main(int argc, char** argv) {
   QAction run("&Run");
   QAction search("Command &Palette");
   search.setShortcut(QKeySequence("Ctrl+K"));
-  gps::ui::TopBar bar(new QMenuBar, &search, &validate, &stop, &run);
+  QAction undo("Undo");
+  QAction redo("Redo");
+  gps::ui::TopBar bar(new QMenuBar,
+                      {&undo, &redo, &search, &validate, &stop, &run});
 
   std::puts("-- the word");
   State s;

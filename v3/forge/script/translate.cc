@@ -1642,6 +1642,16 @@ CompiledScript Translate(const Spec& spec, const Tree& tree,
 }  // namespace gps::forge::script
 
 namespace gps::forge {
+namespace {
+
+std::string ChannelName(const std::string& channel) {
+  if (channel == "r") return "red";
+  if (channel == "g") return "green";
+  if (channel == "b") return "blue";
+  return channel == "a" ? "opacity" : channel;
+}
+
+}  // namespace
 
 std::vector<ScriptWord> WordsOf(const Spec& spec) {
   using script::HookShape;
@@ -1668,6 +1678,7 @@ std::vector<ScriptWord> WordsOf(const Spec& spec) {
     for (const Port& port : spec.ports) {
       if (port.direction == Direction::kSink) formats = FormatsOf(port);
     }
+    std::vector<std::string> channels;
     for (const char* c : {"r", "g", "b", "a", "gray"}) {
       bool there = formats.empty();  // any format: every channel may be
       for (const std::string& f : formats) {
@@ -1675,11 +1686,18 @@ std::vector<ScriptWord> WordsOf(const Spec& spec) {
           there = there || (f == l.name && script::ChannelIn(l, c) >= 0);
         }
       }
-      if (!there) continue;
+      if (there) channels.emplace_back(c);
+    }
+    for (const std::string& c : channels) {
+      add("Frame", "stack",
+          "change the pixel: its " + ChannelName(c) +
+              ", from 0 (none) to 255 (all)",
+          "p." + c + " = 0", loop);
+    }
+    for (const std::string& c : channels) {
       add("Frame", "reporter",
-          std::string("the pixel's ") + c +
-              " channel, 0 to 255: set it to change the pixel",
-          std::string("p.") + c, loop);
+          "how much " + ChannelName(c) + " the pixel has, 0 to 255", "p." + c,
+          loop);
     }
     add("Frame", "reporter", "the pixel's column, from 0 at the left", "p.x",
         loop);
@@ -1693,9 +1711,10 @@ std::vector<ScriptWord> WordsOf(const Spec& spec) {
         p + ".count");
     const std::string loop = "for s in " + p + ".samples():";
     add("Audio", "c", "for each sample s, channel by channel", loop);
-    add("Audio", "reporter",
-        "the sample's value, from -1 to 1: set it to change the sound",
-        "s.value", loop);
+    add("Audio", "stack", "change the sample, from -1 to 1 (0: silence)",
+        "s.value = 0", loop);
+    add("Audio", "reporter", "the sample's value, from -1 to 1", "s.value",
+        loop);
     add("Audio", "reporter", "the sample's channel, from 0", "s.channel", loop);
     add("Audio", "reporter", "the sample's place in its channel, from 0",
         "s.index", loop);

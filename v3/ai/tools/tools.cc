@@ -328,6 +328,14 @@ const std::vector<Tool>& Tools() {
        {{"id", Type::kText, "the element's id", kRequired}},
        true,
        BuildCustomPlugin},
+      {"try_custom_plugin",
+       "Plays an installed custom element on a moving test picture and says "
+       "what it did to it: `changedPercent` of the pixels, the mean red, "
+       "green and blue before and after. For a video filter, transform or "
+       "source.",
+       {{"id", Type::kText, "the element's id", kRequired}},
+       false,
+       TryCustomPlugin},
       {"export_pipeline_so",
        "Compiles the document into a shared library (.so) that a C++ program "
        "or GStreamer loads, with a guide and an example beside it. "

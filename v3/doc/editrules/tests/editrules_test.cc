@@ -259,6 +259,37 @@ void Unlinking() {
   GPS_CHECK(Links(g) == "tee.src_%u#0>k1.sink" && Asked(g, "tee") == 1);
 }
 
+void Behind() {
+  std::puts("-- a new one behind a pad: linked, or in between");
+  Graph g = With({"v1", "v2", "compositor"});
+  Editor e(g, g_engine);
+  const auto behind = [&](const char* factory, const char* element,
+                          const char* pad) {
+    const auto added = e.AddAfter(factory, {}, element, pad);
+    const auto* why = std::get_if<std::string>(&added);
+    return why ? doc::Why(*why) : std::nullopt;
+  };
+  Ok(behind("queue", "v1", "src"));
+  GPS_CHECK_EQ(Links(g), std::string("v1.src>queue_0.sink"));
+  Ok(e.Connect({"queue_0", "", "compositor", ""}, "video/x-raw",
+               {{"xpos", "3"}}));
+  Ok(e.Connect({"v2", "", "compositor", ""}, ""));
+  Ok(behind("identity", "queue_0", "src"));  // the first picture stays first
+  GPS_CHECK_EQ(Links(g), std::string("v1.src>queue_0.sink "
+                                     "identity_1.src>compositor.sink_%u "
+                                     "v2.src>compositor.sink_%u "
+                                     "queue_0.src>identity_1.sink"));
+  GPS_CHECK(g.links()[1].caps.empty() && g.links()[3].caps == "video/x-raw");
+  GPS_CHECK(g.links()[3].sink_pad_props.empty() &&
+            g.links()[1].sink_pad_props.at("xpos") == "3");
+  Ok(behind("tee", "v2", ""));  // no pad named: its only link
+  GPS_CHECK_EQ(Asked(g, "tee_2"), 1);
+  Refused(behind("fakesink", "v1", "src"), "fakesink_3 has no src pad");
+  Refused(behind("videotestsrc", "compositor", ""), "has no sink pad");
+  Refused(behind("nosuch", "v1", ""), "nosuch");
+  Refused(behind("queue", "none", ""), "no element named none");
+}
+
 void Removing() {
   std::puts("-- remove");
   Graph g = With({"tee", "queue", "compositor", "identity", "k1"});
@@ -487,6 +518,7 @@ int main() {
   pads();
   Loops();
   Unlinking();
+  Behind();
   Removing();
   References();
   Values();

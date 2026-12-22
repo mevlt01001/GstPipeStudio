@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include <QPoint>
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -25,6 +26,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
+#include "qtui/dragged.h"
 #include "qtui/splitter.h"
 #include "ui/canvas/canvas.h"
 #include "ui/drawer/propertyform.h"
@@ -39,6 +41,9 @@ namespace gps::ui {
 namespace {
 
 using commands::Command;
+
+const char* const kFirstPipeline =
+    "videotestsrc ! videoconvert ! autovideosink";
 
 // What a selection shows (doc.view), drawn in the form.
 void ShowIn(PropertyForm& form, const doc::Shown& shown) {
@@ -117,6 +122,7 @@ void Document::Lay() {
   split->addWidget(panes_);
   split->setStretchFactor(0, 3);
   split->setStretchFactor(1, 1);
+  split->setSizes({600, 200});  // the canvas first, whatever they ask for
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->addWidget(split);
@@ -136,6 +142,18 @@ void Document::Connect() {
               return e.Connect({src, src_pad, sink, sink_pad}, "");
             });
           });
+  connect(canvas_, &CanvasView::Dropped, this,
+          [this](const qtui::Dragged& what, const Selection& on) {
+            Take(what, on);
+          });
+  connect(canvas_, &CanvasView::FollowWanted, this,
+          [this](const std::string& box, const std::string& pad) {
+            emit FollowWanted(box, pad);
+          });
+  connect(canvas_, &CanvasView::MenuWanted, this,
+          [this](const QPoint& at) { emit MenuWanted(at); });
+  connect(canvas_, &CanvasView::BeginWanted, this,
+          [this] { files_.Begin(kFirstPipeline); });
   connect(canvas_, &CanvasView::DeleteWanted, this,
           [this] { Do(Command::kDelete); });
   connect(canvas_, &CanvasView::OpenWanted, this,
@@ -268,6 +286,39 @@ void Document::AddFactory(const std::string& factory) {
   });
 }
 
+void Document::AddAfter(const std::string& factory, const std::string& box,
+                        const std::string& pad, bool or_alone) {
+  WithFactories({factory}, [this, factory, box, pad, or_alone] {
+    const doc::Why why = Put([&](doc::Editor& e) {
+      return Problem(e.AddAfter(factory, {}, box, pad));
+    });
+    if (!why) return;
+    if (!or_alone) {
+      emit Said(*why);
+      return;
+    }
+    Edit([&](doc::Editor& e) { return Problem(e.Add(factory, {})); });
+    emit Said("Added, but not linked: " + *why);
+  });
+}
+
+std::optional<std::string> Document::OfferOf(const std::string& box,
+                                             const std::string& pad) const {
+  return doc::OfferOf(session_, library_, box, pad);
+}
+
+void Document::Take(const qtui::Dragged& what, const Selection& on) {
+  if (what.is_template) {
+    AddTemplate(what.name);
+  } else if (const auto* box = std::get_if<std::string>(&on)) {
+    AddAfter(what.name, *box, "", true);
+  } else if (const auto* link = std::get_if<model::SrcPadKey>(&on)) {
+    AddAfter(what.name, link->element, model::PadText(*link), true);
+  } else {
+    AddFactory(what.name);
+  }
+}
+
 void Document::AddTemplate(const std::string& name) {
   const auto content = session_.templates()(name);
   const auto* g = std::get_if<model::Graph>(&content);
@@ -340,17 +391,20 @@ bool Document::untouched() const {
 
 bool Document::idle() const { return busy_ == 0 && runs_.idle(); }
 
-void Document::Edit(const Change& change) {
-  const doc::Why why = session_.Edit([&](model::Graph& g) {
+doc::Why Document::Put(const Change& change) {
+  doc::Why why = session_.Edit([&](model::Graph& g) {
     doc::Editor editor(g, library_, session_.templates());
     return change(editor);
   });
-  if (why) {
+  if (!why) Changed();
+  return why;
+}
+
+void Document::Edit(const Change& change) {
+  if (const auto why = Put(change)) {
     emit Said(*why);
     emit StateChanged();
-    return;
   }
-  Changed();
 }
 
 void Document::Changed() {

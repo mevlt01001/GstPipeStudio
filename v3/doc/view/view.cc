@@ -14,6 +14,7 @@
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
+#include "engine/api/api.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -113,6 +114,28 @@ Shown LinkShows(const Session& session, Library& library,
     return view;
   }
   return std::monostate{};
+}
+
+std::optional<std::string> OfferOf(const Session& session, Library& library,
+                                   const std::string& box,
+                                   const std::string& pad) {
+  const auto key = model::SrcFromText(box, pad);
+  if (!key) return std::nullopt;
+  if (const auto& v = session.validation()) {
+    for (const engine::PadReport& p : v->report.pads) {
+      if (p.is_src && p.element == box && !p.allowed.empty() &&
+          (p.identity == pad || p.template_name == key->template_name)) {
+        return p.allowed;
+      }
+    }
+  }
+  const Pads pads = PadsOf(session, library);
+  const auto it = pads.find(box);
+  if (it == pads.end()) return std::nullopt;
+  for (const model::PadTemplateInfo& p : it->second) {
+    if (p.is_src && p.name == key->template_name) return p.caps;
+  }
+  return std::nullopt;
 }
 
 std::vector<std::string> FactoriesOf(const Session& session,

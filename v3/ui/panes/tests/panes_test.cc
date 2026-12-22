@@ -98,7 +98,8 @@ int main(int argc, char** argv) {
   GPS_CHECK(Contains(tree->topLevelItem(2)->text(2).toStdString(),
                      "link to mix.sink_%u refused: not-negotiated"));
   GPS_CHECK(tree->topLevelItem(3)->text(1) == "video_%u#0");
-  GPS_CHECK(tree->topLevelItem(4)->text(2) == "free src pad: link it");
+  GPS_CHECK(tree->topLevelItem(4)->text(2) ==
+            "its output goes nowhere: click the + beside it, or link it");
   Shoot(window, "panes");
 
   std::puts("-- a row click names its element");

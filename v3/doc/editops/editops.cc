@@ -101,6 +101,15 @@ Why AddElement(Editing& e, const json::Value& op) {
   }
   return Named(e, op, e.editor.Add(Text(op, "factory"), properties));
 }
+Why AddAfter(Editing& e, const json::Value& op) {
+  const Values properties = PropertiesOf(op, "props");
+  for (const auto& p : properties) {
+    if (auto why = PadPropertyProblem(p.first)) return why;
+  }
+  return Named(e, op,
+               e.editor.AddAfter(Text(op, "factory"), properties,
+                                 e.Element(op, "element"), Text(op, "srcPad")));
+}
 Why AddTemplate(Editing& e, const json::Value& op) {
   return Named(
       e, op,
@@ -209,6 +218,17 @@ const std::vector<Operation>& Operations() {
         {"x", Type::kNumber},
         {"y", Type::kNumber}},
        AddElement},
+      {"add_after",
+       "adds an element behind another one and links them; behind a linked pad "
+       "it goes in between",
+       {{"factory", Type::kText, "which element: the factory's name",
+         kRequired},
+        kElement,
+        {"srcPad", Type::kText,
+         "the src pad it goes behind; not needed when it has only one"},
+        {"id", Type::kText, "what later operations of this call name it by"},
+        {"props", Type::kObject, "its properties, {name: value}"}},
+       AddAfter},
       {"add_template",
        "adds a saved pipeline as one element; set its parameters in `props`, "
        "link it as any other",

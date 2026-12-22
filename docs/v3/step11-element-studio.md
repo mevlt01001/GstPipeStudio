@@ -203,6 +203,8 @@ put, take, move, change a slot), each answering the new script or why not.
 | `os.toolchain` (exists, grows) | + checking one file without building it: the compile command from CMake, `-fsyntax-only` | + json | L1 |
 | `forge.way` (11f, C64) | which steps a buffer takes through an element, in which words | forge.script, forge.spec | L5 |
 | `forge.draft` (11h, C65) | when a typed text may go into the file that other programs write too, and what is kept till then | forge.workshop, forge.parts, forge.script | L7 |
+| `forge.trial` (11i, C66) | what an element is tried on, and how the pictures before and after it are taken in step and compared | forge.spec, forge.store, engine.api, engine.policy | L7 |
+| `ui.trialview` (11i, C37) | how the two pictures are shown side by side, and what is said beside them | forge.trial, qtui | UI |
 | `ui.codeview` (11f, C37) | an editor for a script or C++: colours, line numbers, marks, words offered | qtui | UI |
 | `ui.blocksview` (11f, C37) | how blocks look, are hit, dragged and written in; the palette | forge.blocks, json, qtui | UI |
 | `ui.definitionform` (11f, C37) | which fields of a definition a person fills in, in which words | forge.spec | UI |
@@ -265,6 +267,18 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
     studio "Repair the file") finds the holes' text again when such lines were changed by hand and keeps the file
     as it was in `<id>.cpp.broken`.
   - `gui_smoke` now plays the element it made in a plain pipeline and reads its pixels; before, it only built it.
+- **11i** (done) – what a newcomer got stuck on. A tester who knew nothing of the program was given a hidden screen, a
+  mouse and a keyboard, and the wish "an effect that takes the red out, seen on a moving picture". It was reached in 34
+  actions, but not without guessing. Put right:
+  - **After "Build and install" nothing led on.** It is "Build and try" now: once installed, the element plays on a
+    moving test picture (`forge.trial`, C66), and the Result tab shows before and after side by side, how much changed,
+    and "Use it in a pipeline". Also `gps-element try <id> [<folder>]` and MCP's `try_custom_plugin`.
+  - **Dragging from the list did nothing.** An element dropped on the canvas is added; on a link it goes in between, on
+    a box behind it (`doc::Editor::AddAfter`; `gps-doc after`, operation `add_after`).
+  - **An empty canvas said nothing.** It says how a pipeline begins, and a button begins one.
+  - **What comes next?** A free src pad has a "+"; it asks, and offers only the elements that take what it gives.
+  - **Blocks**: "do nothing" goes when a real block comes; a value let go in a body becomes "set … to 0".
+  - **Words**: Short name, Dropped, Latency, "its output goes nowhere"; what a pad or a number is, on hover.
 - **11g** (done) – MCP tools: `get_custom_plugin_parts`, `set_custom_plugin_hole`, `get_/set_custom_plugin_script`,
   `get_/set_custom_plugin_blocks`, `analyze_custom_plugin`. The `element-sdk` guide teaches the three ways (the
   language first) and its table of hooks is made from `forge::WordsOf`, so the guide and the language cannot

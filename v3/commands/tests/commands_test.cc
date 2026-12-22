@@ -112,8 +112,8 @@ int main() {
   s.verdict = Verdict::kProblem;
   GPS_CHECK(Off(Command::kRun, s, "reported a problem"));
   s.verdict = Verdict::kIncomplete;
-  GPS_CHECK(Off(Command::kRun, s, "not complete") &&
-            Off(Command::kExport, s, "not complete"));
+  GPS_CHECK(Off(Command::kRun, s, "goes nowhere") &&
+            Off(Command::kExport, s, "goes nowhere"));
   GPS_CHECK(WhyOff(Command::kValidate, s).empty());
 
   std::puts("-- nothing to undo, redo, delete");

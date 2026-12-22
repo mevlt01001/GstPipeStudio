@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include <QAction>
@@ -21,6 +22,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPoint>
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QSplitter>
@@ -42,8 +44,10 @@
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "forge/store/store.h"
+#include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
 #include "qtui/frame.h"
 #include "qtui/prompt.h"
 #include "qtui/splitter.h"
@@ -115,6 +119,12 @@ Window::Window(engine::Engine& engine, Folders folders,
                [this](const std::string& id, const forge::BuildReport& report) {
                  for (ElementStudio* studio : Studios()) {
                    if (studio->id() == id) studio->Built(report);
+                 }
+               },
+           .tried =
+               [this](const std::string& id, const forge::Trial& trial) {
+                 for (ElementStudio* studio : Studios()) {
+                   if (studio->id() == id) studio->Tried(trial);
                  }
                }}) {
   BuildMenus();
@@ -233,9 +243,10 @@ void Window::Lay() {
   resize(1280, 800);
   setMinimumSize(760, 480);  // the top bar's buttons always fit
   qtui::Frameless(this);
-  setMenuWidget(new TopBar(menus_, palette_action_,
-                           actions_[Command::kValidate],
-                           actions_[Command::kStop], actions_[Command::kRun]));
+  setMenuWidget(
+      new TopBar(menus_, {actions_[Command::kUndo], actions_[Command::kRedo],
+                          palette_action_, actions_[Command::kValidate],
+                          actions_[Command::kStop], actions_[Command::kRun]}));
 
   // Left: the rail and the element list it shows.
   side_->setObjectName("Side");
@@ -271,6 +282,14 @@ void Window::Lay() {
   tabs_->tabBar()->setDrawBase(false);
   tabs_->setTabsClosable(true);
   tabs_->setMovable(true);
+  tabs_->tabBar()->setDrawBase(false);
+  auto* more = new QToolButton;
+  more->setObjectName("NewTab");
+  more->setText("+");
+  more->setToolTip("A new pipeline, in a tab of its own (Ctrl+N)");
+  more->setAccessibleName("New tab");
+  connect(more, &QToolButton::clicked, this, [this] { Do(Command::kNew); });
+  tabs_->setCornerWidget(more, Qt::TopRightCorner);
   center_->addWidget(tabs_);
   center_->addWidget(retry_page);
 
@@ -467,7 +486,10 @@ void Window::RefreshNow() {
   for (const auto& [command, a] : actions_) {
     const std::string why = commands::WhyOff(command, s);
     a->setEnabled(why.empty());
-    a->setToolTip(why.empty() ? a->text().remove('&') : Q(why));
+    const std::string tip(commands::TextOf(command).tip);
+    a->setToolTip(!why.empty()   ? Q(why)
+                  : !tip.empty() ? Q(tip)
+                                 : a->text().remove('&'));
   }
   // The panels that edit follow the editing rule (Delete's, but for the
   // selection).
@@ -521,6 +543,12 @@ Document* Window::AddDocument() {
   });
   connect(d, &Document::OpenWanted, this,
           [this](const std::string& path) { Open(path); });
+  connect(d, &Document::FollowWanted, this,
+          [this](const std::string& box, const std::string& pad) {
+            AskNext(box, pad);
+          });
+  connect(d, &Document::MenuWanted, this,
+          [this](const QPoint& at) { ShowMenu(at); });
   connect(d, &Document::RunEnded, this,
           [this] { statusBar()->clearMessage(); });  // "Stopping…"
   AddTab(d, Q(d->name()));
@@ -551,6 +579,8 @@ void Window::OpenStudio(const std::string& id) {
   connect(studio, &ElementStudio::StateChanged, this, [this] { Refresh(); });
   connect(studio, &ElementStudio::BuildWanted, this,
           [this, studio] { custom_.Build(studio->id()); });
+  connect(studio, &ElementStudio::UseWanted, this,
+          [this, studio] { Use(studio->id()); });
   AddTab(studio, Q(studio->name()));
 }
 
@@ -627,6 +657,82 @@ void Window::ListElements() {
                     factories_ = *factories;
                     elements_->Show(*factories, templates);
                   });
+}
+
+void Window::Use(const std::string& id) {
+  for (const forge::Entry& e : custom_.Editable()) {
+    if (e.spec.id == id) {
+      Target().files().Begin(forge::ShowLaunch(e.spec));
+      return;
+    }
+  }
+}
+
+void Window::AskNext(const std::string& box, const std::string& pad) {
+  const auto offer = document().OfferOf(box, pad);
+  if (!offer) {
+    Say("Nothing is known of " + box + "." + pad);
+    return;
+  }
+  auto found =
+      std::make_shared<std::variant<std::vector<std::string>, std::string>>();
+  Busy(+1);
+  background_.Run(
+      [this, found, caps = *offer] { *found = library_.Compatible(caps); },
+      [this, found, box, pad, asked = &document()] {
+        Busy(-1);
+        if (const auto* why = std::get_if<std::string>(&*found)) {
+          Say(*why);
+          return;
+        }
+        if (asked != &document() || studio() != nullptr) return;  // gone on
+        std::map<std::string, const model::FactoryEntry*> known;
+        for (const model::FactoryEntry& f : factories_) known[f.factory] = &f;
+        std::vector<PaletteEntry> entries;
+        for (const std::string& name :
+             std::get<std::vector<std::string>>(*found)) {
+          const auto f = known.find(name);
+          entries.push_back({Q(name),
+                             f == known.end() ? "" : Q(f->second->long_name),
+                             "", "", [this, name, box, pad] {
+                               document().AddAfter(name, box, pad, false);
+                             }});
+        }
+        palette_->Open(std::move(entries),
+                       Q("What comes after " + box + "? Type to search"));
+      });
+}
+
+void Window::ShowMenu(const QPoint& at) {
+  RefreshNow();  // what can be done with the selection
+  auto* menu = new QMenu(this);
+  menu->setAttribute(Qt::WA_DeleteOnClose);
+  const Selection selection = canvas().selection();
+  const bool can_edit = elements_->isEnabled();
+  if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {
+    QAction* between = menu->addAction("Put an element in between…");
+    between->setEnabled(can_edit);
+    connect(between, &QAction::triggered, this, [this, link = *key] {
+      AskNext(link.element, model::PadText(link));
+    });
+  }
+  if (!std::holds_alternative<std::monostate>(selection)) {
+    menu->addAction(actions_[Command::kDelete]);
+    menu->addSeparator();
+  }
+  QAction* add = menu->addAction("Add an element…");
+  add->setEnabled(can_edit);
+  connect(add, &QAction::triggered, this, [this] { OpenPalette(); });
+  menu->addSeparator();
+  for (Command c : {Command::kUndo, Command::kRedo}) {
+    menu->addAction(actions_[c]);
+  }
+  menu->addSeparator();
+  connect(menu->addAction("Zoom to fit"), &QAction::triggered, this,
+          [this] { canvas().Fit(); });
+  menu->addAction(actions_[Command::kValidate]);
+  menu->addAction(actions_[Command::kRun]);
+  menu->popup(at);
 }
 
 void Window::OpenPalette() {

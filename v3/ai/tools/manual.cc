@@ -169,8 +169,8 @@ const Prompt kPrompts[] = {
               "set_custom_plugin_script with a script in the element "
               "language, or set_custom_plugin_hole with C++.\n"
               "4. Call analyze_custom_plugin, then build_custom_plugin until "
-              "its status is ok.\n5. Use it "
-              "in a small pipeline and call validate_pipeline.";
+              "its status is ok, and try_custom_plugin: is that what it must "
+              "do?\n5. Use it in a small pipeline and call validate_pipeline.";
      }},
     {"host_ui_integration_handoff",
      "Makes the pipeline a library and writes the text for who builds the "

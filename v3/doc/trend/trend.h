@@ -91,6 +91,9 @@ class Trend {
   std::map<std::string, std::deque<Point>> kept_;
 };
 
+// What the lines of Notes mean, for someone who does not know the words.
+std::string NotesHelp();
+
 }  // namespace gps::doc
 
 #endif  // GPS_V3_DOC_TREND_TREND_H_

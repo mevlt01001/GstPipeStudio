@@ -64,6 +64,9 @@ with tempfile.TemporaryDirectory() as tmp:
           f"link: {link}")
     code, nolink = run("link", doc, "fakesink_1", "src")
     check(code == 1 and "no link" in nolink["error"], f"no link: {nolink}")
+    code, after = run("after", doc, "videotestsrc_0", "src")
+    check(code == 0 and "videoconvert" in after["factories"] and "audioconvert" not in after["factories"], f"after: {after}")
+    check(run("after", doc, "videotestsrc_0", "nosuch")[0] == 1, "no such pad")
     code, laid = run("layout", doc, '{"videotestsrc_0": {"width": 300, "height": 50}}')
     at = {b["id"]: b for b in laid.get("boxes", [])}
     check(code == 0 and at["videotestsrc_0"]["width"] == 300 and at["fakesink_1"]["width"] == 180 and

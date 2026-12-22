@@ -191,7 +191,7 @@ void RunFlow::EndNow() {
 void RunFlow::Sampled(const engine::MetricsSample& sample) {
   trend_.Add(sample);
   views_.metrics.Show(trend_);
-  views_.canvas.ShowNotes(trend_.Notes(owners_));
+  views_.canvas.ShowNotes(trend_.Notes(owners_), doc::NotesHelp());
 }
 
 void RunFlow::Finished(const engine::RunResult& result) {

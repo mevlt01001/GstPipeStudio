@@ -9,6 +9,8 @@
 //   gps-doc link <pipeline.conf> <element> <src pad>
 //                                              what a link shows; the pad as
 //                                              in the .conf: src, src_%u#0
+//   gps-doc after <pipeline.conf> <element> <src pad>
+//                                              the factories that can follow it
 //   gps-doc layout <pipeline.conf> [<sizes JSON | ->]
 //                                              where its boxes go;
 //                                              {"<box>":{"width","height"}}
@@ -70,6 +72,7 @@ const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
     "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
     "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
+    "| after <pipeline.conf> <element> <src pad> "
     "| layout <pipeline.conf> [<sizes JSON | ->] "
     "| versions "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
@@ -203,6 +206,16 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
     for (const auto& p : l->sink_pad) w.Raw(gps::wire::ToJson(p));
     w.End();
     Values(w, l->values);
+  } else if (args[0] == "after") {
+    const auto offer = doc::OfferOf(session, library, args[2], args[3]);
+    if (!offer) return Failed(out, "no src pad " + args[2] + "." + args[3]);
+    const auto found = library.Compatible(*offer);
+    if (auto* why = std::get_if<std::string>(&found)) return Failed(out, *why);
+    w.Key("caps").String(*offer).Key("factories").BeginArray();
+    for (const std::string& f : std::get<std::vector<std::string>>(found)) {
+      w.String(f);
+    }
+    w.End();
   } else {  // layout
     std::map<std::string, doc::BoxSize> sizes;
     if (args.size() == 3) {
@@ -300,7 +313,7 @@ int main(int argc, char** argv) {
       (command == "edit" && args.size() == 3) ||
       (command == "view" && args.size() == 2) ||
       (command == "box" && args.size() == 3) ||
-      (command == "link" && args.size() == 4) ||
+      ((command == "link" || command == "after") && args.size() == 4) ||
       (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
       (command == "recover" && args.size() == 3);
   if (!fits) return Usage(out, kUsage);
@@ -337,7 +350,7 @@ int main(int argc, char** argv) {
     return Failed(out, *bad);
   }
   if (command == "view" || command == "box" || command == "link" ||
-      command == "layout") {
+      command == "after" || command == "layout") {
     return Viewed(out, args, session, engine);
   }
   gps::json::Writer w;

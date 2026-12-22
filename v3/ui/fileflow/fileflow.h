@@ -8,6 +8,7 @@
 #ifndef GPS_V3_UI_FILEFLOW_FILEFLOW_H_
 #define GPS_V3_UI_FILEFLOW_FILEFLOW_H_
 
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -34,11 +35,17 @@ class FileFlow {
   bool AskDiscard();  // the changes asked about; true: go on
   void Open(const std::string& path);
   bool Import();  // false: nothing was asked for (cancelled, empty)
-  bool Save();    // true: written
+  // A gst-launch line into the document, which is empty; it is not played.
+  void Begin(const std::string& launch);
+  bool Save();  // true: written
   bool SaveAs();
   void SaveTemplate();
 
  private:
+  // What a line describes, off the GUI thread, into the document.
+  void Read(const std::string& launch, std::int64_t probe_ms,
+            const std::function<void()>& before);
+
   doc::Session& session_;
   engine::Engine& engine_;
   qtui::Prompt& prompt_;

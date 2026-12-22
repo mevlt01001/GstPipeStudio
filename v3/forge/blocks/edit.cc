@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "forge/blocks/blocks.h"
+#include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "json/json.h"
 
@@ -26,8 +27,28 @@ Value* At(Value& all, const std::string& pointer) {
 
 bool IsPass(const Value& block) {
   const Value* kind = block.Find("block");
-  return kind != nullptr && kind->text == "pass" &&
-         block.Find("note") == nullptr;
+  return kind != nullptr && kind->text == "pass";
+}
+
+// What a new element's `pass` says (StarterScript): not the author's words.
+bool IsHint(const std::string& note) {
+  for (const Archetype kind :
+       {Archetype::kVideoFilter, Archetype::kAudioFilter, Archetype::kTransform,
+        Archetype::kSource, Archetype::kSink}) {
+    Spec spec;
+    spec.archetype = kind;
+    if (StarterScript(spec).find("# " + note + "\n") != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+Value TextValue(std::string text) {
+  Value v;
+  v.type = Value::Type::kString;
+  v.text = std::move(text);
+  return v;
 }
 
 BlocksScript ScriptFrom(const Value& all) {
@@ -44,12 +65,41 @@ std::optional<std::string> Put(Value& all, const std::string& body, int index,
     return "there is no body at " + body;
   }
   if (list->items.size() == 1 && IsPass(list->items[0])) {
+    const Value* said = list->items[0].Find("note");
+    const std::string note = said == nullptr ? "" : said->text;
     list->items.clear();
+    if (!note.empty() && !IsHint(note)) {
+      Value kept;
+      kept.type = Value::Type::kObject;
+      kept.members.emplace_back("block", TextValue("note"));
+      kept.members.emplace_back("text", TextValue(note));
+      list->items.push_back(std::move(kept));
+      index = std::max(index, 1);
+    }
   }
   const auto size = static_cast<int>(list->items.size());
   list->items.insert(list->items.begin() + std::clamp(index, 0, size),
                      std::move(block));
   return std::nullopt;
+}
+
+std::string Over(const Value& loop) {  // what a for block goes over
+  const Value* in = loop.Find("in");
+  const Value* script = in == nullptr ? nullptr : in->Find("script");
+  return script == nullptr ? "" : script->text;
+}
+
+// The body is in a loop over the same as this one.
+bool InLoop(Value& all, const std::string& body, const Value& loop) {
+  for (size_t at = body.rfind('/'); at != std::string::npos && at > 0;
+       at = body.rfind('/', at - 1)) {
+    const Value* v = At(all, body.substr(0, at));
+    if (v != nullptr && v->type == Value::Type::kObject && !Over(*v).empty() &&
+        Over(*v) == Over(loop)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // The place a moved block left: null, which no block is.
@@ -89,6 +139,30 @@ BlocksScript PutBlock(std::string_view blocks, const std::string& body,
   auto one = json::Parse(std::string(block));
   if (!all || !one) return Refused("the blocks are not JSON");
   if (auto why = Put(*all, body, index, std::move(*one))) return Refused(*why);
+  return ScriptFrom(*all);
+}
+
+BlocksScript PutWord(std::string_view blocks, const std::string& body,
+                     int index, std::string_view entry) {
+  auto all = json::Parse(std::string(blocks));
+  const auto word = json::Parse(std::string(entry));
+  if (!all || !word) return Refused("the blocks are not JSON");
+  const Value* shape = word->Find("shape");
+  const Value* block = word->Find("block");
+  if (shape == nullptr || block == nullptr) {
+    return Refused("this is not a block of the palette");
+  }
+  if (shape->text == "reporter" || shape->text == "boolean") {
+    block = word->Find("set");
+    if (block == nullptr) {
+      return Refused(
+          "This block is a value, not a step: drop it on a round place in "
+          "another block");
+    }
+  }
+  const Value* wrapped = word->Find("wrapped");
+  if (wrapped != nullptr && !InLoop(*all, body, *wrapped)) block = wrapped;
+  if (auto why = Put(*all, body, index, *block)) return Refused(*why);
   return ScriptFrom(*all);
 }
 

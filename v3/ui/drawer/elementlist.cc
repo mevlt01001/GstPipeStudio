@@ -17,8 +17,10 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QList>
 #include <QListWidget>
 #include <QListWidgetItem>
+#include <QMimeData>
 #include <QModelIndex>
 #include <QPainter>
 #include <QRect>
@@ -35,6 +37,7 @@
 
 #include "model/catalog/catalog.h"
 #include "model/factoryfilter/factoryfilter.h"
+#include "qtui/dragged.h"
 #include "qtui/theme.h"
 
 namespace gps::ui {
@@ -100,6 +103,23 @@ class Row : public QStyledItemDelegate {
   }
 };
 
+// The list, a row of which can be dragged onto the canvas.
+class DragList : public QListWidget {
+ public:
+  DragList() {
+    setDragEnabled(true);
+    setDragDropMode(QAbstractItemView::DragOnly);
+  }
+
+ protected:
+  QMimeData* mimeData(const QList<QListWidgetItem*>& items) const override {
+    if (items.empty()) return nullptr;
+    const QListWidgetItem* item = items.front();
+    return qtui::ToMime({item->data(kNameRole).toString().toStdString(),
+                         item->data(kTemplateRole).toBool()});
+  }
+};
+
 template <typename Value>
 QComboBox* Choices(const std::vector<model::Choice<Value>>& choices) {
   auto* box = new QComboBox;
@@ -121,7 +141,7 @@ ElementList::ElementList(QWidget* parent)
       pads_(Choices(model::PadsChoices())),
       domain_(Choices(model::DomainChoices())),
       count_(new QLabel),
-      list_(new QListWidget) {
+      list_(new DragList) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(6);
@@ -211,8 +231,9 @@ void ElementList::Show(const std::vector<model::FactoryEntry>& factories,
     item->setData(kIndexRole, static_cast<int>(i));
     item->setData(kLongRole, Q(f.long_name.empty() ? f.klass : f.long_name));
     item->setData(kNvidiaRole, f.nvidia);
-    item->setToolTip(
-        Q(f.long_name + "\n" + f.klass + (f.nvidia ? "\nNVIDIA" : "")));
+    item->setToolTip(Q(f.long_name + "\n" + f.klass +
+                       (f.nvidia ? "\nNVIDIA" : "") +
+                       "\nDrag it onto the canvas, or double-click"));
     list_->addItem(item);
   }
   Filter();

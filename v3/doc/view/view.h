@@ -54,6 +54,12 @@ Shown BoxShows(const Session& session, Library& library,
                const std::string& box);
 Shown LinkShows(const Session& session, Library& library,
                 const model::SrcPadKey& link);
+// What a src pad gives, for Catalog::Compatible: what the last validation
+// saw it could carry, or what its template says. "ANY": anything; none: there
+// is no such pad.
+std::optional<std::string> OfferOf(const Session& session, Library& library,
+                                   const std::string& box,
+                                   const std::string& pad);
 // Of a graph's elements and of the templates its references open, once each.
 std::vector<std::string> FactoriesOf(const Session& session,
                                      const model::Graph& graph);

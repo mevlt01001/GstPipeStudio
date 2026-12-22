@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #include "ui/topbar/topbar.h"
 
+#include <utility>
+
 #include <QAction>
 #include <QColor>
 #include <QEvent>
@@ -27,9 +29,9 @@ namespace gps::ui {
 namespace {
 
 // Below these widths the bar leaves a part out; Run never goes off the side.
-constexpr int kBrandFrom = 1100;
+constexpr int kBrandFrom = 1300;
 constexpr int kWordFrom = 920;
-constexpr int kSearchTextFrom = 1180;
+constexpr int kSearchTextFrom = 1240;
 
 QToolButton* Button(QAction* action, const char* name) {
   auto* button = new QToolButton;
@@ -42,15 +44,15 @@ QToolButton* Button(QAction* action, const char* name) {
 
 }  // namespace
 
-TopBar::TopBar(QMenuBar* menus, QAction* search, QAction* validate,
-               QAction* stop, QAction* run, QWidget* parent)
+TopBar::TopBar(QMenuBar* menus, const Actions& actions, QWidget* parent)
     : QWidget(parent),
       brand_(new QLabel("GstPipeStudio")),
       word_(new QLabel),
       search_(new QToolButton),
       maximize_(new QToolButton),
-      search_text_("Search commands and elements      " +
-                   search->shortcut().toString(QKeySequence::NativeText)) {
+      search_text_(
+          "Search commands and elements      " +
+          actions.search->shortcut().toString(QKeySequence::NativeText)) {
   setObjectName("TopBar");
   setAttribute(Qt::WA_StyledBackground);
   setFixedHeight(48);
@@ -62,23 +64,39 @@ TopBar::TopBar(QMenuBar* menus, QAction* search, QAction* validate,
   menus->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
   search_->setObjectName("Search");  // looks like a field; opens the palette
   search_->setText(search_text_);
-  search_->setToolTip(search->text().remove('&'));
+  search_->setToolTip(actions.search->text().remove('&'));
   search_->setCursor(Qt::PointingHandCursor);
   search_->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
-  connect(search_, &QToolButton::clicked, search, &QAction::trigger);
+  connect(search_, &QToolButton::clicked, actions.search, &QAction::trigger);
   auto* layout = new QHBoxLayout(this);
   layout->setContentsMargins(12, 0, 6, 0);
   layout->setSpacing(8);
   layout->addWidget(brand_);
   layout->addWidget(menus, 0, Qt::AlignVCenter);
+  for (const auto& [action, sign] :
+       {std::pair{actions.undo, "↶"}, {actions.redo, "↷"}}) {
+    auto* b = new QToolButton;
+    b->setObjectName("HistoryButton");
+    b->setAccessibleName(action->text().remove('&'));
+    b->setText(sign);
+    b->setFocusPolicy(Qt::NoFocus);
+    const auto follow = [b, a = action] {
+      b->setEnabled(a->isEnabled());
+      b->setToolTip(a->toolTip());
+    };
+    connect(b, &QToolButton::clicked, action, &QAction::trigger);
+    connect(action, &QAction::changed, b, follow);
+    follow();
+    layout->addWidget(b);
+  }
   layout->addStretch(1);
   layout->addWidget(search_);
   layout->addStretch(1);
   layout->addWidget(word_);
   layout->addSpacing(4);
-  layout->addWidget(Button(validate, "Validate"));
-  layout->addWidget(Button(stop, "Stop"));
-  layout->addWidget(Button(run, "Run"));
+  layout->addWidget(Button(actions.validate, "Validate"));
+  layout->addWidget(Button(actions.stop, "Stop"));
+  layout->addWidget(Button(actions.run, "Run"));
   layout->addSpacing(8);
   // The window's own: it has no title bar of the desktop's.
   const auto own = [this, layout](const char* text, const char* name,
@@ -128,6 +146,8 @@ void TopBar::ShowState(const commands::State& state, int elements) {
     tone_ = Tone::kMuted;
   }
   word_->setText(word);
+  word_->setToolTip(
+      QString::fromStdString(commands::WhyOff(commands::Command::kRun, state)));
   Color();
 }
 

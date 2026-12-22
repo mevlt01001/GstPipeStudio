@@ -32,6 +32,7 @@
 #include "ui/elementstudio/elementstudio.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
+#include "ui/trialview/trialview.h"
 #include "ui/window/window.h"
 
 using gps::commands::Command;
@@ -156,7 +157,16 @@ int main(int argc, char** argv) {
   GPS_CHECK(Contains(studio.output().text(), "Installed "));
   GPS_CHECK(std::holds_alternative<gps::model::FactoryInfo>(
       engine.Factory("smoke_filter")));
+  GPS_CHECK(studio.Result().Moving());
+  std::printf("%s\n", studio.Result().text().c_str());
+  GPS_CHECK(Contains(studio.Result().text(), "of the picture changed"));
   Shoot(w, "smoke-element");
+
+  std::puts("-- used in a pipeline of its own, ready to run");
+  emit studio.UseWanted();
+  GPS_CHECK(settled());
+  GPS_CHECK_EQ(w.session().graph().elements().size(), size_t{5});
+  Shoot(w, "smoke-use");
 
   std::puts("-- it is played: every pixel's red is turned over");
   const auto frame = [&](const std::string& middle) {

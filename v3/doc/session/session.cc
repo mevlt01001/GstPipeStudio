@@ -51,7 +51,9 @@ engine::Report Play(engine::Engine& engine, const ValidationJob& job,
                     const engine::CancelToken& cancel) {
   engine::Report report;
   if (job.played.elements.empty()) {
-    report.message = "there is nothing to play: no element is a source";
+    report.message =
+        "there is nothing to play: no element is a source, where pictures or "
+        "sound come from (videotestsrc is one)";
   } else {
     report = engine.Validate(job.played, {}, cancel);
   }

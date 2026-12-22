@@ -54,6 +54,15 @@ int main(int argc, char** argv) {
   GPS_CHECK(ran == std::vector<std::string>{"Save As"});
   GPS_CHECK(!palette.isVisible());
 
+  std::puts("-- what it is counts too, behind the names");
+  palette.Open({{"autovideosink", "Auto video sink", "", "", {}},
+                {"videobox", "Adds a frame", "", "", {}}},
+               "What comes next?");
+  GPS_CHECK(palette.SearchField().placeholderText() == "What comes next?");
+  QTest::keyClicks(&palette.SearchField(), "adds");
+  GPS_CHECK_EQ(palette.shown(), 1);
+  QTest::keyClick(&palette.SearchField(), Qt::Key_Escape);
+
   std::puts("-- one that cannot run is shown, not run");
   palette.Open({entry("Run", "Validate first")});
   GPS_CHECK_EQ(palette.shown(), 1);

@@ -94,7 +94,9 @@ void ValidationPane::Show(const doc::Validation& validation) {
   }
   for (const engine::PadReport& p : r.pads) {
     if (p.linked || p.temporary_end) continue;
-    Row(p.element, p.pad, p.is_src ? "free src pad: link it" : "free sink pad",
+    Row(p.element, p.pad,
+        p.is_src ? "its output goes nowhere: click the + beside it, or link it"
+                 : "nothing comes in here",
         p.is_src);
   }
   for (const std::string& e : validation.left) {

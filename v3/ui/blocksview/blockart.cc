@@ -58,8 +58,7 @@ int LineOf(const Value& v) {
 
 bool OnlyPass(const Value& body) {
   return body.items.empty() ||
-         (body.items.size() == 1 && Text(body.items[0], "block") == "pass" &&
-          body.items[0].Find("note") == nullptr);
+         (body.items.size() == 1 && Text(body.items[0], "block") == "pass");
 }
 
 QPainterPath Tabbed(const QRectF& r, bool hat, double tab_x) {
@@ -241,8 +240,16 @@ double BlockArt::Body(const Value& body, const std::string& pointer, double x,
     items_.push_back({.pen = qtui::Current().muted,
                       .text = "Drag a block here",
                       .rect = rect.adjusted(kSide, 0, 0, 0)});
+    double right = rect.right();
+    if (!body.items.empty() && body.items[0].Find("note") != nullptr) {
+      const Node words = Word(Q("— " + Text(body.items[0], "note")));
+      const QRectF aside(right + kGap, y, words.width, kEmpty);
+      items_.push_back(
+          {.pen = qtui::Current().muted, .text = words.text, .rect = aside});
+      right = aside.right();
+    }
     places_.push_back({rect.topLeft(), kEmptyWidth, pointer, 0});
-    Reach(rect.right(), rect.bottom());
+    Reach(right, rect.bottom());
     return rect.bottom() + kBetween;
   }
   for (size_t i = 0; i < body.items.size(); ++i) {

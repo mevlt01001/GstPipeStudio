@@ -17,9 +17,15 @@ namespace gps::forge {
 // have a wrong name in it: the language says so (CompileScript).
 
 // block: a statement's JSON (the palette's). A body that only does nothing
-// (`pass`) takes it in its place.
+// (`pass`) takes it in its place: the hint a new element begins with goes, a
+// note of the author's stays, over it.
 BlocksScript PutBlock(std::string_view blocks, const std::string& body,
                       int index, std::string_view block);
+// entry: a palette entry's JSON, put as a person means it: a value that can be
+// set becomes the step that sets it, and a step that needs a loop over the
+// frame's pixels (or the samples) brings it when it is put outside of one.
+BlocksScript PutWord(std::string_view blocks, const std::string& body,
+                     int index, std::string_view entry);
 BlocksScript TakeBlock(std::string_view blocks, const std::string& statement);
 // index: among the body's blocks as they stand now. Not into itself.
 BlocksScript MoveBlock(std::string_view blocks, const std::string& statement,

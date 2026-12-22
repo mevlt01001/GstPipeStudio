@@ -15,6 +15,11 @@
 
 #include <QBrush>
 #include <QColor>
+#include <QContextMenuEvent>
+#include <QDragEnterEvent>
+#include <QDragLeaveEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
 #include <QEvent>
 #include <QFont>
 #include <QFontMetricsF>
@@ -25,8 +30,10 @@
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsView>
 #include <QHBoxLayout>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -41,7 +48,9 @@
 #include <QString>
 #include <QTimer>
 #include <QToolButton>
+#include <QToolTip>
 #include <QTransform>
+#include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QWidget>
 #include <Qt>
@@ -52,6 +61,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "nvidia/badge/badge.h"
+#include "qtui/dragged.h"
 #include "qtui/theme.h"
 
 namespace gps::ui {
@@ -66,7 +76,10 @@ constexpr double kLinkHit = 10;   // how wide a link is to the mouse
 constexpr double kNoteLine = 16;  // a line under a box
 constexpr double kNoteGap = 4;    // between a box and its lines
 constexpr double kOut = 14;       // a link's way out of a box, round it
+constexpr double kNext = 7;       // the "+" beside a free src pad, its radius
+constexpr double kNextAway = 14;  // its middle, from the dot
 constexpr double kMark = 3;       // NVIDIA's mark's radius
+constexpr int kBeginWidth = 420;  // the empty canvas's words
 constexpr double kGrid = 16;      // between the canvas's dots
 constexpr double kFlowStep = 1;   // a flowing link's dashes, each tick
 constexpr int kFlowMs = 40;
@@ -129,6 +142,37 @@ std::string What(const model::Graph& graph, const std::string& id) {
   return "";
 }
 
+// What the empty canvas says; its button is what it returns.
+QToolButton* FillBegin(QWidget& page) {
+  page.setObjectName("Begin");
+  auto* layout = new QVBoxLayout(&page);
+  layout->setSpacing(8);
+  auto* title = new QLabel("An empty pipeline");
+  QFont font = qtui::UiFont(13);
+  font.setBold(true);
+  title->setFont(font);
+  auto* how = new QLabel(
+      "A pipeline begins with a source, passes its pictures or sound from "
+      "element to element, and ends in a sink that shows or saves them.\n\n"
+      "Drag an element here from the list on the left, or double-click it "
+      "there. Then click the + beside it to choose what comes next.");
+  how->setObjectName("Hint");
+  how->setWordWrap(true);
+  auto* button = new QToolButton;
+  button->setObjectName("Primary");
+  button->setText("Start with a test picture");
+  button->setToolTip(
+      "A moving picture and a window that shows it, to go on "
+      "from");
+  button->setCursor(Qt::PointingHandCursor);
+  for (QLabel* l : {title, how}) l->setAlignment(Qt::AlignCenter);
+  layout->addWidget(title);
+  layout->addWidget(how);
+  layout->addSpacing(6);
+  layout->addWidget(button, 0, Qt::AlignCenter);
+  return button;
+}
+
 QGraphicsSimpleTextItem* Text(QGraphicsScene& scene, const std::string& text,
                               const QFont& font, const QColor& color,
                               QPointF at) {
@@ -143,7 +187,8 @@ QGraphicsSimpleTextItem* Text(QGraphicsScene& scene, const std::string& text,
 CanvasView::CanvasView(QWidget* parent)
     : QGraphicsView(parent),
       zoom_bar_(new QWidget(this)),
-      zoom_label_(new QLabel) {
+      zoom_label_(new QLabel),
+      begin_(new QWidget(this)) {
   setScene(&scene_);
   setRenderHint(QPainter::Antialiasing);
   setDragMode(QGraphicsView::ScrollHandDrag);
@@ -175,13 +220,17 @@ CanvasView::CanvasView(QWidget* parent)
   bar->addWidget(zoom_label_);
   button("+", "Zoom in", [this] { Zoom(ZoomLevel() * kZoomStep); });
   button("⤢", "Fit the pipeline", [this] { Fit(); });
+  connect(FillBegin(*begin_), &QToolButton::clicked, this,
+          [this] { emit BeginWanted(); });
+  setAcceptDrops(true);
   Zoom(1);
 }
 
 CanvasView::~CanvasView() = default;
 
-void CanvasView::ShowNotes(const Notes& notes) {
+void CanvasView::ShowNotes(const Notes& notes, const std::string& help) {
   notes_ = notes;
+  notes_help_ = help;
   const model::Graph graph = graph_;
   const Pads pads = pads_;
   Show(graph, pads);
@@ -190,13 +239,14 @@ void CanvasView::ShowNotes(const Notes& notes) {
 void CanvasView::changeEvent(QEvent* event) {
   QGraphicsView::changeEvent(event);
   if (!qtui::IsSchemeChange(*event)) return;
-  ShowNotes(notes_);  // the scheme changed: drawn in its colours
+  ShowNotes(notes_, notes_help_);  // the scheme changed: drawn in its colours
 }
 
 void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
   graph_ = graph;
   pads_ = pads;
   drag_.reset();
+  over_ = std::monostate{};
   scene_.clear();
   boxes_.clear();
   links_.clear();
@@ -271,6 +321,7 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
       QPainterPath round;
       round.addRoundedRect(under, 4, 4);
       scene_.addPath(round, Qt::NoPen, QBrush(c.box));
+      box.notes = under;
       double y = under.top() + kNoteGap / 2;
       for (const std::string& line : notes->second) {
         Text(scene_, line, font,
@@ -314,7 +365,24 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
       const int row = p.is_src ? src_row++ : sink_row++;
       const double y = box.rect.top() + kHeader + kRow * row + kRow / 2;
       const QPointF dot(p.is_src ? box.rect.right() : box.rect.left(), y);
-      box.rows.push_back({p.name, p.is_src, dot});
+      const bool next =
+          p.is_src && std::none_of(graph.links().begin(), graph.links().end(),
+                                   [&](const auto& l) {
+                                     return l.src.element == m.id &&
+                                            l.src.template_name == p.name;
+                                   });
+      box.rows.push_back({p.name, p.is_src, dot, next});
+      if (next) {
+        const QPointF at = dot + QPointF(kNextAway, 0);
+        scene_.addEllipse(
+            QRectF(at - QPointF(kNext, kNext), QSizeF(2 * kNext, 2 * kNext)),
+            QPen(c.accent), QBrush(c.accent_soft));
+        const double arm = kNext / 2;
+        scene_.addLine(at.x() - arm, at.y(), at.x() + arm, at.y(),
+                       QPen(c.text, 1.5));
+        scene_.addLine(at.x(), at.y() - arm, at.x(), at.y() + arm,
+                       QPen(c.text, 1.5));
+      }
       scene_.addEllipse(
           QRectF(dot - QPointF(kDot, kDot), QSizeF(2 * kDot, 2 * kDot)),
           Qt::NoPen, QBrush(p.is_src ? c.accent : c.line_strong));
@@ -345,6 +413,8 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
     scene_.addItem(item);  // the scene owns it
     links_.push_back({l.src, item});
   }
+  begin_->setVisible(boxes_.empty());
+  PlaceOverlays();
   scene_.setSceneRect(scene_.itemsBoundingRect().adjusted(-40, -40, 40, 40));
 
   const bool gone =
@@ -444,9 +514,80 @@ void CanvasView::mouseReleaseEvent(QMouseEvent* event) {
   const Box* box = nullptr;
   if (const Row* row = PadAt(at, &box); row && !row->is_src) {
     emit LinkWanted(drag.box, drag.pad, box->id, row->pad);
-  } else if (const Box* hit = BoxAt(at); hit && hit->id != drag.box) {
-    emit LinkWanted(drag.box, drag.pad, hit->id, "");
+  } else if (row && box->id == drag.box && row->pad == drag.pad) {
+    emit FollowWanted(drag.box, drag.pad);  // a click
+  } else if (const Box* hit = BoxAt(at)) {
+    if (hit->id != drag.box) emit LinkWanted(drag.box, drag.pad, hit->id, "");
+  } else {
+    emit FollowWanted(drag.box, drag.pad);
   }
+}
+
+// ---- from the lists
+
+void CanvasView::dragEnterEvent(QDragEnterEvent* event) {
+  if (qtui::DraggedIn(*event->mimeData())) event->acceptProposedAction();
+}
+
+void CanvasView::dragMoveEvent(QDragMoveEvent* event) {
+  if (!qtui::DraggedIn(*event->mimeData())) return;
+  Hover(Under(mapToScene(event->position().toPoint())));
+  event->acceptProposedAction();
+}
+
+void CanvasView::dragLeaveEvent(QDragLeaveEvent* /*event*/) {
+  Hover(std::monostate{});
+}
+
+void CanvasView::dropEvent(QDropEvent* event) {
+  const auto dragged = qtui::DraggedIn(*event->mimeData());
+  Hover(std::monostate{});
+  if (!dragged) return;
+  event->acceptProposedAction();
+  emit Dropped(*dragged, Under(mapToScene(event->position().toPoint())));
+}
+
+void CanvasView::Hover(const Selection& over) {
+  if (over == over_) return;
+  over_ = over;
+  Paint();
+}
+
+// ---- asked about
+
+void CanvasView::contextMenuEvent(QContextMenuEvent* event) {
+  Choose(Under(mapToScene(event->pos())));
+  emit MenuWanted(event->globalPos());
+}
+
+bool CanvasView::viewportEvent(QEvent* event) {
+  if (event->type() == QEvent::ToolTip) {
+    const auto* help = static_cast<QHelpEvent*>(event);
+    const QString tip = TipAt(mapToScene(help->pos()));
+    if (tip.isEmpty()) {
+      QToolTip::hideText();
+    } else {
+      QToolTip::showText(help->globalPos(), tip, viewport());
+    }
+    return true;
+  }
+  return QGraphicsView::viewportEvent(event);
+}
+
+QString CanvasView::TipAt(QPointF point) const {
+  const Box* box = nullptr;
+  if (const Row* row = PadAt(point, &box)) {
+    return row->is_src
+               ? Q("<b>" + row->pad + "</b>: what " + box->id +
+                   " gives out.<br>Click it to choose what comes next, or "
+                   "drag it to another element.")
+               : Q("<b>" + row->pad + "</b>: what " + box->id +
+                   " takes in.<br>Drag another element's output here.");
+  }
+  for (const Box& b : boxes_) {
+    if (b.notes.contains(point)) return Q(notes_help_);
+  }
+  return "";
 }
 
 void CanvasView::mouseDoubleClickEvent(QMouseEvent* event) {
@@ -486,7 +627,8 @@ const CanvasView::Box* CanvasView::BoxAt(QPointF point) const {
 const CanvasView::Row* CanvasView::PadAt(QPointF point, const Box** box) const {
   for (const Box& b : boxes_) {
     for (const Row& r : b.rows) {
-      if (QRectF(r.dot - QPointF(kHit, kHit), QSizeF(2 * kHit, 2 * kHit))
+      const double right = r.next ? kNextAway + kNext : kHit;  // the "+" too
+      if (QRectF(r.dot - QPointF(kHit, kHit), r.dot + QPointF(right, kHit))
               .contains(point)) {
         *box = &b;
         return &r;
@@ -501,6 +643,12 @@ const CanvasView::Link* CanvasView::LinkAt(QPointF point) const {
     if (l.item->shape().contains(point)) return &l;
   }
   return nullptr;
+}
+
+Selection CanvasView::Under(QPointF point) const {
+  if (const Box* box = BoxAt(point)) return box->id;
+  if (const Link* link = LinkAt(point)) return link->src;
+  return std::monostate{};
 }
 
 const CanvasView::Box* CanvasView::FindBox(const std::string& id) const {
@@ -521,13 +669,13 @@ void CanvasView::Paint() {
   const qtui::Colors& c = qtui::Current();
   const auto* id = std::get_if<std::string>(&selection_);
   for (const Box& b : boxes_) {
-    const bool chosen = id && *id == b.id;
+    const bool chosen = (id && *id == b.id) || over_ == Selection(b.id);
     b.frame->setPen(chosen ? QPen(c.accent, 2) : QPen(c.line, 1));
   }
   const auto* key = std::get_if<model::SrcPadKey>(&selection_);
   for (const Link& l : links_) {
-    const bool chosen = key && *key == l.src;
-    QPen pen(chosen ? c.text : flowing_ ? c.live : c.link, chosen ? 3 : 2);
+    const bool chosen = (key && *key == l.src) || over_ == Selection(l.src);
+    QPen pen(chosen ? c.accent : flowing_ ? c.live : c.link, chosen ? 3 : 2);
     pen.setJoinStyle(Qt::RoundJoin);
     if (flowing_) {
       pen.setDashPattern({4, 3});
@@ -589,10 +737,16 @@ void CanvasView::drawBackground(QPainter* painter, const QRectF& rect) {
 
 void CanvasView::resizeEvent(QResizeEvent* event) {
   QGraphicsView::resizeEvent(event);
+  PlaceOverlays();
+}
+
+void CanvasView::PlaceOverlays() {
   zoom_bar_->adjustSize();
   const QRect view = viewport()->geometry();
   zoom_bar_->move(view.right() - zoom_bar_->width() - 12,
                   view.bottom() - zoom_bar_->height() - 12);
+  begin_->resize(kBeginWidth, begin_->layout()->heightForWidth(kBeginWidth));
+  begin_->move(view.center() - begin_->rect().center());
 }
 
 }  // namespace gps::ui

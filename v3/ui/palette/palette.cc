@@ -57,7 +57,6 @@ CommandPalette::CommandPalette(QWidget* parent)
   setObjectName("Palette");
   setFrameShape(QFrame::NoFrame);
   hide();
-  search_->setPlaceholderText("Type a command or an element");
   search_->setClearButtonEnabled(true);
   search_->installEventFilter(this);
   list_->setFocusPolicy(Qt::NoFocus);
@@ -75,7 +74,9 @@ CommandPalette::CommandPalette(QWidget* parent)
 
 CommandPalette::~CommandPalette() = default;
 
-void CommandPalette::Open(std::vector<PaletteEntry> entries) {
+void CommandPalette::Open(std::vector<PaletteEntry> entries,
+                          const QString& asks) {
+  search_->setPlaceholderText(asks);
   entries_ = std::move(entries);
   search_->clear();
   Filter();
@@ -127,9 +128,9 @@ void CommandPalette::Filter() {
   std::vector<Scored> picked;
   for (int i = 0; i < static_cast<int>(entries_.size()); ++i) {
     const PaletteEntry& e = entries_[static_cast<std::size_t>(i)];
-    if (const int score = Match(search_->text(), e.text)) {
-      picked.push_back({score, i});
-    }
+    int score = Match(search_->text(), e.text);
+    if (score < 2 && Match(search_->text(), e.detail) >= 2) score = 2;
+    if (score > 0) picked.push_back({score, i});
   }
   std::stable_sort(picked.begin(), picked.end(),
                    [](const Scored& a, const Scored& b) {

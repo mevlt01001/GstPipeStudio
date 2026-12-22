@@ -24,6 +24,7 @@
 #include <Qt>
 
 #include "forge/blocks/blocks.h"
+#include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "json/json.h"
 #include "qtui/theme.h"
@@ -152,6 +153,7 @@ int main(int argc, char** argv) {
   const std::string before = script;
   Drop(view, BlockPalette::kEntry, Entry(spec, "amount"), {700, 500});
   GPS_CHECK_EQ(script, before);
+  GPS_CHECK(Contains(refused, "is a value, not a step"));
 
   std::puts("-- a block from the palette goes between two; one is moved");
   const auto loop = view.RectOf("/hooks/0/body/1");
@@ -188,6 +190,16 @@ int main(int argc, char** argv) {
   view.Add(Entry(spec, "n = 0"));
   GPS_CHECK(script.ends_with("    n = 0\n"));
   view.Add(Entry(spec, "amount"));
-  GPS_CHECK(Contains(refused, "Drag a value"));
+  GPS_CHECK(Contains(refused, "is a value, not a step"));
+
+  std::puts("-- a new element: one drag makes a whole step, its loop with it");
+  view.Choose(0);
+  view.Show(gps::forge::BlocksOf(spec, gps::forge::StarterScript(spec)).json);
+  view.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
+                   "/blocks-new.png");
+  Drop(view, BlockPalette::kEntry, Entry(spec, "p.r"),
+       view.RectOf("/hooks/0")->bottomLeft() + QPointF(30, 8));
+  GPS_CHECK_EQ(script, std::string("on frame(f):\n    for p in f.pixels():\n"
+                                   "        p.r = 0\n"));
   return gps::testing::Finish("blocksview_test");
 }

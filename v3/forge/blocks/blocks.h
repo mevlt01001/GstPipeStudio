@@ -42,6 +42,8 @@ BlocksScript ScriptOf(std::string_view json);
 
 // The blocks this kind's hook can be written with, as a JSON array: each with
 // its family, shape, words, script, the line it stands under, and the block.
+// A value that can be set also has "set", the step that sets it; a step that
+// needs a loop, "wrapped", it in that loop (edit.h's PutWord reads both).
 std::string PaletteOf(const Spec& spec);
 
 }  // namespace gps::forge

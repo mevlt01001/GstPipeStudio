@@ -1,5 +1,5 @@
 gps_module(ai.tools SOURCES catalog.cc guides.cc library.cc manual.cc package.cc pipeline.cc playing.cc server.cc tools.cc workshop.cc
            DEPS ai.audit ai.transport calls doc.editops doc.editrules doc.session doc.templates engine.api engine.policy forge.script forge.spec forge.store
-                forge.workshop json model.catalog model.graph
+                forge.trial forge.workshop json model.catalog model.graph
                 model.padkey model.plan os.clock os.files ship.package wire)
 gps_test(ai.tools tools_test tests/tools_test.cc)

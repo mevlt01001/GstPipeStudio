@@ -39,7 +39,7 @@ When no installed element does what is needed, make one, in C++17. It is compile
      instead: leave those as they are.)
 3. `analyze_custom_plugin` checks the C++ without building it, in seconds; then `build_custom_plugin`. When `status` is
    not `ok`, `diagnostics` and `message` say why, each diagnostic with its `part` and, under a script, its `scriptLine`:
-   mend it, build again.
+   mend it, build again. `try_custom_plugin` then plays it on a test picture and says what changed.
 4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`.
 
 ## The definition

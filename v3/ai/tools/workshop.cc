@@ -11,6 +11,7 @@
 #include "ai/tools/tools.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
+#include "forge/trial/trial.h"
 #include "json/json.h"
 #include "wire/wire.h"
 
@@ -126,6 +127,17 @@ Answer BuildCustomPlugin(const Studio& studio, const json::Value& arguments,
   auto installed = forge::ReplyTo(studio.workshop.Install(id), id);
   installed.diagnostics = built.diagnostics;
   return Said(installed);
+}
+
+Answer TryCustomPlugin(const Studio& studio, const json::Value& arguments,
+                       const Stop& stop) {
+  const std::string id = Text(arguments, "id");
+  for (const forge::Entry& e : studio.workshop.List()) {
+    if (e.spec.id != id) continue;
+    const forge::Trial trial = forge::Try(studio.engine, e, stop);
+    return {wire::ToJson(forge::ReplyTo(trial, id)), trial.why.empty()};
+  }
+  return {"There is no plugin " + id + ".", false};
 }
 
 }  // namespace gps::ai

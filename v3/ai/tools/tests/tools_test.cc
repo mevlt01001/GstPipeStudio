@@ -244,7 +244,7 @@ void Protocol() {
         name.rfind("get_", 0) == 0 || name.rfind("list_", 0) == 0 ||
         name.rfind("inspect_", 0) == 0 || name == "search_elements" ||
         name == "generate_host_integration_prompt" ||
-        name == "analyze_custom_plugin";
+        name == "analyze_custom_plugin" || name == "try_custom_plugin";
     GPS_CHECK_EQ(t.Find("annotations") != nullptr, reads);
     if (name != "edit_pipeline") continue;
     const auto& fields = t.Find("inputSchema")
@@ -669,7 +669,8 @@ void elements() {
   for (const char* tool :
        {"get_custom_plugin_code", "update_custom_plugin_code",
         "build_custom_plugin", "get_custom_plugin_parts",
-        "get_custom_plugin_script", "get_custom_plugin_blocks"}) {
+        "get_custom_plugin_script", "get_custom_plugin_blocks",
+        "try_custom_plugin"}) {
     GPS_CHECK(
         Contains(c.No(tool, std::string(R"({"id":"none")") +
                                 (tool[0] == 'u' ? R"(,"source":""})" : "}")),

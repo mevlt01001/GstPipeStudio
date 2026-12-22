@@ -6,7 +6,9 @@
 #include <string>
 
 #include "forge/blocks/blocks.h"
+#include "forge/script/script.h"
 #include "forge/spec/spec.h"
+#include "json/json.h"
 #include "testing/check.h"
 
 using gps::forge::BlocksOf;
@@ -28,6 +30,41 @@ int main() {
   GPS_CHECK_EQ(s.script, std::string("on frame(f):\n    log()\n"));
   GPS_CHECK(Contains(gps::forge::PutBlock(all, "/hooks/1/body", 0, log).why,
                      "no body"));
+
+  std::puts("-- a new element's hint goes, the author's own note stays");
+  all = blocks(gps::forge::StarterScript(spec));
+  s = gps::forge::PutBlock(all, "/hooks/0/body", 1, log);
+  GPS_CHECK_EQ(s.script, std::string("on frame(f):\n    log()\n"));
+  all = blocks("on frame(f):\n    pass  # later: a border\n");
+  s = gps::forge::PutBlock(all, "/hooks/0/body", 0, log);
+  GPS_CHECK_EQ(s.script,
+               std::string("on frame(f):\n    # later: a border\n    log()\n"));
+
+  std::puts("-- a word of the palette: a value as a step, with its loop");
+  const auto entry = [&](const std::string& script) {
+    const auto palette = gps::json::Parse(gps::forge::PaletteOf(spec));
+    for (const auto& e : palette->items) {
+      if (e.Find("script")->text == script) {
+        return gps::json::Writer().value(e).str();
+      }
+    }
+    return std::string();
+  };
+  all = blocks(gps::forge::StarterScript(spec));
+  const std::string whole =
+      "on frame(f):\n    for p in f.pixels():\n        p.r = 0\n";
+  for (const char* word : {"p.r", "p.r = 0"}) {
+    s = gps::forge::PutWord(all, "/hooks/0/body", 0, entry(word));
+    GPS_CHECK_EQ(s.script, whole);
+  }
+  all = blocks(
+      "on frame(f):\n    for p in f.pixels():\n        if p.x > 9:\n"
+      "            pass\n");
+  s = gps::forge::PutWord(all, "/hooks/0/body/0/body/0/bodies/0", 0,
+                          entry("p.g"));
+  GPS_CHECK(Contains(s.script, "if p.x > 9:\n            p.g = 0\n"));
+  s = gps::forge::PutWord(all, "/hooks/0/body", 0, entry("f.width"));
+  GPS_CHECK(Contains(s.why, "is a value, not a step"));
 
   std::puts("-- take: the last one leaves a body that does nothing");
   const std::string work =

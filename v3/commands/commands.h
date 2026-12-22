@@ -53,8 +53,9 @@ struct State {
 };
 
 struct CommandText {
-  std::string_view text;  // "&Save"
-  std::string_view keys;  // "Ctrl+S"; "": none; "; " between two
+  std::string_view text;      // "&Save"
+  std::string_view keys;      // "Ctrl+S"; "": none; "; " between two
+  std::string_view tip = "";  // what it does; "": its text says it
 };
 CommandText TextOf(Command command);
 

@@ -383,6 +383,19 @@ void Fields(V& v, ElementWay& w) {
   v("steps", w.steps);
 }
 template <class V>
+void Fields(V& v, ElementTrial& t) {
+  v("status", t.status);
+  v("message", t.message);
+  v("id", t.id);
+  v("summary", t.summary);
+  v("framesIn", t.frames_in);
+  v("framesOut", t.frames_out);
+  v("changedPercent", t.changed_percent);
+  v("meanBefore", t.mean_before);
+  v("meanAfter", t.mean_after);
+  v("files", t.files);
+}
+template <class V>
 void Fields(V& v, ElementScript& s) {
   v("status", s.status);
   v("message", s.message);
@@ -781,6 +794,7 @@ std::string ToJson(const ElementParts& parts) { return Written(parts); }
 std::string ToJson(const ElementScript& script) { return Written(script); }
 std::string ToJson(const ElementBlocks& blocks) { return Written(blocks); }
 std::string ToJson(const ElementWay& way) { return Written(way); }
+std::string ToJson(const ElementTrial& trial) { return Written(trial); }
 std::string ToJson(const ShipReply& reply) { return Written(reply); }
 std::string ToJson(const model::Graph& graph) { return Written(graph); }
 std::string ToJson(const FoundElements& found) { return Written(found); }

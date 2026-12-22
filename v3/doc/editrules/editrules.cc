@@ -356,6 +356,50 @@ std::variant<Editor::Added, std::string> Editor::Add(const std::string& factory,
   return Added{{e.name}};
 }
 
+std::variant<Editor::Added, std::string> Editor::AddAfter(
+    const std::string& factory, const Values& properties,
+    const std::string& element, const std::string& pad) {
+  if (!NodeOf(element)) return NoElement(element);
+  auto added = Add(factory, properties);
+  if (!std::holds_alternative<Added>(added)) return added;
+  const std::string name = std::get<Added>(added).names[0];
+  const auto named = model::SrcFromText(element, pad);
+  if (named && Linked(graph_, *named)) {
+    if (auto why = PutBetween(name, *named)) return *why;
+    return added;
+  }
+  const Why why = Connect({element, pad, name, ""}, "");
+  if (!why) return added;
+  const auto only = LinkedSrc(graph_, element, "");
+  if (!pad.empty() || !std::holds_alternative<SrcPadKey>(only)) return *why;
+  if (auto between = PutBetween(name, std::get<SrcPadKey>(only))) {
+    return *between;
+  }
+  return added;
+}
+
+// The link out keeps the old one's place in the document: Request sink pads are
+// made in that order, and a muxer's pictures stay in theirs.
+Why Editor::PutBetween(const std::string& name, const SrcPadKey& behind) {
+  const Graph::Link was = *LinkFrom(graph_, behind);
+  const auto sink =
+      FreeSink(name, "", PadsOf(behind.element, true, behind.template_name));
+  if (auto* why = std::get_if<std::string>(&sink)) return *why;
+  const auto src =
+      FreeSrc(name, "", PadsOf(was.sink.element, false, was.sink.name));
+  if (auto* why = std::get_if<std::string>(&src)) return *why;
+  const auto& [key, request] = std::get<SrcEnd>(src);
+  if (request) graph_.Find(name)->request_src[key.template_name] = 1;
+  for (Graph::Link& l : graph_.links()) {
+    if (l.src != behind) continue;
+    l.src = key;
+    l.caps.clear();
+    break;
+  }
+  graph_.Add(Graph::Link{behind, std::get<SinkPadKey>(sink), was.caps, {}});
+  return std::nullopt;
+}
+
 std::variant<Editor::Added, std::string> Editor::AddTemplate(
     const std::string& name, const Values& parameters) {
   if (!IsPlain(name)) return "'" + name + "' cannot be a template's name";

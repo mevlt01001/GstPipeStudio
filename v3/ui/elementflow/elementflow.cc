@@ -20,6 +20,7 @@
 #include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
+#include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
@@ -46,17 +47,19 @@ struct Outcome {
   std::string why;  // "" when installed
   forge::BuildReport report;
   forge::Installation installation;
+  std::optional<forge::Trial> trial;  // none: its kind has no picture
 };
 
 }  // namespace
 
-ElementFlow::ElementFlow(engine::Catalog& catalog, qtui::Prompt& prompt,
+ElementFlow::ElementFlow(engine::Engine& engine, qtui::Prompt& prompt,
                          qtui::Background& background,
                          forge::WorkshopOptions folders, Hooks hooks)
     : prompt_(prompt),
       background_(background),
       hooks_(std::move(hooks)),
-      workshop_(catalog, std::move(folders)),
+      engine_(engine),
+      workshop_(engine, std::move(folders)),
       receiver_(std::make_unique<QObject>()) {}
 
 void ElementFlow::New() {
@@ -142,8 +145,13 @@ void ElementFlow::Build(const std::string& id) {
         auto installed = workshop_.Install(id);
         if (auto* why = std::get_if<std::string>(&installed)) {
           outcome->why = *why;
-        } else {
-          outcome->installation = std::get<forge::Installation>(installed);
+          return;
+        }
+        outcome->installation = std::get<forge::Installation>(installed);
+        for (const forge::Entry& e : workshop_.List()) {
+          if (e.spec.id != id || forge::WhyNoTrial(e.spec)) continue;
+          outcome->trial =
+              forge::Try(engine_, e, [stop] { return stop->load(); });
         }
       },
       [this, id, outcome, stop] {
@@ -162,6 +170,10 @@ void ElementFlow::Build(const std::string& id) {
         Line("Installed " + outcome->installation.module);
         hooks_.say("Installed the custom element " + id);
         hooks_.installed();
+        if (!outcome->trial) return;
+        for (const std::string& line : outcome->trial->lines) Line(line);
+        Line("Played on a test picture: " + forge::Summary(*outcome->trial));
+        hooks_.tried(id, *outcome->trial);
       });
 }
 

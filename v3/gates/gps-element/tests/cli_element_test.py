@@ -13,7 +13,8 @@ USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <
          " | build <id> | install <id> | import <folder or .so> | remove <id>"
          " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
          " | script <id> | set-script <id> <file> | analyze <id>"
-         " | blocks <id> | set-blocks <id> <file> | way <id>")
+         " | blocks <id> | set-blocks <id> <file> | way <id>"
+         " | try <id> [<folder>]")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -125,6 +126,14 @@ def building(tmp, env):
         install(id)
         check(state(id) == "built current", f"{kind}: {state(id)}")
         runs(pipeline("e=" + id), kind)
+        # try: played on a test picture, if it has one, and what it did to it
+        code, d, _ = tool("try", id, root)
+        if kind in ("VideoFilter", "Transform", "Source"):
+            names = ("after",) if kind == "Source" else ("before", "after")
+            check(code == 0 and d["framesOut"] == (3 if kind == "Source" else 40) and d["summary"] and d["files"] == [os.path.join(root, f"{id}-{n}.ppm") for n in names] and
+                  all(map(os.path.isfile, d["files"])), f"try {kind}: {code} {d}")
+        else:
+            check(code == 1 and "video picture" in d["message"], f"try {kind}: {code} {d}")
 
     # an update that adds a property: the author's code stays, the property is there after a build and an install
     id = "gps_videofilter"
@@ -342,6 +351,11 @@ def main():
         check(code == 0 and d["steps"][0]["title"] == "Comes in at sink" and any(s["line"] and s["depth"] for s in d["steps"]) and
               d["steps"][-1]["title"] == "Goes out at src", f"the way: {code} {d}")
         check(tool("way", "nosuch")[0] == 1, "no way through one that is not there")
+
+        # try: played on a test picture, and what it did to it
+        code, d = tool("try", "my_el")
+        check(code == 1 and "Build and install my_el first" in d["message"], f"try: not installed: {code} {d}")
+        check(tool("try", "nosuch")[0] == 1, "one that is not there")
 
         # blocks: the same work, a change made with blocks is a change of the script
         code, d = tool("blocks", "my_el")

@@ -18,13 +18,20 @@
 #include <QPoint>
 #include <QPointF>
 #include <QRectF>
+#include <QString>
 #include <QTimer>
 
 #include "doc/diagram/diagram.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "qtui/dragged.h"
 
+class QContextMenuEvent;
+class QDragEnterEvent;
+class QDragLeaveEvent;
+class QDragMoveEvent;
+class QDropEvent;
 class QEvent;
 class QLabel;
 class QPainter;
@@ -57,8 +64,9 @@ class CanvasView : public QGraphicsView {
   // Draws it anew; a selection that is gone is told as Selected(nothing).
   void Show(const model::Graph& graph, const Pads& pads);
   // Lines under the boxes until the next ShowNotes; {} takes them away. The
-  // boxes are placed anew to make room.
-  void ShowNotes(const Notes& notes);
+  // boxes are placed anew to make room. help: said where the mouse rests on
+  // them.
+  void ShowNotes(const Notes& notes, const std::string& help = "");
   void Select(const Selection& selection);  // and shows it; no Selected
   // The links flow (dashes that move) while a pipeline runs.
   void Flow(bool on);
@@ -82,6 +90,13 @@ class CanvasView : public QGraphicsView {
                   const std::string& sink, const std::string& sink_pad);
   void DeleteWanted(const gps::ui::Selection& selection);
   void OpenWanted(const std::string& box);  // a double click on it
+  // From a list; on: the box or the link it was let go over.
+  void Dropped(const gps::qtui::Dragged& what, const gps::ui::Selection& on);
+  // A src pad was clicked, or dragged to an empty place: what comes next?
+  void FollowWanted(const std::string& box, const std::string& pad);
+  void BeginWanted();  // the empty canvas's button
+  // A right click; what is under it is selected by then.
+  void MenuWanted(const QPoint& global);
 
  protected:
   void mousePressEvent(QMouseEvent* event) override;
@@ -91,6 +106,12 @@ class CanvasView : public QGraphicsView {
   void keyPressEvent(QKeyEvent* event) override;
   void wheelEvent(QWheelEvent* event) override;
   void changeEvent(QEvent* event) override;  // the colours: drawn again
+  void dragEnterEvent(QDragEnterEvent* event) override;
+  void dragMoveEvent(QDragMoveEvent* event) override;
+  void dragLeaveEvent(QDragLeaveEvent* event) override;
+  void dropEvent(QDropEvent* event) override;
+  void contextMenuEvent(QContextMenuEvent* event) override;
+  bool viewportEvent(QEvent* event) override;  // its tooltips
   void drawBackground(QPainter* painter, const QRectF& rect) override;
   void resizeEvent(QResizeEvent* event) override;  // the zoom keeps its corner
 
@@ -98,13 +119,15 @@ class CanvasView : public QGraphicsView {
   struct Row {
     std::string pad;
     bool is_src = false;
-    QPointF dot;  // in the scene
+    QPointF dot;        // in the scene
+    bool next = false;  // a src pad no link names: a "+" stands beside it
   };
   struct Box {
     std::string id;
     QRectF rect;
     std::vector<Row> rows;
     QGraphicsPathItem* frame = nullptr;
+    QRectF notes = {};
   };
   struct Link {
     model::SrcPadKey src;
@@ -120,6 +143,10 @@ class CanvasView : public QGraphicsView {
   const Box* BoxAt(QPointF point) const;
   const Row* PadAt(QPointF point, const Box** box) const;
   const Link* LinkAt(QPointF point) const;
+  Selection Under(QPointF point) const;
+  void Hover(const Selection& over);  // where a dragged one would go
+  QString TipAt(QPointF point) const;
+  void PlaceOverlays();
   const Box* FindBox(const std::string& id) const;
   void Choose(const Selection& selection);  // Select, and told if it changed
   void Paint();                             // the selection's look
@@ -131,12 +158,15 @@ class CanvasView : public QGraphicsView {
   std::vector<Box> boxes_;
   std::vector<Link> links_;
   Selection selection_;
+  Selection over_;  // a dragged one is over it
+  std::string notes_help_;
   std::optional<Drag> drag_;
   bool flowing_ = false;
   double flow_ = 0;  // the dashes' offset
   QTimer flow_timer_;
   QWidget* zoom_bar_;  // −, the zoom, +, fit
   QLabel* zoom_label_;
+  QWidget* begin_;  // on the empty canvas: how to begin
 };
 
 }  // namespace gps::ui

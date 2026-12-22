@@ -26,6 +26,7 @@
 #include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
+#include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "os/files/files.h"
 #include "qtui/background.h"
@@ -37,6 +38,7 @@
 #include "ui/definitionform/definitionform.h"
 #include "ui/elementstudio/partsview.h"
 #include "ui/elementstudio/wayview.h"
+#include "ui/trialview/trialview.h"
 
 namespace forge = gps::forge;
 using gps::testing::Contains;
@@ -287,7 +289,7 @@ int main(int argc, char** argv) {
       [&] { return ButtonOf(studio, "Repair the file") != nullptr; }, 5000));
   studio.Write();
   GPS_CHECK(studio.unwritten() && studio.errors() == 1);
-  GPS_CHECK(!ButtonOf(studio, "Build and install")->isEnabled());
+  GPS_CHECK(!ButtonOf(studio, "Build and try")->isEnabled());
   Shoot(studio, "studio-broken");
   prompt.choices = {0};
   GPS_CHECK(!studio.AskLeave() && prompt.choices.empty());
@@ -297,6 +299,20 @@ int main(int argc, char** argv) {
   GPS_CHECK(shop.PartsOf("tint").changed.empty());
   GPS_CHECK(Settled(studio));
   GPS_CHECK_EQ(studio.errors(), 0);
+
+  std::puts("-- a trial is shown, with room for it; it leads to a pipeline");
+  forge::Trial trial;
+  const std::string black(
+      static_cast<std::size_t>(forge::kTrialWidth) * forge::kTrialHeight * 4,
+      '\0');
+  trial.before = trial.after = {black, black};
+  studio.Tried(trial);
+  GPS_CHECK(studio.Result().isVisible() && studio.Result().height() > 150);
+  int used = 0;
+  QObject::connect(&studio, &gps::ui::ElementStudio::UseWanted,
+                   [&] { ++used; });
+  ButtonOf(studio, "Use it in a pipeline")->click();
+  GPS_CHECK_EQ(used, 1);
 
   std::puts("-- the compiler finds what the language does not read");
   studio.ShowView(View::kScript);

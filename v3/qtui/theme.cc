@@ -160,6 +160,14 @@ QTabWidget::pane { border: 0; border-top: 1px solid @line; }
 QToolButton#TabClose { border: 0; border-radius: 4px; color: @muted;
   padding: 0 4px; }
 QToolButton#TabClose:hover { background: @raised; color: @text; }
+QToolButton#HistoryButton { border: 0; border-radius: 6px; color: @text;
+  font-size: 16px; min-width: 28px; min-height: 28px; }
+QToolButton#HistoryButton:hover { background: @raised; }
+QToolButton#HistoryButton:disabled { color: @disabled; }
+QToolButton#NewTab { border: 0; color: @muted;
+  font-size: 16px; min-width: 40px; min-height: 32px;
+  background: @background; }
+QToolButton#NewTab:hover { background: @raised; color: @text; }
 QHeaderView::section { background: @panel; color: @muted; border: 0;
   border-bottom: 1px solid @line; padding: 4px 8px; }
 QToolButton#Validate, QToolButton#Stop { border: 1px solid @line_strong;

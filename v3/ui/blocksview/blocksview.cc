@@ -142,14 +142,6 @@ void BlocksView::Tell(const Answer& answer) {
 }
 
 void BlocksView::Add(const std::string& entry) {
-  const auto word = json::Parse(entry);
-  const json::Value* block = word ? word->Find("block") : nullptr;
-  if (block == nullptr) return;
-  const std::string shape = word->Find("shape")->text;
-  if (shape == "reporter" || shape == "boolean") {
-    emit Refused("Drag a value onto the place it goes to");
-    return;
-  }
   std::string body = "/hooks/0/body";
   int index = std::numeric_limits<int>::max();  // the end
   if (const BlockArt::Head* head = Chosen(); head != nullptr && !head->hat) {
@@ -157,8 +149,7 @@ void BlocksView::Add(const std::string& entry) {
     body = head->pointer.substr(0, slash);
     index = std::stoi(head->pointer.substr(slash + 1)) + 1;
   }
-  Tell(forge::PutBlock(blocks_, body, index,
-                       json::Writer().value(*block).str()));
+  Tell(forge::PutWord(blocks_, body, index, entry));
 }
 
 void BlocksView::TakeChosen() {
@@ -345,8 +336,10 @@ std::optional<BlocksView::Target> BlocksView::TargetOf(const QMimeData& data,
     if (shape == nullptr) return std::nullopt;
     if (shape->text == "reporter" || shape->text == "boolean") {
       const BlockArt::Slot* slot = SlotAt(at);
-      if (slot == nullptr || slot->lines) return std::nullopt;
-      return Target{slot->pointer, -1, slot->rect};
+      if (slot != nullptr && !slot->lines) {
+        return Target{slot->pointer, -1, slot->rect};
+      }
+      if (word->Find("set") == nullptr) return std::nullopt;  // no step
     }
   } else if (!data.hasFormat(kMoved)) {
     return std::nullopt;
@@ -378,7 +371,9 @@ void BlocksView::dragEnterEvent(QDragEnterEvent* event) {
 
 void BlocksView::dragMoveEvent(QDragMoveEvent* event) {
   target_ = TargetOf(*event->mimeData(), event->position());
-  event->setAccepted(target_.has_value());
+  // Also with no place for it: letting it go then says why.
+  event->setAccepted(event->mimeData()->hasFormat(BlockPalette::kEntry) ||
+                     target_.has_value());
   update();
 }
 
@@ -391,21 +386,25 @@ void BlocksView::dropEvent(QDropEvent* event) {
   const auto target = TargetOf(*event->mimeData(), event->position());
   target_.reset();
   update();
-  if (!target) return;
+  if (!target) {
+    if (event->mimeData()->hasFormat(BlockPalette::kEntry)) {
+      Tell(forge::PutWord(blocks_, "/hooks/0/body", 0,
+                          Held(*event->mimeData(), BlockPalette::kEntry)));
+    }
+    return;
+  }
   event->acceptProposedAction();
   if (event->mimeData()->hasFormat(kMoved)) {
     Tell(forge::MoveBlock(blocks_, Held(*event->mimeData(), kMoved),
                           target->pointer, target->index));
     return;
   }
-  const auto word = json::Parse(Held(*event->mimeData(), BlockPalette::kEntry));
-  if (!word) return;
-  if (target->index < 0) {
+  const std::string entry = Held(*event->mimeData(), BlockPalette::kEntry);
+  if (target->index >= 0) {
+    Tell(forge::PutWord(blocks_, target->pointer, target->index, entry));
+  } else if (const auto word = json::Parse(entry)) {
     Tell(forge::ChangeSlot(blocks_, target->pointer,
                            word->Find("script")->text));
-  } else {
-    Tell(forge::PutBlock(blocks_, target->pointer, target->index,
-                         json::Writer().value(*word->Find("block")).str()));
   }
 }
 

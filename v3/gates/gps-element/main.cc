@@ -9,6 +9,7 @@
 //                                | script <id> | set-script <id> <file>
 //                                | analyze <id> | blocks <id>
 //                                | set-blocks <id> <file> | way <id>
+//                                | try <id> [<folder>]
 // parts: the C++ file as its frozen parts and holes; check: exit 1 when a
 // frozen part was changed by hand; restore puts the frozen parts back.
 // script: the work hole in the element language (forge.script), and its
@@ -17,7 +18,9 @@
 // names its part and, under a script, the script's line.
 // blocks: the work as blocks and the palette; set-blocks writes the work
 // from blocks (they are a script). way: what happens to a buffer in the
-// element, step by step.
+// element, step by step. try: the installed element played on a moving test
+// picture, and what it did to it; with a folder, the pictures before and after
+// are written there.
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
@@ -31,9 +34,11 @@
 #include <variant>
 #include <vector>
 
+#include "engine/api/api.h"
 #include "engine/supervisor/supervisor.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
+#include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
@@ -53,7 +58,8 @@ const char* const kUsage =
     " | build <id> | install <id> | import <folder or .so> | remove <id>"
     " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
     " | script <id> | set-script <id> <file> | analyze <id>"
-    " | blocks <id> | set-blocks <id> <file> | way <id>";
+    " | blocks <id> | set-blocks <id> <file> | way <id>"
+    " | try <id> [<folder>]";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
 constexpr std::int64_t kForceEndMs = 5000;
@@ -97,7 +103,23 @@ std::variant<forge::Spec, std::string> Definition(const std::string& path) {
   return forge::SpecOf(*text);
 }
 
-Reply answer(forge::Workshop& workshop, const Words& words) {
+Reply Tried(gps::engine::Runner& engine, const forge::Workshop& workshop,
+            const std::string& id, const std::string& folder) {
+  for (const forge::Entry& e : workshop.List()) {
+    if (e.spec.id != id) continue;
+    os::CatchStopSignals(kForceEndMs);
+    const forge::Trial trial = forge::Try(engine, e, os::StopRequested);
+    for (const std::string& line : trial.lines) {
+      std::fprintf(stderr, "%s\n", line.c_str());
+    }
+    return {trial.why.empty() ? 0 : 1,
+            wire::ToJson(forge::ReplyTo(trial, id, folder))};
+  }
+  return Said(forge::Failure("There is no plugin " + id + "."));
+}
+
+Reply answer(gps::engine::Runner& engine, forge::Workshop& workshop,
+             const Words& words) {
   const std::string command = words.empty() ? "" : words[0];
   if (command == "list" && words.size() == 1) {
     return {0, wire::ToJson(forge::ListOf(workshop.List()))};
@@ -141,6 +163,10 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
   if (command == "way" && words.size() == 2) {
     const wire::ElementWay way = workshop.Way(words[1]);
     return {way.status == "ok" ? 0 : 1, wire::ToJson(way)};
+  }
+  if (command == "try" && (words.size() == 2 || words.size() == 3)) {
+    return Tried(engine, workshop, words[1],
+                 words.size() == 3 ? os::AbsolutePath(words[2]) : "");
   }
   if (command == "set-blocks" && words.size() == 3) {
     const auto text = os::ReadFile(words[2]);
@@ -192,7 +218,7 @@ Reply answer(const Words& arguments) {
                                   // a relative one would spoil
   engine::SupervisorEngine engine({places.worker, {forge::Binaries(root)}});
   forge::Workshop workshop(engine, {root, places.element_sdk});
-  return answer(workshop, words);
+  return answer(engine, workshop, words);
 }
 
 }  // namespace

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include <QButtonGroup>
+#include <QCursor>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QList>
@@ -33,6 +34,7 @@
 #include <QTextDocument>
 #include <QTimer>
 #include <QToolButton>
+#include <QToolTip>
 #include <QVBoxLayout>
 #include <QVariant>
 #include <QWidget>
@@ -43,6 +45,7 @@
 #include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
+#include "forge/trial/trial.h"
 #include "forge/way/way.h"
 #include "forge/workshop/workshop.h"
 #include "json/json.h"
@@ -55,14 +58,16 @@
 #include "ui/elementstudio/partsview.h"
 #include "ui/elementstudio/wayview.h"
 #include "ui/panes/logpane.h"
+#include "ui/trialview/trialview.h"
 #include "wire/wire.h"
 
 namespace gps::ui {
 namespace {
 
-constexpr int kReadMs = 300;    // after the last key
-constexpr int kCheckMs = 1500;  // the compiler, after the last change
-constexpr int kFileMs = 150;    // another editor writes in more than one go
+constexpr int kReadMs = 300;        // after the last key
+constexpr int kCheckMs = 1500;      // the compiler, after the last change
+constexpr int kResultHeight = 260;  // the pictures, once there are some
+constexpr int kFileMs = 150;        // another editor writes in more than one go
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
@@ -120,7 +125,7 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
       draft_(shared.workshop, id_),
       state_(new QLabel),
       check_(Button("Check C++", "BarButton")),
-      build_(Button("Build and install", "Primary")),
+      build_(Button("Build and try", "Primary")),
       palette_(new BlockPalette),
       outline_(new QListWidget),
       left_(new QStackedWidget),
@@ -140,23 +145,24 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
       form_(new DefinitionForm),
       bottom_(new QTabWidget),
       problems_(new QListWidget),
-      output_(new LogPane) {
+      output_(new LogPane),
+      result_(new TrialView),
+      whole_(new qtui::Splitter(Qt::Vertical)) {
   auto* upper = new qtui::Splitter(Qt::Horizontal);
   upper->addWidget(Left());
   upper->addWidget(Middle());
   upper->addWidget(Right());
   upper->setStretchFactor(1, 1);
   upper->setSizes({356, 664, 260});
-  auto* whole = new qtui::Splitter(Qt::Vertical);
-  whole->addWidget(upper);
-  whole->addWidget(Bottom());
-  whole->setStretchFactor(0, 1);
-  whole->setSizes({560, 130});
+  whole_->addWidget(upper);
+  whole_->addWidget(Bottom());
+  whole_->setStretchFactor(0, 1);
+  whole_->setSizes({560, 130});
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(0);
   layout->addWidget(Bar());
-  layout->addWidget(whole, 1);
+  layout->addWidget(whole_, 1);
   for (QTimer* t : {&read_timer_, &holes_timer_, &check_timer_, &file_timer_}) {
     t->setSingleShot(true);
   }
@@ -328,6 +334,7 @@ QWidget* ElementStudio::Bottom() {
   problems_->setWordWrap(true);
   bottom_->addTab(problems_, "Problems");
   bottom_->addTab(output_, "Build output");
+  bottom_->addTab(result_, "Result");
   return bottom_;
 }
 
@@ -406,6 +413,7 @@ void ElementStudio::Connect() {
     Check();
   });
   connect(build_, &QToolButton::clicked, this, [this] { Build(); });
+  connect(result_, &TrialView::UseWanted, this, [this] { emit UseWanted(); });
   connect(&read_timer_, &QTimer::timeout, this, [this] { ReadScript(); });
   connect(&holes_timer_, &QTimer::timeout, this, [this] {
     WriteDraft();
@@ -640,6 +648,7 @@ void ElementStudio::Go(const Problem& p) {
 void ElementStudio::Refused(const std::string& why) {
   state_->setText(Q(why));
   state_->setToolTip(Q(why));
+  QToolTip::showText(QCursor::pos(), Q(why), this);  // where the eye is
 }
 
 std::vector<ElementStudio::Problem> ElementStudio::FileProblems() {
@@ -783,11 +792,16 @@ void ElementStudio::ShowState() {
   state_->setToolTip(Q(compiler_said_));
   bottom_->setTabText(
       0, all == 0 ? QString("Problems") : QString("Problems (%1)").arg(all));
+  const bool no_picture = forge::WhyNoTrial(spec_).has_value();
+  build_->setText(no_picture ? "Build" : "Build and try");
   build_->setEnabled(!building_ && !unwritten());
   build_->setToolTip(unwritten() ? "What you wrote last is not in the file: "
                                    "see Problems"
                      : building_ ? "It is being built"
-                                 : "Made into a plugin that pipelines can use");
+                     : no_picture
+                         ? "Makes it an element that pipelines can use"
+                         : "Makes it an element that pipelines can use, and "
+                           "shows what it does to a test picture");
   check_->setEnabled(!building_ && !checking_);
   emit StateChanged();
 }
@@ -947,6 +961,17 @@ void ElementStudio::Built(const forge::BuildReport& report) {
   compiler_said_ =
       !report.ok && report.diagnostics.empty() ? report.message : "";
   ShowProblems();
+}
+
+void ElementStudio::Tried(const forge::Trial& trial) {
+  result_->Show(trial);
+  bottom_->setCurrentWidget(result_);
+  QList<int> sizes = whole_->sizes();  // room for the pictures
+  const int more = kResultHeight - sizes[1];
+  if (more <= 0) return;
+  sizes[0] -= more;
+  sizes[1] += more;
+  whole_->setSizes(sizes);
 }
 
 // ---- as a tab

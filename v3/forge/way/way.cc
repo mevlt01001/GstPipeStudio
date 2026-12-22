@@ -190,7 +190,8 @@ std::vector<WayStep> WayOf(const Spec& spec, std::string_view text) {
                      "again and again, until the stream ends", 0, 0});
   }
   if (kind == Archetype::kVideoFilter || kind == Archetype::kAudioFilter) {
-    steps.push_back({"Opened for writing", "a locked part does this", 0, 0});
+    steps.push_back({"Opened for writing",
+                     "done for you, the same in every one of its kind", 0, 0});
   } else if (kind == Archetype::kSource) {
     steps.push_back({"An empty buffer is made", "all zeros", 0, 0});
   }

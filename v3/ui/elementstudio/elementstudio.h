@@ -22,6 +22,7 @@
 
 #include "forge/draft/draft.h"
 #include "forge/spec/spec.h"
+#include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
@@ -29,6 +30,7 @@
 
 class QLabel;
 class QListWidget;
+class QSplitter;
 class QStackedWidget;
 class QTabWidget;
 class QToolButton;
@@ -41,6 +43,7 @@ class CodeView;
 class DefinitionForm;
 class LogPane;
 class PartsView;
+class TrialView;
 class WayView;
 
 class ElementStudio : public QWidget {
@@ -76,6 +79,7 @@ class ElementStudio : public QWidget {
   void Redo();
   void SetBuilding(bool building);
   void Built(const forge::BuildReport& report);
+  void Tried(const forge::Trial& trial);  // shown: the picture before, after
 
   LogPane& output() const { return *output_; }
   BlocksView& blocks() const { return *blocks_; }
@@ -83,11 +87,13 @@ class ElementStudio : public QWidget {
   PartsView& file() const { return *file_; }
   PartsView& cards() const { return *cards_; }
   WayView& way() const { return *way_; }
+  TrialView& Result() const { return *result_; }
   DefinitionForm& form() const { return *form_; }
 
  signals:
   void StateChanged();  // its name, its problems, what can be undone
   void BuildWanted();
+  void UseWanted();  // the element, in a pipeline of its own
 
  private:
   struct Problem {
@@ -168,6 +174,8 @@ class ElementStudio : public QWidget {
   QTabWidget* bottom_;
   QListWidget* problems_;
   LogPane* output_;
+  TrialView* result_;
+  QSplitter* whole_;  // the work, and what is said of it under it
   QTimer read_timer_, holes_timer_, check_timer_, file_timer_;
   QFileSystemWatcher watcher_;
 };

@@ -33,9 +33,9 @@ std::string_view NameOf(Metric metric) {
     case Metric::kPending:
       return "Pending (ms)";
     case Metric::kDrop:
-      return "Drop (%)";
+      return "Dropped (%)";
     case Metric::kAge:
-      return "Age (ms)";
+      return "Latency (ms)";
     case Metric::kQueue:
       return "Queue (ms)";
     case Metric::kInputRate:
@@ -207,10 +207,19 @@ std::map<std::string, std::vector<std::string>> Trend::Notes(
       return name + "  " + Number(v) + (v < 0 ? "" : unit);
     };
     notes[entry.first] = {line("Processing", Metric::kProcessing, " ms"),
-                          line("Drop", Metric::kDrop, " %"),
-                          line("Age", Metric::kAge, " ms")};
+                          line("Dropped", Metric::kDrop, " %"),
+                          line("Latency", Metric::kAge, " ms")};
   }
   return notes;
+}
+
+std::string NotesHelp() {
+  std::string text;
+  for (const Metric m : {Metric::kProcessing, Metric::kDrop, Metric::kAge}) {
+    if (!text.empty()) text += "\n\n";
+    text += std::string(TitleOf(m)) + ": " + std::string(WhatOf(m));
+  }
+  return text + "\n\n— means it was not measured.";
 }
 
 }  // namespace gps::doc

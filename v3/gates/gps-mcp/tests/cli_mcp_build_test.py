@@ -82,6 +82,8 @@ def scripted(m, folder):
     check(m.tool("probe_pipeline_metrics", durationMs=20000)["status"] == "eos", "played")
     with open(raw, "rb") as f:
         check(f.read(4) == bytes([99, 0, 0, 255]), "the picture")
+    tried = m.tool("try_custom_plugin", id="redden")
+    check(tried["framesOut"] == 40 and len(tried["meanAfter"]) == 3 and tried["summary"], f"tried: {tried}")
 
 
 def cancelled(m):

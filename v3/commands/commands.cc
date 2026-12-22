@@ -61,7 +61,8 @@ std::string_view VerdictWhy(Verdict v) {
     case Verdict::kProblem:
       return "The last validation reported a problem (see the Validation tab)";
     case Verdict::kIncomplete:
-      return "The pipeline is not complete: link every free src pad";
+      return "Not complete: an output goes nowhere. Click the + beside it to "
+             "choose what comes next";
     case Verdict::kReady:
       return "";
   }
@@ -83,15 +84,19 @@ CommandText TextOf(Command command) {
     case Command::kSaveAs:
       return {"Save &as…", "Ctrl+Shift+S"};
     case Command::kSaveTemplate:
-      return {"Save as &template…", "Ctrl+G"};
+      return {"Save as &template…", "Ctrl+G",
+              "Keeps this pipeline to be used as one box in others"};
     case Command::kImport:
-      return {"New from &gst-launch…", "Ctrl+Shift+I"};
+      return {"New from &gst-launch…", "Ctrl+Shift+I",
+              "Draws the pipeline of a gst-launch-1.0 command"};
     case Command::kExport:
-      return {"&Export Shared Library…", "Ctrl+E"};
+      return {"&Export Shared Library…", "Ctrl+E",
+              "Makes the pipeline a library that a C++ program loads"};
     case Command::kCloseTab:
       return {"&Close Tab", "Ctrl+W"};
     case Command::kNewElement:
-      return {"&New Custom Element…", ""};
+      return {"&New Custom Element…", "",
+              "An element of your own, made of blocks, in a script or in C++"};
     case Command::kOpenElement:
       return {"&Edit Custom Element…", ""};
     case Command::kBuildElement:
@@ -105,11 +110,13 @@ CommandText TextOf(Command command) {
     case Command::kDelete:
       return {"De&lete", "Del"};
     case Command::kValidate:
-      return {"&Validate", "Ctrl+R; F5"};
+      return {"&Validate", "Ctrl+R; F5",
+              "Checks that every part is there and fits the next, without "
+              "showing anything"};
     case Command::kRun:
-      return {"&Run", "Ctrl+Return"};
+      return {"&Run", "Ctrl+Return", "Plays the pipeline"};
     case Command::kStop:
-      return {"S&top", "Shift+F5"};
+      return {"S&top", "Shift+F5", "Ends the run"};
   }
   return {};
 }
