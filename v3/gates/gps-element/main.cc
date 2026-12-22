@@ -8,7 +8,7 @@
 //                                <id>
 //                                | script <id> | set-script <id> <file>
 //                                | analyze <id> | blocks <id>
-//                                | set-blocks <id> <file>
+//                                | set-blocks <id> <file> | way <id>
 // parts: the C++ file as its frozen parts and holes; check: exit 1 when a
 // frozen part was changed by hand; restore puts the frozen parts back.
 // script: the work hole in the element language (forge.script), and its
@@ -16,7 +16,8 @@
 // analyze: the compiler checks the C++ without building it; each diagnostic
 // names its part and, under a script, the script's line.
 // blocks: the work as blocks and the palette; set-blocks writes the work
-// from blocks (they are a script).
+// from blocks (they are a script). way: what happens to a buffer in the
+// element, step by step.
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
 // done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
@@ -52,7 +53,7 @@ const char* const kUsage =
     " | build <id> | install <id> | import <folder or .so> | remove <id>"
     " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
     " | script <id> | set-script <id> <file> | analyze <id>"
-    " | blocks <id> | set-blocks <id> <file>";
+    " | blocks <id> | set-blocks <id> <file> | way <id>";
 // How long a stopped build may take to end: the compiler 2 s, then the line on
 // stdout.
 constexpr std::int64_t kForceEndMs = 5000;
@@ -136,6 +137,10 @@ Reply answer(forge::Workshop& workshop, const Words& words) {
   if (command == "blocks" && words.size() == 2) {
     const wire::ElementBlocks blocks = workshop.Blocks(words[1]);
     return {blocks.status == "ok" ? 0 : 1, wire::ToJson(blocks)};
+  }
+  if (command == "way" && words.size() == 2) {
+    const wire::ElementWay way = workshop.Way(words[1]);
+    return {way.status == "ok" ? 0 : 1, wire::ToJson(way)};
   }
   if (command == "set-blocks" && words.size() == 3) {
     const auto text = os::ReadFile(words[2]);

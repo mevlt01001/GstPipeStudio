@@ -9,8 +9,8 @@
 #include <variant>
 #include <vector>
 
-#include "doc/editrules/editrules.h"
 #include "doc/diagram/diagram.h"
+#include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"

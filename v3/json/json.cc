@@ -436,4 +436,29 @@ std::optional<Value> Parse(const std::string& text) {
   return out;
 }
 
+const Value* At(const Value& all, const std::string& pointer) {
+  const Value* v = &all;
+  size_t at = 0;
+  while (at < pointer.size()) {
+    if (pointer[at] != '/') return nullptr;
+    size_t end = pointer.find('/', at + 1);
+    if (end == std::string::npos) end = pointer.size();
+    const std::string key = pointer.substr(at + 1, end - at - 1);
+    at = end;
+    if (v->type == Value::Type::kArray) {
+      size_t i = 0;
+      for (const char c : key) {
+        if (c < '0' || c > '9' || i > v->items.size()) return nullptr;
+        i = i * 10 + static_cast<size_t>(c - '0');
+      }
+      if (key.empty() || i >= v->items.size()) return nullptr;
+      v = &v->items[i];
+    } else {
+      v = v->Find(key);
+      if (v == nullptr) return nullptr;
+    }
+  }
+  return v;
+}
+
 }  // namespace gps::json

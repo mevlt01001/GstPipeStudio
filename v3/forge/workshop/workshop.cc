@@ -19,6 +19,7 @@
 #include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
+#include "forge/way/way.h"
 #include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "os/toolchain/toolchain.h"
@@ -358,6 +359,22 @@ wire::ElementBlocks Workshop::Blocks(const std::string& id) const {
     reply.palette.json = PaletteOf(e->spec);
     if (script.language == "script") {
       reply.blocks.json = BlocksOf(e->spec, script.script).json;
+    }
+  }
+  return reply;
+}
+
+wire::ElementWay Workshop::Way(const std::string& id) const {
+  const wire::ElementScript script = Script(id);
+  wire::ElementWay reply;
+  reply.status = script.status;
+  reply.message = script.message;
+  reply.id = id;
+  const auto found = entry(id);
+  if (const Entry* e = std::get_if<Entry>(&found);
+      e != nullptr && script.status == "ok") {
+    for (const WayStep& s : WayOf(e->spec, script.script)) {
+      reply.steps.push_back({s.title, s.about, s.line, s.depth});
     }
   }
   return reply;

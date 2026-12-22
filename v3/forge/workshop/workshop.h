@@ -93,6 +93,9 @@ class Workshop {
   // The work written from blocks: the script they are, through SetScript.
   wire::ElementBlocks SetBlocks(const std::string& id, const std::string& json);
 
+  // What happens to a buffer in it, step by step (forge.way).
+  wire::ElementWay Way(const std::string& id) const;
+
   // The C++ file checked by the compiler without building it; text: what is
   // being written, nullopt for the file as it is saved. Blocks; stop as in
   // Build. status "error" when the compiler found an error.

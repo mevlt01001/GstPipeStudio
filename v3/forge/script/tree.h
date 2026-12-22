@@ -114,6 +114,8 @@ Tree ParseScript(std::string_view script, std::vector<ScriptProblem>& problems);
 // The tree as a script: four spaces a level, one space around an operator,
 // brackets only where they are needed; ParseScript reads back the same tree.
 std::string PrintScript(const Tree& tree);
+// One value as the script writes it.
+std::string PrintValue(const Expr& value);
 
 // The tree checked, and its C++ when there is no error; problems: those
 // already found.

@@ -48,6 +48,73 @@ bool Boolean(const Expr& e) {
          e.text != "//" && e.text != "%";
 }
 
+// ---- a block's sentence. "{a/b}" stands for the slot at that pointer, from
+// the block.
+
+// A call's: its words with a place for each value, or its name and brackets.
+std::string CallPhrase(const Expr& e) {
+  static const std::map<std::string, std::pair<size_t, const char*>> kPhrases{
+      {"clamp", {3, "keep {args/0} between {args/1} and {args/2}"}},
+      {"min", {2, "the smaller of {args/0} and {args/1}"}},
+      {"max", {2, "the larger of {args/0} and {args/1}"}},
+      {"abs", {1, "{args/0} without its sign"}},
+      {"int", {1, "{args/0} as a whole number"}},
+      {"float", {1, "{args/0} with a point"}},
+      {"round", {1, "{args/0} rounded"}},
+      {"sqrt", {1, "the square root of {args/0}"}},
+  };
+  const Expr& callee = *e.args[0];
+  const size_t values = e.args.size() - 1;
+  const auto it = kPhrases.find(callee.text);
+  if (callee.kind == Expr::Kind::kName && it != kPhrases.end() &&
+      it->second.first == values) {
+    return it->second.second;
+  }
+  std::string out = "{callee} (";
+  for (size_t i = 0; i < values; ++i) {
+    out += (i == 0 ? " {args/" : " , {args/") + std::to_string(i) + "}";
+  }
+  return out + " )";
+}
+
+std::string MemberPhrase(const Expr& e) {
+  static const std::map<std::string, std::string> kWords{
+      {"r", "red"},     {"g", "green"},  {"b", "blue"},
+      {"a", "opacity"}, {"x", "column"}, {"y", "row"},
+  };
+  const auto it = kWords.find(e.text);
+  return (it == kWords.end() ? e.text : it->second) + " of {of}";
+}
+
+// A for's: what it walks, in words.
+std::string ForPhrase(const Stmt& s) {
+  const Expr& in = *s.value;
+  if (in.kind == Expr::Kind::kCall && in.args[0]->kind == Expr::Kind::kMember) {
+    const std::string& walked = in.args[0]->text;
+    const char* each = walked == "pixels"    ? "pixel"
+                       : walked == "samples" ? "sample"
+                                             : nullptr;
+    if (each != nullptr) {
+      return std::string("for each ") + each + " {variable} of {in/callee/of}";
+    }
+  }
+  if (in.kind == Expr::Kind::kCall && in.args[0]->text == "range" &&
+      in.args.size() == 2) {
+    return "repeat {in/args/0} times, counting in {variable}";
+  }
+  return "for each {variable} in {in}";
+}
+
+std::string DoPhrase(const Stmt& s, const std::string& name) {
+  if (name != "print" && name != "log") return "{value}";
+  std::string out =
+      name == "print" ? "write to the terminal" : "write to the log";
+  for (size_t i = 1; i < s.value->args.size(); ++i) {
+    out += " {value/args/" + std::to_string(i - 1) + "}";
+  }
+  return out;
+}
+
 // ---- the tree as blocks
 
 class Writer {
@@ -85,6 +152,9 @@ class Writer {
     w.BeginObject();
     Common("hook", "Events", "hat",
            event_.empty() ? "when " + h.name + " comes" : event_, h.line);
+    w.Key("phrase").String(
+        (event_.empty() ? "when " + h.name + " comes" : event_) +
+        ", call it {param}");
     w.Key("name").String(h.name);
     w.Key("param").String(h.param);
     Strings("notes", h.notes);
@@ -118,6 +188,13 @@ class Writer {
             {"/=", "divide by"}};
         Common("set", FamilyOf(*s.target, "Variables"), "stack",
                kWords.at(s.op), s.line);
+        w.Key("phrase").String(s.op == "="
+                                   ? "set {target} to {value}"
+                                   : (s.op == "+="   ? "increase"
+                                      : s.op == "-=" ? "decrease"
+                                      : s.op == "*=" ? "multiply"
+                                                     : "divide") +
+                                         std::string(" {target} by {value}"));
         w.Key("op").String(s.op);
         w.Key("target");
         Value(*s.target);
@@ -134,6 +211,7 @@ class Writer {
         const bool out = name == "print" || name == "log";
         Common("do", out ? "Output" : "Control", "stack", out ? name : "do",
                s.line);
+        w.Key("phrase").String(DoPhrase(s, name));
         w.Key("value");
         Value(*s.value);
         break;
@@ -142,6 +220,14 @@ class Writer {
         Common("if", "Control", "c",
                s.blocks.size() > s.conditions.size() ? "if else" : "if",
                s.line);
+        w.Key("phrases").BeginArray();  // one over each body
+        for (size_t i = 0; i < s.blocks.size(); ++i) {
+          w.String(i >= s.conditions.size()
+                       ? "otherwise"
+                       : (i == 0 ? "if {conditions/" : "or if {conditions/") +
+                             std::to_string(i) + "}");
+        }
+        w.End();
         w.Key("conditions").BeginArray();
         for (const auto& c : s.conditions) Value(*c);
         w.End();
@@ -159,6 +245,7 @@ class Writer {
           if (walked == "samples") family = "Audio";
         }
         Common("for", family, "c", "for each", s.line);
+        w.Key("phrase").String(ForPhrase(s));
         w.Key("variable").String(s.op);
         w.Key("in");
         Value(*s.value);
@@ -175,6 +262,7 @@ class Writer {
       }
       case Stmt::Kind::kWhile:
         Common("while", "Control", "c", "repeat while", s.line);
+        w.Key("phrase").String("as long as {condition}");
         w.Key("condition");
         Value(*s.value);
         w.Key("body");
@@ -233,6 +321,7 @@ class Writer {
         break;
       case Expr::Kind::kMember:
         Common("member", FamilyOf(e, "Variables"), shape, e.text, e.line);
+        w.Key("phrase").String(MemberPhrase(e));
         w.Key("of");
         Value(*e.args[0]);
         w.Key("member").String(e.text);
@@ -245,6 +334,7 @@ class Writer {
           family = "Output";
         }
         Common("call", family, shape, callee.text, e.line);
+        w.Key("phrase").String(CallPhrase(e));
         w.Key("callee");
         Value(callee);
         w.Key("args").BeginArray();
@@ -255,12 +345,16 @@ class Writer {
       case Expr::Kind::kUnary:
       case Expr::Kind::kBinary:
         Common("op", "Math", shape, e.text, e.line);
+        w.Key("phrase").String(e.args.size() == 1
+                                   ? e.text + " {args/0}"
+                                   : "{args/0} " + e.text + " {args/1}");
         w.Key("op").String(e.text);
         w.Key("args").BeginArray();
         for (const auto& a : e.args) Value(*a);
         w.End();
         break;
     }
+    w.Key("script").String(script::PrintValue(e));
     w.End();
   }
 

@@ -165,6 +165,8 @@ void Lines(const std::vector<Stmt>& body, int depth, std::string& out) {
 
 }  // namespace
 
+std::string PrintValue(const Expr& value) { return Value(value); }
+
 std::string PrintScript(const Tree& tree) {
   std::string out;
   for (size_t i = 0; i < tree.hooks.size(); ++i) {

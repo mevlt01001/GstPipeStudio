@@ -13,7 +13,7 @@ USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <
          " | build <id> | install <id> | import <folder or .so> | remove <id>"
          " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
          " | script <id> | set-script <id> <file> | analyze <id>"
-         " | blocks <id> | set-blocks <id> <file>")
+         " | blocks <id> | set-blocks <id> <file> | way <id>")
 KEYS = ["status", "message", "id", "folder", "source", "module", "factories", "diagnostics"]
 failures = 0
 
@@ -328,6 +328,11 @@ def main():
               any(x["part"] == "work" and x["scriptLine"] == 5 and "nonsense_call" in x["message"] for x in d["diagnostics"]),
               f"analyze: {code} {d}")
         check(tool("set-script", "my_el", written("good.gps", good))[0] == 0 and tool("analyze", "my_el")[0] == 0, "analyze: clean")
+
+        code, d = tool("way", "my_el")
+        check(code == 0 and d["steps"][0]["title"] == "Comes in at sink" and any(s["line"] and s["depth"] for s in d["steps"]) and
+              d["steps"][-1]["title"] == "Goes out at src", f"the way: {code} {d}")
+        check(tool("way", "nosuch")[0] == 1, "no way through one that is not there")
 
         # blocks: the same work, a change made with blocks is a change of the script
         code, d = tool("blocks", "my_el")

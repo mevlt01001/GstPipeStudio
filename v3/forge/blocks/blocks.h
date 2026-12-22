@@ -25,7 +25,10 @@ struct ScriptBlocks {
 };
 // The script's blocks. Every block says its "block" kind, "family", "shape"
 // and "words", the script "line" it stands on, and its slots: a statement's
-// values and bodies, a value's parts.
+// values and bodies, a value's parts. A block with slots says its "phrase",
+// "set {target} to {value}": {…} is the slot at that JSON pointer from the
+// block (an if, a phrase over each body: "phrases"); a value also its
+// "script", as a person would write it.
 ScriptBlocks BlocksOf(const Spec& spec, std::string_view script);
 
 struct BlocksScript {

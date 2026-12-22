@@ -53,5 +53,13 @@ int main() {
                                .End()
                                .str()),
                std::string("[{\"a\":1},2]"));
+  {
+    const auto all = gps::json::Parse(R"({"a":[1,{"b":"c"}]})");
+    GPS_CHECK(gps::json::At(*all, "") == &*all);
+    GPS_CHECK_EQ(gps::json::At(*all, "/a/1/b")->text, std::string("c"));
+    for (const char* none : {"/a/2", "/a/x", "/a/", "/b", "a", "/a/0/b"}) {
+      GPS_CHECK(gps::json::At(*all, none) == nullptr);
+    }
+  }
   return gps::testing::Finish("json_test");
 }

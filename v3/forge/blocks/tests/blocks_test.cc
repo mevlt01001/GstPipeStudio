@@ -236,5 +236,39 @@ int main() {
     general.ports.back().name = "other";
     GPS_CHECK_EQ(PaletteOf(general), "[]");
   }
+  std::puts("-- each block's sentence, its slots named by where they are");
+  {
+    const auto all = gps::json::Parse(
+        BlocksOf(
+            gps::forge::Starter("v", "V", gps::forge::Archetype::kVideoFilter),
+            "on frame(f):\n    for p in f.pixels():\n"
+            "        p.r = clamp(p.r + 1, 0, 255)\n"
+            "    for i in range(3):\n        log(\"i\", i)\n"
+            "    if f.width > 2:\n        pass\n    else:\n"
+            "        n = 1\n")
+            .json);
+    GPS_CHECK(all.has_value());
+    const auto& body = all->Find("hooks")->items[0].Find("body")->items;
+    auto phrase = [](const gps::json::Value& v) {
+      return v.Find("phrase")->text;
+    };
+    GPS_CHECK_EQ(phrase(all->Find("hooks")->items[0]),
+                 "when a frame comes, call it {param}");
+    GPS_CHECK_EQ(phrase(body[0]),
+                 "for each pixel {variable} of {in/callee/of}");
+    const gps::json::Value& set = body[0].Find("body")->items[0];
+    GPS_CHECK_EQ(phrase(set), "set {target} to {value}");
+    GPS_CHECK_EQ(phrase(*set.Find("target")), "red of {of}");
+    GPS_CHECK_EQ(phrase(*set.Find("value")),
+                 "keep {args/0} between {args/1} and {args/2}");
+    GPS_CHECK_EQ(set.Find("value")->Find("script")->text,
+                 "clamp(p.r + 1, 0, 255)");
+    GPS_CHECK_EQ(phrase(body[1]),
+                 "repeat {in/args/0} times, counting in {variable}");
+    GPS_CHECK_EQ(phrase(body[1].Find("body")->items[0]),
+                 "write to the log {value/args/0} {value/args/1}");
+    GPS_CHECK_EQ(body[2].Find("phrases")->items[0].text, "if {conditions/0}");
+    GPS_CHECK_EQ(body[2].Find("phrases")->items[1].text, "otherwise");
+  }
   return gps::testing::Finish("blocks_test");
 }

@@ -65,6 +65,9 @@ struct Value {
 
 // nullopt when the text is not exactly one JSON value (at most 64 levels deep).
 std::optional<Value> Parse(const std::string& text);
+// The value a JSON pointer ("/hooks/0/body", from all) names; nullptr when
+// there is none. Keys with "~" or "/" in them are not looked for.
+const Value* At(const Value& all, const std::string& pointer);
 // A JSON number read the same way whatever the process locale is; 0 when the
 // text is no number.
 double Number(const std::string& text);
