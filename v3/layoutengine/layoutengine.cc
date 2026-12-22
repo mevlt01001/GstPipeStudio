@@ -14,9 +14,6 @@
 namespace gps::layoutengine {
 namespace {
 
-constexpr double kBetweenLayers = 70;  // v2: studio/layout/elk/elkengine.cpp
-constexpr double kBetweenBoxes = 40;
-
 // Kahn's order; a box in a loop gets the layer after its placed predecessors.
 std::vector<int> Layers(std::size_t n,
                         const std::vector<std::vector<std::size_t>>& from) {

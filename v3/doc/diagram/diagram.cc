@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "geometry/geometry.h"
 #include "layoutengine/layoutengine.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -55,7 +56,8 @@ std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads) {
 }
 
 std::map<std::string, layoutengine::Placed> Placement(
-    const model::Graph& graph, const std::map<std::string, BoxSize>& sizes) {
+    const model::Graph& graph, const std::map<std::string, BoxSize>& sizes,
+    const std::map<std::string, layoutengine::Placed>& kept) {
   std::vector<layoutengine::Box> boxes;
   for (const std::string& id : Ids(graph)) {
     const auto it = sizes.find(id);
@@ -66,7 +68,8 @@ std::map<std::string, layoutengine::Placed> Placement(
   for (const auto& l : graph.links()) {
     edges.push_back({l.src.element, l.sink.element});
   }
-  return layoutengine::LayOut(boxes, edges);
+  return kept.empty() ? layoutengine::LayOut(boxes, edges)
+                      : geometry::FillIn(boxes, edges, kept);
 }
 
 }  // namespace gps::doc

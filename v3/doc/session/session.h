@@ -57,6 +57,9 @@ class Session {
   bool modified() const {  // since it was opened or saved
     return history_.at() != file_at_;
   }
+  // Which of its states is shown: another number after every change, the old
+  // one after an undo.
+  std::int64_t at() const { return history_.at(); }
   const std::optional<Validation>& validation() const {
     return validation_;
   }  // the last one; none after a change

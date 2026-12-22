@@ -7,12 +7,15 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "calls/calls.h"
+#include "doc/conffile/conffile.h"
 #include "doc/editrules/editrules.h"
 #include "doc/importing/importing.h"
 #include "doc/templates/templates.h"
@@ -76,10 +79,12 @@ Values PropertiesOf(const json::Value& op, const char* field) {
 
 Why Named(Editing& e, const json::Value& op, const Added& added) {
   if (auto* why = std::get_if<std::string>(&added)) return *why;
-  const std::string& name = std::get<Editor::Added>(added).names[0];
-  e.created.push_back(name);
+  const std::vector<std::string>& names = std::get<Editor::Added>(added).names;
+  e.created.insert(e.created.end(), names.begin(), names.end());
   for (const char* field : {"alias", "id"}) {
-    if (Given(op, field)) e.called[Text(op, field)] = name;
+    if (Given(op, field) && !names.empty()) {
+      e.called[Text(op, field)] = names[0];
+    }
   }
   return std::nullopt;
 }
@@ -111,7 +116,20 @@ Why AddAfter(Editing& e, const json::Value& op) {
                                  e.Element(op, "element"), Text(op, "srcPad")));
 }
 Why Duplicate(Editing& e, const json::Value& op) {
-  return Named(e, op, e.editor.Duplicate(e.Element(op, "element")));
+  std::set<std::string> boxes;
+  std::istringstream names(Text(op, "element"));
+  for (std::string name; std::getline(names, name, ',');) {
+    name.erase(0, name.find_first_not_of(' '));
+    name.erase(name.find_last_not_of(' ') + 1);
+    const auto it = e.called.find(name);
+    boxes.insert(it == e.called.end() ? name : it->second);
+  }
+  return Named(e, op, e.editor.Duplicate(boxes));
+}
+Why AddPart(Editing& e, const json::Value& op) {
+  const auto part = ReadConf(Text(op, "text"));
+  if (const auto* why = std::get_if<ConfError>(&part)) return why->text();
+  return Named(e, op, e.editor.Append(std::get<model::Graph>(part)));
 }
 Why AddTemplate(Editing& e, const json::Value& op) {
   return Named(
@@ -156,9 +174,7 @@ Why AddLaunch(Editing& e, const json::Value& op) {
       e.engine.Import(Text(op, "description"), engine::policy::kStudioProbeMs);
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   const auto& imported = std::get<model::Imported>(answer);
-  for (const std::string& name : e.editor.Append(GraphOf(imported)).names) {
-    e.created.push_back(name);
-  }
+  if (auto why = Named(e, op, e.editor.Append(GraphOf(imported)))) return why;
   e.warnings.insert(e.warnings.end(), imported.warnings.begin(),
                     imported.warnings.end());
   return std::nullopt;
@@ -243,10 +259,20 @@ const std::vector<Operation>& Operations() {
         {"y", Type::kNumber}},
        AddTemplate},
       {"duplicate_element",
-       "adds another one with the same properties; it is not linked",
-       {kElement,
-        {"id", Type::kText, "what later operations of this call name it by"}},
+       "adds another one with the same properties; it is not linked. Of "
+       "several, the links between them come too",
+       {{"element", Type::kText,
+         "the element's name, or the id it got in this call; several with a "
+         "comma between them",
+         kRequired},
+        {"id", Type::kText,
+         "what later operations of this call name the first new one by"}},
        Duplicate},
+      {"add_part",
+       "adds the elements and links of a .conf text (gps-doc part gives one), "
+       "under new names",
+       {{"text", Type::kText, "the .conf text", kRequired}},
+       AddPart},
       {"remove_element",
        "removes it with its links; with `autoHeal` (true when not given) what "
        "it stood between is linked",

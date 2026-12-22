@@ -93,7 +93,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C41 | Caps seçiminin soyut gösterimi (GType adı içermez) | `model.caps` | `capstext`, `templates`, `nativeinfo`, GUI |
 | C42 | Geri alma (undo) gösterimi | `model.history` | `pipeline` |
 | C43 | JSON okuma/yazma | `json` | `pipeline/wire/json` |
-| C44 | Kutu yerleşimi geometrisi | `geometry` | `boxplacement` |
+| C44 | Kutu yerleşimi geometrisi | `geometry` (yerleri belli kutuların arasında yeni bir kutunun yeri) | `boxplacement` |
 | C45 | Süreç içi çalıştırma döngüsü: iş parçacığı, bus yoklama aralığı, gözlemci kuyruğunun boyu | `engine.local` | `gstreamer/session.cpp` döngüleri |
 | C46 | Fabrika bilgisinin değer gösterimi (giriş, pad şablonu, özellik bilgisi) | `model.catalog` | `inspector` yapıları, GUI katalog modeli |
 | C47 | Bir komut satırı aracının süreç tesisatı: tek JSON satırı gerçek stdout'a, `SIGINT`/`SIGTERM` durdurma isteği ve zorla bitiş | `os.cli` | `common.h` (`Output`, `installStopHandler`) |
@@ -116,6 +116,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C64 | Bir tamponun elemanın içinden geçerken uğradığı adımlar: hangi donuk parçalar ve hangi betik satırları birer adımdır, sözleri ve iç içeliği | `forge.way` | — (yeni) |
 | C65 | Bir elemanda yazılanın dosyasına ne zaman girebileceği: dosyayı başka program değiştirdiyse ya da yazılamıyorsa metnin nedeniyle birlikte tutulması, yazarın seçmesi | `forge.draft` | — (yeni) |
 | C66 | Bir elemanın neyle denendiği: hangi test görüntüsü, önceki ve sonraki karelerin aynı anda nasıl alındığı ve nasıl karşılaştırıldığı | `forge.trial` | — (yeni) |
+| C67 | Elle verilen yerin ne kadar yaşadığı: belge açıkken durur, dosyaya yazılmaz (D21), belgenin adımlarıyla aynı sırada geri alınır | `doc.arrangement` | `Graph::Element::x, y`, `pipeline.cpp` (`samePositions`) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -215,9 +216,9 @@ süreçte yüklenene kadar çıktı klasörüne dokunmaz.
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · geometry · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
+L0  json · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
-L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · sdk.element
+L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · geometry · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · forge.workshop
 L4  engine.verdict · engine.supervisor · doc.planning · doc.editrules · doc.library · ship.package
 L5  engine.local · doc.session · doc.validationschedule · doc.environment · ship.module

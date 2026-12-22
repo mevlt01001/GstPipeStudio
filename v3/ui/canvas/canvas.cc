@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <map>
 #include <optional>
 #include <string>
@@ -13,6 +14,7 @@
 #include <variant>
 #include <vector>
 
+#include <QApplication>
 #include <QBrush>
 #include <QColor>
 #include <QContextMenuEvent>
@@ -26,6 +28,7 @@
 #include <QFrame>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsPathItem>
+#include <QGraphicsRectItem>
 #include <QGraphicsScene>
 #include <QGraphicsSimpleTextItem>
 #include <QGraphicsView>
@@ -45,6 +48,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QResizeEvent>
+#include <QScrollBar>
 #include <QString>
 #include <QTimer>
 #include <QToolButton>
@@ -83,6 +87,8 @@ constexpr int kBeginWidth = 420;  // the empty canvas's words
 constexpr double kGrid = 16;      // between the canvas's dots
 constexpr double kFlowStep = 1;   // a flowing link's dashes, each tick
 constexpr int kFlowMs = 40;
+constexpr double kSnap =
+    6;  // how near another box's edge a dragged one's jumps
 constexpr double kZoomStep = 1.15;  // a wheel's notch, a button's press
 constexpr double kMinZoom = 0.25;
 constexpr double kMaxZoom = 3;
@@ -98,21 +104,26 @@ class LinkItem : public QGraphicsPathItem {
   }
 };
 
+// Where a link back to a box behind crosses: between the two, or below both
+// when they stand side by side.
+double Lane(const QRectF& a, const QRectF& b) {
+  if (a.bottom() < b.top()) return (a.bottom() + b.top()) / 2;
+  if (b.bottom() < a.top()) return (b.bottom() + a.top()) / 2;
+  return std::max(a.bottom(), b.bottom()) + kOut;
+}
+
 // A link's way: across, down or up, across; a sink behind its src is gone
-// round, out of both boxes.
-QPainterPath Square(QPointF from, QPointF to) {
+// round on the lane, out of both boxes.
+QPainterPath Square(QPointF from, QPointF to, double lane) {
   QPainterPath path(from);
   if (to.x() - from.x() >= 2 * kOut) {
     const double middle = (from.x() + to.x()) / 2;
     path.lineTo(middle, from.y());
     path.lineTo(middle, to.y());
   } else {
-    const double between = std::abs(to.y() - from.y()) < 2 * kOut
-                               ? std::max(from.y(), to.y()) + 3 * kOut
-                               : (from.y() + to.y()) / 2;
     path.lineTo(from.x() + kOut, from.y());
-    path.lineTo(from.x() + kOut, between);
-    path.lineTo(to.x() - kOut, between);
+    path.lineTo(from.x() + kOut, lane);
+    path.lineTo(to.x() - kOut, lane);
     path.lineTo(to.x() - kOut, to.y());
   }
   path.lineTo(to);
@@ -203,7 +214,6 @@ CanvasView::CanvasView(QWidget* parent)
       begin_(new QWidget(this)) {
   setScene(&scene_);
   setRenderHint(QPainter::Antialiasing);
-  setDragMode(QGraphicsView::ScrollHandDrag);
   setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
   setFocusPolicy(Qt::StrongFocus);
   setFrameShape(QFrame::NoFrame);
@@ -237,14 +247,34 @@ CanvasView::CanvasView(QWidget* parent)
           [this] { emit BeginWanted(); });
   connect(begin.own, &QToolButton::clicked, this, [this] { emit OwnWanted(); });
   setAcceptDrops(true);
+  placer_ = [](const model::Graph& graph,
+               const std::map<std::string, doc::BoxSize>& sizes) {
+    return Layout{doc::Placement(graph, sizes), false};
+  };
   Zoom(1);
 }
 
 CanvasView::~CanvasView() = default;
 
+Boxes BoxesIn(const Selection& selection) {
+  if (const auto* id = std::get_if<std::string>(&selection)) return {*id};
+  const auto* several = std::get_if<Boxes>(&selection);
+  return several ? *several : Boxes{};
+}
+
+Selection Of(const Boxes& boxes) {
+  if (boxes.empty()) return std::monostate{};
+  if (boxes.size() == 1) return *boxes.begin();
+  return boxes;
+}
+
 void CanvasView::ShowNotes(const Notes& notes, const std::string& help) {
   notes_ = notes;
   notes_help_ = help;
+  Redraw();
+}
+
+void CanvasView::Redraw() {
   const model::Graph graph = graph_;
   const Pads pads = pads_;
   Show(graph, pads);
@@ -260,6 +290,7 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
   graph_ = graph;
   pads_ = pads;
   drag_.reset();
+  if (marquee_) marquee_->item = nullptr;  // drawn again as it moves on
   over_ = std::monostate{};
   scene_.clear();
   boxes_.clear();
@@ -316,11 +347,15 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
   }
   std::map<std::string, doc::BoxSize> sizes;
   for (const layoutengine::Box& m : measured) sizes[m.id] = {m.width, m.height};
-  const auto placed = doc::Placement(graph, sizes);
+  const Layout layout = placer_(graph, sizes);
 
   const qtui::Colors& c = qtui::Current();
   for (const layoutengine::Box& m : measured) {
-    const layoutengine::Placed at = placed.at(m.id);
+    layoutengine::Placed at = layout.places.at(m.id);
+    if (move_ && move_->boxes.contains(m.id)) {
+      at.x += move_->by.x();
+      at.y += move_->by.y();
+    }
     const auto notes = notes_.find(m.id);
     const double note_height =
         notes == notes_.end()
@@ -423,26 +458,47 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
       if (!r.is_src && r.pad == l.sink.name) b = r.dot;
     }
     if (!a || !b) continue;
-    auto* item = new LinkItem(Square(*a, *b));
+    auto* item = new LinkItem(Square(*a, *b, Lane(from->rect, to->rect)));
     scene_.addItem(item);  // the scene owns it
     links_.push_back({l.src, item});
   }
   begin_->setVisible(boxes_.empty());
   PlaceOverlays();
-  scene_.setSceneRect(scene_.itemsBoundingRect().adjusted(-40, -40, 40, 40));
+  if (!move_) Bound(layout.by_hand);
 
+  Boxes there = BoxesIn(selection_);
+  const std::size_t were = there.size();
+  std::erase_if(there, [&](const std::string& id) { return !FindBox(id); });
   const bool gone =
-      (std::holds_alternative<std::string>(selection_) &&
-       !FindBox(std::get<std::string>(selection_))) ||
+      there.size() != were ||
       (std::holds_alternative<model::SrcPadKey>(selection_) &&
        std::none_of(links_.begin(), links_.end(), [&](const Link& l) {
          return l.src == std::get<model::SrcPadKey>(selection_);
        }));
   if (gone) {
-    selection_ = std::monostate{};
+    selection_ = Of(there);
     emit Selected(selection_);
   }
   Paint();
+}
+
+void CanvasView::Bound(bool by_hand) {
+  QRectF all = scene_.itemsBoundingRect().adjusted(-40, -40, 40, 40);
+  const QPointF corner = mapToScene(QPoint(0, 0));
+  if (by_hand) {  // what is seen stays in it, or the view would jump
+    all |= mapToScene(viewport()->rect()).boundingRect();
+  }
+  scene_.setSceneRect(all);
+  if (!by_hand) return;
+  const QPoint off = mapFromScene(corner);
+  horizontalScrollBar()->setValue(horizontalScrollBar()->value() + off.x());
+  verticalScrollBar()->setValue(verticalScrollBar()->value() + off.y());
+}
+
+void CanvasView::SelectAll() {
+  Boxes all;
+  for (const Box& b : boxes_) all.insert(b.id);
+  Choose(Of(all));
 }
 
 void CanvasView::Select(const Selection& selection) {
@@ -464,8 +520,8 @@ std::optional<QPoint> CanvasView::PadPoint(const std::string& box,
 }
 
 std::optional<QPoint> CanvasView::Where(const Selection& selection) const {
-  if (const auto* id = std::get_if<std::string>(&selection)) {
-    const Box* b = FindBox(*id);
+  if (const Boxes boxes = BoxesIn(selection); !boxes.empty()) {
+    const Box* b = FindBox(*boxes.begin());
     if (b) {
       return mapFromScene(b->rect.topLeft() +
                           QPointF(b->rect.width() / 2, kHeader / 2));
@@ -481,49 +537,158 @@ std::optional<QPoint> CanvasView::Where(const Selection& selection) const {
   return std::nullopt;
 }
 
+// ---- the mouse
+
 void CanvasView::mousePressEvent(QMouseEvent* event) {
+  if (event->button() == Qt::MiddleButton) {
+    pan_ = event->position().toPoint();
+    viewport()->setCursor(Qt::ClosedHandCursor);
+    return;
+  }
   if (event->button() != Qt::LeftButton) {
     QGraphicsView::mousePressEvent(event);
     return;
   }
   const QPointF at = mapToScene(event->position().toPoint());
+  const bool more =
+      event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier);
   const Box* box = nullptr;
   if (const Row* row = PadAt(at, &box); row && row->is_src) {
     drag_ = Drag{box->id, row->pad, row->dot, nullptr};
-    drag_->line = scene_.addPath(Square(row->dot, at),
+    drag_->line = scene_.addPath(Square(row->dot, at, at.y()),
                                  QPen(qtui::Current().accent, 2, Qt::DashLine));
     return;
   }
   if (const Box* hit = BoxAt(at)) {
-    Choose(hit->id);
+    const std::string id = hit->id;
+    const QPointF corner = hit->rect.topLeft();
+    Boxes boxes = BoxesIn(selection_);
+    if (more) {  // one more, or one less
+      if (boxes.erase(id) == 0) boxes.insert(id);
+      Choose(Of(boxes));
+      return;
+    }
+    if (!boxes.contains(id)) boxes = {id};
+    Choose(Of(boxes));
+    move_ = Move{id, boxes, at, corner, {}};
     return;
   }
   if (const Link* link = LinkAt(at)) {
     Choose(link->src);
     return;
   }
-  Choose(std::monostate{});
-  QGraphicsView::mousePressEvent(event);  // the hand moves the view
+  marquee_ = Marquee{at, more ? BoxesIn(selection_) : Boxes{}, nullptr};
+  if (!more) Choose(std::monostate{});
 }
 
 void CanvasView::mouseMoveEvent(QMouseEvent* event) {
-  if (!drag_) {
+  const QPoint here = event->position().toPoint();
+  const QPointF at = mapToScene(here);
+  if (pan_) {
+    const QPoint by = here - *pan_;
+    pan_ = here;
+    horizontalScrollBar()->setValue(horizontalScrollBar()->value() - by.x());
+    verticalScrollBar()->setValue(verticalScrollBar()->value() - by.y());
+  } else if (move_) {
+    if (!move_->on && (here - mapFromScene(move_->from)).manhattanLength() <
+                          QApplication::startDragDistance()) {
+      return;
+    }
+    move_->on = true;
+    MoveTo(at);
+  } else if (marquee_) {
+    MarkTo(at);
+  } else if (drag_) {
+    drag_->line->setPath(Square(drag_->from, at, at.y()));
+  } else {
     QGraphicsView::mouseMoveEvent(event);
-    return;
   }
-  drag_->line->setPath(
-      Square(drag_->from, mapToScene(event->position().toPoint())));
+}
+
+void CanvasView::MoveTo(QPointF at) {
+  QPointF corner = move_->corner + (at - move_->from);
+  // Beside another box's edge it jumps to it: in line, its links are straight.
+  double nearest_x = kSnap / ZoomLevel();
+  double nearest_y = nearest_x;
+  const QPointF wanted = corner;
+  for (const Box& b : boxes_) {
+    if (move_->boxes.contains(b.id)) continue;
+    const QPointF away = b.rect.topLeft() - wanted;
+    if (std::abs(away.x()) < nearest_x) {
+      nearest_x = std::abs(away.x());
+      corner.setX(b.rect.left());
+    }
+    if (std::abs(away.y()) < nearest_y) {
+      nearest_y = std::abs(away.y());
+      corner.setY(b.rect.top());
+    }
+  }
+  move_->by = corner - move_->corner;
+  Redraw();
+}
+
+void CanvasView::MarkTo(QPointF at) {
+  const QRectF area = QRectF(marquee_->from, at).normalized();
+  if (!marquee_->item) {
+    QColor fill = qtui::Current().accent;
+    fill.setAlpha(30);
+    marquee_->item = scene_.addRect(
+        area, QPen(qtui::Current().accent, 1, Qt::DashLine), QBrush(fill));
+    marquee_->item->setZValue(3);
+  }
+  marquee_->item->setRect(area);
+  Boxes boxes = marquee_->with;
+  for (const Box& b : boxes_) {
+    if (b.rect.intersects(area)) boxes.insert(b.id);
+  }
+  Choose(Of(boxes));
+}
+
+bool CanvasView::StopDrag() {
+  const bool dragged = drag_ || (move_ && move_->on) || marquee_;
+  if (drag_) {
+    delete drag_->line;  // which takes it from the scene
+    drag_.reset();
+  }
+  if (marquee_) {
+    delete marquee_->item;
+    marquee_.reset();
+  }
+  if (move_) {
+    const bool on = move_->on;
+    move_.reset();
+    if (on) Redraw();
+  }
+  return dragged;
 }
 
 void CanvasView::mouseReleaseEvent(QMouseEvent* event) {
-  if (!drag_) {
+  if (event->button() == Qt::MiddleButton) {
+    pan_.reset();
+    viewport()->unsetCursor();
+    return;
+  }
+  if (event->button() != Qt::LeftButton) {
     QGraphicsView::mouseReleaseEvent(event);
     return;
   }
+  if (move_) {
+    const Move move = *move_;
+    move_.reset();
+    if (move.on) {
+      emit Moved(move.boxes, move.by.x(), move.by.y());
+      Redraw();
+    } else {
+      Choose(move.grabbed);  // a click: of several, this one
+    }
+    return;
+  }
+  if (!drag_) {
+    StopDrag();
+    return;
+  }
   const Drag drag = *drag_;
-  drag_.reset();
-  scene_.removeItem(drag.line);
-  delete drag.line;
+  StopDrag();
   const QPointF at = mapToScene(event->position().toPoint());
   const Box* box = nullptr;
   if (const Row* row = PadAt(at, &box); row && !row->is_src) {
@@ -558,7 +723,8 @@ void CanvasView::dropEvent(QDropEvent* event) {
   Hover(std::monostate{});
   if (!dragged) return;
   event->acceptProposedAction();
-  emit Dropped(*dragged, Under(mapToScene(event->position().toPoint())));
+  const QPointF at = mapToScene(event->position().toPoint());
+  emit Dropped(*dragged, Under(at), at);
 }
 
 void CanvasView::Hover(const Selection& over) {
@@ -570,7 +736,10 @@ void CanvasView::Hover(const Selection& over) {
 // ---- asked about
 
 void CanvasView::contextMenuEvent(QContextMenuEvent* event) {
-  Choose(Under(mapToScene(event->pos())));
+  const Selection under = Under(mapToScene(event->pos()));
+  const auto* id = std::get_if<std::string>(&under);
+  // On one of several it is about all of them.
+  if (!id || !BoxesIn(selection_).contains(*id)) Choose(under);
   emit MenuWanted(event->globalPos());
 }
 
@@ -614,6 +783,10 @@ void CanvasView::mouseDoubleClickEvent(QMouseEvent* event) {
 }
 
 void CanvasView::keyPressEvent(QKeyEvent* event) {
+  if (event->key() == Qt::Key_Escape) {
+    if (!StopDrag()) Choose(std::monostate{});
+    return;
+  }
   const bool erase =
       event->key() == Qt::Key_Delete || event->key() == Qt::Key_Backspace;
   if (erase && !std::holds_alternative<std::monostate>(selection_)) {
@@ -681,9 +854,9 @@ void CanvasView::Choose(const Selection& selection) {
 
 void CanvasView::Paint() {
   const qtui::Colors& c = qtui::Current();
-  const auto* id = std::get_if<std::string>(&selection_);
+  const Boxes boxes = BoxesIn(selection_);
   for (const Box& b : boxes_) {
-    const bool chosen = (id && *id == b.id) || over_ == Selection(b.id);
+    const bool chosen = boxes.contains(b.id) || over_ == Selection(b.id);
     b.frame->setPen(chosen ? QPen(c.accent, 2) : QPen(c.line, 1));
   }
   const auto* key = std::get_if<model::SrcPadKey>(&selection_);

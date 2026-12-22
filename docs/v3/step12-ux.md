@@ -33,8 +33,31 @@ rules. The goal was reached in 20 actions (34 before), and nothing was tried in 
 still stumbled is put right (12d): the empty canvas offers "Make an effect of your own…", the test picture moves in a
 pipeline as it does in a trial (`forge::TestPicture`), and unnamed tabs are numbered.
 
-## 4. Still v2's
+## 4. By hand, and several at once (step 13)
 
-Boxes moved by hand, several selected at once, copy and paste between tabs, version history and projects in the window
+- **A box is moved by dragging it**; near another's edge it jumps in line. From the first move on no box moves by
+  itself: a new one is placed beside what it is linked to, a dropped one where it is let go. Edit > Undo takes moves
+  back in their turn; View > Arrange the Pipeline (Ctrl+Shift+L) gives all back to the layout.
+- **A place is no change of the document** (D21, docs/TEMPLATE_PLAN.md): it is not in the `.conf`, the tab does not ask to
+  be saved for it, and the next opening lays the pipeline out anew.
+- **Several:** Ctrl or Shift and a click, a rectangle drawn on the ground, or Ctrl+A; the middle button and the wheel
+  move the view. A selection is moved, deleted, duplicated, cut, copied and pasted, with the links between its boxes.
+  What is copied is `.conf` text, so another tab, another studio and `gps-doc` read it.
+- Not done: a link goes round its own two boxes, but it may cross a third one put in its way.
+- During a run boxes can be moved and copied; what would change the document is refused with the reason.
+
+| Module | Its part |
+|---|---|
+| `geometry` (C44, new) | a new box's place among those that may not move |
+| `doc.arrangement` (C67, new) | how long a place given by hand is kept, and its undo |
+| `doc.diagram` | `Placement(graph, sizes, kept)`: the layout, or `geometry` when some stay |
+| `doc.editrules` | `PartOf` (what is copied), `Append` (what is pasted, templates too), `Duplicate` of several |
+
+From the command line: `gps-doc part <conf> <box>...`, the operations `add_part` and `duplicate_element` (several names
+with commas), and `gps-doc layout` with the places that stay.
+
+## 5. Still v2's
+
+Version history and projects in the window
 (`gps-project` has them), a notice when a file changes on the disk, settings, a first tour, notifications, the bridge
-that lets an AI drive the open window. The first two are what a daily user will miss most.
+that lets an AI drive the open window.

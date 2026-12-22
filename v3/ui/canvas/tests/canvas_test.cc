@@ -4,8 +4,10 @@
 // SPDX-License-Identifier: MIT
 #include "ui/canvas/canvas.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,6 +28,8 @@
 #include <QToolButton>
 #include <Qt>
 
+#include "doc/diagram/diagram.h"
+#include "layoutengine/layoutengine.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -229,6 +233,111 @@ int main(int argc, char** argv) {
   canvas.Show(Document(false), kPads);
   GPS_CHECK(selected.size() == told + 1 &&
             canvas.selection() == Selection("q"));
+
+  std::puts("-- a drag moves a box, or all that are selected");
+  canvas.Show(Document(true), kPads);
+  canvas.Select(std::monostate{});
+  gps::ui::Boxes moved;
+  double dx = 0;
+  double dy = 0;
+  QObject::connect(&canvas, &CanvasView::Moved,
+                   [&](const gps::ui::Boxes& boxes, double x, double y) {
+                     moved = boxes;
+                     dx = x;
+                     dy = y;
+                   });
+  const QPoint t = *canvas.Where(Selection("t"));
+  const QPoint t_was = *canvas.PadPoint("t", "sink");
+  Drag(canvas, t, t + QPoint(3, 0));  // a click whose hand shook
+  GPS_CHECK(moved.empty() && canvas.selection() == Selection("t"));
+  Drag(canvas, t, t + QPoint(30, 90));
+  GPS_CHECK(moved == gps::ui::Boxes{"t"} && std::abs(dx - 30) < 1 &&
+            std::abs(dy - 90) < 1);
+  GPS_CHECK(*canvas.PadPoint("t", "sink") == t_was);  // the placer's word
+
+  std::puts("-- near another's edge it jumps in line with it");
+  const QPoint v = *canvas.PadPoint("v", "src");
+  const QPoint k = *canvas.PadPoint("k", "sink");
+  const QPoint k_box = *canvas.Where(Selection("k"));
+  Drag(canvas, k_box, k_box + QPoint(200, v.y() - k.y() + 4));
+  GPS_CHECK(moved == gps::ui::Boxes{"k"} &&
+            std::abs(dy - (v.y() - k.y())) < 0.01);
+
+  std::puts("-- Ctrl or Shift: one more, one less; a rectangle: all in it");
+  const auto click = [&](const char* box, Qt::KeyboardModifiers with) {
+    QTest::mouseClick(canvas.viewport(), Qt::LeftButton, with,
+                      *canvas.Where(Selection(box)));
+  };
+  click("t", {});
+  click("q", Qt::ControlModifier);
+  click("k", Qt::ShiftModifier);
+  GPS_CHECK(canvas.selection() == Selection(gps::ui::Boxes{"k", "q", "t"}));
+  click("k", Qt::ControlModifier);
+  GPS_CHECK(canvas.selection() == Selection(gps::ui::Boxes{"q", "t"}));
+  Shoot(canvas, "canvas-several");
+  Drag(canvas, *canvas.Where(Selection("q")),
+       *canvas.Where(Selection("q")) + QPoint(0, 120));
+  GPS_CHECK(moved == (gps::ui::Boxes{"q", "t"}));
+  QTest::keyClick(canvas.viewport(), Qt::Key_Delete);
+  GPS_CHECK(deleted.back() == Selection(gps::ui::Boxes{"q", "t"}));
+  QContextMenuEvent both(QContextMenuEvent::Mouse,
+                         *canvas.Where(Selection("q")), QPoint(5, 5));
+  QApplication::sendEvent(canvas.viewport(), &both);
+  GPS_CHECK(canvas.selection() == Selection(gps::ui::Boxes{"q", "t"}));
+  click("q", {});  // of several, this one
+  GPS_CHECK(canvas.selection() == Selection("q"));
+  Drag(canvas, QPoint(2, 2), QPoint(990, 490));
+  GPS_CHECK_EQ(gps::ui::BoxesIn(canvas.selection()).size(), 5U);
+  QTest::keyClick(canvas.viewport(), Qt::Key_Escape);
+  GPS_CHECK(canvas.selection() == Selection());
+  canvas.SelectAll();
+  GPS_CHECK_EQ(gps::ui::BoxesIn(canvas.selection()).size(), 5U);
+  canvas.Show(Document(false), kPads);  // t is gone: the others stay selected
+  GPS_CHECK_EQ(gps::ui::BoxesIn(canvas.selection()).size(), 4U);
+
+  std::puts("-- Escape lets go of what is dragged");
+  canvas.Show(Document(true), kPads);
+  moved.clear();
+  QTest::mousePress(canvas.viewport(), Qt::LeftButton, {}, t);
+  QTest::mouseMove(canvas.viewport(), t + QPoint(40, 40));
+  GPS_CHECK(*canvas.PadPoint("t", "sink") != t_was);  // seen on its way
+  QTest::keyClick(canvas.viewport(), Qt::Key_Escape);
+  GPS_CHECK(*canvas.PadPoint("t", "sink") == t_was);
+  QTest::mouseRelease(canvas.viewport(), Qt::LeftButton, {}, t);
+  GPS_CHECK(moved.empty());
+
+  std::puts("-- placed by hand: the view stays, wherever a box goes");
+  std::map<std::string, gps::layoutengine::Placed> places = {
+      {"v", {0, 0}},
+      {"t", {200, 0}},
+      {"q", {400, 0}},
+      {"k", {600, 0}},
+      {"cam#1", {0, 200}}};
+  canvas.SetPlacer(
+      [&](const Graph&, const auto&) { return gps::ui::Layout{places, true}; });
+  canvas.Redraw();
+  const QPoint still = *canvas.PadPoint("v", "src");
+  for (const double x : {900.0, 3000.0, -2000.0}) {
+    places["k"] = {x, 700};
+    canvas.Redraw();
+    const QPoint off = *canvas.PadPoint("v", "src") - still;
+    GPS_CHECK(off.manhattanLength() <= 2);
+  }
+
+  std::puts("-- a link back crosses neither of its boxes");
+  places["k"] = {600, 0};
+  places["t"] = {400, 20};
+  places["q"] = {200, 0};  // left of what leads to it
+  canvas.Redraw();
+  const QPoint back = *canvas.Where(model::SrcPadKey{"t", "src_%u", 0});
+  GPS_CHECK(back.y() > canvas.Where(Selection("t"))->y() + 20 &&
+            back.y() > canvas.Where(Selection("q"))->y() + 20);
+  Shoot(canvas, "canvas-back");
+  canvas.SetPlacer([](const Graph& g, const auto& sizes) {
+    return gps::ui::Layout{gps::doc::Placement(g, sizes), false};
+  });
+  canvas.Select(Selection("q"));
+  selected.clear();
 
   std::puts("-- notes under a box make room; {} takes them away");
   canvas.Show(Document(true), kPads);

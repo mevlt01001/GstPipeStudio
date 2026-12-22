@@ -39,6 +39,7 @@ WINDOW = "gates.gstpipestudio"
 # Used by the window only: their rules need a program a person works in, over time (step8-core.md §15).
 INTERACTIVE = {
     "commands": "which command can be given now: a running pipeline, the last validation",
+    "doc.arrangement": "where the boxes were put by hand: kept while the document is open, never saved",
     "doc.hotexit": "when a backup is written: a second after the last change",
     "doc.trend": "the metrics of a run as they come: rates, each box's worst",
     "forge.draft": "what was typed in an element's tab while other programs may write its file",

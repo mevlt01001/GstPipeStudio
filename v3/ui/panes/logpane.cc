@@ -5,6 +5,9 @@
 #include <cstdio>
 #include <string>
 
+#include <QEvent>
+#include <QKeyEvent>
+#include <QKeySequence>
 #include <QPlainTextEdit>
 #include <QString>
 #include <QVBoxLayout>
@@ -35,9 +38,26 @@ std::string EndText(engine::RunResult::End end) {
   return "";
 }
 
+// Copy and Select All are about its words while it has the keyboard, not about
+// the canvas's boxes: a read-only text does not say so by itself.
+class LogText : public QPlainTextEdit {
+ protected:
+  bool event(QEvent* event) override {
+    if (event->type() == QEvent::ShortcutOverride) {
+      const auto* key = static_cast<QKeyEvent*>(event);
+      if (key->matches(QKeySequence::Copy) ||
+          key->matches(QKeySequence::SelectAll)) {
+        event->accept();
+        return true;
+      }
+    }
+    return QPlainTextEdit::event(event);
+  }
+};
+
 }  // namespace
 
-LogPane::LogPane(QWidget* parent) : QWidget(parent), text_(new QPlainTextEdit) {
+LogPane::LogPane(QWidget* parent) : QWidget(parent), text_(new LogText) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   text_->setReadOnly(true);

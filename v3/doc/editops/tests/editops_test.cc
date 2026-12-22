@@ -55,6 +55,25 @@ int main() {
   done = std::get_if<gps::doc::Edited>(&r);
   GPS_CHECK(done && done->created.empty() && g.elements().size() == 2);
 
+  std::puts("-- several twice, with their link; a .conf's text added");
+  r = Run(g, engine,
+          R"([{"op":"duplicate_element","element":"videotestsrc_0, fakesink_1",
+               "id":"v"},
+              {"op":"set_property","element":"v","property":"pattern",
+               "value":"snow"}])");
+  done = std::get_if<gps::doc::Edited>(&r);
+  GPS_CHECK(done && done->created.size() == 2 && g.elements().size() == 4 &&
+            g.links().size() == 2);
+  GPS_CHECK_EQ(g.elements()[2].props.at("pattern"), std::string("snow"));
+  GPS_CHECK_EQ(g.elements()[0].props.at("pattern"), std::string("ball"));
+  r = Run(g, engine,
+          R"([{"op":"add_part","text":
+               "[gstpipestudio]\nversion=1\n[element:x]\nfactory=fakesink\n"}])");
+  done = std::get_if<gps::doc::Edited>(&r);
+  GPS_CHECK(done && done->created.size() == 1 && g.elements().size() == 5);
+  GPS_CHECK(Contains(Why(Run(g, engine, R"([{"op":"add_part","text":"x"}])")),
+                     "op[0] add_part"));
+
   std::puts("-- the first that cannot be done: which, and why");
   GPS_CHECK(Contains(Why(Run(g, engine, R"([{"op":"fly"}])")),
                      "op[0] unknown operation \"fly\"; there are clear"));

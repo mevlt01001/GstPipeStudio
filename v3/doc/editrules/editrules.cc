@@ -225,6 +225,32 @@ void DropEmptyCopies(Graph& g, std::string id) {
   }
 }
 
+// A box, its links, its parameters and what named it.
+void TakeOut(Graph& g, const std::string& name) {
+  const Graph::Element* element = g.Find(name);
+  const std::string group = element ? element->group : "";
+  const auto into = [&](const Graph::Link& l) {
+    return l.sink.element == name;
+  };
+  for (;;) {
+    const auto l = std::find_if(g.links().begin(), g.links().end(), into);
+    if (l == g.links().end()) break;
+    Unlink(g, l->src);
+  }
+  const auto drop = [](auto& list, auto gone) {
+    list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
+  };
+  drop(g.links(), [&](const auto& l) { return l.src.element == name; });
+  drop(g.exposed(), [&](const auto& x) { return x.element == name; });
+  if (element) {
+    drop(g.elements(), [&](const auto& e) { return e.name == name; });
+  } else {
+    drop(g.templates(), [&](const auto& t) { return t.id == name; });
+  }
+  Forget(g, name);
+  DropEmptyCopies(g, group);
+}
+
 }  // namespace
 
 // ---- the document's nodes: elements, and references that were not opened
@@ -334,6 +360,22 @@ std::optional<Editor::Node> Editor::NodeOf(const std::string& name) const {
 
 // ---- elements
 
+Graph PartOf(const Graph& graph, const std::set<std::string>& boxes) {
+  Graph part = graph;
+  std::vector<std::string> others;
+  for (const auto& e : graph.elements()) {
+    if (!boxes.contains(e.name)) others.push_back(e.name);
+  }
+  for (const auto& t : graph.templates()) {
+    if (graph.IsReference(t) && !boxes.contains(t.id)) others.push_back(t.id);
+  }
+  for (const std::string& box : others) TakeOut(part, box);
+  Graph::Header header = part.header();
+  header.complete = false;
+  part.SetHeader(header);
+  return part;
+}
+
 std::variant<Editor::Added, std::string> Editor::Add(const std::string& factory,
                                                      const Values& properties) {
   auto answer = catalog_.Factory(factory);
@@ -425,48 +467,55 @@ std::variant<Editor::Added, std::string> Editor::AddTemplate(
 }
 
 std::variant<Editor::Added, std::string> Editor::Duplicate(
-    const std::string& element) {
-  if (const Graph::Element* e = graph_.Find(element)) {
-    return Add(std::string(e->factory), Values(e->props));  // e may move
-  }
-  for (const Graph::Template& t : graph_.templates()) {
-    if (t.id != element || !graph_.IsReference(t)) continue;
-    const std::string* name = t.Get("template");
-    if (!name) break;
-    Values parameters;
-    for (const auto& [key, value] : t.keys) {
-      if (key.starts_with("prop.")) parameters[key.substr(5)] = value;
+    const std::set<std::string>& boxes) {
+  for (const std::string& box : boxes) {
+    if (!graph_.Find(box) && !ReferenceNamed(graph_, box)) {
+      return NoElement(box);
     }
-    return AddTemplate(std::string(*name), parameters);
   }
-  return NoElement(element);
+  return Append(PartOf(graph_, boxes));
 }
 
-Editor::Added Editor::Append(const Graph& other) {
-  model::ElementNames names(graph_);
+std::variant<Editor::Added, std::string> Editor::Append(const Graph& other) {
+  const Graph before = graph_;
   std::map<std::string, std::string> named;
   Added added;
+  model::ElementNames names(graph_);
   for (Graph::Element e : other.elements()) {
     e.name = named[e.name] = names.Fresh(e.factory);
     e.group.clear();
     added.names.push_back(e.name);
     graph_.Add(e);
   }
+  Graph::Header header = graph_.header();
+  header.next = names.next();
+  graph_.SetHeader(header);
+  for (const Graph::Template& t : other.templates()) {
+    if (!other.IsReference(t)) continue;  // its elements came without it
+    const std::string* name = t.Get("template");
+    Values parameters;
+    for (const auto& [key, value] : t.keys) {
+      if (key.starts_with("prop.")) parameters[key.substr(5)] = value;
+    }
+    const auto reference = AddTemplate(name ? *name : "", parameters);
+    if (const auto* why = std::get_if<std::string>(&reference)) {
+      graph_ = before;
+      return *why;
+    }
+    named[t.id] = std::get<Added>(reference).names[0];
+    added.names.push_back(named[t.id]);
+  }
   for (Graph::Link l : other.links()) {
     l.src.element = named[l.src.element];
     l.sink.element = named[l.sink.element];
     graph_.Add(l);
   }
-  Graph::Header header = graph_.header();
-  header.next = names.next();
-  graph_.SetHeader(header);
   return added;
 }
 
 Why Editor::Remove(const std::string& name, bool heal) {
   const Graph::Element* element = graph_.Find(name);
   if (!element && !ReferenceNamed(graph_, name)) return NoElement(name);
-  const std::string group = element ? element->group : "";
 
   std::vector<Graph::Link*> in, out;
   for (Graph::Link& l : graph_.links()) {
@@ -482,27 +531,7 @@ Why Editor::Remove(const std::string& name, bool heal) {
     in[0]->sink = out[0]->sink;
     in[0]->sink_pad_props = out[0]->sink_pad_props;
   }
-  const auto into = [&](const Graph::Link& l) {
-    return l.sink.element == name;
-  };
-  for (;;) {
-    const auto l =
-        std::find_if(graph_.links().begin(), graph_.links().end(), into);
-    if (l == graph_.links().end()) break;
-    Unlink(graph_, l->src);
-  }
-  auto drop = [](auto& list, auto gone) {
-    list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
-  };
-  drop(graph_.links(), [&](const auto& l) { return l.src.element == name; });
-  drop(graph_.exposed(), [&](const auto& x) { return x.element == name; });
-  if (element) {
-    drop(graph_.elements(), [&](const auto& e) { return e.name == name; });
-  } else {
-    drop(graph_.templates(), [&](const auto& t) { return t.id == name; });
-  }
-  Forget(graph_, name);
-  DropEmptyCopies(graph_, group);
+  TakeOut(graph_, name);
   return std::nullopt;
 }
 

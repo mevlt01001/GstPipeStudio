@@ -14,14 +14,17 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include <QObject>
 #include <QPoint>
+#include <QPointF>
 #include <QTimer>
 #include <QWidget>
 
 #include "commands/commands.h"
+#include "doc/arrangement/arrangement.h"
 #include "doc/backups/backups.h"
 #include "doc/editrules/editrules.h"
 #include "doc/hotexit/hotexit.h"
@@ -73,7 +76,9 @@ class Document : public QWidget {
   void SetCurrent(bool current);
 
   // From the window's drawer.
-  void AddFactory(const std::string& factory);
+  // near: where it was dropped, in the scene.
+  void AddFactory(const std::string& factory,
+                  std::optional<QPointF> near = std::nullopt);
   void AddTemplate(const std::string& name);
   // Behind a src pad, linked, or into the link that is there (doc.editrules);
   // pad "": the one that can. or_alone: added also when it cannot be linked.
@@ -129,7 +134,16 @@ class Document : public QWidget {
   void MenuWanted(const QPoint& global);  // of the canvas's selection
 
  private:
-  void Take(const qtui::Dragged& what, const Selection& on);
+  void Take(const qtui::Dragged& what, const Selection& on, QPointF at);
+  void Undo();  // the last step: of the document, or a move
+  void Redo();
+  void Copy() const;
+  void Paste();
+  void Delete();
+  // New boxes, selected: a copy of others.
+  using Adding = std::function<std::variant<doc::Editor::Added, std::string>(
+      doc::Editor&)>;
+  void AddCopies(const Adding& add);
 
   using Change = std::function<doc::Why(doc::Editor&)>;
 
@@ -152,6 +166,7 @@ class Document : public QWidget {
   qtui::Prompt& prompt_;
   PropertyForm& properties_;
   doc::Session session_;
+  doc::Arrangement arrangement_;  // where its boxes are
   int number_ = 1;
   int busy_ = 0;
   bool current_ = false;

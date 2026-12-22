@@ -13,7 +13,10 @@
 //                                              the factories that can follow it
 //   gps-doc layout <pipeline.conf> [<sizes JSON | ->]
 //                                              where its boxes go;
-//                                              {"<box>":{"width","height"}}
+//                                              {"<box>":{"width","height"}},
+//                                              and "x","y" of one that stays
+//   gps-doc part <pipeline.conf> <box>...      them and the links between them
+//                                              as a .conf text, for add_part
 //   gps-doc versions <pipeline.conf>           what saves went over
 //   gps-doc backups                            hot exit's, not saved
 //   gps-doc recover <backup id> <pipeline.conf>
@@ -29,11 +32,13 @@
 // arguments, wires the modules and turns their answer into an exit code; it
 // holds no rule.
 // SPDX-License-Identifier: MIT
+#include <algorithm>
 #include <cstdio>
 #include <iostream>
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -55,6 +60,7 @@
 #include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "json/json.h"
+#include "layoutengine/layoutengine.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/cli/cli.h"
@@ -74,6 +80,7 @@ const char* const kUsage =
     "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
     "| after <pipeline.conf> <element> <src pad> "
     "| layout <pipeline.conf> [<sizes JSON | ->] "
+    "| part <pipeline.conf> <box>... "
     "| versions "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
     "discard <backup id> | templates | template-rename <name> <new name> | "
@@ -165,7 +172,8 @@ void Values(gps::json::Writer& w, const doc::Values& values) {
   w.End();
 }
 
-// view, box and layout: what the document shows, on an open session.
+// view, box, link, after, part and layout: what the document shows, on an open
+// session.
 int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
            const doc::Session& session, gps::engine::Engine& engine) {
   doc::Library library(engine);
@@ -216,8 +224,20 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
       w.String(f);
     }
     w.End();
+  } else if (args[0] == "part") {
+    const std::set<std::string> boxes(args.begin() + 2, args.end());
+    const gps::model::Graph part = doc::PartOf(session.graph(), boxes);
+    for (const std::string& box : boxes) {
+      const auto all = doc::BoxesOf(part, {});
+      if (std::ranges::none_of(
+              all, [&](const doc::DiagramBox& b) { return b.id == box; })) {
+        return Failed(out, "no box " + box);
+      }
+    }
+    w.Key("text").String(doc::WriteConf(part));
   } else {  // layout
     std::map<std::string, doc::BoxSize> sizes;
+    std::map<std::string, gps::layoutengine::Placed> kept;
     if (args.size() == 3) {
       const auto given = gps::json::Parse(Input(args[2]));
       if (!given || given->type != gps::json::Value::Type::kObject) {
@@ -229,10 +249,13 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
         const gps::json::Value* width = size.Find("width");
         const gps::json::Value* height = size.Find("height");
         if (width && height) sizes[box] = {width->number, height->number};
+        const gps::json::Value* x = size.Find("x");
+        const gps::json::Value* y = size.Find("y");
+        if (x && y) kept[box] = {x->number, y->number};
       }
     }
     w.Key("boxes").BeginArray();
-    for (const auto& [box, at] : doc::Placement(session.graph(), sizes)) {
+    for (const auto& [box, at] : doc::Placement(session.graph(), sizes, kept)) {
       const auto it = sizes.find(box);
       const doc::BoxSize size =
           it == sizes.end() ? doc::kUnmeasured : it->second;
@@ -314,6 +337,7 @@ int main(int argc, char** argv) {
       (command == "view" && args.size() == 2) ||
       (command == "box" && args.size() == 3) ||
       ((command == "link" || command == "after") && args.size() == 4) ||
+      (command == "part" && args.size() >= 3) ||
       (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
       (command == "recover" && args.size() == 3);
   if (!fits) return Usage(out, kUsage);
@@ -350,7 +374,7 @@ int main(int argc, char** argv) {
     return Failed(out, *bad);
   }
   if (command == "view" || command == "box" || command == "link" ||
-      command == "after" || command == "layout") {
+      command == "after" || command == "layout" || command == "part") {
     return Viewed(out, args, session, engine);
   }
   gps::json::Writer w;

@@ -16,9 +16,10 @@ constexpr std::array kAll = {
     Command::kSaveAs,      Command::kSaveTemplate, Command::kImport,
     Command::kExport,      Command::kCloseTab,     Command::kNewElement,
     Command::kOpenElement, Command::kBuildElement, Command::kQuit,
-    Command::kUndo,        Command::kRedo,         Command::kDuplicate,
-    Command::kDelete,      Command::kValidate,     Command::kRun,
-    Command::kStop,
+    Command::kUndo,        Command::kRedo,         Command::kCut,
+    Command::kCopy,        Command::kPaste,        Command::kDuplicate,
+    Command::kDelete,      Command::kSelectAll,    Command::kArrange,
+    Command::kValidate,    Command::kRun,          Command::kStop,
 };
 
 // The first reason that is not "".
@@ -108,9 +109,22 @@ CommandText TextOf(Command command) {
       return {"&Undo", "Ctrl+Z"};
     case Command::kRedo:
       return {"&Redo", "Ctrl+Shift+Z; Ctrl+Y"};
+    case Command::kCut:
+      return {"Cu&t", "Ctrl+X"};
+    case Command::kCopy:
+      return {"&Copy", "Ctrl+C",
+              "The selected elements and the links between them, to paste here "
+              "or in another tab"};
+    case Command::kPaste:
+      return {"&Paste", "Ctrl+V"};
     case Command::kDuplicate:
       return {"D&uplicate", "Ctrl+D",
-              "Another one with the same properties, not linked"};
+              "The same once more, not linked to the rest"};
+    case Command::kSelectAll:
+      return {"Select &All", "Ctrl+A"};
+    case Command::kArrange:
+      return {"A&rrange the Pipeline", "Ctrl+Shift+L",
+              "Puts every box back in its place, from sources to sinks"};
     case Command::kDelete:
       return {"De&lete", "Del"};
     case Command::kValidate:
@@ -155,9 +169,18 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kRedo:
       return FirstOf(
           {s.in_studio ? "" : Edit(s), If(!s.can_redo, "Nothing to redo")});
+    case Command::kCut:
     case Command::kDuplicate:
       return FirstOf(
           {Studio(s), Edit(s), If(!s.has_box, "No element is selected")});
+    case Command::kCopy:  // changes nothing: also while it runs
+      return FirstOf({Studio(s), If(!s.has_box, "No element is selected")});
+    case Command::kPaste:
+      return FirstOf({Studio(s), Edit(s)});
+    case Command::kSelectAll:
+      return FirstOf({Studio(s), If(s.empty, "The canvas is empty")});
+    case Command::kArrange:  // no change of the document
+      return FirstOf({Studio(s), If(!s.by_hand, "No box was moved by hand")});
     case Command::kDelete:
       return FirstOf(
           {Studio(s), Edit(s), If(!s.has_selection, "Nothing is selected")});

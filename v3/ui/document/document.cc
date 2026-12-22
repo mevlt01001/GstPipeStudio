@@ -3,6 +3,7 @@
 #include "ui/document/document.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,20 +11,28 @@
 #include <variant>
 #include <vector>
 
+#include <QApplication>
+#include <QClipboard>
 #include <QPoint>
+#include <QPointF>
+#include <QString>
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <Qt>
 
 #include "commands/commands.h"
+#include "doc/arrangement/arrangement.h"
 #include "doc/backups/backups.h"
+#include "doc/conffile/conffile.h"
+#include "doc/diagram/diagram.h"
 #include "doc/editrules/editrules.h"
 #include "doc/hotexit/hotexit.h"
 #include "doc/session/session.h"
 #include "doc/view/view.h"
 #include "engine/api/api.h"
 #include "forge/trial/trial.h"
+#include "layoutengine/layoutengine.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
@@ -76,6 +85,7 @@ Document::Document(Shared shared)
       files_(session_, library_, prompt_, background_,
              {.opened =
                   [this] {
+                    arrangement_.Clear();  // of another document
                     Opened();
                     emit FileChanged();
                   },
@@ -104,6 +114,11 @@ Document::Document(Shared shared)
       backup_timer_.start(*hot_exit_->DueIn(now));
     });
   }
+  canvas_->SetPlacer([this](const model::Graph& graph,
+                            const std::map<std::string, doc::BoxSize>& sizes) {
+    const doc::Places places = arrangement_.Place(graph, sizes);
+    return Layout{places, arrangement_.ByHand()};
+  });
   Lay();
   Connect();
   ShowDocument();
@@ -141,8 +156,13 @@ void Document::Connect() {
             });
           });
   connect(canvas_, &CanvasView::Dropped, this,
-          [this](const qtui::Dragged& what, const Selection& on) {
-            Take(what, on);
+          [this](const qtui::Dragged& what, const Selection& on, QPointF at) {
+            Take(what, on, at);
+          });
+  connect(canvas_, &CanvasView::Moved, this,
+          [this](const Boxes& boxes, double dx, double dy) {
+            arrangement_.Move(session_.at(), boxes, dx, dy);
+            emit StateChanged();  // it can be undone
           });
   connect(canvas_, &CanvasView::FollowWanted, this,
           [this](const std::string& box, const std::string& pad) {
@@ -187,31 +207,37 @@ void Document::Do(Command command) {
       exports_.Export();
       break;
     case Command::kUndo:
-      session_.Undo();
-      Changed();
+      Undo();
       break;
     case Command::kRedo:
-      session_.Redo();
-      Changed();
+      Redo();
+      break;
+    case Command::kCut:
+      Copy();
+      Delete();
+      break;
+    case Command::kCopy:
+      Copy();
+      break;
+    case Command::kPaste:
+      Paste();
       break;
     case Command::kDuplicate: {
-      const Selection selection = canvas_->selection();
-      if (const auto* id = std::get_if<std::string>(&selection)) {
-        Edit([&](doc::Editor& e) { return Problem(e.Duplicate(*id)); });
-      }
+      const Boxes boxes = BoxesIn(canvas_->selection());
+      AddCopies([&](doc::Editor& e) { return e.Duplicate(boxes); });
       break;
     }
-    case Command::kDelete: {
-      const Selection selection = canvas_->selection();
-      if (const auto* id = std::get_if<std::string>(&selection)) {
-        Edit([&](doc::Editor& e) { return e.Remove(*id, false); });
-      } else if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {
-        Edit([&](doc::Editor& e) {
-          return e.Disconnect(key->element, model::PadText(*key));
-        });
-      }
+    case Command::kDelete:
+      Delete();
       break;
-    }
+    case Command::kSelectAll:
+      canvas_->SelectAll();
+      canvas_->setFocus();
+      break;
+    case Command::kArrange:
+      arrangement_.LayOut(session_.at());
+      canvas_->Redraw();
+      break;
     case Command::kValidate:
       runs_.ValidateNow();
       break;
@@ -228,14 +254,89 @@ void Document::Do(Command command) {
   emit StateChanged();
 }
 
+void Document::Undo() {
+  if (arrangement_.CanUndo(session_.at())) {
+    arrangement_.Undo();
+    canvas_->Redraw();
+    return;
+  }
+  session_.Undo();
+  Changed();
+}
+
+void Document::Redo() {
+  if (arrangement_.CanRedo(session_.at())) {
+    arrangement_.Redo();
+    canvas_->Redraw();
+    return;
+  }
+  session_.Redo();
+  Changed();
+}
+
+// On the clipboard a part is .conf text: another tab, another studio and
+// gps-doc read it.
+void Document::Copy() const {
+  const Boxes boxes = BoxesIn(canvas_->selection());
+  QApplication::clipboard()->setText(QString::fromStdString(
+      doc::WriteConf(doc::PartOf(session_.graph(), boxes))));
+}
+
+void Document::Paste() {
+  const auto read =
+      doc::ReadConf(QApplication::clipboard()->text().toStdString());
+  const auto* part = std::get_if<model::Graph>(&read);
+  if (!part) {
+    emit Said(
+        "Nothing to paste: no elements were copied. A gst-launch line goes in "
+        "with File > New from gst-launch");
+    return;
+  }
+  WithFactories(doc::FactoriesOf(session_, *part), [this, part = *part] {
+    AddCopies([&](doc::Editor& e) { return e.Append(part); });
+  });
+}
+
+void Document::AddCopies(const Adding& add) {
+  Boxes made;
+  Edit([&](doc::Editor& e) -> doc::Why {
+    const auto added = add(e);
+    if (const auto* why = std::get_if<std::string>(&added)) return *why;
+    const auto& names = std::get<doc::Editor::Added>(added).names;
+    made.insert(names.begin(), names.end());
+    return std::nullopt;
+  });
+  if (made.empty()) return;
+  canvas_->Select(Of(made));
+  ShowSelection();
+  emit StateChanged();
+}
+
+void Document::Delete() {
+  const Selection selection = canvas_->selection();
+  if (const auto* key = std::get_if<model::SrcPadKey>(&selection)) {
+    Edit([&](doc::Editor& e) {
+      return e.Disconnect(key->element, model::PadText(*key));
+    });
+    return;
+  }
+  Edit([&](doc::Editor& e) -> doc::Why {
+    for (const std::string& box : BoxesIn(selection)) {
+      if (auto why = e.Remove(box, false)) return why;
+    }
+    return std::nullopt;
+  });
+}
+
 void Document::Fill(commands::State& s) const {
   const model::Graph& g = session_.graph();
   s.empty = g.elements().empty() && g.templates().empty();
-  s.can_undo = session_.CanUndo();
-  s.can_redo = session_.CanRedo();
+  s.can_undo = session_.CanUndo() || arrangement_.CanUndo(session_.at());
+  s.can_redo = session_.CanRedo() || arrangement_.CanRedo(session_.at());
   s.has_selection =
       !std::holds_alternative<std::monostate>(canvas_->selection());
-  s.has_box = std::holds_alternative<std::string>(canvas_->selection());
+  s.has_box = !BoxesIn(canvas_->selection()).empty();
+  s.by_hand = arrangement_.ByHand();
   s.validating = runs_.validating();
   s.running = runs_.running();
   s.busy = busy_ > 0;
@@ -261,6 +362,7 @@ void Document::Restore(const doc::Backup& backup) {
     return;
   }
   if (hot_exit_) hot_exit_->ContinueFrom(backup.id);
+  arrangement_.Clear();
   Opened();
   emit FileChanged();
   emit StateChanged();
@@ -288,9 +390,12 @@ void Document::SetCurrent(bool current) {
   ShowSelection();
 }
 
-void Document::AddFactory(const std::string& factory) {
-  WithFactories({factory}, [this, factory] {
+void Document::AddFactory(const std::string& factory,
+                          std::optional<QPointF> near) {
+  WithFactories({factory}, [this, factory, near] {
+    if (near) arrangement_.PutNext(layoutengine::Placed{near->x(), near->y()});
     Edit([&](doc::Editor& e) { return Problem(e.Add(factory, {})); });
+    arrangement_.PutNext(std::nullopt);
   });
 }
 
@@ -315,7 +420,8 @@ std::optional<std::string> Document::OfferOf(const std::string& box,
   return doc::OfferOf(session_, library_, box, pad);
 }
 
-void Document::Take(const qtui::Dragged& what, const Selection& on) {
+void Document::Take(const qtui::Dragged& what, const Selection& on,
+                    QPointF at) {
   if (what.is_template) {
     AddTemplate(what.name);
   } else if (const auto* box = std::get_if<std::string>(&on)) {
@@ -323,7 +429,7 @@ void Document::Take(const qtui::Dragged& what, const Selection& on) {
   } else if (const auto* link = std::get_if<model::SrcPadKey>(&on)) {
     AddAfter(what.name, link->element, model::PadText(*link), true);
   } else {
-    AddFactory(what.name);
+    AddFactory(what.name, at);
   }
 }
 
@@ -401,11 +507,21 @@ bool Document::untouched() const {
 bool Document::idle() const { return busy_ == 0 && runs_.idle(); }
 
 doc::Why Document::Put(const Change& change) {
+  // The canvas takes the mouse during a run: boxes may be moved then.
+  if (std::string why =
+          commands::WhyOff(Command::kDelete,
+                           {.has_selection = true, .running = runs_.running()});
+      !why.empty()) {
+    return why;
+  }
   doc::Why why = session_.Edit([&](model::Graph& g) {
     doc::Editor editor(g, library_, session_.templates());
     return change(editor);
   });
-  if (!why) Changed();
+  if (!why) {
+    arrangement_.Edited();
+    Changed();
+  }
   return why;
 }
 
@@ -435,6 +551,8 @@ void Document::ShowSelection() {
       ShowIn(properties_, doc::BoxShows(session_, library_, *box));
     } else if (const auto* link = std::get_if<model::SrcPadKey>(&s)) {
       ShowIn(properties_, doc::LinkShows(session_, library_, *link));
+    } else if (const auto* several = std::get_if<Boxes>(&s)) {
+      properties_.ShowSeveral(static_cast<int>(several->size()));
     } else {
       properties_.ShowNothing();
     }

@@ -34,6 +34,7 @@ class PropertyForm : public QWidget {
   ~PropertyForm() override;
 
   void ShowNothing();
+  void ShowSeveral(int boxes);  // selected at once: nothing to set
   // Its writable properties; an object, boxed or pointer one is not text.
   void ShowElement(const std::string& name, const model::FactoryInfo& info,
                    const Values& values);

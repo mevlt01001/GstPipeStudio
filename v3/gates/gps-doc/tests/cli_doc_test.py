@@ -71,6 +71,17 @@ with tempfile.TemporaryDirectory() as tmp:
     at = {b["id"]: b for b in laid.get("boxes", [])}
     check(code == 0 and at["videotestsrc_0"]["width"] == 300 and at["fakesink_1"]["width"] == 180 and
           at["fakesink_1"]["x"] >= at["videotestsrc_0"]["x"] + 300, f"layout: {laid}")
+    code, laid = run("layout", doc, '{"fakesink_1": {"x": 900, "y": 70}}')
+    at = {b["id"]: b for b in laid.get("boxes", [])}
+    check(code == 0 and (at["fakesink_1"]["x"], at["fakesink_1"]["y"]) == (900, 70) and
+          at["videotestsrc_0"]["x"] + 180 <= 900 and at["videotestsrc_0"]["y"] == 70, f"one stays: {laid}")
+    code, part = run("part", doc, "videotestsrc_0", "fakesink_1")
+    other = os.path.join(tmp, "b.conf")
+    run("new", other)
+    code, pasted = run("edit", other, "-", stdin=json.dumps([{"op": "add_part", "text": part.get("text", "")}]))
+    check(code == 0 and len(pasted["created"]) == 2 and pasted["graph"]["links"][0]["caps"] == "video/x-raw",
+          f"part of one, into another: {pasted}")
+    check(run("part", doc, "nobox")[0] == 1, "no such box")
     code, _ = run("layout", doc, "[1]")
     check(code == 2, "sizes are an object")
 

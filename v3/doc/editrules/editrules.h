@@ -9,6 +9,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -39,6 +40,11 @@ struct Ends {
 std::vector<model::PadTemplateInfo> OpenPads(const model::Graph& content,
                                              engine::Catalog& catalog);
 
+// The boxes and the links between them, as a document of its own: what is
+// copied. A pad that was asked for and is linked to nothing now is gone.
+model::Graph PartOf(const model::Graph& graph,
+                    const std::set<std::string>& boxes);
+
 class Editor {
  public:
   // templates: what the document may refer to; without it what is inside a
@@ -62,10 +68,13 @@ class Editor {
                                             const std::string& pad);
   std::variant<Added, std::string> AddTemplate(
       const std::string& name, const Values& parameters);  // a reference to it
-  // Another with the same properties, or parameters; not linked.
-  std::variant<Added, std::string> Duplicate(const std::string& element);
-  Added Append(const model::Graph& other);  // an imported document's elements,
-                                            // under new names, and its links
+  // Others with the same properties, or parameters, and the links between them;
+  // not linked to the rest.
+  std::variant<Added, std::string> Duplicate(
+      const std::set<std::string>& boxes);
+  // Another document's elements and references, under new names, and its links:
+  // imported, pasted. Refused when one of its templates is not found here.
+  std::variant<Added, std::string> Append(const model::Graph& other);
   // Its links, run-time parameters and traces in template copies go too. heal:
   // what it stood between is linked.
   Why Remove(const std::string& element, bool heal);

@@ -22,15 +22,20 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QClipboard>
 #include <QColor>
 #include <QDir>
 #include <QImage>
 #include <QLineEdit>
 #include <QMenu>
 #include <QObject>
+#include <QPlainTextEdit>
+#include <QPoint>
+#include <QPointF>
 #include <QPushButton>
 #include <QSize>
 #include <QStackedWidget>
+#include <QStatusBar>
 #include <QString>
 #include <QTabWidget>
 #include <QTest>
@@ -298,10 +303,11 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
 
   std::puts("-- dropped on the link: in between; where it cannot be: beside");
-  emit w.canvas().Dropped({"queue", false}, model::SrcPadKey{"v", "src", -1});
+  emit w.canvas().Dropped({"queue", false}, model::SrcPadKey{"v", "src", -1},
+                          {});
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 2);
-  emit w.canvas().Dropped({"videotestsrc", false}, Selection("v"));
+  emit w.canvas().Dropped({"videotestsrc", false}, Selection("v"), {});
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 4 && Doc(w).links().size() == 2);
   w.action(Command::kUndo)->trigger();
@@ -334,6 +340,112 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   if (menu) menu->close();
 
   engine.compatible.clear();
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+}
+
+// Boxes put by hand, several at once, copied to another tab.
+void ByHand(Window& w, Written& prompt) {
+  std::puts("-- a box moved: no change of the document, undone in its turn");
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  for (const char* factory : {"videotestsrc", "queue", "fakesink"}) {
+    emit w.elements().FactoryAdded(factory);
+  }
+  GPS_CHECK(Settled(w));
+  const std::string v = Doc(w).elements()[0].name;
+  const std::string q = Doc(w).elements()[1].name;
+  const std::string k = Doc(w).elements()[2].name;
+  const auto at = [&w](const std::string& box) {
+    return *w.canvas().Where(Selection(box));
+  };
+  Drag(w, *w.canvas().PadPoint(v, "src"), at(q));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).links().size() == 1);
+  GPS_CHECK(!w.action(Command::kArrange)->isEnabled());
+  const std::int64_t state = w.session().at();
+  const QPoint laid = at(v) - at(q);
+  Drag(w, at(q), at(q) + QPoint(60, 90));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.session().at() == state && at(v) - at(q) != laid);
+  const QPoint moved = at(v) - at(q);
+  Drag(w, *w.canvas().PadPoint(q, "src"), at(k));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).links().size() == 2);
+  GPS_CHECK((at(v) - at(q) - moved).manhattanLength() <= 2);  // they stay
+  w.action(Command::kUndo)->trigger();                        // the link
+  GPS_CHECK(Doc(w).links().size() == 1 && at(v) - at(q) != laid);
+  w.action(Command::kUndo)->trigger();  // the move
+  GPS_CHECK(Doc(w).links().size() == 1);
+  GPS_CHECK((at(v) - at(q) - laid).manhattanLength() <= 2);
+  w.action(Command::kRedo)->trigger();
+  w.action(Command::kRedo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).links().size() == 2);
+  GPS_CHECK((at(v) - at(q) - moved).manhattanLength() <= 2);
+
+  std::puts("-- several: copied with their link, into another tab");
+  w.activateWindow();  // the keys are the active window's; a menu was open
+  Click(w, Selection(v));
+  QTest::mouseClick(w.canvas().viewport(), Qt::LeftButton, Qt::ControlModifier,
+                    at(q));
+  GPS_CHECK(Settled(w));
+  Shoot(w, "window-several");
+  QTest::keyClick(&w, Qt::Key_C, Qt::ControlModifier);
+  QTest::keyClick(&w, Qt::Key_D, Qt::ControlModifier);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 5 && Doc(w).links().size() == 3);
+  GPS_CHECK_EQ(gps::ui::BoxesIn(w.canvas().selection()).size(), 2U);
+  w.action(Command::kDelete)->trigger();  // the new ones: they are selected
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).Find(v) && Doc(w).Find(q));
+  w.action(Command::kNew)->trigger();
+  GPS_CHECK(Settled(w));
+  QTest::keyClick(&w, Qt::Key_V, Qt::ControlModifier);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
+  QTest::keyClick(&w, Qt::Key_A, Qt::ControlModifier);
+  QTest::keyClick(&w, Qt::Key_X, Qt::ControlModifier);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().empty());
+  QApplication::clipboard()->setText("just words");
+  w.action(Command::kPaste)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().empty() &&
+            Contains(w.statusBar()->currentMessage().toStdString(),
+                     "Nothing to paste"));
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+
+  std::puts("-- laid out again; dropped on a place, it goes there");
+  w.canvas().Select(std::monostate{});
+  emit w.canvas().Dropped({"queue", false}, {}, QPointF(300, 900));
+  GPS_CHECK(Settled(w));
+  const std::string dropped = Doc(w).elements().back().name;
+  GPS_CHECK(at(dropped).y() > at(v).y() + 500);
+  w.action(Command::kArrange)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!w.action(Command::kArrange)->isEnabled());
+  GPS_CHECK((at(v) - at(q) - laid).manhattanLength() <= 2);
+
+  std::puts("-- a copy of words in the log is the log's");
+  w.document().log().Append("these words");
+  auto* words = w.document().log().findChild<QPlainTextEdit*>();
+  GPS_CHECK(words != nullptr);
+  if (words) {
+    w.canvas().SelectAll();
+    GPS_CHECK(Settled(w));
+    words->window()->activateWindow();
+    w.document().findChild<QTabWidget*>()->setCurrentWidget(
+        &w.document().log());
+    words->setFocus();
+    words->selectAll();
+    QTest::keyClick(words, Qt::Key_C, Qt::ControlModifier);
+    GPS_CHECK(Contains(QApplication::clipboard()->text().toStdString(),
+                       "these words"));
+  }
   prompt.saves.push_back(SaveAnswer::kDontSave);
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));
@@ -555,6 +667,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(Doc(w).links().empty());
 
   Newcomer(w, engine, prompt);
+  ByHand(w, prompt);
 
   std::puts("-- import: into a tab of its own, nothing asked");
   engine.on_import = [](const std::string& text)

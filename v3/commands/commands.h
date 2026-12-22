@@ -27,8 +27,13 @@ enum class Command {
   kQuit,
   kUndo,
   kRedo,
-  kDuplicate,  // the selected element, or template
+  kCut,  // the selected boxes and the links between them: kCopy and kDelete
+  kCopy,
+  kPaste,
+  kDuplicate,
   kDelete,
+  kSelectAll,
+  kArrange,  // the layout places every box again
   kValidate,
   kRun,
   kStop,
@@ -44,7 +49,8 @@ struct State {
   bool can_undo = false;
   bool can_redo = false;
   bool has_selection = false;
-  bool has_box = false;  // it is an element or a template, not a link
+  bool has_box = false;  // it is elements or templates, not a link
+  bool by_hand = false;  // a box was moved: the layout is not the studio's
   bool validating = false;
   bool running = false;
   bool busy = false;      // open, import or a catalog question runs off the GUI

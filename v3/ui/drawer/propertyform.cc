@@ -81,6 +81,11 @@ void PropertyForm::ShowNothing() {
   Start("Nothing selected", "Select an element, a template or a link");
 }
 
+void PropertyForm::ShowSeveral(int boxes) {
+  Start(std::to_string(boxes) + " elements selected",
+        "Drag one to move them all");
+}
+
 void PropertyForm::ShowElement(const std::string& name,
                                const model::FactoryInfo& info,
                                const Values& values) {

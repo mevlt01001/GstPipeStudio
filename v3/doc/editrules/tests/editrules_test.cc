@@ -265,7 +265,7 @@ void Twice() {
   Editor e(g, g_engine);
   Ok(e.Connect({"v1", "", "queue", ""}, ""));
   Ok(e.SetProperties("queue", {{"sync", "true"}}));
-  const auto added = e.Duplicate("queue");
+  const auto added = e.Duplicate({"queue"});
   const auto* names = std::get_if<Editor::Added>(&added);
   GPS_CHECK(names && names->names.size() == 1);
   if (names) {
@@ -274,7 +274,29 @@ void Twice() {
               twin->props.at("sync") == "true");
   }
   GPS_CHECK_EQ(g.links().size(), 1U);
-  GPS_CHECK(std::holds_alternative<std::string>(e.Duplicate("nobody")));
+  GPS_CHECK(
+      std::holds_alternative<std::string>(e.Duplicate({"queue", "nobody"})));
+}
+
+void Parts() {
+  std::puts("-- a part: the boxes and the links between them");
+  Graph g = With({"v1", "tee", "queue", "k1"});
+  Editor e(g, g_engine);
+  Ok(e.Connect({"v1", "", "tee", ""}, "video/x-raw"));
+  Ok(e.Connect({"tee", "", "k1", ""}, ""));
+  Ok(e.Connect({"tee", "", "queue", ""}, ""));
+  const Graph part = doc::PartOf(g, {"tee", "queue"});
+  GPS_CHECK(part.elements().size() == 2 && part.Find("tee"));
+  GPS_CHECK_EQ(Links(part), std::string("tee.src_%u#0>queue.sink"));
+  GPS_CHECK_EQ(Asked(part, "tee"), 1);  // k1's pad is gone
+  GPS_CHECK_EQ(g.links().size(), 3U);   // the document is as it was
+
+  std::puts("-- several duplicated: with what links them, not to the rest");
+  const auto added = e.Duplicate({"tee", "queue"});
+  const auto* names = std::get_if<Editor::Added>(&added);
+  GPS_CHECK(names && names->names.size() == 2 && g.elements().size() == 6 &&
+            g.links().size() == 4);
+  GPS_CHECK(doc::PartOf(g, {}).elements().empty());
 }
 
 void Behind() {
@@ -402,7 +424,9 @@ void Values() {
       {"videotestsrc", "src", -1}, {"tee", "sink"}, "video/x-raw", {}});
   other.Add(Graph::Link{
       {"tee", "src_%u", 0}, {"compositor", "sink_%u"}, "", {{"xpos", "7"}}});
-  const auto names = e.Append(other).names;
+  const auto appended = e.Append(other);
+  GPS_CHECK(std::holds_alternative<Editor::Added>(appended));
+  const auto names = std::get<Editor::Added>(appended).names;
   GPS_CHECK(names == (std::vector<std::string>{"videotestsrc_5", "tee_6",
                                                "compositor_7"}) &&
             g.header().next == 8);
@@ -490,7 +514,7 @@ void References() {
   Ok(e.SetProperties("several_cams_0", {{"wide", "5"}}));
   {
     Graph copy = g;  // a reference twice: its parameters too
-    const auto twin = Editor(copy, g_engine).Duplicate("several_cams_0");
+    const auto twin = Editor(copy, g_engine).Duplicate({"several_cams_0"});
     GPS_CHECK(std::holds_alternative<Editor::Added>(twin));
     const std::string* wide = copy.templates().back().Get("prop.wide");
     GPS_CHECK(copy.templates().size() == g.templates().size() + 1 && wide &&
@@ -544,6 +568,7 @@ int main() {
   pads();
   Loops();
   Unlinking();
+  Parts();
   Behind();
   Twice();
   Removing();

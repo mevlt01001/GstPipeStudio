@@ -402,10 +402,16 @@ void Window::BuildMenus() {
   file->addAction(actions_[Command::kCloseTab]);
   file->addAction(actions_[Command::kQuit]);
   QMenu* edit = menus_->addMenu("&Edit");
-  for (Command c : {Command::kUndo, Command::kRedo, Command::kDuplicate,
-                    Command::kDelete}) {
+  for (Command c : {Command::kUndo, Command::kRedo}) {
     edit->addAction(actions_[c]);
   }
+  edit->addSeparator();
+  for (Command c : {Command::kCut, Command::kCopy, Command::kPaste,
+                    Command::kDuplicate, Command::kDelete}) {
+    edit->addAction(actions_[c]);
+  }
+  edit->addSeparator();
+  edit->addAction(actions_[Command::kSelectAll]);
   QMenu* pipeline = menus_->addMenu("&Pipeline");
   for (Command c : {Command::kValidate, Command::kRun, Command::kStop}) {
     pipeline->addAction(actions_[c]);
@@ -452,6 +458,7 @@ void Window::BuildView(QMenu* view) {
   add("Zoom &Out", "Ctrl+-", [this] { canvas().ZoomBy(-1); });
   add("&Actual Size", "Ctrl+0", [this] { canvas().Zoom(1); });
   add("&Fit the Pipeline", "Ctrl+9", [this] { canvas().Fit(); });
+  view->addAction(actions_[Command::kArrange]);
   view->addSeparator();
   const auto step = [this](int by) {
     const int count = tabs_->count();
@@ -778,12 +785,15 @@ void Window::ShowMenu(const QPoint& at) {
     });
   }
   if (!std::holds_alternative<std::monostate>(selection)) {
-    if (std::holds_alternative<std::string>(selection)) {
-      menu->addAction(actions_[Command::kDuplicate]);
+    if (!BoxesIn(selection).empty()) {
+      for (Command c : {Command::kCut, Command::kCopy, Command::kDuplicate}) {
+        menu->addAction(actions_[c]);
+      }
     }
     menu->addAction(actions_[Command::kDelete]);
     menu->addSeparator();
   }
+  menu->addAction(actions_[Command::kPaste]);
   QAction* add = menu->addAction("Add an element…");
   add->setEnabled(can_edit);
   connect(add, &QAction::triggered, this, [this] { OpenPalette(); });
@@ -794,6 +804,7 @@ void Window::ShowMenu(const QPoint& at) {
   menu->addSeparator();
   connect(menu->addAction("Zoom to fit"), &QAction::triggered, this,
           [this] { canvas().Fit(); });
+  menu->addAction(actions_[Command::kArrange]);
   menu->addAction(actions_[Command::kValidate]);
   menu->addAction(actions_[Command::kRun]);
   menu->popup(at);
