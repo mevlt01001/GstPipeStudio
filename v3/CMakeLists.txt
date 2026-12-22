@@ -47,13 +47,13 @@ add_subdirectory(${GPS_REPO_ROOT}/sdk/element sdk)  # in <build>/sdk, beside bin
 
 # Leaves only; inner folders group them. Order follows the uses levels.
 foreach(m commands layoutengine geometry json calls cppliteral os/cli os/clock os/files os/process os/places os/machine os/toolchain nvidia/badge forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store model/padkey model/caps model/catalog model/factoryfilter model/plan model/graph model/meter model/history gst/base gst/value gst/pipeline gst/parse gst/registry
-          engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/planning doc/editrules doc/editops doc/session doc/validationschedule doc/library doc/environment doc/support doc/trend doc/backups doc/versions doc/projectfile doc/hotexit doc/diagram doc/arrangement doc/view wire ai/transport ai/audit ai/clients ship/manifest ship/module ship/package forge/workshop forge/draft forge/trial ai/tools gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-element gates/gps-ship gates/gps-mcp gates/gps-doc gates/gps-doctor gates/gps-project gates/gps-engine-worker gates/gstgpsconf)
+          engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops doc/session doc/validationschedule doc/library doc/environment doc/support doc/trend doc/backups doc/versions doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view wire ai/transport ai/audit ai/clients ship/manifest ship/module ship/package forge/workshop forge/draft forge/trial ai/tools gates/gps-run gates/gps-update gates/gps-inspect gates/gps-monitor gates/gps-import gates/gps-element gates/gps-ship gates/gps-mcp gates/gps-doc gates/gps-doctor gates/gps-project gates/gps-engine-worker gates/gstgpsconf)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${m}/CMakeLists.txt)
         add_subdirectory(${m})
     endif()
 endforeach()
 if(Qt6_FOUND)
-    foreach(m qtui ui/codeview ui/blocksview ui/definitionform ui/trialview ui/elementstudio ui/canvas ui/drawer ui/panes ui/topbar ui/palette ui/fileflow ui/runflow ui/exportflow ui/elementflow ui/document ui/window gates/gstpipestudio)
+    foreach(m qtui ui/codeview ui/blocksview ui/definitionform ui/trialview ui/elementstudio ui/canvas ui/drawer ui/panes ui/topbar ui/sidebar ui/history ui/explorer ui/palette ui/fileflow ui/runflow ui/exportflow ui/elementflow ui/document ui/window gates/gstpipestudio)
         add_subdirectory(${m})
     endforeach()
     add_subdirectory(packaging)  # the .deb (scripts/make_deb.sh)

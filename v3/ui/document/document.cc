@@ -76,7 +76,8 @@ Document::Document(Shared shared)
     : library_(shared.library),
       prompt_(shared.prompt),
       properties_(shared.properties),
-      session_(library_, std::move(shared.template_libraries)),
+      session_(library_, std::move(shared.template_libraries),
+               std::move(shared.projects)),
       canvas_(new CanvasView),
       validation_(new ValidationPane),
       log_(new LogPane),
@@ -366,6 +367,25 @@ void Document::Restore(const doc::Backup& backup) {
   Opened();
   emit FileChanged();
   emit StateChanged();
+}
+
+void Document::BackTo(const std::string& version, const std::string& when) {
+  std::string why = commands::WhyOff(
+      Command::kDelete,
+      {.has_selection = true, .running = runs_.running(), .busy = busy_ > 0});
+  if (why.empty()) why = session_.BackTo(version).value_or("");
+  if (!why.empty()) {
+    emit Said(why);
+    return;
+  }
+  arrangement_.Edited();
+  // It may have elements this one had not.
+  WithFactories(doc::FactoriesOf(session_, session_.graph()), [this, when] {
+    Changed();
+    canvas_->Fit();
+    emit Said("Back to how it was until " + when +
+              ". Save keeps it, Ctrl+Z undoes it");
+  });
 }
 
 void Document::KeepBackup() {

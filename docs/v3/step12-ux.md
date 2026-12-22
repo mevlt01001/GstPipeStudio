@@ -56,8 +56,32 @@ pipeline as it does in a trial (`forge::TestPicture`), and unnamed tabs are numb
 From the command line: `gps-doc part <conf> <box>...`, the operations `add_part` and `duplicate_element` (several names
 with commas), and `gps-doc layout` with the places that stay.
 
-## 5. Still v2's
+## 5. Earlier versions and projects (step 13b)
 
-Version history and projects in the window
-(`gps-project` has them), a notice when a file changes on the disk, settings, a first tour, notifications, the bridge
+The rail has three buttons: Elements, Project, History. A click on another's shows its panel, on the shown one's hides it.
+
+- **Every save keeps what it goes over** (D20), in a project or not, from the window, `gps-doc` and an AI alike: the
+  newest 50, in `.gpsstudio/history/` beside the file (v2's place). v2 did so for projects only.
+- **History** (View > Version History, Ctrl+H): each version by its time and by what the save after it did ("added
+  queue_3; changed nvinfer_1"). Going back is a change like any other: undone with Ctrl+Z, in the file only once saved.
+- **Project** (File > New Project, Ctrl+Shift+N; Open Project, Ctrl+Shift+O): the folder's pipelines and the copies of
+  templates they use. It follows the document in front, and the folder when files come or go from outside. New Pipeline
+  makes one and opens it; Delete moves one to the desktop's trash, refused while it is open. All Projects: those known.
+- Not done: renaming a pipeline here; removing a project.
+
+| Module | Its part |
+|---|---|
+| `doc.timeline` (C68, new) | how two versions are compared, and in which words |
+| `doc.session` | `Save` keeps what it goes over and tells the project; `BackTo` a version |
+| `doc.projectfile` | `NewProject`, `AddPipeline`, `RemovePipeline`, `ContentsOf` (they were the program's) |
+| `ui.sidebar` (new) | how the panels take turns |
+| `ui.explorer`, `ui.history` (new) | how a project and the versions are shown |
+| `qtui` | `rows`: a list's row of two lines, the element list's too |
+
+From the command line: `gps-doc versions <conf>` (with `then`), `gps-doc restore <conf> <saved>`,
+`gps-project add <folder> <name>`, `gps-project remove <conf>`.
+
+## 6. Still v2's
+
+A notice when a file changes on the disk, settings, a first tour, notifications, the bridge
 that lets an AI drive the open window.

@@ -13,8 +13,8 @@
 #include <variant>
 #include <vector>
 
+#include "doc/conffile/conffile.h"
 #include "doc/templates/templates.h"
-#include "doc/versions/versions.h"
 #include "model/graph/graph.h"
 #include "os/files/files.h"
 
@@ -22,6 +22,7 @@ namespace gps::doc {
 namespace {
 
 constexpr const char* kConfSection = "conf ";
+constexpr const char* kSuffix = ".conf";
 
 std::string NameOf(const std::string& path) {
   return path.substr(path.rfind('/') + 1);
@@ -143,10 +144,44 @@ std::optional<std::string> ProjectFile::Save() const {
   return os::WriteFileAtomic(path_, text);
 }
 
-std::optional<std::string> BeforeSave(const std::string& conf,
-                                      const std::string& replacement) {
-  if (!ProjectFile::Of(conf)) return std::nullopt;
-  return KeepVersion(conf, replacement);
+ProjectContents ContentsOf(const std::string& folder) {
+  return {os::FilesIn(folder, kSuffix),
+          os::FilesIn(folder + "/templates", kSuffix)};
+}
+
+Made NewProject(const std::string& folder, const std::string& list_file) {
+  if (os::Exists(ProjectFile::PathFor(folder)) ||
+      os::Exists(ProjectFile::MainConf(folder))) {
+    return {"", "there is a project at " + folder + " already"};
+  }
+  if (auto why = os::MakeFolder(folder)) return {"", *why};
+  return AddPipeline(folder, NameOf(folder), list_file);
+}
+
+Made AddPipeline(const std::string& folder, const std::string& name,
+                 const std::string& list_file) {
+  const std::string file = name.ends_with(kSuffix) ? name : name + kSuffix;
+  if (file[0] == '.' || file.find('/') != std::string::npos) {
+    return {"", "\"" + name + "\" is no name for a file"};
+  }
+  const std::string conf = folder + "/" + file;
+  if (os::Exists(conf)) return {"", "there is a file at " + conf + " already"};
+  const model::Graph empty;
+  if (auto why = os::WriteFileAtomic(conf, WriteConf(empty))) return {"", *why};
+  ProjectFile p = ProjectFile::Load(ProjectFile::PathFor(folder));
+  p.Record(conf, empty, FileSource(folder, {}));
+  if (auto why = p.Save()) return {"", *why};
+  if (auto why = RememberProject(list_file, p.path())) return {"", *why};
+  return {conf, ""};
+}
+
+std::optional<std::string> RemovePipeline(const std::string& conf,
+                                          const std::string& trash) {
+  if (auto why = os::MoveToTrash(conf, trash)) return why;
+  const std::optional<std::string> project = ProjectFile::Of(conf);
+  if (!project) return std::nullopt;
+  ProjectFile p = ProjectFile::Load(*project);
+  return p.Forget(conf) ? p.Save() : std::nullopt;
 }
 
 std::optional<std::string> AfterSave(const std::string& conf,
@@ -163,6 +198,7 @@ std::optional<std::string> AfterSave(const std::string& conf,
 
 std::optional<std::string> RememberProject(const std::string& list_file,
                                            const std::string& project) {
+  if (list_file.empty()) return std::nullopt;
   std::vector<std::string> all = Projects(list_file);
   const std::string path = os::AbsolutePath(project);
   if (std::find(all.begin(), all.end(), path) != all.end()) return std::nullopt;

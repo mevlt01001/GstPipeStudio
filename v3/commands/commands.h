@@ -18,6 +18,9 @@ enum class Command {
   kSave,
   kSaveAs,
   kSaveTemplate,
+  kNewProject,   // a folder of pipelines (doc.projectfile)
+  kOpenProject,  // one of them, or any folder
+  kHistory,      // the document's earlier versions, listed
   kImport,
   kExport,  // the document as a shared library (ship.package)
   kCloseTab,

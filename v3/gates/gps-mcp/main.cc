@@ -192,7 +192,7 @@ int Serve(const std::string& audit_folder) {
   const os::Places places = os::places();
   engine::SupervisorEngine engine(
       {places.worker, {forge::Binaries(places.plugins)}});
-  doc::Session session(engine, places.TemplateLibraries());
+  doc::Session session(engine, places.TemplateLibraries(), places.projects);
   ai::AuditLog log(audit_folder.empty() ? places.mcp_audit : audit_folder);
   forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
   ai::Server server({session, engine, workshop, places.package_kit}, log,

@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,6 +28,8 @@
 #include <QDir>
 #include <QImage>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QListWidgetItem>
 #include <QMenu>
 #include <QObject>
 #include <QPlainTextEdit>
@@ -39,12 +42,14 @@
 #include <QString>
 #include <QTabWidget>
 #include <QTest>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <Qt>
 
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
+#include "doc/projectfile/projectfile.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
 #include "forge/trial/trial.h"
@@ -62,10 +67,13 @@
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
 #include "ui/elementstudio/elementstudio.h"
+#include "ui/explorer/explorer.h"
+#include "ui/history/history.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
+#include "ui/sidebar/sidebar.h"
 #include "ui/topbar/topbar.h"
 
 namespace engine = gps::engine;
@@ -107,6 +115,12 @@ struct Written : gps::qtui::Prompt {
   }
   std::optional<std::string> AskOpenPath() override { return Next(paths); }
   std::optional<std::string> AskSavePath() override { return Next(paths); }
+  std::optional<std::string> AskFolder(const std::string&) override {
+    return Next(paths);
+  }
+  std::optional<std::string> AskProject(const std::string&) override {
+    return Next(paths);
+  }
   std::optional<gps::qtui::PackageAnswer> AskPackage(
       const gps::qtui::PackageAnswer& p) override {
     proposed = p.name;
@@ -194,6 +208,93 @@ void Type(QLineEdit* line, const std::string& text) {
 }
 
 const model::Graph& Doc(const Window& w) { return w.session().graph(); }
+
+// The left side: a project made, gone through and emptied; the way back to
+// what a save went over.
+void Projects(engine::Engine& engine, const Window::Folders& folders,
+              const std::function<gps::doc::Readiness()>& check,
+              Written& prompt) {
+  std::puts("-- a new project: made, shown on the left, its pipeline opened");
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.side().Shows(&w.elements()));
+  const std::string yard = folders.project_location + "/yard";
+  prompt.paths.push_back(yard);
+  w.action(Command::kNewProject)->trigger();
+  GPS_CHECK(Settled(w));
+  gps::ui::Explorer& project = w.explorer();
+  GPS_CHECK(w.side().Shows(&project) && project.folder() == yard);
+  GPS_CHECK(w.session().path() == yard + "/yard.conf" && w.tabs().count() == 1);
+  GPS_CHECK(gps::doc::Projects(folders.projects).size() == 1);
+
+  std::puts("-- one more pipeline in it; a name taken says so");
+  prompt.names = {"night", "night"};
+  project.NewPipeline();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.session().path() == yard + "/night.conf" &&
+            project.list().count() == 2 &&
+            project.list().currentItem()->text() == "night");
+  project.NewPipeline();
+  GPS_CHECK(!prompt.errors.empty() &&
+            Contains(prompt.errors.back(), "already"));
+  prompt.errors.clear();
+
+  std::puts("-- each save keeps what it went over; back to it, and undone");
+  w.action(Command::kHistory)->trigger();
+  GPS_CHECK(w.side().Shows(&w.history()));
+  GPS_CHECK_EQ(w.history().list().count(), 0);
+  for (int i = 0; i < 2; ++i) {
+    emit w.elements().FactoryAdded("fakesink");
+    GPS_CHECK(Settled(w));
+    w.action(Command::kSave)->trigger();
+    GPS_CHECK(Settled(w));
+  }
+  GPS_CHECK_EQ(w.history().list().count(), 2);
+  Shoot(w, "window-history");
+  w.history().list().setCurrentRow(0);
+  emit w.history().list().itemActivated(w.history().list().currentItem());
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 1 && w.session().modified());
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 2 && !w.session().modified());
+
+  std::puts("-- opened from the list; to the trash, not while it is open");
+  w.side().Show(&project);
+  Shoot(w, "window-project");
+  GPS_CHECK_EQ(project.list().count(), 2);
+  QTest::keyClick(&project.list(), Qt::Key_Delete);  // night, in front
+  GPS_CHECK(gps::os::Exists(yard + "/night.conf"));
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+  project.list().setCurrentRow(0);
+  QTest::keyClick(&project.list(), Qt::Key_Delete);
+  GPS_CHECK(!gps::os::Exists(yard + "/night.conf") &&
+            project.list().count() == 1);
+  emit project.list().itemActivated(project.list().item(0));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.session().path() == yard + "/yard.conf");
+
+  std::puts("-- a file put in the folder from outside is seen");
+  GPS_CHECK(!gps::os::WriteFileAtomic(yard + "/west.conf", ""));
+  GPS_CHECK(QTest::qWaitFor([&] { return project.list().count() == 2; }));
+
+  std::puts("-- the projects known; a click on the shown one's button hides");
+  project.ShowFolder("");
+  GPS_CHECK_EQ(project.list().count(), 1);
+  Shoot(w, "window-projects");
+  emit project.list().itemActivated(project.list().item(0));
+  GPS_CHECK(project.folder() == yard);
+  const auto buttons = w.side().rail()->findChildren<QToolButton*>();
+  GPS_CHECK_EQ(buttons.size(), 3);
+  buttons[1]->click();
+  GPS_CHECK(!w.side().isVisible() && !w.side().Shows(&project));
+  buttons[0]->click();
+  GPS_CHECK(w.side().Shows(&w.elements()));
+  GPS_CHECK(w.close());
+}
 
 // Made, opened in its studio, built (there is no SDK here: it fails), closed
 // and opened again.
@@ -780,13 +881,23 @@ int main(int argc, char** argv) {
     GPS_CHECK(gps::doc::Backups(backups).List().empty());
   }
 
+  Projects(engine,
+           {{library},
+            {},
+            elements,
+            "",
+            folder.path() + "/known",
+            folder.path() + "/trash",
+            folder.path()},
+           check, prompt);
+
   std::puts("-- the engine not ready: why, and Retry");
   ready = false;
   Window late(engine, {{library}, {}, elements, ""}, check, &prompt);
   late.show();
   late.Start();
   GPS_CHECK(Settled(late));
-  auto* center = late.findChild<QStackedWidget*>();
+  auto* center = late.findChild<QStackedWidget*>("Center");
   GPS_CHECK_EQ(center->currentIndex(), 1);
   GPS_CHECK(!late.action(Command::kImport)->isEnabled());
   Shoot(late, "window-not-ready");

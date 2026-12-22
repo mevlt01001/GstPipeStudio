@@ -84,7 +84,10 @@ int main(int argc, char** argv) {
                          {places.TemplateLibraries(),
                           {places.package_kit, places.plugins},
                           {places.plugins, places.element_sdk},
-                          places.backups},
+                          places.backups,
+                          places.projects,
+                          places.trash,
+                          places.home + "/workspace/GstPipeStudio"},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,

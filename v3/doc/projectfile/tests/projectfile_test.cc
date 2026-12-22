@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "doc/templates/templates.h"
-#include "doc/versions/versions.h"
 #include "model/graph/graph.h"
 #include "os/files/files.h"
 #include "testing/check.h"
@@ -58,18 +57,34 @@ int main() {
   ProjectFile less = back;
   GPS_CHECK(less.Forget("b.conf") && !less.Forget("b.conf"));
 
-  std::puts("-- a save in a project: the old file kept, then recorded");
+  std::puts("-- a save in a project: recorded; outside of one: nothing");
   const std::string c = folder + "/c.conf";
-  GPS_CHECK(!gps::os::WriteFileAtomic(c, "old"));
-  GPS_CHECK(!gps::doc::BeforeSave(c, "new"));
-  GPS_CHECK(gps::doc::Versions(c).size() == 1);
+  GPS_CHECK(!gps::os::WriteFileAtomic(c, "new"));
   GPS_CHECK(!gps::doc::AfterSave(c, doc, source, tmp.path() + "/list"));
   GPS_CHECK(ProjectFile::Load(p.path()).TemplatesOf("c.conf").size() == 2);
   GPS_CHECK(gps::doc::Projects(tmp.path() + "/list").size() == 1);
-  const std::string out = tmp.path() + "/out.conf";  // no project: nothing
-  GPS_CHECK(!gps::os::WriteFileAtomic(out, "old"));
-  GPS_CHECK(!gps::doc::BeforeSave(out, "new") &&
-            gps::doc::Versions(out).empty());
+  GPS_CHECK(!gps::doc::AfterSave(tmp.path() + "/out.conf", doc, source, ""));
+
+  std::puts("-- made, a pipeline more, one to the trash");
+  const std::string yard = tmp.path() + "/sites/yard";
+  const std::string made_list = tmp.path() + "/made";
+  gps::doc::Made made = gps::doc::NewProject(yard, made_list);
+  GPS_CHECK(made.why.empty() && made.conf == yard + "/yard.conf");
+  GPS_CHECK(!gps::doc::NewProject(yard, made_list).why.empty());
+  made = gps::doc::AddPipeline(yard, "night", made_list);
+  GPS_CHECK(made.why.empty() && made.conf == yard + "/night.conf");
+  for (const char* bad : {"night.conf", "", "a/b", ".."}) {
+    GPS_CHECK(!gps::doc::AddPipeline(yard, bad, made_list).why.empty());
+  }
+  GPS_CHECK(!gps::os::WriteFileAtomic(yard + "/templates/cam.conf", ""));
+  GPS_CHECK_EQ(gps::doc::ContentsOf(yard).pipelines.size(), 2U);
+  GPS_CHECK_EQ(gps::doc::ContentsOf(yard).templates.size(), 1U);
+  GPS_CHECK(gps::doc::Projects(made_list).size() == 1);
+  GPS_CHECK(!gps::doc::RemovePipeline(made.conf, tmp.path() + "/trash"));
+  GPS_CHECK(!gps::os::Exists(made.conf) &&
+            gps::os::Exists(tmp.path() + "/trash/files/night.conf") &&
+            ProjectFile::Load(ProjectFile::PathFor(yard)).Confs().size() == 1);
+  GPS_CHECK(gps::doc::RemovePipeline(made.conf, tmp.path() + "/trash"));
 
   std::puts("-- the user's list: a project gone from the disk drops out");
   const std::string list = tmp.path() + "/state/projects";

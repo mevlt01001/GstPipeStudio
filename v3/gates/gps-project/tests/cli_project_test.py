@@ -65,6 +65,16 @@ def main():
         code, outside = run("record", alone)
         check(code == 1 and "not part of a project" in outside["error"], f"outside: {outside}")
 
+        print("-- add: one more pipeline; remove: to the trash")
+        code, added = run("add", folder, "night")
+        night = os.path.join(folder, "night.conf")
+        check(code == 0 and night in added["pipelines"] and os.path.join(folder, "templates", "rig.conf") in added["copies"],
+              f"add: {added}")
+        code, bad = run("add", folder, "night")
+        check(code == 1 and "already" in bad["error"], f"add twice: {bad}")
+        code, left = run("remove", night)
+        check(code == 0 and night not in left["pipelines"] and not os.path.exists(night), f"remove: {left}")
+
         print("-- usage")
         for args in ([], ["new"], ["what", folder], ["list", "x"]):
             code, d = run(*args)

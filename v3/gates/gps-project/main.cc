@@ -1,6 +1,8 @@
 // main.cc – gps-project: projects, folders of pipelines, from the command line
 // (docs/v3/step8-core.md, 8g).
 //   gps-project new <folder>          the folder, its main pipeline, its file
+//   gps-project add <folder> <name>   one more, empty pipeline in it
+//   gps-project remove <pipeline.conf>   out of it, the file to the trash
 //   gps-project show <folder | file.gpsproj>
 //   gps-project record <pipeline.conf>   it was saved: its project learns it
 //   gps-project forget <pipeline.conf>   it left its project
@@ -12,6 +14,7 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -32,7 +35,8 @@ namespace doc = gps::doc;
 namespace os = gps::os;
 
 const char* const kUsage =
-    "gps-project new <folder> | show <folder | file.gpsproj> | record "
+    "gps-project new <folder> | add <folder> <name> | remove <pipeline.conf> "
+    "| show <folder | file.gpsproj> | record "
     "<pipeline.conf> | forget <pipeline.conf> | list | using <template>";
 
 int Usage(os::JsonOut& out, const std::string& message) {
@@ -72,6 +76,13 @@ int Show(os::JsonOut& out, const std::string& path) {
   }
   w.End().Key("templates");
   Used(w, p.Templates());
+  const doc::ProjectContents there = doc::ContentsOf(os::FolderOf(path));
+  for (const auto& [key, files] : {std::pair{"pipelines", &there.pipelines},
+                                   std::pair{"copies", &there.templates}}) {
+    w.Key(key).BeginArray();  // the files on the disk
+    for (const std::string& file : *files) w.String(file);
+    w.End();
+  }
   out.Line(w.End().str());
   return 0;
 }
@@ -111,24 +122,22 @@ int Changed(os::JsonOut& out, const os::Places& places, const std::string& conf,
   return Show(out, p.path());
 }
 
-int New(os::JsonOut& out, const os::Places& places, const std::string& folder) {
-  const std::string conf = doc::ProjectFile::MainConf(folder);
-  if (os::Exists(doc::ProjectFile::PathFor(folder)) || os::Exists(conf)) {
-    return Failed(out, "there is a project at " + folder + " already");
-  }
-  if (auto why = os::MakeFolder(folder)) return Failed(out, *why);
-  if (auto why =
-          os::WriteFileAtomic(conf, doc::WriteConf(gps::model::Graph{}))) {
+// What was made is told as its project now is.
+int Told(os::JsonOut& out, const doc::Made& made) {
+  if (!made.why.empty()) return Failed(out, made.why);
+  return Show(out, doc::ProjectFile::PathFor(os::FolderOf(made.conf)));
+}
+
+int Remove(os::JsonOut& out, const os::Places& places,
+           const std::string& conf) {
+  if (auto why = doc::RemovePipeline(conf, places.trash)) {
     return Failed(out, *why);
   }
-  doc::ProjectFile p =
-      doc::ProjectFile::Load(doc::ProjectFile::PathFor(folder));
-  p.Record(conf, gps::model::Graph{}, doc::FileSource(folder, {}));
-  if (auto why = p.Save()) return Failed(out, *why);
-  if (auto why = doc::RememberProject(places.projects, p.path())) {
-    return Failed(out, *why);
-  }
-  return Show(out, p.path());
+  const std::string project = doc::ProjectFile::PathFor(os::FolderOf(conf));
+  if (os::Exists(project)) return Show(out, project);
+  gps::json::Writer w;
+  out.Line(w.BeginObject().Key("ok").Boolean(true).End().str());
+  return 0;
 }
 
 }  // namespace
@@ -141,9 +150,16 @@ int main(int argc, char** argv) {
   if (command == "list" && args.size() == 1) {
     return Paths(out, doc::Projects(places.projects));
   }
+  if (command == "add" && args.size() == 3) {
+    return Told(out, doc::AddPipeline(os::AbsolutePath(args[1]), args[2],
+                                      places.projects));
+  }
   if (args.size() != 2) return Usage(out, kUsage);
   const std::string path = os::AbsolutePath(args[1]);
-  if (command == "new") return New(out, places, path);
+  if (command == "new") {
+    return Told(out, doc::NewProject(path, places.projects));
+  }
+  if (command == "remove") return Remove(out, places, path);
   if (command == "show") {
     return Show(out,
                 os::IsFolder(path) ? doc::ProjectFile::PathFor(path) : path);

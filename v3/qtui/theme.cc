@@ -238,7 +238,8 @@ QToolButton#Primary:disabled { background: @box; color: @disabled; }
 QToolButton#LinkButton { border: 0; color: @accent; padding: 2px 4px; }
 QToolButton#LockedPart { border: 0; color: @muted; padding: 2px 4px; }
 QToolButton#LinkButton:hover { text-decoration: underline; }
-QLabel#Hint, QLabel#PartWhat { color: @muted; }
+QLabel#Hint, QLabel#PartWhat, QLabel#Muted { color: @muted; }
+QLabel#ProjectName { font-weight: 600; font-size: 11pt; }
 QLabel#Banner { background: @box; color: @warning; padding: 6px 12px; }
 QLabel#FormError { color: @error; }
 QFrame#Part, QFrame#PropertyCard { border: 1px solid @line;

@@ -33,6 +33,7 @@ class C_0015569221689972024407 {
 -Say(const std::string & text) : void
 +SchemeAction(qtui::Scheme scheme) const : QAction *
 +SchemeChosen(qtui::Scheme scheme) : void
+-ShowHistory() : void
 -ShowMenu(const QPoint & at) : void
 +ShowRecent(const std::vector<std::string> & paths) : void
 +ShowScheme(qtui::Scheme scheme) : void
@@ -46,6 +47,8 @@ class C_0015569221689972024407 {
 #closeEvent(QCloseEvent * event) : void
 +document() const : ui::Document &
 +elements() const : ui::ElementList &
++explorer() const : ui::Explorer &
++history() const : ui::HistoryPane &
 +idle() const : bool
 +log() const : ui::LogPane &
 +metaObject() const : const QMetaObject *
@@ -55,6 +58,7 @@ class C_0015569221689972024407 {
 +qt_metacast(const char *) : void *
 {static} -qt_static_metacall(QObject *, QMetaObject::Call, int, void **) : void
 +session() const : const doc::Session &
++side() const : ui::SideBar &
 +studio() const : ui::ElementStudio *
 +tabs() const : QTabWidget &
 {static} +tr(const char * s, const char * c = nullptr, int n = -1) : QString
@@ -70,8 +74,10 @@ __
 -custom_ : ui::ElementFlow
 -document_ : ui::Document *
 -elements_ : ui::ElementList *
+-explorer_ : ui::Explorer *
 -factories_ : std::vector<model::FactoryEntry>
 -folders_ : ui::Window::Folders
+-history_ : ui::HistoryPane *
 -inspector_ : QWidget *
 -library_ : doc::Library
 -menus_ : QMenuBar *
@@ -88,8 +94,7 @@ __
 -refresh_timer_ : QTimer
 -retry_ : QPushButton *
 -schemes_ : std::map<qtui::Scheme,QAction *>
--show_side_ : QToolButton *
--side_ : QWidget *
+-side_ : ui::SideBar *
 -sides_ : QByteArray
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
@@ -102,7 +107,10 @@ __
 +backups : std::string
 +elements : forge::WorkshopOptions
 +packaging : ExportFlow::Folders
++project_location : std::string
++projects : std::string
 +template_libraries : std::vector<std::string>
++trash : std::string
 }
 class "ui::PropertyForm" as C_0000187481565799218857
 class C_0000187481565799218857 {
@@ -118,6 +126,18 @@ __
 }
 class "ui::CommandPalette" as C_0006534498053271132846
 class C_0006534498053271132846 {
+__
+}
+class "ui::HistoryPane" as C_0008224316799483200566
+class C_0008224316799483200566 {
+__
+}
+class "ui::SideBar" as C_0010860751095462467795
+class C_0010860751095462467795 {
+__
+}
+class "ui::Explorer" as C_0010920402097511255726
+class C_0010920402097511255726 {
 __
 }
 class "ui::LogPane" as C_0011620295307077233600
@@ -144,6 +164,9 @@ C_0015569221689972024407 ..> C_0002794256366161337099
 C_0015569221689972024407 o-- C_0002682346194768532382 : -folders_
 C_0015569221689972024407 --> C_0017920606684520224913 : -elements_
 C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
+C_0015569221689972024407 --> C_0010920402097511255726 : -explorer_
+C_0015569221689972024407 --> C_0008224316799483200566 : -history_
+C_0015569221689972024407 --> C_0010860751095462467795 : -side_
 C_0015569221689972024407 --> C_0006534498053271132846 : -palette_
 C_0002682346194768532382 --+ C_0015569221689972024407
 

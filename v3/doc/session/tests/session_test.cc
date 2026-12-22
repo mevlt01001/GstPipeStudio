@@ -11,6 +11,8 @@
 #include <variant>
 #include <vector>
 
+#include "doc/projectfile/projectfile.h"
+#include "doc/versions/versions.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
 #include "model/graph/graph.h"
@@ -200,6 +202,31 @@ int main() {
     GPS_CHECK(!r.Save("", false) && !r.modified());
     Session u(engine, {});
     GPS_CHECK(!u.Restore("", text) && u.path().empty() && u.modified());
+  }
+
+  std::puts("-- a save keeps what it went over; back to it, as a change");
+  {
+    const std::string yard = folder.path() + "/yard";
+    const std::string list = folder.path() + "/projects";
+    const std::string conf = gps::doc::NewProject(yard, "").conf;
+    Session v(engine, {}, list);
+    GPS_CHECK(!v.Open(conf));
+    const auto add = [&v](const std::string& name) {
+      return v.Edit([&](gps::model::Graph& g) -> std::optional<std::string> {
+        g.Add(gps::model::Graph::Element{name, "queue", "", {}, {}, {}});
+        return std::nullopt;
+      });
+    };
+    GPS_CHECK(!add("one") && !v.Save("", false) && !add("two") &&
+              !v.Save("", false));
+    GPS_CHECK(gps::doc::Projects(list).size() == 1);  // its project is told
+    const auto versions = gps::doc::Versions(conf);
+    GPS_CHECK_EQ(versions.size(), 2U);
+    GPS_CHECK(!v.BackTo(versions.front().path) && v.modified() &&
+              v.graph().elements().size() == 1);
+    v.Undo();
+    GPS_CHECK(!v.modified() && v.graph().elements().size() == 2);
+    GPS_CHECK(Says(v.BackTo(yard + "/none"), "cannot read"));
   }
 
   std::puts("-- templates: beside the file, then the library");

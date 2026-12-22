@@ -44,10 +44,13 @@ engine::Report Play(engine::Engine& engine, const ValidationJob& job,
 
 class Session {
  public:
-  // The last library is the user's own: where a template is saved.
-  Session(engine::Engine& engine, std::vector<std::string> template_libraries)
+  // The last library is the user's own: where a template is saved. projects:
+  // the file that lists the user's projects; "": there is none.
+  Session(engine::Engine& engine, std::vector<std::string> template_libraries,
+          std::string projects = "")
       : engine_(engine),
         libraries_(std::move(template_libraries)),
+        projects_(std::move(projects)),
         history_(model::Graph{}) {}
 
   const model::Graph& graph() const { return graph_; }
@@ -74,8 +77,12 @@ class Session {
   std::optional<std::string> Save(
       const std::string& path,
       bool overwrite);  // "": the file it is in; overwrite: another file that
-                        // is there
-  void New();           // an empty document in no file; what was there is gone
+                        // is there. What it goes over is kept (doc.versions),
+                        // and the file's project learns of it
+  // The document as an earlier version was (doc::Version::path): a change like
+  // any other, undone and saved as one.
+  std::optional<std::string> BackTo(const std::string& version);
+  void New();  // an empty document in no file; what was there is gone
   // Work that was not saved, back from hot exit's backup: text, as a .conf, of
   // the file at path ("": in none). Modified until saved; not over changes.
   std::optional<std::string> Restore(const std::string& path,
@@ -121,6 +128,7 @@ class Session {
 
   engine::Engine& engine_;
   std::vector<std::string> libraries_;
+  std::string projects_;
   model::History history_;
   model::Graph graph_;  // shown; what is saved
   std::string path_;

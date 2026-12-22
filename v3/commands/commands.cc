@@ -13,7 +13,8 @@ namespace {
 
 constexpr std::array kAll = {
     Command::kNew,         Command::kOpen,         Command::kSave,
-    Command::kSaveAs,      Command::kSaveTemplate, Command::kImport,
+    Command::kSaveAs,      Command::kSaveTemplate, Command::kNewProject,
+    Command::kOpenProject, Command::kHistory,      Command::kImport,
     Command::kExport,      Command::kCloseTab,     Command::kNewElement,
     Command::kOpenElement, Command::kBuildElement, Command::kQuit,
     Command::kUndo,        Command::kRedo,         Command::kCut,
@@ -88,6 +89,15 @@ CommandText TextOf(Command command) {
     case Command::kSaveTemplate:
       return {"Save as &template…", "Ctrl+G",
               "Keeps this pipeline to be used as one box in others"};
+    case Command::kNewProject:
+      return {"New Pro&ject…", "Ctrl+Shift+N",
+              "A folder that keeps the pipelines of one job together"};
+    case Command::kOpenProject:
+      return {"Open Projec&t…", "Ctrl+Shift+O",
+              "Shows a folder's pipelines on the left"};
+    case Command::kHistory:
+      return {"Version &History", "Ctrl+H",
+              "What each save went over, and the way back to it"};
     case Command::kImport:
       return {"New from &gst-launch…", "Ctrl+Shift+I",
               "Draws the pipeline of a gst-launch-1.0 command"};
@@ -143,8 +153,12 @@ std::string WhyOff(Command command, const State& s) {
   switch (command) {
     case Command::kNew:  // into a tab of its own
     case Command::kOpen:
+    case Command::kNewProject:
+    case Command::kOpenProject:
     case Command::kOpenElement:
       return "";
+    case Command::kHistory:
+      return std::string(Studio(s));
     case Command::kSave:  // also with nothing changed: it writes
       return s.in_studio ? "" : std::string(Edit(s));
     case Command::kSaveAs:

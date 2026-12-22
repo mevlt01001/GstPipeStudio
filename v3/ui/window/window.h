@@ -42,7 +42,6 @@ class QPushButton;
 class QSplitter;
 class QStackedWidget;
 class QTabWidget;
-class QToolButton;
 class QWidget;
 
 namespace gps::ui {
@@ -51,9 +50,12 @@ class CanvasView;
 class CommandPalette;
 class ElementList;
 class ElementStudio;
+class Explorer;
+class HistoryPane;
 class LogPane;
 class MetricsPane;
 class PropertyForm;
+class SideBar;
 class ValidationPane;
 
 class Window : public QMainWindow {
@@ -64,7 +66,10 @@ class Window : public QMainWindow {
     std::vector<std::string> template_libraries;  // doc::Session's
     ExportFlow::Folders packaging;                // the kit, the plugins
     forge::WorkshopOptions elements;  // the custom elements' and the SDK
-    std::string backups;  // hot exit's: "" asks before quitting instead
+    std::string backups;        // hot exit's: "" asks before quitting instead
+    std::string projects = "";  // the list of them; "": not remembered
+    std::string trash = "";     // where a removed pipeline goes
+    std::string project_location = "";  // where a first project is proposed
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -98,6 +103,9 @@ class Window : public QMainWindow {
   LogPane& log() const { return document().log(); }
   MetricsPane& metrics() const { return document().metrics(); }
   ElementList& elements() const { return *elements_; }
+  Explorer& explorer() const { return *explorer_; }
+  HistoryPane& history() const { return *history_; }
+  SideBar& side() const { return *side_; }
   PropertyForm& properties() const { return *properties_; }
   QAction* PaletteAction() const { return palette_action_; }  // Ctrl+K
   QAction* SchemeAction(qtui::Scheme scheme) const {
@@ -132,6 +140,7 @@ class Window : public QMainWindow {
   void Close(Document* document);  // its changes asked about first
   void Current(int index);         // the tab at index is now the current one
   void ListElements();
+  void ShowHistory();  // of the document in front, while it is looked at
   // Asks what comes behind a src pad: the elements that can take what it gives.
   void AskNext(const std::string& box, const std::string& pad);
   void ShowMenu(const QPoint& at);  // of what is selected on the canvas
@@ -160,8 +169,10 @@ class Window : public QMainWindow {
   PropertyForm* properties_;
   QTabWidget* tabs_;  // of Documents and ElementStudios
   Document* document_ = nullptr;
-  QWidget *side_, *inspector_;
-  QToolButton* show_side_;
+  Explorer* explorer_;
+  HistoryPane* history_;
+  SideBar* side_;  // the three on the left
+  QWidget* inspector_;
   QMenuBar* menus_;  // in the top bar
   QStackedWidget* center_;
   QLabel* not_ready_;

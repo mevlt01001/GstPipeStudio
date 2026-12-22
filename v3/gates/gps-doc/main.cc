@@ -17,7 +17,10 @@
 //                                              and "x","y" of one that stays
 //   gps-doc part <pipeline.conf> <box>...      them and the links between them
 //                                              as a .conf text, for add_part
-//   gps-doc versions <pipeline.conf>           what saves went over
+//   gps-doc versions <pipeline.conf>           what saves went over, and what
+//                                              each of them did
+//   gps-doc restore <pipeline.conf> <saved>    back to one of them; what it
+//                                              goes over is a version too
 //   gps-doc backups                            hot exit's, not saved
 //   gps-doc recover <backup id> <pipeline.conf>
 //   gps-doc discard <backup id>
@@ -50,9 +53,9 @@
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
-#include "doc/projectfile/projectfile.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
+#include "doc/timeline/timeline.h"
 #include "doc/versions/versions.h"
 #include "doc/view/view.h"
 #include "engine/api/api.h"
@@ -81,7 +84,7 @@ const char* const kUsage =
     "| after <pipeline.conf> <element> <src pad> "
     "| layout <pipeline.conf> [<sizes JSON | ->] "
     "| part <pipeline.conf> <box>... "
-    "| versions "
+    "| versions <pipeline.conf> | restore <pipeline.conf> <saved> "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
     "discard <backup id> | templates | template-rename <name> <new name> | "
     "template-remove <name> | template-export <name> <file.conf> | "
@@ -121,12 +124,14 @@ void Document(gps::json::Writer& w, const doc::Session& session) {
 int Versions(os::JsonOut& out, const std::string& file) {
   gps::json::Writer w;
   w.BeginObject().Key("ok").Boolean(true).Key("versions").BeginArray();
-  for (const doc::Version& v : doc::Versions(file)) {
+  for (const doc::Moment& m : doc::Timeline(file)) {
     w.BeginObject()
         .Key("saved")
-        .String(v.saved)
+        .String(m.version.saved)
         .Key("path")
-        .String(v.path)
+        .String(m.version.path)
+        .Key("then")
+        .String(m.then)
         .End();
   }
   out.Line(w.End().End().str());
@@ -335,7 +340,7 @@ int main(int argc, char** argv) {
       (command == "show" && args.size() == 2) ||
       (command == "edit" && args.size() == 3) ||
       (command == "view" && args.size() == 2) ||
-      (command == "box" && args.size() == 3) ||
+      ((command == "box" || command == "restore") && args.size() == 3) ||
       ((command == "link" || command == "after") && args.size() == 4) ||
       (command == "part" && args.size() >= 3) ||
       (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
@@ -350,28 +355,27 @@ int main(int argc, char** argv) {
   }
   gps::engine::SupervisorEngine engine(
       {places.worker, {gps::forge::Binaries(places.plugins)}});
-  doc::Session session(engine, places.TemplateLibraries());
+  doc::Session session(engine, places.TemplateLibraries(), places.projects);
 
-  // A save of a project's pipeline: the old file kept, the project told.
-  const auto save = [&](const std::string& to) -> doc::Why {  // "": its file
-    const std::string file = to.empty() ? session.path() : to;
-    if (auto why = doc::BeforeSave(file, doc::WriteConf(session.graph()))) {
-      return why;
-    }
-    if (auto why = session.Save(to, false)) return why;
-    return doc::AfterSave(session.path(), session.graph(), session.templates(),
-                          places.projects);
-  };
   if (command == "new") {
-    if (auto bad = save(path)) return Failed(out, *bad);
+    if (auto bad = session.Save(path, false)) return Failed(out, *bad);
   } else if (command == "recover") {  // into a file of its own, then it goes
     const std::optional<doc::Backup> backup = Find(backups, args[1]);
     if (!backup) return Failed(out, "no backup " + args[1]);
     if (auto bad = session.Restore("", backup->text)) return Failed(out, *bad);
-    if (auto bad = save(path)) return Failed(out, *bad);
+    if (auto bad = session.Save(path, false)) return Failed(out, *bad);
     backups.Remove(backup->id);
   } else if (auto bad = session.Open(path)) {
     return Failed(out, *bad);
+  }
+  if (command == "restore") {
+    std::string found;
+    for (const doc::Version& v : doc::Versions(session.path())) {
+      if (found.empty() && v.saved == args[2]) found = v.path;
+    }
+    if (found.empty()) return Failed(out, "no version of " + args[2]);
+    if (auto bad = session.BackTo(found)) return Failed(out, *bad);
+    if (auto bad = session.Save("", false)) return Failed(out, *bad);
   }
   if (command == "view" || command == "box" || command == "link" ||
       command == "after" || command == "layout" || command == "part") {
@@ -394,7 +398,7 @@ int main(int argc, char** argv) {
           return std::nullopt;
         });
     if (not_done) return Failed(out, *not_done);
-    if (auto bad = save("")) return Failed(out, *bad);
+    if (auto bad = session.Save("", false)) return Failed(out, *bad);
     Document(w, session);
     doc::Write(w, edited);
   } else {

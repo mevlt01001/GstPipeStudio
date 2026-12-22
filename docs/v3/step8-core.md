@@ -330,7 +330,7 @@ Testler: `calls_test`, `editops_test`, `cli_doc_test.py` (yeni); `tools_test` ve
   `<klasör>/.gpsstudio/history/<dosya adı>/<UTC zaman>-<sıra>.conf` (v2'nin yeri). En yeni 50 tanesi kalır. Dosya henüz yoksa ya da
   aynı metni tutuyorsa bir şey saklanmaz. v2 bunu projeler ve kütüphane şablonları için yapıyordu; v3'te de öyle:
   `doc::SaveTemplate` bir şablonun üstüne yazarken eskisini saklar. Projeler 8g'de gelince onlar da saklayacak. Sıradan bir
-  `.conf` kaydı sürüm saklamaz (v2 de saklamıyordu).
+  `.conf` kaydı sürüm saklamaz (v2 de saklamıyordu). **13b'den beri her kayıt saklar** (D20; step12-ux.md §5).
 - **`gps-doc`'a dört komut:**
 
 ```
@@ -440,7 +440,7 @@ Testler: `diagram_test` (yeni), `cli_doc_test.py` (view, box, layout); `canvas_t
   hangi projelere ulaştığını söyler (`ProjectsUsing`).
 - **Bir projenin pipeline'ını kaydetmek** (v2'nin kuralı, tek sahibi `doc.projectfile`): önce dosyanın eski hâli saklanır
   (`BeforeSave` → `doc.versions`), sonra proje onu kaydeder ve liste projeyi hatırlar (`AfterSave`). `gps-doc` new, edit ve
-  recover bunu kullanır.
+  recover bunu kullanır. **13b'den beri** saklama projeye bağlı değil ve ikisini de `Session::Save` yapar (step12-ux.md §5).
 
 ```
 gps-project new <klasör>                 # klasör, ana pipeline, .gpsproj; listeye girer

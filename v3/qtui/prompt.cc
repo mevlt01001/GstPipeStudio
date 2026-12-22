@@ -4,12 +4,14 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -18,6 +20,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QObject>
 #include <QPushButton>
 #include <QString>
 #include <QStringList>
@@ -36,6 +39,22 @@ std::optional<std::string> Path(const QString& chosen, std::string& folder) {
 }
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
+
+// A folder's field, and the row it is in with Browse… beside it.
+std::pair<QLineEdit*, QHBoxLayout*> FolderField(QDialog& dialog,
+                                                const QString& folder) {
+  auto* field = new QLineEdit(folder);
+  auto* browse = new QPushButton("Browse…");
+  auto* row = new QHBoxLayout;
+  row->addWidget(field, 1);
+  row->addWidget(browse);
+  QObject::connect(browse, &QPushButton::clicked, &dialog, [&dialog, field] {
+    const QString chosen =
+        QFileDialog::getExistingDirectory(&dialog, "Folder", field->text());
+    if (!chosen.isEmpty()) field->setText(chosen);
+  });
+  return {field, row};
+}
 
 }  // namespace
 
@@ -90,6 +109,60 @@ std::optional<std::string> DialogPrompt::AskSavePath() {
   return Path(chosen, folder_);
 }
 
+std::optional<std::string> DialogPrompt::AskFolder(const std::string& title) {
+  const QString chosen =
+      QFileDialog::getExistingDirectory(parent_, Q(title), Q(folder_));
+  if (chosen.isEmpty()) return std::nullopt;
+  return chosen.toStdString();
+}
+
+std::optional<std::string> DialogPrompt::AskProject(
+    const std::string& location) {
+  QDialog dialog(parent_);
+  dialog.setWindowTitle("New Project");
+  auto* name = new QLineEdit;
+  name->setPlaceholderText("front-door");
+  const auto [folder, folder_row] = FolderField(dialog, Q(location));
+  auto* makes = new QLabel;
+  auto* buttons =
+      new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+  buttons->button(QDialogButtonBox::Ok)->setText("Create");
+  auto* form = new QFormLayout(&dialog);
+  form->addRow(
+      new QLabel("A folder that keeps the pipelines of one job together."));
+  form->addRow("Name", name);
+  form->addRow("In the folder", folder_row);
+  form->addRow(makes);
+  form->addRow(buttons);
+  const auto path = [&, folder = folder]() -> QString {
+    const QString n = name->text().trimmed();
+    const QString in = folder->text().trimmed();
+    if (n.isEmpty() || n.startsWith('.') || n.contains('/') ||
+        !QFileInfo(in).isAbsolute()) {
+      return "";
+    }
+    return QDir::cleanPath(in + "/" + n);
+  };
+  const auto show = [&] {
+    const QString p = path();
+    const bool there = !p.isEmpty() && QFileInfo::exists(p);
+    buttons->button(QDialogButtonBox::Ok)->setEnabled(!p.isEmpty() && !there);
+    makes->setText(p.isEmpty() ? ""
+                   : there     ? p + " is there already"
+                               : "Makes " + p);
+  };
+  QObject::connect(name, &QLineEdit::textChanged, &dialog, show);
+  QObject::connect(folder, &QLineEdit::textChanged, &dialog, show);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
+                   &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
+  show();
+  dialog.resize(480, dialog.sizeHint().height());
+  if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+  return path().toStdString();
+}
+
 std::optional<PackageAnswer> DialogPrompt::AskPackage(
     const PackageAnswer& proposed) {
   QDialog dialog(parent_);
@@ -99,11 +172,7 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
   version->setPlaceholderText("0.1.0");
   auto* description = new QLineEdit(Q(proposed.description));
   description->setPlaceholderText("A sentence with the name");
-  auto* folder = new QLineEdit(Q(proposed.folder));
-  auto* browse = new QPushButton("Browse…");
-  auto* folder_row = new QHBoxLayout;
-  folder_row->addWidget(folder, 1);
-  folder_row->addWidget(browse);
+  const auto [folder, folder_row] = FolderField(dialog, Q(proposed.folder));
   auto* makes = new QLabel;
   auto* buttons =
       new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
@@ -118,7 +187,7 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
   form->addRow("Folder", folder_row);
   form->addRow(makes);
   form->addRow(buttons);
-  const auto show = [&] {
+  const auto show = [&, folder = folder] {
     const QString n = name->text().trimmed(), f = folder->text().trimmed();
     buttons->button(QDialogButtonBox::Ok)
         ->setEnabled(!n.isEmpty() && QFileInfo(f).isAbsolute());
@@ -129,11 +198,6 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
   };
   QObject::connect(name, &QLineEdit::textChanged, &dialog, show);
   QObject::connect(folder, &QLineEdit::textChanged, &dialog, show);
-  QObject::connect(browse, &QPushButton::clicked, &dialog, [&] {
-    const QString chosen =
-        QFileDialog::getExistingDirectory(&dialog, "Folder", folder->text());
-    if (!chosen.isEmpty()) folder->setText(chosen);
-  });
   QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
                    &QDialog::accept);
   QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,

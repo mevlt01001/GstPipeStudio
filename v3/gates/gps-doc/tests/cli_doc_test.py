@@ -94,9 +94,15 @@ with tempfile.TemporaryDirectory() as tmp:
     code, removed = run("edit", doc, "-", stdin='[{"op":"remove_element","element":"fakesink_1"}]')
     check(code == 0 and len(removed["graph"]["elements"]) == 1, f"from stdin: {removed}")
 
-    print("-- versions: a document's saves keep none (projects and templates do)")
+    print("-- versions: what each save went over, and what it did; back to one")
     code, versions = run("versions", doc)
-    check(code == 0 and versions["versions"] == [], f"versions: {versions}")
+    check(code == 0 and versions["versions"][0]["then"] == "removed fakesink_1", f"versions: {versions}")
+    had = len(versions["versions"])
+    code, back = run("restore", doc, versions["versions"][0]["saved"])
+    check(code == 0 and len(back["graph"]["elements"]) == 2 and
+          len(run("versions", doc)[1]["versions"]) == had + 1, f"restored: {back}")
+    check(run("restore", doc, "yesterday")[0] == 1, "no such version")
+    run("edit", doc, '[{"op":"remove_element","element":"fakesink_1"}]')
 
     print("-- backups: listed, recovered into a file of their own, discarded")
     backups = os.path.join(user, "state", "backups")

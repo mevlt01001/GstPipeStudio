@@ -60,6 +60,7 @@ class Document : public QWidget {
     PropertyForm& properties;  // shows the current tab's selection
     std::function<bool()> engine_ready;
     doc::Backups* backups = nullptr;  // hot exit's; none: it is off
+    std::string projects;             // doc::Session's list of them
   };
   explicit Document(Shared shared);
   Document(const Document&) = delete;
@@ -92,6 +93,9 @@ class Document : public QWidget {
   void SetCaps(const std::string& caps);
   void SetSinkPadProperty(const std::string& property,
                           const std::optional<std::string>& value);
+
+  // From the history: as an earlier version was; when: how it was shown.
+  void BackTo(const std::string& version, const std::string& when);
 
   bool AskDiscard() { return files_.AskDiscard(); }  // true: it may go
   // Hot exit: work not saved, back from its backup; the window quits (its

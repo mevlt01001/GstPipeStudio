@@ -14,7 +14,9 @@
 
 #include "doc/conffile/conffile.h"
 #include "doc/planning/planning.h"
+#include "doc/projectfile/projectfile.h"
 #include "doc/templates/templates.h"
+#include "doc/versions/versions.h"
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -154,11 +156,29 @@ std::optional<std::string> Session::Save(const std::string& path,
   if (auto why = KeepTemplates(graph_, templates(), os::FolderOf(file))) {
     return why;  // so that it runs from there
   }
-  if (auto why = os::WriteFileAtomic(file, WriteConf(graph_))) return why;
+  const std::string text = WriteConf(graph_);
+  if (auto why = KeepVersion(file, text)) return why;
+  if (auto why = os::WriteFileAtomic(file, text)) return why;
   path_ = file;
   file_at_ = history_.at();
   file_complete_ = graph_.header().complete;
+  if (auto why = AfterSave(file, graph_, templates(), projects_)) {
+    return "it is saved, but its project does not know it: " + *why;
+  }
   return std::nullopt;
+}
+
+std::optional<std::string> Session::BackTo(const std::string& version) {
+  const auto text = os::ReadFile(version);
+  if (!text) return "cannot read " + version;
+  auto read = ReadConf(*text);
+  if (auto* e = std::get_if<ConfError>(&read)) {
+    return "that version cannot be read: " + e->text();
+  }
+  return Edit([&](model::Graph& g) -> std::optional<std::string> {
+    g = std::get<model::Graph>(std::move(read));
+    return std::nullopt;
+  });
 }
 
 std::variant<model::Plan, std::string> Session::Plan() const {

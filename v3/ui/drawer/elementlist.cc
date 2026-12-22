@@ -8,11 +8,8 @@
 #include <vector>
 
 #include <QAbstractItemView>
-#include <QColor>
 #include <QComboBox>
 #include <QEvent>
-#include <QFont>
-#include <QFontMetrics>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -21,14 +18,8 @@
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QMimeData>
-#include <QModelIndex>
-#include <QPainter>
-#include <QRect>
-#include <QSize>
 #include <QString>
 #include <QStyle>
-#include <QStyleOptionViewItem>
-#include <QStyledItemDelegate>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QVariant>
@@ -38,6 +29,7 @@
 #include "model/catalog/catalog.h"
 #include "model/factoryfilter/factoryfilter.h"
 #include "qtui/dragged.h"
+#include "qtui/rows.h"
 #include "qtui/theme.h"
 
 namespace gps::ui {
@@ -46,62 +38,10 @@ namespace {
 constexpr int kNameRole = Qt::UserRole;          // the factory or template
 constexpr int kTemplateRole = Qt::UserRole + 1;  // true: a template
 constexpr int kIndexRole = Qt::UserRole + 2;     // a factory: its place
-constexpr int kLongRole = Qt::UserRole + 3;      // the second line
-constexpr int kNvidiaRole = Qt::UserRole + 4;
 
 QString Q(std::string_view text) {
   return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
 }
-
-// A row: the name, under it the long name; NVIDIA's mark on the right.
-class Row : public QStyledItemDelegate {
- public:
-  using QStyledItemDelegate::QStyledItemDelegate;
-
-  QSize sizeHint(const QStyleOptionViewItem& option,
-                 const QModelIndex& /*index*/) const override {
-    return {option.rect.width(), QFontMetrics(option.font).height() * 2 + 10};
-  }
-
-  void paint(QPainter* p, const QStyleOptionViewItem& option,
-             const QModelIndex& index) const override {
-    const qtui::Colors& c = qtui::Current();
-    p->save();
-    p->setRenderHint(QPainter::Antialiasing);
-    const QRect r = option.rect.adjusted(2, 1, -2, -1);
-    if (option.state & QStyle::State_Selected) {
-      p->setPen(Qt::NoPen);
-      p->setBrush(c.accent_soft);
-      p->drawRoundedRect(r, 5, 5);
-    } else if (option.state & QStyle::State_MouseOver) {
-      p->setPen(Qt::NoPen);
-      p->setBrush(c.raised);
-      p->drawRoundedRect(r, 5, 5);
-    }
-    const bool nvidia = index.data(kNvidiaRole).toBool();
-    const QRect text = r.adjusted(8, 4, nvidia ? -22 : -8, -4);
-    QFont name = option.font;
-    name.setBold(true);
-    p->setFont(name);
-    p->setPen(index.data(kTemplateRole).toBool() ? c.accent : c.text);
-    const QFontMetrics fm(name);
-    p->drawText(text.left(), text.top() + fm.ascent(),
-                fm.elidedText(index.data(Qt::DisplayRole).toString(),
-                              Qt::ElideRight, text.width()));
-    p->setFont(option.font);
-    p->setPen(c.muted);
-    const QFontMetrics small(option.font);
-    p->drawText(text.left(), text.top() + fm.height() + small.ascent(),
-                small.elidedText(index.data(kLongRole).toString(),
-                                 Qt::ElideRight, text.width()));
-    if (nvidia) {
-      p->setPen(Qt::NoPen);
-      p->setBrush(c.nvidia);
-      p->drawEllipse(QPointF(r.right() - 12, r.center().y()), 4, 4);
-    }
-    p->restore();
-  }
-};
 
 // The list, a row of which can be dragged onto the canvas.
 class DragList : public QListWidget {
@@ -178,7 +118,7 @@ ElementList::ElementList(QWidget* parent)
   count_->hide();
   layout->addWidget(count_);
 
-  list_->setItemDelegate(new Row(list_));
+  qtui::UseRows(*list_);
   list_->setMouseTracking(true);
   list_->setUniformItemSizes(true);
   list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -217,20 +157,20 @@ void ElementList::Show(const std::vector<model::FactoryEntry>& factories,
   factories_ = factories;
   list_->clear();
   for (const std::string& name : templates) {
-    auto* item = new QListWidgetItem("template " + Q(name));
+    auto* item = qtui::MakeRow(
+        {"template " + Q(name), "From the template library", true, false});
     item->setData(kNameRole, Q(name));
     item->setData(kTemplateRole, true);
-    item->setData(kLongRole, "From the template library");
     list_->addItem(item);  // the list owns it
   }
   for (std::size_t i = 0; i < factories_.size(); ++i) {
     const model::FactoryEntry& f = factories_[i];
-    auto* item = new QListWidgetItem(Q(f.factory));
+    auto* item = qtui::MakeRow({Q(f.factory),
+                                Q(f.long_name.empty() ? f.klass : f.long_name),
+                                false, f.nvidia});
     item->setData(kNameRole, Q(f.factory));
     item->setData(kTemplateRole, false);
     item->setData(kIndexRole, static_cast<int>(i));
-    item->setData(kLongRole, Q(f.long_name.empty() ? f.klass : f.long_name));
-    item->setData(kNvidiaRole, f.nvidia);
     item->setToolTip(Q(f.long_name + "\n" + f.klass +
                        (f.nvidia ? "\nNVIDIA" : "") +
                        "\nDrag it onto the canvas, or double-click"));

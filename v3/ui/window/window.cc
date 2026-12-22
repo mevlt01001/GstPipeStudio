@@ -59,9 +59,12 @@
 #include "ui/drawer/propertyform.h"
 #include "ui/elementflow/elementflow.h"
 #include "ui/elementstudio/elementstudio.h"
+#include "ui/explorer/explorer.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/history/history.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
+#include "ui/sidebar/sidebar.h"
 #include "ui/topbar/topbar.h"
 
 namespace gps::ui {
@@ -93,9 +96,18 @@ Window::Window(engine::Engine& engine, Folders folders,
       elements_(new ElementList),
       properties_(new PropertyForm),
       tabs_(new QTabWidget),
-      side_(new QWidget),
+      explorer_(new Explorer(
+          *prompt_,
+          {folders_.projects, folders_.trash, folders_.project_location,
+           [this](const std::string& path) {
+             return std::ranges::any_of(Documents(),
+                                        [&path](const Document* d) {
+                                          return d->session().path() == path;
+                                        });
+           }})),
+      history_(new HistoryPane),
+      side_(new SideBar),
       inspector_(new QWidget),
-      show_side_(new QToolButton),
       menus_(new QMenuBar),
       center_(new QStackedWidget),
       not_ready_(new QLabel),
@@ -271,26 +283,9 @@ void Window::Lay() {
                           palette_action_, actions_[Command::kValidate],
                           actions_[Command::kStop], actions_[Command::kRun]}));
 
-  // Left: the rail and the element list it shows.
-  side_->setObjectName("Side");
-  auto* side_layout = new QVBoxLayout(side_);
-  side_layout->setContentsMargins(8, 10, 8, 8);
-  side_layout->addWidget(Title("ELEMENTS"));
-  side_layout->addWidget(elements_);
-  auto* rail = new QWidget;
-  rail->setObjectName("Rail");
-  rail->setAttribute(Qt::WA_StyledBackground);
-  rail->setFixedWidth(48);
-  auto* rail_layout = new QVBoxLayout(rail);
-  rail_layout->setContentsMargins(7, 8, 7, 8);
-  show_side_->setObjectName("RailButton");
-  show_side_->setText("⊞");
-  show_side_->setToolTip("Elements and templates");
-  show_side_->setCheckable(true);
-  show_side_->setChecked(true);
-  connect(show_side_, &QToolButton::toggled, this, [this] { ShowSides(); });
-  rail_layout->addWidget(show_side_);
-  rail_layout->addStretch();
+  side_->Add("⊞", "ELEMENTS", "Elements and templates", elements_);
+  side_->Add("▤", "PROJECT", "Projects: a folder's pipelines", explorer_);
+  side_->Add("◷", "HISTORY", "Earlier versions of this pipeline", history_);
 
   // The middle: the tabs, or why GStreamer is not ready.
   auto* retry_page = new QWidget;
@@ -312,6 +307,7 @@ void Window::Lay() {
   more->setAccessibleName("New tab");
   connect(more, &QToolButton::clicked, this, [this] { Do(Command::kNew); });
   tabs_->setCornerWidget(more, Qt::TopRightCorner);
+  center_->setObjectName("Center");
   center_->addWidget(tabs_);
   center_->addWidget(retry_page);
 
@@ -322,7 +318,6 @@ void Window::Lay() {
   inspector_layout->addWidget(Title("INSPECTOR"));
   inspector_layout->addWidget(properties_);
   inspector_->setMinimumWidth(180);
-  side_->setMinimumWidth(160);
 
   panes_ = new qtui::Splitter(Qt::Horizontal);
   panes_->addWidget(side_);
@@ -334,7 +329,7 @@ void Window::Lay() {
   auto* whole_layout = new QHBoxLayout(whole);
   whole_layout->setContentsMargins(0, 0, 0, 0);
   whole_layout->setSpacing(0);
-  whole_layout->addWidget(rail);
+  whole_layout->addWidget(side_->rail());
   whole_layout->addWidget(panes_, 1);
   setCentralWidget(whole);
   palette_ = new CommandPalette(this);
@@ -363,6 +358,15 @@ void Window::Connect() {
       [this](const std::string& factory) { document().AddFactory(factory); });
   connect(elements_, &ElementList::TemplateAdded, this,
           [this](const std::string& name) { document().AddTemplate(name); });
+  connect(side_, &SideBar::Changed, this, [this] { ShowHistory(); });
+  connect(explorer_, &Explorer::OpenWanted, this,
+          [this](const std::string& path) { Open(path); });
+  connect(explorer_, &Explorer::Said, this,
+          [this](const std::string& text) { Say(text); });
+  connect(history_, &HistoryPane::Wanted, this,
+          [this](const std::string& version, const QString& when) {
+            document().BackTo(version, when.toStdString());
+          });
   connect(properties_, &PropertyForm::Changed, this,
           [this](const std::string& property,
                  const std::optional<std::string>& value) {
@@ -395,6 +399,9 @@ void Window::BuildMenus() {
   recent_menu_ = new QMenu("Open &Recent", this);
   file->insertMenu(actions_[Command::kSave], recent_menu_);
   ShowRecent({});
+  file->addSeparator();
+  file->addAction(actions_[Command::kNewProject]);
+  file->addAction(actions_[Command::kOpenProject]);
   file->addSeparator();
   file->addAction(actions_[Command::kImport]);
   file->addAction(actions_[Command::kExport]);
@@ -431,6 +438,7 @@ void Window::BuildView(QMenu* view) {
   palette_action_->setShortcut(QKeySequence("Ctrl+K"));
   connect(palette_action_, &QAction::triggered, this,
           [this] { OpenPalette(); });
+  view->addAction(actions_[Command::kHistory]);
   view->addSeparator();
   QMenu* theme = view->addMenu("&Theme");
   auto* group = new QActionGroup(this);
@@ -477,6 +485,17 @@ void Window::Do(Command command) {
       break;
     case Command::kOpen:
       if (const auto path = prompt_->AskOpenPath()) Open(*path);
+      break;
+    case Command::kNewProject:
+    case Command::kOpenProject:
+      if (command == Command::kNewProject ? explorer_->NewProject()
+                                          : explorer_->OpenProject()) {
+        tabs_->setCurrentWidget(document_);  // a studio's has no panels
+        side_->Show(explorer_);
+      }
+      break;
+    case Command::kHistory:
+      side_->Show(history_);
       break;
     case Command::kImport:
       Import();
@@ -525,6 +544,7 @@ void Window::Refresh() {
 void Window::RefreshNow() {
   Document& d = document();
   Remember(d.session().path());
+  explorer_->Follow(d.session().path());
   commands::State s;
   s.engine_ready = ready_.ready;
   s.building = custom_.building();
@@ -586,7 +606,7 @@ Document* Window::AddDocument() {
   auto* d = new Document({library_, folders_.template_libraries, *prompt_,
                           folders_.packaging, *properties_,
                           [this] { return ready_.ready; },
-                          backups_ ? &*backups_ : nullptr});
+                          backups_ ? &*backups_ : nullptr, folders_.projects});
   int number = 1;  // the first no other unnamed one has
   const std::vector<Document*> open = Documents();
   while (std::ranges::any_of(open, [number](const Document* each) {
@@ -599,7 +619,10 @@ Document* Window::AddDocument() {
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
   connect(d, &Document::Said, this,
           [this](const std::string& text) { Say(text); });
-  connect(d, &Document::FileChanged, this, [this] { ListElements(); });
+  connect(d, &Document::FileChanged, this, [this] {
+    ListElements();
+    ShowHistory();  // a save went over what was there
+  });
   connect(d, &Document::TemplatesChanged, this, [this] {
     ListElements();
     for (Document* each : Documents()) each->ReadTemplates();
@@ -660,9 +683,8 @@ void Window::ShowSides() {
   if (was && !pipeline) sides_ = panes_->saveState();
   // An element's tab behind a pipeline's asks for no room.
   center_->setMinimumWidth(pipeline ? kCenterWidth : 0);
-  side_->setVisible(pipeline && show_side_->isChecked());
+  side_->SetOff(!pipeline);
   inspector_->setVisible(pipeline);
-  show_side_->setEnabled(pipeline);
   if (!was && pipeline) panes_->restoreState(sides_);  // as wide as before
 }
 
@@ -701,6 +723,7 @@ void Window::Current(int index) {
     document_ = d;
     for (Document* each : Documents()) each->SetCurrent(each == d);
     ListElements();  // the templates beside its file
+    ShowHistory();
   }
   ShowSides();
   Refresh();
@@ -725,6 +748,10 @@ void Window::ListElements() {
                     factories_ = *factories;
                     elements_->Show(*factories, templates);
                   });
+}
+
+void Window::ShowHistory() {
+  if (side_->Shows(history_)) history_->Show(document().session().path());
 }
 
 void Window::Use(const std::string& id) {

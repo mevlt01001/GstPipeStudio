@@ -64,6 +64,12 @@ struct Written : gps::qtui::Prompt {
   }
   std::optional<std::string> AskOpenPath() override { return std::nullopt; }
   std::optional<std::string> AskSavePath() override { return std::nullopt; }
+  std::optional<std::string> AskFolder(const std::string&) override {
+    return std::nullopt;
+  }
+  std::optional<std::string> AskProject(const std::string&) override {
+    return std::nullopt;
+  }
   std::optional<gps::qtui::PackageAnswer> AskPackage(
       const gps::qtui::PackageAnswer&) override {
     return std::nullopt;

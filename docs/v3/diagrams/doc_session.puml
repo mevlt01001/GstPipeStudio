@@ -14,8 +14,9 @@ __
 }
 class "doc::Session" as C_0015692005555645138032
 class C_0015692005555645138032 {
-+Session(engine::Engine & engine, std::vector<std::string> template_libraries) : void
++Session(engine::Engine & engine, std::vector<std::string> template_libraries, std::string projects = "") : void
 ..
++BackTo(const std::string & version) : std::optional<std::string>
 +CanRedo() const : bool
 +CanUndo() const : bool
 +Edit(const std::function<std::optional<std::string> (model::Graph &)> & change) : std::optional<std::string>
@@ -51,6 +52,7 @@ __
 -libraries_ : std::vector<std::string>
 -next_ : int
 -path_ : std::string
+-projects_ : std::string
 -validation_ : std::optional<Validation>
 }
 C_0015692005555645138032 ..> C_0009409400626459271295

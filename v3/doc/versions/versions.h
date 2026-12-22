@@ -4,8 +4,7 @@
 // (<folder>/.gpsstudio/history/<file name>/<when>-<n>.conf, v2's place), how a
 // version is named (the UTC time it was replaced, which sorts), how many are
 // kept (the newest kKept), and that nothing is kept when the file is not there
-// yet or holds what replaces it. v2 kept them for projects and library
-// templates; so does v3.
+// yet or holds what replaces it.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_V3_DOC_VERSIONS_VERSIONS_H_
 #define GPS_V3_DOC_VERSIONS_VERSIONS_H_

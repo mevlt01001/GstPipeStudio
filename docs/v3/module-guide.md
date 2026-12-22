@@ -66,7 +66,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C18 | "Geçerli" ne demek ve ne kadar beklenir (geçici uç şekli, yerleşme ve canlı tolerans süreleri, çalıştırmada durdur → EOS süresi) | `engine.policy` | `session`, `builder`, `documenttiming`, MCP araçları |
 | C19 | Ne ölçülür (gecikme, kayıp, yaş) ve örnekleme aralığı | `engine.metrics` | `telemetry`, `session` |
 | C20 | `.conf` metin sözdizimi (şablon referanslarını ham kayıt olarak taşır, açmaz) | `doc.conffile` | yazıcı `graph`'ta, okuyucu `conf`'ta |
-| C21 | Proje dosyası formatı | `doc.projectfile` | `projectfile`, `conf` |
+| C21 | Proje dosyası formatı; bir projenin nasıl kurulduğu, pipeline'ının nasıl eklenip çıkarıldığı | `doc.projectfile` | `projectfile`, `conf` |
 | C22 | Şablon kuralları: parametreler (caps alanları dahil), revizyon, parmak izi, şablon dosyalarının yeri ve kütüphane | `doc.templates` | `templates`, `graph`, `templatelibrary`, `templateinstances`, kanvas (`isTemplate` dalları) |
 | C23 | Belgeden çalıştırılacak `Plan`'ı çıkarma: şablonları açma, **şablon** parametrelerini uygulama (çalışma anı değerlerini `gst.pipeline` uygular), kaynaktan ulaşılabilen alt grafik, konumları atma | `doc.planning` | `pipeline::executed`, `executionKey`, `conf::read`, `trackedSubplan`, `pipelinecompiler` |
 | C24 | Düzenleme kuralları (src-pad algoritması, zincirleme silme, kuyruk ekleme) | `doc.editrules` | `graph`, `pipeline`, `nodes` |
@@ -117,6 +117,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C65 | Bir elemanda yazılanın dosyasına ne zaman girebileceği: dosyayı başka program değiştirdiyse ya da yazılamıyorsa metnin nedeniyle birlikte tutulması, yazarın seçmesi | `forge.draft` | — (yeni) |
 | C66 | Bir elemanın neyle denendiği: hangi test görüntüsü, önceki ve sonraki karelerin aynı anda nasıl alındığı ve nasıl karşılaştırıldığı | `forge.trial` | — (yeni) |
 | C67 | Elle verilen yerin ne kadar yaşadığı: belge açıkken durur, dosyaya yazılmaz (D21), belgenin adımlarıyla aynı sırada geri alınır | `doc.arrangement` | `Graph::Element::x, y`, `pipeline.cpp` (`samePositions`) |
+| C68 | İki sürümün nasıl karşılaştırıldığı ve farkın hangi sözlerle söylendiği | `doc.timeline` | `versionhistory` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -144,7 +145,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 
 ### 2. Davranışı saklayanlar
 - **Motor:** `engine.policy` (C18), `engine.metrics` (C19), `engine.api` (motorun sözleşmesi), `engine.verdict` (C54), `engine.local` (aynı süreçte uygulama)
-- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.backups`, `doc.hotexit`, `doc.versions` (C25), `doc.editops` (düzenlemelerin JSON işlemleri: MCP, `gps-doc`, arayüz), `doc.view` (C37'nin ekransız kuralları), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.trend` (C58), `doc.session` (bir belgenin parçalarını birleştiren sahip)
+- **Belge:** `doc.conffile` (C20), `doc.projectfile` (C21), `doc.templates` (C22), `doc.planning` (C23), `doc.launchtext` (C5a), `doc.importing` (C48), `doc.editrules` (C24), `doc.backups`, `doc.hotexit`, `doc.versions` (C25), `doc.timeline` (C68), `doc.editops` (düzenlemelerin JSON işlemleri: MCP, `gps-doc`, arayüz), `doc.view` (C37'nin ekransız kuralları), `doc.validationschedule` (C26), `doc.library` (C27), `doc.environment` (C36), `doc.trend` (C58), `doc.session` (bir belgenin parçalarını birleştiren sahip)
 - **Atölye:** `forge.spec` (C28, C29), `forge.codegen` (C30), `forge.store` (C31), `forge.workshop` (oluştur → derle → doğrula → kur akışı)
 - **Paketleyici:** `ship.package` (C32), `ship.manifest` (C52), `ship.module` (C53)
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (C56), `ui.*` (C37)
@@ -219,8 +220,8 @@ Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modülleri
 L0  json · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · geometry · sdk.element
-L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.projectfile · doc.templates · forge.workshop
-L4  engine.verdict · engine.supervisor · doc.planning · doc.editrules · doc.library · ship.package
+L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.templates · doc.timeline · forge.workshop
+L4  doc.projectfile · engine.verdict · engine.supervisor · doc.planning · doc.editrules · doc.library · ship.package
 L5  engine.local · doc.session · doc.validationschedule · doc.environment · ship.module
 L6  ai.tools · commands
 L7  ai.bridge
