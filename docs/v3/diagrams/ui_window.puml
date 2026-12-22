@@ -79,6 +79,7 @@ __
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
 -palette_ : ui::CommandPalette *
 -palette_action_ : QAction *
+-panes_ : QSplitter *
 -prompt_ : qtui::Prompt *
 -properties_ : ui::PropertyForm *
 -ready_ : doc::Readiness
@@ -89,6 +90,7 @@ __
 -schemes_ : std::map<qtui::Scheme,QAction *>
 -show_side_ : QToolButton *
 -side_ : QWidget *
+-sides_ : QByteArray
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
 -tabs_ : QTabWidget *

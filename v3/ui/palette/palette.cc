@@ -52,6 +52,16 @@ int Match(const QString& typed, const QString& text) {
   return 1;
 }
 
+namespace {
+
+// What an entry is counts too, behind the names.
+int ScoreOf(const QString& typed, const PaletteEntry& e) {
+  const int score = Match(typed, e.text);
+  return score < 2 && Match(typed, e.detail) >= 2 ? 2 : score;
+}
+
+}  // namespace
+
 CommandPalette::CommandPalette(QWidget* parent)
     : QFrame(parent), search_(new QLineEdit), list_(new QListWidget) {
   setObjectName("Palette");
@@ -88,7 +98,12 @@ void CommandPalette::Open(std::vector<PaletteEntry> entries,
   search_->setFocus();
 }
 
-int CommandPalette::shown() const { return list_->count(); }
+int CommandPalette::shown() const {
+  return static_cast<int>(
+      std::ranges::count_if(entries_, [this](const PaletteEntry& e) {
+        return ScoreOf(search_->text(), e) > 0;
+      }));
+}
 
 bool CommandPalette::eventFilter(QObject* watched, QEvent* event) {
   if (watched == search_ && event->type() == QEvent::KeyPress) {
@@ -128,9 +143,9 @@ void CommandPalette::Filter() {
   std::vector<Scored> picked;
   for (int i = 0; i < static_cast<int>(entries_.size()); ++i) {
     const PaletteEntry& e = entries_[static_cast<std::size_t>(i)];
-    int score = Match(search_->text(), e.text);
-    if (score < 2 && Match(search_->text(), e.detail) >= 2) score = 2;
-    if (score > 0) picked.push_back({score, i});
+    if (const int score = ScoreOf(search_->text(), e)) {
+      picked.push_back({score, i});
+    }
   }
   std::stable_sort(picked.begin(), picked.end(),
                    [](const Scored& a, const Scored& b) {
@@ -149,6 +164,11 @@ void CommandPalette::Filter() {
       item->setToolTip(e.why_off);
     }
     list_->addItem(item);  // the list owns it
+  }
+  if (list_->count() == 0) {
+    auto* none = new QListWidgetItem("Nothing matches: try another word");
+    none->setFlags(Qt::NoItemFlags);
+    list_->addItem(none);
   }
   // As tall as its rows, up to kShown.
   const int rows = std::clamp(list_->count(), 1, kShown);

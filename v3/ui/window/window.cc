@@ -323,18 +323,18 @@ void Window::Lay() {
   inspector_->setMinimumWidth(180);
   side_->setMinimumWidth(160);
 
-  auto* panes = new qtui::Splitter(Qt::Horizontal);
-  panes->addWidget(side_);
-  panes->addWidget(center_);
-  panes->addWidget(inspector_);
-  panes->setStretchFactor(1, 1);
-  panes->setSizes({240, 720, 300});
+  panes_ = new qtui::Splitter(Qt::Horizontal);
+  panes_->addWidget(side_);
+  panes_->addWidget(center_);
+  panes_->addWidget(inspector_);
+  panes_->setStretchFactor(1, 1);
+  panes_->setSizes({240, 720, 300});
   auto* whole = new QWidget;
   auto* whole_layout = new QHBoxLayout(whole);
   whole_layout->setContentsMargins(0, 0, 0, 0);
   whole_layout->setSpacing(0);
   whole_layout->addWidget(rail);
-  whole_layout->addWidget(panes, 1);
+  whole_layout->addWidget(panes_, 1);
   setCentralWidget(whole);
   palette_ = new CommandPalette(this);
   statusBar()->addPermanentWidget(status_);
@@ -639,9 +639,12 @@ void Window::Close(ElementStudio* studio) {
 
 void Window::ShowSides() {
   const bool pipeline = studio() == nullptr;
+  const bool was = !inspector_->isHidden();
+  if (was && !pipeline) sides_ = panes_->saveState();
   side_->setVisible(pipeline && show_side_->isChecked());
   inspector_->setVisible(pipeline);
   show_side_->setEnabled(pipeline);
+  if (!was && pipeline) panes_->restoreState(sides_);  // as wide as before
 }
 
 Document& Window::Target() {

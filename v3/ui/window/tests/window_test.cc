@@ -194,6 +194,7 @@ const model::Graph& Doc(const Window& w) { return w.session().graph(); }
 void CustomElements(Window& w, Written& prompt) {
   std::puts(
       "-- a custom element: made, opened in its studio; no SDK builds it");
+  const int list_width = w.elements().width();
   prompt.elements.push_back({"my_filter", "My filter", 0});
   w.action(Command::kNewElement)->trigger();
   GPS_CHECK(Settled(w));
@@ -224,6 +225,7 @@ void CustomElements(Window& w, Written& prompt) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.studio() == nullptr && &w.document() == pipeline);
   GPS_CHECK(w.elements().isVisible() && w.properties().isVisible());
+  GPS_CHECK_EQ(w.elements().width(), list_width);
   for (int i = 0; i < 2; ++i) {
     prompt.choices.push_back("my_filter");
     w.action(Command::kOpenElement)->trigger();

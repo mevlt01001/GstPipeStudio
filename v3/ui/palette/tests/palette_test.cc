@@ -61,6 +61,10 @@ int main(int argc, char** argv) {
   GPS_CHECK(palette.SearchField().placeholderText() == "What comes next?");
   QTest::keyClicks(&palette.SearchField(), "adds");
   GPS_CHECK_EQ(palette.shown(), 1);
+  QTest::keyClicks(&palette.SearchField(), "zzz");
+  GPS_CHECK_EQ(palette.shown(), 0);  // it says so
+  QTest::keyClick(&palette.SearchField(), Qt::Key_Return);
+  GPS_CHECK(palette.isVisible());
   QTest::keyClick(&palette.SearchField(), Qt::Key_Escape);
 
   std::puts("-- one that cannot run is shown, not run");

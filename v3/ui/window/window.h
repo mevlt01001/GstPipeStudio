@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include <QByteArray>
 #include <QMainWindow>
 #include <QObject>
 #include <QPoint>
@@ -38,6 +39,7 @@ class QLabel;
 class QMenu;
 class QMenuBar;
 class QPushButton;
+class QSplitter;
 class QStackedWidget;
 class QTabWidget;
 class QToolButton;
@@ -151,6 +153,8 @@ class Window : public QMainWindow {
   int busy_ = 0;
   std::vector<std::string> recent_;  // the last one first
   QMenu* recent_menu_ = nullptr;
+  QSplitter* panes_ = nullptr;  // the list, the tabs, the inspector
+  QByteArray sides_;            // their widths, while a studio hides them
 
   ElementList* elements_;
   PropertyForm* properties_;
