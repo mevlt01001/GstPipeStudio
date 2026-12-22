@@ -78,6 +78,8 @@ def main():
         here = {c["id"]: c for c in said(for_clients("--client-status"))["clients"]}
         check([(id, c["detected"], c["installed"]) for id, c in here.items()] == [("antigravity", True, True), ("claude-desktop", False, False),
               ("claude-code", False, False), ("codex", True, True)], f"status: {here}")
+        program = os.path.join(os.path.realpath(bin), "gps-mcp")
+        check([c["command"] for c in here.values()] == [program, "", "", program], f"which program: {here}")
         config = os.path.join(home, ".gemini/config/mcp_config.json")
         check(here["antigravity"]["configPath"] == config, "its file")
         with open(config) as f:

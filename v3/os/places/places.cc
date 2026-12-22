@@ -38,6 +38,7 @@ Places places() {
   Places p;
   const std::string programs = ProgramFolder();
   p.worker = programs + "/gps-engine-worker";
+  p.mcp = programs + "/gps-mcp";
   p.element_sdk = folder("GPS_ELEMENT_SDK_DIR", programs + "/../sdk");
   p.package_kit = folder("GPS_PACKAGE_KIT_DIR", programs + "/../kit");
   p.agent_plugin = folder("GPS_AGENT_PLUGIN_DIR",

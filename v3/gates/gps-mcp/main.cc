@@ -127,7 +127,9 @@ int Status(const ai::ClientPlaces& places) {
     out.Key("detected")
         .Boolean(c.detected)
         .Key("installed")
-        .Boolean(c.installed)
+        .Boolean(!c.command.empty())
+        .Key("command")
+        .String(c.command)
         .End();
   }
   out.End().End();
@@ -144,7 +146,7 @@ int Change(const std::string& which, bool in, const ai::ClientPlaces& places,
   for (const ai::Client& c : ai::Clients(places)) {
     if (which != "all" && which != c.id) continue;
     known = true;
-    if (which == "all" && !c.installed && !(in && c.detected)) {
+    if (which == "all" && c.command.empty() && !(in && c.detected)) {
       skipped.push_back(c.id);
       continue;
     }
@@ -177,10 +179,9 @@ int Clients(const Options& options) {
   if (options.status) return Status(places);
   const std::string& command = options["--command"];
   const bool in = !options["--install-client"].empty();
-  return Change(
-      options[in ? "--install-client" : "--uninstall-client"], in, places,
-      command.empty() || command == "gps-mcp" ? os::ProgramFolder() + "/gps-mcp"
-                                              : command);
+  return Change(options[in ? "--install-client" : "--uninstall-client"], in,
+                places,
+                command.empty() || command == "gps-mcp" ? own.mcp : command);
 }
 
 // ---- the server

@@ -88,7 +88,9 @@ int main(int argc, char** argv) {
                           places.projects,
                           places.trash,
                           places.home + "/workspace/GstPipeStudio",
-                          places.window},
+                          places.window,
+                          {{places.home, places.agent_plugin},
+                           os::Exists(places.mcp) ? places.mcp : ""}},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,

@@ -14,6 +14,7 @@ namespace gps::os {
 struct Places {  // full paths
   // Beside this program.
   std::string worker;        // gps-engine-worker
+  std::string mcp;           // gps-mcp, which AI clients start
   std::string element_sdk;   // GPS_ELEMENT_SDK_DIR
   std::string package_kit;   // GPS_PACKAGE_KIT_DIR
   std::string agent_plugin;  // GPS_AGENT_PLUGIN_DIR: the skills for AI clients

@@ -43,7 +43,7 @@ int main() {
     std::string out;
     for (const Client& c : Clients(places)) {
       out += std::string(out.empty() ? "" : " ") + (c.detected ? "d" : "-") +
-             (c.installed ? "i" : "-");
+             (!c.command.empty() ? "i" : "-");
     }
     return out;
   };
@@ -114,10 +114,11 @@ int main() {
     put(".claude.json", bad);
     GPS_CHECK(Contains(set("claude-code"), "it was left as it is"));
     GPS_CHECK_EQ(file(".claude.json"), std::string(bad));
-    GPS_CHECK(!Clients(places)[2].installed);
+    GPS_CHECK(Clients(places)[2].command.empty());
   }
   put(".claude.json", " \n");  // an empty one is
-  GPS_CHECK(set("claude-code").empty() && Clients(places)[2].installed);
+  GPS_CHECK(set("claude-code").empty() &&
+            Clients(places)[2].command == kCommand);
 
   std::puts("-- Antigravity's old place");
   put(".gemini/config/plugins/gstpipestudio/mcp_config.json", mine);
@@ -148,7 +149,9 @@ int main() {
                before + "\n" + rest.substr(1) + "\n");
   put(".codex/config.toml",
       before + "[mcp_servers.gstpipestudio]\nenabled = true");
-  GPS_CHECK(Clients(places)[3].installed == false && set("codex").empty());
+  GPS_CHECK(Clients(places)[3].command.empty() && set("codex").empty());
+  const std::string quoted = Clients(places)[3].command;  // as TOML writes it
+  GPS_CHECK_EQ(quoted, kCommand);
   GPS_CHECK_EQ(file(".codex/config.toml"),
                before +
                    "[mcp_servers.gstpipestudio]\ncommand = \"/opt/gps "

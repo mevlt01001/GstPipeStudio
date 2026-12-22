@@ -36,7 +36,8 @@ enum class Command {
   kDuplicate,
   kDelete,
   kSelectAll,
-  kArrange,  // the layout places every box again
+  kSettings,  // the choices the studio keeps
+  kArrange,   // the layout places every box again
   kValidate,
   kRun,
   kStop,

@@ -140,6 +140,26 @@ thread, so a long validation froze it; here every tool runs in `gps-mcp`, with i
 | `ai.tools`, `desk` | whose document a tool works on, and that nobody's work is lost |
 | `ui.aiguest` (C69) | what a client may do to the document in front, and when |
 
-## 8. Still v2's
+## 8. Settings (step 14b)
 
-Settings, a first tour, notifications.
+Edit > Settings (Ctrl+,): the theme, and AI clients connected with a button instead of a command. Every choice is on at
+once; there is no OK.
+
+| An AI client | What is said | Its button |
+|---|---|---|
+| starts this studio's `gps-mcp` | Connected | Disconnect |
+| starts another program under the studio's name (v2's) | Uses another studio, and which program | Use this one |
+| is here, without the studio | Not connected | Connect |
+| is not here | Not found on this computer | off |
+
+- `ai.clients` says **which** program is registered (`Client::command`), no longer only that one is; so v2 is never replaced
+  without the user seeing it. `gps-mcp --client-status` prints it too.
+- `ui.settings` (C70) has no rule about a client's file: the same `Install` and `Uninstall` as `gps-mcp --install-client`. A file
+  that cannot be read is left as it is, and the window says so.
+- The theme and "Let them work in this window" trigger the View menu's own actions: one way in.
+- **Not a setting:** v2's folder for new projects (a new one is proposed beside the last), automatic alignment and curved links
+  (boxes stay where they are put; Ctrl+Shift+L arranges).
+
+## 9. Still v2's
+
+A first tour (the empty canvas says how to start) and notifications (the status bar says what happened).

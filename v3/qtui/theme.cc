@@ -144,6 +144,12 @@ QLineEdit:focus { border-color: @accent; }
 QComboBox { background: @raised; border: 1px solid @line; border-radius: 6px;
   padding: 4px 8px; }
 QComboBox:focus { border-color: @accent; }
+QCheckBox::indicator:unchecked, QRadioButton::indicator:unchecked {
+  background: @raised; border: 1px solid @muted; width: 12px; height: 12px;
+  border-radius: 3px; }
+QRadioButton::indicator:unchecked { border-radius: 7px; }
+QRadioButton::indicator:checked { background: @on_accent; width: 6px;
+  height: 6px; border: 4px solid @accent; border-radius: 7px; }
 QScrollBar { background: transparent; border: 0; margin: 0; }
 QScrollBar:vertical { width: 11px; }
 QScrollBar:horizontal { height: 11px; }

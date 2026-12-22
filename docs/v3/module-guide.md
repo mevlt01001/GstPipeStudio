@@ -119,6 +119,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C67 | Elle verilen yerin ne kadar yaşadığı: belge açıkken durur, dosyaya yazılmaz (D21), belgenin adımlarıyla aynı sırada geri alınır | `doc.arrangement` | `Graph::Element::x, y`, `pipeline.cpp` (`samePositions`) |
 | C68 | İki sürümün nasıl karşılaştırıldığı ve farkın hangi sözlerle söylendiği | `doc.timeline` | `versionhistory` |
 | C69 | Bir yapay zekâ istemcisinin öndeki belgeye ne zaman ne yapabildiği: çalışırken, bir soru açıkken ya da görmediği bir hâl üzerinde hiçbir şey; her değişiklik geri alınabilen bir adımdır | `ui.aiguest` | `mcpbridge` |
+| C70 | Kullanıcının neleri seçebildiği ve bir yapay zekâ istemcisinin bağlı, başka bir stüdyoya bağlı ya da bağsız oluşunun nasıl gösterildiği | `ui.settings` | `Settings`, `ViewPreferences` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 

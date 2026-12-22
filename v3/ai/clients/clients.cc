@@ -168,13 +168,14 @@ Why SetJson(const std::string& path, const std::string& command) {
   return Write(path, was, Written(root));
 }
 
-bool InJson(const std::string& text) {
+// The registered command, "" without one.
+std::string InJson(const std::string& text) {
   auto root = json::Parse(text);
   Value* at = root ? &*root : nullptr;
   for (const char* key : {kServers, kServer, "command"}) {
     at = at ? MemberOf(*at, key) : nullptr;
   }
-  return at && !Blankless(at->text).empty();
+  return at ? Blankless(at->text) : "";
 }
 
 // ---- a TOML file: [mcp_servers.gstpipestudio] and its line command = "...";
@@ -235,6 +236,17 @@ std::string Quoted(const std::string& text) {
   return out + "\"";
 }
 
+// A TOML string's value: "basic", with its escapes, or 'literal'.
+std::string Unquoted(const std::string& text) {
+  if (text.empty() || (text[0] != '"' && text[0] != '\'')) return "";
+  std::string out;
+  for (size_t i = 1; i < text.size() && text[i] != text[0]; ++i) {
+    if (text[0] == '"' && text[i] == '\\' && i + 1 < text.size()) ++i;
+    out += text[i];
+  }
+  return out;
+}
+
 Lines WithCommand(Lines lines, const std::string& command) {
   const std::string line = "command = " + Quoted(command) + "\n";
   if (!lines.empty() && lines.back().back() != '\n') lines.back() += '\n';
@@ -287,14 +299,15 @@ Why SetToml(const std::string& path, const std::string& command) {
       Joined(command.empty() ? Without(lines) : WithCommand(lines, command)));
 }
 
-bool InToml(const std::string& text) {
+std::string InToml(const std::string& text) {
   const Lines lines = LinesOf(text);
   const size_t section = SectionIn(lines);
-  return section < lines.size() &&
-         std::any_of(
-             lines.begin() + static_cast<std::ptrdiff_t>(section),
-             lines.begin() + static_cast<std::ptrdiff_t>(EndOf(lines, section)),
-             IsCommand);
+  if (section == lines.size()) return "";
+  const auto end =
+      lines.begin() + static_cast<std::ptrdiff_t>(EndOf(lines, section));
+  const auto at = std::find_if(
+      lines.begin() + static_cast<std::ptrdiff_t>(section), end, IsCommand);
+  return at == end ? "" : Unquoted(Blankless(at->substr(at->find('=') + 1)));
 }
 
 // ---- the skills
@@ -352,7 +365,7 @@ std::vector<Client> Clients(const ClientPlaces& places) {
   std::vector<Client> out;
   for (const Kind& kind : kKinds) {
     Client c{kind.id, kind.display_name, places.home + "/" + kind.config, false,
-             false};
+             ""};
     c.detected = std::any_of(kind.signs.begin(), kind.signs.end(),
                              [&](const char* sign) {
                                return os::Exists(places.home + "/" + sign);
@@ -360,7 +373,7 @@ std::vector<Client> Clients(const ClientPlaces& places) {
                  (places.search_path && *kind.program &&
                   !os::FindProgram(kind.program).empty());
     const std::string text = os::ReadFile(c.config_path).value_or("");
-    c.installed = kind.toml ? InToml(text) : InJson(text);
+    c.command = kind.toml ? InToml(text) : InJson(text);
     out.push_back(std::move(c));
   }
   return out;

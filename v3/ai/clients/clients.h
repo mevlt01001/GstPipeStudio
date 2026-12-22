@@ -22,8 +22,10 @@ struct ClientPlaces {        // absolute folders
 struct Client {
   std::string id, display_name;  // "claude-code", "Claude Code"
   std::string config_path;
-  bool detected = false;   // it is on this machine
-  bool installed = false;  // the studio is registered with it
+  bool detected = false;  // it is on this machine
+  // The program it starts as the studio's server, maybe another studio's; "":
+  // the studio is not registered with it.
+  std::string command;
 };
 
 std::vector<Client> Clients(

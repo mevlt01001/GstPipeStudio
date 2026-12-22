@@ -15,8 +15,8 @@ class C_0015569221689972024407 {
 -BuildMenus() : void
 -BuildView(QMenu * view) : void
 -Busy(int change) : void
--Close(ui::Document * document) : void
 -Close(ui::ElementStudio * studio) : void
+-Close(ui::Document * document) : void
 -Connect() : void
 -Current(int index) : void
 -Do(commands::Command command) : void
@@ -27,6 +27,7 @@ class C_0015569221689972024407 {
 -ListElements() : void
 +Open(const std::string & path) : void
 -OpenPalette() : void
+-OpenSettings() : void
 -OpenStudio(const std::string & id) : void
 +PaletteAction() const : QAction *
 +RecentChanged(const std::vector<std::string> & paths) : void
@@ -114,6 +115,7 @@ class C_0002682346194768532382 {
 __
 +ai_socket : std::string
 +backups : std::string
++clients : SettingsDialog::Clients
 +elements : forge::WorkshopOptions
 +packaging : ExportFlow::Folders
 +project_location : std::string

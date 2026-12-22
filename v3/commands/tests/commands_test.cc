@@ -141,6 +141,6 @@ int main() {
       rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
     }
   }
-  GPS_CHECK(keys.size() == 27);
+  GPS_CHECK(keys.size() == 28);
   return gps::testing::Finish("commands_test");
 }

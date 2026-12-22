@@ -79,6 +79,7 @@
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
+#include "ui/settings/settings.h"
 #include "ui/sidebar/sidebar.h"
 #include "ui/topbar/topbar.h"
 
@@ -187,7 +188,7 @@ bool Settled(const Window& w) {
       5000);
 }
 
-void Shoot(Window& w, const char* name) {
+void Shoot(QWidget& w, const char* name) {
   const char* dir = std::getenv("GPS_SHOTS");
   if (!dir) return;
   QDir().mkpath(dir);
@@ -287,6 +288,66 @@ void AiClients(engine::Engine& engine, Window::Folders folders,
   ai.AiAction()->trigger();  // off
   GPS_CHECK(!gps::ai::Guest(socket).Say({What::kFront, "a"}) &&
             !ai.ai()->isVisible());
+}
+
+// Edit > Settings: each choice is on at once; a client that has another studio
+// says so before it is given this one.
+void Settings(engine::Engine& engine, Window::Folders folders,
+              const std::function<gps::doc::Readiness()>& check,
+              Written& prompt, const std::string& home) {
+  std::puts("-- Settings: the theme, AI clients connected and not");
+  const std::string claude = home + "/.claude.json";
+  const std::string codex = home + "/.codex/config.toml";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      claude, R"({"mcpServers": {"gstpipestudio": {"command": "/v2/gps"}}})"));
+  GPS_CHECK(!gps::os::WriteFileAtomic(codex, "model = \"o\"\n"));
+  folders.clients = {{home, "", false}, "/v3/gps-mcp"};
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  w.action(Command::kSettings)->trigger();
+  auto* dialog = w.findChild<gps::ui::SettingsDialog*>();
+  GPS_CHECK(dialog != nullptr && dialog->isVisible());
+  if (dialog == nullptr) return;
+  const auto state = [&](const char* id) {
+    return dialog->RowOf(id).state->text().toStdString();
+  };
+  const auto press = [&](const char* id) {
+    QTest::mouseClick(dialog->RowOf(id).button, Qt::LeftButton);
+  };
+  GPS_CHECK_EQ(state("claude-code"), "Uses another studio: /v2/gps");
+  GPS_CHECK_EQ(state("codex"), "Not connected");
+  GPS_CHECK_EQ(state("antigravity"), "Not found on this computer");
+  GPS_CHECK(!dialog->RowOf("antigravity").button->isEnabled());
+  QTest::qWait(50);
+  Shoot(*dialog, "settings");
+  press("claude-code");
+  press("codex");
+  GPS_CHECK(state("claude-code") == "Connected" &&
+            state("codex") == "Connected");
+  GPS_CHECK(Contains(*gps::os::ReadFile(claude), "/v3/gps-mcp") &&
+            Contains(*gps::os::ReadFile(codex), "/v3/gps-mcp"));
+  press("codex");
+  GPS_CHECK_EQ(state("codex"), "Not connected");
+  GPS_CHECK_EQ(*gps::os::ReadFile(codex), "model = \"o\"\n");
+  GPS_CHECK(!gps::os::WriteFileAtomic(claude, "{broken"));
+  press("claude-code");  // it is not written over
+  GPS_CHECK_EQ(*gps::os::ReadFile(claude), "{broken");
+
+  std::vector<bool> let;
+  QObject::connect(&w, &Window::AiLet, &w,
+                   [&let](bool on) { let.push_back(on); });
+  dialog->AiBox()->click();
+  GPS_CHECK(let.size() == 1 && let[0] == w.AiAction()->isChecked());
+  dialog->SchemeButton(gps::qtui::Scheme::kLight)->click();
+  GPS_CHECK(!gps::qtui::IsDark() &&
+            w.SchemeAction(gps::qtui::Scheme::kLight)->isChecked());
+  QTest::qWait(50);
+  Shoot(*dialog, "settings-light");
+  dialog->SchemeButton(gps::qtui::Scheme::kDark)->click();
+  QTest::keyClick(dialog, Qt::Key_Escape);
+  GPS_CHECK(!dialog->isVisible());
 }
 
 // The left side: a project made, gone through and emptied; the way back to
@@ -401,6 +462,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   GPS_CHECK(gps::os::Exists(file));
 
   AiClients(engine, folders, check, prompt, file);
+  Settings(engine, folders, check, prompt, gps::os::FolderOf(file) + "/home");
   GPS_CHECK(Settled(w));
 
   std::puts("-- the projects known; a click on the shown one's button hides");

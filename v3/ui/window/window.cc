@@ -65,6 +65,7 @@
 #include "ui/history/history.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
+#include "ui/settings/settings.h"
 #include "ui/sidebar/sidebar.h"
 #include "ui/topbar/topbar.h"
 
@@ -468,6 +469,8 @@ void Window::BuildMenus() {
   }
   edit->addSeparator();
   edit->addAction(actions_[Command::kSelectAll]);
+  edit->addSeparator();
+  edit->addAction(actions_[Command::kSettings]);
   QMenu* pipeline = menus_->addMenu("&Pipeline");
   for (Command c : {Command::kValidate, Command::kRun, Command::kStop}) {
     pipeline->addAction(actions_[c]);
@@ -554,6 +557,9 @@ void Window::Do(Command command) {
       break;
     case Command::kHistory:
       side_->Show(history_);
+      break;
+    case Command::kSettings:
+      OpenSettings();
       break;
     case Command::kImport:
       Import();
@@ -893,6 +899,23 @@ void Window::ShowMenu(const QPoint& at) {
   menu->addAction(actions_[Command::kValidate]);
   menu->addAction(actions_[Command::kRun]);
   menu->popup(at);
+}
+
+void Window::OpenSettings() {
+  auto scheme = qtui::Scheme::kSystem;
+  for (const auto& [s, action] : schemes_) {
+    if (action->isChecked()) scheme = s;
+  }
+  auto* dialog = new SettingsDialog(scheme, ai_action_->isChecked(),
+                                    folders_.clients, this);
+  dialog->setAttribute(Qt::WA_DeleteOnClose);
+  // The menu's own actions: one way in, whichever the user takes.
+  connect(dialog, &SettingsDialog::SchemeChosen, this,
+          [this](qtui::Scheme s) { schemes_.at(s)->trigger(); });
+  connect(dialog, &SettingsDialog::AiLet, this, [this](bool on) {
+    if (ai_action_->isChecked() != on) ai_action_->trigger();
+  });
+  dialog->open();
 }
 
 void Window::OpenPalette() {

@@ -21,6 +21,7 @@ constexpr std::array kAll = {
     Command::kCopy,        Command::kPaste,        Command::kDuplicate,
     Command::kDelete,      Command::kSelectAll,    Command::kArrange,
     Command::kValidate,    Command::kRun,          Command::kStop,
+    Command::kSettings,
 };
 
 // The first reason that is not "".
@@ -132,6 +133,9 @@ CommandText TextOf(Command command) {
               "The same once more, not linked to the rest"};
     case Command::kSelectAll:
       return {"Select &All", "Ctrl+A"};
+    case Command::kSettings:
+      return {"Se&ttings…", "Ctrl+,",
+              "The theme, and the AI clients that may work here"};
     case Command::kArrange:
       return {"A&rrange the Pipeline", "Ctrl+Shift+L",
               "Puts every box back in its place, from sources to sinks"};
@@ -156,6 +160,7 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kNewProject:
     case Command::kOpenProject:
     case Command::kOpenElement:
+    case Command::kSettings:
       return "";
     case Command::kHistory:
       return std::string(Studio(s));

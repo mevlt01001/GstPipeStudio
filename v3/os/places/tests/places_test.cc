@@ -34,7 +34,8 @@ int main() {
   GPS_CHECK(p.template_path.empty());
   GPS_CHECK_EQ(p.trash, S("/home/someone/.local/share/Trash"));
   const S programs = p.worker.substr(0, p.worker.rfind('/'));
-  GPS_CHECK(programs[0] == '/' && p.worker == programs + "/gps-engine-worker");
+  GPS_CHECK(programs[0] == '/' && p.worker == programs + "/gps-engine-worker" &&
+            p.mcp == programs + "/gps-mcp");
   GPS_CHECK(p.element_sdk == programs.substr(0, programs.rfind('/')) + "/sdk" &&
             p.package_kit == programs.substr(0, programs.rfind('/')) + "/kit");
 
