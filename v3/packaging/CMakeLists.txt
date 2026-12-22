@@ -1,9 +1,13 @@
-# What the .deb to try the studio holds (v3/scripts/make_deb.sh): the window, its engine worker, gps-mcp for AI clients (they
-# work in the open window; with the skills they get) and the Qt it was built
-# with, under names of its own (gstpipestudio-v3), so it installs beside v2's package. Component "studio" only: the SDKs'
-# own install rules stay out of it.
+# What the .deb to try the studio holds (v3/scripts/make_deb.sh): the window, every command line program, what they need beside
+# them, and the Qt it was built with; all under names of its own (…-v3), so it installs beside v2's package. Component "studio"
+# only: the SDKs' own install rules stay out of it.
 set(private lib/gstpipestudio-v3)
-install(TARGETS gstpipestudio gps-engine-worker gps-mcp RUNTIME DESTINATION ${private}/bin COMPONENT studio)
+set(programs gstpipestudio gps-doc gps-doctor gps-element gps-import gps-inspect gps-mcp gps-monitor gps-project gps-run gps-ship
+             gps-update)  # on PATH; make_deb.sh builds the target gps_studio
+add_custom_target(gps_studio DEPENDS ${programs} gps-engine-worker gstgpsconf)
+install(TARGETS ${programs} gps-engine-worker RUNTIME DESTINATION ${private}/bin COMPONENT studio)
+# Not where GStreamer looks by itself: v2's plugin of this name is there. GST_PLUGIN_PATH shows it.
+install(TARGETS gstgpsconf LIBRARY DESTINATION ${private}/gstreamer-1.0 COMPONENT studio)
 # The package kit (ship.module), beside bin: where os::places looks for it. Export compiles with it.
 install(DIRECTORY ${CMAKE_BINARY_DIR}/kit/ DESTINATION ${private}/kit COMPONENT studio)
 
@@ -21,11 +25,11 @@ set_target_properties(gstpipestudio PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
 set_property(TARGET gstpipestudio APPEND PROPERTY LINK_OPTIONS LINKER:--disable-new-dtags)  # RPATH: Qt's own too
 
 # On PATH, in the menu, with v2's icons under this package's name.
-install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin\")
-              file(CREATE_LINK ../${private}/bin/gstpipestudio \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/gstpipestudio-v3\"
-                   SYMBOLIC)
-              file(CREATE_LINK ../${private}/bin/gps-mcp \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/gps-mcp-v3\" SYMBOLIC)"
-        COMPONENT studio)
+foreach(program IN LISTS programs)
+    install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin\")
+                  file(CREATE_LINK ../${private}/bin/${program} \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/${program}-v3\" SYMBOLIC)"
+            COMPONENT studio)
+endforeach()
 install(FILES gstpipestudio-v3.desktop DESTINATION share/applications COMPONENT studio)
 foreach(size 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512)
     install(FILES ${GPS_REPO_ROOT}/packaging/icons/hicolor/${size}/apps/gstpipestudio.png

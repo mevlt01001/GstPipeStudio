@@ -1,5 +1,5 @@
 gps_program(gates.gps-run gps-run SOURCES main.cc
-            DEPS doc.planning model.plan engine.api engine.local engine.policy gst.base os.cli os.files wire)
+            DEPS doc.planning model.plan engine.api engine.local engine.policy forge.store gst.base os.cli os.places os.files wire)
 
 # Acceptance: v2's own CLI test, unchanged, against v3's gps-run; then what v2 left untested.
 add_test(NAME gates.gps-run.cli_run
@@ -12,3 +12,6 @@ set_tests_properties(gates.gps-run.cli_run gates.gps-run.cli_extra PROPERTIES LA
 add_test(NAME gates.gps-run.cli_template
          COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_template_test.py ${CMAKE_BINARY_DIR}/bin ${CMAKE_BINARY_DIR}/plugins)
 set_tests_properties(gates.gps-run.cli_template PROPERTIES LABELS gates.gps-run TIMEOUT 120)
+# Nobody's own elements and templates: not those of who runs the tests.
+set_property(TEST gates.gps-run.cli_run gates.gps-run.cli_extra gates.gps-run.cli_template
+             PROPERTY ENVIRONMENT GPS_USER_DIR=${CMAKE_BINARY_DIR}/nobody)

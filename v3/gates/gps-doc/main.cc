@@ -77,6 +77,47 @@ namespace doc = gps::doc;
 namespace os = gps::os;
 namespace wire = gps::wire;
 
+const char* const kHelp = R"(Usage: gps-doc <command> ...
+
+Makes and changes a pipeline's file, one step at a time.
+
+The pipeline
+  new <pipeline.conf>                     An empty one
+  show <pipeline.conf>                    All that is in it
+  edit <pipeline.conf> <operations | ->   Changes it: a JSON list, - from stdin
+  operations                              What an edit can do, and its fields
+  versions <pipeline.conf>                What earlier saves went over
+  restore <pipeline.conf> <saved>         Back to one of them
+
+Its picture
+  view <pipeline.conf>                    The boxes and their pads
+  box <pipeline.conf> <box>               What one box shows
+  link <pipeline.conf> <element> <pad>    What the link from a src pad shows
+  after <pipeline.conf> <element> <pad>   The elements that can come next
+  layout <pipeline.conf> [<sizes | ->]    Where the boxes go
+  part <pipeline.conf> <box>...           Some of it, to add to another
+
+Templates: pipelines used as one box in others
+  templates
+  template-rename <name> <new name>
+  template-remove <name>                  To the trash
+  template-export <name> <file.conf>
+  template-import <file.conf> [<name>]
+
+What the window kept and did not save
+  backups
+  recover <backup id> <pipeline.conf>
+  discard <backup id>
+
+Example
+  gps-doc new cam.conf
+  gps-doc edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
+                          {"op":"add_after","element":"s","factory":"autovideosink"}]'
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments.
+)";
+
 const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
     "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
@@ -294,6 +335,7 @@ std::optional<doc::Backup> Find(const doc::Backups& backups,
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   const std::string command = args.empty() ? "" : args[0];

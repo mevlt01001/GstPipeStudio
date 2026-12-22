@@ -21,14 +21,17 @@
 
 #include "engine/api/api.h"
 #include "engine/local/local.h"
+#include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/factoryfilter/factoryfilter.h"
 #include "os/cli/cli.h"
+#include "os/places/places.h"
 #include "wire/wire.h"
 
 namespace {
 
 namespace engine = gps::engine;
+namespace forge = gps::forge;
 namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
@@ -117,6 +120,26 @@ const Command kCommands[]{
      }},
 };
 
+const char* const kHelp = R"(Usage: gps-inspect <command> ...
+
+Tells what elements there are, your own included.
+
+  list [--text <words>] [--role source|filter|sink]
+       [--pads always|sometimes|request]
+       [--domain video|audio|network|deepstream]
+  element <factory>           Its pads and properties
+  compatible [--caps <caps>]  The elements that take these caps
+  caps <caps>                 Caps, read and written out
+  plugin-file <module.so>     The elements in a plugin's file
+  version                     GStreamer's
+
+Example
+  gps-inspect list --text webcam --role source
+
+The answer is one line of JSON on stdout.
+Exit: 0 answered, 1 GStreamer cannot start, 2 wrong arguments.
+)";
+
 std::string Usage() {
   std::string text = "gps-inspect";
   const char* separator = " ";
@@ -136,6 +159,7 @@ int UsageError(os::JsonOut& out, const std::string& message) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   const bool asks_version = argc == 2 && std::string(argv[1]) == "version";
   std::string why;
@@ -155,6 +179,10 @@ int main(int argc, char** argv) {
   if (command == std::end(kCommands) || !command->accepts(args)) {
     return UsageError(out,
                       "unknown command or missing argument: " + args.front());
+  }
+  // The user's own elements; a file asked about is looked at alone.
+  if (args.front() != "plugin-file") {
+    gst::ScanPlugins(forge::Binaries(os::places().plugins));
   }
   engine::LocalEngine engine;
   out.Line(command->reply(engine, args));

@@ -50,8 +50,8 @@ const char* const kUsage =
     "studio's\n"
     "                               window is open\n"
     "  -h, --help                   This text\n\n"
-    "Registering it with AI clients (antigravity, claude-desktop, claude-code, "
-    "codex), in place of serving:\n"
+    "Registering it with AI clients, in place of serving. <id>: antigravity,\n"
+    "claude-desktop, claude-code or codex.\n"
     "  --client-status              Which are here, and with which it is "
     "registered\n"
     "  --install-client <id|all>    Registers it; all: with those that are "
@@ -216,6 +216,7 @@ int Serve(const std::string& audit_folder, bool headless) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kUsage)) return 0;
   const auto options =
       OptionsIn(std::vector<std::string>(argv + 1, argv + argc));
   if (!options) {

@@ -17,20 +17,35 @@
 #include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
+#include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/places/places.h"
 #include "wire/wire.h"
 
 namespace {
 
 namespace doc = gps::doc;
 namespace engine = gps::engine;
+namespace forge = gps::forge;
 namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
+
+const char* const kHelp =
+    R"(Usage: gps-update <pipeline.conf> [--timeout-ms <N>]
+
+Checks a pipeline without showing anything: that every part is there and fits
+the next, and what flows between them.
+
+--timeout-ms <N>   How long it may wait for the first buffers
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 checked, also when it found a problem; 2 wrong arguments.
+)";
 
 const char* const kUsage = "gps-update <plan.conf> [--timeout-ms N]";
 
@@ -58,12 +73,14 @@ int Failed(os::JsonOut& out, const std::string& message) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     LogLine("GStreamer cannot start: " + why);
     return 2;
   }
+  gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
   std::vector<std::string> args(argv + 1, argv + argc);
   engine::ValidateOptions options;

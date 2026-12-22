@@ -15,21 +15,40 @@
 #include "doc/importing/importing.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
+#include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/places/places.h"
 #include "wire/wire.h"
 
 namespace {
 
 namespace doc = gps::doc;
 namespace engine = gps::engine;
+namespace forge = gps::forge;
 namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
+
+const char* const kHelp =
+    R"(Usage: gps-import --output <pipeline.conf> [--probe-ms <N>] <description>
+
+Writes a gst-launch-1.0 command's pipeline as a file of the studio.
+
+--output <pipeline.conf>   The file to write
+--probe-ms <N>             Plays it this long first, to find the pads that come
+                           only when it plays (decodebin)
+
+Example
+  gps-import --output test.conf "videotestsrc ! videoconvert ! autovideosink"
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 written, 1 not, 2 wrong arguments.
+)";
 
 const char* const kUsage =
     "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>";
@@ -51,12 +70,14 @@ int Failed(os::JsonOut& out, const std::string& message) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
+  gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
   std::string path, description;
   std::int64_t probe_ms = 0;

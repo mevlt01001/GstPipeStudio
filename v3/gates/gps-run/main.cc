@@ -19,20 +19,36 @@
 #include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
+#include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/places/places.h"
 #include "wire/wire.h"
 
 namespace {
 
 namespace doc = gps::doc;
 namespace engine = gps::engine;
+namespace forge = gps::forge;
 namespace gst = gps::gst;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace wire = gps::wire;
+
+const char* const kHelp =
+    R"(Usage: gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms <N>]
+
+Plays a pipeline. Ctrl+C ends it, and the files it writes are finished.
+
+<parameter>=<value>   A value for one of its parameters
+--timeout-ms <N>      Ends it after this long
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 played to its end, 1 failed or stopped, 2 wrong arguments, 3 it is not
+complete.
+)";
 
 const char* const kUsage =
     "gps-run <plan.conf> [name=value ...] [--timeout-ms N]";
@@ -62,12 +78,14 @@ struct Stderr : engine::RunObserver {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     LogLine("GStreamer cannot start: " + why);
     return 2;
   }
+  gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
   // Arguments: --timeout-ms N anywhere, name=value parameters, one file.
   std::vector<std::string> args(argv + 1, argv + argc);

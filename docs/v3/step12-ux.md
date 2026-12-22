@@ -160,6 +160,31 @@ once; there is no OK.
 - **Not a setting:** v2's folder for new projects (a new one is proposed beside the last), automatic alignment and curved links
   (boxes stay where they are put; Ctrl+Shift+L arranges).
 
-## 9. Still v2's
+## 9. Every program in the package (step 14c)
+
+What the window does can be done without it (K2, [step8-core.md](step8-core.md)); now the package has those programs, each as
+`<name>-v3` because v2's have the plain names:
+
+| To | Program |
+|---|---|
+| make and change a pipeline, its templates, versions and backups | `gps-doc` |
+| check it, play it, measure it | `gps-update`, `gps-run`, `gps-monitor` |
+| make it from a `gst-launch-1.0` command, make a library of it | `gps-import`, `gps-ship` |
+| find an element, make one of one's own | `gps-inspect`, `gps-element` |
+| keep the pipelines of a job together | `gps-project` |
+| find out why the studio does not run | `gps-doctor` |
+| let an AI client work | `gps-mcp` |
+
+- **The user's own elements are there for all of them.** Before, `gps-doc` could put one in a pipeline that `gps-run`,
+  `gps-update`, `gps-monitor`, `gps-import`, `gps-inspect` and `gps-ship` then did not know. The gates show GStreamer the folder
+  (`gst::ScanPlugins`); `gps-ship` looks there when `--plugins` names no other. Only `gps-inspect plugin-file` does not: it looks
+  at one file alone.
+- **`--help`** says what the program is for, its commands and an example, by the name it was called (`os::Helped`), so an
+  example can be typed as it stands. What a program answers to wrong arguments is as before: other programs read it.
+- **The GStreamer plugin** (`gstgpsconf`: each `.conf` in `GPS_PIPELINE_PATH` is an element) is in
+  `/usr/lib/gstpipestudio-v3/gstreamer-1.0`, which GStreamer does not search by itself; v2's is where it does.
+  `GST_PLUGIN_PATH` shows it.
+
+## 10. Still v2's
 
 A first tour (the empty canvas says how to start) and notifications (the status bar says what happened).

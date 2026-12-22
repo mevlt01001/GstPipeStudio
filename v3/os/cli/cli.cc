@@ -28,6 +28,17 @@ void OnStop(int) {
   setitimer(ITIMER_REAL, &cut, nullptr);
 }
 
+// This program's file; argv[0] may be a name in PATH or a link.
+std::string Program() {
+  char path[4096];
+  const ssize_t n = readlink("/proc/self/exe", path, sizeof path);
+  return {path, n > 0 ? static_cast<size_t>(n) : 0};
+}
+
+std::string NameOf(const std::string& path) {
+  return path.substr(path.find_last_of('/') + 1);
+}
+
 }  // namespace
 
 JsonOut::JsonOut() {
@@ -58,12 +69,22 @@ void CatchStopSignals(std::int64_t force_end_ms) {
 bool StopRequested() { return g_stop != 0; }
 
 std::string ProgramFolder() {
-  char path[4096];
-  const ssize_t n =
-      readlink("/proc/self/exe", path,
-               sizeof path);  // argv[0] may be a name in PATH or a link
-  const std::string program(path, n > 0 ? static_cast<size_t>(n) : 0);
+  const std::string program = Program();
   return program.substr(0, program.find_last_of('/'));
+}
+
+bool Helped(int argc, char** argv, std::string text) {
+  if (argc != 2) return false;
+  const std::string asked = argv[1];
+  if (asked != "-h" && asked != "--help") return false;
+  const std::string built = NameOf(Program()), called = NameOf(argv[0]);
+  for (size_t at = 0; !built.empty() && !called.empty() &&
+                      (at = text.find(built, at)) != std::string::npos;
+       at += called.size()) {
+    text.replace(at, built.size(), called);
+  }
+  std::fputs(text.c_str(), stdout);
+  return true;
 }
 
 bool InputEnded() {

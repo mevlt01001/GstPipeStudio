@@ -52,6 +52,42 @@ namespace forge = gps::forge;
 namespace os = gps::os;
 namespace wire = gps::wire;
 
+const char* const kHelp =
+    R"(Usage: gps-element [--plugins <folder>] <command> ...
+
+Makes GStreamer elements of your own.
+
+The element
+  list
+  new <definition.json>          Its name, pads and properties
+  update <id> <definition.json>
+  build <id>                     Compiles it
+  install <id>                   Pipelines can use it from now on
+  try <id> [<folder>]            Plays it on a moving test picture; the pictures
+                                 before and after go to the folder
+  import <folder | file.so>      One that was made elsewhere
+  remove <id>                    To the trash
+
+What it does, in one of three ways; each writes the same C++ file
+  script <id>                    In the studio's small language
+  set-script <id> <file>
+  blocks <id>                    As blocks, with those there are to choose from
+  set-blocks <id> <file>
+  parts <id>                     As C++, the parts that are yours marked
+  set-hole <id> <part> <file>    Writes one of yours
+
+To look at
+  way <id>                       What happens to a buffer in it, step by step
+  analyze <id>                   The compiler's findings, without building
+  check <id>                     Whether a part that is not yours was changed
+  restore <id>                   Puts those parts back
+
+--plugins <folder>   Where the elements are; otherwise your own folder
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 done, 1 not done, 2 wrong arguments.
+)";
+
 const char* const kUsage =
     "gps-element [--plugins <folder>] new <definition.json> | update <id> "
     "<definition.json> | list"
@@ -224,6 +260,7 @@ Reply answer(const Words& arguments) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   const Reply reply = answer(Words(argv + 1, argv + argc));
   out.Line(reply.json);

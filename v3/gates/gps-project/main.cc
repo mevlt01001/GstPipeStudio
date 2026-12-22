@@ -34,6 +34,23 @@ namespace {
 namespace doc = gps::doc;
 namespace os = gps::os;
 
+const char* const kHelp = R"(Usage: gps-project <command> ...
+
+Projects: a folder that keeps the pipelines of one job together.
+
+  list                      Yours
+  new <folder>              A folder with a first pipeline
+  show <folder>             Its pipelines and the templates they use
+  add <folder> <name>       One more pipeline, empty
+  remove <pipeline.conf>    Out of its project, the file to the trash
+  record <pipeline.conf>    It was changed: its project is brought up to date
+  forget <pipeline.conf>    Its file is gone: its project forgets it
+  using <template>          The projects that use a template
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 done, 1 not done, 2 wrong arguments.
+)";
+
 const char* const kUsage =
     "gps-project new <folder> | add <folder> <name> | remove <pipeline.conf> "
     "| show <folder | file.gpsproj> | record "
@@ -143,6 +160,7 @@ int Remove(os::JsonOut& out, const os::Places& places,
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   const std::string command = args.empty() ? "" : args[0];

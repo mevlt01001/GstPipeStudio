@@ -32,6 +32,18 @@ namespace {
 namespace doc = gps::doc;
 namespace os = gps::os;
 
+const char* const kHelp = R"(Usage: gps-doctor check
+       gps-doctor report [--title <text>] [--action <text>]
+                         [--validation <text>] [--log <file>]
+
+check    Whether the studio can run on this computer, and if not, why
+report   A problem report to send, without your name, folders or computer's
+         name; nothing is sent
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 ready, 1 not, 2 wrong arguments.
+)";
+
 const char* const kUsage =
     "gps-doctor check | report [--title <text>] [--action <text>] "
     "[--validation <text>] [--log <file>]";
@@ -146,6 +158,7 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() == 1 && args[0] == "check") return Check(out);

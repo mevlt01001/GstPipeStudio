@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""What the window can use, the command line can: an element of one's own, installed, is there for every program that
+knows elements. And every program explains itself: --help, by the name it was called."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+BIN = sys.argv[1]
+checks = failures = 0
+
+
+def check(ok, what):
+    global checks, failures
+    checks += 1
+    if not ok:
+        failures += 1
+        print(f"FAIL {what}")
+
+
+def main():
+    folder = tempfile.mkdtemp(prefix="gps-own-")
+    env = {**os.environ, "GPS_USER_DIR": folder + "/user", "GST_REGISTRY_1_0": folder + "/registry.bin"}
+
+    def run(program, *args):
+        p = subprocess.run([os.path.join(BIN, program), *args], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=100, env=env)
+        lines = p.stdout.splitlines()
+        return p.returncode, json.loads(lines[-1]) if lines else {}
+
+    try:
+        print("-- an element of one's own: made, installed")
+        definition = os.path.join(folder, "own.json")
+        with open(definition, "w") as f:
+            json.dump({"id": "gpsown", "longName": "Own", "description": "A test's.",
+                       "ports": [{"name": "sink", "capsPreset": "VideoRaw", "capsDetail": "RGBA"},
+                                 {"name": "src", "direction": "Src", "capsPreset": "VideoRaw", "capsDetail": "RGBA"}]}, f)
+        for args in (["new", definition], ["build", "gpsown"], ["install", "gpsown"]):
+            code, d = run("gps-element", *args)
+            check(code == 0 and d["status"] == "ok", f"{args}: {d.get('message')}")
+
+        print("-- in a pipeline: checked, played, measured, imported, listed, shipped")
+        conf = os.path.join(folder, "p.conf")
+        code, d = run("gps-import", "--output", conf, "videotestsrc num-buffers=3 ! gpsown ! fakesink")
+        check(code == 0 and d["elements"] == 3, f"gps-import: {d}")
+        code, d = run("gps-update", conf)
+        check(d["status"] == "ok", f"gps-update: {d.get('message')}")
+        code, d = run("gps-run", conf)
+        check(code == 0 and d["status"] == "eos", f"gps-run: {d}")
+        code, d = run("gps-monitor", conf)
+        check(code == 0 and d["status"] == "eos", f"gps-monitor: {d}")
+        code, d = run("gps-inspect", "element", "gpsown")
+        check("error" not in d, f"gps-inspect element: {d.get('error')}")
+        code, d = run("gps-inspect", "list", "--text", "gpsown")
+        check([f["factory"] for f in d["elements"]] == ["gpsown"], f"gps-inspect list: {d}")
+        code, d = run("gps-ship", conf, "own", os.path.join(folder, "out"))
+        check(code == 0, f"gps-ship: {d.get('message')}")
+        check(os.path.isfile(os.path.join(folder, "out/plugins/libgstgpsown.so")), "gps-ship takes it along")
+
+        print("-- --help, by the name it was called")
+        for program in ("doc", "doctor", "element", "import", "inspect", "mcp", "monitor", "project", "run", "ship", "update"):
+            link = os.path.join(folder, f"gps-{program}-v3")
+            os.symlink(os.path.join(os.path.realpath(BIN), f"gps-{program}"), link)
+            p = subprocess.run([link, "--help"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30, env=env)
+            check(p.returncode == 0 and p.stdout.startswith(f"Usage: gps-{program}-v3 ") and ("Exit: 0 " in p.stdout or program == "mcp") and not p.stderr
+                  and max(map(len, p.stdout.splitlines())) <= 90, f"gps-{program} --help: {p.returncode} {p.stdout[:80]} {p.stderr[:80]}")
+    finally:
+        shutil.rmtree(folder)
+    print(f"cli_own_test: {checks} checks, {failures} failures")
+    sys.exit(1 if failures else 0)
+
+
+main()

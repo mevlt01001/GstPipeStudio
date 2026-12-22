@@ -2,11 +2,12 @@
 // (docs/v3/step5-packager.md §5).
 //   gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description
 //   <text>] [--plugins <folder>]
-// --plugins: the custom elements' folder (gps-element's); those the pipeline
-// uses go into the package. One JSON line on stdout; the compiler's output and
-// logs on stderr. Exit: 0 done, 1 not done, 2 usage. SIGINT and SIGTERM stop
-// it; the folder is then as it was. A gate: it reads arguments, wires the
-// modules and turns their answer into an exit code; it holds no rule.
+// --plugins: the custom elements' folder (gps-element's), otherwise the user's
+// own; those the pipeline uses go into the package. One JSON line on stdout;
+// the compiler's output and logs on stderr. Exit: 0 done, 1 not done, 2 usage.
+// SIGINT and SIGTERM stop it; the folder is then as it was. A gate: it reads
+// arguments, wires the modules and turns their answer into an exit code; it
+// holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>
@@ -38,6 +39,21 @@ namespace model = gps::model;
 namespace os = gps::os;
 namespace ship = gps::ship;
 namespace wire = gps::wire;
+
+const char* const kHelp =
+    R"(Usage: gps-ship <pipeline.conf> <name> <folder> [--version <text>]
+                [--description <text>] [--plugins <folder>]
+
+Makes a pipeline a shared library that a C++ program loads, with a guide.
+
+<name>               The library's: lib<name>.so
+<folder>             Where the library and INTEGRATION.md go
+--plugins <folder>   Where your own elements are; otherwise your own folder.
+                     Those the pipeline uses go with it
+
+The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+Exit: 0 made, 1 not made and the folder is as it was, 2 wrong arguments.
+)";
 
 const char* const kUsage =
     "gps-ship <pipeline.conf> <name> <folder> [--version <text>] "
@@ -86,12 +102,12 @@ Reply answer(const std::vector<std::string>& arguments) {
                     std::move(std::get<model::Plan>(planned)),
                     {}};
 
-  engine::SupervisorOptions engine_options{own.worker};
-  if (!options["--plugins"].empty()) {
-    const std::string root = os::AbsolutePath(options["--plugins"]);
-    engine_options.plugin_dirs = {forge::Binaries(root)};
-    order.modules = forge::Store(root).InstalledModules();
-  }
+  const std::string root = options["--plugins"].empty()
+                               ? own.plugins
+                               : os::AbsolutePath(options["--plugins"]);
+  const engine::SupervisorOptions engine_options{own.worker,
+                                                 {forge::Binaries(root)}};
+  order.modules = forge::Store(root).InstalledModules();
   const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
   os::CatchStopSignals(kForceEndMs);
   engine::SupervisorEngine engine(engine_options);
@@ -106,6 +122,7 @@ Reply answer(const std::vector<std::string>& arguments) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Helped(argc, argv, kHelp)) return 0;
   os::JsonOut out;
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {  // doc.templates reads caps with it

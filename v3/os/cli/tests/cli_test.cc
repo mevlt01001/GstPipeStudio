@@ -22,6 +22,14 @@ int Inheritable() {  // file descriptors a child would get, besides 0, 1 and 2
 }  // namespace
 
 int main() {
+  char name[] = "/x/cli_test-v3", help[] = "--help", other[] = "help";
+  char* asked[] = {name, help};
+  char* not_asked[] = {name, other};
+  // On stdout: "Usage: cli_test-v3", the name it was called by.
+  GPS_CHECK(gps::os::Helped(2, asked, "Usage: cli_test\n"));
+  GPS_CHECK(!gps::os::Helped(2, not_asked, "") &&
+            !gps::os::Helped(1, asked, ""));
+
   gps::os::CatchStopSignals(60'000);
   GPS_CHECK(!gps::os::StopRequested());
   raise(SIGTERM);
