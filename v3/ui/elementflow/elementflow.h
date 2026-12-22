@@ -11,7 +11,9 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <QObject>
 #include <QPointer>
@@ -30,8 +32,10 @@ class ElementFlow {
   struct Hooks {
     std::function<void(int)> busy;  // +1 while it builds, -1 after
     std::function<void(const std::string&)> say;
-    std::function<LogPane&()> log;    // where a build's lines go
+    std::function<LogPane&(const std::string& id)> log;  // its build's lines
     std::function<void()> installed;  // the catalog knows another factory
+    std::function<void(const std::string& id)> open;  // in its studio
+    std::function<void(const std::string& id, const forge::BuildReport&)> built;
   };
   // catalog: the one Install refreshes; it looks for plugins in
   // forge::Binaries(folders.root). background: the window's, which outlives
@@ -43,13 +47,19 @@ class ElementFlow {
   ElementFlow& operator=(const ElementFlow&) = delete;
   ~ElementFlow() = default;
 
-  void New();    // asked, made, opened in the editor, built and installed
+  void New();    // asked, made, opened; its work begins as a script
+  void Open();   // the one asked for
   void Build();  // the one asked for, built and installed
+  void Build(const std::string& id);
   void Cancel();
+  // Those with their source here, by id.
+  std::vector<forge::Entry> Editable() const;
+  forge::Workshop& workshop() { return workshop_; }
   bool building() const { return building_; }
 
  private:
-  void BuildAndInstall(const std::string& id);
+  // One of the editable, or nullopt: none was chosen, or there is none.
+  std::optional<std::string> Ask(const char* title, const char* label);
   void Line(const std::string& line);  // in the Log, if it is still there
 
   qtui::Prompt& prompt_;

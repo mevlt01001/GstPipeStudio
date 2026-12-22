@@ -51,6 +51,12 @@ const Colors& DarkColors() {
       .link = QColor("#6b717a"),
       .selection = QColor("#25264a"),
       .nvidia = QColor("#76b900"),
+      .code_keyword = QColor("#c4a5ff"),
+      .code_text = QColor("#9fd49a"),
+      .code_number = QColor("#f2b54a"),
+      .code_name = QColor("#ec9bf5"),
+      .note = QColor("#2b2718"),
+      .note_ink = QColor("#e6cf8a"),
   };
   return kDark;
 }
@@ -81,6 +87,12 @@ const Colors& LightColors() {
       .link = QColor("#868b94"),
       .selection = QColor("#e3e3fa"),
       .nvidia = QColor("#76b900"),
+      .code_keyword = QColor("#6a35c9"),
+      .code_text = QColor("#2a6e2f"),
+      .code_number = QColor("#8a5a00"),
+      .code_name = QColor("#8c2f9b"),
+      .note = QColor("#fbf5dd"),
+      .note_ink = QColor("#6b5608"),
   };
   return kLight;
 }
@@ -123,6 +135,20 @@ QLabel#PaneTitle { color: @muted; font-size: 8pt; font-weight: 600;
 QLineEdit { background: @raised; border: 1px solid @line; border-radius: 6px;
   padding: 4px 8px; selection-background-color: @accent; }
 QLineEdit:focus { border-color: @accent; }
+QComboBox { background: @raised; border: 1px solid @line; border-radius: 6px;
+  padding: 4px 8px; }
+QComboBox:focus { border-color: @accent; }
+QScrollBar { background: transparent; border: 0; margin: 0; }
+QScrollBar:vertical { width: 11px; }
+QScrollBar:horizontal { height: 11px; }
+QScrollBar::handle { background: @line_strong; border-radius: 3px;
+  margin: 2px 3px; }
+QScrollBar::handle:vertical { min-height: 28px; }
+QScrollBar::handle:horizontal { min-width: 28px; margin: 3px 2px; }
+QScrollBar::handle:hover { background: @muted; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QAbstractScrollArea::corner { background: transparent; }
 QListWidget::item { padding: 3px 4px; border-radius: 4px; }
 QListWidget::item:hover { background: @raised; }
 QListWidget::item:selected { background: @accent_soft; color: @text; }
@@ -181,9 +207,32 @@ QWidget#ZoomBar QToolButton { border: 0; border-radius: 6px; color: @text;
   min-width: 24px; min-height: 24px; font-size: 13px; }
 QWidget#ZoomBar QToolButton:hover { background: @accent_soft; }
 QWidget#ZoomBar QLabel { color: @muted; }
+QWidget#StudioBar { background: @panel; border-bottom: 1px solid @line; }
+QToolButton#ViewButton { border: 0; border-radius: 6px; padding: 5px 14px;
+  color: @muted; }
+QToolButton#ViewButton:hover { background: @raised; color: @text; }
+QToolButton#ViewButton:checked { background: @accent_soft; color: @text; }
+QToolButton#BarButton { border: 1px solid @line_strong; border-radius: 6px;
+  padding: 5px 12px; color: @text; }
+QToolButton#BarButton:hover { background: @raised; }
+QToolButton#BarButton:disabled { color: @disabled; border-color: @line; }
+QToolButton#Primary { background: @accent; color: @on_accent; border: 0;
+  border-radius: 6px; padding: 6px 14px; font-weight: 600; }
+QToolButton#Primary:hover { background: @accent_hover; }
+QToolButton#Primary:disabled { background: @box; color: @disabled; }
+QToolButton#LinkButton { border: 0; color: @accent; padding: 2px 4px; }
+QToolButton#LockedPart { border: 0; color: @muted; padding: 2px 4px; }
+QToolButton#LinkButton:hover { text-decoration: underline; }
+QLabel#Hint, QLabel#PartWhat { color: @muted; }
+QLabel#Banner { background: @box; color: @warning; padding: 6px 12px; }
+QLabel#FormError { color: @error; }
+QFrame#Part, QFrame#PropertyCard { border: 1px solid @line;
+  border-radius: 8px; background: @panel; }
+QFrame#Part[hole="true"] { border-left: 3px solid @accent; }
+QLabel#PieceWords { color: @muted; font-size: 9pt; }
 QStatusBar { background: @panel; border-top: 1px solid @line; color: @muted; }
 )");
-  const std::array<std::pair<const char*, QColor>, 15> roles{{
+  const std::array<std::pair<const char*, QColor>, 17> roles{{
       {"@panel", c.panel},
       {"@raised", c.raised},
       {"@box", c.box},
@@ -193,10 +242,12 @@ QStatusBar { background: @panel; border-top: 1px solid @line; color: @muted; }
       {"@muted", c.muted},
       {"@disabled", c.disabled},
       {"@accent_soft", c.accent_soft},  // before @accent
+      {"@accent_hover", c.accent_hover},
       {"@accent", c.accent},
       {"@run_hover", c.run.lighter(112)},  // before @run
       {"@run", c.run},
       {"@on_run", c.on_run},
+      {"@on_accent", c.on_accent},
       {"@error", c.error},
       {"@warning", c.warning},
   }};
@@ -267,6 +318,30 @@ std::optional<Scheme> SchemeNamed(std::string_view name) {
     if (NameOf(s) == name) return s;
   }
   return std::nullopt;
+}
+
+QColor FamilyColor(std::string_view family) {
+  struct Family {
+    std::string_view name;
+    const char* color;
+  };
+  static constexpr std::array<Family, 11> kFamilies{{
+      {"Events", "#8a6100"},
+      {"Frame", "#4653d9"},
+      {"Audio", "#4653d9"},
+      {"Buffer", "#4653d9"},
+      {"Properties", "#963ca4"},
+      {"Variables", "#b4461a"},
+      {"Control", "#0f7672"},
+      {"Math", "#2f7a3a"},
+      {"Output", "#b03a68"},
+      {"C++", "#566070"},
+      {"Notes", "#7a6a2c"},
+  }};
+  for (const Family& f : kFamilies) {
+    if (f.name == family) return {f.color};
+  }
+  return {"#566070"};
 }
 
 QColor SeriesColor(int index) {

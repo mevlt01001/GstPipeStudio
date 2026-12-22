@@ -12,12 +12,12 @@ namespace gps::commands {
 namespace {
 
 constexpr std::array kAll = {
-    Command::kNew,          Command::kOpen,         Command::kSave,
-    Command::kSaveAs,       Command::kSaveTemplate, Command::kImport,
-    Command::kExport,       Command::kCloseTab,     Command::kNewElement,
-    Command::kBuildElement, Command::kQuit,         Command::kUndo,
-    Command::kRedo,         Command::kDelete,       Command::kValidate,
-    Command::kRun,          Command::kStop,
+    Command::kNew,         Command::kOpen,         Command::kSave,
+    Command::kSaveAs,      Command::kSaveTemplate, Command::kImport,
+    Command::kExport,      Command::kCloseTab,     Command::kNewElement,
+    Command::kOpenElement, Command::kBuildElement, Command::kQuit,
+    Command::kUndo,        Command::kRedo,         Command::kDelete,
+    Command::kValidate,    Command::kRun,          Command::kStop,
 };
 
 // The first reason that is not "".
@@ -46,6 +46,12 @@ std::string Play(const State& s) {
                   If(s.busy, "Wait: the studio is busy"),
                   If(s.validating, "Validation is running"),
                   If(s.empty, "The canvas is empty")});
+}
+
+// What is done to a pipeline needs one in front.
+std::string_view Studio(const State& s) {
+  return If(s.in_studio,
+            "A custom element is open here: go to a pipeline's tab");
 }
 
 std::string_view VerdictWhy(Verdict v) {
@@ -86,6 +92,8 @@ CommandText TextOf(Command command) {
       return {"&Close Tab", "Ctrl+W"};
     case Command::kNewElement:
       return {"&New Custom Element…", ""};
+    case Command::kOpenElement:
+      return {"&Edit Custom Element…", ""};
     case Command::kBuildElement:
       return {"&Build Custom Element…", "Ctrl+B"};
     case Command::kQuit:
@@ -110,34 +118,40 @@ std::string WhyOff(Command command, const State& s) {
   switch (command) {
     case Command::kNew:  // into a tab of its own
     case Command::kOpen:
+    case Command::kOpenElement:
       return "";
     case Command::kSave:  // also with nothing changed: it writes
+      return s.in_studio ? "" : std::string(Edit(s));
     case Command::kSaveAs:
-      return std::string(Edit(s));
+      return FirstOf({Studio(s), Edit(s)});
     case Command::kNewElement:
     case Command::kBuildElement:
       return FirstOf(
           {Engine(s), If(s.building, "A custom element is being built")});
     case Command::kCloseTab:
+      if (s.in_studio) return "";
       return FirstOf({If(s.running, "Stop the run to close it"),
                       If(s.busy, "Wait: the studio is busy")});
     case Command::kSaveTemplate:
-      return FirstOf({Edit(s), If(s.empty, "The canvas is empty")});
+      return FirstOf({Studio(s), Edit(s), If(s.empty, "The canvas is empty")});
     case Command::kImport:  // into a tab of its own
       return std::string(Engine(s));
     case Command::kQuit:
       return "";
     case Command::kUndo:
-      return FirstOf({Edit(s), If(!s.can_undo, "Nothing to undo")});
+      return FirstOf(
+          {s.in_studio ? "" : Edit(s), If(!s.can_undo, "Nothing to undo")});
     case Command::kRedo:
-      return FirstOf({Edit(s), If(!s.can_redo, "Nothing to redo")});
+      return FirstOf(
+          {s.in_studio ? "" : Edit(s), If(!s.can_redo, "Nothing to redo")});
     case Command::kDelete:
-      return FirstOf({Edit(s), If(!s.has_selection, "Nothing is selected")});
+      return FirstOf(
+          {Studio(s), Edit(s), If(!s.has_selection, "Nothing is selected")});
     case Command::kValidate:
-      return Play(s);
+      return FirstOf({Studio(s), Play(s)});
     case Command::kRun:
     case Command::kExport:  // what is packaged is what was seen to run
-      return FirstOf({Play(s), VerdictWhy(s.verdict)});
+      return FirstOf({Studio(s), Play(s), VerdictWhy(s.verdict)});
     case Command::kStop:
       return std::string(If(!s.running, "The pipeline is not running"));
   }

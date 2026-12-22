@@ -27,6 +27,9 @@
 #include "qtui/prompt.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/blocksview/blocksview.h"
+#include "ui/codeview/codeview.h"
+#include "ui/elementstudio/elementstudio.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/window/window.h"
@@ -71,8 +74,8 @@ struct NoQuestions : gps::qtui::Prompt {
       const std::vector<std::string>&) override {
     return std::nullopt;
   }
-  void ShowFile(const std::string& path) override { shown = path; }
-  std::string folder, shown;
+  void ShowFile(const std::string&) override {}
+  std::string folder;
 };
 
 void Shoot(Window& w, const char* name) {
@@ -138,12 +141,19 @@ int main(int argc, char** argv) {
   GPS_CHECK(Contains(w.log().text(), "Made " + library));
   Shoot(w, "smoke-export");
 
-  std::puts("-- a custom element: made, built, installed, in the catalog");
+  std::puts("-- a custom element: made of blocks, installed, in the catalog");
   w.action(Command::kNewElement)->trigger();
+  GPS_CHECK(w.studio() != nullptr);
+  gps::ui::ElementStudio& studio = *w.studio();
+  studio.script().Replace(
+      "on frame(f):\n    for p in f.pixels():\n        p.r = 255 - p.r\n");
   GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 300000));
-  std::printf("%s\n", w.log().text().c_str());
-  GPS_CHECK(!prompt.shown.empty() && gps::os::Exists(prompt.shown));
-  GPS_CHECK(Contains(w.log().text(), "Installed "));
+  GPS_CHECK(studio.blocks().RectOf("/hooks/0/body/0/body/0").has_value());
+  GPS_CHECK_EQ(studio.errors(), 0);  // the compiler's word too
+  w.action(Command::kBuildElement)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 300000));
+  std::printf("%s\n", studio.output().text().c_str());
+  GPS_CHECK(Contains(studio.output().text(), "Installed "));
   GPS_CHECK(std::holds_alternative<gps::model::FactoryInfo>(
       engine.Factory("smoke_filter")));
   Shoot(w, "smoke-element");

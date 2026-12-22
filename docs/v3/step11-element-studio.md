@@ -184,7 +184,11 @@ offers only what the input can have (no `p.gray` for RGBA).
 Beside the blocks, **the buffer's way**: the element as a box, its pads on the sides, the hook's path from
 input to output drawn as steps (`frame comes in → for every pixel → change r, g, b → goes out`); a step lights
 when its block is chosen. While a pipeline runs with the element in it, the counts of `doc.trend` (rate,
-processing time) are written on the path.
+processing time) are written on the path (not built yet, see 11f).
+
+**As sentences** (11f): a block says its `phrase`, `set {target} to {value}`, with a JSON pointer for each slot,
+so what draws blocks knows no word of the language. A change by hand is one of four edits (`forge/blocks/edit.h`:
+put, take, move, change a slot), each answering the new script or why not.
 
 ## 7. Modules (Parnas: one secret each)
 
@@ -197,7 +201,11 @@ processing time) are written on the path.
 | `forge.blocks` (11e, C63) | the blocks: kinds, families, shapes, words, slots; tree ⇄ blocks JSON; the palette | forge.script, json | L5 |
 | `forge.workshop` (exists) | building, checking, the store; places a compiler's diagnostic in its part and script line | + forge.script, forge.blocks | L6 |
 | `os.toolchain` (exists, grows) | + checking one file without building it: the compile command from CMake, `-fsyntax-only` | + json | L1 |
-| `ui.elementstudio` (new, Qt) | the four views, the buffer's way, the editor widget | the above | UI |
+| `forge.way` (11f, C64) | which steps a buffer takes through an element, in which words | forge.script, forge.spec | L5 |
+| `ui.codeview` (11f, C37) | an editor for a script or C++: colours, line numbers, marks, words offered | qtui | UI |
+| `ui.blocksview` (11f, C37) | how blocks look, are hit, dragged and written in; the palette | forge.blocks, json, qtui | UI |
+| `ui.definitionform` (11f, C37) | which fields of a definition a person fills in, in which words | forge.spec | UI |
+| `ui.elementstudio` (11f, C37) | how the four views of one C++ file follow each other | the above, forge.workshop | UI |
 
 The command line comes first, as for every capability (K2): `gps-element parts <id>`, `gps-element check
 <id>`, `gps-element set-hole <id> <hole> <file>`, `gps-element restore <id>` (11a); `gps-element script <id>`,
@@ -229,7 +237,20 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   script's tree: `forge.script` keeps comments in the tree (a comment becomes a note block and a `// …` line
   in the C++) and writes a tree back as a script (`PrintScript`), so script → blocks → script gives the same
   script. Each kind's words (`WordsOf`) are the palette, each one checked to compile.
-- **11f** – the window: `ui.elementstudio` (designed first as an artifact, as step 9 was).
+- **11f** (done) – the window, to the design drawn as an artifact. `Elements > New Custom Element…` makes the
+  element and opens its studio in a tab; `Edit Custom Element…` and the palette (Ctrl+K) open one that is there.
+  - **Four views** of the one C++ file: Blocks, Script (its C++ under it), Parts (what each does), C++ (whole).
+    A line chosen in one is lit in all, and in the buffer's way beside them. Frozen parts are dim and only read.
+  - **One text**: the script's editor holds what the blocks and the script share, so there is one undo. 0.3 s
+    after the last key a script without errors is written into the file; one with an error stays in the tab,
+    which asks before it closes. The compiler looks 1.5 s after a change, in the background.
+  - **Problems**: the language's and the compiler's in one list; a click goes there, a sure fix is a button.
+  - **The definition** is a form beside the views; what the script needs cannot be taken away (the workshop says).
+  - **C++**: "Go on in C++…" makes the work the C++ its script became; "Begin with blocks" is the way back. Each
+    asks first. "Open in my editor" opens the file; what is saved there is read back into every view.
+  - **Command line**: `gps-element way <id>`; the rest was there (11a–11e).
+  - Checked by `elementstudio_test` (real workshop and compiler) and `gui_smoke`: an element made of a script,
+    seen as blocks, built, installed and in the catalog. Left: a running pipeline's numbers on the way.
 - **11g** (done) – MCP tools: `get_custom_plugin_parts`, `set_custom_plugin_hole`, `get_/set_custom_plugin_script`,
   `get_/set_custom_plugin_blocks`, `analyze_custom_plugin`. The `element-sdk` guide teaches the three ways (the
   language first) and its table of hooks is made from `forge::WordsOf`, so the guide and the language cannot

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/window/window.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
@@ -40,6 +41,8 @@
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
+#include "forge/store/store.h"
+#include "forge/workshop/workshop.h"
 #include "model/catalog/catalog.h"
 #include "qtui/frame.h"
 #include "qtui/prompt.h"
@@ -50,6 +53,7 @@
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
 #include "ui/elementflow/elementflow.h"
+#include "ui/elementstudio/elementstudio.h"
 #include "ui/fileflow/fileflow.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
@@ -82,23 +86,37 @@ Window::Window(engine::Engine& engine, Folders folders,
       elements_(new ElementList),
       properties_(new PropertyForm),
       tabs_(new QTabWidget),
+      side_(new QWidget),
+      inspector_(new QWidget),
+      show_side_(new QToolButton),
       menus_(new QMenuBar),
       center_(new QStackedWidget),
       not_ready_(new QLabel),
       status_(new QLabel),
       cancel_(new QPushButton("Cancel")),
       retry_(new QPushButton("Retry")),
-      custom_(library_, *prompt_, background_, folders_.elements,
-              {.busy = [this](int change) { Busy(change); },
-               .say = [this](const std::string& text) { Say(text); },
-               .log = [this]() -> LogPane& { return document().log(); },
-               .installed =
-                   [this] {
-                     ListElements();
-                     for (int i = 0; i < tabs_->count(); ++i) {
-                       static_cast<Document*>(tabs_->widget(i))->ReadCatalog();
-                     }
-                   }}) {
+      custom_(
+          library_, *prompt_, background_, folders_.elements,
+          {.busy = [this](int change) { Busy(change); },
+           .say = [this](const std::string& text) { Say(text); },
+           .log = [this](const std::string& id) -> LogPane& {
+             for (const ElementStudio* studio : Studios()) {
+               if (studio->id() == id) return studio->output();
+             }
+             return document().log();
+           },
+           .installed =
+               [this] {
+                 ListElements();
+                 for (Document* d : Documents()) d->ReadCatalog();
+               },
+           .open = [this](const std::string& id) { OpenStudio(id); },
+           .built =
+               [this](const std::string& id, const forge::BuildReport& report) {
+                 for (ElementStudio* studio : Studios()) {
+                   if (studio->id() == id) studio->Built(report);
+                 }
+               }}) {
   BuildMenus();
   Lay();
   Connect();
@@ -137,9 +155,7 @@ void Window::Start() {
                     if (!ready_.ready) return;
                     library_.Refresh();  // what was asked before it was ready
                     ListElements();
-                    for (int i = 0; i < tabs_->count(); ++i) {
-                      static_cast<Document*>(tabs_->widget(i))->Opened();
-                    }
+                    for (Document* d : Documents()) d->Opened();
                   });
 }
 
@@ -148,9 +164,9 @@ void Window::ShowScheme(qtui::Scheme scheme) {
 }
 
 void Window::Open(const std::string& path) {
-  for (int i = 0; i < tabs_->count(); ++i) {
-    if (static_cast<Document*>(tabs_->widget(i))->session().path() == path) {
-      tabs_->setCurrentIndex(i);
+  for (Document* d : Documents()) {
+    if (d->session().path() == path) {
+      tabs_->setCurrentWidget(d);
       return;
     }
   }
@@ -159,33 +175,55 @@ void Window::Open(const std::string& path) {
 
 bool Window::idle() const {
   if (busy_ > 0 || refresh_timer_.isActive()) return false;
-  for (int i = 0; i < tabs_->count(); ++i) {
-    if (!static_cast<Document*>(tabs_->widget(i))->idle()) return false;
-  }
-  return true;
+  const auto idle = [](const auto* tab) { return tab->idle(); };
+  return std::ranges::all_of(Documents(), idle) &&
+         std::ranges::all_of(Studios(), idle);
 }
 
 QAction* Window::action(Command command) const { return actions_.at(command); }
 
-Document& Window::document() const {
-  return *static_cast<Document*>(tabs_->currentWidget());
+std::vector<Document*> Window::Documents() const {
+  std::vector<Document*> all;
+  for (int i = 0; i < tabs_->count(); ++i) {
+    if (auto* d = qobject_cast<Document*>(tabs_->widget(i))) all.push_back(d);
+  }
+  return all;
+}
+
+std::vector<ElementStudio*> Window::Studios() const {
+  std::vector<ElementStudio*> all;
+  for (int i = 0; i < tabs_->count(); ++i) {
+    if (auto* s = qobject_cast<ElementStudio*>(tabs_->widget(i))) {
+      all.push_back(s);
+    }
+  }
+  return all;
+}
+
+ElementStudio* Window::studio() const {
+  return qobject_cast<ElementStudio*>(tabs_->currentWidget());
 }
 
 void Window::closeEvent(QCloseEvent* event) {
-  for (int i = 0; backups_ && i < tabs_->count(); ++i) {  // asks nothing
-    static_cast<Document*>(tabs_->widget(i))->KeepBackup();
+  for (ElementStudio* studio : Studios()) {
+    if (studio->unwritten()) tabs_->setCurrentWidget(studio);
+    if (!studio->AskLeave()) {
+      event->ignore();
+      return;
+    }
   }
-  for (int i = 0; !backups_ && i < tabs_->count(); ++i) {
-    auto* d = static_cast<Document*>(tabs_->widget(i));
-    tabs_->setCurrentIndex(i);  // the one asked about is shown
+  for (Document* d : Documents()) {
+    if (backups_) {  // asks nothing
+      d->KeepBackup();
+      continue;
+    }
+    tabs_->setCurrentWidget(d);  // the one asked about is shown
     if (!d->AskDiscard()) {
       event->ignore();
       return;
     }
   }
-  for (int i = 0; i < tabs_->count(); ++i) {
-    static_cast<Document*>(tabs_->widget(i))->End();
-  }
+  for (Document* d : Documents()) d->End();
   event->accept();
 }
 
@@ -200,9 +238,8 @@ void Window::Lay() {
                            actions_[Command::kStop], actions_[Command::kRun]));
 
   // Left: the rail and the element list it shows.
-  auto* side = new QWidget;
-  side->setObjectName("Side");
-  auto* side_layout = new QVBoxLayout(side);
+  side_->setObjectName("Side");
+  auto* side_layout = new QVBoxLayout(side_);
   side_layout->setContentsMargins(8, 10, 8, 8);
   side_layout->addWidget(Title("ELEMENTS"));
   side_layout->addWidget(elements_);
@@ -212,14 +249,13 @@ void Window::Lay() {
   rail->setFixedWidth(48);
   auto* rail_layout = new QVBoxLayout(rail);
   rail_layout->setContentsMargins(7, 8, 7, 8);
-  auto* show_elements = new QToolButton;
-  show_elements->setObjectName("RailButton");
-  show_elements->setText("⊞");
-  show_elements->setToolTip("Elements and templates");
-  show_elements->setCheckable(true);
-  show_elements->setChecked(true);
-  connect(show_elements, &QToolButton::toggled, side, &QWidget::setVisible);
-  rail_layout->addWidget(show_elements);
+  show_side_->setObjectName("RailButton");
+  show_side_->setText("⊞");
+  show_side_->setToolTip("Elements and templates");
+  show_side_->setCheckable(true);
+  show_side_->setChecked(true);
+  connect(show_side_, &QToolButton::toggled, this, [this] { ShowSides(); });
+  rail_layout->addWidget(show_side_);
   rail_layout->addStretch();
 
   // The middle: the tabs, or why GStreamer is not ready.
@@ -232,25 +268,25 @@ void Window::Lay() {
   retry_layout->addWidget(retry_, 0, Qt::AlignCenter);
   retry_layout->addStretch();
   tabs_->setDocumentMode(true);
+  tabs_->tabBar()->setDrawBase(false);
   tabs_->setTabsClosable(true);
   tabs_->setMovable(true);
   center_->addWidget(tabs_);
   center_->addWidget(retry_page);
 
   // Right: the inspector, what is chosen.
-  auto* inspector = new QWidget;
-  inspector->setObjectName("Inspector");
-  auto* inspector_layout = new QVBoxLayout(inspector);
+  inspector_->setObjectName("Inspector");
+  auto* inspector_layout = new QVBoxLayout(inspector_);
   inspector_layout->setContentsMargins(12, 10, 12, 8);
   inspector_layout->addWidget(Title("INSPECTOR"));
   inspector_layout->addWidget(properties_);
-  inspector->setMinimumWidth(180);
-  side->setMinimumWidth(160);
+  inspector_->setMinimumWidth(180);
+  side_->setMinimumWidth(160);
 
   auto* panes = new qtui::Splitter(Qt::Horizontal);
-  panes->addWidget(side);
+  panes->addWidget(side_);
   panes->addWidget(center_);
-  panes->addWidget(inspector);
+  panes->addWidget(inspector_);
   panes->setStretchFactor(1, 1);
   panes->setSizes({240, 720, 300});
   auto* whole = new QWidget;
@@ -330,7 +366,8 @@ void Window::BuildMenus() {
     pipeline->addAction(actions_[c]);
   }
   QMenu* custom = menus_->addMenu("E&lements");
-  for (Command c : {Command::kNewElement, Command::kBuildElement}) {
+  for (Command c :
+       {Command::kNewElement, Command::kOpenElement, Command::kBuildElement}) {
     custom->addAction(actions_[c]);
   }
   QMenu* view = menus_->addMenu("&View");
@@ -373,19 +410,38 @@ void Window::Do(Command command) {
       Import();
       break;
     case Command::kCloseTab:
-      Close(&document());
+      if (ElementStudio* element = studio()) {
+        Close(element);
+      } else {
+        Close(&document());
+      }
       break;
     case Command::kNewElement:
       custom_.New();
       break;
+    case Command::kOpenElement:
+      custom_.Open();
+      break;
     case Command::kBuildElement:
-      custom_.Build();
+      if (ElementStudio* element = studio()) {  // the one in front
+        element->Write();
+        custom_.Build(element->id());
+      } else {
+        custom_.Build();
+      }
       break;
     case Command::kQuit:
       close();
       break;
     default:
-      document().Do(command);
+      if (ElementStudio* element = studio();
+          element != nullptr && command != Command::kStop) {
+        if (command == Command::kSave) element->Write();
+        if (command == Command::kUndo) element->Undo();
+        if (command == Command::kRedo) element->Redo();
+      } else {
+        document().Do(command);
+      }
       break;
   }
   Refresh();
@@ -401,6 +457,14 @@ void Window::RefreshNow() {
   s.engine_ready = ready_.ready;
   s.building = custom_.building();
   d.Fill(s);  // busy: its own work; the window's is on the catalog
+  ElementStudio* element = studio();
+  if (element != nullptr) {
+    s.in_studio = true;
+    s.can_undo = element->CanUndo();
+    s.can_redo = element->CanRedo();
+    s.empty = true;  // of a pipeline there is nothing to say
+  }
+  for (ElementStudio* each : Studios()) each->SetBuilding(s.building);
   for (const auto& [command, a] : actions_) {
     const std::string why = commands::WhyOff(command, s);
     a->setEnabled(why.empty());
@@ -416,14 +480,19 @@ void Window::RefreshNow() {
   elements_->setEnabled(can_edit && ready_.ready);
   properties_->setEnabled(can_edit);
 
-  for (int i = 0; i < tabs_->count(); ++i) {
-    const auto* tab = static_cast<Document*>(tabs_->widget(i));
-    tabs_->setTabText(i,
-                      Q(tab->name() + (tab->session().modified() ? " ●" : "")));
-    tabs_->setTabToolTip(i, Q(tab->session().path()));
+  const auto show = [this](QWidget* tab, const std::string& name, bool changed,
+                           const std::string& path) {
+    const int i = tabs_->indexOf(tab);
+    tabs_->setTabText(i, Q(name + (changed ? " ●" : "")));
+    tabs_->setTabToolTip(i, Q(path));
+  };
+  for (Document* tab : Documents()) {
+    show(tab, tab->name(), tab->session().modified(), tab->session().path());
   }
-  setWindowTitle(
-      Q(d.name() + (d.session().modified() ? " ●" : "") + " — GstPipeStudio"));
+  for (ElementStudio* tab : Studios()) {
+    show(tab, tab->name(), tab->unwritten(), "The custom element " + tab->id());
+  }
+  setWindowTitle(tabs_->tabText(tabs_->currentIndex()) + " — GstPipeStudio");
   const bool exporting = d.exporting();
   status_->setText(Q(s.running             ? "Running…"
                      : s.validating        ? "Validating…"
@@ -449,28 +518,60 @@ Document* Window::AddDocument() {
   connect(d, &Document::FileChanged, this, [this] { ListElements(); });
   connect(d, &Document::TemplatesChanged, this, [this] {
     ListElements();
-    for (int i = 0; i < tabs_->count(); ++i) {
-      static_cast<Document*>(tabs_->widget(i))->ReadTemplates();
-    }
+    for (Document* each : Documents()) each->ReadTemplates();
   });
   connect(d, &Document::OpenWanted, this,
           [this](const std::string& path) { Open(path); });
   connect(d, &Document::RunEnded, this,
           [this] { statusBar()->clearMessage(); });  // "Stopping…"
-  const int index = tabs_->addTab(d, Q(d->name()));
+  AddTab(d, Q(d->name()));
+  return d;
+}
+
+void Window::AddTab(QWidget* tab, const QString& name) {
+  const int index = tabs_->addTab(tab, name);
   auto* close = new QToolButton;  // the scheme's, not the style's icon
   close->setObjectName("TabClose");
   close->setText("×");
   close->setToolTip("Close");
   connect(close, &QToolButton::clicked, this,
-          [this, d] { emit tabs_->tabCloseRequested(tabs_->indexOf(d)); });
+          [this, tab] { emit tabs_->tabCloseRequested(tabs_->indexOf(tab)); });
   tabs_->tabBar()->setTabButton(index, QTabBar::RightSide, close);
   tabs_->setCurrentIndex(index);
-  return d;
+}
+
+void Window::OpenStudio(const std::string& id) {
+  for (ElementStudio* studio : Studios()) {
+    if (studio->id() == id) {
+      tabs_->setCurrentWidget(studio);
+      return;
+    }
+  }
+  auto* studio =
+      new ElementStudio({custom_.workshop(), background_, *prompt_}, id);
+  connect(studio, &ElementStudio::StateChanged, this, [this] { Refresh(); });
+  connect(studio, &ElementStudio::BuildWanted, this,
+          [this, studio] { custom_.Build(studio->id()); });
+  AddTab(studio, Q(studio->name()));
+}
+
+void Window::Close(ElementStudio* studio) {
+  if (!studio->AskLeave()) return;
+  tabs_->removeTab(tabs_->indexOf(studio));
+  studio->deleteLater();  // it may be its own button that asked
+  Refresh();
+}
+
+void Window::ShowSides() {
+  const bool pipeline = studio() == nullptr;
+  side_->setVisible(pipeline && show_side_->isChecked());
+  inspector_->setVisible(pipeline);
+  show_side_->setEnabled(pipeline);
 }
 
 Document& Window::Target() {
-  if (tabs_->count() > 0 && document().untouched() && document().idle()) {
+  if (document_ != nullptr && document().untouched() && document().idle()) {
+    tabs_->setCurrentWidget(document_);
     return document();
   }
   return *AddDocument();
@@ -487,18 +588,24 @@ void Window::Close(Document* document) {
   if (!document->AskDiscard()) return;
   document->DropBackup();
   document->End();
+  if (Documents().size() == 1) AddDocument()->Opened();  // never none
   tabs_->removeTab(tabs_->indexOf(document));
+  if (document_ == document) {  // an element's tab is in front now
+    document_ = Documents().front();
+    document_->SetCurrent(true);
+  }
   delete document;
-  if (tabs_->count() == 0) AddDocument()->Opened();  // never none
   Refresh();
 }
 
 void Window::Current(int index) {
   if (index < 0) return;  // the last one went; another comes
-  for (int i = 0; i < tabs_->count(); ++i) {
-    static_cast<Document*>(tabs_->widget(i))->SetCurrent(i == index);
+  if (auto* d = qobject_cast<Document*>(tabs_->widget(index))) {
+    document_ = d;
+    for (Document* each : Documents()) each->SetCurrent(each == d);
+    ListElements();  // the templates beside its file
   }
-  ListElements();  // the templates beside its file
+  ShowSides();
   Refresh();
 }
 
@@ -537,6 +644,11 @@ void Window::OpenPalette() {
     QAction* a = scheme.second;  // a name, not a binding: lambdas take it
     entries.push_back({"Theme: " + a->text().remove('&'), "View", "", "",
                        [a] { a->trigger(); }});
+  }
+
+  for (const forge::Entry& e : custom_.Editable()) {
+    entries.push_back({"Edit " + Q(e.spec.id), "Custom element", "", "",
+                       [this, id = e.spec.id] { OpenStudio(id); }});
   }
 
   const QString why =

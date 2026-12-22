@@ -21,8 +21,9 @@ enum class Command {
   kImport,
   kExport,  // the document as a shared library (ship.package)
   kCloseTab,
-  kNewElement,    // a custom element (forge.workshop), built and installed
-  kBuildElement,  // one of them again, after its source was edited
+  kNewElement,    // a custom element (forge.workshop), opened in its studio
+  kOpenElement,   // one of them, in its studio
+  kBuildElement,  // one of them, built and installed
   kQuit,
   kUndo,
   kRedo,
@@ -46,6 +47,8 @@ struct State {
   bool running = false;
   bool busy = false;      // open, import or a catalog question runs off the GUI
   bool building = false;  // a custom element is built and installed
+  bool in_studio = false;  // the tab is a custom element's: undo and redo are
+                           // its own, and no pipeline is in front
   Verdict verdict = Verdict::kNone;
 };
 

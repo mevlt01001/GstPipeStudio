@@ -8,17 +8,21 @@ class C_0015569221689972024407 {
 +operator=(const ui::Window &) = deleted : ui::Window &
 ..
 -AddDocument() : ui::Document *
+-AddTab(QWidget * tab, const QString & name) : void
 -BuildMenus() : void
 -Busy(int change) : void
 -Close(ui::Document * document) : void
+-Close(ui::ElementStudio * studio) : void
 -Connect() : void
 -Current(int index) : void
 -Do(commands::Command command) : void
+-Documents() const : std::vector<Document *>
 -Import() : void
 -Lay() : void
 -ListElements() : void
 +Open(const std::string & path) : void
 -OpenPalette() : void
+-OpenStudio(const std::string & id) : void
 +PaletteAction() const : QAction *
 -Refresh() : void
 -RefreshNow() : void
@@ -26,7 +30,9 @@ class C_0015569221689972024407 {
 +SchemeAction(qtui::Scheme scheme) const : QAction *
 +SchemeChosen(qtui::Scheme scheme) : void
 +ShowScheme(qtui::Scheme scheme) : void
+-ShowSides() : void
 +Start() : void
+-Studios() const : std::vector<ElementStudio *>
 -Target() : ui::Document &
 +action(commands::Command command) const : QAction *
 +canvas() const : ui::CanvasView &
@@ -42,6 +48,7 @@ class C_0015569221689972024407 {
 +qt_metacast(const char *) : void *
 {static} -qt_static_metacall(QObject *, QMetaObject::Call, int, void **) : void
 +session() const : const doc::Session &
++studio() const : ui::ElementStudio *
 +tabs() const : QTabWidget &
 {static} +tr(const char * s, const char * c = nullptr, int n = -1) : QString
 +validation() const : ui::ValidationPane &
@@ -54,9 +61,11 @@ __
 -center_ : QStackedWidget *
 -check_ : std::function<doc::Readiness ()>
 -custom_ : ui::ElementFlow
+-document_ : ui::Document *
 -elements_ : ui::ElementList *
 -factories_ : std::vector<model::FactoryEntry>
 -folders_ : ui::Window::Folders
+-inspector_ : QWidget *
 -library_ : doc::Library
 -menus_ : QMenuBar *
 -not_ready_ : QLabel *
@@ -69,6 +78,8 @@ __
 -refresh_timer_ : QTimer
 -retry_ : QPushButton *
 -schemes_ : std::map<qtui::Scheme,QAction *>
+-show_side_ : QToolButton *
+-side_ : QWidget *
 {static} +staticMetaObject : const QMetaObject
 -status_ : QLabel *
 -tabs_ : QTabWidget *
@@ -106,10 +117,15 @@ class "ui::CanvasView" as C_0014872623636814869518
 class C_0014872623636814869518 {
 __
 }
+class "ui::ElementStudio" as C_0016036301082241625285
+class C_0016036301082241625285 {
+__
+}
 class "ui::ElementList" as C_0017920606684520224913
 class C_0017920606684520224913 {
 __
 }
+C_0015569221689972024407 ..> C_0016036301082241625285
 C_0015569221689972024407 ..> C_0014872623636814869518
 C_0015569221689972024407 ..> C_0000439460503619832577
 C_0015569221689972024407 ..> C_0011620295307077233600

@@ -73,6 +73,19 @@ int main() {
   s.engine_ready = false;
   GPS_CHECK(Off(Command::kNewElement, s, "GStreamer is not ready"));
 
+  std::puts("-- an element's tab: what is done to a pipeline is off");
+  s = Ready();
+  s.in_studio = true;
+  s.running = true;  // a pipeline in another tab
+  for (Command c : {Command::kSaveAs, Command::kSaveTemplate, Command::kExport,
+                    Command::kDelete, Command::kValidate, Command::kRun}) {
+    GPS_CHECK(Off(c, s, "go to a pipeline's tab"));
+  }
+  for (Command c : {Command::kSave, Command::kUndo, Command::kRedo,
+                    Command::kCloseTab, Command::kStop}) {
+    GPS_CHECK(WhyOff(c, s).empty());
+  }
+
   std::puts("-- busy: editing and playing wait");
   s = Ready();
   s.busy = true;

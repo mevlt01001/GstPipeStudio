@@ -1,0 +1,208 @@
+// blockpalette.cc – see blockpalette.h.
+// SPDX-License-Identifier: MIT
+#include "ui/blocksview/blockpalette.h"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <QApplication>
+#include <QByteArray>
+#include <QColor>
+#include <QDrag>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QLabel>
+#include <QListWidget>
+#include <QListWidgetItem>
+#include <QMimeData>
+#include <QMouseEvent>
+#include <QPaintEvent>
+#include <QPainter>
+#include <QPixmap>
+#include <QPoint>
+#include <QScrollArea>
+#include <QSize>
+#include <QString>
+#include <QVBoxLayout>
+#include <QWidget>
+#include <Qt>
+
+#include "json/json.h"
+#include "qtui/theme.h"
+#include "ui/blocksview/blockart.h"
+
+namespace gps::ui {
+namespace {
+
+QString Q(const std::string& text) { return QString::fromStdString(text); }
+
+std::string Text(const json::Value& v, const char* key) {
+  const json::Value* m = v.Find(key);
+  return m == nullptr ? "" : m->text;
+}
+
+// One block of the palette.
+class Piece : public QWidget {
+ public:
+  Piece(json::Value entry, BlockPalette* palette)
+      : entry_(std::move(entry)), palette_(palette) {
+    if (const json::Value* block = entry_.Find("block")) art_.LayOne(*block);
+    setFixedSize(static_cast<int>(std::ceil(art_.size().width())) + 2,
+                 static_cast<int>(std::ceil(art_.size().height())) + 2);
+    setCursor(Qt::OpenHandCursor);
+    setToolTip(Q(Text(entry_, "script")));
+    setAccessibleName(Q(Text(entry_, "words")));
+  }
+
+ protected:
+  // Its colours are in what was laid. Laid again here, not made anew by the
+  // palette: Qt still walks the widgets there were.
+  void changeEvent(QEvent* event) override {
+    QWidget::changeEvent(event);
+    const json::Value* block = entry_.Find("block");
+    if (qtui::IsSchemeChange(*event) && block != nullptr) {
+      art_.LayOne(*block);
+    }
+  }
+  void paintEvent(QPaintEvent* /*event*/) override {
+    QPainter painter(this);
+    painter.translate(1, 1);
+    art_.Paint(painter, 0, {});
+  }
+  void mousePressEvent(QMouseEvent* event) override { from_ = event->pos(); }
+  void mouseMoveEvent(QMouseEvent* event) override {
+    if (!from_ || (event->pos() - *from_).manhattanLength() <
+                      QApplication::startDragDistance()) {
+      return;
+    }
+    from_.reset();
+    auto* data = new QMimeData;
+    data->setData(
+        BlockPalette::kEntry,
+        QByteArray::fromStdString(json::Writer().value(entry_).str()));
+    auto* drag = new QDrag(this);
+    drag->setMimeData(data);
+    drag->setPixmap(
+        BlockPalette::PictureOf(*entry_.Find("block"), devicePixelRatioF()));
+    drag->setHotSpot({12, 12});
+    drag->exec(Qt::CopyAction);
+  }
+  void mouseDoubleClickEvent(QMouseEvent* /*event*/) override {
+    emit palette_->Taken(json::Writer().value(entry_).str());
+  }
+
+ private:
+  json::Value entry_;
+  BlockPalette* palette_;
+  BlockArt art_;
+  std::optional<QPoint> from_;
+};
+
+}  // namespace
+
+BlockPalette::BlockPalette(QWidget* parent)
+    : QWidget(parent), families_(new QListWidget), pieces_(new QScrollArea) {
+  setObjectName("Side");
+  setAttribute(Qt::WA_StyledBackground);
+  auto* layout = new QHBoxLayout(this);
+  layout->setContentsMargins(6, 8, 0, 8);
+  layout->setSpacing(6);
+  families_->setFixedWidth(112);
+  families_->setIconSize({10, 10});
+  layout->addWidget(families_);
+  pieces_->setWidgetResizable(true);
+  layout->addWidget(pieces_, 1);
+  connect(families_, &QListWidget::currentRowChanged, this, [this](int row) {
+    if (row < 0) return;
+    family_ = families_->item(row)->text().toStdString();
+    Fill();
+  });
+}
+
+BlockPalette::~BlockPalette() = default;
+
+void BlockPalette::Show(const std::string& palette) {
+  if (palette == text_) return;
+  text_ = palette;
+  palette_ = json::Parse(palette).value_or(json::Value{});
+  const std::string was = family_;
+  std::vector<std::string> families;
+  for (const json::Value& entry : palette_.items) {
+    const std::string family = Text(entry, "family");
+    // The hook itself is there already, and there is one.
+    if (family != "Events" &&
+        std::find(families.begin(), families.end(), family) == families.end()) {
+      families.push_back(family);
+    }
+  }
+  families_->clear();
+  for (const std::string& family : families) {
+    QPixmap mark(10, 10);
+    mark.fill(qtui::FamilyColor(family));
+    QIcon icon(mark);
+    icon.addPixmap(mark, QIcon::Selected);  // not tinted
+    families_->addItem(new QListWidgetItem(icon, Q(family)));
+  }
+  ShowFamily(was);
+  if (families_->currentRow() < 0) families_->setCurrentRow(0);
+}
+
+void BlockPalette::ShowFamily(const std::string& family) {
+  for (int i = 0; i < families_->count(); ++i) {
+    if (families_->item(i)->text().toStdString() == family) {
+      families_->setCurrentRow(i);
+    }
+  }
+}
+
+int BlockPalette::shown() const {
+  int count = 0;
+  for (const json::Value& entry : palette_.items) {
+    if (Text(entry, "family") == family_) ++count;
+  }
+  return count;
+}
+
+void BlockPalette::Fill() {
+  auto* list = new QWidget;
+  auto* layout = new QVBoxLayout(list);
+  layout->setContentsMargins(4, 2, 10, 2);
+  layout->setSpacing(3);
+  for (const json::Value& entry : palette_.items) {
+    const json::Value* block = entry.Find("block");
+    if (Text(entry, "family") != family_ || block == nullptr ||
+        block->type != json::Value::Type::kObject) {
+      continue;
+    }
+    layout->addWidget(new Piece(entry, this));
+    auto* words = new QLabel(Q(Text(entry, "words")));
+    words->setObjectName("PieceWords");
+    words->setWordWrap(true);
+    layout->addWidget(words);
+    layout->addSpacing(9);
+  }
+  layout->addStretch();
+  pieces_->setWidget(list);
+}
+
+QPixmap BlockPalette::PictureOf(const json::Value& block, double ratio) {
+  BlockArt art;
+  art.LayOne(block);
+  const QSize size(static_cast<int>(std::ceil(art.size().width())) + 2,
+                   static_cast<int>(std::ceil(art.size().height())) + 2);
+  QPixmap picture(size * ratio);
+  picture.setDevicePixelRatio(ratio);
+  picture.fill(Qt::transparent);
+  QPainter painter(&picture);
+  painter.setOpacity(0.85);
+  painter.translate(1, 1);
+  art.Paint(painter, 0, {});
+  return picture;
+}
+
+}  // namespace gps::ui

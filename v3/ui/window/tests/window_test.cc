@@ -49,8 +49,11 @@
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/canvas/canvas.h"
+#include "ui/codeview/codeview.h"
+#include "ui/document/document.h"
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
+#include "ui/elementstudio/elementstudio.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
@@ -183,6 +186,58 @@ void Type(QLineEdit* line, const std::string& text) {
 }
 
 const model::Graph& Doc(const Window& w) { return w.session().graph(); }
+
+// Made, opened in its studio, built (there is no SDK here: it fails), closed
+// and opened again.
+void CustomElements(Window& w, Written& prompt) {
+  std::puts(
+      "-- a custom element: made, opened in its studio; no SDK builds it");
+  prompt.elements.push_back({"my_filter", "My filter", 0});
+  w.action(Command::kNewElement)->trigger();
+  GPS_CHECK(Settled(w));
+  const gps::ui::Document* pipeline = &w.document();
+  GPS_CHECK(w.studio() != nullptr && w.studio()->id() == "my_filter");
+  GPS_CHECK(Contains(w.studio()->script().Code(), "on frame("));
+  GPS_CHECK(Contains(w.windowTitle().toStdString(), "My filter —"));
+  GPS_CHECK(!w.elements().isVisible() && !w.properties().isVisible());
+  GPS_CHECK(!w.action(Command::kValidate)->isEnabled() &&
+            w.action(Command::kValidate)->toolTip().contains("pipeline's tab"));
+  GPS_CHECK(!w.action(Command::kUndo)->isEnabled());
+  w.studio()->script().Replace("on frame(f):\n    print(f.width)\n");
+  GPS_CHECK(Settled(w));
+  Shoot(w, "window-studio");
+  GPS_CHECK(w.action(Command::kUndo)->isEnabled());
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!Contains(w.studio()->script().Code(), "print"));
+  w.action(Command::kBuildElement)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!prompt.errors.empty() &&
+            prompt.errors.back().starts_with("my_filter: "));
+  GPS_CHECK(Contains(w.studio()->output().text(),
+                     "Building the custom element my_filter"));
+
+  std::puts("-- its tab closed, the pipeline is back; opened again, once");
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.studio() == nullptr && &w.document() == pipeline);
+  GPS_CHECK(w.elements().isVisible() && w.properties().isVisible());
+  for (int i = 0; i < 2; ++i) {
+    prompt.choices.push_back("my_filter");
+    w.action(Command::kOpenElement)->trigger();
+    GPS_CHECK(Settled(w));
+  }
+  GPS_CHECK(prompt.offered == std::vector<std::string>{"my_filter"});
+  GPS_CHECK_EQ(w.tabs().count(), 2);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+  prompt.choices.push_back("my_filter");
+  w.action(Command::kBuildElement)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Contains(w.log().text(), "Building the custom element my_filter"));
+  GPS_CHECK_EQ(prompt.errors.size(), 2U);
+  prompt.errors.clear();
+}
 
 }  // namespace
 
@@ -349,22 +404,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(Contains(w.log().text(), "— Stopped after 1.5 s"));
   GPS_CHECK(!w.action(Command::kStop)->isEnabled());
 
-  std::puts("-- a custom element: made, shown, its build without an SDK fails");
-  prompt.elements.push_back({"my_filter", "My filter", 0});
-  w.action(Command::kNewElement)->trigger();
-  GPS_CHECK(Settled(w));
-  GPS_CHECK(prompt.shown.size() == 1 &&
-            Contains(prompt.shown[0], folder.path() + "/plugins/") &&
-            gps::os::Exists(prompt.shown[0]));
-  GPS_CHECK(!prompt.errors.empty() &&
-            prompt.errors.back().starts_with("my_filter: "));
-  GPS_CHECK(Contains(w.log().text(), "Building the custom element my_filter"));
-  prompt.choices.push_back("my_filter");
-  w.action(Command::kBuildElement)->trigger();
-  GPS_CHECK(Settled(w));
-  GPS_CHECK(prompt.offered == std::vector<std::string>{"my_filter"});
-  GPS_CHECK_EQ(prompt.errors.size(), 2U);
-  prompt.errors.clear();
+  CustomElements(w, prompt);
 
   std::puts("-- export: no kit, so why; the folder stays as it was");
   GPS_CHECK(w.action(Command::kExport)->isEnabled());

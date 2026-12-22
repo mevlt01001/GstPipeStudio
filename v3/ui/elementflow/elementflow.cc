@@ -17,6 +17,7 @@
 #include <Qt>
 
 #include "engine/api/api.h"
+#include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "forge/store/store.h"
 #include "forge/workshop/workshop.h"
@@ -43,6 +44,7 @@ constexpr std::array kKinds = {
 // The outcome of a build and an install, off the GUI thread.
 struct Outcome {
   std::string why;  // "" when installed
+  forge::BuildReport report;
   forge::Installation installation;
 };
 
@@ -71,27 +73,43 @@ void ElementFlow::New() {
     prompt_.ShowError(*why);
     return;
   }
-  if (const auto source = workshop_.source(answer->id);
-      const auto* file = std::get_if<forge::Source>(&source)) {
-    prompt_.ShowFile(file->path);
+  // Blocks to begin with, where the studio has them for the kind.
+  const forge::Spec& spec = std::get<forge::Entry>(made).spec;
+  if (const std::string script = forge::StarterScript(spec); !script.empty()) {
+    const auto written = workshop_.SetScript(answer->id, script);
+    if (written.status != "ok") prompt_.ShowError(written.message);
   }
-  BuildAndInstall(answer->id);
+  hooks_.open(answer->id);
 }
 
-void ElementFlow::Build() {
+std::vector<forge::Entry> ElementFlow::Editable() const {
+  std::vector<forge::Entry> all = workshop_.List();
+  std::erase_if(all, [](const forge::Entry& e) { return e.binary_only; });
+  return all;
+}
+
+std::optional<std::string> ElementFlow::Ask(const char* title,
+                                            const char* label) {
   std::vector<std::string> ids;
-  for (const forge::Entry& e : workshop_.List()) {
-    if (!e.binary_only) ids.push_back(e.spec.id);
-  }
+  for (const forge::Entry& e : Editable()) ids.push_back(e.spec.id);
   if (ids.empty()) {
     prompt_.ShowError(
         "There is no custom element yet: Elements > New Custom Element makes "
         "one.");
-    return;
+    return std::nullopt;
   }
-  if (const auto id = prompt_.AskChoice("Build Custom Element",
-                                        "The element to build", ids)) {
-    BuildAndInstall(*id);
+  return prompt_.AskChoice(title, label, ids);
+}
+
+void ElementFlow::Open() {
+  if (const auto id = Ask("Edit Custom Element", "The element to edit")) {
+    hooks_.open(*id);
+  }
+}
+
+void ElementFlow::Build() {
+  if (const auto id = Ask("Build Custom Element", "The element to build")) {
+    Build(*id);
   }
 }
 
@@ -99,8 +117,9 @@ void ElementFlow::Cancel() {
   if (stop_) *stop_ = true;
 }
 
-void ElementFlow::BuildAndInstall(const std::string& id) {
-  log_ = &hooks_.log();
+void ElementFlow::Build(const std::string& id) {
+  if (building_) return;
+  log_ = &hooks_.log(id);
   log_->Clear();
   Line("Building the custom element " + id);
   auto outcome = std::make_shared<Outcome>();
@@ -109,15 +128,15 @@ void ElementFlow::BuildAndInstall(const std::string& id) {
   hooks_.busy(+1);
   background_.Run(
       [this, id, outcome, stop, receiver = receiver_.get()] {
-        const forge::BuildReport built = workshop_.Build(
+        outcome->report = workshop_.Build(
             id,
             [this, receiver](const std::string& line) {  // as they come
               QMetaObject::invokeMethod(
                   receiver, [this, line] { Line(line); }, Qt::QueuedConnection);
             },
             [stop] { return stop->load(); });
-        if (!built.ok) {
-          outcome->why = built.message;
+        if (!outcome->report.ok) {
+          outcome->why = outcome->report.message;
           return;
         }
         auto installed = workshop_.Install(id);
@@ -130,6 +149,7 @@ void ElementFlow::BuildAndInstall(const std::string& id) {
       [this, id, outcome, stop] {
         building_ = false;
         hooks_.busy(-1);
+        if (!*stop) hooks_.built(id, outcome->report);
         if (!outcome->why.empty()) {
           Line(outcome->why);
           if (*stop) {

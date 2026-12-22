@@ -38,12 +38,15 @@ class QMenuBar;
 class QPushButton;
 class QStackedWidget;
 class QTabWidget;
+class QToolButton;
+class QWidget;
 
 namespace gps::ui {
 
 class CanvasView;
 class CommandPalette;
 class ElementList;
+class ElementStudio;
 class LogPane;
 class MetricsPane;
 class PropertyForm;
@@ -80,7 +83,9 @@ class Window : public QMainWindow {
   bool idle() const;  // nothing runs in the background, no validation is due
   QAction* action(commands::Command command) const;
   QTabWidget& tabs() const { return *tabs_; }
-  Document& document() const;  // the current tab
+  // The current tab, or, while that is an element's, the last one that was.
+  Document& document() const { return *document_; }
+  ElementStudio* studio() const;  // the current tab, or nullptr
   const doc::Session& session() const { return document().session(); }
   CanvasView& canvas() const { return document().canvas(); }
   ValidationPane& validation() const { return document().validation(); }
@@ -108,6 +113,12 @@ class Window : public QMainWindow {
   void Refresh();  // menus, titles, status: soon, once
   void RefreshNow();
 
+  std::vector<Document*> Documents() const;
+  std::vector<ElementStudio*> Studios() const;
+  void AddTab(QWidget* tab, const QString& name);  // made current
+  void OpenStudio(const std::string& id);          // in its tab if it is open
+  void Close(ElementStudio* studio);  // an unwritten script asked about
+  void ShowSides();         // the element list and the inspector: a pipeline's
   Document* AddDocument();  // a new tab, made current
   Document& Target();       // where a file goes: untouched current, or new
   void Import();
@@ -129,8 +140,11 @@ class Window : public QMainWindow {
 
   ElementList* elements_;
   PropertyForm* properties_;
-  QTabWidget* tabs_;  // of Documents
-  QMenuBar* menus_;   // in the top bar
+  QTabWidget* tabs_;  // of Documents and ElementStudios
+  Document* document_ = nullptr;
+  QWidget *side_, *inspector_;
+  QToolButton* show_side_;
+  QMenuBar* menus_;  // in the top bar
   QStackedWidget* center_;
   QLabel* not_ready_;
   QLabel* status_;

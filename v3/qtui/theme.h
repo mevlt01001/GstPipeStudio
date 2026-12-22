@@ -45,6 +45,13 @@ struct Colors {
   QColor link;  // a link while nothing runs
   QColor selection;
   QColor nvidia;  // the mark of an NVIDIA element
+  // A script's and C++'s words, in an editor.
+  QColor code_keyword;
+  QColor code_text;
+  QColor code_number;
+  QColor code_name;  // a property's
+  QColor note;       // a note's paper, and its ink
+  QColor note_ink;
 };
 
 // kSystem follows the desktop's light or dark, and changes with it.
@@ -56,6 +63,9 @@ bool IsDark();                           // the colours of Current() are
 std::string_view NameOf(Scheme scheme);  // "system", "dark", "light"
 std::optional<Scheme> SchemeNamed(std::string_view name);
 
+// A block's colour by its family (forge.script's: "Frame", "Math" …); white
+// reads on each, in both schemes.
+QColor FamilyColor(std::string_view family);
 QColor SeriesColor(int index);  // a chart's lines (six, then again)
 QFont UiFont(int point_size = 10);
 QFont MonospaceFont(int point_size = 9);
