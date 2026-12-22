@@ -25,6 +25,10 @@ inline constexpr int kTrialHeight = 240;
 inline constexpr int kTrialFps = 30;  // the frames, played over and over,
                                       // move without a jump
 
+// gst-launch's words for the picture things are tried on: bars that move, so
+// that a run is seen to run.
+std::string TestPicture();
+
 struct Trial {
   std::string why;  // "" when it was played to its end
   // RGBA, kTrialWidth × kTrialHeight, one after the other. before: none for a

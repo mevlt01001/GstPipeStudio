@@ -54,11 +54,10 @@ std::string TrialLaunch(const Spec& spec, const std::string& before,
     return spec.id + " ! identity eos-after=" + std::to_string(kFrames + 1) +
            end;
   }
-  return "videotestsrc num-buffers=" + std::to_string(kFrames) +
-         " horizontal-speed=" + std::to_string(kStep) + " ! " + Picture() +
-         ",framerate=" + std::to_string(kTrialFps) + "/1 ! tee name=t " +
-         "t. ! queue ! filesink location=\"" + before + "\" t. ! queue ! " +
-         fit + spec.id + end;
+  return TestPicture() + " num-buffers=" + std::to_string(kFrames) + " ! " +
+         Picture() + ",framerate=" + std::to_string(kTrialFps) +
+         "/1 ! tee name=t " + "t. ! queue ! filesink location=\"" + before +
+         "\" t. ! queue ! " + fit + spec.id + end;
 }
 
 class Listener : public engine::RunObserver {
@@ -268,9 +267,14 @@ wire::ElementTrial ReplyTo(const Trial& trial, const std::string& id,
   return reply;
 }
 
+std::string TestPicture() {
+  return "videotestsrc horizontal-speed=" + std::to_string(kStep);
+}
+
 std::string ShowLaunch(const Spec& spec) {
   if (WhyNoTrial(spec)) return "";
-  return (Has(spec, Direction::kSink) ? "videotestsrc ! videoconvert ! " : "") +
+  return (Has(spec, Direction::kSink) ? TestPicture() + " ! videoconvert ! "
+                                      : "") +
          spec.id + " ! videoconvert ! autovideosink";
 }
 

@@ -142,8 +142,13 @@ std::string What(const model::Graph& graph, const std::string& id) {
   return "";
 }
 
-// What the empty canvas says; its button is what it returns.
-QToolButton* FillBegin(QWidget& page) {
+struct BeginButtons {
+  QToolButton* picture;
+  QToolButton* own;
+};
+
+// What the empty canvas says.
+BeginButtons FillBegin(QWidget& page) {
   page.setObjectName("Begin");
   auto* layout = new QVBoxLayout(&page);
   layout->setSpacing(8);
@@ -170,7 +175,14 @@ QToolButton* FillBegin(QWidget& page) {
   layout->addWidget(how);
   layout->addSpacing(6);
   layout->addWidget(button, 0, Qt::AlignCenter);
-  return button;
+  auto* own = new QToolButton;
+  own->setObjectName("LinkButton");
+  own->setText("Make an effect of your own…");
+  own->setToolTip(
+      "An element made of blocks: no code needed, and tried on a test picture");
+  own->setCursor(Qt::PointingHandCursor);
+  layout->addWidget(own, 0, Qt::AlignCenter);
+  return {button, own};
 }
 
 QGraphicsSimpleTextItem* Text(QGraphicsScene& scene, const std::string& text,
@@ -220,8 +232,10 @@ CanvasView::CanvasView(QWidget* parent)
   bar->addWidget(zoom_label_);
   button("+", "Zoom in", [this] { ZoomBy(+1); });
   button("⤢", "Fit the pipeline", [this] { Fit(); });
-  connect(FillBegin(*begin_), &QToolButton::clicked, this,
+  const BeginButtons begin = FillBegin(*begin_);
+  connect(begin.picture, &QToolButton::clicked, this,
           [this] { emit BeginWanted(); });
+  connect(begin.own, &QToolButton::clicked, this, [this] { emit OwnWanted(); });
   setAcceptDrops(true);
   Zoom(1);
 }

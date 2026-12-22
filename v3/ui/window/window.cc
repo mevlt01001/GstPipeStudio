@@ -580,6 +580,15 @@ Document* Window::AddDocument() {
                           folders_.packaging, *properties_,
                           [this] { return ready_.ready; },
                           backups_ ? &*backups_ : nullptr});
+  int number = 1;  // the first no other unnamed one has
+  const std::vector<Document*> open = Documents();
+  while (std::ranges::any_of(open, [number](const Document* each) {
+    return each->session().path().empty() && each->Number() == number;
+  })) {
+    ++number;
+  }
+  d->set_number(number);
+  connect(d, &Document::OwnWanted, this, [this] { Do(Command::kNewElement); });
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
   connect(d, &Document::Said, this,
           [this](const std::string& text) { Say(text); });

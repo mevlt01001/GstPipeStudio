@@ -99,7 +99,10 @@ void Kinds() {
                                   {Archetype::kGeneralElement, false}}) {
     const auto spec = Starter("el", "El", kind);
     GPS_CHECK_EQ(!gps::forge::WhyNoTrial(spec), can);
-    GPS_CHECK_EQ(!gps::forge::ShowLaunch(spec).empty(), can);
+    const std::string shown = gps::forge::ShowLaunch(spec);
+    GPS_CHECK_EQ(!shown.empty(), can);
+    GPS_CHECK(!Contains(shown, "videotestsrc") ||
+              shown.starts_with(gps::forge::TestPicture() + " !"));
   }
   Fake f;
   const Trial none = gps::forge::Try(f.engine, Element(Archetype::kSink), {});

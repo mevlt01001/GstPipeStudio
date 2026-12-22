@@ -95,7 +95,8 @@ class CanvasView : public QGraphicsView {
   void Dropped(const gps::qtui::Dragged& what, const gps::ui::Selection& on);
   // A src pad was clicked, or dragged to an empty place: what comes next?
   void FollowWanted(const std::string& box, const std::string& pad);
-  void BeginWanted();  // the empty canvas's button
+  void BeginWanted();  // the empty canvas's buttons: a test picture,
+  void OwnWanted();    // an element of one's own
   // A right click; what is under it is selected by then.
   void MenuWanted(const QPoint& global);
 

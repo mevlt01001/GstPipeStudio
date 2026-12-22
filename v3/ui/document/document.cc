@@ -23,6 +23,7 @@
 #include "doc/session/session.h"
 #include "doc/view/view.h"
 #include "engine/api/api.h"
+#include "forge/trial/trial.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
@@ -41,9 +42,6 @@ namespace gps::ui {
 namespace {
 
 using commands::Command;
-
-const char* const kFirstPipeline =
-    "videotestsrc ! videoconvert ! autovideosink";
 
 // What a selection shows (doc.view), drawn in the form.
 void ShowIn(PropertyForm& form, const doc::Shown& shown) {
@@ -152,8 +150,10 @@ void Document::Connect() {
           });
   connect(canvas_, &CanvasView::MenuWanted, this,
           [this](const QPoint& at) { emit MenuWanted(at); });
-  connect(canvas_, &CanvasView::BeginWanted, this,
-          [this] { files_.Begin(kFirstPipeline); });
+  connect(canvas_, &CanvasView::BeginWanted, this, [this] {
+    files_.Begin(forge::TestPicture() + " ! videoconvert ! autovideosink");
+  });
+  connect(canvas_, &CanvasView::OwnWanted, this, [this] { emit OwnWanted(); });
   connect(canvas_, &CanvasView::DeleteWanted, this,
           [this] { Do(Command::kDelete); });
   connect(canvas_, &CanvasView::OpenWanted, this,
@@ -388,7 +388,8 @@ void Document::Cancel() {
 
 std::string Document::name() const {
   const std::string& path = session_.path();
-  return path.empty() ? "Untitled" : path.substr(path.rfind('/') + 1);
+  if (!path.empty()) return path.substr(path.rfind('/') + 1);
+  return number_ > 1 ? "Untitled " + std::to_string(number_) : "Untitled";
 }
 
 bool Document::untouched() const {

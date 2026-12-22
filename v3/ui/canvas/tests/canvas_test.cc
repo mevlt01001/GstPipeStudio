@@ -138,6 +138,10 @@ int main(int argc, char** argv) {
   Shoot(canvas, "canvas-empty");
   if (begin) begin->click();
   GPS_CHECK_EQ(begun, 1);
+  int own = 0;
+  QObject::connect(&canvas, &CanvasView::OwnWanted, [&] { ++own; });
+  if (auto* b = canvas.findChild<QToolButton*>("LinkButton")) b->click();
+  GPS_CHECK_EQ(own, 1);
 
   std::puts("-- every element and reference is a box with its pads");
   canvas.Show(Document(true), kPads);

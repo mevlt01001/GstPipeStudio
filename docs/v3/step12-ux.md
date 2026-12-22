@@ -26,7 +26,14 @@ The window has no new rule (K3): behind a pad, in between and another one like i
 takes it is the catalog's, when a command is on is `commands`'. The recent files are the window's list; the program
 keeps them in its settings, as the theme.
 
-## 3. Still v2's
+## 3. The newcomer again
+
+The test of step 11i was repeated on 12b by another tester who knew nothing of the program: the same wish, the same
+rules. The goal was reached in 20 actions (34 before), and nothing was tried in vain after "Build and try". Where it
+still stumbled is put right (12d): the empty canvas offers "Make an effect of your own…", the test picture moves in a
+pipeline as it does in a trial (`forge::TestPicture`), and unnamed tabs are numbered.
+
+## 4. Still v2's
 
 Boxes moved by hand, several selected at once, copy and paste between tabs, version history and projects in the window
 (`gps-project` has them), a notice when a file changes on the disk, settings, a first tour, notifications, the bridge

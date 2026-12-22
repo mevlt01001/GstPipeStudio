@@ -42,6 +42,7 @@
 #include "doc/environment/environment.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
+#include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -259,7 +260,7 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   const auto import_before = engine.on_import;
   engine.on_import = [](const std::string& text)
       -> std::variant<model::Imported, std::string> {
-    GPS_CHECK(Contains(text, "videotestsrc !"));
+    GPS_CHECK(text.starts_with(gps::forge::TestPicture() + " !"));
     model::Imported imported;
     imported.plan.elements = {{"v", "videotestsrc", {}, {}}};
     return imported;
@@ -267,6 +268,16 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   w.action(Command::kNew)->trigger();
   GPS_CHECK(Settled(w));
   Shoot(w, "window-empty");
+  w.action(Command::kNew)->trigger();  // a second unnamed one says so
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.windowTitle().startsWith("Untitled 2 —"));
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+  w.tabs().setCurrentIndex(w.tabs().count() - 1);
+  prompt.elements.push_back({"my_filter", "", 0});  // there is one: told
+  emit w.canvas().OwnWanted();
+  GPS_CHECK(Settled(w) && prompt.elements.empty());
+  prompt.errors.clear();
   emit w.canvas().BeginWanted();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements().size(), 1U);

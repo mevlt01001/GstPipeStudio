@@ -102,9 +102,12 @@ class Document : public QWidget {
   // The catalog knows other factories: fetched, shown and validated again (not
   // while it runs).
   void ReadCatalog();
-  std::string name() const;  // the file's, or "Untitled"
-  bool untouched() const;    // no file, no change: Open may take it
-  bool idle() const;         // nothing off the GUI thread, nothing due
+  std::string name() const;  // the file's, or "Untitled", "Untitled 2"
+  // Which of the unnamed ones it is.
+  int Number() const { return number_; }
+  void set_number(int number) { number_ = number; }
+  bool untouched() const;  // no file, no change: Open may take it
+  bool idle() const;       // nothing off the GUI thread, nothing due
   bool exporting() const { return exports_.exporting(); }
 
   FileFlow& files() { return files_; }
@@ -122,6 +125,7 @@ class Document : public QWidget {
   void OpenWanted(const std::string& path);  // a reference's template
   void RunEnded();
   void FollowWanted(const std::string& box, const std::string& pad);
+  void OwnWanted();                       // an element of one's own
   void MenuWanted(const QPoint& global);  // of the canvas's selection
 
  private:
@@ -148,6 +152,7 @@ class Document : public QWidget {
   qtui::Prompt& prompt_;
   PropertyForm& properties_;
   doc::Session session_;
+  int number_ = 1;
   int busy_ = 0;
   bool current_ = false;
   struct Waiting {
