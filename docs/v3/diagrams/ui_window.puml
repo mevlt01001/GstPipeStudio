@@ -11,6 +11,7 @@ class C_0015569221689972024407 {
 -AddTab(QWidget * tab, const QString & name) : void
 -AskNext(const std::string & box, const std::string & pad) : void
 -BuildMenus() : void
+-BuildView(QMenu * view) : void
 -Busy(int change) : void
 -Close(ui::ElementStudio * studio) : void
 -Close(ui::Document * document) : void
@@ -25,12 +26,15 @@ class C_0015569221689972024407 {
 -OpenPalette() : void
 -OpenStudio(const std::string & id) : void
 +PaletteAction() const : QAction *
++RecentChanged(const std::vector<std::string> & paths) : void
 -Refresh() : void
 -RefreshNow() : void
+-Remember(const std::string & path) : void
 -Say(const std::string & text) : void
 +SchemeAction(qtui::Scheme scheme) const : QAction *
 +SchemeChosen(qtui::Scheme scheme) : void
 -ShowMenu(const QPoint & at) : void
++ShowRecent(const std::vector<std::string> & paths) : void
 +ShowScheme(qtui::Scheme scheme) : void
 -ShowSides() : void
 +Start() : void
@@ -78,6 +82,8 @@ __
 -prompt_ : qtui::Prompt *
 -properties_ : ui::PropertyForm *
 -ready_ : doc::Readiness
+-recent_ : std::vector<std::string>
+-recent_menu_ : QMenu *
 -refresh_timer_ : QTimer
 -retry_ : QPushButton *
 -schemes_ : std::map<qtui::Scheme,QAction *>

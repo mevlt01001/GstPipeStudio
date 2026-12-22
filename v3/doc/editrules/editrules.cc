@@ -424,6 +424,24 @@ std::variant<Editor::Added, std::string> Editor::AddTemplate(
   return Added{{t.id}};
 }
 
+std::variant<Editor::Added, std::string> Editor::Duplicate(
+    const std::string& element) {
+  if (const Graph::Element* e = graph_.Find(element)) {
+    return Add(std::string(e->factory), Values(e->props));  // e may move
+  }
+  for (const Graph::Template& t : graph_.templates()) {
+    if (t.id != element || !graph_.IsReference(t)) continue;
+    const std::string* name = t.Get("template");
+    if (!name) break;
+    Values parameters;
+    for (const auto& [key, value] : t.keys) {
+      if (key.starts_with("prop.")) parameters[key.substr(5)] = value;
+    }
+    return AddTemplate(std::string(*name), parameters);
+  }
+  return NoElement(element);
+}
+
 Editor::Added Editor::Append(const Graph& other) {
   model::ElementNames names(graph_);
   std::map<std::string, std::string> named;

@@ -16,8 +16,9 @@ constexpr std::array kAll = {
     Command::kSaveAs,      Command::kSaveTemplate, Command::kImport,
     Command::kExport,      Command::kCloseTab,     Command::kNewElement,
     Command::kOpenElement, Command::kBuildElement, Command::kQuit,
-    Command::kUndo,        Command::kRedo,         Command::kDelete,
-    Command::kValidate,    Command::kRun,          Command::kStop,
+    Command::kUndo,        Command::kRedo,         Command::kDuplicate,
+    Command::kDelete,      Command::kValidate,     Command::kRun,
+    Command::kStop,
 };
 
 // The first reason that is not "".
@@ -107,6 +108,9 @@ CommandText TextOf(Command command) {
       return {"&Undo", "Ctrl+Z"};
     case Command::kRedo:
       return {"&Redo", "Ctrl+Shift+Z; Ctrl+Y"};
+    case Command::kDuplicate:
+      return {"D&uplicate", "Ctrl+D",
+              "Another one with the same properties, not linked"};
     case Command::kDelete:
       return {"De&lete", "Del"};
     case Command::kValidate:
@@ -151,6 +155,9 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kRedo:
       return FirstOf(
           {s.in_studio ? "" : Edit(s), If(!s.can_redo, "Nothing to redo")});
+    case Command::kDuplicate:
+      return FirstOf(
+          {Studio(s), Edit(s), If(!s.has_box, "No element is selected")});
     case Command::kDelete:
       return FirstOf(
           {Studio(s), Edit(s), If(!s.has_selection, "Nothing is selected")});

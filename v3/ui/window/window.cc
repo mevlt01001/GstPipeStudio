@@ -3,6 +3,7 @@
 #include "ui/window/window.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
@@ -75,6 +76,7 @@ QLabel* Title(const char* text) {  // a pane's name, over it
 }
 
 constexpr int kSayMs = 6000;
+constexpr std::size_t kRecent = 8;  // files of File > Open Recent
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
@@ -167,6 +169,26 @@ void Window::Start() {
                     ListElements();
                     for (Document* d : Documents()) d->Opened();
                   });
+}
+
+void Window::ShowRecent(const std::vector<std::string>& paths) {
+  recent_ = paths;
+  recent_menu_->clear();
+  for (const std::string& path : recent_) {
+    QAction* a = recent_menu_->addAction(Q(path).replace("&", "&&"));
+    connect(a, &QAction::triggered, this, [this, p = path] { Open(p); });
+  }
+  recent_menu_->setEnabled(!recent_.empty());
+}
+
+void Window::Remember(const std::string& path) {
+  if (path.empty() || (!recent_.empty() && recent_[0] == path)) return;
+  std::vector<std::string> paths = {path};
+  for (const std::string& p : recent_) {
+    if (p != path && paths.size() < kRecent) paths.push_back(p);
+  }
+  ShowRecent(paths);
+  emit RecentChanged(recent_);
 }
 
 void Window::ShowScheme(qtui::Scheme scheme) {
@@ -278,11 +300,10 @@ void Window::Lay() {
   retry_layout->addWidget(not_ready_);
   retry_layout->addWidget(retry_, 0, Qt::AlignCenter);
   retry_layout->addStretch();
-  tabs_->setDocumentMode(true);
-  tabs_->tabBar()->setDrawBase(false);
+  // Not in document mode: that draws a line over the corner.
   tabs_->setTabsClosable(true);
   tabs_->setMovable(true);
-  tabs_->tabBar()->setDrawBase(false);
+  tabs_->setObjectName("Documents");
   auto* more = new QToolButton;
   more->setObjectName("NewTab");
   more->setText("+");
@@ -370,6 +391,9 @@ void Window::BuildMenus() {
                     Command::kSaveAs, Command::kSaveTemplate}) {
     file->addAction(actions_[c]);
   }
+  recent_menu_ = new QMenu("Open &Recent", this);
+  file->insertMenu(actions_[Command::kSave], recent_menu_);
+  ShowRecent({});
   file->addSeparator();
   file->addAction(actions_[Command::kImport]);
   file->addAction(actions_[Command::kExport]);
@@ -377,7 +401,8 @@ void Window::BuildMenus() {
   file->addAction(actions_[Command::kCloseTab]);
   file->addAction(actions_[Command::kQuit]);
   QMenu* edit = menus_->addMenu("&Edit");
-  for (Command c : {Command::kUndo, Command::kRedo, Command::kDelete}) {
+  for (Command c : {Command::kUndo, Command::kRedo, Command::kDuplicate,
+                    Command::kDelete}) {
     edit->addAction(actions_[c]);
   }
   QMenu* pipeline = menus_->addMenu("&Pipeline");
@@ -389,7 +414,12 @@ void Window::BuildMenus() {
        {Command::kNewElement, Command::kOpenElement, Command::kBuildElement}) {
     custom->addAction(actions_[c]);
   }
-  QMenu* view = menus_->addMenu("&View");
+  BuildView(menus_->addMenu("&View"));
+  // Delete on the canvas is the canvas's own key.
+  actions_[Command::kDelete]->setShortcutContext(Qt::WidgetShortcut);
+}
+
+void Window::BuildView(QMenu* view) {
   palette_action_ = view->addAction("Command &Palette…");
   palette_action_->setShortcut(QKeySequence("Ctrl+K"));
   connect(palette_action_, &QAction::triggered, this,
@@ -411,8 +441,23 @@ void Window::BuildMenus() {
     schemes_[scheme] = a;
   }
   schemes_[qtui::Scheme::kSystem]->setChecked(true);
-  // Delete on the canvas is the canvas's own key.
-  actions_[Command::kDelete]->setShortcutContext(Qt::WidgetShortcut);
+  view->addSeparator();
+  const auto add = [&](const char* text, const char* keys, auto does) {
+    QAction* a = view->addAction(text);
+    a->setShortcuts(QKeySequence::listFromString(keys));
+    connect(a, &QAction::triggered, this, does);
+  };
+  add("Zoom &In", "Ctrl+=; Ctrl++", [this] { canvas().ZoomBy(+1); });
+  add("Zoom &Out", "Ctrl+-", [this] { canvas().ZoomBy(-1); });
+  add("&Actual Size", "Ctrl+0", [this] { canvas().Zoom(1); });
+  add("&Fit the Pipeline", "Ctrl+9", [this] { canvas().Fit(); });
+  view->addSeparator();
+  const auto step = [this](int by) {
+    const int count = tabs_->count();
+    tabs_->setCurrentIndex((tabs_->currentIndex() + by + count) % count);
+  };
+  add("&Next Tab", "Ctrl+Tab; Ctrl+PgDown", [step] { step(+1); });
+  add("P&revious Tab", "Ctrl+Shift+Tab; Ctrl+PgUp", [step] { step(-1); });
 }
 
 void Window::Do(Command command) {
@@ -471,6 +516,7 @@ void Window::Refresh() {
 
 void Window::RefreshNow() {
   Document& d = document();
+  Remember(d.session().path());
   commands::State s;
   s.engine_ready = ready_.ready;
   s.building = custom_.building();
@@ -717,6 +763,9 @@ void Window::ShowMenu(const QPoint& at) {
     });
   }
   if (!std::holds_alternative<std::monostate>(selection)) {
+    if (std::holds_alternative<std::string>(selection)) {
+      menu->addAction(actions_[Command::kDuplicate]);
+    }
     menu->addAction(actions_[Command::kDelete]);
     menu->addSeparator();
   }

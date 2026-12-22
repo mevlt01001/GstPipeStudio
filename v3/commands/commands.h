@@ -27,6 +27,7 @@ enum class Command {
   kQuit,
   kUndo,
   kRedo,
+  kDuplicate,  // the selected element, or template
   kDelete,
   kValidate,
   kRun,
@@ -43,6 +44,7 @@ struct State {
   bool can_undo = false;
   bool can_redo = false;
   bool has_selection = false;
+  bool has_box = false;  // it is an element or a template, not a link
   bool validating = false;
   bool running = false;
   bool busy = false;      // open, import or a catalog question runs off the GUI

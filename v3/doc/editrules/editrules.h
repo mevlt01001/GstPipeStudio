@@ -62,6 +62,8 @@ class Editor {
                                             const std::string& pad);
   std::variant<Added, std::string> AddTemplate(
       const std::string& name, const Values& parameters);  // a reference to it
+  // Another with the same properties, or parameters; not linked.
+  std::variant<Added, std::string> Duplicate(const std::string& element);
   Added Append(const model::Graph& other);  // an imported document's elements,
                                             // under new names, and its links
   // Its links, run-time parameters and traces in template copies go too. heal:

@@ -27,7 +27,7 @@ State Ready() {
   s.empty = false;
   s.can_undo = true;
   s.can_redo = true;
-  s.has_selection = true;
+  s.has_selection = s.has_box = true;
   s.verdict = Verdict::kReady;
   return s;
 }
@@ -118,10 +118,11 @@ int main() {
 
   std::puts("-- nothing to undo, redo, delete");
   s = Ready();
-  s.can_undo = s.can_redo = s.has_selection = false;
+  s.can_undo = s.can_redo = s.has_selection = s.has_box = false;
   GPS_CHECK(Off(Command::kUndo, s, "Nothing to undo") &&
             Off(Command::kRedo, s, "Nothing to redo") &&
-            Off(Command::kDelete, s, "Nothing is selected"));
+            Off(Command::kDelete, s, "Nothing is selected") &&
+            Off(Command::kDuplicate, s, "No element is selected"));
 
   std::puts("-- every command has a text; no key is used twice");
   std::set<std::string> keys;
@@ -135,6 +136,6 @@ int main() {
       rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
     }
   }
-  GPS_CHECK(keys.size() == 18);
+  GPS_CHECK(keys.size() == 19);
   return gps::testing::Finish("commands_test");
 }

@@ -110,6 +110,9 @@ Why AddAfter(Editing& e, const json::Value& op) {
                e.editor.AddAfter(Text(op, "factory"), properties,
                                  e.Element(op, "element"), Text(op, "srcPad")));
 }
+Why Duplicate(Editing& e, const json::Value& op) {
+  return Named(e, op, e.editor.Duplicate(e.Element(op, "element")));
+}
 Why AddTemplate(Editing& e, const json::Value& op) {
   return Named(
       e, op,
@@ -239,6 +242,11 @@ const std::vector<Operation>& Operations() {
         {"x", Type::kNumber},
         {"y", Type::kNumber}},
        AddTemplate},
+      {"duplicate_element",
+       "adds another one with the same properties; it is not linked",
+       {kElement,
+        {"id", Type::kText, "what later operations of this call name it by"}},
+       Duplicate},
       {"remove_element",
        "removes it with its links; with `autoHeal` (true when not given) what "
        "it stood between is linked",

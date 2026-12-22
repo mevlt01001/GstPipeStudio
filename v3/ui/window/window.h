@@ -35,6 +35,7 @@
 
 class QCloseEvent;
 class QLabel;
+class QMenu;
 class QMenuBar;
 class QPushButton;
 class QStackedWidget;
@@ -79,6 +80,8 @@ class Window : public QMainWindow {
   // The scheme View > Theme shows as chosen; it puts nothing on (the gate
   // applied it).
   void ShowScheme(qtui::Scheme scheme);
+  // File > Open Recent, the last one first; the gate kept them.
+  void ShowRecent(const std::vector<std::string>& paths);
 
   // What tests and the gate look at; the panes are the current tab's.
   bool idle() const;  // nothing runs in the background, no validation is due
@@ -102,6 +105,7 @@ class Window : public QMainWindow {
  signals:
   // View > Theme: it is on already; the gate keeps the choice.
   void SchemeChosen(gps::qtui::Scheme scheme);
+  void RecentChanged(const std::vector<std::string>& paths);
 
  protected:
   void closeEvent(QCloseEvent* event) override;
@@ -131,6 +135,8 @@ class Window : public QMainWindow {
   void ShowMenu(const QPoint& at);  // of what is selected on the canvas
   // An element of one's own, in a pipeline that shows what it does.
   void Use(const std::string& id);
+  void Remember(const std::string& path);  // the first of the recent ones
+  void BuildView(QMenu* view);
   void OpenPalette();  // every command, theme, template and element
   void Busy(int change);
   void Say(const std::string& text);  // the status bar, for a while
@@ -143,6 +149,8 @@ class Window : public QMainWindow {
   qtui::Prompt* prompt_;
   doc::Readiness ready_;
   int busy_ = 0;
+  std::vector<std::string> recent_;  // the last one first
+  QMenu* recent_menu_ = nullptr;
 
   ElementList* elements_;
   PropertyForm* properties_;

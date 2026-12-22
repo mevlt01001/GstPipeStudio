@@ -194,6 +194,13 @@ void Document::Do(Command command) {
       session_.Redo();
       Changed();
       break;
+    case Command::kDuplicate: {
+      const Selection selection = canvas_->selection();
+      if (const auto* id = std::get_if<std::string>(&selection)) {
+        Edit([&](doc::Editor& e) { return Problem(e.Duplicate(*id)); });
+      }
+      break;
+    }
     case Command::kDelete: {
       const Selection selection = canvas_->selection();
       if (const auto* id = std::get_if<std::string>(&selection)) {
@@ -228,6 +235,7 @@ void Document::Fill(commands::State& s) const {
   s.can_redo = session_.CanRedo();
   s.has_selection =
       !std::holds_alternative<std::monostate>(canvas_->selection());
+  s.has_box = std::holds_alternative<std::string>(canvas_->selection());
   s.validating = runs_.validating();
   s.running = runs_.running();
   s.busy = busy_ > 0;

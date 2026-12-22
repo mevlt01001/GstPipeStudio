@@ -259,6 +259,24 @@ void Unlinking() {
   GPS_CHECK(Links(g) == "tee.src_%u#0>k1.sink" && Asked(g, "tee") == 1);
 }
 
+void Twice() {
+  std::puts("-- another one like it: its properties, not its links");
+  Graph g = With({"v1", "queue"});
+  Editor e(g, g_engine);
+  Ok(e.Connect({"v1", "", "queue", ""}, ""));
+  Ok(e.SetProperties("queue", {{"sync", "true"}}));
+  const auto added = e.Duplicate("queue");
+  const auto* names = std::get_if<Editor::Added>(&added);
+  GPS_CHECK(names && names->names.size() == 1);
+  if (names) {
+    const Graph::Element* twin = g.Find(names->names[0]);
+    GPS_CHECK(twin && twin->factory == "queue" &&
+              twin->props.at("sync") == "true");
+  }
+  GPS_CHECK_EQ(g.links().size(), 1U);
+  GPS_CHECK(std::holds_alternative<std::string>(e.Duplicate("nobody")));
+}
+
 void Behind() {
   std::puts("-- a new one behind a pad: linked, or in between");
   Graph g = With({"v1", "v2", "compositor"});
@@ -470,6 +488,14 @@ void References() {
           "v2.src>several_cams_0.compositor.sink_%u"));
 
   Ok(e.SetProperties("several_cams_0", {{"wide", "5"}}));
+  {
+    Graph copy = g;  // a reference twice: its parameters too
+    const auto twin = Editor(copy, g_engine).Duplicate("several_cams_0");
+    GPS_CHECK(std::holds_alternative<Editor::Added>(twin));
+    const std::string* wide = copy.templates().back().Get("prop.wide");
+    GPS_CHECK(copy.templates().size() == g.templates().size() + 1 && wide &&
+              *wide == "5");
+  }
   GPS_CHECK(*g.templates()[0].Get("prop.wide") == "5" &&
             g.templates()[0].keys.size() == 2);
   Refused(e.SetProperties("several_cams_0", {{"wide", "6"}, {"high", "1"}}),
@@ -519,6 +545,7 @@ int main() {
   Loops();
   Unlinking();
   Behind();
+  Twice();
   Removing();
   References();
   Values();

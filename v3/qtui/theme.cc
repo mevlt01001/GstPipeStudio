@@ -157,6 +157,7 @@ QTabBar::tab { background: transparent; border: 0; padding: 7px 12px;
 QTabBar::tab:hover { color: @text; }
 QTabBar::tab:selected { color: @text; border-bottom: 2px solid @accent; }
 QTabWidget::pane { border: 0; border-top: 1px solid @line; }
+QTabWidget#Documents::pane { border: 0; }
 QToolButton#TabClose { border: 0; border-radius: 4px; color: @muted;
   padding: 0 4px; }
 QToolButton#TabClose:hover { background: @raised; color: @text; }

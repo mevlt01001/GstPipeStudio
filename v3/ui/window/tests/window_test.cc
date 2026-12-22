@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/window/window.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -288,6 +289,24 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
 
+  std::puts("-- another one like the selected; the zoom's and the tabs' keys");
+  GPS_CHECK(!w.action(Command::kDuplicate)->isEnabled());
+  Click(w, Selection("v"));
+  GPS_CHECK(Settled(w));
+  w.action(Command::kDuplicate)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 1);
+  w.action(Command::kUndo)->trigger();
+  QTest::keyClick(&w, Qt::Key_Equal, Qt::ControlModifier);
+  GPS_CHECK(w.canvas().ZoomLevel() > 1);
+  QTest::keyClick(&w, Qt::Key_0, Qt::ControlModifier);
+  GPS_CHECK_EQ(w.canvas().ZoomLevel(), 1.0);
+  const int tab = w.tabs().currentIndex();
+  QTest::keyClick(&w, Qt::Key_PageUp, Qt::ControlModifier);
+  GPS_CHECK(w.tabs().currentIndex() != tab);
+  w.tabs().setCurrentIndex(tab);
+  GPS_CHECK(Settled(w));
+
   std::puts("-- a right click's menu");
   emit w.canvas().MenuWanted(w.mapToGlobal(QPoint(300, 300)));
   auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
@@ -397,6 +416,10 @@ int main(int argc, char** argv) {
   const gps::forge::WorkshopOptions elements{folder.path() + "/plugins",
                                              folder.path() + "/no-sdk"};
   Window w(engine, {{library}, {}, elements, ""}, check, &prompt);
+  std::vector<std::string> recent;
+  QObject::connect(
+      &w, &Window::RecentChanged,
+      [&](const std::vector<std::string>& paths) { recent = paths; });
   w.show();
   w.Start();
 
@@ -571,6 +594,11 @@ int main(int argc, char** argv) {
   w.action(Command::kSave)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(validations, before + 1);  // a.conf's; cam and b refer to none
+
+  std::puts("-- the files used are the recent ones, the last first");
+  GPS_CHECK(!recent.empty() && recent.front() == library + "/cam.conf");
+  GPS_CHECK(std::ranges::count(recent, a) == 1 &&
+            std::ranges::count(recent, b) == 1);
 
   std::puts("-- closing asks about each changed tab; Cancel stays");
   prompt.saves.push_back(SaveAnswer::kCancel);

@@ -6,11 +6,13 @@
 // SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include <QApplication>
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 
 #include "doc/environment/environment.h"
@@ -90,6 +92,19 @@ int main(int argc, char** argv) {
                      settings.setValue(
                          "theme", QString::fromStdString(
                                       std::string(gps::qtui::NameOf(chosen))));
+                   });
+  std::vector<std::string> recent;
+  for (const QString& p : settings.value("recent").toStringList()) {
+    recent.push_back(p.toStdString());
+  }
+  window.ShowRecent(recent);
+  QObject::connect(&window, &gps::ui::Window::RecentChanged, &window,
+                   [&settings](const std::vector<std::string>& paths) {
+                     QStringList list;
+                     for (const std::string& p : paths) {
+                       list.append(QString::fromStdString(p));
+                     }
+                     settings.setValue("recent", list);
                    });
   window.show();
   window.Start();

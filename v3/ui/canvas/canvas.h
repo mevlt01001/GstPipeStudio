@@ -73,6 +73,7 @@ class CanvasView : public QGraphicsView {
   bool Flowing() const { return flowing_; }
   // 1 is life size; kept between 25% and 300%. Fit shows every box.
   void Zoom(double factor);
+  void ZoomBy(double steps);  // a press of + or -, a notch of the wheel
   double ZoomLevel() const;
   void Fit();
   const Selection& selection() const { return selection_; }

@@ -214,11 +214,11 @@ CanvasView::CanvasView(QWidget* parent)
     connect(b, &QToolButton::clicked, this, what);
     bar->addWidget(b);
   };
-  button("−", "Zoom out", [this] { Zoom(ZoomLevel() / kZoomStep); });
+  button("−", "Zoom out", [this] { ZoomBy(-1); });
   zoom_label_->setMinimumWidth(40);
   zoom_label_->setAlignment(Qt::AlignCenter);
   bar->addWidget(zoom_label_);
-  button("+", "Zoom in", [this] { Zoom(ZoomLevel() * kZoomStep); });
+  button("+", "Zoom in", [this] { ZoomBy(+1); });
   button("⤢", "Fit the pipeline", [this] { Fit(); });
   connect(FillBegin(*begin_), &QToolButton::clicked, this,
           [this] { emit BeginWanted(); });
@@ -614,7 +614,7 @@ void CanvasView::wheelEvent(QWheelEvent* event) {
     QGraphicsView::wheelEvent(event);
     return;
   }
-  Zoom(ZoomLevel() * std::pow(kZoomStep, event->angleDelta().y() / 120.0));
+  ZoomBy(event->angleDelta().y() / 120.0);
 }
 
 const CanvasView::Box* CanvasView::BoxAt(QPointF point) const {
@@ -696,6 +696,10 @@ void CanvasView::Flow(bool on) {
     flow_timer_.stop();
   }
   Paint();
+}
+
+void CanvasView::ZoomBy(double steps) {
+  Zoom(ZoomLevel() * std::pow(kZoomStep, steps));
 }
 
 void CanvasView::Zoom(double factor) {
