@@ -46,7 +46,7 @@ std::optional<std::string> WhyNoTrial(const Spec& spec);
 // asked again and again.
 Trial Try(engine::Runner& engine, const Entry& element,
           const std::function<bool()>& stop);
-// In words: "93% of the picture changed: red 118 → 0".
+// In words: "93% of the picture changed. On average red went from 118 to 0 …".
 std::string Summary(const Trial& trial);
 // Into a folder: the middle frame before and after, as <id>-before.ppm and
 // <id>-after.ppm. "": none is written.

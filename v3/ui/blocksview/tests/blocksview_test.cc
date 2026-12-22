@@ -157,19 +157,20 @@ int main(int argc, char** argv) {
 
   std::puts("-- a block from the palette goes between two; one is moved");
   const auto loop = view.RectOf("/hooks/0/body/1");
-  Drop(view, BlockPalette::kEntry, Entry(spec, "n = 0"),
+  Drop(view, BlockPalette::kEntry, Entry(spec, "number = 0"),
        loop->topLeft() + QPointF(20, 1));
-  GPS_CHECK(Contains(script, "channel\n    n = 0\n    for p in f.pixels():\n"));
+  GPS_CHECK(
+      Contains(script, "channel\n    number = 0\n    for p in f.pixels():\n"));
   Drop(view, "application/x-gps-moved-block", "/hooks/0/body/1",
        view.RectOf("/hooks/0/body/2/body/0")->bottomLeft() + QPointF(20, 1));
-  GPS_CHECK(Contains(script, "200 + 5)\n        n = 0\n"));
+  GPS_CHECK(Contains(script, "200 + 5)\n        number = 0\n"));
 
   std::puts("-- the keys: up, down and Delete; the hook stays");
   view.Choose(4);
   QTest::keyClick(&view, Qt::Key_Down);
   GPS_CHECK_EQ(line, 5);
   QTest::keyClick(&view, Qt::Key_Delete);
-  GPS_CHECK(!Contains(script, "n = 0"));
+  GPS_CHECK(!Contains(script, "number = 0"));
   view.Choose(1);
   const std::string kept = script;
   QTest::keyClick(&view, Qt::Key_Delete);
@@ -183,12 +184,15 @@ int main(int argc, char** argv) {
   GPS_CHECK(palette.shown() > 5);
   palette.ShowFamily("Properties");
   GPS_CHECK_EQ(palette.shown(), 1);
-  palette.ShowFamily("Control");
-  palette.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
-                      "/palette.png");
+  for (const char* family :
+       {"Frame", "Variables", "Functions", "Math", "Output", "Control"}) {
+    palette.ShowFamily(family);
+    palette.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
+                        "/palette-" + family + ".png");
+  }
   view.Choose(0);
-  view.Add(Entry(spec, "n = 0"));
-  GPS_CHECK(script.ends_with("    n = 0\n"));
+  view.Add(Entry(spec, "number = 0"));
+  GPS_CHECK(script.ends_with("    number = 0\n"));
   view.Add(Entry(spec, "amount"));
   GPS_CHECK(Contains(refused, "is a value, not a step"));
 
@@ -204,24 +208,24 @@ int main(int argc, char** argv) {
 
   std::puts("-- the left edge: put over all there is; it goes with Delete");
   Drop(view, BlockPalette::kEntry, Entry(spec, "count = 0"), {60, 200});
-  Drop(view, BlockPalette::kEntry, Entry(spec, "def my_function(x):"),
+  Drop(view, BlockPalette::kEntry, Entry(spec, "def my_function():"),
        {60, 200});
   GPS_CHECK(script.starts_with(
-      "count = 0\n\ndef my_function(x):\n    pass\n\non frame(f):\n"));
+      "count = 0\n\ndef my_function():\n    pass\n\non frame(f):\n"));
   QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
                     Middle(view, "/hooks/1/name"));
   edit = view.findChild<QLineEdit*>("SlotEdit");
   GPS_CHECK(edit != nullptr && edit->text() == "my_function");
   edit->setText("half");
   QTest::keyClick(edit, Qt::Key_Return);
-  GPS_CHECK(Contains(script, "def half(x):\n"));
+  GPS_CHECK(Contains(script, "def half():\n"));
   QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   view.Choose(3);  // the function: a double click goes on in it
-  view.Add(Entry(spec, "return x"));
-  GPS_CHECK(Contains(script, "(x):\n    return x\n"));
+  view.Add(Entry(spec, "return 0"));
+  GPS_CHECK(Contains(script, "():\n    return 0\n"));
   view.Choose(1);  // what is kept holds no blocks: the hook's end
-  view.Add(Entry(spec, "n = 0"));
-  GPS_CHECK(script.ends_with("p.r = 0\n    n = 0\n"));
+  view.Add(Entry(spec, "number = 0"));
+  GPS_CHECK(script.ends_with("p.r = 0\n    number = 0\n"));
   view.resize(view.sizeHint());
   view.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
                    "/blocks-own.png");
@@ -238,6 +242,6 @@ int main(int argc, char** argv) {
                       "/palette-own.png");
   view.Choose(1);
   view.TakeChosen();
-  GPS_CHECK(script.starts_with("def half(x):\n"));
+  GPS_CHECK(script.starts_with("def half():\n"));
   return gps::testing::Finish("blocksview_test");
 }

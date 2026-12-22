@@ -121,8 +121,9 @@ void Pictures() {
   GPS_CHECK(t.before.size() == 2 && t.after.size() == 2);
   GPS_CHECK(t.changed_percent > 49.9 && t.changed_percent < 50.1);
   const std::string summary = gps::forge::Summary(t);
-  GPS_CHECK_EQ(summary, std::string("50% of the picture changed: red 100 → 50, "
-                                    "blue 10 → 11 on average"));
+  GPS_CHECK_EQ(summary, std::string("50% of the picture changed. On average "
+                                    "red went from 100 to 50, blue went from "
+                                    "10 to 11 (0 is none, 255 is full)"));
   const gps::os::TempFolder folder("gps-trial-test");
   const auto reply = gps::forge::ReplyTo(t, "el", folder.path());
   GPS_CHECK_EQ(reply.frames_out, 2);
@@ -133,7 +134,7 @@ void Pictures() {
 
   f.after = f.before;
   GPS_CHECK_EQ(gps::forge::Summary(gps::forge::Try(f.engine, spec, {})),
-               std::string("The picture is as it came"));
+               std::string("Nothing changed: the picture is as it came"));
   f.after = "";
   GPS_CHECK_EQ(gps::forge::Summary(gps::forge::Try(f.engine, spec, {})),
                std::string("No picture came out of it"));

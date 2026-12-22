@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <string_view>
@@ -49,7 +50,7 @@ const char* Words(Type t) {
     case Type::kFloat:
       return "a number";
     case Type::kBool:
-      return "True or False";
+      return "0 > 0 or 0 > 0";
     case Type::kText:
       return "a text";
     case Type::kFrame:
@@ -150,7 +151,7 @@ const HookShape* ShapeOf(Archetype kind) {
       "",
       "",
       "(a)",
-      "when an audio buffer comes"};
+      "when a piece of sound comes"};
   static const HookShape kConsumed{
       "buffer",
       Type::kBuffer,
@@ -1805,6 +1806,12 @@ class Translator {
                 "`" + n + "` may be used before it is given a value");
         }
         if (in_.locals.count(n)) local->read = true;
+        if (local->type == Type::kError) {
+          SayAt(target, "error",
+                "`" + n + "` has no value yet: give it one first, `" + n +
+                    " = 0`");
+          return "";
+        }
         if (Arithmetic(s.op.substr(0, 1), local->type, v.type) ==
             Type::kError) {
           SayAt(s, "error",
@@ -2094,7 +2101,64 @@ class Translator {
   int pixels_line_ = 0, pixels_column_ = 0, labels_ = 0;
 };
 
+// The members of a name a body uses: "r", "width" …
+void MembersOf(const Expr& e, const std::string& name,
+               std::set<std::string>& out) {
+  if (e.kind == Expr::Kind::kMember && e.args[0]->kind == Expr::Kind::kName &&
+      e.args[0]->text == name) {
+    out.insert(e.text);
+  }
+  for (const auto& a : e.args) MembersOf(*a, name, out);
+}
+void MembersOf(const std::vector<Stmt>& body, const std::string& name,
+               std::set<std::string>& out) {
+  for (const Stmt& s : body) {
+    if (s.target) MembersOf(*s.target, name, out);
+    if (s.value) MembersOf(*s.value, name, out);
+    for (const auto& c : s.conditions) MembersOf(*c, name, out);
+    for (const auto& b : s.blocks) MembersOf(b, name, out);
+  }
+}
+
+bool UsesIn(const Expr& e, const std::string& name) {
+  return (e.kind == Expr::Kind::kName && e.text == name) ||
+         std::any_of(e.args.begin(), e.args.end(),
+                     [&](const auto& a) { return UsesIn(*a, name); });
+}
+
 }  // namespace
+
+bool Uses(const std::vector<Stmt>& body, const std::string& name) {
+  const auto in = [&](const std::unique_ptr<Expr>& e) {
+    return e != nullptr && UsesIn(*e, name);
+  };
+  return std::any_of(body.begin(), body.end(), [&](const Stmt& s) {
+    return in(s.target) || in(s.value) ||
+           std::any_of(s.conditions.begin(), s.conditions.end(), in) ||
+           std::any_of(s.lines.begin(), s.lines.end(),
+                       [&](const std::string& l) {
+                         return l.find(name) != std::string::npos;
+                       }) ||
+           std::any_of(s.blocks.begin(), s.blocks.end(),
+                       [&](const auto& b) { return Uses(b, name); });
+  });
+}
+
+Role RoleOf(const Top& function, const std::string& param, Archetype kind) {
+  std::set<std::string> members;
+  MembersOf(function.body, param, members);
+  if (members.empty()) return Role::kValue;
+  const HookShape* shape = ShapeOf(kind);
+  const Type given = shape == nullptr ? Type::kError : shape->param;
+  const bool item =
+      std::any_of(members.begin(), members.end(), [&](const std::string& m) {
+        return given == Type::kFrame ? m == "x" || m == "y" || IsChannel(m)
+               : given == Type::kAudio
+                   ? m == "value" || m == "channel" || m == "index"
+                   : false;
+      });
+  return item ? Role::kItem : Role::kGiven;
+}
 
 CompiledScript Translate(const Spec& spec, const Tree& tree,
                          std::vector<ScriptProblem> problems) {
@@ -2113,22 +2177,22 @@ std::string ChannelName(const std::string& channel) {
   return channel == "a" ? "opacity" : channel;
 }
 
-// The members of a name a body uses: "r", "width" …
-void MembersOf(const script::Expr& e, const std::string& name,
-               std::set<std::string>& out) {
-  if (e.kind == script::Expr::Kind::kMember &&
-      e.args[0]->kind == script::Expr::Kind::kName && e.args[0]->text == name) {
-    out.insert(e.text);
-  }
-  for (const auto& a : e.args) MembersOf(*a, name, out);
-}
-void MembersOf(const std::vector<script::Stmt>& body, const std::string& name,
-               std::set<std::string>& out) {
+// The names a body gives a value, and those that count its turns.
+void NamedIn(const std::vector<script::Stmt>& body,
+             std::map<std::string, bool>& out) {
   for (const script::Stmt& s : body) {
-    if (s.target) MembersOf(*s.target, name, out);
-    if (s.value) MembersOf(*s.value, name, out);
-    for (const auto& c : s.conditions) MembersOf(*c, name, out);
-    for (const auto& b : s.blocks) MembersOf(b, name, out);
+    if (s.kind == script::Stmt::Kind::kAssign && s.op == "=" &&
+        s.target->kind == script::Expr::Kind::kName) {
+      const script::Expr::Kind kind = s.value->kind;
+      out[s.target->text] = kind != script::Expr::Kind::kString &&
+                            kind != script::Expr::Kind::kBool;
+    }
+    if (s.kind == script::Stmt::Kind::kFor &&
+        s.value->kind == script::Expr::Kind::kCall &&
+        s.value->args[0]->text == "range") {
+      out[s.op] = false;  // it counts by itself
+    }
+    for (const auto& b : s.blocks) NamedIn(b, out);
   }
 }
 
@@ -2142,28 +2206,25 @@ bool GivesBack(const std::vector<script::Stmt>& body) {
 // A call of a script's function: with the loop's item where it uses a pixel
 // or a sample, what the hook is given where it uses that, 0 elsewhere.
 ScriptWord CallOf(const script::Top& f, const script::HookShape& shape,
-                  const std::string& given) {
+                  Archetype kind, const std::string& given) {
   ScriptWord w;
   w.family = "Functions";
   w.shape = GivesBack(f.body) ? "reporter" : "stack";
-  w.words = "your " + f.name;
+  w.words = "the steps of your " + f.name;
   std::string args;
   for (const std::string& p : f.params) {
-    std::set<std::string> members;
-    MembersOf(f.body, p, members);
-    std::string arg = members.empty() ? "0" : given;
-    if (shape.param == script::Type::kFrame &&
-        std::any_of(members.begin(), members.end(), [](const auto& m) {
-          return m == "x" || m == "y" || script::IsChannel(m);
-        })) {
-      arg = "p";
-      w.inside = "for p in " + given + ".pixels():";
-    }
-    if (shape.param == script::Type::kAudio &&
-        (members.count("value") || members.count("channel") ||
-         members.count("index"))) {
-      arg = "s";
-      w.inside = "for s in " + given + ".samples():";
+    std::string arg = "0";
+    switch (script::RoleOf(f, p, kind)) {
+      case script::Role::kValue:
+        break;
+      case script::Role::kGiven:
+        arg = given;
+        break;
+      case script::Role::kItem:
+        arg = shape.param == script::Type::kAudio ? "s" : "p";
+        w.inside = "for " + arg + " in " + given +
+                   (arg == "s" ? ".samples():" : ".pixels():");
+        break;
     }
     args += (args.empty() ? "" : ", ") + arg;
   }
@@ -2194,13 +2255,12 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
     words.push_back(
         {family, form, std::move(what), std::move(text), std::move(inside)});
   };
+  const char* const it = shape->param == Type::kFrame   ? "frame"
+                         : shape->param == Type::kAudio ? "piece of sound"
+                                                        : "buffer";
   if (shape->param == Type::kFrame) {
-    add("Frame", "reporter", "the frame's width, in pixels", p + ".width");
-    add("Frame", "reporter", "the frame's height, in pixels", p + ".height");
-    add("Frame", "reporter", "the frame's pixel format, as text: \"RGBA\"",
-        p + ".format");
     const std::string loop = "for p in " + p + ".pixels():";
-    add("Frame", "c", "for each pixel p of the frame", loop);
+    add("Frame", "c", "goes through the frame dot by dot", loop);
     std::vector<std::string> formats;
     for (const Port& port : spec.ports) {
       if (port.direction == Direction::kSink) formats = FormatsOf(port);
@@ -2217,128 +2277,157 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
     }
     for (const std::string& c : channels) {
       add("Frame", "stack",
-          "change the pixel: its " + ChannelName(c) +
-              ", from 0 (none) to 255 (all)",
+          "the pixel's " + ChannelName(c) + " becomes this: 0 none, 255 full",
           "p." + c + " = 0", loop);
+    }
+    for (const std::string& c : channels) {
+      add("Frame", "stack",
+          "the pixel gets this much more " + ChannelName(c) +
+              "; with - in front, less",
+          "p." + c + " += 20", loop);
     }
     for (const std::string& c : channels) {
       add("Frame", "reporter",
           "how much " + ChannelName(c) + " the pixel has, 0 to 255", "p." + c,
           loop);
     }
-    add("Frame", "reporter", "the pixel's column, from 0 at the left", "p.x",
+    add("Frame", "reporter", "where the pixel is: 0 at the left edge", "p.x",
         loop);
-    add("Frame", "reporter", "the pixel's row, from 0 at the top", "p.y", loop);
+    add("Frame", "reporter", "where the pixel is: 0 at the top edge", "p.y",
+        loop);
+    add("Frame", "reporter", "how many pixels wide the frame is", p + ".width");
+    add("Frame", "reporter", "how many pixels high the frame is",
+        p + ".height");
+    add("Frame", "reporter", "how its colours are stored, a text: \"RGBA\"",
+        p + ".format");
   } else if (shape->param == Type::kAudio) {
+    const std::string loop = "for s in " + p + ".samples():";
+    add("Audio", "c", "goes through the sound sample by sample", loop);
+    add("Audio", "stack", "the sample becomes this: -1 to 1, 0 is silence",
+        "s.value = 0", loop);
+    add("Audio", "stack", "below 1 it is quieter, above 1 louder",
+        "s.value *= 0.5", loop);
+    add("Audio", "reporter", "the sample, from -1 to 1", "s.value", loop);
+    add("Audio", "reporter", "the side it is for: in stereo 0 left, 1 right",
+        "s.channel", loop);
+    add("Audio", "reporter", "its place in this piece, from 0", "s.index",
+        loop);
     add("Audio", "reporter", "how many channels: 2 for stereo",
         p + ".channels");
-    add("Audio", "reporter", "samples in a second, in each channel",
+    add("Audio", "reporter", "how many samples make a second, such as 48000",
         p + ".rate");
-    add("Audio", "reporter", "how many samples each channel has here",
+    add("Audio", "reporter", "how many samples each channel has in this piece",
         p + ".count");
-    const std::string loop = "for s in " + p + ".samples():";
-    add("Audio", "c", "for each sample s, channel by channel", loop);
-    add("Audio", "stack", "change the sample, from -1 to 1 (0: silence)",
-        "s.value = 0", loop);
-    add("Audio", "reporter", "the sample's value, from -1 to 1", "s.value",
-        loop);
-    add("Audio", "reporter", "the sample's channel, from 0", "s.channel", loop);
-    add("Audio", "reporter", "the sample's place in its channel, from 0",
-        "s.index", loop);
   } else {
-    add("Buffer", "reporter", "the buffer's size, in bytes", p + ".size");
+    add("Buffer", "reporter", "how big it is, in bytes", p + ".size");
     add("Buffer", "reporter",
-        "when the buffer is to be shown, in nanoseconds (-1: not said)",
+        "when it is shown, in nanoseconds from the start (-1: not said)",
         p + ".pts");
-    add("Buffer", "reporter", "how long the buffer lasts, in nanoseconds",
+    add("Buffer", "reporter", "how long it lasts, in nanoseconds",
         p + ".duration");
     if (*shape->index != '\0') {
-      add("Buffer", "reporter", "how many buffers were made before this one",
+      add("Buffer", "reporter", "how many were made before this one",
           p + ".index");
     }
   }
   if (*shape->no_drop == '\0') {
-    add("Buffer", "cap", "throw the buffer away: it does not go on", "drop");
+    add("Buffer", "cap", "it is thrown away: it does not go on", "drop");
   }
   if (Resolved(spec) == Archetype::kSource) {
-    add("Buffer", "cap", "end the stream: no buffer comes after", "stop");
+    add("Buffer", "cap", "nothing comes after this", "stop");
   }
   for (const Property& prop : spec.properties) {
     std::string name = prop.name;
     std::replace(name.begin(), name.end(), '-', '_');
     add("Properties", "reporter",
-        "the property " + prop.name +
-            ": set from outside the element, read here" +
+        "what is set from outside as " + prop.name +
             (prop.blurb.empty() ? "" : " (" + prop.blurb + ")"),
         name);
   }
-  add("Variables", "stack", "give a name a value", "n = 0");
-  add("Variables", "stack", "change a name's value by an amount", "n += 1");
   add("Variables", "top",
-      "keep a value from one time to the next: it begins as this", "count = 0");
+      std::string("remembered from one ") + it +
+          " to the next, as a counter is",
+      "count = 0");
   for (const script::Top& t : tree.tops) {
     if (t.kind != script::Top::Kind::kKept) continue;
-    add("Variables", "reporter", "the value you keep as " + t.name, t.name);
+    add("Variables", "reporter", "what you keep as " + t.name, t.name);
     const script::Expr::Kind kind = t.value->kind;
     if (kind != script::Expr::Kind::kString &&
         kind != script::Expr::Kind::kBool) {
-      add("Variables", "stack", "count on: " + t.name + " grows by this",
-          t.name + " += 1");
+      add("Variables", "stack", t.name + " grows by this", t.name + " += 1");
     }
-    add("Variables", "stack", "give " + t.name + " a value, for the next time",
+    add("Variables", "stack", t.name + " becomes this",
         t.name + (kind == script::Expr::Kind::kString ? " = \"\""
                   : kind == script::Expr::Kind::kBool ? " = True"
                                                       : " = 0"));
   }
-  const std::string function = "def my_function(x):";
-  add("Functions", "top",
-      "a function of your own: written once, used in many places", function);
-  add("Functions", "cap", "give a value back from a function", "return x",
-      function);
+  add("Variables", "stack",
+      std::string("a name for a value, forgotten after this ") + it,
+      "number = 0");
+  std::map<std::string, bool> named;  // and whether it is a number
+  for (const script::Top& t : tree.tops) NamedIn(t.body, named);
+  for (const auto& [name, number] : named) {
+    if (std::any_of(tree.tops.begin(), tree.tops.end(),
+                    [&name = name](const auto& t) { return t.name == name; })) {
+      continue;  // what is kept: above
+    }
+    add("Variables", "reporter", "what you named " + name, name);
+    if (number) {
+      add("Variables", "stack", name + " grows by this", name + " += 1");
+    }
+  }
+  const std::string function = "def my_function():";
+  add("Functions", "top", "steps of your own under one name", function);
+  add("Functions", "cap", "the answer of your function, where it is used",
+      "return 0", function);
   for (const script::Top& t : tree.tops) {
     if (t.kind != script::Top::Kind::kFunction) continue;
-    ScriptWord w = CallOf(t, *shape, p);
+    ScriptWord w = CallOf(t, *shape, Resolved(spec), p);
     add("Functions", w.shape.c_str(), w.words, w.script, w.inside);
   }
-  add("Control", "c", "if it is so", "if n > 0:\n    pass");
-  add("Control", "c", "if it is so, else",
-      "if n > 0:\n    pass\nelse:\n    pass");
-  add("Control", "c", "repeat for i from 0 to 9", "for i in range(10):");
-  add("Control", "c", "repeat while it is so", "while n > 0:");
-  add("Control", "stack", "do nothing", "pass");
-  add("Control", "cap", "leave the loop", "break", "for i in range(10):");
-  add("Control", "cap", "go on with the loop's next turn", "continue",
+  add("Control", "c", "only when it is so", "if 0 > 0:\n    pass");
+  add("Control", "c", "one or the other",
+      "if 0 > 0:\n    pass\nelse:\n    pass");
+  add("Control", "c", "the same steps, this many times", "for i in range(10):");
+  add("Control", "c", "again and again, as long as it is so", "while 0 > 0:");
+  add("Control", "cap", "out of the repeat, on with what is below it", "break",
       "for i in range(10):");
-  add("Control", "cap", "end the work here", "return");
+  add("Control", "cap", "leaves out the rest, on with the next turn",
+      "continue", "for i in range(10):");
+  add("Control", "cap", std::string("nothing more is done with this ") + it,
+      "return");
+  for (const char* op : {"+", "-", "*", "/"}) {
+    add("Math", "reporter", "", std::string("0 ") + op + " 1");
+  }
+  for (const char* op : {"==", "!=", "<", ">", "<=", ">="}) {
+    add("Math", "boolean", "", std::string("0 ") + op + " 0");
+  }
+  add("Math", "boolean", "both have to be so", "0 > 0 and 0 > 0");
+  add("Math", "boolean", "one of them is enough", "True or False");
+  add("Math", "boolean", "turns it around", "not 0 > 0");
+  add("Math", "reporter", "never below the first, never above the second",
+      "clamp(0, 0, 255)");
+  add("Math", "reporter", "", "min(0, 1)");
+  add("Math", "reporter", "", "max(0, 1)");
+  add("Math", "reporter", "7 ÷ 2 leaves 1: to do something every 2nd time",
+      "0 % 2");
+  add("Math", "reporter", "how many times it fits: 7 ÷ 2 is 3", "0 // 2");
+  add("Math", "reporter", "-5 becomes 5", "abs(0)");
+  add("Math", "reporter", "2.6 becomes 3", "round(0)");
+  add("Math", "reporter", "2.6 becomes 2", "int(0)");
+  add("Math", "reporter", "2 becomes 2.0", "float(0)");
+  add("Math", "reporter", "", "sqrt(0)");
   add("Math", "reporter", "a number", "0");
   add("Math", "reporter", "a text", "\"text\"");
-  add("Math", "boolean", "true", "True");
-  add("Math", "boolean", "false", "False");
-  for (const char* op : {"+", "-", "*", "/", "//", "%"}) {
-    add("Math", "reporter", std::string("a ") + op + " b",
-        std::string("a ") + op + " b");
-  }
-  for (const char* op : {"==", "!=", "<", "<=", ">", ">="}) {
-    add("Math", "boolean", std::string("a ") + op + " b",
-        std::string("a ") + op + " b");
-  }
-  add("Math", "boolean", "both are so", "a and b");
-  add("Math", "boolean", "one of them is so", "a or b");
-  add("Math", "boolean", "it is not so", "not a");
-  add("Math", "reporter", "the value kept between a lowest and a highest",
-      "clamp(v, 0, 255)");
-  add("Math", "reporter", "the smaller one", "min(a, b)");
-  add("Math", "reporter", "the larger one", "max(a, b)");
-  add("Math", "reporter", "without its sign", "abs(a)");
-  add("Math", "reporter", "as a whole number, cut toward 0", "int(a)");
-  add("Math", "reporter", "as a number with a point", "float(a)");
-  add("Math", "reporter", "to the nearest whole number", "round(a)");
-  add("Math", "reporter", "its square root", "sqrt(a)");
-  add("Output", "stack", "write a line to the terminal", "print(\"n is\", n)");
-  add("Output", "stack", "write a line to GStreamer's log (GST_DEBUG)",
-      "log(\"n is\", n)");
-  add("C++", "stack", "C++ written by hand, as it is", "cpp:\n    // C++ here");
-  add("Notes", "stack", "a note for people: it does nothing", "# a note");
+  add("Math", "boolean", "it is so", "True");
+  add("Math", "boolean", "it is not so", "False");
+  add("Output", "stack",
+      "a line in the terminal, or under Log while a pipeline runs here",
+      "print(\"value\", 0)");
+  add("Output", "stack", "a line in GStreamer's own log (GST_DEBUG=default:4)",
+      "log(\"value\", 0)");
+  add("C++", "stack", "it goes in as you write it", "cpp:\n    // C++ here");
+  add("Notes", "stack", "for people: it does nothing", "# a note");
   return words;
 }
 

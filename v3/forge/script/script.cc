@@ -52,17 +52,15 @@ CompiledScript CompileScript(const Spec& spec, std::string_view script) {
 std::string StarterScript(const Spec& spec) {
   switch (Resolved(spec)) {
     case Archetype::kVideoFilter:
-      return "on frame(f):\n    pass  # change f's pixels here\n";
+      return "on frame(f):\n    pass  # change the frame here\n";
     case Archetype::kTransform:
-      return "on buffer(b):\n    pass  # b goes on as it came; `drop` drops "
-             "it\n";
+      return "on buffer(b):\n    pass  # the buffer goes on as it came\n";
     case Archetype::kAudioFilter:
-      return "on samples(a):\n    pass  # change a's samples here\n";
+      return "on samples(a):\n    pass  # change the sound here\n";
     case Archetype::kSink:
-      return "on buffer(b):\n    pass  # b ends here: read it\n";
+      return "on buffer(b):\n    pass  # the buffer ends here: read it\n";
     case Archetype::kSource:
-      return "on buffer(b):\n    pass  # b is a new buffer of zeros; `stop` "
-             "ends the stream\n";
+      return "on buffer(b):\n    pass  # the buffer is new and all zeros\n";
     default:
       return "";
   }

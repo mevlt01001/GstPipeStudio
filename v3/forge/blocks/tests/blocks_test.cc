@@ -247,9 +247,21 @@ int main() {
     const auto all = gps::json::Parse(json);
     const auto& tops = all->Find("hooks")->items;
     GPS_CHECK_EQ(tops[0].Find("phrase")->text, "keep {name}, at first {value}");
-    GPS_CHECK_EQ(tops[1].Find("params")->text, "p, by");
+    GPS_CHECK_EQ(tops[1].Find("item")->text, "p");
+    GPS_CHECK_EQ(tops[1].Find("params")->text, "by");
+    GPS_CHECK_EQ(tops[1].Find("phrase")->text,
+                 "define {name} for a pixel, with {params}");
+    GPS_CHECK_EQ(tops[2].Find("phrase")->text, "define {name} with {params}");
+    GPS_CHECK_EQ(tops[3]
+                     .Find("body")
+                     ->items[1]
+                     .Find("body")
+                     ->items[0]
+                     .Find("phrase")
+                     ->text,
+                 "do dim with the pixel, {value/args/1}");
     GPS_CHECK_EQ(tops[2].Find("body")->items[0].Find("phrase")->text,
-                 "give back {value}");
+                 "answer with {value}");
     GPS_CHECK_EQ(
         FamilyOf(&tops[3].Find("body")->items[1].Find("body")->items[0]),
         "Functions");
@@ -260,13 +272,37 @@ int main() {
         found += entry.Find("script")->text + "|";
       }
     }
-    GPS_CHECK_EQ(found, "def my_function(x):|return x|dim(p, 0)|twice(0)|");
+    GPS_CHECK_EQ(found, "def my_function():|return 0|dim(p, 0)|twice(0)|");
     GPS_CHECK_EQ(
         Back(R"({"hooks":[{"block":"function","name":"a","params":"x,,y",)"
              R"("body":[]}]})"),
         "why: \"x,,y\" is not a list of names: `x`, or `x, y`");
     GPS_CHECK_EQ(Back(R"({"hooks":[{"block":"set","name":"a"}]})"),
                  "why: \"set\" is not a block that stands at the left edge");
+  }
+  std::puts("-- names are said only where one could be taken for another");
+  {
+    const std::string two =
+        "on frame(f):\n    for p in f.pixels():\n"
+        "        for q in f.pixels():\n            p.r = q.r\n";
+    const std::string json = BlocksOf(Filter(), two).json;
+    for (const char* said :
+         {"when a frame comes, call it {param}",
+          "for each pixel {variable} of {in/callee/of}", "red of {of}"}) {
+      GPS_CHECK(gps::testing::Contains(json, said));
+    }
+    const std::string turns = BlocksOf(Filter(),
+                                       "on frame(f):\n    for i in range(3):\n"
+                                       "        pass\n"
+                                       "    for i in range(1, 4):\n"
+                                       "        pass\n")
+                                  .json;
+    GPS_CHECK(gps::testing::Contains(turns, "\"repeat {in/args/0} times\""));
+    GPS_CHECK(gps::testing::Contains(turns,
+                                     "count {variable} from {in/args/0} to "
+                                     "just before {in/args/1}"));
+    GPS_CHECK(gps::testing::Contains(PaletteOf(Filter()),
+                                     "\"about\":\"A frame is one picture"));
   }
   std::puts("-- each block's sentence, its slots named by where they are");
   {
@@ -284,13 +320,11 @@ int main() {
     auto phrase = [](const gps::json::Value& v) {
       return v.Find("phrase")->text;
     };
-    GPS_CHECK_EQ(phrase(all->Find("hooks")->items[0]),
-                 "when a frame comes, call it {param}");
-    GPS_CHECK_EQ(phrase(body[0]),
-                 "for each pixel {variable} of {in/callee/of}");
+    GPS_CHECK_EQ(phrase(all->Find("hooks")->items[0]), "when a frame comes");
+    GPS_CHECK_EQ(phrase(body[0]), "for each pixel");
     const gps::json::Value& set = body[0].Find("body")->items[0];
     GPS_CHECK_EQ(phrase(set), "set {target} to {value}");
-    GPS_CHECK_EQ(phrase(*set.Find("target")), "red of {of}");
+    GPS_CHECK_EQ(phrase(*set.Find("target")), "red");
     GPS_CHECK_EQ(phrase(*set.Find("value")),
                  "keep {args/0} between {args/1} and {args/2}");
     GPS_CHECK_EQ(set.Find("value")->Find("script")->text,

@@ -153,7 +153,7 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
   upper->addWidget(Middle());
   upper->addWidget(Right());
   upper->setStretchFactor(1, 1);
-  upper->setSizes({356, 664, 260});
+  upper->setSizes({410, 610, 260});
   whole_->addWidget(upper);
   whole_->addWidget(Bottom());
   whole_->setStretchFactor(0, 1);

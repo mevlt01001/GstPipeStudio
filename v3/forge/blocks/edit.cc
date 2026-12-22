@@ -94,15 +94,16 @@ std::string Over(const Value& loop) {  // what a for block goes over
   return script == nullptr ? "" : script->text;
 }
 
-// The body is in a loop over the same as this one.
-bool InLoop(Value& all, const std::string& body, const Value& loop) {
+// The innermost loop around this body that goes over the same as `over`.
+Value* LoopAround(Value& all, const std::string& body,
+                  const std::string& over) {
   for (size_t at = body.rfind('/'); at != std::string::npos && at > 0;
        at = body.rfind('/', at - 1)) {
-    const Value* v = At(all, body.substr(0, at));
+    Value* v = At(all, body.substr(0, at));
     if (v == nullptr || v->type != Value::Type::kObject) continue;
-    if (!Over(*v).empty() && Over(*v) == Over(loop)) return true;
+    if (!over.empty() && Over(*v) == over) return v;
   }
-  return false;
+  return nullptr;
 }
 
 std::vector<std::string> NamesIn(const std::string& text) {
@@ -117,18 +118,71 @@ std::vector<std::string> NamesIn(const std::string& text) {
   return names;
 }
 
+// A value's text as the value block it is.
+std::optional<Value> ValueBlock(const std::string& text) {
+  if (text.find_first_of("\r\n") != std::string::npos) return std::nullopt;
+  const ScriptBlocks read =
+      BlocksOf(Spec{}, "on frame(f):\n    gps_value = " + text + "\n");
+  auto all = json::Parse(read.json);
+  Value* v = all ? At(*all, "/hooks/0/body/0/value") : nullptr;
+  if (v == nullptr) return std::nullopt;
+  return *v;
+}
+
+// Every use of a name in these blocks; C++ lines are the author's.
+void Rename(Value& v, const std::string& was, const std::string& now) {
+  if (Is(v, "name")) {
+    Value* name = At(v, "/name");
+    if (name != nullptr && name->text == was) name->text = now;
+    return;
+  }
+  for (Value& item : v.items) Rename(item, was, now);
+  for (auto& [key, member] : v.members) Rename(member, was, now);
+}
+
 bool Uses(const Value& v, const std::string& name) {
-  const Value* its = v.Find("name");
-  if (Is(v, "name") && its != nullptr && its->text == name) return true;
+  if (Is(v, "name")) {
+    const Value* its = v.Find("name");
+    return its != nullptr && its->text == name;
+  }
   return std::any_of(v.items.begin(), v.items.end(),
                      [&](const Value& i) { return Uses(i, name); }) ||
          std::any_of(v.members.begin(), v.members.end(),
                      [&](const auto& m) { return Uses(m.second, name); });
 }
 
+// Calls of a function follow what it is given: each new place takes what was
+// at an old one (-1: value instead).
+void Recall(Value& v, const std::string& function, const std::vector<int>& from,
+            const Value& value) {
+  for (Value& item : v.items) Recall(item, function, from, value);
+  for (auto& [key, member] : v.members) Recall(member, function, from, value);
+  const Value* name = At(v, "/callee/name");
+  Value* args = At(v, "/args");
+  if (name == nullptr || name->text != function || args == nullptr) return;
+  std::vector<Value> now;
+  for (const int place : from) {
+    const bool held =
+        place >= 0 && place < static_cast<int>(args->items.size());
+    now.push_back(held ? args->items[static_cast<size_t>(place)] : value);
+  }
+  args->items = std::move(now);
+}
+
+// "x, y"; none for "".
+std::vector<std::string> ParamsOf(const Value& function) {
+  std::vector<std::string> names;
+  if (const Value* item = function.Find("item")) names.push_back(item->text);
+  const Value* params = function.Find("params");
+  if (params != nullptr && !params->text.empty()) {
+    for (std::string& n : NamesIn(params->text)) names.push_back(std::move(n));
+  }
+  return names;
+}
+
 // In a function, a step that works on a loop's item (p) works on one the
-// function is given: it is given it now, in place of a lone name it does not
-// use. false: not in a function, or in one that is given what is looped over.
+// function is given: it is given it now, and so are its calls. false: not in a
+// function, or in one that is given what is looped over.
 bool GivenItem(Value& all, const std::string& body, const Value& loop) {
   const size_t end = body.find('/', std::string_view("/hooks/").size());
   Value* function = At(all, body.substr(0, end));
@@ -137,18 +191,114 @@ bool GivenItem(Value& all, const std::string& body, const Value& loop) {
     return false;
   }
   Value* params = At(*function, "/params");
-  const Value* its_body = function->Find("body");
-  if (params == nullptr || its_body == nullptr) return false;
-  const std::vector<std::string> names = NamesIn(params->text);
-  const auto given = [&](const std::string& name) {
-    return std::find(names.begin(), names.end(), name) != names.end();
+  const Value* name = function->Find("name");
+  if (params == nullptr || name == nullptr) return false;
+  const std::vector<std::string> names = ParamsOf(*function);
+  const auto given = [&](const std::string& n) {
+    return std::find(names.begin(), names.end(), n) != names.end();
   };
   if (given(item->text)) return true;
   const std::string over = Over(loop);  // "f.pixels()"
   if (given(over.substr(0, over.find('.')))) return false;
-  const bool alone = names.size() == 1 && !Uses(*its_body, names[0]);
-  params->text = alone ? item->text : params->text + ", " + item->text;
+  params->text = item->text + (params->text.empty() ? "" : ", ") + params->text;
+  std::vector<int> from{-1};
+  for (size_t i = 0; i < names.size(); ++i) from.push_back(static_cast<int>(i));
+  if (const auto value = ValueBlock(item->text)) {
+    Recall(all, std::string(name->text), from, *value);
+  }
   return true;
+}
+
+// A step that works on the item of this loop (or of a function), as it is in
+// that body: on the item there is there, or else with the loop around it.
+Value Settled(Value& all, const std::string& body, Value loop, Value step) {
+  const Value* item = loop.Find("variable");
+  if (item == nullptr) return step;
+  const std::string was = item->text;
+  const size_t end = body.find('/', std::string_view("/hooks/").size());
+  const Value* there = nullptr;
+  if (const Value* around = LoopAround(all, body, Over(loop))) {
+    there = around->Find("variable");
+  } else if (const Value* top = At(all, body.substr(0, end))) {
+    there = top->Find("item");
+  }
+  if (there != nullptr) {
+    Rename(step, was, there->text);
+    return step;
+  }
+  if (GivenItem(all, body, loop)) return step;
+  if (Value* steps = At(loop, "/body")) {
+    steps->items.clear();
+    steps->items.push_back(std::move(step));
+  }
+  return loop;
+}
+
+// Where the hook stands in "hooks"; past the end when there is none.
+size_t HookAt(const Value& all) {
+  const Value* tops = all.Find("hooks");
+  size_t at = 0;
+  while (tops != nullptr && at < tops->items.size() &&
+         !Is(tops->items[at], "hook")) {
+    ++at;
+  }
+  return at;
+}
+
+// The loop whose item the block at this place works on: one around it, or the
+// one its function's item comes from. nullopt when it works on none.
+std::optional<Value> LoopOf(Value& all, const std::string& statement,
+                            const Value& block) {
+  for (size_t at = statement.rfind('/'); at != std::string::npos && at > 0;
+       at = statement.rfind('/', at - 1)) {
+    const Value* v = At(all, statement.substr(0, at));
+    if (v == nullptr || v->type != Value::Type::kObject) continue;
+    const Value* item = v->Find("variable");
+    const std::string over = Over(*v);
+    if (item != nullptr && Uses(block, item->text) &&
+        (over.ends_with(".pixels()") || over.ends_with(".samples()"))) {
+      return *v;
+    }
+    item = v->Find("item");
+    const std::string hook = "/hooks/" + std::to_string(HookAt(all));
+    const Value* given = At(all, hook + "/param");
+    const Value* name = At(all, hook + "/name");
+    if (item == nullptr || given == nullptr || name == nullptr ||
+        !Uses(block, item->text)) {
+      continue;
+    }
+    const ScriptBlocks read = BlocksOf(
+        Spec{}, "on frame(f):\n    for " + item->text + " in " + given->text +
+                    (name->text == "samples" ? ".samples" : ".pixels") +
+                    "():\n        pass\n");
+    auto made = json::Parse(read.json);
+    if (Value* loop = made ? At(*made, "/hooks/0/body/0") : nullptr) {
+      return *loop;
+    }
+  }
+  return std::nullopt;
+}
+
+// A step that means something only in a repeat, or only in a function.
+std::optional<std::string> Homeless(Value& all, const std::string& body,
+                                    const Value& word) {
+  const Value* inside = word.Find("inside");
+  const Value* shape = word.Find("shape");
+  if (inside == nullptr || shape == nullptr || shape->text != "cap" ||
+      inside->text.empty()) {
+    return std::nullopt;
+  }
+  const bool function = inside->text.starts_with("def ");
+  for (size_t at = body.rfind('/'); at != std::string::npos && at > 0;
+       at = body.rfind('/', at - 1)) {
+    const Value* v = At(all, body.substr(0, at));
+    if (v == nullptr || v->type != Value::Type::kObject) continue;
+    if (function ? Is(*v, "function") : Is(*v, "for") || Is(*v, "while")) {
+      return std::nullopt;
+    }
+  }
+  return function ? "This block goes inside a \"define\" block"
+                  : "This block goes inside a \"repeat\" or \"for each\" block";
 }
 
 // The place a moved block left: null, which no block is.
@@ -172,17 +322,6 @@ bool IsStatement(const Value* v, const std::string& pointer) {
 bool IsTop(const std::string& pointer) {
   return pointer.starts_with("/hooks/") &&
          pointer.find('/', 7) == std::string::npos;
-}
-
-// Where the hook stands in "hooks"; past the end when there is none.
-size_t HookAt(const Value& all) {
-  const Value* tops = all.Find("hooks");
-  size_t at = 0;
-  while (tops != nullptr && at < tops->items.size() &&
-         !Is(tops->items[at], "hook")) {
-    ++at;
-  }
-  return at;
 }
 
 // A block for the left edge: what is kept first, then functions, then the
@@ -212,28 +351,6 @@ std::optional<std::string> PutTop(Value& all, Value block) {
   return std::nullopt;
 }
 
-// A value's text as the value block it is.
-std::optional<Value> ValueBlock(const std::string& text) {
-  if (text.find_first_of("\r\n") != std::string::npos) return std::nullopt;
-  const ScriptBlocks read =
-      BlocksOf(Spec{}, "on frame(f):\n    gps_value = " + text + "\n");
-  auto all = json::Parse(read.json);
-  Value* v = all ? At(*all, "/hooks/0/body/0/value") : nullptr;
-  if (v == nullptr) return std::nullopt;
-  return *v;
-}
-
-// Every use of a name in these blocks; C++ lines are the author's.
-void Rename(Value& v, const std::string& was, const std::string& now) {
-  if (Is(v, "name")) {
-    Value* name = At(v, "/name");
-    if (name != nullptr && name->text == was) name->text = now;
-    return;
-  }
-  for (Value& item : v.items) Rename(item, was, now);
-  for (auto& [key, member] : v.members) Rename(member, was, now);
-}
-
 // What stands at the left edge got another name, or what it is given did: its
 // uses follow. The answer says why the name cannot be.
 std::optional<std::string> Follow(Value& all, const std::string& slot,
@@ -241,7 +358,11 @@ std::optional<std::string> Follow(Value& all, const std::string& slot,
                                   const std::string& now) {
   const size_t slash = slot.rfind('/');
   const std::string owner = slot.substr(0, slash), key = slot.substr(slash + 1);
-  if (!IsTop(owner) || was == now) return std::nullopt;
+  if (was == now) return std::nullopt;
+  if (key == "variable") {  // a loop's: its steps follow
+    if (Value* body = At(all, owner + "/body")) Rename(*body, was, now);
+  }
+  if (!IsTop(owner)) return std::nullopt;
   if (key == "name") {
     for (const Value& top : At(all, "/hooks")->items) {
       const Value* name = top.Find("name");
@@ -250,15 +371,35 @@ std::optional<std::string> Follow(Value& all, const std::string& slot,
       }
     }
     Rename(all, was, now);
-  } else if (key == "param" || key == "params") {
-    const std::vector<std::string> from = NamesIn(was), to = NamesIn(now);
+  } else if (key == "params" || key == "param" || key == "item") {
+    const std::vector<std::string> from =
+        was.empty() ? std::vector<std::string>{} : NamesIn(was);
+    const std::vector<std::string> to =
+        now.empty() ? std::vector<std::string>{} : NamesIn(now);
     Value* body = At(all, owner + "/body");
-    if (body == nullptr || from.size() != to.size()) return std::nullopt;
-    for (size_t i = 0; i < from.size(); ++i) {  // by way of a name no one has
-      Rename(*body, from[i], "," + std::to_string(i));
+    if (body == nullptr) return std::nullopt;
+    if (from.size() == to.size()) {
+      for (size_t i = 0; i < from.size(); ++i) {  // by way of a name no one has
+        Rename(*body, from[i], "," + std::to_string(i));
+      }
+      for (size_t i = 0; i < to.size(); ++i) {
+        Rename(*body, "," + std::to_string(i), to[i]);
+      }
+      return std::nullopt;
     }
-    for (size_t i = 0; i < to.size(); ++i) {
-      Rename(*body, "," + std::to_string(i), to[i]);
+    const Value* function = At(all, owner);
+    const Value* name = function->Find("name");
+    const int item = function->Find("item") == nullptr ? 0 : 1;
+    std::vector<int> places;  // where each was: by its name
+    if (item == 1) places.push_back(0);
+    for (const std::string& n : to) {
+      const auto it = std::find(from.begin(), from.end(), n);
+      places.push_back(
+          it == from.end() ? -1 : item + static_cast<int>(it - from.begin()));
+    }
+    const auto zero = ValueBlock("0");
+    if (name != nullptr && zero) {
+      Recall(all, std::string(name->text), places, *zero);
     }
   }
   return std::nullopt;
@@ -299,12 +440,11 @@ BlocksScript PutWord(std::string_view blocks, const std::string& body,
           "another block");
     }
   }
+  if (auto why = Homeless(*all, into, *word)) return Refused(*why);
   const Value* wrapped = word->Find("wrapped");
-  if (wrapped != nullptr && !InLoop(*all, into, *wrapped) &&
-      !GivenItem(*all, into, *wrapped)) {
-    block = wrapped;
-  }
-  if (auto why = Put(*all, into, index, *block)) return Refused(*why);
+  Value step =
+      wrapped == nullptr ? *block : Settled(*all, into, *wrapped, *block);
+  if (auto why = Put(*all, into, index, std::move(step))) return Refused(*why);
   return ScriptFrom(*all);
 }
 
@@ -332,7 +472,9 @@ BlocksScript MoveBlock(std::string_view blocks, const std::string& statement,
   if (body.starts_with(statement + "/")) {
     return Refused("a block does not go into itself");
   }
+  const auto loop = LoopOf(*all, statement, *v);
   Value moved = std::exchange(*v, Value{});
+  if (loop) moved = Settled(*all, body, *loop, std::move(moved));
   if (auto why = Put(*all, body, index, std::move(moved))) return Refused(*why);
   DropHoles(*all);
   return ScriptFrom(*all);

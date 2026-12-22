@@ -207,21 +207,45 @@ void BlockPalette::Fill() {
   auto* layout = new QVBoxLayout(list);
   layout->setContentsMargins(4, 2, 10, 2);
   layout->setSpacing(3);
+  bool told = false;  // what the family is about, once
   for (const json::Value& entry : palette_.items) {
     const json::Value* block = entry.Find("block");
     if (Text(entry, "family") != family_ || block == nullptr ||
         block->type != json::Value::Type::kObject) {
       continue;
     }
+    const auto say = [&](const char* key, const char* name) {
+      if (Text(entry, key).empty()) return;
+      auto* words = new QLabel(Q(Text(entry, key)));
+      words->setObjectName(name);
+      words->setWordWrap(true);
+      layout->addWidget(words);
+    };
+    if (!std::exchange(told, true)) {
+      say("about", "FamilyAbout");
+      layout->addSpacing(9);
+    }
     layout->addWidget(new Piece(entry, this));
-    auto* words = new QLabel(Q(Text(entry, "words")));
-    words->setObjectName("PieceWords");
-    words->setWordWrap(true);
-    layout->addWidget(words);
+    say("words", "PieceWords");
     layout->addSpacing(9);
   }
   layout->addStretch();
   pieces_->setWidget(list);
+  FitWords();
+}
+
+void BlockPalette::FitWords() {
+  if (pieces_->widget() == nullptr) return;
+  const int width = pieces_->viewport()->width() - 16;
+  for (QLabel* words : pieces_->widget()->findChildren<QLabel*>()) {
+    words->setMaximumWidth(std::max(width, 80));
+  }
+}
+
+void BlockPalette::resizeEvent(QResizeEvent* event) {
+  QWidget::resizeEvent(event);
+  QTimer::singleShot(0, this,
+                     &BlockPalette::FitWords);  // its parts have theirs
 }
 
 QPixmap BlockPalette::PictureOf(const json::Value& block, double ratio) {

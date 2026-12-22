@@ -223,7 +223,9 @@ std::string Summary(const Trial& trial) {
     return "Pictures that came out of it: " +
            std::to_string(trial.after.size());
   }
-  if (trial.changed_percent == 0) return "The picture is as it came";
+  if (trial.changed_percent == 0) {
+    return "Nothing changed: the picture is as it came";
+  }
   std::string text =
       (trial.changed_percent < 1 ? "Less than 1"
                                  : Whole(trial.changed_percent)) +
@@ -234,10 +236,12 @@ std::string Summary(const Trial& trial) {
     const std::string was = Whole(trial.mean_before.at(c));
     const std::string is = Whole(trial.mean_after.at(c));
     if (was == is) continue;
-    means += (means.empty() ? ": " : ", ") + std::string(names.at(c)) + " " +
-             was + " → " + is;
+    means += (means.empty() ? "" : ", ") + std::string(names.at(c)) +
+             " went from " + was + " to " + is;
   }
-  if (!means.empty()) text += means + " on average";
+  if (!means.empty()) {
+    text += ". On average " + means + " (0 is none, 255 is full)";
+  }
   if (trial.after.size() < trial.before.size()) {
     text += "; " + std::to_string(trial.after.size()) + " of " +
             std::to_string(trial.before.size()) + " pictures came out";

@@ -12,6 +12,7 @@
 #include "json/json.h"
 
 class QListWidget;
+class QResizeEvent;
 class QScrollArea;
 
 namespace gps::ui {
@@ -43,8 +44,12 @@ class BlockPalette : public QWidget {
  signals:
   void Taken(const std::string& entry);  // double-clicked
 
+ protected:
+  void resizeEvent(QResizeEvent* event) override;
+
  private:
   void Lay();
+  void FitWords();  // they are read without scrolling sideways
   void Fill();
 
   std::string text_;

@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
   t.mean_before = {192, 32, 32};
   t.mean_after = {63, 32, 32};
   view.Show(t);
-  GPS_CHECK(view.Moving() && Contains(view.text(), "red 192 → 63"));
+  GPS_CHECK(view.Moving() && Contains(view.text(), "red went from 192 to 63"));
   GPS_CHECK(use && use->isVisible());
   QTest::qWait(50);
   if (const char* dir = std::getenv("GPS_SHOTS")) {

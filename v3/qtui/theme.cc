@@ -254,6 +254,7 @@ QFrame#Part, QFrame#PropertyCard { border: 1px solid @line;
   border-radius: 8px; background: @panel; }
 QFrame#Part[hole="true"] { border-left: 3px solid @accent; }
 QLabel#PieceWords { color: @muted; font-size: 9pt; }
+QLabel#FamilyAbout { color: @text; font-size: 9pt; }
 QStatusBar { background: @panel; border-top: 1px solid @line; color: @muted; }
 )");
   const std::array<std::pair<const char*, QColor>, 17> roles{{

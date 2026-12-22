@@ -494,15 +494,30 @@ int main() {
              "seen = 0\ndef dim(p, by):\n    p.r -= by\n"
              "def twice(x):\n    return x * 2\non frame(g):\n    pass\n")) {
       if (w.script == "seen" || w.script == "seen = 0" ||
-          w.script == "g.width" || w.words.rfind("your ", 0) == 0) {
+          w.script == "g.width" || w.family == "Functions") {
         own += w.shape + " " + w.script + " <" + w.inside + ">\n";
       }
     }
     GPS_CHECK_EQ(own,
                  "reporter g.width <>\nreporter seen <>\nstack seen = 0 <>\n"
+                 "top def my_function(): <>\n"
+                 "cap return 0 <def my_function():>\n"
                  "stack dim(p, 0) <for p in g.pixels():>\n"
                  "reporter twice(0) <>\n");
   }
+
+  {  // a name has blocks once it has a value
+    std::string own;
+    for (const auto& w : gps::forge::WordsOf(
+             Filter(),
+             "on frame(f):\n    near = f.width\n    text = \"a\"\n"
+             "    for i in range(3):\n        near = i\n")) {
+      if (w.family == "Variables") own += w.script + "|";
+    }
+    GPS_CHECK_EQ(own, "count = 0|number = 0|i|near|near += 1|text|");
+  }
+  GPS_CHECK_EQ(First(CompileScript(Filter(), "on frame(f):\n    n += 1\n")),
+               "2:5 error `n` has no value yet: give it one first, `n = 0`");
 
   std::puts("-- a tree written back: the same script, its comments kept");
   {

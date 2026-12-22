@@ -135,8 +135,9 @@ BlockArt::Node BlockArt::ValueNode(const Value& v,
   n.fill = qtui::FamilyColor(Text(v, "family"));
   n.pointer = pointer;
   n.script = Text(v, "script");
-  if (block == "name") {
-    const Node word = Word(Q(Text(v, "name")));
+  if (block == "name") {  // or what it can only be: "the pixel"
+    const std::string known = Text(v, "phrase");
+    const Node word = Word(Q(known.empty() ? Text(v, "name") : known));
     n.text = word.text;
     n.width = word.width + 18;
     n.height = word.height + 6;
@@ -165,7 +166,8 @@ std::vector<BlockArt::Node> BlockArt::Sentence(
     if (held != nullptr && held->type == Value::Type::kObject) {
       row.push_back(ValueNode(*held, pointer + slot));
     } else if (held != nullptr) {  // a name the block gives
-      Node n = Field(held->text, pointer + slot, held->text);
+      Node n = Field(held->text.empty() ? "nothing" : held->text,
+                     pointer + slot, held->text);
       n.form = Node::Form::kRound;
       n.fill = QColor(0, 0, 0, 60);
       n.given = true;

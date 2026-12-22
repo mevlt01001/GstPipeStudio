@@ -28,7 +28,9 @@ BlocksScript PutBlock(std::string_view blocks, const std::string& body,
 BlocksScript PutWord(std::string_view blocks, const std::string& body,
                      int index, std::string_view entry);
 BlocksScript TakeBlock(std::string_view blocks, const std::string& statement);
-// index: among the body's blocks as they stand now. Not into itself.
+// index: among the body's blocks as they stand now. Not into itself. A step
+// that works on a pixel works on the one there is where it comes to, as
+// PutWord's do.
 BlocksScript MoveBlock(std::string_view blocks, const std::string& statement,
                        const std::string& body, int index);
 // text: a value as the script writes it ("p.r + amount"); for a name, a

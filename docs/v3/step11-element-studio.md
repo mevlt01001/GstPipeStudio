@@ -199,8 +199,21 @@ processing time) are written on the path (not built yet, see 11f).
 so what draws blocks knows no word of the language. A change by hand is one of four edits (`forge/blocks/edit.h`:
 put, take, move, change a slot), each answering the new script or why not.
 
+**Read by someone who never coded** (15b). What a block says is a sentence with nothing in it that has to be known
+first:
+
+- **No names that say nothing.** There is one frame and one pixel at a time, so `for p in f.pixels(): p.r = 0` reads
+  "for each pixel / set red to 0". Names are said only where one could be taken for another (a loop over pixels in
+  another one). The script has them always; the JSON too, only the `phrase` leaves them out.
+- **A block is right as it is put.** The palette's places are white fields to fill (`0 > 0`), never names nobody made
+  (`a + b`, `n > 0`); a test puts every block of every kind in a new element and compiles it. A step for a repeat or a
+  function says so when it is let go elsewhere. A name has its own blocks as soon as it has a value.
+- **Each family begins with what it is about** (`about`), and signs are those of school: ×, ÷, ≠, ≤.
+- What a function is given is written in its block ("with nothing" at first); its calls follow a change of it.
+
 **The left edge** (15a): `hooks` holds all that stands there in its order: `keep` ("keep {name}, at first
-{value}") and `function` ("to do {name} with {params}") beside the `hook`. They are put over the hook wherever
+{value}") and `function` ("define {name} with {params}"; for one that works on a pixel, its name for it is
+`item`: "define {name} for a pixel, with {params}") beside the `hook`. They are put over the hook wherever
 they are let go, with a name not taken yet; they are deleted, not moved; the hook stays. A name changed there
 changes where it is used. The palette also has the script's own words: a block for each kept value and each
 function, given `p` when it works on a pixel. A step that works on a pixel, put in a function, makes the
@@ -307,6 +320,8 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   counts its frames through a function and clears the red with another, twice in one pipeline, each with its own count
   (`cli_own_test`). Left in the language: lists, one pixel reached by its place, the bytes of a buffer, DeepStream's
   results.
+- **15b** (done) – the blocks' words and shapes gone through as someone who never coded: the user asked what `p`, `f` and
+  "red of p" were. §6 says the rules. The Result tab says what its numbers are ("0 is none, 255 is full").
 
 A learning page goes with 11a: an element taken apart, each part of `deneme.cpp` beside the C it replaces, for
 someone who has never made one.
