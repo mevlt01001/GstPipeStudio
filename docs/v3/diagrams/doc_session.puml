@@ -12,6 +12,14 @@ __
 +left : std::vector<std::string>
 +played : model::Plan
 }
+enum "doc::OnDisk" as C_0006314905765250231008
+enum C_0006314905765250231008 {
+kSame
+kTaken
+kChanged
+kBroken
+kGone
+}
 class "doc::Session" as C_0015692005555645138032
 class C_0015692005555645138032 {
 +Session(engine::Engine & engine, std::vector<std::string> template_libraries, std::string projects = "") : void
@@ -19,8 +27,12 @@ class C_0015692005555645138032 {
 +BackTo(const std::string & version) : std::optional<std::string>
 +CanRedo() const : bool
 +CanUndo() const : bool
++ChangedOnDisk() const : bool
++CheckDisk() : doc::OnDisk
 +Edit(const std::function<std::optional<std::string> (model::Graph &)> & change) : std::optional<std::string>
 +FinishValidation(const doc::ValidationJob & job, engine::Report report) : std::optional<Validation>
+-Holds(std::string text) : void
++KeepMine() : void
 +New() : void
 +Open(const std::string & path) : std::optional<std::string>
 +Owners() const : std::map<std::string,std::string>
@@ -33,6 +45,7 @@ class C_0015692005555645138032 {
 -Show() : void
 -Start(model::Graph graph) : void
 +StartValidation() const : std::variant<ValidationJob,std::string>
++TakeFile() : std::optional<std::string>
 +TemplateFiles() const : std::vector<TemplateFile>
 +Undo() : void
 +Validate(const engine::CancelToken & cancel) : std::variant<Validation,std::string>
@@ -47,6 +60,7 @@ __
 -engine_ : engine::Engine &
 -file_at_ : std::int64_t
 -file_complete_ : bool
+-file_text_ : std::optional<std::string>
 -graph_ : model::Graph
 -history_ : model::History
 -libraries_ : std::vector<std::string>
@@ -55,6 +69,7 @@ __
 -projects_ : std::string
 -validation_ : std::optional<Validation>
 }
+C_0015692005555645138032 ..> C_0006314905765250231008
 C_0015692005555645138032 ..> C_0009409400626459271295
 C_0015692005555645138032 o-- C_0008748891957740603932 : -validation_
 

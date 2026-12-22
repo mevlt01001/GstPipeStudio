@@ -229,6 +229,63 @@ int main() {
     GPS_CHECK(Says(v.BackTo(yard + "/none"), "cannot read"));
   }
 
+  std::puts("-- the file changed by another program");
+  {
+    using gps::doc::OnDisk;
+    const std::string file = folder.path() + "/shared.conf";
+    const std::string head = "[gstpipestudio]\nversion=1\n";
+    const auto with = [&](const std::string& name) {
+      return head + "\n[element:" + name + "]\nfactory=queue\n";
+    };
+    const auto write = [&](const std::string& text) {
+      GPS_CHECK(!os::WriteFileAtomic(file, text));
+    };
+    write(with("one"));
+    Session d(engine, {});
+    Session other(engine, {});
+    GPS_CHECK(!d.Open(file) && !other.Open(file));
+    const auto name = [&d] { return d.graph().elements()[0].name; };
+    const auto rename = [](Session& in, const std::string& to) {
+      GPS_CHECK(!in.Edit([&](gps::model::Graph& g) -> Why {
+        g.elements()[0].name = to;
+        return std::nullopt;
+      }));
+    };
+    GPS_CHECK(d.CheckDisk() == OnDisk::kSame);
+
+    rename(other, "two");
+    GPS_CHECK(!other.Save("", false));
+    GPS_CHECK(d.ChangedOnDisk() && d.CheckDisk() == OnDisk::kTaken);
+    GPS_CHECK(name() == "two" && !d.modified() && !d.ChangedOnDisk());
+    d.Undo();  // nothing is lost by it
+    GPS_CHECK(name() == "one" && d.modified());
+
+    write(with("three"));  // and changes of its own: it is asked about
+    GPS_CHECK(d.CheckDisk() == OnDisk::kChanged && name() == "one");
+    GPS_CHECK(Says(d.Save("", false), "another program changed"));
+    GPS_CHECK(*os::ReadFile(file) == with("three"));
+    d.KeepMine();
+    GPS_CHECK(d.CheckDisk() == OnDisk::kSame && d.modified());
+    GPS_CHECK(!d.Save("", false) && !d.modified());
+
+    rename(d, "four");
+    write(with("five"));
+    GPS_CHECK(d.CheckDisk() == OnDisk::kChanged && !d.TakeFile());
+    GPS_CHECK(name() == "five" && !d.modified());
+
+    write("no conf");
+    GPS_CHECK(d.CheckDisk() == OnDisk::kBroken && name() == "five" &&
+              d.TakeFile() && name() == "five");
+    rename(d, "six");
+    write("\n" + with("six"));  // the same, written another way
+    GPS_CHECK(d.CheckDisk() == OnDisk::kSame && !d.modified());
+
+    os::Remove(file);
+    GPS_CHECK(d.CheckDisk() == OnDisk::kGone && d.modified() &&
+              d.CheckDisk() == OnDisk::kSame);
+    GPS_CHECK(!d.Save("", false) && os::Exists(file));
+  }
+
   std::puts("-- templates: beside the file, then the library");
   const char* const k_template =
       "[gstpipestudio]\nversion=1\n\n[element:v]\nfactory=videotestsrc\n";

@@ -42,6 +42,17 @@ struct ValidationJob {
 engine::Report Play(engine::Engine& engine, const ValidationJob& job,
                     const engine::CancelToken& cancel);
 
+// What another program did to the document's file since it was read or saved.
+enum class OnDisk {
+  kSame,     // nothing, or it holds what the document does
+  kTaken,    // changed, and the document is as the file now: a step of its
+             // own, which can be undone
+  kChanged,  // changed, and the document has changes of its own: TakeFile or
+             // KeepMine
+  kBroken,   // changed, and cannot be read as it is now
+  kGone,     // no longer there; said once, the document is not saved then
+};
+
 class Session {
  public:
   // The last library is the user's own: where a template is saved. projects:
@@ -77,12 +88,18 @@ class Session {
   std::optional<std::string> Save(
       const std::string& path,
       bool overwrite);  // "": the file it is in; overwrite: another file that
-                        // is there. What it goes over is kept (doc.versions),
-                        // and the file's project learns of it
+                        // is there, or its own that another program changed.
+                        // What it goes over is kept (doc.versions), and the
+                        // file's project learns of it
   // The document as an earlier version was (doc::Version::path): a change like
   // any other, undone and saved as one.
   std::optional<std::string> BackTo(const std::string& version);
-  void New();  // an empty document in no file; what was there is gone
+  // Looks at the file; takes what is there when no change of its own is lost.
+  OnDisk CheckDisk();
+  bool ChangedOnDisk() const;  // by another program: Save would go over it
+  std::optional<std::string> TakeFile();  // as the file is now, a step
+  void KeepMine();  // not saved then; Save goes over the file
+  void New();       // an empty document in no file; what was there is gone
   // Work that was not saved, back from hot exit's backup: text, as a .conf, of
   // the file at path ("": in none). Modified until saved; not over changes.
   std::optional<std::string> Restore(const std::string& path,
@@ -124,6 +141,7 @@ class Session {
  private:
   std::string folder() const;      // "": it is in no file
   void Start(model::Graph graph);  // a new history: graph, as its file says
+  void Holds(std::string text);    // the file: this, and it is the document
   void Show();  // graph_: history_.now() with what this keeps in its header
 
   engine::Engine& engine_;
@@ -132,8 +150,10 @@ class Session {
   model::History history_;
   model::Graph graph_;  // shown; what is saved
   std::string path_;
-  std::int64_t file_at_ = 0;    // the state the file holds
-  bool file_complete_ = false;  // what the file says of it
+  std::int64_t file_at_ = 0;              // the state the file holds; -1: none
+  std::optional<std::string> file_text_;  // as last read or written; none: no
+                                          // file was there
+  bool file_complete_ = false;            // what the file says of it
   int next_ = 0;  // the highest Header::next seen: an undone name never returns
   std::optional<Validation> validation_;
 };

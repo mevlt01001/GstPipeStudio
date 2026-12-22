@@ -28,6 +28,24 @@ bool IsEmpty(const model::Graph& g) {
   return g.elements().empty() && g.templates().empty();
 }
 
+// What to know of the file; nullptr: nothing.
+const char* DiskNote(doc::OnDisk disk) {
+  switch (disk) {
+    case doc::OnDisk::kSame:
+      return nullptr;
+    case doc::OnDisk::kTaken:
+      return "another program changed the file: this is what it holds now";
+    case doc::OnDisk::kChanged:
+      return "another program changed the file, and this has changes that are "
+             "not saved: ask the user before save_pipeline with overwrite";
+    case doc::OnDisk::kBroken:
+      return "another program changed the file, and it cannot be read now";
+    case doc::OnDisk::kGone:
+      return "the file is no longer there: save_pipeline writes it again";
+  }
+  return nullptr;
+}
+
 std::string ValidationJson(const doc::Validation& v) {
   return wire::ToJson(wire::Validation{v.report, v.left});
 }
@@ -37,10 +55,13 @@ std::string ValidationJson(const doc::Validation& v) {
 // ---- the tools
 
 Answer GetPipelineState(const Studio& studio, const json::Value&, const Stop&) {
+  // The user may have the same file open, or change it in an editor.
+  const doc::OnDisk disk = studio.session.CheckDisk();
   const doc::Session& s = studio.session;
   json::Writer w;
-  w.BeginObject()
-      .Key("graph")
+  w.BeginObject();
+  if (const char* note = DiskNote(disk)) w.Key("file").String(note);
+  w.Key("graph")
       .Raw(wire::ToJson(s.graph()))
       .Key("path")
       .String(s.path())

@@ -81,7 +81,31 @@ The rail has three buttons: Elements, Project, History. A click on another's sho
 From the command line: `gps-doc versions <conf>` (with `then`), `gps-doc restore <conf> <saved>`,
 `gps-project add <folder> <name>`, `gps-project remove <conf>`.
 
-## 6. Still v2's
+## 6. The file, changed by another program (step 13c)
 
-A notice when a file changes on the disk, settings, a first tour, notifications, the bridge
-that lets an AI drive the open window.
+The same `.conf` may be open in the window, at an AI (`gps-mcp`) and in an editor. The document remembers the text it last
+read or wrote; the rule is `doc.session`'s (`CheckDisk`), for the window and the AI alike:
+
+| The file | The document | What happens |
+|---|---|---|
+| changed | saved | it is as the file now, a step that Ctrl+Z takes back; a word in the status bar |
+| changed | has changes of its own | a strip over it: Read It Again, or Keep Mine. Nothing is lost by either |
+| cannot be read | either | the strip says so; it is looked at again when the file changes |
+| holds the same, written another way | either | nothing is asked; it is saved |
+| gone | either | it is not saved any more; Save writes the file again |
+
+- **Save does not go over what another program wrote:** the window shows the strip, `save_pipeline` is refused unless
+  `overwrite` is given (what it goes over is in the version history), and `get_pipeline_state` tells the AI of the change.
+- During a run nothing is taken; it is looked at when the run ends.
+- Not done: work back from hot exit does not know that the file changed while the studio was closed. A save keeps
+  what it goes over.
+
+| Module | Its part |
+|---|---|
+| `doc.session` | what another program did to the file, and what of it is taken |
+| `qtui::FileWatch` (new) | how Qt is made to tell of it, also when a file is replaced |
+| `ui.disknotice` (new) | when it is looked at, and how it is told |
+
+## 7. Still v2's
+
+Settings, a first tour, notifications, the bridge that lets an AI drive the open window.

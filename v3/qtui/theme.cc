@@ -241,6 +241,8 @@ QToolButton#LinkButton:hover { text-decoration: underline; }
 QLabel#Hint, QLabel#PartWhat, QLabel#Muted { color: @muted; }
 QLabel#ProjectName { font-weight: 600; font-size: 11pt; }
 QLabel#Banner { background: @box; color: @warning; padding: 6px 12px; }
+QFrame#Notice { background: @box; border-bottom: 1px solid @line; }
+QFrame#Notice QLabel { color: @warning; }
 QLabel#FormError { color: @error; }
 QFrame#Part, QFrame#PropertyCard { border: 1px solid @line;
   border-radius: 8px; background: @panel; }

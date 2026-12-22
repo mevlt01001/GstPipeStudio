@@ -26,6 +26,7 @@ class FileFlow {
     std::function<void()> saved;    // a file or a template was written
     std::function<void(int)> busy;  // +1, then -1: work off the GUI thread
     std::function<void(const std::string&)> say;  // a short word of success
+    std::function<void()> changed_on_disk;  // not saved: that is asked first
   };
   // engine: the one Import plays with. background: the window's, which
   // outlives this.

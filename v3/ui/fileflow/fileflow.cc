@@ -99,6 +99,10 @@ void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
 
 bool FileFlow::Save() {
   if (session_.path().empty()) return SaveAs();
+  if (session_.ChangedOnDisk()) {
+    hooks_.changed_on_disk();
+    return false;
+  }
   if (auto why = session_.Save("", false)) {
     prompt_.ShowError(*why);
     return false;

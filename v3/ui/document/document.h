@@ -42,6 +42,7 @@ class QTabWidget;
 
 namespace gps::ui {
 
+class DiskNotice;
 class LogPane;
 class MetricsPane;
 class PropertyForm;
@@ -122,6 +123,7 @@ class Document : public QWidget {
   FileFlow& files() { return files_; }
   const doc::Session& session() const { return session_; }
   CanvasView& canvas() const { return *canvas_; }
+  DiskNotice& disk() const { return *disk_; }
   ValidationPane& validation() const { return *validation_; }
   LogPane& log() const { return *log_; }
   MetricsPane& metrics() const { return *metrics_; }
@@ -139,6 +141,9 @@ class Document : public QWidget {
 
  private:
   void Take(const qtui::Dragged& what, const Selection& on, QPointF at);
+  bool CanChange() const;  // nothing runs or is at work
+  // Another state of it, not edited here: its elements asked for, then shown.
+  void Replaced(std::function<void()> then);
   void Undo();  // the last step: of the document, or a move
   void Redo();
   void Copy() const;
@@ -182,6 +187,7 @@ class Document : public QWidget {
   std::optional<doc::HotExit> hot_exit_;  // none: hot exit is off
   QTimer backup_timer_;                   // when its Write is due
 
+  DiskNotice* disk_;  // its file was changed by another program
   CanvasView* canvas_;
   ValidationPane* validation_;
   LogPane* log_;

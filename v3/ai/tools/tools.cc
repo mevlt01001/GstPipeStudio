@@ -183,7 +183,8 @@ const std::vector<Tool>& Tools() {
        {{"path", Type::kText,
          "the file, a full path; when not given, the file the document is in"},
         {"overwrite", Type::kFlag,
-         "true: also over another file that is there"}},
+         "true: also over another file that is there, or over what another "
+         "program changed in its own since it was read"}},
        true,
        SavePipeline},
       {"inspect_media",

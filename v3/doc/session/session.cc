@@ -91,6 +91,7 @@ void Session::Redo() {
 
 void Session::New() {
   path_.clear();
+  file_text_.reset();
   Start(model::Graph{});
 }
 
@@ -126,6 +127,7 @@ std::optional<std::string> Session::Open(const std::string& path) {
   if (auto* e = std::get_if<ConfError>(&read)) return file + ": " + e->text();
   Start(std::get<model::Graph>(std::move(read)));
   path_ = file;
+  file_text_ = text;
   return std::nullopt;
 }
 
@@ -142,6 +144,7 @@ std::optional<std::string> Session::Restore(const std::string& path,
   Start(std::get<model::Graph>(std::move(read)));
   path_ = path.empty() ? path : os::AbsolutePath(path);
   file_at_ = -1;  // no state of its history is in the file
+  file_text_ = path_.empty() ? std::nullopt : os::ReadFile(path_);
   return std::nullopt;
 }
 
@@ -153,6 +156,10 @@ std::optional<std::string> Session::Save(const std::string& path,
   if (file != path_ && !overwrite && os::Exists(file)) {
     return "there is a file at " + file + " already";
   }
+  if (file == path_ && !overwrite && ChangedOnDisk()) {
+    return "another program changed " + file +
+           " since it was read: open it again, or overwrite it";
+  }
   if (auto why = KeepTemplates(graph_, templates(), os::FolderOf(file))) {
     return why;  // so that it runs from there
   }
@@ -160,12 +167,71 @@ std::optional<std::string> Session::Save(const std::string& path,
   if (auto why = KeepVersion(file, text)) return why;
   if (auto why = os::WriteFileAtomic(file, text)) return why;
   path_ = file;
-  file_at_ = history_.at();
-  file_complete_ = graph_.header().complete;
+  Holds(text);
   if (auto why = AfterSave(file, graph_, templates(), projects_)) {
     return "it is saved, but its project does not know it: " + *why;
   }
   return std::nullopt;
+}
+
+void Session::Holds(std::string text) {
+  file_text_ = std::move(text);
+  file_at_ = history_.at();
+  file_complete_ = graph_.header().complete;
+}
+
+bool Session::ChangedOnDisk() const {
+  if (path_.empty()) return false;
+  const auto text = os::ReadFile(path_);
+  return text && text != file_text_;
+}
+
+OnDisk Session::CheckDisk() {
+  if (path_.empty()) return OnDisk::kSame;
+  const auto text = os::ReadFile(path_);
+  if (text == file_text_) return OnDisk::kSame;
+  if (!text) {
+    file_text_.reset();
+    file_at_ = -1;
+    return OnDisk::kGone;
+  }
+  auto read = ReadConf(*text);
+  auto* there = std::get_if<model::Graph>(&read);
+  if (there == nullptr) return OnDisk::kBroken;
+  // What only a header says (the last check, the next name) is no change.
+  model::Graph::Header header = graph_.header();
+  header.complete = there->header().complete;
+  header.next = there->header().next;
+  model::Graph mine = graph_;
+  mine.SetHeader(header);
+  if (WriteConf(mine) == WriteConf(*there)) {
+    Holds(*text);
+    return OnDisk::kSame;
+  }
+  if (modified()) return OnDisk::kChanged;
+  TakeFile();
+  return OnDisk::kTaken;
+}
+
+std::optional<std::string> Session::TakeFile() {
+  const auto text = os::ReadFile(path_);
+  if (!text) return "cannot read " + path_;
+  auto read = ReadConf(*text);
+  if (auto* e = std::get_if<ConfError>(&read)) return path_ + ": " + e->text();
+  const bool complete = std::get<model::Graph>(read).header().complete;
+  Edit([&](model::Graph& g) -> std::optional<std::string> {
+    g = std::get<model::Graph>(std::move(read));
+    return std::nullopt;
+  });
+  Holds(*text);
+  file_complete_ = complete;
+  Show();
+  return std::nullopt;
+}
+
+void Session::KeepMine() {
+  file_text_ = os::ReadFile(path_);
+  file_at_ = -1;
 }
 
 std::optional<std::string> Session::BackTo(const std::string& version) {

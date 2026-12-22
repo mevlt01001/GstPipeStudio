@@ -528,6 +528,21 @@ void Document() {
                    0) == 0 &&
       Contains(opened, "fakesink_5"));
 
+  std::puts("-- the file changed by the user meanwhile");
+  {
+    const std::string was = *gps::os::ReadFile(file);
+    std::ofstream(file) << "[gstpipestudio]\nversion=1\n\n[element:mine]\n"
+                           "factory=queue\n";
+    const std::string now = c.Tool("get_pipeline_state");
+    GPS_CHECK(Contains(now, "this is what it holds now") &&
+              Contains(now, "\"mine\""));
+    c.Edit(R"([{"op":"add_element","factory":"tee"}])");
+    std::ofstream(file) << was;
+    GPS_CHECK(Contains(c.Tool("get_pipeline_state"), "ask the user"));
+    GPS_CHECK(Contains(c.No("save_pipeline"), "another program changed"));
+    c.Tool("save_pipeline", R"({"overwrite":true})");
+  }
+
   std::puts("-- clear, then the names begin again");
   GPS_CHECK(Contains(
       c.Edit(

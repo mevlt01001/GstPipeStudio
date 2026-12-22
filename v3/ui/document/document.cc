@@ -39,6 +39,7 @@
 #include "qtui/dragged.h"
 #include "qtui/splitter.h"
 #include "ui/canvas/canvas.h"
+#include "ui/disknotice/disknotice.h"
 #include "ui/drawer/propertyform.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
@@ -78,6 +79,7 @@ Document::Document(Shared shared)
       properties_(shared.properties),
       session_(library_, std::move(shared.template_libraries),
                std::move(shared.projects)),
+      disk_(new DiskNotice(session_, [this] { return CanChange(); })),
       canvas_(new CanvasView),
       validation_(new ValidationPane),
       log_(new LogPane),
@@ -97,7 +99,12 @@ Document::Document(Shared shared)
                     emit StateChanged();
                   },
               .busy = [this](int change) { Busy(change); },
-              .say = [this](const std::string& text) { emit Said(text); }}),
+              .say = [this](const std::string& text) { emit Said(text); },
+              .changed_on_disk =
+                  [this] {
+                    disk_->Look();
+                    emit Said("Not saved: another program changed the file");
+                  }}),
       runs_(session_, library_, background_,
             {*panes_, *validation_, *log_, *metrics_, *canvas_},
             std::move(shared.engine_ready), [this] { return busy_ > 0; }),
@@ -139,10 +146,21 @@ void Document::Lay() {
   split->setSizes({600, 200});  // the canvas first, whatever they ask for
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(0);
+  layout->addWidget(disk_);
   layout->addWidget(split);
 }
 
 void Document::Connect() {
+  connect(this, &Document::StateChanged, disk_, [this] { disk_->Follow(); });
+  connect(disk_, &DiskNotice::Said, this,
+          [this](const std::string& text) { emit Said(text); });
+  connect(disk_, &DiskNotice::Settled, this, [this] { emit StateChanged(); });
+  connect(disk_, &DiskNotice::Taken, this, [this] {
+    Replaced([] {});
+    emit FileChanged();
+    emit TemplatesChanged();  // it may be one that others refer to
+  });
   connect(&runs_, &RunFlow::Changed, this, [this] { emit StateChanged(); });
   connect(&runs_, &RunFlow::RunEnded, this, [this] { emit RunEnded(); });
   connect(canvas_, &CanvasView::Selected, this, [this](const Selection&) {
@@ -370,22 +388,35 @@ void Document::Restore(const doc::Backup& backup) {
 }
 
 void Document::BackTo(const std::string& version, const std::string& when) {
-  std::string why = commands::WhyOff(
-      Command::kDelete,
-      {.has_selection = true, .running = runs_.running(), .busy = busy_ > 0});
-  if (why.empty()) why = session_.BackTo(version).value_or("");
+  const std::string why =
+      CanChange() ? session_.BackTo(version).value_or("")
+                  : "Not now: the pipeline runs, or the studio is busy";
   if (!why.empty()) {
     emit Said(why);
     return;
   }
-  arrangement_.Edited();
-  // It may have elements this one had not.
-  WithFactories(doc::FactoriesOf(session_, session_.graph()), [this, when] {
-    Changed();
+  Replaced([this, when] {
     canvas_->Fit();
     emit Said("Back to how it was until " + when +
               ". Save keeps it, Ctrl+Z undoes it");
   });
+}
+
+bool Document::CanChange() const {
+  return commands::WhyOff(Command::kDelete, {.has_selection = true,
+                                             .running = runs_.running(),
+                                             .busy = busy_ > 0})
+      .empty();
+}
+
+void Document::Replaced(std::function<void()> then) {
+  arrangement_.Edited();
+  // It may have elements this one had not.
+  WithFactories(doc::FactoriesOf(session_, session_.graph()),
+                [this, then = std::move(then)] {
+                  Changed();
+                  then();
+                });
 }
 
 void Document::KeepBackup() {

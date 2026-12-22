@@ -63,6 +63,7 @@
 #include "testing/check.h"
 #include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
+#include "ui/disknotice/disknotice.h"
 #include "ui/document/document.h"
 #include "ui/drawer/elementlist.h"
 #include "ui/drawer/propertyform.h"
@@ -280,6 +281,48 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   std::puts("-- a file put in the folder from outside is seen");
   GPS_CHECK(!gps::os::WriteFileAtomic(yard + "/west.conf", ""));
   GPS_CHECK(QTest::qWaitFor([&] { return project.list().count() == 2; }));
+
+  std::puts("-- the file changed by another program: read again; undone");
+  const std::string file = w.session().path();
+  const std::string was = *gps::os::ReadFile(file);
+  const auto element = [](const std::string& name) {
+    return "[gstpipestudio]\nversion=1\n\n[element:" + name +
+           "]\nfactory=fakesink\n";
+  };
+  GPS_CHECK(!gps::os::WriteFileAtomic(file, element("theirs")));
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).elements().size() == 1; }));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements()[0].name == "theirs" && !w.session().modified());
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements().empty() && w.session().modified());
+
+  std::puts("-- with changes of one's own: asked, and not saved over");
+  gps::ui::DiskNotice& notice = w.document().disk();
+  GPS_CHECK(!notice.isVisible());
+  GPS_CHECK(!gps::os::WriteFileAtomic(file, element("again")));
+  w.action(Command::kSave)->trigger();  // before the watcher tells
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(notice.isVisible() && *gps::os::ReadFile(file) == element("again"));
+  Shoot(w, "window-disk");
+  notice.take().click();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!notice.isVisible() && !w.session().modified() &&
+            Doc(w).elements()[0].name == "again");
+  emit w.elements().FactoryAdded("fakesink");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!gps::os::WriteFileAtomic(file, was));
+  GPS_CHECK(QTest::qWaitFor([&] { return notice.isVisible(); }));
+  notice.keep().click();
+  w.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(!notice.isVisible() && !w.session().modified() &&
+            Contains(*gps::os::ReadFile(file), "again"));
+  gps::os::Remove(file);
+  GPS_CHECK(QTest::qWaitFor([&] { return w.session().modified(); }));
+  w.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(gps::os::Exists(file));
 
   std::puts("-- the projects known; a click on the shown one's button hides");
   project.ShowFolder("");
