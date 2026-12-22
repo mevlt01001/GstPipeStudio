@@ -220,6 +220,13 @@ void CustomElements(Window& w, Written& prompt) {
   GPS_CHECK(Contains(w.studio()->output().text(),
                      "Building the custom element my_filter"));
 
+  const int studio_tab = w.tabs().currentIndex();
+  w.tabs().setCurrentWidget(&w.document());
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.elements().width(), list_width);  // its tab stays open
+  Shoot(w, "window-beside-studio");
+  w.tabs().setCurrentIndex(studio_tab);
+
   std::puts("-- its tab closed, the pipeline is back; opened again, once");
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));

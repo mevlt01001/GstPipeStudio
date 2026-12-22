@@ -118,7 +118,12 @@ QString Sheet(const Colors& c) {
   QString sheet(R"(
 QAbstractScrollArea { border: 0; }
 QWidget#TopBar { background: @panel; border-bottom: 1px solid @line; }
-QMenu { etch-disabled-text: 0; }
+QMenu { background: @panel; border: 1px solid @line; padding: 4px;
+  etch-disabled-text: 0; }
+QMenu::item { padding: 5px 24px; border-radius: 4px; color: @text; }
+QMenu::item:selected { background: @accent_soft; }
+QMenu::item:disabled { color: @disabled; }
+QMenu::separator { height: 1px; background: @line; margin: 4px 8px; }
 QWidget#TopBar QMenuBar { background: transparent; }
 QWidget#TopBar QMenuBar::item { padding: 4px 8px; border-radius: 6px; }
 QWidget#TopBar QMenuBar::item:selected { background: @raised; }

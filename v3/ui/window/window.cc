@@ -76,6 +76,7 @@ QLabel* Title(const char* text) {  // a pane's name, over it
 }
 
 constexpr int kSayMs = 6000;
+constexpr int kCenterWidth = 480;   // a pipeline's tab, at least
 constexpr std::size_t kRecent = 8;  // files of File > Open Recent
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
@@ -641,6 +642,8 @@ void Window::ShowSides() {
   const bool pipeline = studio() == nullptr;
   const bool was = !inspector_->isHidden();
   if (was && !pipeline) sides_ = panes_->saveState();
+  // An element's tab behind a pipeline's asks for no room.
+  center_->setMinimumWidth(pipeline ? kCenterWidth : 0);
   side_->setVisible(pipeline && show_side_->isChecked());
   inspector_->setVisible(pipeline);
   show_side_->setEnabled(pipeline);
