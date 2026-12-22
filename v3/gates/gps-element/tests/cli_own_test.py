@@ -40,6 +40,23 @@ def main():
             code, d = run("gps-element", *args)
             check(code == 0 and d["status"] == "ok", f"{args}: {d.get('message')}")
 
+        print("-- a value it keeps, and a function: played, each element its own")
+        script = os.path.join(folder, "own.gps")
+        with open(script, "w") as f:
+            f.write("count = 0\n\ndef clear(p):\n    p.r = 0\n\ndef twice(x):\n    return x * 2\n\n"
+                    "on frame(f):\n    count += 1\n    for p in f.pixels():\n        clear(p)\n"
+                    "    print(\"twice\", twice(count))\n")
+        for args in (["set-script", "gpsown", script], ["analyze", "gpsown"], ["build", "gpsown"], ["install", "gpsown"]):
+            code, d = run("gps-element", *args)
+            check(code == 0 and d["status"] == "ok", f"{args}: {d}")
+        code, d = run("gps-element", "try", "gpsown")
+        check(code == 0 and d["meanBefore"][0] > 0 and d["meanAfter"][0] == 0 and d["meanAfter"][1:] == d["meanBefore"][1:], f"try: {d}")
+        two = os.path.join(folder, "two.conf")
+        run("gps-import", "--output", two, "videotestsrc num-buffers=3 ! gpsown ! gpsown ! fakesink")
+        p = subprocess.run([os.path.join(BIN, "gps-run"), two], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60, env=env)
+        said = [line for line in (p.stdout + p.stderr).splitlines() if line.startswith("twice ")]
+        check(said == ["twice 2", "twice 2", "twice 4", "twice 4", "twice 6", "twice 6"], f"each keeps its own: {said}")
+
         print("-- in a pipeline: checked, played, measured, imported, listed, shipped")
         conf = os.path.join(folder, "p.conf")
         code, d = run("gps-import", "--output", conf, "videotestsrc num-buffers=3 ! gpsown ! fakesink")

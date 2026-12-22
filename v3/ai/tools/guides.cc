@@ -103,6 +103,11 @@ above its C++. Indent with four spaces. The script has one hook, the kind's:
 
 const char* const kLanguageRest = R"(
 - A name holds a number, a text or True/False: `n = 0`, `n += 1`. A property `my-gain` is the name `my_gain`, read only.
+- A value kept from one buffer to the next stands at the left edge, above the hook, with what it begins as: `count = 0`. The
+  hook then changes it as any name: `count += 1`. There is no `global`. Each element in a pipeline keeps its own.
+- A function of your own stands at the left edge too: `def half(x):` with `return x / 2` under it; call it as `half(p.r)`. It
+  can be given a pixel, a sample or the frame (`def dim(p):`, `dim(p)`). It knows what it is given, what is kept and the
+  properties, not the hook's own names; it cannot call itself, `drop` or `stop`.
 - `if …:`, `elif …:`, `else:`, `for i in range(10):`, `while …:`, `break`, `continue`, `return` (ends the work), `pass`.
 - Numbers, `"text"`, `True`, `False`; `+ - * / // %`, `== != < <= > >=`, `and or not`; `clamp(v, lowest, highest)`,
   `min`, `max`, `abs`, `int`, `float`, `round`, `sqrt`. A channel is kept from 0 to 255, a sample from -1 to 1.
@@ -114,6 +119,22 @@ The example's work, as a script:
 on frame(f):
     for p in f.pixels():
         p.r = clamp(p.r + amount, 0, 255)
+```
+
+A picture that blinks, with a kept value and a function:
+```text
+count = 0
+
+def dark(p):
+    p.r = p.r / 4
+    p.g = p.g / 4
+    p.b = p.b / 4
+
+on frame(f):
+    count += 1
+    if count % 30 < 15:
+        for p in f.pixels():
+            dark(p)
 ```
 )";
 

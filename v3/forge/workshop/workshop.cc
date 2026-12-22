@@ -97,30 +97,43 @@ std::string Trimmed(std::string_view text) {
   return std::string(text.substr(from, to - from + 1));
 }
 
-// The work hole made from the script, and the headers it needs added to the
-// includes hole (never taken away); the answer says why it cannot be.
+// The hole's text with these lines at its end, those not there already.
+std::string WithLines(const Part* hole, const std::vector<std::string>& lines) {
+  std::string text = hole ? hole->text : "";
+  for (const std::string& line : lines) {
+    bool there = false;
+    size_t from = 0;
+    while (from < text.size()) {
+      size_t end = text.find('\n', from);
+      if (end == std::string::npos) end = text.size();
+      there = there || Trimmed(std::string_view(text).substr(
+                           from, end - from)) == Trimmed(line);
+      from = end + 1;
+    }
+    if (!there) text += line + "\n";
+  }
+  return text;
+}
+
+// The work hole made from the script, and what it needs added to the includes
+// and helpers holes (never taken away); the answer says why it cannot be.
 std::optional<std::string> WriteScript(std::vector<Part>& parts,
                                        const std::string& script,
                                        const CompiledScript& compiled) {
   if (auto why = SetHole(parts, "work", HoleWith(script, compiled.cpp))) {
     return why;
   }
-  const Part* includes = Find(parts, "includes");
-  std::string text = includes ? includes->text : "";
+  std::vector<std::string> includes;
   for (const std::string& header : compiled.includes) {
-    const std::string line = "#include " + header;
-    bool there = false;
-    size_t from = 0;
-    while (from < text.size()) {
-      size_t end = text.find('\n', from);
-      if (end == std::string::npos) end = text.size();
-      there = there ||
-              Trimmed(std::string_view(text).substr(from, end - from)) == line;
-      from = end + 1;
-    }
-    if (!there) text += line + "\n";
+    includes.push_back("#include " + header);
   }
-  return SetHole(parts, "includes", text);
+  if (auto why = SetHole(parts, "includes",
+                         WithLines(Find(parts, "includes"), includes))) {
+    return why;
+  }
+  if (compiled.helpers.empty()) return std::nullopt;
+  return SetHole(parts, "helpers",
+                 WithLines(Find(parts, "helpers"), compiled.helpers));
 }
 
 // A file in parts whose script-written work hole is made again for this
@@ -359,7 +372,7 @@ wire::ElementBlocks Workshop::Blocks(const std::string& id) const {
   reply.problems = script.problems;
   const auto found = entry(id);
   if (const Entry* e = std::get_if<Entry>(&found)) {
-    reply.palette.json = PaletteOf(e->spec);
+    reply.palette.json = PaletteOf(e->spec, script.script);
     if (script.language == "script") {
       reply.blocks.json = BlocksOf(e->spec, script.script).json;
     }

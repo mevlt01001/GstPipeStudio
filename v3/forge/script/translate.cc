@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -320,6 +321,36 @@ struct Local {
   bool read = false;
 };
 
+// The names one body works with: the hook's, or a function's.
+struct Scope {
+  std::map<std::string, Local> locals;
+  std::map<std::string, std::pair<int, int>> first_at;
+  std::set<std::string> assigned;
+  std::string param;         // the frame, audio or buffer
+  std::string pixel_var;     // the pixel or the sample
+  Type walk = Type::kPixel;  // which of the two
+  int next_order = 0, loops = 0, pixel_loop = 0, pixel_label = 0;
+};
+
+// A function of the script. What it is given is known from its calls.
+struct Function {
+  const Top* top = nullptr;
+  Scope scope;
+  std::vector<Type> params;     // of each one, kError: not known yet
+  Type returns = Type::kError;  // what it gives back
+  bool gives = false;           // it gives something back
+  bool conflict = false;        // now one kind of value, now another
+  bool called = false, in_cpp = false;
+  std::set<std::string> calls;
+  std::string cpp;
+};
+
+bool Item(Type t) {  // it is reached through its members, and not kept
+  return t == Type::kFrame || t == Type::kPixel || t == Type::kBuffer ||
+         t == Type::kPixels || t == Type::kRange || t == Type::kAudio ||
+         t == Type::kSample || t == Type::kSamples;
+}
+
 class Translator {
  public:
   Translator(const Spec& spec, const Tree& tree,
@@ -347,23 +378,29 @@ class Translator {
       return Done("");
     }
     shape_ = shape;
-    const Hook* hook = nullptr;
-    for (const Hook& h : tree_.hooks) {
-      if (h.name != shape->hook) {
-        Say(h.line, h.column, "error",
-            std::string("this element has one hook: `on ") + shape->hook +
-                "(…)`",
-            shape->hook);
+    const Top* hook = nullptr;
+    bool any = false;
+    for (const Top& t : tree_.tops) {
+      if (t.kind != Top::Kind::kHook) {
+        Declare(t);
+        continue;
+      }
+      any = true;
+      if (t.name != shape->hook) {
+        SayAt(t, "error",
+              std::string("this element has one hook: `on ") + shape->hook +
+                  "(…)`",
+              shape->hook);
       } else if (hook != nullptr) {
-        Say(h.line, h.column, "error",
-            std::string("`on ") + shape->hook + "` is written twice");
+        SayAt(t, "error",
+              std::string("`on ") + shape->hook + "` is written twice");
       } else {
-        hook = &h;
+        hook = &t;
       }
     }
     std::string cpp;
     if (hook == nullptr) {
-      if (tree_.hooks.empty() && problems_.empty()) {
+      if (!any && problems_.empty()) {
         Say(1, 1, "warning",
             std::string("nothing happens yet: write `on ") + shape->hook +
                 shape->example + ":`");
@@ -417,9 +454,303 @@ class Translator {
         out.lines.push_back(from);
         at = end + 1;
       }
+      if (!kept_.empty() && cpp.find("gps_kept_") != std::string::npos) {
+        includes_.insert("<any>");
+        out.helpers = {
+            "    std::any gps_kept_;  // what the script keeps between "
+            "buffers"};
+      }
       out.includes.assign(includes_.begin(), includes_.end());
     }
     return out;
+  }
+
+  // ---- the left edge: what is kept, and functions ----
+
+  // A name for everywhere in the script: it stands for one thing.
+  bool Free(const Top& t, const std::string& name) {
+    if (CppReserved(name)) {
+      SayAt(t, "error",
+            "`" + name + "` is a name C++ or the studio keeps for itself");
+    } else if (properties_.count(name)) {
+      SayAt(t, "error",
+            "`" + name + "` is a property already: give this another name");
+    } else if (IsFunction(name)) {
+      SayAt(t, "error",
+            "`" + name +
+                "` is a function of the language: give this another name");
+    } else if (kept_.count(name) || functions_.count(name)) {
+      SayAt(t, "error", "`" + name + "` stands at the left edge twice");
+    } else {
+      return true;
+    }
+    return false;
+  }
+
+  void Declare(const Top& t) {
+    if (!Free(t, t.name)) return;
+    if (t.kind == Top::Kind::kFunction) {
+      Function& f = functions_[t.name];
+      f.top = &t;
+      f.params.assign(t.params.size(), Type::kError);
+      return;
+    }
+    const Expr* v = t.value.get();
+    if (v->kind == Expr::Kind::kUnary && v->text == "-") v = v->args[0].get();
+    if (v->kind != Expr::Kind::kNumber && t.value->kind != Expr::Kind::kBool &&
+        t.value->kind != Expr::Kind::kString) {
+      SayAt(StartOf(*t.value), "error",
+            "what is kept begins as a number, a text, True or False: `" +
+                t.name + " = 0`");
+      return;
+    }
+    const Value first = Eval(*t.value);
+    Local& local = kept_[t.name];
+    local.type = first.type;
+    local.order = static_cast<int>(kept_first_.size());
+    kept_at_[t.name] = &t;
+    kept_first_.emplace_back(t.name, first.cpp);
+  }
+
+  // Its fields, made when the first buffer comes, each by its name.
+  std::string KeptCpp() {
+    if (kept_first_.empty()) return "";
+    const std::string i = kIndent;
+    std::string fields, names;
+    for (const auto& [name, first] : kept_first_) {
+      const Local& local = kept_[name];
+      const Top& at = *kept_at_[name];
+      if (local.conflict) {
+        SayAt(at, "error",
+              "`" + name +
+                  "` is given two kinds of value; one name holds one kind");
+      } else if (!local.read) {
+        SayAt(at, "warning", "`" + name + "` is kept but never used");
+      }
+      fields += Tagged(
+          i + "    " + CppType(local.type) + " " + name + " = " + first + ";\n",
+          at.line);
+      names += Tagged(
+          i + "[[maybe_unused]] auto& " + name + " = gps_kept." + name + ";\n",
+          at.line);
+    }
+    return i + "struct GpsKept {\n" + fields + i + "};\n" + i +
+           "if (!gps_kept_.has_value()) gps_kept_.emplace<GpsKept>();\n" + i +
+           "auto& gps_kept = *std::any_cast<GpsKept>(&gps_kept_);\n" + names;
+  }
+
+  // A function's names, for this kind of each thing it is given.
+  void Enter(Function& f) {
+    for (size_t i = 0; i < f.params.size(); ++i) {
+      const std::string& name = f.top->params[i];
+      const Type t = f.params[i];
+      if (t == Type::kPixel || t == Type::kSample) {
+        in_.pixel_var = name;
+        in_.walk = t;
+      } else if (t == shape_->param) {
+        in_.param = name;
+      } else {
+        Local& local = in_.locals.try_emplace(name).first->second;
+        local.order = -1;  // it stands in the ( )
+        local.read = true;
+        in_.first_at.try_emplace(name, f.top->line, f.top->column);
+        in_.assigned.insert(name);
+        if (t != Type::kError && local.type == Type::kError) local.type = t;
+        if (Number(local.type) && t == Type::kFloat) local.type = t;
+      }
+    }
+  }
+
+  // What the functions are given and give back, and every name's type: each
+  // round carries what is known one call further.
+  void Infer(const Top& hook) {
+    report_ = false;
+    CollectAll(hook);
+    bool more = false;
+    for (auto& [name, f] : functions_) {  // C++ calls it: it is given numbers
+      for (Type& t : f.params) {
+        if (!f.in_cpp || t != Type::kError) continue;
+        t = Type::kFloat;
+        more = true;
+      }
+    }
+    if (more) CollectAll(hook);
+    report_ = true;
+  }
+
+  void CollectAll(const Top& hook) {
+    const size_t rounds = 4 + 3 * functions_.size();
+    for (size_t round = 0; round < rounds; ++round) {
+      Collect(hook.body);
+      for (auto& entry : functions_) {
+        Function& f = entry.second;
+        if (f.called) Within(f, [&] { Collect(f.top->body); });
+      }
+    }
+  }
+
+  template <class Work>
+  void Within(Function& f, Work work) {
+    std::swap(in_, f.scope);
+    function_ = &f;
+    Enter(f);
+    work();
+    function_ = nullptr;
+    std::swap(in_, f.scope);
+  }
+
+  // The functions the hook reaches, each after those it calls.
+  void Order(const std::string& name, std::set<std::string>& open,
+             std::vector<std::string>& order) {
+    if (std::find(order.begin(), order.end(), name) != order.end()) return;
+    const Function& f = functions_[name];
+    if (!open.insert(name).second) {
+      SayAt(*f.top, "error",
+            "`" + name +
+                "` calls itself, by itself or through another function: write "
+                "a loop instead");
+      return;
+    }
+    for (const std::string& called : f.calls) Order(called, open, order);
+    order.push_back(name);
+  }
+
+  bool AlwaysReturns(const std::vector<Stmt>& body) const {
+    const Stmt* last = nullptr;
+    for (const Stmt& s : body) {
+      if (s.kind != Stmt::Kind::kNote) last = &s;
+    }
+    if (last == nullptr) return false;
+    if (last->kind == Stmt::Kind::kReturn || last->kind == Stmt::Kind::kCpp) {
+      return true;
+    }
+    if (last->kind != Stmt::Kind::kIf ||
+        last->blocks.size() == last->conditions.size()) {
+      return false;
+    }
+    return std::all_of(last->blocks.begin(), last->blocks.end(),
+                       [&](const auto& b) { return AlwaysReturns(b); });
+  }
+
+  std::string FunctionCpp(Function& f) {
+    const Top& t = *f.top;
+    std::set<std::string> seen;
+    int items = 0, givens = 0;
+    std::string params;
+    for (size_t i = 0; i < t.params.size(); ++i) {
+      const std::string& name = t.params[i];
+      if (!seen.insert(name).second) {
+        SayAt(t, "error", "`" + name + "` is written twice in the ( )");
+      } else if (kept_.count(name) || functions_.count(name) ||
+                 properties_.count(name) || IsFunction(name) ||
+                 (CppReserved(name) && name != shape_->given)) {
+        SayAt(t, "error",
+              "`" + name + "` is taken: give what `" + t.name +
+                  "` is given a name of its own");
+      }
+      const Type type = f.params[i];
+      items += type == Type::kPixel || type == Type::kSample ? 1 : 0;
+      givens += type == shape_->param ? 1 : 0;
+      params += params.empty() ? "" : ", ";
+      if (type == Type::kPixel) {
+        params += "[[maybe_unused]] uint8_t* " + name +
+                  ", [[maybe_unused]] int gps_x, [[maybe_unused]] int gps_y";
+      } else if (type == Type::kSample) {
+        params +=
+            "[[maybe_unused]] int gps_at, [[maybe_unused]] int gps_i, "
+            "[[maybe_unused]] int gps_c";
+      } else if (type == shape_->param) {
+        params +=
+            "[[maybe_unused]] " + std::string(shape_->given_type) + " " + name;
+      } else {
+        params += "[[maybe_unused]] " +
+                  std::string(CppType(f.scope.locals[name].type)) + " " + name;
+      }
+    }
+    if (items > 1 || givens > 1) {
+      SayAt(t, "error",
+            "`" + t.name +
+                "` is given two of the same, such as two pixels: "
+                "it takes one");
+    }
+    if (f.conflict) {
+      SayAt(t, "error",
+            "`" + t.name +
+                "` gives back two kinds of value; it gives back one kind");
+    } else if (f.gives && !AlwaysReturns(t.body)) {
+      SayAt(t, "error",
+            "`" + t.name +
+                "` gives a value back only sometimes: end it with a `return` "
+                "that gives one");
+    }
+    std::string text;
+    Within(f, [&] {
+      const std::string body = Block(t.body, 1);
+      text = LocalsCpp(std::string(kIndent) + "    ") + body;
+    });
+    return Tagged(std::string(kIndent) + "auto " + t.name + " = [&](" + params +
+                      ") -> " + (f.gives ? CppType(f.returns) : "void") +
+                      " {\n" + text + kIndent + "};\n",
+                  t.line);
+  }
+
+  // One nothing calls: what is wrong in it is said, and it is not written.
+  void Uncalled(Function& f) {
+    const auto flags = std::make_tuple(sat_, mod_, floordiv_, includes_);
+    Within(f, [&] { (void)Block(f.top->body, 1); });
+    std::tie(sat_, mod_, floordiv_, includes_) = flags;
+    SayAt(*f.top, "warning", "`" + f.top->name + "` is never called");
+  }
+
+  // The call as it is written: what the function is given, checked.
+  Value OwnCall(const Expr& e, Function& f) {
+    const std::string& name = e.args[0]->text;
+    f.called = true;
+    (function_ == nullptr ? hook_calls_ : function_->calls).insert(name);
+    std::string list;
+    if (e.args.size() - 1 != f.params.size()) {
+      const size_t n = f.params.size();
+      Bad(e, "`" + name + "` takes " +
+                 (n == 0   ? "nothing in its ( )"
+                  : n == 1 ? "one value"
+                           : std::to_string(n) + " values"));
+      return {};
+    }
+    bool bad = false;
+    for (size_t i = 0; i < f.params.size(); ++i) {
+      const Expr& arg = *e.args[i + 1];
+      Value v;
+      if (arg.kind == Expr::Kind::kName && !arg.text.empty() &&
+          (arg.text == in_.pixel_var || arg.text == in_.param)) {
+        v.type = arg.text == in_.param ? shape_->param : in_.walk;
+        v.cpp = v.type == Type::kPixel    ? arg.text + ", gps_x, gps_y"
+                : v.type == Type::kSample ? "gps_at, gps_i, gps_c"
+                                          : shape_->given;
+      } else {
+        v = Eval(arg);
+      }
+      bad = bad || v.type == Type::kError;
+      if (v.type == Type::kPixels || v.type == Type::kSamples) {
+        Bad(arg, std::string(Words(v.type)) + " cannot be given to a function");
+        bad = true;
+        continue;
+      }
+      Type& known = f.params[i];
+      if (v.type != Type::kError && known != v.type) {
+        if (known == Type::kError) {
+          known = v.type;
+        } else if (Number(known) && Number(v.type)) {
+          known = Type::kFloat;
+        } else {
+          Bad(arg, "`" + name + "` is given " + Words(known) + " here and " +
+                       Words(v.type) + " there; it takes one kind");
+          bad = true;
+        }
+      }
+      list += (i == 0 ? "" : ", ") + v.cpp;
+    }
+    if (bad) return {};
+    return {f.gives ? f.returns : Type::kError, name + "(" + list + ")"};
   }
 
   // ---- the hook ----
@@ -434,28 +765,64 @@ class Translator {
     return text;
   }
 
-  std::string HookCpp(const Hook& hook) {
-    param_ = hook.param;
-    if (!param_.empty() && param_ != shape_->given && CppReserved(param_)) {
-      SayAt(hook, "error", "`" + param_ + "` is a name C++ keeps for itself");
-    }
-    // First pass: every local and its type.
-    report_ = false;
-    for (int round = 0; round < 4; ++round) Collect(hook.body);
-    report_ = true;
-    for (auto& [name, local] : locals_) {
+  std::string LocalsCpp(const std::string& pad) {
+    std::string text;
+    std::vector<std::pair<int, std::string>> order;
+    for (const auto& [name, local] : in_.locals) {
+      const auto [line, column] = in_.first_at[name];
       if (local.conflict) {
-        Say(first_at_[name].first, first_at_[name].second, "error",
+        Say(line, column, "error",
             "`" + name +
                 "` is given two kinds of value; one name holds one kind");
       }
+      if (local.order >= 0) order.emplace_back(local.order, name);
     }
+    std::sort(order.begin(), order.end());
+    for (const auto& [n, name] : order) {
+      const Local& local = in_.locals[name];
+      text += pad + "[[maybe_unused]] " + CppType(local.type) + " " + name +
+              Zero(local.type) + ";\n";
+      if (!local.read) {
+        const auto [line, column] = in_.first_at[name];
+        Say(line, column, "warning",
+            "`" + name + "` is given a value but never used");
+      }
+    }
+    return text;
+  }
+
+  std::string HookCpp(const Top& hook) {
+    in_.param = hook.params.empty() ? "" : hook.params[0];
+    if (!in_.param.empty() && in_.param != shape_->given &&
+        CppReserved(in_.param)) {
+      SayAt(hook, "error",
+            "`" + in_.param + "` is a name C++ keeps for itself");
+    }
+    if (kept_.count(in_.param) || functions_.count(in_.param)) {
+      SayAt(hook, "error", "`" + in_.param + "` stands at the left edge too");
+    }
+    // First pass: every name and its type.
+    Infer(hook);
     // Second pass: the C++.
     std::string body = Block(hook.body, 0);
+    std::vector<std::string> order;
+    for (const std::string& name : hook_calls_) {
+      std::set<std::string> open;
+      Order(name, open, order);
+    }
+    std::string functions;
+    for (const std::string& name : order) {
+      functions += FunctionCpp(functions_[name]);
+    }
+    for (auto& [name, f] : functions_) {
+      if (std::find(order.begin(), order.end(), name) == order.end()) {
+        Uncalled(f);
+      }
+    }
     std::string top = Prelude();
-    if (!param_.empty() && param_ != shape_->given) {
+    if (!in_.param.empty() && in_.param != shape_->given) {
       top += std::string(kIndent) + "[[maybe_unused]] " + shape_->given_type +
-             " " + param_ + " = " + shape_->given + ";\n";
+             " " + in_.param + " = " + shape_->given + ";\n";
     }
     for (const auto& [name, p] : properties_) {
       if (!used_properties_.count(name)) continue;
@@ -463,20 +830,8 @@ class Translator {
              CppType(TypeOfProperty(*p)) + " " + name + " = " +
              PropertyValue(*p) + ";\n";
     }
-    std::vector<std::pair<int, std::string>> order;
-    for (const auto& [name, local] : locals_) {
-      order.emplace_back(local.order, name);
-    }
-    std::sort(order.begin(), order.end());
-    for (const auto& [n, name] : order) {
-      const Local& local = locals_[name];
-      top += std::string(kIndent) + "[[maybe_unused]] " + CppType(local.type) +
-             " " + name + Zero(local.type) + ";\n";
-      if (!local.read) {
-        Say(first_at_[name].first, first_at_[name].second, "warning",
-            "`" + name + "` is given a value but never used");
-      }
-    }
+    top += KeptCpp();
+    top += LocalsCpp(kIndent);
     if (sat_) {
       top += std::string(kIndent) +
              "auto gps_sat = [](double v) { return static_cast<uint8_t>(v < 0 "
@@ -496,7 +851,7 @@ class Translator {
     }
     if (pixels_used_) top += ChannelSetup();
     if (samples_used_) top += SampleSetup();
-    return top + body + kIndent + shape_->end + "\n";
+    return top + functions + body + kIndent + shape_->end + "\n";
   }
 
   Type TypeOfProperty(const Property& p) const {
@@ -664,55 +1019,89 @@ class Translator {
 
   void Collect(const std::vector<Stmt>& body) {
     for (const Stmt& s : body) {
-      if (s.kind == Stmt::Kind::kAssign &&
-          s.target->kind == Expr::Kind::kName) {
-        const std::string& name = s.target->text;
-        if (properties_.count(name) || name == param_ || IsFunction(name) ||
-            name == pixel_var_) {
-          continue;
-        }
-        Type t = Eval(*s.value).type;
-        if (s.op != "=") {
-          auto it = locals_.find(name);
-          const Type now = it == locals_.end() ? Type::kError : it->second.type;
-          t = Arithmetic(s.op.substr(0, 1), now, t);
-        }
-        Merge(name, t, s.target->line, s.target->column);
+      for (const auto& c : s.conditions) (void)Eval(*c);
+      if (s.kind == Stmt::Kind::kCpp) {
+        for (const std::string& line : s.lines) MarkWordsIn(line);
       }
+      if (s.kind == Stmt::Kind::kExpr) (void)Statement(s, 0);
+      if (s.kind == Stmt::Kind::kWhile) (void)Eval(*s.value);
+      if (s.kind == Stmt::Kind::kReturn && s.value != nullptr &&
+          function_ != nullptr) {
+        const Type t = Eval(*s.value).type;
+        function_->gives = true;
+        if (t != Type::kError && !Item(t)) {
+          Widen(function_->returns, t, function_->conflict);
+        }
+      }
+      if (s.kind == Stmt::Kind::kAssign) CollectAssign(s);
       if (s.kind == Stmt::Kind::kFor) {
         const bool walk = IsWalk(*s.value);
-        if (!walk) Merge(s.op, Type::kInt, s.line, s.column + 4);
-        const std::string outer = pixel_var_;
-        const Type outer_walk = walk_;
+        if (!walk) {
+          Merge(s.op, Type::kInt, s.line, s.column + 4);
+          if (s.value->kind == Expr::Kind::kCall) {
+            for (size_t i = 1; i < s.value->args.size(); ++i) {
+              (void)Eval(*s.value->args[i]);
+            }
+          }
+        }
+        const std::string outer = in_.pixel_var;
+        const Type outer_walk = in_.walk;
         if (walk) {
-          pixel_var_ = s.op;
-          walk_ = WalkOf(*s.value);
+          in_.pixel_var = s.op;
+          in_.walk = WalkOf(*s.value);
         }
         Collect(s.blocks[0]);
-        pixel_var_ = outer;
-        walk_ = outer_walk;
+        in_.pixel_var = outer;
+        in_.walk = outer_walk;
         continue;
       }
       for (const auto& block : s.blocks) Collect(block);
     }
   }
 
+  void CollectAssign(const Stmt& s) {
+    Type t = Eval(*s.value).type;
+    if (s.target->kind != Expr::Kind::kName) return;
+    const std::string& name = s.target->text;
+    if (properties_.count(name) || name == in_.param || IsFunction(name) ||
+        functions_.count(name) || name == in_.pixel_var) {
+      return;
+    }
+    if (s.op != "=") {
+      const Local* local = Find(name);
+      t = Arithmetic(s.op.substr(0, 1),
+                     local == nullptr ? Type::kError : local->type, t);
+    }
+    Merge(name, t, s.target->line, s.target->column);
+  }
+
+  // A name of this body, or a kept one.
+  Local* Find(const std::string& name) {
+    if (auto it = in_.locals.find(name); it != in_.locals.end()) {
+      return &it->second;
+    }
+    auto it = kept_.find(name);
+    return it == kept_.end() ? nullptr : &it->second;
+  }
+
+  static void Widen(Type& now, Type t, bool& conflict) {
+    if (now == Type::kError || now == t) {
+      now = t;
+    } else if (Number(now) && Number(t)) {
+      now = Type::kFloat;
+    } else {
+      conflict = true;
+    }
+  }
+
   void Merge(const std::string& name, Type t, int line, int column) {
-    auto [it, fresh] = locals_.try_emplace(name);
-    Local& local = it->second;
-    if (fresh) {
-      local.order = next_order_++;
-      first_at_[name] = {line, column};
+    Local* local = Find(name);
+    if (local == nullptr) {
+      local = &in_.locals[name];
+      local->order = in_.next_order++;
+      in_.first_at[name] = {line, column};
     }
-    if (t == Type::kError) return;
-    if (local.type == Type::kError || local.type == t) {
-      local.type = t;
-    } else if (Number(local.type) && Number(t)) {
-      local.type = Type::kFloat;
-    } else if (!(t == Type::kFrame || t == Type::kPixel ||
-                 t == Type::kBuffer)) {
-      local.conflict = true;
-    }
+    if (t != Type::kError && !Item(t)) Widen(local->type, t, local->conflict);
   }
 
   static Type Arithmetic(const std::string& op, Type a, Type b) {
@@ -743,11 +1132,13 @@ class Translator {
 
   std::vector<std::string> KnownNames() const {
     std::vector<std::string> names;
-    for (const auto& [n, l] : locals_) names.push_back(n);
+    for (const auto& [n, l] : in_.locals) names.push_back(n);
+    for (const auto& [n, l] : kept_) names.push_back(n);
+    for (const auto& [n, f] : functions_) names.push_back(n);
     for (const auto& [n, p] : properties_) names.push_back(n);
     for (const char* f : kFunctions) names.emplace_back(f);
-    if (!param_.empty()) names.push_back(param_);
-    if (!pixel_var_.empty()) names.push_back(pixel_var_);
+    if (!in_.param.empty()) names.push_back(in_.param);
+    if (!in_.pixel_var.empty()) names.push_back(in_.pixel_var);
     return names;
   }
 
@@ -791,35 +1182,48 @@ class Translator {
     return {Type::kInt, n > 2147483647ULL ? t + "LL" : t};
   }
 
+  // While a function is read, its scope and the hook's have changed places.
+  bool OfHook(const std::string& name) const {
+    const Scope& hook = function_->scope;
+    return !name.empty() && (name == hook.param || hook.locals.count(name) > 0);
+  }
+
   Value NameValue(const Expr& e) {
     const std::string& n = e.text;
-    if (n == pixel_var_ && !n.empty()) {
+    if (n == in_.pixel_var && !n.empty()) {
       Bad(e, "a pixel is used through its members: `" + n + ".r`, `" + n +
                  ".x` …");
       return {};
     }
-    if (n == param_ && !n.empty()) {
+    if (n == in_.param && !n.empty()) {
       Bad(e, "`" + n + "` is used through its members, such as `" + n +
                  (shape_->param == Type::kFrame ? ".width`" : ".size`"));
       return {};
     }
-    if (auto it = locals_.find(n); it != locals_.end()) {
+    if (Local* local = Find(n)) {
       if (report_) {
-        it->second.read = true;
-        if (!assigned_.count(n)) {
+        local->read = true;
+        if (in_.locals.count(n) && !in_.assigned.count(n)) {
           SayAt(e, "warning",
                 "`" + n + "` may be used before it is given a value");
-          assigned_.insert(n);
+          in_.assigned.insert(n);
         }
       }
-      return {it->second.type, n};
+      return {local->type, n};
     }
     if (auto it = properties_.find(n); it != properties_.end()) {
       if (report_) used_properties_.insert(n);
       return {TypeOfProperty(*it->second), n};
     }
-    if (IsFunction(n)) {
+    if (IsFunction(n) || functions_.count(n)) {
       Bad(e, "`" + n + "` is a function: call it, as `" + n + "(…)`");
+      return {};
+    }
+    if (function_ != nullptr && OfHook(n)) {
+      const std::string& f = function_->top->name;
+      Bad(e, "`" + n + "` belongs to the hook: `" + f +
+                 "` knows what it is given in its ( ) and what is kept at the "
+                 "left edge");
       return {};
     }
     Bad(e, "there is no name `" + n + "`", Closest(n, KnownNames()));
@@ -830,11 +1234,11 @@ class Translator {
     const Expr& object = *e.args[0];
     const std::string& m = e.text;
     Type type = Type::kError;
-    if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
-        !pixel_var_.empty()) {
-      type = walk_;
-    } else if (object.kind == Expr::Kind::kName && object.text == param_ &&
-               !param_.empty()) {
+    if (object.kind == Expr::Kind::kName && object.text == in_.pixel_var &&
+        !in_.pixel_var.empty()) {
+      type = in_.walk;
+    } else if (object.kind == Expr::Kind::kName && object.text == in_.param &&
+               !in_.param.empty()) {
       type = shape_->param;
     } else {
       const Value v = Eval(object);
@@ -937,12 +1341,12 @@ class Translator {
     if (callee.kind == Expr::Kind::kMember) {
       if (callee.text == "pixels" && e.args.size() == 1 &&
           callee.args[0]->kind == Expr::Kind::kName &&
-          callee.args[0]->text == param_ && shape_->param == Type::kFrame) {
+          callee.args[0]->text == in_.param && shape_->param == Type::kFrame) {
         return {Type::kPixels, ""};
       }
       if (callee.text == "samples" && e.args.size() == 1 &&
           callee.args[0]->kind == Expr::Kind::kName &&
-          callee.args[0]->text == param_ && shape_->param == Type::kAudio) {
+          callee.args[0]->text == in_.param && shape_->param == Type::kAudio) {
         return {Type::kSamples, ""};
       }
       const Value v = MemberValue(callee);
@@ -950,6 +1354,16 @@ class Translator {
         Bad(e, "`" + callee.text + "` is not a function: leave out the ( )");
       }
       return {};
+    }
+    if (callee.kind == Expr::Kind::kName && functions_.count(callee.text)) {
+      Function& f = functions_[callee.text];
+      const Value v = OwnCall(e, f);
+      if (!v.cpp.empty() && !f.gives) {
+        Bad(e, "`" + callee.text +
+                   "` gives nothing back: end it with `return` and a value, or "
+                   "call it on a line of its own");
+      }
+      return v;
     }
     if (callee.kind != Expr::Kind::kName || !IsFunction(callee.text)) {
       const Value v = Eval(callee);
@@ -1182,30 +1596,37 @@ class Translator {
       }
       case Stmt::Kind::kWhile: {
         std::string text = pad + "while (" + Condition(*s.value) + ") {\n";
-        ++loops_;
+        ++in_.loops;
         text += Block(s.blocks[0], depth + 1);
-        --loops_;
+        --in_.loops;
         return text + pad + "}\n";
       }
       case Stmt::Kind::kFor:
         return For(s, depth);
       case Stmt::Kind::kBreak:
       case Stmt::Kind::kContinue:
-        if (loops_ == 0) {
+        if (in_.loops == 0) {
           SayAt(s, "error",
                 std::string("`") +
                     (s.kind == Stmt::Kind::kBreak ? "break" : "continue") +
                     "` belongs inside a for or a while");
           return "";
         }
-        if (s.kind == Stmt::Kind::kBreak && pixel_loop_ == loops_) {
-          return pad + "goto gps_done" + std::to_string(pixel_label_) + ";\n";
+        if (s.kind == Stmt::Kind::kBreak && in_.pixel_loop == in_.loops) {
+          return pad + "goto gps_done" + std::to_string(in_.pixel_label) +
+                 ";\n";
         }
         return pad +
                (s.kind == Stmt::Kind::kBreak ? "break;\n" : "continue;\n");
       case Stmt::Kind::kReturn:
-        return pad + shape_->end + "\n";
+        return Return(s, pad);
       case Stmt::Kind::kDrop:
+        if (function_ != nullptr && *shape_->no_drop == '\0') {
+          SayAt(s, "error",
+                "`drop` is the hook's: give back True or False, and drop "
+                "there");
+          return "";
+        }
         if (*shape_->no_drop != '\0') {
           SayAt(s, "error", shape_->no_drop);
           return "";
@@ -1216,6 +1637,12 @@ class Translator {
           SayAt(s, "error",
                 "`stop` ends a source's stream; other elements end when "
                 "their input ends");
+          return "";
+        }
+        if (function_ != nullptr) {
+          SayAt(s, "error",
+                "`stop` is the hook's: give back True or False, and stop "
+                "there");
           return "";
         }
         return pad + "return GST_FLOW_EOS;  // the end of the stream\n";
@@ -1235,6 +1662,32 @@ class Translator {
     return "";
   }
 
+  std::string Return(const Stmt& s, const std::string& pad) {
+    if (function_ == nullptr) {
+      if (s.value != nullptr) {
+        SayAt(StartOf(*s.value), "error",
+              "`return` stands alone in a hook: it ends the work; what goes on "
+              "is decided by the kind");
+      }
+      return pad + shape_->end + "\n";
+    }
+    if (s.value == nullptr) {
+      if (function_->gives) {
+        SayAt(s, "error",
+              "`" + function_->top->name +
+                  "` gives a value back elsewhere: this `return` needs one "
+                  "too");
+      }
+      return pad + "return;\n";
+    }
+    const Value v = Eval(*s.value);
+    if (Item(v.type)) {
+      SayAt(StartOf(*s.value), "error",
+            std::string(Words(v.type)) + " cannot be given back");
+    }
+    return pad + "return " + v.cpp + ";\n";
+  }
+
   // Names a cpp block mentions count as used.
   void MarkWordsIn(const std::string& line) {
     size_t i = 0;
@@ -1247,9 +1700,13 @@ class Translator {
           ++j;
         }
         const std::string word = line.substr(i, j - i);
-        if (auto it = locals_.find(word); it != locals_.end()) {
-          it->second.read = true;
-          assigned_.insert(word);
+        if (Local* local = Find(word)) {
+          local->read = true;
+          in_.assigned.insert(word);
+        }
+        if (auto f = functions_.find(word); f != functions_.end()) {
+          f->second.called = f->second.in_cpp = true;
+          (function_ == nullptr ? hook_calls_ : function_->calls).insert(word);
         }
         if (properties_.count(word)) used_properties_.insert(word);
         i = j;
@@ -1264,7 +1721,7 @@ class Translator {
     if (e.kind == Expr::Kind::kCall && e.args[0]->kind == Expr::Kind::kName &&
         (e.args[0]->text == "print" || e.args[0]->text == "log")) {
       const bool print = e.args[0]->text == "print";
-      if (pixel_loop_ > 0) {
+      if (in_.pixel_loop > 0 && report_) {
         SayAt(
             s, "warning",
             "`" + e.args[0]->text +
@@ -1281,7 +1738,7 @@ class Translator {
           piece = "std::to_string(" + v.cpp + ")";
         } else if (v.type == Type::kBool) {
           piece = "std::string(" + v.cpp + " ? \"True\" : \"False\")";
-        } else if (v.type != Type::kError) {
+        } else if (v.type != Type::kError && report_) {
           SayAt(*e.args[i], "error",
                 std::string(Words(v.type)) + " cannot be written out");
         }
@@ -1292,8 +1749,12 @@ class Translator {
                            : "    GST_INFO(\"%s\", gps_line.c_str());\n");
       return text + pad + "}\n";
     }
+    if (e.kind == Expr::Kind::kCall && e.args[0]->kind == Expr::Kind::kName &&
+        functions_.count(e.args[0]->text)) {
+      return Pad(depth) + OwnCall(e, functions_[e.args[0]->text]).cpp + ";\n";
+    }
     const Value v = Eval(e);
-    if (v.type != Type::kError) {
+    if (v.type != Type::kError && report_) {
       SayAt(s, "warning", "this line works out a value and drops it");
     }
     return "";
@@ -1304,7 +1765,7 @@ class Translator {
     const Expr& target = *s.target;
     if (target.kind == Expr::Kind::kMember && IsChannel(target.text) &&
         target.args[0]->kind == Expr::Kind::kName &&
-        target.args[0]->text == pixel_var_ && walk_ == Type::kPixel) {
+        target.args[0]->text == in_.pixel_var && in_.walk == Type::kPixel) {
       channels_.try_emplace(
           target.text,
           std::make_pair(StartOf(target).line, StartOf(target).column));
@@ -1321,7 +1782,8 @@ class Translator {
               "my_" + n + " = " + n);
         return "";
       }
-      if (n == param_ || n == pixel_var_ || IsFunction(n)) {
+      if (n == in_.param || n == in_.pixel_var || IsFunction(n) ||
+          functions_.count(n)) {
         SayAt(target, "error", "`" + n + "` cannot be given a value");
         return "";
       }
@@ -1330,38 +1792,35 @@ class Translator {
               "`" + n + "` is a name C++ or the studio keeps for itself");
         return "";
       }
-      auto it = locals_.find(n);
-      if (it == locals_.end() || v.type == Type::kError) return "";
-      if (v.type == Type::kFrame || v.type == Type::kPixel ||
-          v.type == Type::kBuffer || v.type == Type::kPixels ||
-          v.type == Type::kRange || v.type == Type::kAudio ||
-          v.type == Type::kSample || v.type == Type::kSamples) {
+      Local* local = Find(n);
+      if (local == nullptr || v.type == Type::kError) return "";
+      if (Item(v.type)) {
         SayAt(*s.value, "error",
               std::string(Words(v.type)) + " cannot be kept in a name");
         return "";
       }
       if (s.op != "=") {
-        if (!assigned_.count(n)) {
+        if (in_.locals.count(n) && !in_.assigned.count(n)) {
           SayAt(target, "warning",
                 "`" + n + "` may be used before it is given a value");
         }
-        it->second.read = true;
-        if (Arithmetic(s.op.substr(0, 1), it->second.type, v.type) ==
+        if (in_.locals.count(n)) local->read = true;
+        if (Arithmetic(s.op.substr(0, 1), local->type, v.type) ==
             Type::kError) {
           SayAt(s, "error",
-                "cannot use `" + s.op + "` with " + Words(it->second.type) +
+                "cannot use `" + s.op + "` with " + Words(local->type) +
                     " and " + Words(v.type));
           return "";
         }
       }
-      assigned_.insert(n);
+      in_.assigned.insert(n);
       return pad + n + " " + s.op + " " + v.cpp + ";\n";
     }
     // a member
     const Expr& object = *target.args[0];
     const std::string& m = target.text;
-    if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
-        !pixel_var_.empty() && walk_ == Type::kSample) {
+    if (object.kind == Expr::Kind::kName && object.text == in_.pixel_var &&
+        !in_.pixel_var.empty() && in_.walk == Type::kSample) {
       if (m != "value") {
         if (MemberValue(target).type != Type::kError) {
           SayAt(StartOf(target), "error",
@@ -1383,8 +1842,8 @@ class Translator {
       }
       return pad + "gps_put(gps_at, " + value + ");\n";
     }
-    if (object.kind == Expr::Kind::kName && object.text == pixel_var_ &&
-        !pixel_var_.empty()) {
+    if (object.kind == Expr::Kind::kName && object.text == in_.pixel_var &&
+        !in_.pixel_var.empty()) {
       if (m == "x" || m == "y") {
         SayAt(StartOf(target), "error",
               "a pixel's place is where the loop is: it cannot be changed");
@@ -1416,8 +1875,8 @@ class Translator {
       return pad +
              (ChannelAlways(m) ? line : "if (gps_" + m + " >= 0) " + line);
     }
-    if (object.kind == Expr::Kind::kName && object.text == param_ &&
-        !param_.empty() && shape_->param == Type::kBuffer &&
+    if (object.kind == Expr::Kind::kName && object.text == in_.param &&
+        !in_.param.empty() && shape_->param == Type::kBuffer &&
         (m == "pts" || m == "duration")) {
       if (v.type == Type::kError) return "";
       if (v.type != Type::kInt) {
@@ -1453,13 +1912,13 @@ class Translator {
       if (v.type != Type::kPixels && v.type != Type::kSamples) return "";
       const bool samples = v.type == Type::kSamples;
       const char* item = samples ? "sample" : "pixel";
-      if (!pixel_var_.empty()) {
+      if (!in_.pixel_var.empty()) {
         SayAt(s, "error",
               std::string("a ") + item + " loop cannot be inside another one");
         return "";
       }
-      if (locals_.count(s.op) || properties_.count(s.op) || s.op == param_ ||
-          CppReserved(s.op)) {
+      if (Find(s.op) != nullptr || functions_.count(s.op) ||
+          properties_.count(s.op) || s.op == in_.param || CppReserved(s.op)) {
         SayAt(
             s, "error",
             "`" + s.op + "` is taken: give the " + item + " a name of its own");
@@ -1474,22 +1933,22 @@ class Translator {
         pixels_column_ = s.column;
       }
       const int label = ++labels_;
-      pixel_var_ = s.op;
-      walk_ = samples ? Type::kSample : Type::kPixel;
-      ++loops_;
-      const int outer_loop = pixel_loop_;
-      const int outer_label = pixel_label_;
-      pixel_loop_ = loops_;
-      pixel_label_ = label;
+      in_.pixel_var = s.op;
+      in_.walk = samples ? Type::kSample : Type::kPixel;
+      ++in_.loops;
+      const int outer_loop = in_.pixel_loop;
+      const int outer_label = in_.pixel_label;
+      in_.pixel_loop = in_.loops;
+      in_.pixel_label = label;
       const bool guard = samples || Guarded();
       const std::string inner = Block(s.blocks[0], depth + 2 + (guard ? 1 : 0));
       const bool breaks = inner.find("goto gps_done" + std::to_string(label) +
                                      ";") != std::string::npos;
-      pixel_loop_ = outer_loop;
-      pixel_label_ = outer_label;
-      --loops_;
-      pixel_var_.clear();
-      walk_ = Type::kPixel;
+      in_.pixel_loop = outer_loop;
+      in_.pixel_label = outer_label;
+      --in_.loops;
+      in_.pixel_var.clear();
+      in_.walk = Type::kPixel;
       const std::string& g = shape_->given;
       std::string text;
       std::string p = pad;
@@ -1561,19 +2020,20 @@ class Translator {
       }
       const std::string from = args.size() == 1 ? "0" : args[0].cpp;
       const std::string to = args.size() == 1 ? args[0].cpp : args[1].cpp;
-      if (locals_.count(s.op)) {
-        locals_[s.op].read = true;
-        assigned_.insert(s.op);
+      if (Local* counter = Find(s.op)) {
+        counter->read = true;
+        in_.assigned.insert(s.op);
       }
-      if (properties_.count(s.op) || s.op == param_ || CppReserved(s.op)) {
+      if (properties_.count(s.op) || functions_.count(s.op) ||
+          s.op == in_.param || CppReserved(s.op)) {
         SayAt(s, "error",
               "`" + s.op + "` is taken: give the counter a name of its own");
         return "";
       }
       const std::string end = "gps_end" + std::to_string(++labels_);
-      ++loops_;
+      ++in_.loops;
       const std::string inner = Block(s.blocks[0], depth + 2);
-      --loops_;
+      --in_.loops;
       return pad + "{\n" + pad + "    const int64_t " + end + " = " + to +
              ";\n" + pad + "    for (" + s.op + " = " + from + "; " + s.op +
              (down ? " > " : " < ") + end + "; " + s.op + " += " + step +
@@ -1619,17 +2079,19 @@ class Translator {
   const HookShape* shape_ = nullptr;
   std::map<std::string, const Property*> properties_;
   std::vector<std::string> formats_;
-  std::string param_, pixel_var_;
-  std::map<std::string, Local> locals_;
-  std::map<std::string, std::pair<int, int>> first_at_;
-  std::set<std::string> assigned_, used_properties_, includes_;
+  Scope in_;                      // the body being read
+  Function* function_ = nullptr;  // whose it is; the hook's: nullptr
+  std::map<std::string, Function> functions_;
+  std::set<std::string> hook_calls_;
+  std::map<std::string, Local> kept_;
+  std::map<std::string, const Top*> kept_at_;
+  std::vector<std::pair<std::string, std::string>> kept_first_;  // and its C++
+  std::set<std::string> used_properties_, includes_;
   std::map<std::string, std::pair<int, int>> channels_;  // used: first place
   bool report_ = true, sat_ = false, mod_ = false, floordiv_ = false;
   bool pixels_used_ = false, samples_used_ = false;
-  Type walk_ = Type::kPixel;  // what pixel_var_ is: a pixel or a sample
   int samples_line_ = 0, samples_column_ = 0;
-  int pixels_line_ = 0, pixels_column_ = 0, next_order_ = 0, loops_ = 0,
-      pixel_loop_ = 0, pixel_label_ = 0, labels_ = 0;
+  int pixels_line_ = 0, pixels_column_ = 0, labels_ = 0;
 };
 
 }  // namespace
@@ -1651,17 +2113,82 @@ std::string ChannelName(const std::string& channel) {
   return channel == "a" ? "opacity" : channel;
 }
 
+// The members of a name a body uses: "r", "width" …
+void MembersOf(const script::Expr& e, const std::string& name,
+               std::set<std::string>& out) {
+  if (e.kind == script::Expr::Kind::kMember &&
+      e.args[0]->kind == script::Expr::Kind::kName && e.args[0]->text == name) {
+    out.insert(e.text);
+  }
+  for (const auto& a : e.args) MembersOf(*a, name, out);
+}
+void MembersOf(const std::vector<script::Stmt>& body, const std::string& name,
+               std::set<std::string>& out) {
+  for (const script::Stmt& s : body) {
+    if (s.target) MembersOf(*s.target, name, out);
+    if (s.value) MembersOf(*s.value, name, out);
+    for (const auto& c : s.conditions) MembersOf(*c, name, out);
+    for (const auto& b : s.blocks) MembersOf(b, name, out);
+  }
+}
+
+bool GivesBack(const std::vector<script::Stmt>& body) {
+  return std::any_of(body.begin(), body.end(), [](const script::Stmt& s) {
+    return (s.kind == script::Stmt::Kind::kReturn && s.value != nullptr) ||
+           std::any_of(s.blocks.begin(), s.blocks.end(), GivesBack);
+  });
+}
+
+// A call of a script's function: with the loop's item where it uses a pixel
+// or a sample, what the hook is given where it uses that, 0 elsewhere.
+ScriptWord CallOf(const script::Top& f, const script::HookShape& shape,
+                  const std::string& given) {
+  ScriptWord w;
+  w.family = "Functions";
+  w.shape = GivesBack(f.body) ? "reporter" : "stack";
+  w.words = "your " + f.name;
+  std::string args;
+  for (const std::string& p : f.params) {
+    std::set<std::string> members;
+    MembersOf(f.body, p, members);
+    std::string arg = members.empty() ? "0" : given;
+    if (shape.param == script::Type::kFrame &&
+        std::any_of(members.begin(), members.end(), [](const auto& m) {
+          return m == "x" || m == "y" || script::IsChannel(m);
+        })) {
+      arg = "p";
+      w.inside = "for p in " + given + ".pixels():";
+    }
+    if (shape.param == script::Type::kAudio &&
+        (members.count("value") || members.count("channel") ||
+         members.count("index"))) {
+      arg = "s";
+      w.inside = "for s in " + given + ".samples():";
+    }
+    args += (args.empty() ? "" : ", ") + arg;
+  }
+  w.script = f.name + "(" + args + ")";
+  return w;
+}
+
 }  // namespace
 
-std::vector<ScriptWord> WordsOf(const Spec& spec) {
+std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
   using script::HookShape;
   using script::Type;
   const HookShape* shape = script::ShapeOf(Resolved(spec));
   if (shape == nullptr) return {};
-  const std::string p(1, shape->example[1]);  // "(f)": f
+  std::vector<ScriptProblem> unread;  // half a script has fewer words
+  const script::Tree tree = script::ParseScript(text, unread);
+  std::string p(1, shape->example[1]);  // "(f)": f
+  for (const script::Top& t : tree.tops) {
+    if (t.kind == script::Top::Kind::kHook && !t.params.empty()) {
+      p = t.params[0];
+    }
+  }
   std::vector<ScriptWord> words{
       {"Events", "hat", shape->event,
-       std::string("on ") + shape->hook + shape->example + ":", ""}};
+       std::string("on ") + shape->hook + "(" + p + "):", ""}};
   auto add = [&](const char* family, const char* form, std::string what,
                  std::string text, std::string inside = "") {
     words.push_back(
@@ -1747,6 +2274,32 @@ std::vector<ScriptWord> WordsOf(const Spec& spec) {
   }
   add("Variables", "stack", "give a name a value", "n = 0");
   add("Variables", "stack", "change a name's value by an amount", "n += 1");
+  add("Variables", "top",
+      "keep a value from one time to the next: it begins as this", "count = 0");
+  for (const script::Top& t : tree.tops) {
+    if (t.kind != script::Top::Kind::kKept) continue;
+    add("Variables", "reporter", "the value you keep as " + t.name, t.name);
+    const script::Expr::Kind kind = t.value->kind;
+    if (kind != script::Expr::Kind::kString &&
+        kind != script::Expr::Kind::kBool) {
+      add("Variables", "stack", "count on: " + t.name + " grows by this",
+          t.name + " += 1");
+    }
+    add("Variables", "stack", "give " + t.name + " a value, for the next time",
+        t.name + (kind == script::Expr::Kind::kString ? " = \"\""
+                  : kind == script::Expr::Kind::kBool ? " = True"
+                                                      : " = 0"));
+  }
+  const std::string function = "def my_function(x):";
+  add("Functions", "top",
+      "a function of your own: written once, used in many places", function);
+  add("Functions", "cap", "give a value back from a function", "return x",
+      function);
+  for (const script::Top& t : tree.tops) {
+    if (t.kind != script::Top::Kind::kFunction) continue;
+    ScriptWord w = CallOf(t, *shape, p);
+    add("Functions", w.shape.c_str(), w.words, w.script, w.inside);
+  }
   add("Control", "c", "if it is so", "if n > 0:\n    pass");
   add("Control", "c", "if it is so, else",
       "if n > 0:\n    pass\nelse:\n    pass");

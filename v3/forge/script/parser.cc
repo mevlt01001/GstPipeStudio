@@ -26,27 +26,30 @@ class Parser {
     Tree tree;
     while (!At(TokenKind::kEnd)) {
       if (Take(TokenKind::kNewline)) continue;
-      if (IsWord("on")) {
+      const bool kept = At(TokenKind::kName) && !Keyword(Peek().text) &&
+                        Peek(1).kind == TokenKind::kOp && Peek(1).text == "=";
+      if (kept || IsWord("on") || IsWord("def")) {
         std::vector<std::string> above;
         while (note_ < comments_.size() &&
                comments_[note_].line < Peek().line) {
           if (comments_[note_].alone) above.push_back(comments_[note_].text);
           ++note_;
         }
-        Hook hook = OneHook();
-        hook.notes = std::move(above);
+        Top top = kept ? Kept() : IsWord("on") ? Hook() : Function();
+        top.notes = std::move(above);
         if (failed_) {
           failed_ = false;
           SkipBlock();
         } else {
-          tree.hooks.push_back(std::move(hook));
+          tree.tops.push_back(std::move(top));
         }
         continue;
       }
       const Token& t = Peek();
       Problem(problems_, t.line, t.column, "error",
-              "only hooks stand at the left edge: `on frame(f):`, and the "
-              "lines of a hook are indented under it");
+              "only `on frame(f):`, a function `def name(x):` and a value "
+              "that is kept, `count = 0`, stand at the left edge; the lines "
+              "of a hook are indented under it");
       SkipBlock();
     }
     for (; note_ < comments_.size(); ++note_) {
@@ -109,9 +112,9 @@ class Parser {
 
   static bool Keyword(const std::string& w) {
     static const char* const kWords[]{
-        "on",   "if",   "elif",  "else",     "for",    "in",  "while",
-        "pass", "drop", "break", "continue", "return", "and", "or",
-        "not",  "True", "False", "cpp",      "stop"};
+        "on",    "def",  "if",   "elif",  "else",     "for",    "in",
+        "while", "pass", "drop", "break", "continue", "return", "and",
+        "or",    "not",  "True", "False", "cpp",      "stop"};
     for (const char* k : kWords) {
       if (w == k) return true;
     }
@@ -164,16 +167,48 @@ class Parser {
     }
   }
 
-  Hook OneHook() {
-    Hook hook;
-    hook.line = Peek().line;
-    hook.column = Peek().column;
-    hook.note = NoteOn(hook.line);
+  Top TopHere(Top::Kind kind) {
+    Top top;
+    top.kind = kind;
+    top.line = Peek().line;
+    top.column = Peek().column;
+    top.note = NoteOn(top.line);
+    return top;
+  }
+
+  Top Kept() {
+    Top kept = TopHere(Top::Kind::kKept);
+    kept.name = Next().text;
+    ++at_;  // =
+    kept.value = Expression();
+    ExpectNewline();
+    return kept;
+  }
+
+  Top Function() {
+    Top function = TopHere(Top::Kind::kFunction);
+    ++at_;  // def
+    function.name =
+        ExpectName("a function's name comes after `def`: `def half(x):`");
+    ExpectOp("(", "a function names what it is given in ( ): `def half(x):`");
+    while (!failed_ && !IsOp(")")) {
+      function.params.push_back(
+          ExpectName("the name of what the function is given"));
+      if (!TakeOp(",")) break;
+    }
+    ExpectOp(")", "the ( ) of a function's names is not closed");
+    ExpectOp(":", "a function's line ends with a colon");
+    if (!failed_) function.body = Block();
+    return function;
+  }
+
+  Top Hook() {
+    Top hook = TopHere(Top::Kind::kHook);
     ++at_;  // on
     hook.name = ExpectName("a hook's name comes after `on`: `on frame(f):`");
     ExpectOp("(", "a hook names what it is given in ( ): `on frame(f):`");
     if (!failed_ && !IsOp(")")) {
-      hook.param = ExpectName("the name of what the hook is given");
+      hook.params.push_back(ExpectName("the name of what the hook is given"));
     }
     ExpectOp(")", "only one name goes in a hook's ( )");
     ExpectOp(":", "a hook's line ends with a colon");
@@ -275,14 +310,17 @@ class Parser {
         ++at_;
         s.kind = kind;
         if (kind == Stmt::Kind::kReturn && !At(TokenKind::kNewline)) {
-          Fail(
-              "`return` stands alone: it ends the hook; what goes on is "
-              "decided by the kind");
-          return s;
+          s.value = Expression();
         }
         ExpectNewline();
         return s;
       }
+    }
+    if (IsWord("global")) {
+      Fail(
+          "`global` is not needed: a value kept at the left edge can be "
+          "changed as it is");
+      return s;
     }
     auto left = Expression();
     if (failed_) return s;

@@ -18,8 +18,9 @@
 namespace gps::forge {
 
 struct ScriptBlocks {
-  // {"hooks":[{"block":"hook",…,"body":[…]}],"notes":[…]}; "" when the
-  // script cannot be read.
+  // {"hooks":[{"block":"hook",…,"body":[…]}],"notes":[…]}; "hooks" holds all
+  // that stands at the left edge, in its order: also "keep" and "function"
+  // blocks. "" when the script cannot be read.
   std::string json;
   std::vector<ScriptProblem> problems;  // why it cannot be read
 };
@@ -44,7 +45,8 @@ BlocksScript ScriptOf(std::string_view json);
 // its family, shape, words, script, the line it stands under, and the block.
 // A value that can be set also has "set", the step that sets it; a step that
 // needs a loop, "wrapped", it in that loop (edit.h's PutWord reads both).
-std::string PaletteOf(const Spec& spec);
+// script: with a block for what this one keeps and each of its functions.
+std::string PaletteOf(const Spec& spec, std::string_view script = {});
 
 }  // namespace gps::forge
 

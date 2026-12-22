@@ -194,10 +194,49 @@ int main() {
        "3:9 error a pixel's place is where the loop is: it cannot be changed"},
       {"on frame(f):\n    for p in f.pixels():\n        p.red = 1\n",
        "3:11 error a pixel has x, y and its channels r, g, b, a, gray (r)"},
-      {"x = 1\n",
-       "1:1 error only hooks stand at the left edge: `on frame(f):`, and the "
-       "lines of a hook are "
-       "indented under it"},
+      {"x += 1\n",
+       "1:1 error only `on frame(f):`, a function `def name(x):` and a value "
+       "that is kept, `count = 0`, stand at the left edge; the lines of a "
+       "hook are indented under it"},
+      {"n = 0\non frame(f):\n    pass\n",
+       "1:1 warning `n` is kept but never used"},
+      {"n = f\non frame(f):\n    pass\n",
+       "1:5 error what is kept begins as a number, a text, True or False: `n "
+       "= 0`"},
+      {"amount = 0\non frame(f):\n    pass\n",
+       "1:1 error `amount` is a property already: give this another name"},
+      {"n = 0\non frame(f):\n    n = \"a\"\n    print(n)\n",
+       "1:1 error `n` is given two kinds of value; one name holds one kind"},
+      {"on frame(f):\n    global n\n",
+       "2:5 error `global` is not needed: a value kept at the left edge can be "
+       "changed as it is"},
+      {"on frame(f):\n    return 1\n",
+       "2:12 error `return` stands alone in a hook: it ends the work; what "
+       "goes on is decided by the kind"},
+      {"def half(x):\n    return x / 2\non frame(f):\n    pass\n",
+       "1:1 warning `half` is never called"},
+      {"def half(x):\n    return y\non frame(f):\n    pass\n",
+       "2:12 error there is no name `y` (x)"},
+      {"def half(x):\n    return x / 2\non frame(f):\n    print(half())\n",
+       "4:11 error `half` takes one value"},
+      {"def show(x):\n    print(x)\non frame(f):\n    n = show(1)\n",
+       "4:9 error `show` gives nothing back: end it with `return` and a "
+       "value, or call it on a line of its own"},
+      {"def big(x):\n    if x > 1:\n        return True\non frame(f):\n"
+       "    if big(2):\n        pass\n",
+       "1:1 error `big` gives a value back only sometimes: end it with a "
+       "`return` that gives one"},
+      {"def a(x):\n    return b(x)\ndef b(x):\n    return a(x)\n"
+       "on frame(f):\n    print(a(1))\n",
+       "1:1 error `a` calls itself, by itself or through another function: "
+       "write a loop instead"},
+      {"def wide():\n    return f.width\non frame(f):\n    print(wide())\n",
+       "2:12 error `f` belongs to the hook: `wide` knows what it is given in "
+       "its ( ) and what is kept at the left edge"},
+      {"def show(x):\n    print(x)\non frame(f):\n    show(1)\n"
+       "    show(\"a\")\n",
+       "5:10 error `show` is given a whole number here and a text there; it "
+       "takes one kind"},
       {"on frame(f):\n    if 1 < 2 < 3:\n        pass\n",
        "2:14 error compare two things at a time: `a < b and b < c`"},
       {"on frame(f):\n    for p in f.pixels():\n        p.a = 1\n",
@@ -215,6 +254,79 @@ int main() {
   GPS_CHECK(!CompileScript(Filter(), "on frame(f):\n    amount = 3\n").Ok());
   GPS_CHECK(
       CompileScript(Filter(), "on frame(f):\n    amount = 3\n").cpp.empty());
+
+  std::puts("-- what is kept, and functions");
+  {
+    const std::string text =
+        "count = 0\n"
+        "light = 1\n"
+        "\n"
+        "def fade(p, how):\n"
+        "    p.r = half(p.r) * how\n"
+        "\n"
+        "def half(x):\n"
+        "    if x > 200:\n"
+        "        return 100\n"
+        "    else:\n"
+        "        return x / 2\n"
+        "\n"
+        "on frame(f):\n"
+        "    count += 1\n"
+        "    if count % 2 == 0:\n"
+        "        light = light * 0.5\n"
+        "    for p in f.pixels():\n"
+        "        fade(p, light)\n";
+    const CompiledScript c = CompileScript(Filter(), text);
+    GPS_CHECK_EQ(First(c), "");
+    for (const char* part :
+         {"            int64_t count = 0;\n            double light = 1;\n",
+          "if (!gps_kept_.has_value()) gps_kept_.emplace<GpsKept>();",
+          "auto& count = gps_kept.count;",
+          "auto half = [&]([[maybe_unused]] int64_t x) -> double {",
+          "[[maybe_unused]] int gps_y, [[maybe_unused]] double how) -> void {",
+          "p[gps_r] = gps_sat((half(int64_t{p[gps_r]}) * how));",
+          "        count += 1;\n", "fade(p, gps_x, gps_y, light);"}) {
+      GPS_CHECK(Contains(c.cpp, part));
+    }
+    // One that is called stands before the one that calls it.
+    GPS_CHECK(c.cpp.find("auto half") < c.cpp.find("auto fade"));
+    GPS_CHECK((c.includes == std::vector<std::string>{"<any>"}));
+    GPS_CHECK(c.helpers.size() == 1 && Contains(c.helpers[0], "gps_kept_;"));
+    size_t at = c.cpp.find("p[gps_r] ="), number = 0;
+    for (size_t i = 0; i < at; ++i) number += c.cpp[i] == '\n';
+    GPS_CHECK_EQ(c.lines[number], 5);
+    // A function's own names are its own.
+    GPS_CHECK_EQ(First(CompileScript(
+                     Filter(),
+                     "def sum(n):\n    s = 0\n    for i in range(n):\n"
+                     "        s += i\n    return s\n"
+                     "on frame(f):\n    s = \"sum\"\n    print(s, sum(4))\n")),
+                 "");
+    // Given the frame, a sample; called from C++ only.
+    GPS_CHECK_EQ(
+        First(CompileScript(Filter(),
+                            "def clear(g):\n    for q in g.pixels():\n"
+                            "        q.r = 0\non frame(f):\n    clear(f)\n")),
+        "");
+    GPS_CHECK_EQ(
+        First(CompileScript(Audio(),
+                            "def quiet(s):\n    s.value = s.value / 2\n"
+                            "on samples(a):\n    for s in a.samples():\n"
+                            "        quiet(s)\n")),
+        "");
+    const CompiledScript cpp =
+        CompileScript(Filter(),
+                      "def half(x):\n    return x / 2\non frame(f):\n    cpp:\n"
+                      "        half(3);\n");
+    GPS_CHECK_EQ(First(cpp), "");
+    GPS_CHECK(Contains(cpp.cpp, "double x) -> double"));
+    GPS_CHECK_EQ(
+        First(CompileScript(Transform(),
+                            "def out(b):\n    drop\non buffer(b):\n"
+                            "    out(b)\n")),
+        "2:5 error `drop` is the hook's: give back True or False, and drop "
+        "there");
+  }
 
   std::puts("-- cpp: blocks, kinds it does not write, the starter");
   {
@@ -350,7 +462,10 @@ int main() {
     GPS_CHECK(!words.empty() && words[0].shape == "hat");
     const std::string hook = words[0].script;
     for (const auto& w : words) {
-      if (w.family == "Math" || w.family == "Events") continue;
+      if (w.family == "Math" || w.family == "Events" || w.shape == "top" ||
+          w.inside.rfind("def ", 0) == 0) {
+        continue;
+      }
       std::string body = w.script;
       if (w.shape == "reporter") body = "x = " + w.script + "\nprint(x)";
       if (body.back() == ':') body += "\n    pass";
@@ -372,6 +487,22 @@ int main() {
     }
   }
   GPS_CHECK(gps::forge::WordsOf(general).empty());
+  {  // and the script's own: what it keeps, its functions
+    std::string own;
+    for (const auto& w : gps::forge::WordsOf(
+             Filter(),
+             "seen = 0\ndef dim(p, by):\n    p.r -= by\n"
+             "def twice(x):\n    return x * 2\non frame(g):\n    pass\n")) {
+      if (w.script == "seen" || w.script == "seen = 0" ||
+          w.script == "g.width" || w.words.rfind("your ", 0) == 0) {
+        own += w.shape + " " + w.script + " <" + w.inside + ">\n";
+      }
+    }
+    GPS_CHECK_EQ(own,
+                 "reporter g.width <>\nreporter seen <>\nstack seen = 0 <>\n"
+                 "stack dim(p, 0) <for p in g.pixels():>\n"
+                 "reporter twice(0) <>\n");
+  }
 
   std::puts("-- a tree written back: the same script, its comments kept");
   {
@@ -404,12 +535,17 @@ int main() {
         "        break\n"
         "# after\n";
     GPS_CHECK_EQ(again(canonical), canonical);
+    const std::string own =
+        "# how many came\ncount = 0  # so far\nlight = -1.5\n\n"
+        "# half of it\ndef half(x, y):  # both\n    return x / 2  # so\n\n"
+        "def none():\n    return\n\non frame(f):\n    none()\n";
+    GPS_CHECK_EQ(again(own), own);
     GPS_CHECK_EQ(again("on frame(f):\n  x=1+2   #hi\n  y=( x )\n"),
                  "on frame(f):\n    x = 1 + 2  # hi\n    y = x\n");
     sc::Tree empty;
-    empty.hooks.emplace_back();
-    empty.hooks[0].name = "frame";
-    empty.hooks[0].param = "f";
+    empty.tops.emplace_back();
+    empty.tops[0].name = "frame";
+    empty.tops[0].params = {"f"};
     GPS_CHECK_EQ(sc::PrintScript(empty), "on frame(f):\n    pass\n");
     const CompiledScript c = CompileScript(
         Filter(),

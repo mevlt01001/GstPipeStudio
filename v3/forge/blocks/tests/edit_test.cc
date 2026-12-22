@@ -108,5 +108,62 @@ int main() {
   s = gps::forge::ChangeSlot(all, "/hooks/0/body/0/lines", "b();\nc();");
   GPS_CHECK_EQ(s.script, std::string("on frame(f):\n    cpp:\n        b();\n"
                                      "        c();\n"));
+
+  std::puts("-- the left edge: what is kept, then functions, then the hook");
+  std::string text = "on frame(f):\n    pass\n";
+  const auto put = [&](const std::string& body, const std::string& word) {
+    s = gps::forge::PutWord(blocks(text), body, 0, entry(word));
+    GPS_CHECK_EQ(s.why, "");
+    text = s.script;
+  };
+  put("", "count = 0");
+  put("/hooks/1/body", "def my_function(x):");
+  put("", "count = 0");  // its name is taken
+  GPS_CHECK_EQ(text, std::string("count = 0\ncount_2 = 0\n\n"
+                                 "def my_function(x):\n    pass\n\n"
+                                 "on frame(f):\n    pass\n"));
+  put("", "n = 0");  // "": the hook's body, wherever the hook stands
+  GPS_CHECK(text.ends_with("on frame(f):\n    n = 0\n"));
+  put("/hooks/2/body", "return x");
+  GPS_CHECK(Contains(text, "def my_function(x):\n    return x\n"));
+  put("/hooks/2/body", "p.r");  // it is given the pixel: no loop around it
+  put("/hooks/2/body", "p.g");
+  GPS_CHECK(
+      Contains(text, "(x, p):\n    p.g = 0\n    p.r = 0\n    return x\n"));
+  {
+    const std::string one = "def d(x):\n    pass\n\non frame(f):\n    pass\n";
+    s = gps::forge::PutWord(blocks(one), "/hooks/0/body", 0, entry("p.r"));
+    GPS_CHECK(s.script.starts_with("def d(p):\n    p.r = 0\n"));
+    const std::string all_of =
+        "def d(f):\n    pass\n\non frame(f):\n    pass\n";
+    s = gps::forge::PutWord(blocks(all_of), "/hooks/0/body", 0, entry("p.r"));
+    GPS_CHECK(s.script.starts_with("def d(f):\n    for p in f.pixels():\n"));
+  }
+  GPS_CHECK(!gps::forge::MoveBlock(blocks(text), "/hooks/2", "/hooks/3/body", 0)
+                 .why.empty());
+  GPS_CHECK(!gps::forge::TakeBlock(blocks(text), "/hooks/3").why.empty());
+  text = gps::forge::TakeBlock(blocks(text), "/hooks/2").script;
+  text = gps::forge::TakeBlock(blocks(text), "/hooks/0").script;
+  GPS_CHECK_EQ(text, std::string("count_2 = 0\n\non frame(f):\n    n = 0\n"));
+
+  std::puts("-- a name changed at the left edge changes where it is used");
+  text =
+      "count = 0\n\ndef mix(a, b):\n    return a - b\n\n"
+      "on frame(f):\n    count += mix(count, f.width)\n";
+  const auto change = [&](const std::string& slot, const std::string& now) {
+    s = gps::forge::ChangeSlot(blocks(text), slot, now);
+    GPS_CHECK_EQ(s.why, "");
+    text = s.script;
+  };
+  change("/hooks/0/name", "seen");
+  change("/hooks/1/name", "less");
+  change("/hooks/1/params", "b, a");
+  change("/hooks/2/param", "g");
+  GPS_CHECK_EQ(text, std::string("seen = 0\n\ndef less(b, a):\n"
+                                 "    return b - a\n\non frame(g):\n"
+                                 "    seen += less(seen, g.width)\n"));
+  GPS_CHECK(Contains(
+      gps::forge::ChangeSlot(blocks(text), "/hooks/0/name", "less").why,
+      "is taken"));
   return gps::testing::Finish("edit_test");
 }

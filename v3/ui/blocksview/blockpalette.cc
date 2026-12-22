@@ -26,8 +26,11 @@
 #include <QPixmap>
 #include <QPoint>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QSignalBlocker>
 #include <QSize>
 #include <QString>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <Qt>
@@ -90,7 +93,9 @@ class Piece : public QWidget {
     drag->setPixmap(
         BlockPalette::PictureOf(*entry_.Find("block"), devicePixelRatioF()));
     drag->setHotSpot({12, 12});
+    palette_->Hold(true);
     drag->exec(Qt::CopyAction);
+    palette_->Hold(false);
   }
   void mouseDoubleClickEvent(QMouseEvent* /*event*/) override {
     emit palette_->Taken(json::Writer().value(entry_).str());
@@ -128,8 +133,27 @@ BlockPalette::~BlockPalette() = default;
 
 void BlockPalette::Show(const std::string& palette) {
   if (palette == text_) return;
+  const bool first = text_.empty();
   text_ = palette;
-  palette_ = json::Parse(palette).value_or(json::Value{});
+  if (first) {
+    Lay();
+    return;
+  }
+  if (waiting_) return;
+  waiting_ = true;
+  if (!held_) QTimer::singleShot(0, this, &BlockPalette::Lay);
+}
+
+void BlockPalette::Hold(bool held) {
+  held_ = held;
+  if (!held_ && waiting_) QTimer::singleShot(0, this, &BlockPalette::Lay);
+}
+
+void BlockPalette::Lay() {
+  if (held_) return;  // Hold asks again
+  waiting_ = false;
+  const int scrolled = pieces_->verticalScrollBar()->value();
+  palette_ = json::Parse(text_).value_or(json::Value{});
   const std::string was = family_;
   std::vector<std::string> families;
   for (const json::Value& entry : palette_.items) {
@@ -140,6 +164,7 @@ void BlockPalette::Show(const std::string& palette) {
       families.push_back(family);
     }
   }
+  const QSignalBlocker quiet(families_);  // shown once, below
   families_->clear();
   for (const std::string& family : families) {
     QPixmap mark(10, 10);
@@ -150,6 +175,15 @@ void BlockPalette::Show(const std::string& palette) {
   }
   ShowFamily(was);
   if (families_->currentRow() < 0) families_->setCurrentRow(0);
+  if (const QListWidgetItem* item = families_->currentItem()) {
+    family_ = item->text().toStdString();
+    Fill();
+  }
+  if (family_ == was) {
+    QTimer::singleShot(0, this, [this, scrolled] {  // once it is laid out
+      pieces_->verticalScrollBar()->setValue(scrolled);
+    });
+  }
 }
 
 void BlockPalette::ShowFamily(const std::string& family) {

@@ -127,6 +127,15 @@ on frame(f):
   `height`, `format`, `pixels()`), the pixel of a `for p in f.pixels():` (`x`, `y`, and the channels `r`, `g`,
   `b`, `a`, `gray`: a value given to a channel is kept within 0..255), the buffer (`size`, `pts`, `duration`;
   times in nanoseconds, -1: none; `pts` and `duration` can be set), each property by its name (read only).
+- **Kept from one buffer to the next** (15a): `count = 0` at the left edge, above the hook. It begins as a number, a
+  text or `True`/`False`, is changed in the hook as any name (no `global`), and lives as long as the element; each
+  element in a pipeline has its own. In the C++ it is a `struct GpsKept` in the work, held by the one member the
+  `helpers` hole gets (`std::any gps_kept_;`), so what is kept can change without the class changing.
+- **Functions of one's own** (15a): `def half(x):` at the left edge, called from the hook or from another. In the C++
+  a lambda in the work. What each value is given as, and what comes back, is worked out from its calls: a whole
+  number and one with a point become one with a point, other mixtures are an error. A pixel, a sample, the frame or the
+  buffer can be given. It knows what it is given, what is kept and the properties. Errors: it calls itself, `drop` or
+  `stop` in it (the hook's to decide), a value given back only sometimes. One that is never called is warned about.
 - **Statements**: assignment (`=`, `+=`, `-=`, `*=`, `/=`), `if`/`elif`/`else`, `for … in range(…)` and
   `for p in f.pixels()`, `while`, `break`, `continue`, `pass`, `return`, `drop`, `print(…)` (to the
   terminal), `log(…)` (GStreamer's log, `GST_DEBUG=default:4`).
@@ -189,6 +198,13 @@ processing time) are written on the path (not built yet, see 11f).
 **As sentences** (11f): a block says its `phrase`, `set {target} to {value}`, with a JSON pointer for each slot,
 so what draws blocks knows no word of the language. A change by hand is one of four edits (`forge/blocks/edit.h`:
 put, take, move, change a slot), each answering the new script or why not.
+
+**The left edge** (15a): `hooks` holds all that stands there in its order: `keep` ("keep {name}, at first
+{value}") and `function` ("to do {name} with {params}") beside the `hook`. They are put over the hook wherever
+they are let go, with a name not taken yet; they are deleted, not moved; the hook stays. A name changed there
+changes where it is used. The palette also has the script's own words: a block for each kept value and each
+function, given `p` when it works on a pixel. A step that works on a pixel, put in a function, makes the
+function be given the pixel. On the buffer's way a function's steps are told where it is called.
 
 ## 7. Modules (Parnas: one secret each)
 
@@ -286,6 +302,11 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   `analyze_custom_plugin` on its script line, the blocks sent back unchanged give the same script, built and played
   (its pixels read back). Not done: a try with a small model (it spends the user's quota; the kit in
   `~/.cache/gps-mcp-trial` can run it later).
+
+- **15a** (done) – values kept from one buffer to the next, and functions (§4, §6). Checked by playing: an element that
+  counts its frames through a function and clears the red with another, twice in one pipeline, each with its own count
+  (`cli_own_test`). Left in the language: lists, one pixel reached by its place, the bytes of a buffer, DeepStream's
+  results.
 
 A learning page goes with 11a: an element taken apart, each part of `deneme.cpp` beside the C it replaces, for
 someone who has never made one.

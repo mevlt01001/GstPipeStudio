@@ -349,13 +349,14 @@ QColor FamilyColor(std::string_view family) {
     std::string_view name;
     const char* color;
   };
-  static constexpr std::array<Family, 11> kFamilies{{
+  static constexpr std::array<Family, 12> kFamilies{{
       {"Events", "#8a6100"},
       {"Frame", "#4653d9"},
       {"Audio", "#4653d9"},
       {"Buffer", "#4653d9"},
       {"Properties", "#963ca4"},
       {"Variables", "#b4461a"},
+      {"Functions", "#8f3b52"},
       {"Control", "#0f7672"},
       {"Math", "#2f7a3a"},
       {"Output", "#b03a68"},

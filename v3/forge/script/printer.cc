@@ -148,7 +148,8 @@ void Line(const Stmt& s, int depth, std::string& out) {
       out += pad + "continue" + after + "\n";
       return;
     case Stmt::Kind::kReturn:
-      out += pad + "return" + after + "\n";
+      out += pad + "return" +
+             (s.value == nullptr ? "" : " " + Value(*s.value)) + after + "\n";
       return;
   }
 }
@@ -169,13 +170,26 @@ std::string PrintValue(const Expr& value) { return Value(value); }
 
 std::string PrintScript(const Tree& tree) {
   std::string out;
-  for (size_t i = 0; i < tree.hooks.size(); ++i) {
-    const Hook& h = tree.hooks[i];
-    if (i > 0) out += "\n";
-    for (const std::string& note : h.notes) out += Note(note) + "\n";
-    out += "on " + h.name + "(" + h.param +
-           "):" + (h.note.empty() ? "" : "  " + Note(h.note)) + "\n";
-    Lines(h.body, 1, out);
+  for (size_t i = 0; i < tree.tops.size(); ++i) {
+    const Top& t = tree.tops[i];
+    const bool kept = t.kind == Top::Kind::kKept;
+    if (i > 0 && !(kept && tree.tops[i - 1].kind == Top::Kind::kKept)) {
+      out += "\n";
+    }
+    for (const std::string& note : t.notes) out += Note(note) + "\n";
+    const std::string after =
+        (t.note.empty() ? "" : "  " + Note(t.note)) + "\n";
+    if (kept) {
+      out += t.name + " = " + Value(*t.value) + after;
+      continue;
+    }
+    std::string params;
+    for (const std::string& p : t.params) {
+      params += (params.empty() ? "" : ", ") + p;
+    }
+    out += (t.kind == Top::Kind::kHook ? "on " : "def ") + t.name + "(" +
+           params + "):" + after;
+    Lines(t.body, 1, out);
   }
   for (const std::string& note : tree.tail) out += Note(note) + "\n";
   return out;

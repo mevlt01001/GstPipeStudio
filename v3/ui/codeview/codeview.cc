@@ -52,9 +52,9 @@ bool IsWord(QChar c) { return c.isLetterOrNumber() || c == '_'; }
 
 const std::set<std::string_view>& Keywords(CodeView::Language language) {
   static const std::set<std::string_view> kScript{
-      "on",  "for",      "in",   "if",    "elif",  "else", "while",
-      "and", "or",       "not",  "pass",  "drop",  "stop", "break",
-      "cpp", "continue", "True", "False", "return"};
+      "on",  "for",      "in",   "if",    "elif",   "else", "while",
+      "and", "or",       "not",  "pass",  "drop",   "stop", "break",
+      "cpp", "continue", "True", "False", "return", "def"};
   static const std::set<std::string_view> kCpp{
       "auto",     "bool",        "break",     "case",      "catch",
       "char",     "class",       "const",     "constexpr", "continue",

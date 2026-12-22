@@ -24,8 +24,8 @@ namespace gps::forge {
 namespace {
 
 using script::Expr;
-using script::Hook;
 using script::Stmt;
+using script::Top;
 using script::Tree;
 
 const char* const kAssignOps[]{"=", "+=", "-=", "*=", "/="};
@@ -138,29 +138,62 @@ class Writer {
 
   json::Writer w;
 
-  // What is in scope in the hook: what it is given, and a loop's item.
-  void Scope(const Hook& h) {
+  // The script's own functions.
+  void Own(const Tree& tree) {
+    for (const Top& t : tree.tops) {
+      if (t.kind == Top::Kind::kFunction) functions_.insert(t.name);
+    }
+  }
+
+  // What is in scope in a hook: what it is given, and a loop's item.
+  void Scope(const Top& t) {
     names_.clear();
-    names_[h.param] = given_family_;
+    if (t.kind == Top::Kind::kHook && !t.params.empty()) {
+      names_[t.params[0]] = given_family_;
+    }
   }
   void Name(const std::string& name, const std::string& family) {
     names_[name] = family;
   }
 
-  void HookBlock(const Hook& h) {
-    Scope(h);
+  void TopBlock(const Top& t) {
+    Scope(t);
     w.BeginObject();
-    Common("hook", "Events", "hat",
-           event_.empty() ? "when " + h.name + " comes" : event_, h.line);
-    w.Key("phrase").String(
-        (event_.empty() ? "when " + h.name + " comes" : event_) +
-        ", call it {param}");
-    w.Key("name").String(h.name);
-    w.Key("param").String(h.param);
-    Strings("notes", h.notes);
-    if (!h.note.empty()) w.Key("note").String(h.note);
-    w.Key("body");
-    Body(h.body);
+    switch (t.kind) {
+      case Top::Kind::kHook: {
+        const std::string words =
+            event_.empty() ? "when " + t.name + " comes" : event_;
+        Common("hook", "Events", "hat", words, t.line);
+        w.Key("phrase").String(words + ", call it {param}");
+        w.Key("name").String(t.name);
+        w.Key("param").String(t.params.empty() ? "" : t.params[0]);
+        break;
+      }
+      case Top::Kind::kKept:
+        Common("keep", "Variables", "top", "keep", t.line);
+        w.Key("phrase").String("keep {name}, at first {value}");
+        w.Key("name").String(t.name);
+        w.Key("value");
+        Value(*t.value);
+        break;
+      case Top::Kind::kFunction: {
+        Common("function", "Functions", "top", "function", t.line);
+        w.Key("phrase").String("to do {name} with {params}");
+        w.Key("name").String(t.name);
+        std::string params;
+        for (const std::string& p : t.params) {
+          params += (params.empty() ? "" : ", ") + p;
+        }
+        w.Key("params").String(params);
+        break;
+      }
+    }
+    Strings("notes", t.notes);
+    if (!t.note.empty()) w.Key("note").String(t.note);
+    if (t.kind != Top::Kind::kKept) {
+      w.Key("body");
+      Body(t.body);
+    }
     w.End();
   }
 
@@ -209,8 +242,12 @@ class Writer {
           name = s.value->args[0]->text;
         }
         const bool out = name == "print" || name == "log";
-        Common("do", out ? "Output" : "Control", "stack", out ? name : "do",
-               s.line);
+        const bool own = functions_.count(name) > 0;
+        Common("do",
+               out   ? "Output"
+               : own ? "Functions"
+                     : "Control",
+               "stack", out || own ? name : "do", s.line);
         w.Key("phrase").String(DoPhrase(s, name));
         w.Key("value");
         Value(*s.value);
@@ -292,7 +329,14 @@ class Writer {
         Common("continue", "Control", "cap", "next turn", s.line);
         break;
       case Stmt::Kind::kReturn:
-        Common("return", "Control", "cap", "end the work", s.line);
+        if (s.value == nullptr) {
+          Common("return", "Control", "cap", "end the work", s.line);
+          break;
+        }
+        Common("return", "Functions", "cap", "give back", s.line);
+        w.Key("phrase").String("give back {value}");
+        w.Key("value");
+        Value(*s.value);
         break;
     }
     if (!s.note.empty()) w.Key("note").String(s.note);
@@ -375,11 +419,12 @@ class Writer {
     if (properties_.count(e.text)) return "Properties";
     auto it = names_.find(e.text);
     if (it != names_.end() && !it->second.empty()) return it->second;
+    if (functions_.count(e.text)) return "Functions";
     if (OneOf(e.text, kFunctions)) return "Math";
     return otherwise;
   }
 
-  std::set<std::string> properties_;
+  std::set<std::string> properties_, functions_;
   std::string given_family_ = "Buffer";
   std::string event_;                         // the hook's words
   std::map<std::string, std::string> names_;  // in scope: the family of each
@@ -421,16 +466,28 @@ class Reader {
     const json::Value* hooks = Member(all, "hooks", json::Value::Type::kArray);
     if (hooks == nullptr) return std::nullopt;
     for (const json::Value& h : hooks->items) {
-      Hook hook;
-      if (!Is(h, "hook")) {
+      Top top;
+      std::string block;
+      if (!Text(h, "block", block) || !Name(h, "name", top.name) ||
+          !Notes(h, "notes", top.notes) || !Note(h, top.note)) {
         return std::nullopt;
       }
-      if (!Name(h, "name", hook.name) || !Name(h, "param", hook.param) ||
-          !Notes(h, "notes", hook.notes) || !Note(h, hook.note) ||
-          !Body(h, "body", hook.body)) {
+      if (block == "keep") {
+        top.kind = Top::Kind::kKept;
+        top.value = Value(h, "value");
+        if (top.value == nullptr) return std::nullopt;
+      } else if (block == "hook") {
+        top.params.emplace_back();
+        if (!Name(h, "param", top.params[0])) return std::nullopt;
+      } else if (block == "function") {
+        top.kind = Top::Kind::kFunction;
+        if (!Names(h, "params", top.params)) return std::nullopt;
+      } else {
+        Fail("\"" + block + "\" is not a block that stands at the left edge");
         return std::nullopt;
       }
-      tree.hooks.push_back(std::move(hook));
+      if (block != "keep" && !Body(h, "body", top.body)) return std::nullopt;
+      tree.tops.push_back(std::move(top));
     }
     if (all.Find("notes") != nullptr && !Notes(all, "notes", tree.tail)) {
       return std::nullopt;
@@ -462,16 +519,33 @@ class Reader {
     return true;
   }
 
-  bool Is(const json::Value& v, const char* block) {
-    const json::Value* m = v.Find("block");
-    if (m != nullptr && m->text == block) return true;
-    return Fail(std::string("a ") + block + " block is needed here");
-  }
-
   bool Name(const json::Value& v, const char* key, std::string& out) {
     if (!Text(v, key, out)) return false;
     if (!IsName(out)) {
       return Fail("\"" + out + "\" is not a name: letters, digits and _");
+    }
+    return true;
+  }
+
+  // "x, y": names with commas between them.
+  bool Names(const json::Value& v, const char* key,
+             std::vector<std::string>& out) {
+    std::string text;
+    if (!Text(v, key, text)) return false;
+    std::string name;
+    for (const char c : text + ",") {
+      if (c == ' ') continue;
+      if (c != ',') {
+        name += c;
+        continue;
+      }
+      if (name.empty() && out.empty() && text.find(',') == std::string::npos) {
+        return true;  // it is given nothing
+      }
+      if (!IsName(name)) {
+        return Fail("\"" + text + "\" is not a list of names: `x`, or `x, y`");
+      }
+      out.push_back(std::exchange(name, ""));
     }
     return true;
   }
@@ -528,6 +602,10 @@ class Reader {
         {"continue", Stmt::Kind::kContinue}, {"return", Stmt::Kind::kReturn}};
     if (auto it = kSimple.find(block); it != kSimple.end()) {
       s.kind = it->second;
+      if (block == "return" && v.Find("value") != nullptr) {
+        s.value = Value(v, "value");
+        return s.value != nullptr;
+      }
       return true;
     }
     if (block == "set") {
@@ -704,7 +782,7 @@ class Reader {
 const ScriptWord* SetterOf(const ScriptWord& word,
                            const std::vector<ScriptWord>& words) {
   for (const ScriptWord& w : words) {
-    if (w.script == word.script + " = 0") return &w;
+    if (w.script.starts_with(word.script + " = ")) return &w;
   }
   return nullptr;
 }
@@ -729,7 +807,8 @@ std::string Indented(const std::string& text, const std::string& pad) {
 // It stands under a loop over the frame's or the samples' own parts.
 bool LoopOver(const ScriptWord& word) {
   return !word.inside.empty() &&
-         (word.family == "Frame" || word.family == "Audio");
+         (word.family == "Frame" || word.family == "Audio" ||
+          (word.family == "Functions" && word.inside.starts_with("for ")));
 }
 
 // A palette entry's "set" (the step that sets a value) and "wrapped" (the
@@ -737,18 +816,26 @@ bool LoopOver(const ScriptWord& word) {
 void Step(Writer& writer, const ScriptWord& step, const std::string& hook,
           bool set) {
   std::vector<ScriptProblem> problems;
+  const bool loops = !step.inside.empty();
   const Tree tree = script::ParseScript(
-      hook + "\n    " + step.inside + "\n        " + step.script + "\n",
+      hook + "\n    " + (loops ? step.inside + "\n        " : "") +
+          step.script + "\n",
       problems);
   if (!problems.empty()) return;
-  const Stmt& loop = tree.hooks[0].body.front();
-  writer.Scope(tree.hooks[0]);
+  if (!loops) {  // it stands anywhere: what is kept
+    writer.Scope(tree.tops[0]);
+    writer.w.Key("set");
+    writer.Statement(tree.tops[0].body.front());
+    return;
+  }
+  const Stmt& loop = tree.tops[0].body.front();
+  writer.Scope(tree.tops[0]);
   if (set) {
     writer.w.Key("set");
     writer.Name(loop.op, step.family);
     writer.Statement(loop.blocks[0].front());
   }
-  writer.Scope(tree.hooks[0]);
+  writer.Scope(tree.tops[0]);
   writer.w.Key("wrapped");
   writer.Statement(loop);
 }
@@ -760,9 +847,10 @@ ScriptBlocks BlocksOf(const Spec& spec, std::string_view text) {
   const Tree tree = script::ParseScript(text, out.problems);
   if (!out.problems.empty()) return out;
   Writer writer(spec);
+  writer.Own(tree);
   writer.w.BeginObject();
   writer.w.Key("hooks").BeginArray();
-  for (const Hook& h : tree.hooks) writer.HookBlock(h);
+  for (const Top& t : tree.tops) writer.TopBlock(t);
   writer.w.End();
   writer.Strings("notes", tree.tail);
   writer.w.End();
@@ -786,9 +874,11 @@ BlocksScript ScriptOf(std::string_view json) {
   return {std::move(text), ""};
 }
 
-std::string PaletteOf(const Spec& spec) {
-  const std::vector<ScriptWord> words = WordsOf(spec);
+std::string PaletteOf(const Spec& spec, std::string_view script) {
+  const std::vector<ScriptWord> words = WordsOf(spec, script);
   Writer writer(spec);
+  std::vector<ScriptProblem> unread;
+  writer.Own(script::ParseScript(script, unread));
   writer.w.BeginArray();
   if (words.empty()) {
     writer.w.End();
@@ -797,22 +887,23 @@ std::string PaletteOf(const Spec& spec) {
   const std::string hook = words[0].script;
   for (const ScriptWord& word : words) {
     // The word placed in a hook, so that it is read with what it stands in.
-    std::string text = hook + "\n";
-    std::string pad = "    ";
-    if (!word.inside.empty()) {
+    const bool top = word.shape == "top" || word.shape == "hat";
+    const bool in_function = word.inside.starts_with("def ");
+    std::string text = top ? "" : (in_function ? word.inside : hook) + "\n";
+    std::string pad = top ? "" : "    ";
+    if (!word.inside.empty() && !in_function) {
       text += pad + word.inside + "\n";
       pad += "    ";
     }
     const bool value = word.shape == "reporter" || word.shape == "boolean";
     std::string body = value ? "gps_value = " + word.script : word.script;
-    if (word.shape == "hat") body = "pass";
     if (body.back() == ':') body += "\n    pass";
     text += Indented(body, pad);
     if (word.family == "Notes") text += pad + "pass\n";
     std::vector<ScriptProblem> problems;
     Tree tree = script::ParseScript(text, problems);
-    if (!problems.empty() || tree.hooks.empty()) continue;
-    std::vector<Stmt>* body_of = &tree.hooks[0].body;
+    if (!problems.empty() || tree.tops.empty()) continue;
+    std::vector<Stmt>* body_of = &tree.tops[0].body;
     if (!word.inside.empty() && !body_of->empty() &&
         !body_of->front().blocks.empty()) {
       body_of = &body_of->front().blocks[0];
@@ -824,13 +915,13 @@ std::string PaletteOf(const Spec& spec) {
     writer.w.Key("script").String(word.script);
     writer.w.Key("inside").String(word.inside);
     writer.w.Key("block");
-    if (word.shape == "hat") {
-      tree.hooks[0].body.clear();
-      writer.HookBlock(tree.hooks[0]);
+    if (top) {
+      tree.tops[0].body.clear();
+      writer.TopBlock(tree.tops[0]);
     } else if (!body_of->empty()) {
-      writer.Scope(tree.hooks[0]);
-      if (!word.inside.empty()) {
-        writer.Name(tree.hooks[0].body.front().op, word.family);
+      writer.Scope(tree.tops[0]);
+      if (!word.inside.empty() && !in_function) {
+        writer.Name(tree.tops[0].body.front().op, word.family);
       }
       Stmt& s = body_of->front();
       for (auto& b : s.blocks) Empty(b);

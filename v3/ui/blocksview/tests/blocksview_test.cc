@@ -201,5 +201,43 @@ int main(int argc, char** argv) {
        view.RectOf("/hooks/0")->bottomLeft() + QPointF(30, 8));
   GPS_CHECK_EQ(script, std::string("on frame(f):\n    for p in f.pixels():\n"
                                    "        p.r = 0\n"));
+
+  std::puts("-- the left edge: put over all there is; it goes with Delete");
+  Drop(view, BlockPalette::kEntry, Entry(spec, "count = 0"), {60, 200});
+  Drop(view, BlockPalette::kEntry, Entry(spec, "def my_function(x):"),
+       {60, 200});
+  GPS_CHECK(script.starts_with(
+      "count = 0\n\ndef my_function(x):\n    pass\n\non frame(f):\n"));
+  QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
+                    Middle(view, "/hooks/1/name"));
+  edit = view.findChild<QLineEdit*>("SlotEdit");
+  GPS_CHECK(edit != nullptr && edit->text() == "my_function");
+  edit->setText("half");
+  QTest::keyClick(edit, Qt::Key_Return);
+  GPS_CHECK(Contains(script, "def half(x):\n"));
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  view.Choose(3);  // the function: a double click goes on in it
+  view.Add(Entry(spec, "return x"));
+  GPS_CHECK(Contains(script, "(x):\n    return x\n"));
+  view.Choose(1);  // what is kept holds no blocks: the hook's end
+  view.Add(Entry(spec, "n = 0"));
+  GPS_CHECK(script.ends_with("p.r = 0\n    n = 0\n"));
+  view.resize(view.sizeHint());
+  view.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
+                   "/blocks-own.png");
+  palette.ShowFamily("Functions");
+  GPS_CHECK_EQ(palette.shown(), 2);
+  palette.Hold(true);  // while a piece is dragged, the pieces stay
+  palette.Show(gps::forge::PaletteOf(spec, script));
+  QTest::qWait(20);
+  GPS_CHECK_EQ(palette.shown(), 2);
+  palette.Hold(false);
+  QTest::qWait(20);
+  GPS_CHECK_EQ(palette.shown(), 3);
+  palette.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
+                      "/palette-own.png");
+  view.Choose(1);
+  view.TakeChosen();
+  GPS_CHECK(script.starts_with("def half(x):\n"));
   return gps::testing::Finish("blocksview_test");
 }

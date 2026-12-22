@@ -82,7 +82,8 @@ struct Stmt {
   Kind kind = Kind::kPass;
   std::string op;  // an assignment's "=", "+=" …; a for's variable
   std::unique_ptr<Expr> target, value;  // assign: target = value; expr and
-                                        // while: value; for: in value
+                                        // while: value; for: in value;
+                                        // return: value, or nullptr
   std::vector<std::unique_ptr<Expr>> conditions;  // if, then each elif
   std::vector<std::vector<Stmt>> blocks;  // if: one per condition, then else;
                                           // for, while: one
@@ -91,8 +92,17 @@ struct Stmt {
   int line = 0, column = 0;
 };
 
-struct Hook {
-  std::string name, param;
+// What stands at the left edge.
+struct Top {
+  enum class Kind {
+    kHook,      // on name(params[0]):
+    kKept,      // name = value: kept from one buffer to the next
+    kFunction,  // def name(params):
+  };
+  Kind kind = Kind::kHook;
+  std::string name;
+  std::vector<std::string> params;  // a hook's: one, or none
+  std::unique_ptr<Expr> value;      // a kept one's first
   int line = 0, column = 0;
   std::vector<Stmt> body;
   std::vector<std::string> notes;  // the comments above it
@@ -100,8 +110,8 @@ struct Hook {
 };
 
 struct Tree {
-  std::vector<Hook> hooks;
-  std::vector<std::string> tail;  // comments below the last hook
+  std::vector<Top> tops;
+  std::vector<std::string> tail;  // comments below the last one
 };
 
 // comments: those Lex found; each is kept in the tree where it stands.

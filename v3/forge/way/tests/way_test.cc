@@ -62,6 +62,19 @@ int main() {
                   "Your C++ runs | f.height(); @12\n"
                   "Goes out at src | the same one, changed\n"));
 
+  std::puts("-- a function's steps are told where it is called");
+  const std::string own = Told(WayOf(tint,
+                                     "def dim(p):\n    p.r = 0\n    return\n"
+                                     "def again():\n    again()\n"
+                                     "on frame(f):\n    for p in f.pixels():\n"
+                                     "        dim(p)\n    again()\n"));
+  GPS_CHECK(gps::testing::Contains(own,
+                                   "  Your dim runs | dim(p) @8\n"
+                                   "    The pixel's red changes | p.r = 0 @2\n"
+                                   "    Back from there @3\n"
+                                   "Your again runs | again() @9\n"
+                                   "  again() @5\n"));
+
   std::puts("-- the other kinds begin and end their own way");
   GPS_CHECK_EQ(
       Told(WayOf(Starter("s", "S", Archetype::kSource),

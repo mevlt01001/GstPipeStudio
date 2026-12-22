@@ -113,7 +113,8 @@ class ElementStudio : public QWidget {
   QWidget* Bottom();
   void Connect();
 
-  void Load();        // all of it from the file
+  void Load();  // all of it from the file
+  void ShowWords(const std::string& script);
   void ReadScript();  // the script as it stands: its problems, its C++
   void ShowParts();   // the file's parts, as they are now
   void ShowSpec();    // what the definition says

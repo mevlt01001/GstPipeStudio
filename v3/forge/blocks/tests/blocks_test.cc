@@ -236,6 +236,38 @@ int main() {
     general.ports.back().name = "other";
     GPS_CHECK_EQ(PaletteOf(general), "[]");
   }
+  std::puts("-- what stands at the left edge, and the script's own blocks");
+  {
+    const std::string own =
+        "# seen\ncount = 0\n\ndef dim(p, by):\n    p.r -= by\n\n"
+        "def twice(x):\n    return x * 2\n\non frame(f):\n    count += 1\n"
+        "    for p in f.pixels():\n        dim(p, twice(count))\n";
+    const std::string json = BlocksOf(Filter(), own).json;
+    GPS_CHECK_EQ(Back(json), own);
+    const auto all = gps::json::Parse(json);
+    const auto& tops = all->Find("hooks")->items;
+    GPS_CHECK_EQ(tops[0].Find("phrase")->text, "keep {name}, at first {value}");
+    GPS_CHECK_EQ(tops[1].Find("params")->text, "p, by");
+    GPS_CHECK_EQ(tops[2].Find("body")->items[0].Find("phrase")->text,
+                 "give back {value}");
+    GPS_CHECK_EQ(
+        FamilyOf(&tops[3].Find("body")->items[1].Find("body")->items[0]),
+        "Functions");
+    const auto palette = gps::json::Parse(PaletteOf(Filter(), own));
+    std::string found;
+    for (const auto& entry : palette->items) {
+      if (entry.Find("family")->text == "Functions") {
+        found += entry.Find("script")->text + "|";
+      }
+    }
+    GPS_CHECK_EQ(found, "def my_function(x):|return x|dim(p, 0)|twice(0)|");
+    GPS_CHECK_EQ(
+        Back(R"({"hooks":[{"block":"function","name":"a","params":"x,,y",)"
+             R"("body":[]}]})"),
+        "why: \"x,,y\" is not a list of names: `x`, or `x, y`");
+    GPS_CHECK_EQ(Back(R"({"hooks":[{"block":"set","name":"a"}]})"),
+                 "why: \"set\" is not a block that stands at the left edge");
+  }
   std::puts("-- each block's sentence, its slots named by where they are");
   {
     const auto all = gps::json::Parse(

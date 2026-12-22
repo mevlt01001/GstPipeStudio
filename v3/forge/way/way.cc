@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,8 +51,13 @@ std::string Without(const std::string& text, std::string_view head) {
 
 class Teller {
  public:
-  Teller(std::string_view script, std::vector<WayStep>& steps)
-      : script_(script), steps_(steps) {}
+  Teller(std::string_view script, const script::Tree& tree,
+         std::vector<WayStep>& steps)
+      : script_(script), steps_(steps) {
+    for (const script::Top& t : tree.tops) {
+      if (t.kind == script::Top::Kind::kFunction) functions_[t.name] = &t;
+    }
+  }
 
   void Body(const std::vector<Stmt>& body, int depth) {
     for (const Stmt& s : body) Statement(s, depth);
@@ -117,6 +123,11 @@ class Teller {
       Add("A line goes to the terminal", line, s.line, depth);
     } else if (name == "log") {
       Add("A line goes to the log", line, s.line, depth);
+    } else if (functions_.count(name) && open_.insert(name).second) {
+      // What it does, there where it is called; not again within itself.
+      Add("Your " + name + " runs", line, s.line, depth);
+      Body(functions_[name]->body, depth + 1);
+      open_.erase(name);
     } else {
       Add(line, "", s.line, depth);
     }
@@ -149,7 +160,8 @@ class Teller {
       case Stmt::Kind::kContinue:
         return Add("On with the next turn", "", s.line, depth);
       case Stmt::Kind::kReturn:
-        return Add("The work ends here", "", s.line, depth);
+        return Add(open_.empty() ? "The work ends here" : "Back from there", "",
+                   s.line, depth);
       case Stmt::Kind::kPass:
       case Stmt::Kind::kNote:
         return;  // nothing happens to the buffer
@@ -158,6 +170,8 @@ class Teller {
 
   std::string_view script_;
   std::vector<WayStep>& steps_;
+  std::map<std::string, const script::Top*> functions_;
+  std::set<std::string> open_;  // those whose steps are being told
 };
 
 const Port* First(const Spec& spec, Direction direction) {
@@ -201,8 +215,10 @@ std::vector<WayStep> WayOf(const Spec& spec, std::string_view text) {
   } else {
     std::vector<ScriptProblem> problems;
     const script::Tree tree = script::ParseScript(text, problems);
-    Teller teller(text, steps);
-    for (const script::Hook& h : tree.hooks) teller.Body(h.body, 0);
+    Teller teller(text, tree, steps);
+    for (const script::Top& t : tree.tops) {
+      if (t.kind == script::Top::Kind::kHook) teller.Body(t.body, 0);
+    }
   }
 
   if (out == nullptr) {

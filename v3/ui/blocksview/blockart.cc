@@ -98,6 +98,7 @@ struct BlockArt::Node {
   QColor fill;
   std::string pointer, script;
   bool mono = false;
+  bool given = false;  // a name this block gives: a click writes in it
   double width = 0, height = 0;
 };
 
@@ -167,6 +168,7 @@ std::vector<BlockArt::Node> BlockArt::Sentence(
       Node n = Field(held->text, pointer + slot, held->text);
       n.form = Node::Form::kRound;
       n.fill = QColor(0, 0, 0, 60);
+      n.given = true;
       row.push_back(n);
     }
     at = close + 1;
@@ -212,7 +214,7 @@ void BlockArt::DrawNode(const Node& n, double x, double middle,
   shape.fill = field ? QColor(Qt::white) : n.fill;
   shape.pen = field ? QColor(Qt::transparent) : QColor(255, 255, 255, 80);
   items_.push_back(shape);
-  slots_.push_back({rect, n.pointer, n.script, field, false});
+  slots_.push_back({rect, n.pointer, n.script, field || n.given, false});
   if (n.kids.empty()) {
     items_.push_back({.pen = field ? QColor("#181a1f") : QColor(Qt::white),
                       .text = n.text,
@@ -265,7 +267,7 @@ double BlockArt::Body(const Value& body, const std::string& pointer, double x,
 
 double BlockArt::Holder(const Value& s, const std::string& pointer,
                         const std::vector<std::string>& phrases,
-                        const std::vector<std::string>& bodies, bool hat,
+                        const std::vector<std::string>& bodies, bool edge,
                         double x, double y) {
   const QColor fill = qtui::FamilyColor(Text(s, "family"));
   const size_t behind = items_.size();  // its shape goes under what it holds
@@ -274,19 +276,22 @@ double BlockArt::Holder(const Value& s, const std::string& pointer,
   const double top = y;
   for (size_t i = 0; i < bodies.size(); ++i) {
     const std::vector<Node> row = Sentence(phrases[i], s, pointer);
-    const double height = RowHeight(row) + (hat ? 20 : 12);
+    const double height = RowHeight(row) + (edge ? 20 : 12);
     const QRectF head(x, y, std::max(120.0, RowWidth(row) + 2 * kSide), height);
-    path.addPath(Tabbed(head, hat && i == 0, kArm + 18));
-    if (i == 0) heads_.push_back({head, pointer, LineOf(s), hat});
-    DrawRow(row, x + kSide, head.center().y() + (hat ? 2 : 0), Qt::white);
+    path.addPath(Tabbed(head, edge && i == 0, kArm + 18));
+    if (i == 0) {
+      heads_.push_back(
+          {head, pointer, LineOf(s), edge, Text(s, "block") == "hook"});
+    }
+    DrawRow(row, x + kSide, head.center().y() + (edge ? 2 : 0), Qt::white);
     Reach(head.right(), head.bottom());
     const Value* body = json::At(s, bodies[i]);
     y = Body(body == nullptr ? Value{} : *body, pointer + bodies[i], x + kArm,
              head.bottom());
   }
-  path.addRect(QRectF(x, top + (hat ? 24 : kRadius), kArm,
-                      y - top - (hat ? 24 : kRadius)));
-  path.addPath(Tabbed(QRectF(x, y, 120, kFoot), false, hat ? -1 : 18));
+  path.addRect(QRectF(x, top + (edge ? 24 : kRadius), kArm,
+                      y - top - (edge ? 24 : kRadius)));
+  path.addPath(Tabbed(QRectF(x, y, 120, kFoot), false, edge ? -1 : 18));
   items_.insert(items_.begin() + static_cast<std::ptrdiff_t>(behind),
                 {.path = path.simplified(),
                  .fill = fill,
@@ -309,12 +314,12 @@ double BlockArt::Statement(const Value& s, const std::string& pointer, double x,
     }
     return Holder(s, pointer, phrases, bodies, false, x, y);
   }
-  if (block == "for" || block == "while" || block == "hook") {
-    return Holder(s, pointer, {Text(s, "phrase")}, {"/body"}, block == "hook",
-                  x, y);
+  const bool top = block == "hook" || block == "function";
+  if (block == "for" || block == "while" || top) {
+    return Holder(s, pointer, {Text(s, "phrase")}, {"/body"}, top, x, y);
   }
 
-  const bool note = block == "note";
+  const bool note = block == "note", keep = block == "keep";
   QColor fill = qtui::FamilyColor(Text(s, "family"));
   const qtui::Colors& c = qtui::Current();
   std::vector<Node> row;
@@ -346,12 +351,13 @@ double BlockArt::Statement(const Value& s, const std::string& pointer, double x,
   }
   const QRectF rect(x, y, RowWidth(row) + 2 * kSide, RowHeight(row) + 12);
   items_.push_back(
-      {.path = Tabbed(rect, false, note || Text(s, "shape") == "cap" ? -1 : 18),
+      {.path = Tabbed(rect, false,
+                      note || keep || Text(s, "shape") == "cap" ? -1 : 18),
        .fill = fill,
        .pen = note ? c.note_ink : QColor(Qt::transparent),
        .dashed = note,
        .line = LineOf(s)});
-  heads_.push_back({rect, pointer, LineOf(s), false});
+  heads_.push_back({rect, pointer, LineOf(s), keep, false});
   if (block == "cpp") {
     const QRectF code(x + kSide + row[0].width + kGap,
                       rect.center().y() - row[1].height / 2, row[1].width,
@@ -392,7 +398,9 @@ void BlockArt::LayBlocks(const Value& blocks) {
   double y = 0;
   const Value* hooks = blocks.Find("hooks");
   for (size_t i = 0; hooks != nullptr && i < hooks->items.size(); ++i) {
-    y = Statement(hooks->items[i], "/hooks/" + std::to_string(i), 0, y) + 24;
+    const Value& top = hooks->items[i];
+    y = Statement(top, "/hooks/" + std::to_string(i), 0, y) +
+        (Text(top, "block") == "keep" ? 10 : 24);
   }
 }
 

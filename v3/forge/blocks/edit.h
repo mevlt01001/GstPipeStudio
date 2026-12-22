@@ -23,7 +23,8 @@ BlocksScript PutBlock(std::string_view blocks, const std::string& body,
                       int index, std::string_view block);
 // entry: a palette entry's JSON, put as a person means it: a value that can be
 // set becomes the step that sets it, and a step that needs a loop over the
-// frame's pixels (or the samples) brings it when it is put outside of one.
+// frame's pixels (or the samples) brings it when it is put outside of one; in
+// a function, that is given the pixel instead.
 BlocksScript PutWord(std::string_view blocks, const std::string& body,
                      int index, std::string_view entry);
 BlocksScript TakeBlock(std::string_view blocks, const std::string& statement);
@@ -32,6 +33,7 @@ BlocksScript MoveBlock(std::string_view blocks, const std::string& statement,
                        const std::string& body, int index);
 // text: a value as the script writes it ("p.r + amount"); for a name, a
 // note, a text or an operation, that; for a C++ block's "lines", the lines.
+// A name at the left edge, or of what is given there, changes where it is used.
 BlocksScript ChangeSlot(std::string_view blocks, const std::string& slot,
                         const std::string& text);
 

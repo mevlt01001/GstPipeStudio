@@ -519,7 +519,10 @@ void ElementStudio::ReadScript() {
         {p.severity == "error", p.message, p.fix, p.line, p.column, "", 0});
   }
   const forge::ScriptBlocks blocks = forge::BlocksOf(spec_, text);
-  if (!blocks.json.empty()) blocks_->Show(blocks.json);
+  if (!blocks.json.empty()) {
+    blocks_->Show(blocks.json);
+    ShowWords(text);
+  }
   banner_->setVisible(blocks.json.empty());
   blocks_->setEnabled(!blocks.json.empty());
   if (blocks.json.empty()) {
@@ -594,10 +597,16 @@ void ElementStudio::ShowSpec() {
                  : " (" + Escaped(p.min) + " – " + Escaped(p.max) + ")");
   }
   definition_->setText(text);
-  palette_->Show(forge::PaletteOf(spec_));
+  ShowWords(script_->Code());
+  if (!scripted_) way_->Show(forge::WayOf(spec_, ""));
+}
+
+// What can be written: the kind's words, the definition's and the script's own.
+void ElementStudio::ShowWords(const std::string& script) {
+  palette_->Show(forge::PaletteOf(spec_, script));
   std::vector<CodeView::Word> words;
   std::vector<std::string> names;
-  for (const forge::ScriptWord& w : forge::WordsOf(spec_)) {
+  for (const forge::ScriptWord& w : forge::WordsOf(spec_, script)) {
     if (w.shape != "hat" && w.script.find('\n') == std::string::npos) {
       words.push_back({w.script, w.words});
     }
@@ -605,7 +614,6 @@ void ElementStudio::ShowSpec() {
   for (const forge::Property& p : spec_.properties) names.push_back(p.name);
   script_->SetWords(words);
   script_->SetNames(names);
-  if (!scripted_) way_->Show(forge::WayOf(spec_, ""));
 }
 
 // ---- following each other

@@ -27,13 +27,14 @@ class BlockArt {
     QRectF rect;
     std::string pointer;
     int line = 0;
+    bool top = false;  // at the left edge: it is not dragged
     bool hat = false;  // the hook: it stays
   };
   struct Slot {  // a value: where another may go
     QRectF rect;
     std::string pointer;
     std::string text;    // as the script writes it
-    bool field = false;  // a white one: a click writes in it
+    bool field = false;  // a click writes in it
     bool lines = false;  // C++: more than one line
   };
   struct Place {  // between two statements
@@ -85,7 +86,7 @@ class BlockArt {
                    double y);
   double Holder(const json::Value& s, const std::string& pointer,
                 const std::vector<std::string>& phrases,
-                const std::vector<std::string>& bodies, bool hat, double x,
+                const std::vector<std::string>& bodies, bool edge, double x,
                 double y);
   double Body(const json::Value& body, const std::string& pointer, double x,
               double y);

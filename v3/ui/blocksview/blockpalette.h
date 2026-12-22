@@ -28,9 +28,14 @@ class BlockPalette : public QWidget {
   BlockPalette& operator=(const BlockPalette&) = delete;
   ~BlockPalette() override;
 
-  void Show(const std::string& palette);  // forge::PaletteOf's JSON
+  // forge::PaletteOf's JSON. What takes the place of another is shown once the
+  // piece that is dragged or clicked is let go: it is one of those that go.
+  void Show(const std::string& palette);
   void ShowFamily(const std::string& family);
   int shown() const;  // the blocks of the family
+
+  // Around a piece's drag: what Show is told meanwhile waits.
+  void Hold(bool held);
 
   // A block as it is dragged.
   static QPixmap PictureOf(const json::Value& block, double ratio);
@@ -39,9 +44,11 @@ class BlockPalette : public QWidget {
   void Taken(const std::string& entry);  // double-clicked
 
  private:
+  void Lay();
   void Fill();
 
   std::string text_;
+  bool held_ = false, waiting_ = false;
   json::Value palette_;
   std::string family_;
   QListWidget* families_;

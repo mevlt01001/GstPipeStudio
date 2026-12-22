@@ -142,9 +142,15 @@ void BlocksView::Tell(const Answer& answer) {
 }
 
 void BlocksView::Add(const std::string& entry) {
-  std::string body = "/hooks/0/body";
+  std::string body;                             // the hook's
   int index = std::numeric_limits<int>::max();  // the end
-  if (const BlockArt::Head* head = Chosen(); head != nullptr && !head->hat) {
+  const BlockArt::Head* head = Chosen();
+  const auto all = json::Parse(blocks_);
+  if (head != nullptr && head->top) {  // in it, when it holds blocks
+    if (all && json::At(*all, head->pointer + "/body") != nullptr) {
+      body = head->pointer + "/body";
+    }
+  } else if (head != nullptr) {
     const size_t slash = head->pointer.rfind('/');
     body = head->pointer.substr(0, slash);
     index = std::stoi(head->pointer.substr(slash + 1)) + 1;
@@ -231,7 +237,7 @@ void BlocksView::mouseMoveEvent(QMouseEvent* event) {
   const BlockArt::Head* head =
       HeadAt(QPointF(*pressed_) - QPointF(kMargin, kMargin));
   pressed_.reset();
-  if (head == nullptr || head->hat) return;
+  if (head == nullptr || head->top) return;
   const auto all = json::Parse(blocks_);
   const json::Value* block = all ? json::At(*all, head->pointer) : nullptr;
   if (block == nullptr) return;
@@ -334,6 +340,9 @@ std::optional<BlocksView::Target> BlocksView::TargetOf(const QMimeData& data,
     const auto word = json::Parse(Held(data, BlockPalette::kEntry));
     const json::Value* shape = word ? word->Find("shape") : nullptr;
     if (shape == nullptr) return std::nullopt;
+    if (shape->text == "top") {  // over all there is, wherever it is let go
+      return Target{"", 0, QRectF(0, -8, 176, 4)};
+    }
     if (shape->text == "reporter" || shape->text == "boolean") {
       const BlockArt::Slot* slot = SlotAt(at);
       if (slot != nullptr && !slot->lines) {
@@ -388,7 +397,7 @@ void BlocksView::dropEvent(QDropEvent* event) {
   update();
   if (!target) {
     if (event->mimeData()->hasFormat(BlockPalette::kEntry)) {
-      Tell(forge::PutWord(blocks_, "/hooks/0/body", 0,
+      Tell(forge::PutWord(blocks_, "", 0,
                           Held(*event->mimeData(), BlockPalette::kEntry)));
     }
     return;
