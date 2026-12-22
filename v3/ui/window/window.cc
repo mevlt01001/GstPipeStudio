@@ -53,6 +53,7 @@
 #include "qtui/prompt.h"
 #include "qtui/splitter.h"
 #include "qtui/theme.h"
+#include "ui/aiguest/aiguest.h"
 #include "ui/canvas/canvas.h"
 #include "ui/document/document.h"
 #include "ui/drawer/elementlist.h"
@@ -80,6 +81,7 @@ QLabel* Title(const char* text) {  // a pane's name, over it
 
 constexpr int kSayMs = 6000;
 constexpr int kCenterWidth = 480;   // a pipeline's tab, at least
+constexpr int kAiName = 40;         // letters of a client's name
 constexpr std::size_t kRecent = 8;  // files of File > Open Recent
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
@@ -114,6 +116,7 @@ Window::Window(engine::Engine& engine, Folders folders,
       status_(new QLabel),
       cancel_(new QPushButton("Cancel")),
       retry_(new QPushButton("Retry")),
+      ai_(new QLabel),
       custom_(
           library_, *prompt_, background_, folders_.elements,
           {.busy = [this](int change) { Busy(change); },
@@ -154,10 +157,28 @@ Window::Window(engine::Engine& engine, Folders folders,
       Target().Restore(backup);
     }
   }
+  if (!folders_.ai_socket.empty()) {
+    guest_ = std::make_unique<AiGuest>(
+        folders_.ai_socket,
+        AiGuest::Window{.front = [this]() -> Document& { return document(); },
+                        .open = [this](const std::string& path) { Open(path); },
+                        .reread =
+                            [this] {
+                              library_.Refresh();
+                              ListElements();
+                              for (Document* d : Documents()) d->ReadCatalog();
+                            }});
+    connect(guest_.get(), &AiGuest::Did, this,
+            [this](const std::string& who, const std::string& what) {
+              ShowAi(who, what);
+            });
+  }
+  ai_action_->setVisible(guest_ != nullptr);
   RefreshNow();
 }
 
 Window::~Window() {
+  guest_.reset();               // nobody comes in any more
   custom_.Cancel();             // not waited for long
   tabs_->disconnect(this);      // no current tab while they go
   while (tabs_->count() > 0) {  // each one's work ended before the rest goes
@@ -202,6 +223,30 @@ void Window::Remember(const std::string& path) {
   }
   ShowRecent(paths);
   emit RecentChanged(recent_);
+}
+
+void Window::LetAi(bool on) {
+  if (!guest_) return;
+  std::optional<std::string> why;
+  if (on) {
+    why = guest_->Start();
+    if (why) Say("AI clients cannot work here: " + *why);
+  } else {
+    guest_->Stop();
+    ai_->hide();
+  }
+  ai_action_->setChecked(on && !why);
+}
+
+void Window::ShowAi(const std::string& who, const std::string& what) {
+  const QString name = Q(who).left(kAiName);
+  ai_->setText("AI: " + name);
+  ai_->show();
+  if (what.empty()) return;
+  ai_->setToolTip(name + " works on the document in front. Last: " + Q(what) +
+                  ".\nCtrl+Z takes a change back; View > Let AI Clients Work "
+                  "Here ends it");
+  Say(name.toStdString() + ": " + what);
 }
 
 void Window::ShowScheme(qtui::Scheme scheme) {
@@ -333,6 +378,10 @@ void Window::Lay() {
   whole_layout->addWidget(panes_, 1);
   setCentralWidget(whole);
   palette_ = new CommandPalette(this);
+  ai_->setObjectName("Ai");
+  ai_->setTextFormat(Qt::PlainText);
+  ai_->hide();
+  statusBar()->addPermanentWidget(ai_);
   statusBar()->addPermanentWidget(status_);
   statusBar()->addPermanentWidget(cancel_);
   // Its place is kept: the canvas does not move when a validation starts.
@@ -456,6 +505,15 @@ void Window::BuildView(QMenu* view) {
     schemes_[scheme] = a;
   }
   schemes_[qtui::Scheme::kSystem]->setChecked(true);
+  ai_action_ = view->addAction("Let AI &Clients Work Here");
+  ai_action_->setCheckable(true);
+  ai_action_->setToolTip(
+      "Claude Code and others, through gps-mcp, change the pipeline in front; "
+      "each change can be undone");
+  connect(ai_action_, &QAction::triggered, this, [this](bool on) {
+    LetAi(on);
+    emit AiLet(on);
+  });
   view->addSeparator();
   const auto add = [&](const char* text, const char* keys, auto does) {
     QAction* a = view->addAction(text);

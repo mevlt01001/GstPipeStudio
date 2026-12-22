@@ -98,6 +98,16 @@ class Document : public QWidget {
   // From the history: as an earlier version was; when: how it was shown.
   void BackTo(const std::string& version, const std::string& when);
 
+  // From outside the window (an AI client): another state of it, as one step;
+  // CanChange() first. A save that asks nothing: the string says why not.
+  bool CanChange() const;  // nothing runs or is at work
+  void Become(const model::Graph& graph);
+  std::optional<std::string> SaveTo(const std::string& path, bool overwrite) {
+    return files_.SaveTo(path, overwrite);
+  }
+  bool running() const { return runs_.running(); }
+  int serial() const { return serial_; }  // no other tab ever has it
+
   bool AskDiscard() { return files_.AskDiscard(); }  // true: it may go
   // Hot exit: work not saved, back from its backup; the window quits (its
   // backup written now); the tab closes (its backup goes).
@@ -141,7 +151,6 @@ class Document : public QWidget {
 
  private:
   void Take(const qtui::Dragged& what, const Selection& on, QPointF at);
-  bool CanChange() const;  // nothing runs or is at work
   // Another state of it, not edited here: its elements asked for, then shown.
   void Replaced(std::function<void()> then);
   void Undo();  // the last step: of the document, or a move
@@ -177,6 +186,7 @@ class Document : public QWidget {
   doc::Session session_;
   doc::Arrangement arrangement_;  // where its boxes are
   int number_ = 1;
+  int serial_;
   int busy_ = 0;
   bool current_ = false;
   struct Waiting {

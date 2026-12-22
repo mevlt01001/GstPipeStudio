@@ -47,6 +47,15 @@ std::optional<std::string> PathProblem(const std::string& path) {
   return std::nullopt;
 }
 
+// But for what only a header says: the last check, the next name.
+bool SameWork(model::Graph mine, const model::Graph& other) {
+  model::Graph::Header header = mine.header();
+  header.complete = other.header().complete;
+  header.next = other.header().next;
+  mine.SetHeader(header);
+  return WriteConf(mine) == WriteConf(other);
+}
+
 }  // namespace
 
 engine::Report Play(engine::Engine& engine, const ValidationJob& job,
@@ -148,6 +157,19 @@ std::optional<std::string> Session::Restore(const std::string& path,
   return std::nullopt;
 }
 
+std::optional<std::string> Session::Mirror(const std::string& path,
+                                           std::string_view text,
+                                           bool modified) {
+  auto read = ReadConf(text);
+  if (auto* e = std::get_if<ConfError>(&read)) return e->text();
+  auto& there = std::get<model::Graph>(read);
+  if (!SameWork(graph_, there)) Start(std::move(there));
+  path_ = path;
+  file_at_ = modified ? -1 : history_.at();
+  file_text_ = path_.empty() ? std::nullopt : os::ReadFile(path_);
+  return std::nullopt;
+}
+
 std::optional<std::string> Session::Save(const std::string& path,
                                          bool overwrite) {
   const std::string& asked = path.empty() ? path_ : path;
@@ -198,13 +220,7 @@ OnDisk Session::CheckDisk() {
   auto read = ReadConf(*text);
   auto* there = std::get_if<model::Graph>(&read);
   if (there == nullptr) return OnDisk::kBroken;
-  // What only a header says (the last check, the next name) is no change.
-  model::Graph::Header header = graph_.header();
-  header.complete = there->header().complete;
-  header.next = there->header().next;
-  model::Graph mine = graph_;
-  mine.SetHeader(header);
-  if (WriteConf(mine) == WriteConf(*there)) {
+  if (SameWork(graph_, *there)) {
     Holds(*text);
     return OnDisk::kSame;
   }

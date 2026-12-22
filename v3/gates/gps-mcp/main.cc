@@ -19,6 +19,7 @@
 
 #include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
+#include "ai/tools/desk.h"
 #include "ai/tools/tools.h"
 #include "ai/transport/transport.h"
 #include "doc/session/session.h"
@@ -45,7 +46,9 @@ const char* const kUsage =
     "Usage: gps-mcp [OPTIONS]\n\n"
     "Serves AI clients over the Model Context Protocol, on stdin and stdout.\n"
     "  --audit-dir <folder>         Where mcp_audit.jsonl is kept\n"
-    "  --headless                   Nothing: it is so always\n"
+    "  --headless                   A document of its own, also when the "
+    "studio's\n"
+    "                               window is open\n"
     "  -h, --help                   This text\n\n"
     "Registering it with AI clients (antigravity, claude-desktop, claude-code, "
     "codex), in place of serving:\n"
@@ -62,7 +65,7 @@ const char* const kUsage =
 constexpr std::int64_t kForceEndMs = 10'000;
 
 struct Options {
-  bool help = false, status = false;
+  bool help = false, status = false, headless = false;
   std::map<std::string, std::string> values{{"--audit-dir", ""},
                                             {"--install-client", ""},
                                             {"--uninstall-client", ""},
@@ -87,7 +90,9 @@ std::optional<Options> OptionsIn(const std::vector<std::string>& arguments) {
       option->second = a.substr(equals + 1);
     } else if (option != o.values.end() && i + 1 < arguments.size()) {
       option->second = arguments[++i];
-    } else if (a != "--headless") {
+    } else if (a == "--headless") {
+      o.headless = true;
+    } else {
       return std::nullopt;
     }
   }
@@ -180,7 +185,7 @@ int Clients(const Options& options) {
 
 // ---- the server
 
-int Serve(const std::string& audit_folder) {
+int Serve(const std::string& audit_folder, bool headless) {
   os::JsonOut out;
   std::string why;
   if (!gst::Init(nullptr, nullptr, &why)) {  // doc.templates reads caps with it
@@ -195,7 +200,8 @@ int Serve(const std::string& audit_folder) {
   doc::Session session(engine, places.TemplateLibraries(), places.projects);
   ai::AuditLog log(audit_folder.empty() ? places.mcp_audit : audit_folder);
   forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
-  ai::Server server({session, engine, workshop, places.package_kit}, log,
+  ai::Desk desk(session, headless ? "" : places.window);
+  ai::Server server({session, engine, workshop, places.package_kit, &desk}, log,
                     GPS_VERSION);
   ai::Serve(
       0, [&](const std::string& line) { out.Line(line); },
@@ -223,5 +229,5 @@ int main(int argc, char** argv) {
       !(*options)["--uninstall-client"].empty()) {
     return Clients(*options);
   }
-  return Serve((*options)["--audit-dir"]);
+  return Serve((*options)["--audit-dir"], options->headless);
 }

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "ai/tools/desk.h"
 #include "ai/tools/tools.h"
 #include "calls/calls.h"
 #include "doc/editops/editops.h"
@@ -33,6 +34,7 @@ struct Tool {
   std::vector<Argument> arguments;
   bool changes;  // the document or files; playing a pipeline may (a filesink)
   Run* run;
+  Use document = Use::kNothing;
 };
 const std::vector<Tool>& Tools();
 

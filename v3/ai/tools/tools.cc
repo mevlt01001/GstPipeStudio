@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "ai/tools/desk.h"
 #include "ai/tools/table.h"
 #include "json/json.h"
 
@@ -138,19 +139,22 @@ const std::vector<Tool>& Tools() {
        false,
        GetStudioManual},
       {"get_pipeline_state",
-       "The document: its `graph`, the `path` of its file, whether it is "
+       "The document (`where` it is: the studio's window, or your own): its "
+       "`graph`, the `path` of its file, whether it is "
        "`modified` since, and its last `validation` (null "
        "when it changed after that).",
        {},
        false,
-       GetPipelineState},
+       GetPipelineState,
+       Use::kLooks},
       {"edit_pipeline",
        "Changes the document: the operations are done in order, all of them or "
        "none. The answer's `created` lists the new "
        "elements' names. Call validate_pipeline afterwards.",
        {{"operations", Type::kList, "what to do, in order", kRequired}},
        true,
-       EditPipeline},
+       EditPipeline,
+       Use::kWorks},
       {"validate_pipeline",
        "Plays the pipeline for a moment and tells what GStreamer made of it: "
        "`status`, `message`, `errorElement`, `complete`, "
@@ -159,7 +163,8 @@ const std::vector<Tool>& Tools() {
        "elements no source leads to.",
        {},
        true,
-       ValidatePipeline},
+       ValidatePipeline,
+       Use::kWorks},
       {"probe_pipeline_metrics",
        "Plays the pipeline for real, files it writes included, and measures "
        "each element: buffers in and out since the start, and of its last "
@@ -171,13 +176,15 @@ const std::vector<Tool>& Tools() {
        {{"durationMs", Type::kNumber,
          "at most how long, 200 to 60000; 1500 when not given"}},
        true,
-       ProbePipelineMetrics},
+       ProbePipelineMetrics,
+       Use::kWorks},
       {"open_pipeline",
        "Opens a .conf file in place of the document, which must have no "
        "changes that are not saved.",
        {{"path", Type::kText, "the file, a full path", kRequired}},
        true,
-       OpenPipeline},
+       OpenPipeline,
+       Use::kLooks},
       {"save_pipeline",
        "Saves the document as a .conf file; `gps-run <file>` runs it.",
        {{"path", Type::kText,
@@ -186,7 +193,8 @@ const std::vector<Tool>& Tools() {
          "true: also over another file that is there, or over what another "
          "program changed in its own since it was read"}},
        true,
-       SavePipeline},
+       SavePipeline,
+       Use::kWorks},
       {"inspect_media",
        "What is in a media file: each stream's caps (codec, size, frame rate) "
        "and how many `buffers` it has (of video: frames). Look at the "
@@ -240,7 +248,8 @@ const std::vector<Tool>& Tools() {
        {{"name", Type::kText, "the template's name", kRequired},
         {"overwrite", Type::kFlag, "true: also in place of one that is there"}},
        true,
-       SaveTemplate},
+       SaveTemplate,
+       Use::kWorks},
       {"list_custom_plugins",
        "The custom elements made here: each one's `state` (needs-build, built, "
        "outdated, failed), whether it is `installed`, its files.",
@@ -348,7 +357,8 @@ const std::vector<Tool>& Tools() {
         {"version", Type::kText, "0.1.0 when not given"},
         {"description", Type::kText, "one sentence"}},
        true,
-       ExportPipelineSo},
+       ExportPipelineSo,
+       Use::kWorks},
       {"generate_host_integration_prompt",
        "The text for whoever builds the program around an exported pipeline: "
        "its parameters, its ports, how it is loaded.",
@@ -356,7 +366,8 @@ const std::vector<Tool>& Tools() {
         {"targetAudience", Type::kText, "who reads it"},
         {"extraNotes", Type::kText, "what else they must know"}},
        false,
-       GenerateHostIntegrationPrompt},
+       GenerateHostIntegrationPrompt,
+       Use::kWorks},
   };
   return kAll;
 }

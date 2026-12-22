@@ -126,6 +126,7 @@ Answer BuildCustomPlugin(const Studio& studio, const json::Value& arguments,
   if (built.status != "ok" || stop()) return Said(built);
   auto installed = forge::ReplyTo(studio.workshop.Install(id), id);
   installed.diagnostics = built.diagnostics;
+  if (studio.desk) studio.desk->Reread();
   return Said(installed);
 }
 

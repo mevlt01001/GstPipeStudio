@@ -8,12 +8,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <functional>
+#include <future>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,8 +27,10 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
+#include <QDialog>
 #include <QDir>
 #include <QImage>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QListWidgetItem>
@@ -46,6 +50,7 @@
 #include <QTreeWidget>
 #include <Qt>
 
+#include "ai/bridge/bridge.h"
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
@@ -210,6 +215,80 @@ void Type(QLineEdit* line, const std::string& text) {
 
 const model::Graph& Doc(const Window& w) { return w.session().graph(); }
 
+// A document as another program writes it: one element, a fakesink.
+std::string OneElement(const std::string& name) {
+  return "[gstpipestudio]\nversion=1\n\n[element:" + name +
+         "]\nfactory=fakesink\n";
+}
+
+// A window that lets AI clients in; file: a .conf that is there.
+void AiClients(engine::Engine& engine, Window::Folders folders,
+               const std::function<gps::doc::Readiness()>& check,
+               Written& prompt, const std::string& file) {
+  std::puts("-- an AI client: sees it, changes it, undone; asks, is refused");
+  const std::string socket = gps::os::FolderOf(file) + "/ai.sock";
+  folders.ai_socket = socket;
+  Window ai(engine, folders, check, &prompt);
+  ai.LetAi(true);
+  ai.show();
+  ai.Start();
+  GPS_CHECK(Settled(ai) && ai.AiAction()->isChecked());
+  const auto say = [&socket](const gps::ai::Ask& ask) {
+    auto answer = std::async(std::launch::async,
+                             [&] { return gps::ai::Guest(socket).Say(ask); });
+    while (answer.wait_for(std::chrono::milliseconds(1)) !=
+           std::future_status::ready) {
+      QTest::qWait(1);
+    }
+    return answer.get().value_or(gps::ai::Refusal{});
+  };
+  using What = gps::ai::Ask::What;
+  using Kind = gps::ai::Refusal::Kind;
+  gps::ai::Front front =
+      std::get<gps::ai::Front>(say({What::kFront, "claude-code"}));
+  GPS_CHECK(front.path.empty() && !front.modified);
+  gps::ai::Ask put{What::kPut, "claude-code", front.id, front.at,
+                   OneElement("fromai")};
+  front = std::get<gps::ai::Front>(say(put));
+  GPS_CHECK(Settled(ai));
+  GPS_CHECK(Doc(ai).elements()[0].name == "fromai" && front.modified);
+  GPS_CHECK(ai.ai()->isVisible() && ai.ai()->text() == "AI: claude-code" &&
+            ai.ai()->toolTip().contains("added fromai"));
+  Shoot(ai, "window-ai");
+  const auto refused = [&](const gps::ai::Ask& ask, Kind kind) {
+    const auto answer = say(ask);
+    const auto* no = std::get_if<gps::ai::Refusal>(&answer);
+    return no != nullptr && no->kind == kind && !no->why.empty();
+  };
+  GPS_CHECK(refused(put, Kind::kChanged));  // of a state that is gone
+  ai.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(ai) && Doc(ai).elements().empty());
+  put.at = front.at;
+  GPS_CHECK(refused(put, Kind::kChanged));
+  GPS_CHECK(refused({What::kSave, "a", front.id, ai.session().at(), "", "x"},
+                    Kind::kNo));
+  front = std::get<gps::ai::Front>(say({What::kOpen, "a", "", 0, "", file}));
+  GPS_CHECK(Settled(ai) && ai.session().path() == file && front.path == file);
+  put.id = front.id;
+  put.at = front.at;
+  {
+    QDialog question(&ai);
+    question.setModal(true);
+    question.show();
+    GPS_CHECK(refused(put, Kind::kNo));
+  }
+  GPS_CHECK(std::holds_alternative<gps::ai::Front>(say(put)));
+  GPS_CHECK(Settled(ai));
+  front = std::get<gps::ai::Front>(say({What::kFront, "a"}));
+  front = std::get<gps::ai::Front>(
+      say({What::kSave, "a", front.id, front.at, "", ""}));
+  GPS_CHECK(!front.modified && Contains(*gps::os::ReadFile(file), "fromai"));
+  GPS_CHECK(Settled(ai));
+  ai.AiAction()->trigger();  // off
+  GPS_CHECK(!gps::ai::Guest(socket).Say({What::kFront, "a"}) &&
+            !ai.ai()->isVisible());
+}
+
 // The left side: a project made, gone through and emptied; the way back to
 // what a save went over.
 void Projects(engine::Engine& engine, const Window::Folders& folders,
@@ -285,11 +364,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   std::puts("-- the file changed by another program: read again; undone");
   const std::string file = w.session().path();
   const std::string was = *gps::os::ReadFile(file);
-  const auto element = [](const std::string& name) {
-    return "[gstpipestudio]\nversion=1\n\n[element:" + name +
-           "]\nfactory=fakesink\n";
-  };
-  GPS_CHECK(!gps::os::WriteFileAtomic(file, element("theirs")));
+  GPS_CHECK(!gps::os::WriteFileAtomic(file, OneElement("theirs")));
   GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).elements().size() == 1; }));
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements()[0].name == "theirs" && !w.session().modified());
@@ -300,10 +375,11 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   std::puts("-- with changes of one's own: asked, and not saved over");
   gps::ui::DiskNotice& notice = w.document().disk();
   GPS_CHECK(!notice.isVisible());
-  GPS_CHECK(!gps::os::WriteFileAtomic(file, element("again")));
+  GPS_CHECK(!gps::os::WriteFileAtomic(file, OneElement("again")));
   w.action(Command::kSave)->trigger();  // before the watcher tells
   GPS_CHECK(Settled(w));
-  GPS_CHECK(notice.isVisible() && *gps::os::ReadFile(file) == element("again"));
+  GPS_CHECK(notice.isVisible() &&
+            *gps::os::ReadFile(file) == OneElement("again"));
   Shoot(w, "window-disk");
   notice.take().click();
   GPS_CHECK(Settled(w));
@@ -323,6 +399,9 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   w.action(Command::kSave)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK(gps::os::Exists(file));
+
+  AiClients(engine, folders, check, prompt, file);
+  GPS_CHECK(Settled(w));
 
   std::puts("-- the projects known; a click on the shown one's button hides");
   project.ShowFolder("");

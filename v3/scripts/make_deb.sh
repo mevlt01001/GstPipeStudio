@@ -9,7 +9,7 @@ OUT="$PWD/$BUILD"
 
 cmake -S v3 -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGPS_REQUIRE_QT=ON -DCMAKE_INSTALL_PREFIX=/usr \
     -DGPS_ELEM_INSTALL_DIR=lib/gstpipestudio-v3/sdk >/dev/null  # the element SDK beside bin: os::places
-cmake --build "$BUILD" -j4 --target gstpipestudio gps-engine-worker
+cmake --build "$BUILD" -j4 --target gstpipestudio gps-engine-worker gps-mcp
 rm -rf "$STAGE"
 DESTDIR="$STAGE" cmake --install "$BUILD" --component studio >/dev/null
 DESTDIR="$STAGE" cmake --install "$BUILD" --component Unspecified >/dev/null  # the element SDK only
@@ -23,7 +23,7 @@ mapfile -t FILES < <(find "$PRIVATE" -type f \( -name '*.so*' -o -perm -u+x \) !
 LIBS="$(cd "$WORK" && dpkg-shlibdeps -O --ignore-missing-info -l"$PRIVATE/lib" "${FILES[@]}" 2>/dev/null |
         sed 's/^shlibs:Depends=//')"
 
-VERSION="$(sed -n 's/^project(GstPipeStudioV3 VERSION \([0-9.]*\).*/\1/p' v3/CMakeLists.txt)~13d"
+VERSION="$(sed -n 's/^project(GstPipeStudioV3 VERSION \([0-9.]*\).*/\1/p' v3/CMakeLists.txt)~14a"
 ARCH="$(dpkg --print-architecture)"
 UBUNTU="$(. /etc/os-release && echo "$VERSION_ID")"
 mkdir -p "$STAGE/DEBIAN"
@@ -39,9 +39,10 @@ Depends: gstreamer1.0-plugins-base (>= 1.20), $LIBS
 Recommends: gstreamer1.0-plugins-good, build-essential, cmake, pkg-config, libgstreamer1.0-dev, libgstreamer-plugins-base1.0-dev
 Suggests: gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly, gstreamer1.0-libav
 Description: GstPipeStudio 3 preview: design, validate and run GStreamer pipelines
- The rebuilt studio's window (step 13d): pipelines validated as
+ The rebuilt studio's window (step 14a): pipelines validated as
  they are edited, run with their log and live metrics, exported as a shared
- library, extended with custom elements; several in tabs, kept on quit. Installs beside
+ library, extended with custom elements; several in tabs, kept on quit. AI
+ clients work in the open window (gps-mcp-v3 --install-client). Installs beside
  gstpipestudio as gstpipestudio-v3.
 CONTROL
 mkdir -p "$OUT"

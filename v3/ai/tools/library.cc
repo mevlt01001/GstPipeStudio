@@ -73,6 +73,7 @@ Answer SaveTemplate(const Studio& studio, const json::Value& arguments,
           name, Flag(arguments, "overwrite", false))) {
     return {*why, false};
   }
+  if (studio.desk) studio.desk->Reread();
   json::Writer w;
   return {w.BeginObject()
               .Key("ok")

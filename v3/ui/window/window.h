@@ -46,6 +46,7 @@ class QWidget;
 
 namespace gps::ui {
 
+class AiGuest;
 class CanvasView;
 class CommandPalette;
 class ElementList;
@@ -70,6 +71,7 @@ class Window : public QMainWindow {
     std::string projects = "";  // the list of them; "": not remembered
     std::string trash = "";     // where a removed pipeline goes
     std::string project_location = "";  // where a first project is proposed
+    std::string ai_socket = "";  // where AI clients come in; "": they cannot
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -90,6 +92,9 @@ class Window : public QMainWindow {
   // File > Open Recent, the last one first; the gate kept them.
   void ShowRecent(const std::vector<std::string>& paths);
 
+  // AI clients may work on the document in front, or not; View says which.
+  void LetAi(bool on);
+
   // What tests and the gate look at; the panes are the current tab's.
   bool idle() const;  // nothing runs in the background, no validation is due
   QAction* action(commands::Command command) const;
@@ -108,6 +113,8 @@ class Window : public QMainWindow {
   SideBar& side() const { return *side_; }
   PropertyForm& properties() const { return *properties_; }
   QAction* PaletteAction() const { return palette_action_; }  // Ctrl+K
+  QAction* AiAction() const { return ai_action_; }
+  QLabel* ai() const { return ai_; }
   QAction* SchemeAction(qtui::Scheme scheme) const {
     return schemes_.at(scheme);
   }
@@ -116,6 +123,7 @@ class Window : public QMainWindow {
   // View > Theme: it is on already; the gate keeps the choice.
   void SchemeChosen(gps::qtui::Scheme scheme);
   void RecentChanged(const std::vector<std::string>& paths);
+  void AiLet(bool on);  // the user chose; the gate keeps it
 
  protected:
   void closeEvent(QCloseEvent* event) override;
@@ -150,6 +158,7 @@ class Window : public QMainWindow {
   void BuildView(QMenu* view);
   void OpenPalette();  // every command, theme, template and element
   void Busy(int change);
+  void ShowAi(const std::string& who, const std::string& what);
   void Say(const std::string& text);  // the status bar, for a while
 
   doc::Library library_;
@@ -186,6 +195,9 @@ class Window : public QMainWindow {
   // What the element list shows, for the palette too.
   std::vector<model::FactoryEntry> factories_;
   std::vector<std::string> templates_;
+  QAction* ai_action_ = nullptr;  // View > Let AI Clients Work Here
+  QLabel* ai_;                    // who came, and what it did last
+  std::unique_ptr<AiGuest> guest_;
   QTimer refresh_timer_;
   ElementFlow custom_;           // custom elements
   qtui::Background background_;  // last: gone first, its work waited for

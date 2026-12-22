@@ -87,7 +87,8 @@ int main(int argc, char** argv) {
                           places.backups,
                           places.projects,
                           places.trash,
-                          places.home + "/workspace/GstPipeStudio"},
+                          places.home + "/workspace/GstPipeStudio",
+                          places.window},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,
@@ -109,6 +110,9 @@ int main(int argc, char** argv) {
                      }
                      settings.setValue("recent", list);
                    });
+  window.LetAi(settings.value("ai", true).toBool());
+  QObject::connect(&window, &gps::ui::Window::AiLet, &window,
+                   [&settings](bool on) { settings.setValue("ai", on); });
   window.show();
   window.Start();
   if (!path.empty()) window.Open(os::AbsolutePath(path));

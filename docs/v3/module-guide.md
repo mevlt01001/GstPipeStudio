@@ -57,7 +57,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C13 | Yerleşim motoru (elkjs/QuickJS) | `layoutengine` (algoritma), `doc.diagram` (belgenin hangi kutuları, pad satırları ve çizgileri çizilir) | `layout/elk` |
 | C14 | MCP taşıması (stdio JSON-RPC) | `ai.transport` | `mcpservercore` |
 | C15 | Yapay zekâ istemcilerinin kayıt dosyaları (Claude, Codex, Antigravity…) | `ai.clients` | `mcpclientinstaller` |
-| C16 | GUI ile `gps-mcp` arasındaki canlı köprü (yerel soket) | `ai.bridge` | `mcpbridge`, `mcpservercore` |
+| C16 | Açık pencerenin öndeki belgesinin başka bir programla nasıl paylaşıldığı: yerel soket, kim bağlanabilir, gönderilen iletiler | `ai.bridge` | `mcpbridge`, `mcpservercore` |
 | C17 | Qt Widgets'a dokunan her şey | `qtui` | `gui/*` |
 
 ### 2.2 Davranış (gereksinimler)
@@ -118,6 +118,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C66 | Bir elemanın neyle denendiği: hangi test görüntüsü, önceki ve sonraki karelerin aynı anda nasıl alındığı ve nasıl karşılaştırıldığı | `forge.trial` | — (yeni) |
 | C67 | Elle verilen yerin ne kadar yaşadığı: belge açıkken durur, dosyaya yazılmaz (D21), belgenin adımlarıyla aynı sırada geri alınır | `doc.arrangement` | `Graph::Element::x, y`, `pipeline.cpp` (`samePositions`) |
 | C68 | İki sürümün nasıl karşılaştırıldığı ve farkın hangi sözlerle söylendiği | `doc.timeline` | `versionhistory` |
+| C69 | Bir yapay zekâ istemcisinin öndeki belgeye ne zaman ne yapabildiği: çalışırken, bir soru açıkken ya da görmediği bir hâl üzerinde hiçbir şey; her değişiklik geri alınabilen bir adımdır | `ui.aiguest` | `mcpbridge` |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -218,15 +219,14 @@ Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modülleri
 
 ```text
 L0  json · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
-L1  model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
+L1  ai.bridge · model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · geometry · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.templates · doc.timeline · forge.workshop
 L4  doc.projectfile · engine.verdict · engine.supervisor · doc.planning · doc.editrules · doc.library · ship.package
 L5  engine.local · doc.session · doc.validationschedule · doc.environment · ship.module
 L6  ai.tools · commands
-L7  ai.bridge
-L8  ui.*
-L9  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstgpsconf · gps-element · gps-ship · gps-mcp · gstpipestudio
+L7  ui.*
+L8  kapılar: gps-run/update/inspect/monitor/import · gps-engine-worker · gstgpsconf · gps-element · gps-ship · gps-mcp · gstpipestudio
 ```
 
 Önemli bağlar:
@@ -260,7 +260,7 @@ Kurallar: döngü yok; yalnız aşağıyı kullan; kapılar kurulum yapar ama i�
 | Derleme (`cmake`, `pkg-config`) | Her komut için yeni bir süreç grubu (`os.toolchain`) | Durdurulunca `make` ve `g++` de bitmeli |
 | Çalıştırma / izleme | Her `RunHandle` için ayrı işçi; örnekler akış halinde | Kullanıcı durdurana kadar sürer; bir çalıştırma diğerini çökertemez |
 
-- MCP ayrı süreçtir; GUI açıksa `ai.bridge` ile canlı belgeye bağlanır, değilse kendi ekransız oturumunu açar.
+- MCP ayrı süreçtir; GUI açıksa `ai.bridge` ile öndeki belgeyi paylaşır (araçlar yine `gps-mcp`'de çalışır), değilse kendi ekransız oturumunu açar.
 - Hepsini **program kapısı** kurar ve bağlar; hiçbir modül kardeşini kendisi bulmaz.
 
 ---

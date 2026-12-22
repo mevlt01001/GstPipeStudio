@@ -5,6 +5,7 @@
 #include <iterator>
 #include <string>
 
+#include "ai/tools/desk.h"
 #include "ai/tools/table.h"
 #include "ai/tools/tools.h"
 #include "ai/transport/transport.h"
@@ -15,6 +16,7 @@ namespace gps::ai {
 namespace {
 
 constexpr int kNoMethod = -32601, kBadParams = -32602;
+constexpr int kTurns = 3;  // of one edit, while the user edits too
 const char* const kVersions[] = {
     "2024-11-05", "2025-03-26",
     "2025-06-18"};  // the protocol's; the last one when a client asks for
@@ -35,6 +37,31 @@ std::string ToolResult(const Answer& answer) {
   return w.Key("isError").Boolean(!answer.ok).End().str();
 }
 
+// On the document it is about: the window's is asked for first, and gets what
+// was changed.
+Answer Do(const Tool& tool, const Studio& studio, const json::Value& arguments,
+          const Stop& stop) {
+  Desk* desk = studio.desk;
+  if (desk == nullptr) return tool.run(studio, arguments, stop);
+  for (int turn = 0; turn < kTurns; ++turn) {
+    if (const auto why = desk->Take(tool.document)) return {*why, false};
+    Answer answer = tool.run(studio, arguments, stop);
+    if (!answer.ok || tool.run != EditPipeline) return answer;
+    switch (desk->Give(stop)) {
+      case Desk::Given::kDone:
+        return answer;
+      case Desk::Given::kNo:
+        return {"nothing was changed: " + desk->why(), false};
+      case Desk::Given::kAgain:
+        break;
+    }
+  }
+  return {
+      "nothing was changed: the user is changing the document; call "
+      "get_pipeline_state, then try again",
+      false};
+}
+
 Answer Call(const Studio& studio, const std::string& name,
             const json::Value& params, const Stop& stop) {
   for (const Tool& t : Tools()) {
@@ -49,7 +76,7 @@ Answer Call(const Studio& studio, const std::string& name,
     if (auto why = Problem(t.arguments, arguments)) {
       return {name + ": " + *why, false};
     }
-    Answer answer = t.run(studio, arguments, stop);
+    Answer answer = Do(t, studio, arguments, stop);
     if (!answer.ok) answer.text = name + ": " + answer.text;
     return answer;
   }
@@ -75,6 +102,7 @@ std::string Server::Initialize(const json::Value& params) {
   if (const json::Value* client = Given(params, "clientInfo")) {
     if (Given(*client, "name")) clientName_ = Text(*client, "name");
     clientVersion_ = Text(*client, "version");
+    if (studio_.desk) studio_.desk->set_client(clientName_);
   }
   std::string version = std::end(kVersions)[-1];
   for (const char* known : kVersions) {
@@ -119,6 +147,7 @@ Server::Outcome Server::outcome(const Request& request, const Stop& stop) {
   }
   if (method == "resources/read") {
     const std::string uri = Text(params, "uri");
+    if (studio_.desk) studio_.desk->Take(Use::kLooks);
     const auto content = resource(studio_, uri, stop);
     return content ? Outcome{result(*content), uri}
                    : error(kBadParams, uri, "Unknown resource: " + uri);
@@ -140,10 +169,11 @@ Reply Server::answer(const Request& request,
   const std::string& method = request.method;
   if (method == "initialize" || method == "tools/call" ||
       method == "resources/read" || method == "prompts/get") {
-    const auto why =
-        log_.Record({clientName_, clientVersion_, "headless", method, o.target,
-                     request.line, ContentOf(o.reply), os::MsSince(began),
-                     o.error.empty(), o.error});
+    const char* mode =
+        studio_.desk && studio_.desk->live() ? "window" : "headless";
+    const auto why = log_.Record(
+        {clientName_, clientVersion_, mode, method, o.target, request.line,
+         ContentOf(o.reply), os::MsSince(began), o.error.empty(), o.error});
     if (why && !logFailed_) {
       std::fprintf(stderr, "the audit log is not kept: %s\n", why->c_str());
     }

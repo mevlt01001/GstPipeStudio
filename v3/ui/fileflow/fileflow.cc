@@ -111,6 +111,13 @@ bool FileFlow::Save() {
   return true;
 }
 
+std::optional<std::string> FileFlow::SaveTo(const std::string& path,
+                                            bool overwrite) {
+  if (auto why = session_.Save(path, overwrite)) return why;
+  hooks_.saved();
+  return std::nullopt;
+}
+
 bool FileFlow::SaveAs() {
   const auto path = prompt_.AskSavePath();
   if (!path) return false;

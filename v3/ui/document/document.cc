@@ -79,6 +79,10 @@ Document::Document(Shared shared)
       properties_(shared.properties),
       session_(library_, std::move(shared.template_libraries),
                std::move(shared.projects)),
+      serial_([] {
+        static int last = 0;
+        return ++last;
+      }()),
       disk_(new DiskNotice(session_, [this] { return CanChange(); })),
       canvas_(new CanvasView),
       validation_(new ValidationPane),
@@ -399,6 +403,18 @@ void Document::BackTo(const std::string& version, const std::string& when) {
     canvas_->Fit();
     emit Said("Back to how it was until " + when +
               ". Save keeps it, Ctrl+Z undoes it");
+  });
+}
+
+void Document::Become(const model::Graph& graph) {
+  const bool empty = session_.graph().elements().empty() &&
+                     session_.graph().templates().empty();
+  session_.Edit([&](model::Graph& g) -> doc::Why {
+    g = graph;
+    return std::nullopt;
+  });
+  Replaced([this, empty] {
+    if (empty) canvas_->Fit();
   });
 }
 

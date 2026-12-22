@@ -110,6 +110,36 @@ read or wrote; the rule is `doc.session`'s (`CheckDisk`), for the window and the
 said "the engine worker stopped answering": Xlib was not told that threads use it. `gst::Init` now tells it as
 `gst-launch` does (C1).
 
-## 7. Still v2's
+## 7. An AI client works in the open window (step 14a)
 
-Settings, a first tour, notifications, the bridge that lets an AI drive the open window.
+`gps-mcp` and the window share **the document in front**, nothing else. v2 ran the tools inside the window, on its GUI
+thread, so a long validation froze it; here every tool runs in `gps-mcp`, with its own engine, on a mirror of the document
+(`doc::Session::Mirror`), and only an edit's result goes back.
+
+| When | What happens |
+|---|---|
+| The window is open | before each tool the mirror is brought up to date; an `edit_pipeline` appears in the window as one step that Ctrl+Z takes back |
+| The user edits meanwhile | the state's number tells it; the edit is done again on what is there now, three times at most |
+| Another tab is in front, or the window was closed or opened | the next tool that works on the document is refused once: the client looks first (`get_pipeline_state`) |
+| The pipeline runs, or the window asks something | the edit is refused, with what to ask the user |
+| `open_pipeline`, `save_pipeline` | done by the window: a tab of its own; the same rules as Ctrl+S (13c), without a dialog |
+| A custom element was built, a template saved | the window reads them again |
+| `gps-mcp` has work of its own that is not saved | it stays with that until it is saved |
+
+- **Who may:** a socket in the user's state folder, readable by the user alone; the other end's user is checked. It is not in
+  `XDG_RUNTIME_DIR`: AI clients start `gps-mcp` with few variables, and `HOME` is one that is always there.
+- **What the user sees:** "AI: claude-code" in the status bar once one has come, each change in words ("added queue_3").
+  View > Let AI Clients Work Here turns it off; the choice is kept.
+- `gps-mcp --headless`: always a document of its own.
+- Not done: a second window lets nobody in while the first is open; an AI cannot press Run in the window (it plays the
+  pipeline itself with `probe_pipeline_metrics`).
+
+| Module | Its part |
+|---|---|
+| `ai.bridge` (C16) | how the two meet and what is sent |
+| `ai.tools`, `desk` | whose document a tool works on, and that nobody's work is lost |
+| `ui.aiguest` (C69) | what a client may do to the document in front, and when |
+
+## 8. Still v2's
+
+Settings, a first tour, notifications.

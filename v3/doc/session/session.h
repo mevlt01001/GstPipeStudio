@@ -105,6 +105,12 @@ class Session {
   std::optional<std::string> Restore(const std::string& path,
                                      std::string_view text);
 
+  // As another process has the document (the studio's window, for an AI
+  // client's tools); what was here is gone. The validation stays when it is
+  // still of the same.
+  std::optional<std::string> Mirror(const std::string& path,
+                                    std::string_view text, bool modified);
+
   // A step back or forth is a change too: it takes the validation away.
   bool CanUndo() const { return history_.CanUndo(); }
   bool CanRedo() const { return history_.CanRedo(); }

@@ -13,8 +13,8 @@ namespace gps::ai {
 
 struct Entry {
   std::string client_name, client_version;
-  std::string
-      mode;  // whose document it was about: "headless", this program's own
+  std::string mode;  // whose document it was about: "headless", this program's
+                     // own; "window", the one in front of the studio's window
   std::string method,
       target;  // "tools/call" and the tool; "resources/read" and the uri
   std::string request, response;  // JSON

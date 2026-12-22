@@ -4,20 +4,27 @@
 #include "ai/tools/tools.h"
 
 #include <stdlib.h>
+#include <sys/poll.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <utility>
 #include <variant>
 
 #include "ai/audit/audit.h"
+#include "ai/bridge/bridge.h"
+#include "ai/tools/desk.h"
 #include "ai/tools/table.h"
 #include "ai/transport/transport.h"
+#include "doc/conffile/conffile.h"
+#include "doc/editrules/editrules.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
@@ -88,6 +95,8 @@ struct Client {
   ai::Server server{
       {session, engine, workshop, folder.path() + "/kit"}, log, "9.9"};
 
+  ai::Server* serves = &server;
+
   Client() {
     engine.Knows("videotestsrc", "<src", {"pattern", "is-live"});
     engine.Knows("videoconvert", "sink|<src");
@@ -105,9 +114,9 @@ struct Client {
             const ai::Stop& stop = Never) {
     const auto parsed = json::Parse(params);
     GPS_CHECK(parsed);
-    return server.answer({method, parsed ? *parsed : json::Value{},
-                          "{\"method\":\"" + method + "\"}"},
-                         stop);
+    return serves->answer({method, parsed ? *parsed : json::Value{},
+                           "{\"method\":\"" + method + "\"}"},
+                          stop);
   }
   json::Value Result(const std::string& method,
                      const std::string& params = "{}") {
@@ -851,6 +860,165 @@ void Catalog() {
                std::string("inspect_element: factory none was not found"));
 }
 
+// The studio's window, as far as a client sees of it: one document in front.
+class Studio {
+ public:
+  Studio(engine::Engine& engine, const std::string& socket)
+      : session(engine, {}),
+        engine_(engine),
+        host_(socket, [this](const ai::Ask& ask) { return Answer(ask); }) {
+    GPS_CHECK(!host_.Listen());
+    thread_ = std::thread([this] {
+      while (!stop_) {
+        pollfd ready{host_.fd(), POLLIN, 0};
+        if (poll(&ready, 1, 10) > 0) host_.Serve();
+      }
+    });
+  }
+  Studio(const Studio&) = delete;
+  Studio& operator=(const Studio&) = delete;
+  ~Studio() {
+    stop_ = true;
+    thread_.join();
+  }
+
+  // Read and changed by the test between two questions only.
+  doc::Session session;
+  std::string id = "1";
+  std::string who;
+  int busy = 0;     // times it says so
+  int touched = 0;  // times the user is faster
+  int reread = 0;
+
+ private:
+  ai::Answered Answer(const ai::Ask& ask) {
+    using What = ai::Ask::What;
+    using Kind = ai::Refusal::Kind;
+    who = ask.who;
+    if (ask.what == What::kReread) ++reread;
+    if (ask.what == What::kPut) {
+      if (busy > 0) {
+        --busy;
+        return ai::Refusal{Kind::kBusy, "busy"};
+      }
+      if (touched > 0) {
+        --touched;
+        Add("tee");
+      }
+      if (ask.id != id || ask.at != session.at()) {
+        return ai::Refusal{Kind::kChanged, "changed"};
+      }
+      session.Edit([&](model::Graph& g) -> std::optional<std::string> {
+        g = std::get<model::Graph>(doc::ReadConf(ask.text));
+        return std::nullopt;
+      });
+    }
+    if (ask.what == What::kOpen) {
+      session.New();
+      session.Open(ask.path);
+      id += "o";
+    }
+    if (ask.what == What::kSave) {
+      if (auto why = session.Save(ask.path, ask.overwrite)) {
+        return ai::Refusal{Kind::kNo, *why};
+      }
+    }
+    return ai::Front{id, session.at(), session.path(),
+                     doc::WriteConf(session.graph()), session.modified()};
+  }
+
+ public:
+  void Add(const std::string& factory) {
+    session.Edit([&](model::Graph& g) -> std::optional<std::string> {
+      doc::Editor(g, engine_).Add(factory, {});
+      return std::nullopt;
+    });
+  }
+
+ private:
+  engine::Engine& engine_;
+  ai::Host host_;
+  std::atomic<bool> stop_ = false;
+  std::thread thread_;
+};
+
+void Live() {
+  std::puts("-- no window: its own document");
+  Client c;
+  const std::string socket = c.folder.path() + "/window.sock";
+  ai::Desk desk(c.session, socket);
+  ai::Server server({c.session, c.engine, c.workshop, "", &desk}, c.log, "9.9");
+  c.serves = &server;
+  c.Ask("initialize", R"({"clientInfo":{"name":"claude-code"}})");
+  const auto add = [&c](const std::string& factory) {
+    return R"({"operations":[{"op":"add_element","factory":")" + factory +
+           "\"}]}";
+  };
+  GPS_CHECK(Contains(c.Tool("get_pipeline_state"), "your own"));
+  c.Tool("edit_pipeline", add("videotestsrc"));
+  auto window = std::make_unique<Studio>(c.engine, socket);
+  c.Tool("edit_pipeline", add("fakesink"));
+  GPS_CHECK(window->session.graph().elements().empty() &&
+            c.session.graph().elements().size() == 2);
+  std::puts("-- saved: from then on the window's");
+  const std::string own = c.folder.path() + "/own.conf";
+  c.Tool("save_pipeline", R"({"path":")" + own + "\"}");
+  window->Add("videoconvert");
+  GPS_CHECK(
+      Contains(c.No("edit_pipeline", add("fakesink")), "get_pipeline_state"));
+  GPS_CHECK(window->session.graph().elements().size() == 1);
+  GPS_CHECK(Contains(c.Tool("get_pipeline_state"), "studio's window"));
+  window->busy = 2;
+  const std::string made = c.Tool("edit_pipeline", add("fakesink"));
+  GPS_CHECK(Contains(made, "fakesink_1") && window->who == "claude-code");
+  GPS_CHECK(window->session.graph().elements().size() == 2 &&
+            window->session.CanUndo());
+
+  std::puts("-- the user was faster: done again on what is there");
+  window->touched = 1;
+  c.Tool("edit_pipeline", add("autovideosink"));
+  GPS_CHECK(window->session.graph().elements().size() == 4);
+  window->touched = 9;
+  GPS_CHECK(Contains(c.No("edit_pipeline", add("fakesink")), "the user"));
+  window->touched = 0;
+  c.engine.on_validate = [](const model::Plan&, const engine::CancelToken&) {
+    engine::Report r;
+    r.status = engine::Report::Status::kOk;
+    return r;
+  };
+  c.Tool("validate_pipeline");
+  GPS_CHECK(!Contains(c.Tool("get_pipeline_state"), R"("validation":null)"));
+
+  std::puts("-- saved and opened there");
+  const std::string file = c.folder.path() + "/w.conf";
+  c.Tool("save_pipeline", R"({"path":")" + file + "\"}");
+  GPS_CHECK(window->session.path() == file && !window->session.modified());
+  GPS_CHECK(Contains(c.Tool("get_pipeline_state"), R"("modified":false)"));
+  GPS_CHECK(Contains(c.No("save_pipeline", R"({"path":")" + own + "\"}"),
+                     "own.conf"));
+  c.No("open_pipeline", R"({"path":"/nowhere/x.conf"})");
+  GPS_CHECK(window->session.path() == file);
+  c.Tool("open_pipeline", R"({"path":")" + own + "\"}");
+  GPS_CHECK(window->session.path() == own);
+  c.Tool("edit_pipeline", add("fakesink"));  // it was told of it
+  GPS_CHECK(window->session.graph().elements().size() == 3);
+  c.Tool("save_template", R"({"name":"three"})");
+  GPS_CHECK(window->reread == 1);
+
+  std::puts("-- another tab in front, then the window closed: told once");
+  window->id = "2";
+  GPS_CHECK(Contains(c.No("validate_pipeline"), "own.conf"));
+  c.Tool("get_pipeline_state");
+  window.reset();
+  GPS_CHECK(Contains(c.No("edit_pipeline", add("fakesink")), "closed"));
+  GPS_CHECK(Contains(c.Tool("get_pipeline_state"), R"("path":"")"));
+  c.Tool("edit_pipeline", add("fakesink"));
+  GPS_CHECK(c.session.graph().elements().size() == 1);
+  const auto log =
+      gps::os::ReadFile(c.folder.path() + "/audit/mcp_audit.jsonl");
+  GPS_CHECK(log && Contains(*log, "\"window\"") && Contains(*log, "headless"));
+}
+
 }  // namespace
 
 int main() {
@@ -861,5 +1029,6 @@ int main() {
   SinkPads();
   Templates();
   Catalog();
+  Live();
   return testing::Finish("tools_test");
 }

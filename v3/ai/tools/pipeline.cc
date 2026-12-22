@@ -55,12 +55,19 @@ std::string ValidationJson(const doc::Validation& v) {
 // ---- the tools
 
 Answer GetPipelineState(const Studio& studio, const json::Value&, const Stop&) {
-  // The user may have the same file open, or change it in an editor.
-  const doc::OnDisk disk = studio.session.CheckDisk();
+  // The user may have the same file open, or change it in an editor; the window
+  // looks after its own.
+  const bool live = studio.desk && studio.desk->live();
+  const doc::OnDisk disk =
+      live ? doc::OnDisk::kSame : studio.session.CheckDisk();
   const doc::Session& s = studio.session;
   json::Writer w;
   w.BeginObject();
   if (const char* note = DiskNote(disk)) w.Key("file").String(note);
+  if (studio.desk) {
+    w.Key("where").String(live ? "in front of the user, in the studio's window"
+                               : "your own, in memory");
+  }
   w.Key("graph")
       .Raw(wire::ToJson(s.graph()))
       .Key("path")
@@ -106,7 +113,12 @@ Answer ValidatePipeline(const Studio& studio, const json::Value&,
 
 Answer OpenPipeline(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
-  if (auto why = studio.session.Open(Text(arguments, "path"))) return No(*why);
+  const std::string path = Text(arguments, "path");
+  if (auto why = studio.desk && studio.desk->live()
+                     ? studio.desk->Open(path)
+                     : studio.session.Open(path)) {
+    return No(*why);
+  }
   const doc::Session& s = studio.session;
   json::Writer w;
   w.BeginObject()
@@ -121,8 +133,11 @@ Answer OpenPipeline(const Studio& studio, const json::Value& arguments,
 
 Answer SavePipeline(const Studio& studio, const json::Value& arguments,
                     const Stop&) {
-  if (auto why = studio.session.Save(Text(arguments, "path"),
-                                     Flag(arguments, "overwrite", false))) {
+  const std::string path = Text(arguments, "path");
+  const bool overwrite = Flag(arguments, "overwrite", false);
+  if (auto why = studio.desk && studio.desk->live()
+                     ? studio.desk->Save(path, overwrite)
+                     : studio.session.Save(path, overwrite)) {
     return No(*why);
   }
   json::Writer w;

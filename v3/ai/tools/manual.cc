@@ -19,8 +19,13 @@ GstPipeStudio designs, validates and observes real-time GStreamer / NVIDIA DeepS
 the tools below.
 
 ## 1. Which document you work on
-- This session has one document, in memory; it starts empty. `open_pipeline` reads a `.conf` file into it,
-  `save_pipeline` writes it to one. Nothing is saved on its own: **what is not saved is gone when the session ends.**
+- **The studio's window is open:** you work on the document in front of the user, together with them. Each
+  `edit_pipeline` appears there at once and is one step the user can undo. When the user goes to another tab, your next call
+  says so: look again with `get_pipeline_state`. While the pipeline runs there, it cannot be changed: ask the user to stop it.
+- **It is not:** this session has one document of its own, in memory; it starts empty, and **what is not saved is gone when
+  the session ends.**
+- `open_pipeline` opens a `.conf` file, `save_pipeline` writes one. Nothing is saved on its own. `get_pipeline_state` tells
+  `where` the document is.
 - A saved `.conf` is run with `gps-run <file>`.
 - Every request and answer is written to the audit log (`mcp_audit.jsonl`). Nothing you do is silent.
 

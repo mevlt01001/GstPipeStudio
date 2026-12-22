@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 
 #include "doc/session/session.h"
@@ -39,6 +40,8 @@ class FileFlow {
   // A gst-launch line into the document, which is empty; it is not played.
   void Begin(const std::string& launch);
   bool Save();  // true: written
+  // Where it is told to, without a question; the string says why not.
+  std::optional<std::string> SaveTo(const std::string& path, bool overwrite);
   bool SaveAs();
   void SaveTemplate();
 

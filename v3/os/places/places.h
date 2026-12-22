@@ -23,6 +23,9 @@ struct Places {  // full paths
   std::string plugins;    // custom elements
   std::string templates;  // the template library
   std::string mcp_audit;  // GPS_MCP_AUDIT_DIR
+  std::string window;     // the socket where other programs meet the open
+                          // window; found by HOME alone: an AI client starts
+                          // gps-mcp with few variables
   std::string backups;    // hot exit's: the documents not saved
   std::string projects;   // the file that lists the user's projects
   std::string trash;      // what is removed goes here: the desktop's trash

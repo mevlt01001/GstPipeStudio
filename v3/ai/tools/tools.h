@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "ai/audit/audit.h"
+#include "ai/tools/desk.h"
 #include "ai/transport/transport.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
@@ -24,6 +25,7 @@ struct Studio {  // what the tools work with
   engine::Engine& engine;
   forge::Workshop& workshop;
   std::string package_kit;  // the folder of what a package is built with
+  Desk* desk = nullptr;     // none: the document is this program's own
 };
 
 class Server {

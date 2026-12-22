@@ -33,6 +33,7 @@ class C_0015692005555645138032 {
 +FinishValidation(const doc::ValidationJob & job, engine::Report report) : std::optional<Validation>
 -Holds(std::string text) : void
 +KeepMine() : void
++Mirror(const std::string & path, std::string_view text, bool modified) : std::optional<std::string>
 +New() : void
 +Open(const std::string & path) : std::optional<std::string>
 +Owners() const : std::map<std::string,std::string>
