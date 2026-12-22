@@ -161,9 +161,9 @@ std::optional<ElementAnswer> DialogPrompt::AskElement(
   buttons->button(QDialogButtonBox::Ok)->setText("Create");
   auto* form = new QFormLayout(&dialog);
   form->addRow(new QLabel(
-      "A GStreamer element of your own, in C++. It is built and installed at "
-      "once; its source opens in your editor, and Build Custom Element makes "
-      "it again."));
+      "A GStreamer element of your own. It opens in a tab, where you make it "
+      "of blocks, in a script or in C++; Build and install there makes it one "
+      "that pipelines can use."));
   form->addRow("Factory ID", id);
   form->addRow("Name", name);
   form->addRow("Kind", kind);

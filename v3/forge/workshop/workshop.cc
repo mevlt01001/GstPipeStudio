@@ -98,10 +98,13 @@ std::string Trimmed(std::string_view text) {
 }
 
 // The work hole made from the script, and the headers it needs added to the
-// includes hole (never taken away).
-void WriteScript(std::vector<Part>& parts, const std::string& script,
-                 const CompiledScript& compiled) {
-  (void)SetHole(parts, "work", HoleWith(script, compiled.cpp));
+// includes hole (never taken away); the answer says why it cannot be.
+std::optional<std::string> WriteScript(std::vector<Part>& parts,
+                                       const std::string& script,
+                                       const CompiledScript& compiled) {
+  if (auto why = SetHole(parts, "work", HoleWith(script, compiled.cpp))) {
+    return why;
+  }
   const Part* includes = Find(parts, "includes");
   std::string text = includes ? includes->text : "";
   for (const std::string& header : compiled.includes) {
@@ -117,7 +120,7 @@ void WriteScript(std::vector<Part>& parts, const std::string& script,
     }
     if (!there) text += line + "\n";
   }
-  (void)SetHole(parts, "includes", text);
+  return SetHole(parts, "includes", text);
 }
 
 // A file in parts whose script-written work hole is made again for this
@@ -135,7 +138,7 @@ std::optional<std::string> Rescript(const Spec& spec, std::string& source) {
     return "The script in the work hole does not fit this definition: " +
            FirstError(compiled.problems) + ".";
   }
-  WriteScript(*parts, *script, compiled);
+  if (auto why = WriteScript(*parts, *script, compiled)) return why;
   source = WriteParts(*parts);
   return std::nullopt;
 }
@@ -422,7 +425,7 @@ wire::ElementScript Workshop::SetScript(const std::string& id,
                 FirstError(compiled.problems) + ".");
   }
   auto& list = std::get<std::vector<Part>>(parts);
-  WriteScript(list, script, compiled);
+  if (auto why = WriteScript(list, script, compiled)) return fail(*why);
   if (auto why = store_.SetText(id, SourceFile(id), WriteParts(list))) {
     return fail(*why);
   }
@@ -433,7 +436,29 @@ wire::ElementScript Workshop::SetScript(const std::string& id,
 std::variant<Entry, std::string> Workshop::Restore(const std::string& id) {
   const auto found = entry(id);
   if (auto* why = std::get_if<std::string>(&found)) return *why;
-  return Update(id, std::get<Entry>(found).spec);
+  const Spec& spec = std::get<Entry>(found).spec;
+  const auto text = store_.Text(id, SourceFile(id));
+  if (!text || !HasParts(*text)) return Update(id, spec);
+  const auto read = ReadParts(*text);
+  const auto* parts = std::get_if<std::vector<Part>>(&read);
+  bool whole = parts != nullptr;
+  for (const PartInfo& info : forge::PartsOf(Resolved(spec))) {
+    whole = whole && Find(*parts, info.name) != nullptr;
+  }
+  if (whole) return Update(id, spec);
+  // Marker lines were changed by hand: what stood in the holes is kept, and
+  // the file as it was beside it.
+  if (auto why = store_.SetText(id, SourceFile(id) + ".broken", *text)) {
+    return *why;
+  }
+  if (auto why =
+          store_.SetText(id, SourceFile(id),
+                         WriteParts(SalvageParts(Resolved(spec), *text)))) {
+    return *why;
+  }
+  auto restored = Update(id, spec);
+  if (restored.index() != 0) (void)store_.SetText(id, SourceFile(id), *text);
+  return restored;
 }
 
 std::optional<std::string> Workshop::Verify(const std::string& id,

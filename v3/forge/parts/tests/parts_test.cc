@@ -55,6 +55,45 @@ int main() {
   const auto none = gps::forge::SetHole(edited, "nope", "x");
   GPS_CHECK_EQ(none.value_or(""), "there is no part nope");
 
+  const auto marker = gps::forge::SetHole(
+      edited, "work", "int x;\n  // gps:end work\nint y;\n");
+  GPS_CHECK_EQ(marker.value_or(""),
+               "`// gps:end work` cannot be written in work: such lines mark "
+               "where the file's parts begin and end");
+  GPS_CHECK_EQ(edited[1].text, "        return 2;\n");
+
+  std::puts("-- broken markers: the holes' text is found again");
+  {
+    std::vector<Part> whole;
+    for (const auto& p : gps::forge::PartsOf(Archetype::kVideoFilter)) {
+      const std::string text(p.name);
+      whole.push_back({text, p.kind, text + ";\n", 0});
+    }
+    const std::string good = gps::forge::WriteParts(whole);
+    const auto salvaged = [&](const std::string& was, const std::string& now) {
+      std::string broken = good;
+      const auto at = broken.find(was);
+      GPS_CHECK(at != std::string::npos);
+      broken.replace(at, was.size(), now);
+      const auto parts =
+          gps::forge::SalvageParts(Archetype::kVideoFilter, broken);
+      GPS_CHECK_EQ(parts.size(), whole.size());
+      return gps::forge::Find(parts, "includes")->text + "|" +
+             gps::forge::Find(parts, "work")->text + "|" +
+             gps::forge::Find(parts, "helpers")->text;
+    };
+    const std::string all = "includes;\n|work;\n|helpers;\n";
+    GPS_CHECK_EQ(salvaged("// gps:hole work\n", ""), all);
+    GPS_CHECK_EQ(salvaged("// gps:end work\n", ""), all);
+    GPS_CHECK_EQ(
+        salvaged("// gps:hole work\nwork;\n// gps:end work\n", "work;\n"), all);
+    GPS_CHECK_EQ(salvaged("// gps:end includes\n", ""), all);
+    GPS_CHECK_EQ(salvaged("helpers;\n", "a;\n// gps:end helpers\nb;\n"),
+                 "includes;\n|work;\n|a;\nb;\n");
+    GPS_CHECK_EQ(salvaged("// gps:frozen class\n", "// gps:frozen klass\n"),
+                 all);
+  }
+
   std::puts("-- what is wrong, and where");
   GPS_CHECK(!gps::forge::HasParts("// BEGIN GPS_PLUGIN_SPEC\n"));
   GPS_CHECK_EQ(Problem("int x;\n// gps:frozen a\n// gps:end a\n"),

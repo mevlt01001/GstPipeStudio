@@ -116,7 +116,8 @@ int main() {
         Filter("RGBA,NV12"),
         "on frame(f):\n    for p in f.pixels():\n        p.b = 0\n");
     GPS_CHECK(c.Ok() && Contains(c.cpp, "if (gps_known) {") &&
-              Contains(c.cpp, "default: gps_known = false; break;"));
+              Contains(c.cpp, "default: gps_known = false; {") &&
+              Contains(c.cpp, "it does not read %s, so nothing is changed"));
     GPS_CHECK_EQ(First(c),
                  "2:5 warning pixels() does not read NV12: frames in it go on "
                  "unchanged");
@@ -235,6 +236,20 @@ int main() {
   GPS_CHECK(gps::forge::StarterScript(general).empty());
   for (const Spec& kind : {Filter(), Transform(), Audio(), Sink(), Source()}) {
     GPS_CHECK(CompileScript(kind, gps::forge::StarterScript(kind)).Ok());
+  }
+
+  std::puts("-- a new filter reads every format it takes");
+  for (const auto& [kind, script] :
+       {std::pair{gps::forge::Archetype::kVideoFilter,
+                  "on frame(f):\n    for p in f.pixels():\n"
+                  "        p.r = p.g + p.b\n"},
+        std::pair{gps::forge::Archetype::kAudioFilter,
+                  "on samples(a):\n    for s in a.samples():\n"
+                  "        s.value = 0\n"}}) {
+    const CompiledScript c =
+        CompileScript(gps::forge::Starter("new_el", "New", kind), script);
+    GPS_CHECK(c.Ok() && c.problems.empty());
+    GPS_CHECK(!Contains(c.cpp, "it does not read"));
   }
 
   std::puts("-- an audio filter: samples, their value, the formats");

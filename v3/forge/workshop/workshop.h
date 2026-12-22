@@ -77,7 +77,9 @@ class Workshop {
   std::variant<Entry, std::string> SetHole(const std::string& id,
                                            const std::string& hole,
                                            const std::string& text);
-  // Every frozen part as the definition makes it; the holes kept.
+  // Every frozen part as the definition makes it; the holes kept. A file whose
+  // marker lines were broken is put in order (forge::SalvageParts), and kept as
+  // it was beside it, as <file>.broken.
   std::variant<Entry, std::string> Restore(const std::string& id);
   // The parts, what each does and which frozen ones were changed by hand.
   wire::ElementParts PartsOf(const std::string& id) const;

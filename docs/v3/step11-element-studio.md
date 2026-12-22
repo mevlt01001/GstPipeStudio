@@ -133,7 +133,7 @@ on frame(f):
 - **Functions**: `clamp`, `min`, `max`, `abs`, `int`, `float`, `round`, `sqrt`. `/` gives a number with a
   point; `//` and `%` count as Python does.
 - **Pixel formats**: `pixels()` reads RGBA, BGRA, ARGB, ABGR, RGBx, BGRx, xRGB, xBGR, RGB, BGR and GRAY8;
-  frames in another format go on unchanged, and the checker says so.
+  frames in another format go on unchanged; the checker says so, and the element does, once, when it gets one.
 - **C++ inside**: a `cpp:` block holds C++ lines as they are, with the script's names in scope (the frame is
   `f`, a pixel is a `uint8_t*`); 11c checks it with clang.
 - **What it is not**: no classes, no pointers, no threads; it cannot touch pads, events or state, which are
@@ -202,6 +202,7 @@ put, take, move, change a slot), each answering the new script or why not.
 | `forge.workshop` (exists) | building, checking, the store; places a compiler's diagnostic in its part and script line | + forge.script, forge.blocks | L6 |
 | `os.toolchain` (exists, grows) | + checking one file without building it: the compile command from CMake, `-fsyntax-only` | + json | L1 |
 | `forge.way` (11f, C64) | which steps a buffer takes through an element, in which words | forge.script, forge.spec | L5 |
+| `forge.draft` (11h, C65) | when a typed text may go into the file that other programs write too, and what is kept till then | forge.workshop, forge.parts, forge.script | L7 |
 | `ui.codeview` (11f, C37) | an editor for a script or C++: colours, line numbers, marks, words offered | qtui | UI |
 | `ui.blocksview` (11f, C37) | how blocks look, are hit, dragged and written in; the palette | forge.blocks, json, qtui | UI |
 | `ui.definitionform` (11f, C37) | which fields of a definition a person fills in, in which words | forge.spec | UI |
@@ -251,6 +252,19 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   - **Command line**: `gps-element way <id>`; the rest was there (11a–11e).
   - Checked by `elementstudio_test` (real workshop and compiler) and `gui_smoke`: an element made of a script,
     seen as blocks, built, installed and in the catalog. Left: a running pipeline's numbers on the way.
+- **11h** (done) – 11f looked at critically, and what was wrong put right:
+  - **A new filter did nothing.** It took any format, so its neighbours agreed on one `pixels()` cannot read, and
+    the frames went on unchanged without a word. `Starter` names the formats a script can change (a test of
+    `forge.script` holds it to them), and an element that still gets another says so once on the terminal.
+  - **Written work was lost** when the file could not take it, when another program had changed the same hole, when
+    a script waited for a property that `Edit` then added, and when the view was changed within 0.3 s of typing in
+    Parts. `forge.draft` (C65) is the one owner of what is typed and not in the file yet: a text goes into the
+    file only while its hole there is still the one last seen; else it is kept and the author chooses, "Keep mine"
+    or "Take the file's". Nothing is built while something is held.
+  - **A file could break for good.** A `// gps:` line is refused in a hole and in a script; `restore` (in the
+    studio "Repair the file") finds the holes' text again when such lines were changed by hand and keeps the file
+    as it was in `<id>.cpp.broken`.
+  - `gui_smoke` now plays the element it made in a plain pipeline and reads its pixels; before, it only built it.
 - **11g** (done) – MCP tools: `get_custom_plugin_parts`, `set_custom_plugin_hole`, `get_/set_custom_plugin_script`,
   `get_/set_custom_plugin_blocks`, `analyze_custom_plugin`. The `element-sdk` guide teaches the three ways (the
   language first) and its table of hooks is made from `forge::WordsOf`, so the guide and the language cannot

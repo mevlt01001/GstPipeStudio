@@ -228,6 +228,76 @@ int main(int argc, char** argv) {
       [&] { return studio.script().Code() == "on frame(f):\n    pass\n"; },
       5000));
 
+  std::puts("-- its change is not written over: one of the two is chosen");
+  for (const bool mine : {false, true}) {
+    const std::string theirs_too =
+        std::string("on frame(f):\n    print(") + (mine ? "8" : "7") + ")\n";
+    studio.ShowView(View::kScript);
+    studio.script().Replace("on frame(f):\n    print(oops)\n");
+    studio.Write();
+    GPS_CHECK(studio.unwritten());
+    GPS_CHECK_EQ(theirs.SetScript("tint", theirs_too).status, "ok");
+    GPS_CHECK(QTest::qWaitFor(
+        [&] { return ButtonOf(studio, "Keep mine") != nullptr; }, 5000));
+    studio.script().Replace(first);
+    studio.Write();
+    GPS_CHECK(studio.unwritten());
+    GPS_CHECK_EQ(shop.Script("tint").script, theirs_too);
+    if (mine) Shoot(studio, "studio-theirs");
+    ButtonOf(studio, mine ? "Keep mine" : "Take the file's")->click();
+    GPS_CHECK(QTest::qWaitFor([&] { return !studio.unwritten(); }, 5000));
+    GPS_CHECK_EQ(shop.Script("tint").script, mine ? first : theirs_too);
+    GPS_CHECK_EQ(studio.script().Code(), mine ? first : theirs_too);
+    GPS_CHECK(Settled(studio));
+  }
+
+  std::puts("-- a name the definition has not yet: added, the script stays");
+  const std::string later = "on frame(f):\n    print(later)\n";
+  studio.script().Replace(later);
+  studio.Write();
+  GPS_CHECK(studio.unwritten());
+  forge::Property added;
+  added.name = "later";
+  more.properties.push_back(added);
+  studio.form().Show(more);
+  emit studio.form().Applied();
+  GPS_CHECK_EQ(studio.script().Code(), later);
+  GPS_CHECK(!studio.unwritten());
+  GPS_CHECK_EQ(shop.Script("tint").script, later);
+
+  std::puts("-- typed in Parts, then C++ at once: all of it is written");
+  studio.ShowView(View::kParts);
+  studio.cards().CodeOf("helpers")->Replace("int typed_ = 0;\n");
+  studio.ShowView(View::kCpp);
+  GPS_CHECK(Settled(studio));
+  GPS_CHECK(Contains(std::get<forge::Source>(shop.source("tint")).text,
+                     "int typed_ = 0;"));
+  GPS_CHECK(
+      Contains(studio.file().CodeOf("helpers")->Code(), "int typed_ = 0;"));
+
+  std::puts("-- the file's own lines broken: told, nothing lost, repaired");
+  text = std::get<forge::Source>(shop.source("tint")).text;
+  const std::string mark = "// gps:hole work\n";
+  text.erase(text.find(mark), mark.size());
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      std::get<forge::Source>(shop.source("tint")).path, text));
+  studio.ShowView(View::kScript);
+  studio.script().Replace(first);
+  GPS_CHECK(QTest::qWaitFor(
+      [&] { return ButtonOf(studio, "Repair the file") != nullptr; }, 5000));
+  studio.Write();
+  GPS_CHECK(studio.unwritten() && studio.errors() == 1);
+  GPS_CHECK(!ButtonOf(studio, "Build and install")->isEnabled());
+  Shoot(studio, "studio-broken");
+  prompt.choices = {0};
+  GPS_CHECK(!studio.AskLeave() && prompt.choices.empty());
+  ButtonOf(studio, "Repair the file")->click();
+  GPS_CHECK(QTest::qWaitFor([&] { return !studio.unwritten(); }, 5000));
+  GPS_CHECK_EQ(shop.Script("tint").script, first);
+  GPS_CHECK(shop.PartsOf("tint").changed.empty());
+  GPS_CHECK(Settled(studio));
+  GPS_CHECK_EQ(studio.errors(), 0);
+
   std::puts("-- the compiler finds what the language does not read");
   studio.ShowView(View::kScript);
   studio.script().Replace("on frame(f):\n    cpp:\n        nonsense();\n");

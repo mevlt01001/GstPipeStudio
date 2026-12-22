@@ -9,15 +9,18 @@
 #define GPS_V3_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
 
 #include <atomic>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <QFileSystemWatcher>
 #include <QTimer>
 #include <QWidget>
 
+#include "forge/draft/draft.h"
 #include "forge/spec/spec.h"
 #include "forge/workshop/workshop.h"
 #include "qtui/background.h"
@@ -57,13 +60,15 @@ class ElementStudio : public QWidget {
 
   const std::string& id() const { return id_; }
   std::string name() const;  // its long name, or its id
-  bool unwritten() const;    // a script with an error, not in the file
-  bool idle() const;         // nothing is due or checked in the background
-  int errors() const;        // the script's and the compiler's
+  // Something written here could not go into the file: Problems says why.
+  bool unwritten() const { return draft_.stuck(); }
+  bool idle() const;   // nothing is due or checked in the background
+  int errors() const;  // the script's and the compiler's
 
   void ShowView(View view);
   void Write();     // what was typed, into the file now
   void Check();     // the C++, by the compiler, in the background
+  void Build();     // wanted, when all that was written is in the file
   bool AskLeave();  // true: it may go
   bool CanUndo() const;
   bool CanRedo() const;
@@ -91,6 +96,8 @@ class ElementStudio : public QWidget {
     int line = 0, column = 0;  // the script's; 0: not from it
     std::string part;          // or the C++ part's
     int part_line = 0;
+    std::vector<std::pair<std::string, std::function<void()>>> ways =
+        {};  // out
   };
 
   QWidget* Bar();
@@ -108,32 +115,36 @@ class ElementStudio : public QWidget {
   void ShowState();
   void Choose(int line);  // the script's, in every view
   void Go(const Problem& problem);
-  void WriteHoles();
-  CodeView* Written() const;  // the hole being written in, or nullptr
-  void Apply();               // the definition as the form has it
-  void BeginScript();         // the work in blocks, in place of its C++
-  void LeaveScript();         // the work in C++, from what the script made
+  void WriteDraft();  // what is held, and all of it read again if need be
+  std::vector<Problem> FileProblems();  // between what is held and the file
+  void Repair();                        // the file's own parts
+  CodeView* Written() const;            // the hole being written in, or nullptr
+  void Apply();                         // the definition as the form has it
+  void BeginScript();  // the work in blocks, in place of its C++
+  void LeaveScript();  // the work in C++, from what the script made
   void Refused(const std::string& why);
-  void Changed();  // the script was edited
-  void KnowFile();
+  void Changed();      // the script was edited
+  void Watch();        // the file, also when it was written anew
   void FileChanged();  // by another program
 
   Shared shared_;
   std::string id_;
   forge::Spec spec_;
-  std::string path_;   // the C++ file
-  std::string known_;  // its text, as last read or written here
+  std::string path_;  // the C++ file
+  forge::Draft draft_;
+  std::vector<std::string> changed_;  // the file's own parts, by hand
+  std::string unread_;                // why there are no parts to show
   bool scripted_ = false;
   View view_ = View::kBlocks;
   int line_ = 0;  // chosen, the script's
   bool choosing_ = false;
   bool script_ok_ = true;
   bool building_ = false;
-  std::vector<int> lines_;           // of the generated C++, the script's
-  int work_lines_ = 0;               // of the work hole
-  std::vector<std::string> edited_;  // holes typed in, not written yet
+  std::vector<int> lines_;  // of the generated C++, the script's
+  int work_lines_ = 0;      // of the work hole
   std::vector<Problem> script_problems_, compiler_problems_;
-  std::string compiler_said_;                    // why it could not check
+  std::vector<Problem> listed_;  // all of them, as Problems lists them
+  std::string compiler_said_;    // why it could not check
   std::shared_ptr<std::atomic<bool>> checking_;  // its stop; none: idle
   bool check_again_ = false;
 

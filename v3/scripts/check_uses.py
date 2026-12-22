@@ -41,6 +41,7 @@ INTERACTIVE = {
     "commands": "which command can be given now: a running pipeline, the last validation",
     "doc.hotexit": "when a backup is written: a second after the last change",
     "doc.trend": "the metrics of a run as they come: rates, each box's worst",
+    "forge.draft": "what was typed in an element's tab while other programs may write its file",
     "doc.validationschedule": "when a validation starts after an edit",
 }
 

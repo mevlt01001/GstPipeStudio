@@ -48,8 +48,12 @@ std::variant<std::vector<Part>, std::string> ReadParts(
 std::string WriteParts(const std::vector<Part>& parts);
 // The part of this name, or nullptr.
 const Part* Find(const std::vector<Part>& parts, std::string_view name);
+// A file whose marker lines were broken by hand, read as well as it can be: the
+// kind's parts, all of them, the holes with their text (what stands outside
+// every part goes to the hole it stood in); a frozen part may be empty.
+std::vector<Part> SalvageParts(Archetype kind, const std::string& source);
 // A hole's new text (a last newline added); the answer says why not: no such
-// part, or a frozen one.
+// part, a frozen one, or a marker line in the text.
 std::optional<std::string> SetHole(std::vector<Part>& parts,
                                    std::string_view name, std::string text);
 

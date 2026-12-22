@@ -31,7 +31,7 @@ CheckOptions:
   readability-identifier-naming.FunctionCase: CamelCase
   readability-identifier-naming.FunctionIgnoredRegexp: '^((gps|gst)_[a-z0-9_]+|answer|build_error|elements|folder|frame_fn|pad_origin|package|pads|places|port|prompt|property|range|resource|self|settled|spec|why)$'
   readability-identifier-naming.MethodCase: CamelCase
-  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|action|all|answer|at|blocks|building|cancel_wanted|cancelled|canvas|cards|chosen|count|current|document|dropped|elements|empty|entry|errors|exact|exporting|exposed|file|files|folder|form|graph|header|heads|id|idle|kind|link|links|log|metrics|modified|name|next|now|of|outcome|output|pads|param|path|pipeline|places|properties|readiness|rows|running|script|selection|session|shown|size|snapshot|source|steps|str|studio|tabs|templates|text|untouched|unwritten|validating|validation|value|values|way|why|workshop)$'
+  readability-identifier-naming.MethodIgnoredRegexp: '^(set_[a-z0-9_]+|action|all|answer|at|blocks|building|cancel_wanted|cancelled|canvas|cards|chosen|count|current|document|dropped|elements|empty|entry|errors|exact|exporting|exposed|file|files|folder|form|graph|header|heads|held|id|idle|kind|link|links|log|metrics|modified|name|next|now|of|outcome|output|pads|param|path|pipeline|places|properties|readiness|rows|running|script|selection|session|shown|size|snapshot|source|steps|str|stuck|studio|tabs|templates|text|untouched|unwritten|validating|validation|value|values|way|why|workshop)$'
   readability-identifier-naming.VariableCase: lower_case
   readability-identifier-naming.ParameterCase: lower_case
   readability-identifier-naming.ClassMemberCase: lower_case

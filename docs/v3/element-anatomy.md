@@ -66,6 +66,8 @@ on dört parçaya bölünür. Her parça kendi satırında işaretlidir:
 Donuk parçalar `plugin.json`'dan, yani elemanın tanımından yazılır. Bir pad ya da özellik eklemek için tanımı
 değiştirirsiniz, dosyayı değil; stüdyo donuk parçaları yeniden yazar, boşluklara dokunmaz. Donuk bir parçayı elle
 değiştirirseniz dosya kabul edilmez; `gps-element check` hangisi olduğunu söyler, `gps-element restore` geri koyar.
+`// gps:` satırlarından biri silinmiş ya da bozulmuşsa da `restore` dosyayı onarır: boşluklara yazdıklarınız kalır, dosyanın
+bozuk hâli yanında `<id>.cpp.broken` olarak durur.
 
 ## 4. Altı tür
 

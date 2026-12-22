@@ -296,6 +296,15 @@ def main():
         written(source, text.replace("// gps:end work\n", ""))
         refused("part work has no end before the next part", "update", "my_el", one)
         check(json.load(open(os.path.join(folder, "plugin.json")))["properties"], "a refused update changes nothing")
+        broken = open(source).read()
+        check(tool("restore", "my_el")[0] == 0 and open(source).read() == text and open(source + ".broken").read() == broken,
+              "restore: a lost marker line put back, the file as it was kept")
+        os.remove(source + ".broken")
+        code, d = tool("set-hole", "my_el", "helpers", written("marker.txt", "int a;\n// gps:end helpers\nint b;\n"))
+        check(code == 1 and "`// gps:end helpers` cannot be written in helpers" in d["message"] and open(source).read() == text,
+              f"set-hole: no marker lines: {code} {d}")
+        code, d = tool("set-script", "my_el", written("marker.gps", "on frame(f):\n    # gps:end work\n    pass\n"))
+        check(code == 1 and "cannot be written in work" in d["message"] and open(source).read() == text, f"set-script: nor there: {code} {d}")
         written(source, text)
 
         # the language: the work hole written from a script

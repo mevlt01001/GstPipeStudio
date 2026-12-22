@@ -114,6 +114,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C62 | Stüdyonun eleman dili: Python'a benzeyen bir metnin dilbilgisi, her türün kancasında hangi adların ve türlerin bulunduğu, denetimler ve sözleri, her satırın C++ karşılığı, betiğin boşlukta `//|` satırları olarak saklanışı | `forge.script` | — (yeni) |
 | C63 | Bir betiğin Scratch benzeri bloklar olarak gösterilişi: her parçanın hangi blok olduğu (türü, ailesi, biçimi, sözleri, tuttuğu yuvalar) ve blokların JSON'u, iki yönde; betik yine C++'ın altındaki gerçek kalır | `forge.blocks` | — (yeni) |
 | C64 | Bir tamponun elemanın içinden geçerken uğradığı adımlar: hangi donuk parçalar ve hangi betik satırları birer adımdır, sözleri ve iç içeliği | `forge.way` | — (yeni) |
+| C65 | Bir elemanda yazılanın dosyasına ne zaman girebileceği: dosyayı başka program değiştirdiyse ya da yazılamıyorsa metnin nedeniyle birlikte tutulması, yazarın seçmesi | `forge.draft` | — (yeni) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 

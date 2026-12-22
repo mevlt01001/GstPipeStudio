@@ -117,6 +117,7 @@ std::pair<int, int> From(const std::vector<int>& lines, int script_line) {
 ElementStudio::ElementStudio(Shared shared, std::string id)
     : shared_(shared),
       id_(std::move(id)),
+      draft_(shared.workshop, id_),
       state_(new QLabel),
       check_(Button("Check C++", "BarButton")),
       build_(Button("Build and install", "Primary")),
@@ -369,11 +370,8 @@ void ElementStudio::Connect() {
   connect(way_, &WayView::LineChosen, this, [this](int line) { Choose(line); });
   for (PartsView* parts : {cards_, file_}) {
     connect(parts, &PartsView::HoleEdited, this,
-            [this](const std::string& hole) {
-              if (std::find(edited_.begin(), edited_.end(), hole) ==
-                  edited_.end()) {
-                edited_.push_back(hole);
-              }
+            [this, parts](const std::string& hole) {
+              draft_.Hold(hole, parts->CodeOf(hole)->Code());
               holes_timer_.start(kReadMs);
               emit StateChanged();
             });
@@ -394,16 +392,11 @@ void ElementStudio::Connect() {
                 item->data(Qt::UserRole).toString().toStdString();
             (view_ == View::kCpp ? file_ : cards_)->Open(part);
           });
-  connect(
-      problems_, &QListWidget::itemClicked, this,
-      [this](const QListWidgetItem* item) {
-        const auto i = static_cast<std::size_t>(problems_->row(item));
-        if (i < script_problems_.size()) {
-          Go(Problem(script_problems_[i]));
-        } else if (i - script_problems_.size() < compiler_problems_.size()) {
-          Go(Problem(compiler_problems_[i - script_problems_.size()]));
-        }
-      });
+  connect(problems_, &QListWidget::itemClicked, this,
+          [this](const QListWidgetItem* item) {
+            const auto i = static_cast<std::size_t>(problems_->row(item));
+            if (i < listed_.size()) Go(Problem(listed_[i]));
+          });
   connect(start_, &QToolButton::clicked, this, [this] { BeginScript(); });
   connect(form_, &DefinitionForm::Applied, this, [this] { Apply(); });
   connect(form_, &DefinitionForm::Left, this,
@@ -412,17 +405,12 @@ void ElementStudio::Connect() {
     bottom_->setCurrentWidget(problems_);
     Check();
   });
-  connect(build_, &QToolButton::clicked, this, [this] {
-    Write();
-    if (!script_ok_) {
-      bottom_->setCurrentWidget(problems_);
-      return;  // the button is off then; a key may come first
-    }
-    bottom_->setCurrentWidget(output_);
-    emit BuildWanted();
-  });
+  connect(build_, &QToolButton::clicked, this, [this] { Build(); });
   connect(&read_timer_, &QTimer::timeout, this, [this] { ReadScript(); });
-  connect(&holes_timer_, &QTimer::timeout, this, [this] { WriteHoles(); });
+  connect(&holes_timer_, &QTimer::timeout, this, [this] {
+    WriteDraft();
+    ShowProblems();
+  });
   connect(&check_timer_, &QTimer::timeout, this, [this] { Check(); });
   connect(&watcher_, &QFileSystemWatcher::fileChanged, this,
           [this] { file_timer_.start(kFileMs); });
@@ -448,15 +436,25 @@ void ElementStudio::ShowView(View view) {
 
 void ElementStudio::Load() {
   const wire::ElementScript script = shared_.workshop.Script(id_);
-  scripted_ = script.language == "script";
   for (const forge::Entry& e : shared_.workshop.List()) {
     if (e.spec.id != id_) continue;
     spec_ = e.spec;
     path_ = e.source;
   }
+  draft_.Know();
+  Watch();
+  const auto& held = draft_.held();
+  const auto mine = held.find("work");  // it stays as it was typed
+  const bool my_script = mine != held.end() && mine->second.script;
+  if (!draft_.Broken().empty()) {  // what is shown stays, until it is repaired
+    ShowSpec();
+    ShowProblems();
+    return;
+  }
+  scripted_ = script.language == "script" || my_script;
   ShowSpec();
   if (scripted_) {
-    if (Trimmed(script_->Code()) != Trimmed(script.script)) {
+    if (!my_script && Trimmed(script_->Code()) != Trimmed(script.script)) {
       script_->ShowCode(script.script);
     }
   } else {
@@ -474,16 +472,12 @@ void ElementStudio::Load() {
               "C++. The Parts view says what each part does.");
     start_->setVisible(can);
   }
-  if (!script.message.empty()) Refused(script.message);
-  KnowFile();
   if (scripted_) ReadScript();
   ShowParts();
   ShowProblems();
 }
 
-void ElementStudio::KnowFile() {
-  const auto source = shared_.workshop.source(id_);
-  if (const auto* s = std::get_if<forge::Source>(&source)) known_ = s->text;
+void ElementStudio::Watch() {
   // Written anew, it is another file to the watcher.
   if (!path_.empty() && !watcher_.files().contains(Q(path_))) {
     watcher_.addPath(Q(path_));
@@ -491,15 +485,10 @@ void ElementStudio::KnowFile() {
 }
 
 void ElementStudio::FileChanged() {
-  const auto source = shared_.workshop.source(id_);
-  const auto* now = std::get_if<forge::Source>(&source);
-  if (now == nullptr) return;
-  if (now->text == known_) {
-    KnowFile();  // our own
-    return;
-  }
-  // What is being typed here stays; it is written over the file when it can.
-  if (read_timer_.isActive() || !edited_.empty() || !script_ok_) return;
+  Watch();
+  if (!draft_.Changed()) return;  // our own
+  // What is being typed is written, or kept, first; the file is read then.
+  if (read_timer_.isActive() || holes_timer_.isActive()) return;
   compiler_problems_.clear();
   Load();
   ShowView(view_);
@@ -541,25 +530,23 @@ void ElementStudio::ReadScript() {
   if (script_ok_) {
     made_->ShowCode(Trimmed(compiled.cpp));
     lines_ = compiled.lines;
-    const wire::ElementScript kept = shared_.workshop.Script(id_);
-    if (Trimmed(kept.script) != Trimmed(text) || kept.language != "script") {
-      const wire::ElementScript written = shared_.workshop.SetScript(id_, text);
-      if (written.status != "ok") Refused(written.message);
-      compiler_problems_.clear();  // of what it was
-      check_timer_.start(kCheckMs);
-      KnowFile();
-      ShowParts();
-    }
   }
+  draft_.HoldScript(text);
+  WriteDraft();
   Choose(line_);
   ShowProblems();
 }
 
 void ElementStudio::ShowParts() {
-  const wire::ElementParts parts = shared_.workshop.PartsOf(id_);
-  if (parts.status != "ok") {
-    Refused(parts.message);
-    return;
+  wire::ElementParts parts = shared_.workshop.PartsOf(id_);
+  unread_ = parts.status == "ok" ? "" : parts.message;
+  if (!unread_.empty()) return;
+  changed_ = parts.changed;
+  for (auto& p : parts.parts) {  // what is held, as it was typed
+    const auto it = draft_.held().find(p.name);
+    if (it != draft_.held().end() && !it->second.script) {
+      p.text = it->second.text;
+    }
   }
   cards_->Show(parts, scripted_);
   file_->Show(parts, scripted_);
@@ -576,9 +563,6 @@ void ElementStudio::ShowParts() {
                   p.kind == "hole" ? QVariant() : palette().placeholderText());
     item->setData(Qt::UserRole, Q(p.name));
     item->setToolTip(Q(p.what));
-  }
-  if (!parts.changed.empty()) {
-    Refused("A locked part was changed by hand: " + parts.changed[0]);
   }
 }
 
@@ -658,6 +642,63 @@ void ElementStudio::Refused(const std::string& why) {
   state_->setToolTip(Q(why));
 }
 
+std::vector<ElementStudio::Problem> ElementStudio::FileProblems() {
+  std::vector<Problem> found;
+  const auto add = [&](bool error, std::string what, std::string part = "") {
+    Problem& p = found.emplace_back();
+    p.error = error;
+    p.message = std::move(what);
+    p.part = std::move(part);
+    p.part_line = 1;
+    return &p;
+  };
+  if (const std::string why = draft_.Broken(); !why.empty()) {
+    add(true,
+        "The file's `// gps:` lines were changed by hand, so it cannot be "
+        "read (" +
+            why + ").")
+        ->ways = {{"Repair the file", [this] { Repair(); }}};
+    return found;  // nothing is written until then
+  }
+  if (!unread_.empty()) add(false, unread_);
+  for (const auto& [hole, h] : draft_.held()) {
+    if (h.theirs) {
+      add(true, "Another program changed " + hole +
+                    " in the file while you wrote here. Nothing is written "
+                    "until you choose:")
+          ->ways = {{"Keep mine",
+                     [this, hole = hole] {
+                       draft_.KeepMine(hole);
+                       WriteDraft();
+                       ShowProblems();
+                     }},
+                    {"Take the file's", [this, hole = hole] {
+                       draft_.TakeTheirs(hole);
+                       Load();
+                       ShowView(view_);
+                     }}};
+    } else if (!h.why.empty() && (!h.script || script_ok_)) {
+      add(true, "Not written in the file: " + h.why, h.script ? "" : hole);
+    }
+  }
+  for (const std::string& part : changed_) {
+    add(false, "The locked part " + part + " was changed by hand.", part)
+        ->ways = {{"Put it back", [this] { Repair(); }}};
+  }
+  return found;
+}
+
+void ElementStudio::Repair() {
+  const auto answer = shared_.workshop.Restore(id_);
+  if (const auto* why = std::get_if<std::string>(&answer)) {
+    shared_.prompt.ShowError(*why);
+    return;
+  }
+  Load();
+  ShowView(view_);
+  check_timer_.start(kCheckMs);
+}
+
 void ElementStudio::ShowProblems() {
   problems_->clear();
   std::vector<CodeView::Mark> in_script;
@@ -676,6 +717,14 @@ void ElementStudio::ShowProblems() {
     auto* words = new QLabel(Q((p.error ? "✕  " : "!  ") + where + p.message));
     words->setTextFormat(Qt::PlainText);
     layout->addWidget(words);
+    for (const auto& [label, act] : p.ways) {
+      auto* way = Button("", "LinkButton");
+      way->setText(Q(label));
+      connect(way, &QToolButton::clicked, this, [this, act = act] {
+        QTimer::singleShot(0, this, act);  // this row goes
+      });
+      layout->addWidget(way);
+    }
     // A sure fix is a word to put there; more than a word is advice.
     if (p.column > 0 && !p.fix.empty() &&
         p.fix.find(' ') == std::string::npos) {
@@ -700,8 +749,11 @@ void ElementStudio::ShowProblems() {
       in_parts[p.part].push_back({p.part_line, 0, p.error, p.message});
     }
   };
-  for (const Problem& p : script_problems_) add(p);
-  for (const Problem& p : compiler_problems_) add(p);
+  listed_ = FileProblems();
+  for (const auto* some : {&script_problems_, &compiler_problems_}) {
+    listed_.insert(listed_.end(), some->begin(), some->end());
+  }
+  for (const Problem& p : listed_) add(p);
   script_->SetMarks(in_script);
   blocks_->SetBad(bad);
   cards_->SetMarks(in_parts);
@@ -710,15 +762,13 @@ void ElementStudio::ShowProblems() {
 }
 
 int ElementStudio::errors() const {
-  const auto count = [](const std::vector<Problem>& all) {
-    return std::count_if(all.begin(), all.end(),
-                         [](const Problem& p) { return p.error; });
-  };
-  return static_cast<int>(count(script_problems_) + count(compiler_problems_));
+  return static_cast<int>(
+      std::count_if(listed_.begin(), listed_.end(),
+                    [](const Problem& p) { return p.error; }));
 }
 
 void ElementStudio::ShowState() {
-  const auto all = script_problems_.size() + compiler_problems_.size();
+  const auto all = listed_.size();
   QString text =
       all == 0 ? QString("✓ No problems")
                : QString("%1 problem%2").arg(all).arg(all == 1 ? "" : "s");
@@ -733,8 +783,9 @@ void ElementStudio::ShowState() {
   state_->setToolTip(Q(compiler_said_));
   bottom_->setTabText(
       0, all == 0 ? QString("Problems") : QString("Problems (%1)").arg(all));
-  build_->setEnabled(!building_ && script_ok_);
-  build_->setToolTip(!script_ok_ ? "The script has an error: see Problems"
+  build_->setEnabled(!building_ && !unwritten());
+  build_->setToolTip(unwritten() ? "What you wrote last is not in the file: "
+                                   "see Problems"
                      : building_ ? "It is being built"
                                  : "Made into a plugin that pipelines can use");
   check_->setEnabled(!building_ && !checking_);
@@ -744,26 +795,31 @@ void ElementStudio::ShowState() {
 // ---- into the file
 
 void ElementStudio::Write() {
-  if (read_timer_.isActive()) ReadScript();
-  if (holes_timer_.isActive()) WriteHoles();
+  const auto& held = draft_.held();
+  const auto work = held.find("work");
+  if (scripted_ &&
+      (read_timer_.isActive() || (work != held.end() && work->second.script))) {
+    ReadScript();
+  }
+  if (holes_timer_.isActive() || !held.empty()) {
+    WriteDraft();
+    ShowProblems();
+  }
 }
 
-void ElementStudio::WriteHoles() {
+void ElementStudio::WriteDraft() {
   holes_timer_.stop();
-  const PartsView* from = view_ == View::kParts ? cards_ : file_;
-  for (const std::string& hole : std::exchange(edited_, {})) {
-    const CodeView* code = from->CodeOf(hole);
-    if (code == nullptr) continue;
-    const auto answer = shared_.workshop.SetHole(id_, hole, code->Code());
-    if (const auto* why = std::get_if<std::string>(&answer)) {
-      shared_.prompt.ShowError(*why);
-    }
+  const bool outside = draft_.Changed();
+  if (draft_.Write()) {
+    compiler_problems_.clear();  // of what it was
+    check_timer_.start(kCheckMs);
   }
-  compiler_problems_.clear();
-  check_timer_.start(kCheckMs);
-  KnowFile();
-  ShowParts();
-  ShowProblems();
+  Watch();
+  if (outside) {
+    Load();
+  } else {
+    ShowParts();
+  }
 }
 
 void ElementStudio::Apply() {
@@ -780,6 +836,7 @@ void ElementStudio::Apply() {
 }
 
 void ElementStudio::BeginScript() {
+  Write();
   const std::string script = forge::StarterScript(spec_);
   const std::vector<std::string> answers{"Begin with blocks", "Keep the C++"};
   if (shared_.prompt.AskChoice("Begin with blocks",
@@ -792,13 +849,14 @@ void ElementStudio::BeginScript() {
     shared_.prompt.ShowError(written.message);
     return;
   }
+  draft_.TakeTheirs("work");  // its C++, had it not been written
   Load();
   ShowView(view_);
 }
 
 void ElementStudio::LeaveScript() {
   Write();
-  if (!scripted_ || !script_ok_) return;
+  if (!scripted_ || unwritten()) return;
   const std::vector<std::string> answers{"Go on in C++", "Keep the script"};
   if (shared_.prompt.AskChoice(
           "Go on in C++",
@@ -845,7 +903,7 @@ void ElementStudio::Check() {
           return;
         }
         // Typed in meanwhile: another check comes.
-        if (studio->read_timer_.isActive() || !studio->edited_.empty()) {
+        if (studio->read_timer_.isActive() || studio->holes_timer_.isActive()) {
           studio->ShowState();
           return;
         }
@@ -855,6 +913,16 @@ void ElementStudio::Check() {
         report.diagnostics = reply->diagnostics;
         studio->Built(report);
       });
+}
+
+void ElementStudio::Build() {
+  Write();
+  if (unwritten()) {  // the file has another work than what is seen here
+    bottom_->setCurrentWidget(problems_);
+    return;
+  }
+  bottom_->setCurrentWidget(output_);
+  emit BuildWanted();
 }
 
 void ElementStudio::SetBuilding(bool building) {
@@ -893,8 +961,6 @@ std::string ElementStudio::name() const {
   return spec_.long_name.empty() ? id_ : spec_.long_name;
 }
 
-bool ElementStudio::unwritten() const { return scripted_ && !script_ok_; }
-
 bool ElementStudio::idle() const {
   return !read_timer_.isActive() && !holes_timer_.isActive() &&
          !check_timer_.isActive() && !file_timer_.isActive() && !checking_;
@@ -903,12 +969,13 @@ bool ElementStudio::idle() const {
 bool ElementStudio::AskLeave() {
   Write();
   if (!unwritten()) return true;
+  std::string why;
+  for (const auto& [hole, h] : draft_.held()) why = h.why;
   const std::vector<std::string> answers{"Stay and put it right",
                                          "Leave without it"};
   return shared_.prompt.AskChoice(
              "Leave " + name(),
-             "Its script has an error, so what you wrote last is not in the "
-             "element.",
+             "What you wrote last is not in the element: " + why,
              answers) == answers[1];
 }
 

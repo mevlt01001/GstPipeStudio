@@ -324,7 +324,10 @@ class Translator {
  public:
   Translator(const Spec& spec, const Tree& tree,
              std::vector<ScriptProblem> problems)
-      : tree_(tree), problems_(std::move(problems)), kind_(Resolved(spec)) {
+      : tree_(tree),
+        problems_(std::move(problems)),
+        id_(spec.id),
+        kind_(Resolved(spec)) {
     for (const Property& p : spec.properties) {
       std::string name = p.name;
       std::replace(name.begin(), name.end(), '-', '_');
@@ -559,7 +562,12 @@ class Translator {
            "    } else {\n" + i + "        " + g +
            ".samplesAs<int16_t>()[at] = "
            "static_cast<int16_t>(std::lround(v * 32767.0));\n" +
-           i + "    }\n" + i + "};\n";
+           i + "    }\n" + i + "};\n" +
+           (other
+                ? i + "if (!gps_f32 && !gps_s16)" +
+                      Unread("gst_audio_format_to_string(m_inInfo->format())") +
+                      "\n"
+                : "");
   }
 
   // ---- pixels ----
@@ -607,8 +615,12 @@ class Translator {
       }
       text += " break;\n";
     }
+    const bool all = !formats_.empty() && layouts.size() == formats_.size();
     text += std::string(kIndent) +
             "    default:" + (Guarded() ? " gps_known = false;" : "") +
+            (all ? ""
+                 : Unread("gst_video_format_to_string(" +
+                          std::string(shape_->given) + ".format())")) +
             " break;\n" + kIndent + "}\n";
     for (const char* c : kChannels) {
       if (!channels_.count(c)) continue;
@@ -1576,6 +1588,18 @@ class Translator {
     return "";
   }
 
+  // Says once, on the terminal, that buffers in this format go on unchanged:
+  // the element would look as if it did nothing.
+  std::string Unread(const std::string& format) const {
+    return " {\n" + std::string(kIndent) +
+           "        static const bool gps_told = [&] {\n" + kIndent +
+           "            g_printerr(\"" + id_ +
+           ": it does not read %s, so nothing is changed\\n\", " + format +
+           ");\n" + kIndent + "            return true;\n" + kIndent +
+           "        }();\n" + kIndent + "        (void)gps_told;\n" + kIndent +
+           "    }";
+  }
+
   // Frames in a format pixels() cannot read go on unchanged.
   bool Guarded() const { return formats_.empty() || !AllFormatsKnown(); }
 
@@ -1590,6 +1614,7 @@ class Translator {
 
   const Tree& tree_;
   std::vector<ScriptProblem> problems_;
+  std::string id_;  // the element's
   Archetype kind_;
   const HookShape* shape_ = nullptr;
   std::map<std::string, const Property*> properties_;

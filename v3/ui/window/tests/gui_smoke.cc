@@ -157,5 +157,41 @@ int main(int argc, char** argv) {
   GPS_CHECK(std::holds_alternative<gps::model::FactoryInfo>(
       engine.Factory("smoke_filter")));
   Shoot(w, "smoke-element");
+
+  std::puts("-- it is played: every pixel's red is turned over");
+  const auto frame = [&](const std::string& middle) {
+    const std::string conf = out.path() + "/play.conf", raw = conf + ".raw";
+    GPS_CHECK(!gps::os::WriteFileAtomic(
+        conf,
+        "[gstpipestudio]\nversion=1\nname=play\ncomplete=1\nnext=3\n\n"
+        "[element:a]\nfactory=videotestsrc\nprop.num-buffers=1\n\n"
+        "[element:b]\nfactory=" +
+            middle +
+            "\n\n"
+            "[element:c]\nfactory=filesink\nprop.location=" +
+            raw +
+            "\n\n"
+            "[link:0]\nsrc=a\nsrcpad=src\nsink=b\nsinkpad=sink\n\n"
+            "[link:1]\nsrc=b\nsrcpad=src\nsink=c\nsinkpad=sink\n"));
+    w.Open(conf);
+    GPS_CHECK(settled());
+    GPS_CHECK(w.action(Command::kRun)->isEnabled());
+    w.action(Command::kRun)->trigger();
+    GPS_CHECK(settled());
+    std::printf("%s\n", w.log().text().c_str());
+    w.action(Command::kCloseTab)->trigger();
+    return gps::os::ReadFile(raw).value_or("");
+  };
+  const std::string now = frame("smoke_filter");
+  // As a new filter comes, with nothing said of formats: RGBA, 320 x 240.
+  GPS_CHECK_EQ(now.size(), size_t{320 * 240 * 4});
+  if (now.size() >= 4) {  // videotestsrc's first bar is grey or white
+    const auto at = [&](size_t i) {
+      return static_cast<unsigned char>(now[i]);
+    };
+    std::printf("first pixel: %d %d %d\n", at(0), at(1), at(2));
+    GPS_CHECK_EQ(at(0) + at(1), 255);
+    GPS_CHECK(at(0) != at(1) && at(1) == at(2));
+  }
   return gps::testing::Finish("gui_smoke");
 }

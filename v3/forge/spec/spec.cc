@@ -500,13 +500,19 @@ Spec Starter(const std::string& id, const std::string& long_name,
   spec.id = id;
   spec.long_name = long_name;
   spec.archetype = archetype;
-  const auto port = [](const char* name, Direction direction, Caps caps) {
+  const auto port = [](const char* name, Direction direction, Caps caps,
+                       const char* formats = "") {
     Port p;
     p.name = name;
     p.direction = direction;
     p.caps = caps;
+    p.caps_detail = formats;
     return p;
   };
+  // Those a script can change (forge.script's test holds them to it). With any
+  // format the neighbours would agree on one it cannot, and nothing happens.
+  const char* const pixels = "RGBA,BGRA,RGBx,BGRx,RGB,BGR";
+  const char* const samples = "S16LE,F32LE";
   switch (archetype) {
     case Archetype::kSource:
       spec.ports = {port("src", Direction::kSrc, Caps::kVideoRaw)};
@@ -515,8 +521,8 @@ Spec Starter(const std::string& id, const std::string& long_name,
       spec.ports = {port("sink", Direction::kSink, Caps::kVideoRaw)};
       break;
     case Archetype::kAudioFilter:
-      spec.ports = {port("sink", Direction::kSink, Caps::kAudioRaw),
-                    port("src", Direction::kSrc, Caps::kAudioRaw)};
+      spec.ports = {port("sink", Direction::kSink, Caps::kAudioRaw, samples),
+                    port("src", Direction::kSrc, Caps::kAudioRaw, samples)};
       break;
     case Archetype::kTransform:
     case Archetype::kGeneralElement:
@@ -525,8 +531,8 @@ Spec Starter(const std::string& id, const std::string& long_name,
       break;
     case Archetype::kAuto:
     case Archetype::kVideoFilter:
-      spec.ports = {port("sink", Direction::kSink, Caps::kVideoRaw),
-                    port("src", Direction::kSrc, Caps::kVideoRaw)};
+      spec.ports = {port("sink", Direction::kSink, Caps::kVideoRaw, pixels),
+                    port("src", Direction::kSrc, Caps::kVideoRaw, pixels)};
       break;
   }
   return spec;

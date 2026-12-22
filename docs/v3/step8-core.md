@@ -484,7 +484,7 @@ gözle bulunanlar indirildi; yeni arayüzün kodu da aynı gözle okunacak.
 
 **8h yapılmadı.** Kullanıcının kararı: artifact'le arayüz tasarlanır, Qt ile gerçeklenir. Tarayıcıya bir sunucu gerekmez.
 
-**Yalnız pencerenin kullandığı dört modül** (`commands`, `doc.hotexit`, `doc.trend`, `doc.validationschedule`) böyle kalır.
+**Yalnız pencerenin kullandığı modüller** (`commands`, `doc.hotexit`, `doc.trend`, `doc.validationschedule`; 11h'den beri `forge.draft`) böyle kalır.
 Kuralları modüllerde ve testlidir; ama bir insanın zaman içinde çalıştığı bir program isterler (son düzenlemeden 35 ms sonra
 doğrulama, bir saniye sonra yedek, çalışırken akan ölçümler, şu an hangi komutun verilebileceği). Bir komut satırı çağrısı bir
 an yaşar. `check_uses.py`'de `INTERACTIVE` listesinde, nedenleriyle; başka bir modül yalnız pencereden kullanılırsa denetim

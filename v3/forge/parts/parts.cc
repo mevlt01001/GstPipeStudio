@@ -35,6 +35,23 @@ bool Starts(std::string_view line, std::string_view with) {
   return line.substr(0, with.size()) == with;
 }
 
+bool IsMarker(std::string_view line) {
+  return Starts(line, kFrozen) || Starts(line, kHole) || Starts(line, kEnd);
+}
+
+// The first marker line in a text, or nullopt.
+std::optional<std::string> MarkerIn(const std::string& text) {
+  std::size_t begin = 0;
+  while (begin < text.size()) {
+    const std::size_t end = std::min(text.find('\n', begin), text.size());
+    const std::string_view line =
+        Trimmed(std::string_view(text).substr(begin, end - begin));
+    if (IsMarker(line)) return std::string(line);
+    begin = end + 1;
+  }
+  return std::nullopt;
+}
+
 std::string Where(int line) { return "line " + std::to_string(line) + ": "; }
 
 }  // namespace
@@ -220,6 +237,60 @@ std::variant<std::vector<Part>, std::string> ReadParts(
   return parts;
 }
 
+std::vector<Part> SalvageParts(Archetype kind, const std::string& source) {
+  std::vector<Part> parts;
+  for (const PartInfo& info : PartsOf(kind)) {
+    parts.push_back({std::string(info.name), info.kind, "", 0});
+  }
+  const auto at = [&parts](std::string_view name) {
+    return std::find_if(parts.begin(), parts.end(),
+                        [&](const Part& p) { return p.name == name; });
+  };
+  auto open = parts.end();  // the part the lines are in
+  auto last = parts.end();  // the one before them, when they are in none
+  std::string loose;        // what stands in none
+  const auto keep = [&](std::vector<Part>::iterator part) {
+    if (part != parts.end() && !Trimmed(loose).empty()) part->text += loose;
+    loose.clear();
+  };
+  // No marker says where the loose text goes: the hole before it, or the one
+  // that comes next.
+  const auto place = [&] {
+    auto to = last;
+    if (to != parts.end() && to->kind != PartKind::kHole) ++to;
+    keep(to != parts.end() && to->kind == PartKind::kHole ? to : parts.end());
+  };
+  std::size_t begin = 0;
+  while (begin < source.size()) {
+    const std::size_t newline = source.find('\n', begin);
+    const std::size_t end =
+        newline == std::string::npos ? source.size() : newline + 1;
+    const std::string_view raw =
+        std::string_view(source).substr(begin, end - begin);
+    const std::string_view line = Trimmed(raw);
+    begin = end;
+    if (Starts(line, kFrozen) || Starts(line, kHole)) {
+      place();
+      open = at(line.substr((Starts(line, kFrozen) ? kFrozen : kHole).size()));
+      if (open != parts.end()) last = open;
+    } else if (Starts(line, kEnd)) {
+      const auto ended = at(line.substr(kEnd.size()));
+      if (open == parts.end()) {
+        keep(ended);  // its begin marker is gone
+        if (ended != parts.end()) last = ended;
+      } else if (ended == open) {
+        open = parts.end();
+      }
+    } else {
+      std::string& to = open == parts.end() ? loose : open->text;
+      to.append(raw);
+      if (raw.back() != '\n') to += '\n';
+    }
+  }
+  place();
+  return parts;
+}
+
 std::string WriteParts(const std::vector<Part>& parts) {
   std::string out;
   for (const Part& p : parts) {
@@ -241,6 +312,10 @@ std::optional<std::string> SetHole(std::vector<Part>& parts,
     if (p.kind != PartKind::kHole) {
       return "the part " + p.name +
              " is frozen: the studio writes it from the definition";
+    }
+    if (const auto marker = MarkerIn(text)) {
+      return "`" + *marker + "` cannot be written in " + p.name +
+             ": such lines mark where the file's parts begin and end";
     }
     if (!text.empty() && text.back() != '\n') text += '\n';
     p.text = std::move(text);

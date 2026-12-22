@@ -424,8 +424,7 @@ void Window::Do(Command command) {
       break;
     case Command::kBuildElement:
       if (ElementStudio* element = studio()) {  // the one in front
-        element->Write();
-        custom_.Build(element->id());
+        element->Build();
       } else {
         custom_.Build();
       }
