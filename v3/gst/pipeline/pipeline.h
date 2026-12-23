@@ -57,6 +57,7 @@ struct Options {
                                     // the plan's own values
   FreePadMode free_pads = FreePadMode::kFree;
   std::vector<HostPort> host_ports{};
+  bool unseen = false;  // no video sink opens a window: it is only checked
   bool meter =
       false;  // count what flows through every plan element, for ReadMeter()
 };

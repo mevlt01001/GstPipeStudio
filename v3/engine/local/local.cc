@@ -326,6 +326,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
   } else {
     gst::Options gopts;
     gopts.free_pads = gst::FreePadMode::kTemporaryEnd;
+    gopts.unseen = true;  // checked, not watched
     auto created = gst::LivePipeline::Create(
         plan, gopts, [&](const std::string& l) { lines.Push(l); });
     if (created.error) {

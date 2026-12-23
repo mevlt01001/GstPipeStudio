@@ -21,6 +21,7 @@
 #include "gst/pipeline/frames.h"
 #include "gst/pipeline/inbin.h"
 #include "gst/pipeline/meter.h"
+#include "gst/unseen/unseen.h"
 #include "gst/value/value.h"
 #include "model/meter/meter.h"
 #include "model/padkey/padkey.h"
@@ -146,6 +147,7 @@ struct LivePipeline::Impl {
   bool live = false;
   std::unique_ptr<Meter> meter;    // only with Options::meter
   std::unique_ptr<Frames> frames;  // the host ports
+  std::unique_ptr<Unseen> unseen;  // only with Options::unseen
 
   mutable std::recursive_mutex mutex;
   std::vector<std::pair<std::string, GstElement*>>
@@ -735,6 +737,7 @@ struct LivePipeline::Impl {
       gst_object_unref(e.typefind);
       gst_object_unref(e.bin);
     }
+    unseen.reset();  // after NULL: no sink draws in its windows any more
     if (bus) gst_object_unref(bus);
     if (pipeline && owns_pipeline) gst_object_unref(pipeline);
   }
@@ -749,6 +752,7 @@ LivePipeline::CreateResult LivePipeline::Create(const model::Plan& plan,
   impl->log = std::move(log);
   impl->pipeline = gst_pipeline_new("gps-pipeline");
   impl->bus = gst_element_get_bus(impl->pipeline);
+  if (options.unseen) impl->unseen = std::make_unique<Unseen>(impl->bus);
   if (auto error = impl->Build(options)) return {nullptr, error};
   return {std::unique_ptr<LivePipeline>(new LivePipeline(std::move(impl))),
           std::nullopt};
