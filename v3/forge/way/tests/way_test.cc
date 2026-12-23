@@ -88,6 +88,18 @@ int main() {
       "    For each pixel of the object | those of its place only @2\n"));
   GPS_CHECK(gps::testing::Contains(found, "\nFor each pixel | width"));
 
+  const std::string listed =
+      Told(WayOf(tint,
+                 "seen = []\n\non frame(f):\n    seen.append(f.found)\n"
+                 "    for one in seen:\n        f.pixel(one, 0).r = 255\n"
+                 "    seen.pop(0)\n"));
+  GPS_CHECK(gps::testing::Contains(listed, "A value is added to seen"));
+  GPS_CHECK(
+      gps::testing::Contains(listed,
+                             "For each value of seen | one after the other @5\n"
+                             "  One pixel's red changes"));
+  GPS_CHECK(gps::testing::Contains(listed, "A value is taken out of seen"));
+
   std::puts("-- the other kinds begin and end their own way");
   GPS_CHECK_EQ(
       Told(WayOf(Starter("s", "S", Archetype::kSource),

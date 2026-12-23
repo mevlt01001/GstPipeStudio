@@ -122,7 +122,7 @@ on frame(f):
   - source `on buffer(b)` (11d): `b` is a new buffer of zeros, its time set (33 ms each), `b.index` counts the
     buffers before it; `stop` ends the stream (`GST_FLOW_EOS`).
   - Not yet: a general element (several pads: write it in C++), `on start()`, `on stop()`, the bytes of a
-    buffer and a source's pixels (a `cpp:` block can), metadata and DeepStream.
+    buffer and a source's pixels (a `cpp:` block can).
 - **Values**: whole numbers (`int64_t`), numbers (`double`), `True`/`False`, texts; the frame (`width`,
   `height`, `format`, `pixels()`), the pixel of a `for p in f.pixels():` (`x`, `y`, and the channels `r`, `g`,
   `b`, `a`, `gray`: a value given to a channel is kept within 0..255), the buffer (`size`, `pts`, `duration`;
@@ -136,6 +136,14 @@ on frame(f):
   number and one with a point become one with a point, other mixtures are an error. A pixel, a sample, the frame or the
   buffer can be given. It knows what it is given, what is kept and the properties. Errors: it calls itself, `drop` or
   `stop` in it (the hook's to decide), a value given back only sometimes. One that is never called is warned about.
+- **Lists** (15d): `seen = []`, `last = [0, 0]`, kept at the left edge or not. One list holds one kind of value: numbers,
+  texts or `True`/`False`; which, is worked out from what is put in it. `append`, `pop(0)`, `pop()`, `clear()`, `[place]`
+  (from 0; -1 is the last) read and set, `len`, `sum`, `min`, `max`, `in`, `not in`, `for one in seen:`. A function is
+  given the list itself, not a copy. A place that is not there reads as nothing and is said once on the terminal; a list
+  stops at a million values. Not: a list of lists, `b = a`, `==`, giving a list back. `sdk/element` `gps_elem/lists.h`.
+- **One pixel by its place** (15d, a video filter): `f.pixel(x, y).r` is read and set, `f.original(x, y).r` is the frame as
+  it came, copied once a frame and only when a script reads it. Outside the frame the nearest pixel is read and nothing is
+  set. In a loop that changes pixels, reading `pixel` is warned about: it may be changed already.
 - **Statements**: assignment (`=`, `+=`, `-=`, `*=`, `/=`), `if`/`elif`/`else`, `for … in range(…)` and
   `for p in f.pixels()`, `while`, `break`, `continue`, `pass`, `return`, `drop`, `print(…)` (to the
   terminal), `log(…)` (GStreamer's log, `GST_DEBUG=default:4`).
@@ -343,6 +351,10 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
   behind the pretend detector (`cli_own_test`), and by hand in the DeepStream container behind `nvinfer` and
   `nvtracker`, on a frame scaled after the detector. Left: changing or adding detections, and pixels in NVIDIA memory
   (`nvvideoconvert` to `video/x-raw` stands before a video filter).
+
+- **15d** (done) – lists, and one pixel by its place, in the script and as blocks (families Lists and Places). The
+  translator was split first: `kinds` (types and what each hook gives), `roles` (what a function is given), `words` (the
+  palette). Checked by playing a mirror and a list (`cli_own_test`).
 
 A learning page goes with 11a: an element taken apart, each part of `deneme.cpp` beside the C it replaces, for
 someone who has never made one.

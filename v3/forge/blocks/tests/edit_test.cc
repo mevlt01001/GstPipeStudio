@@ -238,6 +238,39 @@ int main() {
   put("/hooks/0/body", "p.r = 0");
   GPS_CHECK(Contains(text, "    for p in o.pixels():\n        p.r = 0\n"));
 
+  std::puts("-- every block of a list can be put in, whatever it holds");
+  const gps::forge::Spec filter =
+      gps::forge::Starter("e", "E", gps::forge::Archetype::kVideoFilter);
+  for (const char* held : {"1", "0.5", "\"car\"", "True"}) {
+    const std::string script =
+        "my_list = []\n\non frame(f):\n"
+        "    my_list.append(" +
+        std::string(held) + ")\n    print(my_list)\n";
+    const std::string start = gps::forge::BlocksOf(filter, script).json;
+    const auto words = gps::json::Parse(gps::forge::PaletteOf(filter, script));
+    int lists = 0;
+    for (const auto& e : words->items) {
+      if (e.Find("shape")->text == "top") {  // its colour
+        GPS_CHECK_EQ(e.Find("block")->Find("family")->text,
+                     e.Find("family")->text);
+      }
+      if (e.Find("family")->text != "Lists") continue;
+      const std::string shape = e.Find("shape")->text;
+      if ((shape == "reporter" || shape == "boolean") &&
+          e.Find("set") == nullptr) {
+        continue;
+      }
+      const auto made = gps::forge::PutWord(start, "/hooks/1/body", 1,
+                                            gps::json::Writer().value(e).str());
+      GPS_CHECK_EQ(made.why, "");
+      const auto compiled = gps::forge::CompileScript(filter, made.script);
+      if (!compiled.Ok()) std::puts(made.script.c_str());
+      GPS_CHECK(compiled.Ok());
+      ++lists;
+    }
+    GPS_CHECK(lists >= 6);
+  }
+
   std::puts("-- every block of every kind can be put in a new element");
   for (const auto kind :
        {gps::forge::Archetype::kVideoFilter, gps::forge::Archetype::kTransform,

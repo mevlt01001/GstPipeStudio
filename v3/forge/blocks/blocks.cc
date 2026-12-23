@@ -30,11 +30,9 @@ using script::Top;
 using script::Tree;
 
 const char* const kAssignOps[]{"=", "+=", "-=", "*=", "/="};
-const char* const kBinaryOps[]{"or", "and", "==", "!=", "<", "<=", ">",
-                               ">=", "+",   "-",  "*",  "/", "//", "%"};
-const char* const kFunctions[]{"clamp", "min",   "max",   "abs",
-                               "int",   "float", "round", "sqrt",
-                               "range", "print", "log"};
+const char* const kBinaryOps[]{"or", "and", "==", "!=",    "<", "<=",
+                               ">",  ">=",  "+",  "-",     "*", "/",
+                               "//", "%",   "in", "not in"};
 
 template <size_t N>
 bool OneOf(const std::string& text, const char* const (&all)[N]) {
@@ -52,6 +50,17 @@ bool Boolean(const Expr& e) {
 // ---- a block's sentence. "{a/b}" stands for the slot at that pointer, from
 // the block.
 
+// A list's value by its place, none: the last. The first and the last are said
+// so; the slot is there for the others.
+std::string PlacePhrase(const Expr* place, const std::string& slot,
+                        const std::string& list) {
+  if (place == nullptr || (place->kind == Expr::Kind::kUnary &&
+                           place->text == "-" && place->args[0]->text == "1")) {
+    return "the last of " + list;
+  }
+  return "value " + slot + " of " + list;
+}
+
 // A call's: its words with a place for each value, or its name and brackets.
 std::string CallPhrase(const Expr& e) {
   static const std::map<std::string, std::pair<size_t, const char*>> kPhrases{
@@ -63,9 +72,22 @@ std::string CallPhrase(const Expr& e) {
       {"float", {1, "{args/0} with a point"}},
       {"round", {1, "{args/0} rounded"}},
       {"sqrt", {1, "the square root of {args/0}"}},
+      {"len", {1, "how many are in {args/0}"}},
+      {"sum", {1, "the sum of {args/0}"}},
   };
   const Expr& callee = *e.args[0];
   const size_t values = e.args.size() - 1;
+  if (callee.kind == Expr::Kind::kMember && callee.text == "pop" &&
+      values <= 1) {
+    return PlacePhrase(values == 0 ? nullptr : e.args[1].get(), "{args/0}",
+                       "{callee/of}") +
+           ", taken out";
+  }
+  if (callee.kind == Expr::Kind::kName && values == 1 &&
+      (callee.text == "min" || callee.text == "max")) {  // of a list
+    return callee.text == "min" ? "the smallest in {args/0}"
+                                : "the largest in {args/0}";
+  }
   const auto it = kPhrases.find(callee.text);
   if (callee.kind == Expr::Kind::kName && it != kPhrases.end() &&
       it->second.first == values) {
@@ -86,6 +108,8 @@ std::string OpPhrase(const Expr& e) {
   };
   if (e.args.size() == 1) return e.text + " {args/0}";
   if (e.text == "%") return "what {args/0} ÷ {args/1} leaves over";
+  if (e.text == "in") return "{args/1} has {args/0}";
+  if (e.text == "not in") return "{args/1} does not have {args/0}";
   if (e.text == "//") return "how many times {args/1} fits in {args/0}";
   const auto it = kSigns.find(e.text);
   return "{args/0} " + (it == kSigns.end() ? e.text : it->second) + " {args/1}";
@@ -144,6 +168,12 @@ const char* AboutOf(const std::string& family) {
        "element."},
       {"Properties", "What people can set on your element from outside."},
       {"Variables", "A name that holds a value, to use it again later."},
+      {"Places",
+       "One pixel, by where it is in the frame: its column from the left, its "
+       "row from the top."},
+      {"Lists",
+       "Several values under one name, one after the other. Keep a list first: "
+       "what can be done with it is then here."},
       {"Functions", "Steps you give a name, to use them in several places."},
       {"Control", "When something is done, and how many times."},
       {"Math", "Drop these on a white place in another block."},
@@ -181,6 +211,11 @@ class Writer {
   // The script's own functions.
   void Own(const Tree& tree) {
     for (const Top& t : tree.tops) {
+      if (t.kind == Top::Kind::kKept) {
+        own_[t.name] =
+            t.value->kind == Expr::Kind::kList ? "Lists" : "Variables";
+      }
+      Named(t.body);
       if (t.kind != Top::Kind::kFunction) continue;
       functions_.insert(t.name);
       for (const std::string& p : t.params) {
@@ -199,7 +234,8 @@ class Writer {
     for (const std::string& p : t.params) {
       const Role role =
           t.kind == Top::Kind::kHook ? Role::kGiven : roles_[t.name][p];
-      if (role == Role::kValue) continue;
+      if (role == Role::kList) names_[p] = "Lists";
+      if (role == Role::kValue || role == Role::kList) continue;
       const bool object = role == Role::kObject;
       names_[p] = object ? "Objects" : given_family_;
       (object ? object_ : role == Role::kItem ? item_ : given_) = p;
@@ -231,8 +267,13 @@ class Writer {
         break;
       }
       case Top::Kind::kKept:
-        Common("keep", "Variables", "top", "keep", t.line);
-        w.Key("phrase").String("keep {name}, at first {value}");
+        Common("keep",
+               t.value->kind == Expr::Kind::kList ? "Lists" : "Variables",
+               "top", "keep", t.line);
+        w.Key("phrase").String(
+            t.value->kind != Expr::Kind::kList ? "keep {name}, at first {value}"
+            : t.value->args.empty() ? "keep a list {name}, at first empty"
+                                    : "keep a list {name}, at first {value}");
         w.Key("name").String(t.name);
         w.Key("value");
         Value(*t.value);
@@ -320,6 +361,14 @@ class Writer {
         }
         const bool out = name == "print" || name == "log";
         const bool own = functions_.count(name) > 0;
+        if (const std::string of_list = ListPhrase(*s.value);
+            !of_list.empty()) {
+          Common("do", "Lists", "stack", s.value->args[0]->text, s.line);
+          w.Key("phrase").String(of_list);
+          w.Key("value");
+          Value(*s.value);
+          break;
+        }
         Common("do",
                out   ? "Output"
                : own ? "Functions"
@@ -352,8 +401,9 @@ class Writer {
       }
       case Stmt::Kind::kFor: {
         const std::string walked = Walked(s);
-        const std::string family =
-            walked.empty() ? "Control" : FamilyOfWalk(walked);
+        const std::string family = !walked.empty()    ? FamilyOfWalk(walked)
+                                   : OfList(*s.value) ? "Lists"
+                                                      : "Control";
         Common("for", family, "c", "for each", s.line);
         w.Key("phrase").String(ForPhrase(s));
         w.Key("variable").String(s.op);
@@ -468,9 +518,31 @@ class Writer {
         w.End();
         break;
       }
+      case Expr::Kind::kIndex:
+        Common("place", "Lists", shape, "value", e.line);
+        w.Key("phrase").String(PlacePhrase(e.args[1].get(), "{at}", "{of}"));
+        w.Key("of");
+        Value(*e.args[0]);
+        w.Key("at");
+        Value(*e.args[1]);
+        break;
+      case Expr::Kind::kList: {
+        Common("list", "Lists", shape, "list", e.line);
+        std::string phrase = e.args.empty() ? "an empty list" : "the list";
+        for (size_t i = 0; i < e.args.size(); ++i) {
+          phrase +=
+              (i == 0 ? " {items/" : " , {items/") + std::to_string(i) + "}";
+        }
+        w.Key("phrase").String(phrase);
+        w.Key("items").BeginArray();
+        for (const auto& a : e.args) Value(*a);
+        w.End();
+        break;
+      }
       case Expr::Kind::kUnary:
       case Expr::Kind::kBinary:
-        Common("op", "Math", shape, e.text, e.line);
+        Common("op", e.text.ends_with("in") ? "Lists" : "Math", shape, e.text,
+               e.line);
         w.Key("phrase").String(OpPhrase(e));
         w.Key("op").String(e.text);
         w.Key("args").BeginArray();
@@ -483,6 +555,47 @@ class Writer {
   }
 
  private:
+  // The names these steps give values, and which of them are lists.
+  void Named(const std::vector<Stmt>& body) {
+    for (const Stmt& s : body) {
+      if (s.kind == Stmt::Kind::kAssign &&
+          s.target->kind == Expr::Kind::kName) {
+        if (s.value->kind == Expr::Kind::kList) {
+          own_[s.target->text] = "Lists";
+        } else {
+          own_.emplace(s.target->text, "Variables");
+        }
+      }
+      for (const auto& b : s.blocks) Named(b);
+    }
+  }
+
+  // A list, by its name or written out.
+  bool OfList(const Expr& e) const {
+    return e.kind == Expr::Kind::kList ||
+           (e.kind == Expr::Kind::kName && FamilyOf(e, "") == "Lists");
+  }
+
+  // What a step does to a list; "" when it is not one of a list's.
+  std::string ListPhrase(const Expr& call) const {
+    if (call.kind != Expr::Kind::kCall ||
+        call.args[0]->kind != Expr::Kind::kMember ||
+        !OfList(*call.args[0]->args[0])) {
+      return "";
+    }
+    const std::string& name = call.args[0]->text;
+    const std::string list = "{value/callee/of}";
+    if (name == "append" && call.args.size() == 2) {
+      return "add {value/args/0} to " + list;
+    }
+    if (name == "clear" && call.args.size() == 1) return "empty " + list;
+    if (name != "pop" || call.args.size() > 2) return "";
+    const Expr* place = call.args.size() == 1 ? nullptr : call.args[1].get();
+    return place != nullptr && place->text == "0"
+               ? "take the first out of " + list
+               : "take " + PlacePhrase(place, "{value/args/0}", list) + " out";
+  }
+
   // The word for what a name can only be here: "pixel"; nullptr: say the name.
   const char* Known(const std::string& name) const {
     if (!plain_ || name.empty()) return nullptr;
@@ -524,6 +637,12 @@ class Writer {
         {"width", "object width"},        {"height", "object height"},
     };
     const Expr& of = *e.args[0];
+    if (script::IsPlace(of) && of.args.size() == 3) {
+      const auto it = kWords.find(e.text);
+      return (it == kWords.end() ? e.text : it->second) +
+             " at column {of/args/0}, row {of/args/1}" +
+             (of.args[0]->text == "original" ? ", as it came" : "");
+    }
     const auto& words = FamilyOf(of, "") == "Objects" ? kOfObject : kWords;
     const auto it = words.find(e.text);
     const std::string word = it == words.end() ? e.text : it->second;
@@ -597,17 +716,21 @@ class Writer {
 
   // A name's family: what it stands for; a member's is its object's.
   std::string FamilyOf(const Expr& e, const std::string& otherwise) const {
+    if (script::IsPlace(e)) return "Places";
+    if (e.kind == Expr::Kind::kIndex) return "Lists";
     if (e.kind == Expr::Kind::kMember) return FamilyOf(*e.args[0], otherwise);
     if (e.kind != Expr::Kind::kName) return otherwise;
     if (properties_.count(e.text)) return "Properties";
     auto it = names_.find(e.text);
     if (it != names_.end() && !it->second.empty()) return it->second;
     if (functions_.count(e.text)) return "Functions";
-    if (OneOf(e.text, kFunctions)) return "Math";
+    if (auto own = own_.find(e.text); own != own_.end()) return own->second;
+    if (script::IsFunction(e.text)) return "Math";
     return otherwise;
   }
 
   std::set<std::string> properties_, functions_;
+  std::map<std::string, std::string> own_;  // the script's names: the family
   // A function's: what each thing it is given is.
   std::map<std::string, std::map<std::string, Role>> roles_;
   Archetype kind_;
@@ -810,8 +933,10 @@ class Reader {
       s.target = Value(v, "target");
       if (s.target == nullptr) return false;
       if (s.target->kind != Expr::Kind::kName &&
-          s.target->kind != Expr::Kind::kMember) {
-        return Fail("a set block gives a value to a name or a member");
+          s.target->kind != Expr::Kind::kMember &&
+          s.target->kind != Expr::Kind::kIndex) {
+        return Fail(
+            "a set block gives a value to a name, a member or a list's place");
       }
       s.value = Value(v, "value");
       return s.value != nullptr;
@@ -932,6 +1057,26 @@ class Reader {
       if (of == nullptr) return nullptr;
       auto e = Make(Expr::Kind::kMember, text);
       e->args.push_back(std::move(of));
+      return e;
+    }
+    if (block == "place") {
+      auto of = Value(v, "of");
+      auto at = Value(v, "at");
+      if (of == nullptr || at == nullptr) return nullptr;
+      auto e = Make(Expr::Kind::kIndex, "");
+      e->args.push_back(std::move(of));
+      e->args.push_back(std::move(at));
+      return e;
+    }
+    if (block == "list") {
+      const json::Value* items = Member(v, "items", json::Value::Type::kArray);
+      if (items == nullptr) return nullptr;
+      auto e = Make(Expr::Kind::kList, "");
+      for (const json::Value& i : items->items) {
+        auto item = ValueOf(i);
+        if (item == nullptr) return nullptr;
+        e->args.push_back(std::move(item));
+      }
       return e;
     }
     if (block == "call") {

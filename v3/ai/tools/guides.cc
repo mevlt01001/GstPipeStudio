@@ -112,6 +112,13 @@ const char* const kLanguageRest = R"(
   buffer: `for o in f.objects():`, with `o.label` (`"person"`), `o.confidence` (0 to 1), `o.id` (after a tracker), `o.left`,
   `o.top`, `o.width`, `o.height`, `o.source` (its camera); `f.found` is how many. In a picture `for p in o.pixels():` goes
   through that object's pixels only. `try_custom_plugin` says that two persons and a car are there.
+- A list holds several values of one kind (numbers, texts, or True/False), kept or not: `seen = []`, `last = [0, 0]`. Then
+  `seen.append(v)`, `seen.pop(0)` (the first out; `pop()` the last), `seen.clear()`, `seen[0]`, `seen[-1] = v`, `len(seen)`,
+  `sum`, `min`, `max`, `v in seen`, `v not in seen`, `for one in seen:`. A place that is not there reads as 0 or "". A
+  function can be given a list and changes that one; `b = a` does not copy one.
+- One pixel of a picture by its place, column then row, from the left top: `f.pixel(3, 5).r` is read and set. Reading and
+  changing all pixels at once (a mirror, a blur, edges) reads `f.original(x, y).r`: the picture before any change. Outside
+  the picture the nearest pixel is read, and nothing is set.
 - `if …:`, `elif …:`, `else:`, `for i in range(10):`, `while …:`, `break`, `continue`, `return` (ends the work), `pass`.
 - Numbers, `"text"`, `True`, `False`; `+ - * / // %`, `== != < <= > >=`, `and or not`; `clamp(v, lowest, highest)`,
   `min`, `max`, `abs`, `int`, `float`, `round`, `sqrt`. A channel is kept from 0 to 255, a sample from -1 to 1.
@@ -139,6 +146,15 @@ on frame(f):
     if count % 30 < 15:
         for p in f.pixels():
             dark(p)
+```
+
+A mirror:
+```text
+on frame(f):
+    for p in f.pixels():
+        p.r = f.original(f.width - 1 - p.x, p.y).r
+        p.g = f.original(f.width - 1 - p.x, p.y).g
+        p.b = f.original(f.width - 1 - p.x, p.y).b
 ```
 )";
 

@@ -26,6 +26,7 @@ int Strength(const Expr& e) {
       return e.text == "not" ? 3 : 7;
     case Expr::Kind::kMember:
     case Expr::Kind::kCall:
+    case Expr::Kind::kIndex:
       return 8;
     default:
       return 9;
@@ -72,6 +73,15 @@ std::string Value(const Expr& e) {
         text += (i > 1 ? ", " : "") + Value(*e.args[i]);
       }
       return text + ")";
+    }
+    case Expr::Kind::kIndex:
+      return Part(*e.args[0], 8) + "[" + Value(*e.args[1]) + "]";
+    case Expr::Kind::kList: {
+      std::string text;
+      for (const auto& a : e.args) {
+        text += (text.empty() ? "" : ", ") + Value(*a);
+      }
+      return "[" + text + "]";
     }
     case Expr::Kind::kUnary:
       return e.text == "not" ? "not " + Part(*e.args[0], 3)

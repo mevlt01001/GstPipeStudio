@@ -75,9 +75,18 @@ class Teller {
         {"gray", "The pixel's gray"}, {"value", "The sample"}};
     const Expr& target = *s.target;
     std::string title = target.text + (s.op == "=" ? " is set" : " changes");
+    if (target.kind == Expr::Kind::kIndex) {
+      title = "A value of " + target.args[0]->text + " changes";
+    }
     if (target.kind == Expr::Kind::kMember) {
       const auto it = kChannels.find(target.text);
       title = (it == kChannels.end() ? target.text : it->second) + " changes";
+      if (script::IsPlace(*target.args[0])) {
+        title = "One pixel: " + target.text + " changes";
+        if (it != kChannels.end()) {
+          title = "One" + it->second.substr(3) + " changes";
+        }
+      }
     }
     Add(title, LineOf(script_, s.line), s.line, depth);
   }
@@ -103,6 +112,10 @@ class Teller {
       Add("For each pixel", "width × height times", s.line, depth);
     } else if (walked == "samples") {
       Add("For each sample", "of every channel", s.line, depth);
+    } else if (s.kind == Stmt::Kind::kFor &&
+               s.value->kind == Expr::Kind::kName) {
+      Add("For each value of " + s.value->text, "one after the other", s.line,
+          depth);
     } else if (s.kind == Stmt::Kind::kFor) {
       Add("Again and again", LineOf(script_, s.line), s.line, depth);
     } else {
@@ -136,6 +149,14 @@ class Teller {
       Add("A line goes to the terminal", line, s.line, depth);
     } else if (name == "log") {
       Add("A line goes to the log", line, s.line, depth);
+    } else if (s.value->kind == Expr::Kind::kCall &&
+               s.value->args[0]->kind == Expr::Kind::kMember &&
+               script::IsListMethod(name)) {
+      const std::string list = s.value->args[0]->args[0]->text;
+      Add(name == "append"  ? "A value is added to " + list
+          : name == "clear" ? list + " is emptied"
+                            : "A value is taken out of " + list,
+          line, s.line, depth);
     } else if (functions_.count(name) && open_.insert(name).second) {
       // What it does, there where it is called; not again within itself.
       Add("Your " + name + " runs", line, s.line, depth);

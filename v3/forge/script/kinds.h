@@ -26,6 +26,12 @@ enum class Type {
   kSamples,
   kObject,
   kObjects,
+  // Lists: of nothing known yet, and of each kind of value.
+  kList,
+  kInts,
+  kFloats,
+  kBools,
+  kTexts,
   kError
 };
 

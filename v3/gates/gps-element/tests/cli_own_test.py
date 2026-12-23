@@ -75,6 +75,28 @@ def main():
         check(code == 0 and 5 < d["changedPercent"] < 11.5 and "pretend detector" in d["summary"], f"try: {d}")
         check(all(after < before for before, after in zip(d["meanBefore"], d["meanAfter"])), f"darker: {d}")
 
+        print("-- a mirror, and a list that remembers: the picture changes as written")
+        with open(os.path.join(folder, "mirror.json"), "w") as f:
+            json.dump({"id": "gpsmirror", "longName": "Mirror", "archetype": "VideoFilter",
+                       "ports": [{"name": "sink", "direction": "Sink", "capsPreset": "VideoRaw", "capsDetail": "RGBA"},
+                                 {"name": "src", "direction": "Src", "capsPreset": "VideoRaw", "capsDetail": "RGBA"}]}, f)
+        mirror = os.path.join(folder, "mirror.gps")
+        with open(mirror, "w") as f:
+            f.write("seen = []\n\ndef keep(v, x):\n    v.append(x)\n    while len(v) > 3:\n        v.pop(0)\n\n"
+                    "on frame(f):\n    for p in f.pixels():\n"
+                    + "".join(f"        p.{c} = f.original(f.width - 1 - p.x, p.y).{c}\n" for c in "rgb")
+                    + "    for i in range(5):\n        keep(seen, i)\n"
+                    # Right only when the list holds 2, 3, 4 and says so in every way: then nothing more is changed.
+                    "    if len(seen) != 3 or sum(seen) != 9 or seen[0] != 2 or seen[-1] != 4 or 1 in seen or 3 not in seen "
+                    "or max(seen) != 4 or seen[9] != 0:\n"
+                    "        for p in f.pixels():\n            p.r = 0\n")
+        for args in (["new", mirror.replace(".gps", ".json")], ["set-script", "gpsmirror", mirror], ["build", "gpsmirror"], ["install", "gpsmirror"]):
+            code, d = run("gps-element", *args)
+            check(code == 0 and d["status"] == "ok", f"{args}: {d}")
+        code, d = run("gps-element", "try", "gpsmirror")
+        check(code == 0 and d["changedPercent"] > 50, f"try: {d}")  # other places,
+        check(all(abs(a - b) < 0.001 for a, b in zip(d["meanBefore"], d["meanAfter"])), f"the same colours: {d}")
+
         print("-- in a pipeline: checked, played, measured, imported, listed, shipped")
         conf = os.path.join(folder, "p.conf")
         code, d = run("gps-import", "--output", conf, "videotestsrc num-buffers=3 ! gpsown ! fakesink")

@@ -328,9 +328,11 @@ class Parser {
     for (const char* op : kAssign) {
       if (TakeOp(op)) {
         if (left->kind != Expr::Kind::kName &&
-            left->kind != Expr::Kind::kMember) {
+            left->kind != Expr::Kind::kMember &&
+            left->kind != Expr::Kind::kIndex) {
           Problem(problems_, left->line, left->column, "error",
-                  "only a name or a member like `p.r` can be given a value");
+                  "only a name, a member like `p.r` or a list's place, "
+                  "`seen[0]`, can be given a value");
         }
         s.kind = Stmt::Kind::kAssign;
         s.op = op;
@@ -422,8 +424,15 @@ class Parser {
             Fail("compare two things at a time: `a < b and b < c`");
           }
         }
-        break;
+        return e;
       }
+    }
+    const bool without = IsWord("not") && Peek(1).kind == TokenKind::kName &&
+                         Peek(1).text == "in";
+    if (without || IsWord("in")) {
+      const Token at = Next();
+      if (without) ++at_;  // in
+      e = Binary(without ? "not in" : "in", std::move(e), Sum(), at);
     }
     return e;
   }
@@ -462,6 +471,13 @@ class Parser {
                       at.line, at.column + 1);
         m->args.push_back(std::move(e));
         e = std::move(m);
+      } else if (IsOp("[")) {
+        const Token at = Next();
+        auto i = Make(Expr::Kind::kIndex, "", at.line, at.column);
+        i->args.push_back(std::move(e));
+        i->args.push_back(Expression());
+        ExpectOp("]", "a list's place stands in [ ]: `seen[0]`");
+        e = std::move(i);
       } else if (IsOp("(")) {
         const Token at = Next();
         auto c = Make(Expr::Kind::kCall, "", e->line, e->column);
@@ -506,6 +522,16 @@ class Parser {
     if (TakeOp("(")) {
       auto e = Expression();
       ExpectOp(")", "a ( is not closed on this line");
+      return e;
+    }
+    if (IsOp("[")) {
+      const Token at = Next();
+      auto e = Make(Expr::Kind::kList, "", at.line, at.column);
+      while (!failed_ && !IsOp("]")) {
+        e->args.push_back(Expression());
+        if (!TakeOp(",")) break;
+      }
+      ExpectOp("]", "a list is closed on its line: `[1, 2, 3]`");
       return e;
     }
     if (t.kind == TokenKind::kNewline) {

@@ -61,6 +61,36 @@ bool Uses(const std::vector<Stmt>& body, const std::string& name) {
 
 namespace {
 
+// A list by what is asked of this name.
+bool ListIn(const Expr& e, const std::string& name) {
+  const auto is = [&](const Expr& a) {
+    return a.kind == Expr::Kind::kName && a.text == name;
+  };
+  const bool here = (e.kind == Expr::Kind::kIndex && is(*e.args[0])) ||
+                    (e.kind == Expr::Kind::kMember && is(*e.args[0]) &&
+                     IsListMethod(e.text)) ||
+                    (e.kind == Expr::Kind::kBinary && e.text.ends_with("in") &&
+                     is(*e.args[1])) ||
+                    (e.kind == Expr::Kind::kCall && e.args.size() == 2 &&
+                     (e.args[0]->text == "len" || e.args[0]->text == "sum") &&
+                     is(*e.args[1]));
+  return here || std::any_of(e.args.begin(), e.args.end(),
+                             [&](const auto& a) { return ListIn(*a, name); });
+}
+bool ListIn(const std::vector<Stmt>& body, const std::string& name) {
+  const auto in = [&](const std::unique_ptr<Expr>& e) {
+    return e != nullptr && ListIn(*e, name);
+  };
+  return std::any_of(body.begin(), body.end(), [&](const Stmt& s) {
+    return in(s.target) || in(s.value) ||
+           (s.kind == Stmt::Kind::kFor && s.value->kind == Expr::Kind::kName &&
+            s.value->text == name) ||
+           std::any_of(s.conditions.begin(), s.conditions.end(), in) ||
+           std::any_of(s.blocks.begin(), s.blocks.end(),
+                       [&](const auto& b) { return ListIn(b, name); });
+  });
+}
+
 // A call of this function that gives it an object in this place.
 bool GivesObject(const Expr& e, const std::string& function, size_t place,
                  const std::set<std::string>& objects) {
@@ -98,6 +128,7 @@ bool GivesObject(const std::vector<Stmt>& body, const std::string& function,
 
 Role RoleOf(const Tree& tree, const Top& function, const std::string& param,
             Archetype kind) {
+  if (ListIn(function.body, param)) return Role::kList;
   std::set<std::string> members;
   MembersOf(function.body, param, members);
   if (members.empty()) return Role::kValue;

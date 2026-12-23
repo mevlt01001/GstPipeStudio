@@ -53,13 +53,17 @@ struct Expr {
     kName,
     kMember,
     kCall,
+    kIndex,  // seen[0]
+    kList,   // [1, 2]
     kUnary,
     kBinary
   };
   Kind kind = Kind::kNumber;
   std::string text;  // the number, the string, the name, the member, the op
   std::vector<std::unique_ptr<Expr>> args;  // unary: a; binary: a, b; member:
-                                            // its object; call: callee, args
+                                            // its object; call: callee, args;
+                                            // index: the list, the place;
+                                            // list: its values
   int line = 0, column = 0;
 };
 
@@ -140,9 +144,17 @@ enum class Role {
   kItem,    // the pixel or the sample of a loop
   kObject,  // a thing a detector found
   kGiven,   // what the hook is given: the frame, the audio, the buffer
+  kList,    // several values under one name
 };
 Role RoleOf(const Tree& tree, const Top& function, const std::string& param,
             Archetype kind);
+
+// clamp, print …: a function the language has.
+bool IsFunction(std::string_view name);
+// A list's own: `seen.append(1)`.
+bool IsListMethod(std::string_view name);
+// `f.pixel(x, y)`, `f.original(x, y)`: one pixel by its place.
+bool IsPlace(const Expr& e);
 
 void Problem(std::vector<ScriptProblem>& problems, int line, int column,
              const char* severity, std::string message, std::string fix = "");

@@ -7,9 +7,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -58,6 +60,16 @@ const char* Words(Type t) {
       return "an object";
     case Type::kObjects:
       return "what was found";
+    case Type::kList:
+      return "a list";
+    case Type::kInts:
+      return "a list of whole numbers";
+    case Type::kFloats:
+      return "a list of numbers";
+    case Type::kBools:
+      return "a list of True and False";
+    case Type::kTexts:
+      return "a list of texts";
     case Type::kError:
       break;
   }
@@ -66,8 +78,36 @@ const char* Words(Type t) {
 
 bool Number(Type t) { return t == Type::kInt || t == Type::kFloat; }
 
+// A list and what it holds; kError: neither.
+constexpr std::pair<Type, Type> kListsOf[]{{Type::kInts, Type::kInt},
+                                           {Type::kFloats, Type::kFloat},
+                                           {Type::kBools, Type::kBool},
+                                           {Type::kTexts, Type::kText}};
+Type ListOf(Type held) {
+  for (const auto& [list, value] : kListsOf) {
+    if (value == held) return list;
+  }
+  return Type::kError;
+}
+Type HeldBy(Type list) {
+  for (const auto& [l, value] : kListsOf) {
+    if (l == list) return value;
+  }
+  return Type::kError;
+}
+bool IsList(Type t) { return t == Type::kList || HeldBy(t) != Type::kError; }
+
 const char* CppType(Type t) {
   switch (t) {
+    case Type::kList:
+    case Type::kInts:
+      return "std::vector<int64_t>";
+    case Type::kFloats:
+      return "std::vector<double>";
+    case Type::kBools:
+      return "std::vector<bool>";
+    case Type::kTexts:
+      return "std::vector<std::string>";
     case Type::kFloat:
       return "double";
     case Type::kBool:
@@ -86,18 +126,26 @@ const char* Zero(Type t) {
     case Type::kBool:
       return " = false";
     case Type::kText:
+    case Type::kList:
+    case Type::kInts:
+    case Type::kFloats:
+    case Type::kBools:
+    case Type::kTexts:
       return "";
     default:
       return " = 0";
   }
 }
 
-const char* const kFunctions[]{"clamp", "min",   "max",   "abs",
-                               "int",   "float", "round", "sqrt",
+const char* const kFunctions[]{"clamp", "min",   "max",  "abs", "int",
+                               "float", "round", "sqrt", "len", "sum",
                                "range", "print", "log"};
-bool IsFunction(std::string_view n) {
-  return std::find(std::begin(kFunctions), std::end(kFunctions), n) !=
-         std::end(kFunctions);
+const char* const kListMethods[]{"append", "pop", "clear"};
+
+// One a script may not name a thing of its own as. `sum` and `len` it may: the
+// name it gives wins.
+bool Taken(const std::string& name) {
+  return IsFunction(name) && name != "sum" && name != "len";
 }
 
 bool CppReserved(const std::string& n) {
@@ -151,7 +199,7 @@ std::string Closest(const std::string& name,
 // Where an expression starts: its leftmost word.
 const Expr& StartOf(const Expr& e) {
   if ((e.kind == Expr::Kind::kMember || e.kind == Expr::Kind::kCall ||
-       e.kind == Expr::Kind::kBinary) &&
+       e.kind == Expr::Kind::kIndex || e.kind == Expr::Kind::kBinary) &&
       !e.args.empty()) {
     return StartOf(*e.args[0]);
   }
@@ -187,6 +235,7 @@ struct Local {
   int order = 0;
   bool conflict = false;
   bool read = false;
+  bool in_cpp = false;  // C++ of the author's works with it
 };
 
 // The names one body works with: the hook's, or a function's.
@@ -199,6 +248,7 @@ struct Scope {
   std::vector<std::string> objects;  // each a thing found, the innermost last
   Type walk = Type::kPixel;          // which of the two
   int next_order = 0, loops = 0, pixel_loop = 0, pixel_label = 0;
+  bool loop_writes = false;  // the pixel loop changes its pixels
 };
 
 // A function of the script. What it is given is known from its calls.
@@ -345,7 +395,7 @@ class Translator {
     } else if (properties_.count(name)) {
       SayAt(t, "error",
             "`" + name + "` is a property already: give this another name");
-    } else if (IsFunction(name)) {
+    } else if (Taken(name)) {
       SayAt(t, "error",
             "`" + name +
                 "` is a function of the language: give this another name");
@@ -365,13 +415,19 @@ class Translator {
       f.params.assign(t.params.size(), Type::kError);
       return;
     }
-    const Expr* v = t.value.get();
-    if (v->kind == Expr::Kind::kUnary && v->text == "-") v = v->args[0].get();
-    if (v->kind != Expr::Kind::kNumber && t.value->kind != Expr::Kind::kBool &&
-        t.value->kind != Expr::Kind::kString) {
+    const auto written = [](const Expr& e) {
+      const bool minus = e.kind == Expr::Kind::kUnary && e.text == "-";
+      return (minus ? *e.args[0] : e).kind == Expr::Kind::kNumber ||
+             e.kind == Expr::Kind::kBool || e.kind == Expr::Kind::kString;
+    };
+    const bool list = t.value->kind == Expr::Kind::kList;
+    if (list ? !std::all_of(t.value->args.begin(), t.value->args.end(),
+                            [&](const auto& a) { return written(*a); })
+             : !written(*t.value)) {
       SayAt(StartOf(*t.value), "error",
-            "what is kept begins as a number, a text, True or False: `" +
-                t.name + " = 0`");
+            "what is kept begins as a number, a text, True or False, or a "
+            "list of those: `" +
+                t.name + " = 0`, `" + t.name + " = []`");
       return;
     }
     const Value first = Eval(*t.value);
@@ -380,6 +436,7 @@ class Translator {
     local.order = static_cast<int>(kept_first_.size());
     kept_at_[t.name] = &t;
     kept_first_.emplace_back(t.name, first.cpp);
+    if (list) includes_.insert("<vector>");
   }
 
   // Its fields, made when the first buffer comes, each by its name.
@@ -397,8 +454,11 @@ class Translator {
       } else if (!local.read) {
         SayAt(at, "warning", "`" + name + "` is kept but never used");
       }
+      SayEmpty(local, name, at.line, at.column);
+      const std::string value =
+          IsList(local.type) ? ListCpp(*at.value, local.type) : first;
       fields += Tagged(
-          i + "    " + CppType(local.type) + " " + name + " = " + first + ";\n",
+          i + "    " + CppType(local.type) + " " + name + " = " + value + ";\n",
           at.line);
       names += Tagged(
           i + "[[maybe_unused]] auto& " + name + " = gps_kept." + name + ";\n",
@@ -407,6 +467,14 @@ class Translator {
     return i + "struct GpsKept {\n" + fields + i + "};\n" + i +
            "if (!gps_kept_.has_value()) gps_kept_.emplace<GpsKept>();\n" + i +
            "auto& gps_kept = *std::any_cast<GpsKept>(&gps_kept_);\n" + names;
+  }
+
+  void SayEmpty(const Local& local, const std::string& name, int line,
+                int column) {
+    if (local.type != Type::kList || local.in_cpp || !local.read) return;
+    Say(line, column, "warning",
+        "nothing is ever put in `" + name + "`: `" + name +
+            ".append(…)` adds a value");
   }
 
   // A function's names, for this kind of each thing it is given.
@@ -429,6 +497,7 @@ class Translator {
         in_.assigned.insert(name);
         if (t != Type::kError && local.type == Type::kError) local.type = t;
         if (Number(local.type) && t == Type::kFloat) local.type = t;
+        if (IsList(t)) Widen(local.type, t, local.conflict);
       }
     }
   }
@@ -467,6 +536,12 @@ class Translator {
     function_ = &f;
     Enter(f);
     work();
+    // What it puts in a list it is given is in the giver's list.
+    for (size_t i = 0; i < f.params.size(); ++i) {
+      if (!IsList(f.params[i])) continue;
+      const Local& local = in_.locals[f.top->params[i]];
+      Widen(f.params[i], local.type, f.conflict);
+    }
     function_ = nullptr;
     std::swap(in_, f.scope);
   }
@@ -514,7 +589,7 @@ class Translator {
       if (!seen.insert(name).second) {
         SayAt(t, "error", "`" + name + "` is written twice in the ( )");
       } else if (kept_.count(name) || functions_.count(name) ||
-                 properties_.count(name) || IsFunction(name) ||
+                 properties_.count(name) || Taken(name) ||
                  (CppReserved(name) && name != shape_->given)) {
         SayAt(t, "error",
               "`" + name + "` is taken: give what `" + t.name +
@@ -537,8 +612,9 @@ class Translator {
         params +=
             "[[maybe_unused]] " + std::string(shape_->given_type) + " " + name;
       } else {
-        params += "[[maybe_unused]] " +
-                  std::string(CppType(f.scope.locals[name].type)) + " " + name;
+        const Type t = f.scope.locals[name].type;
+        params += "[[maybe_unused]] " + std::string(CppType(t)) +
+                  (IsList(t) ? "& " : " ") + name;
       }
     }
     if (items > 1 || givens > 1) {
@@ -571,9 +647,11 @@ class Translator {
   // One nothing calls: what is wrong in it is said, and it is not written.
   void Uncalled(Function& f) {
     const auto flags =
-        std::make_tuple(sat_, mod_, floordiv_, includes_, objects_used_);
+        std::make_tuple(sat_, mod_, floordiv_, includes_, objects_used_,
+                        near_used_, spot_used_, original_used_);
     Within(f, [&] { (void)Block(f.top->body, 1); });
-    std::tie(sat_, mod_, floordiv_, includes_, objects_used_) = flags;
+    std::tie(sat_, mod_, floordiv_, includes_, objects_used_, near_used_,
+             spot_used_, original_used_) = flags;
     SayAt(*f.top, "warning", "`" + f.top->name + "` is never called");
   }
 
@@ -613,7 +691,20 @@ class Translator {
         bad = true;
         continue;
       }
+      if (IsList(v.type) && arg.kind != Expr::Kind::kName) {
+        Bad(arg, "give the list a name first, and `" + name + "` that name");
+        bad = true;
+        continue;
+      }
       Type& known = f.params[i];
+      if (IsList(v.type) && (IsList(known) || known == Type::kError)) {
+        // One list under two names: what one learns, the other knows.
+        Local& local = *Find(arg.text);
+        bool conflict = false;
+        Widen(known, v.type, conflict);
+        if (!conflict) Widen(local.type, known, local.conflict);
+        v.type = conflict ? v.type : known;
+      }
       if (v.type != Type::kError && known != v.type) {
         if (known == Type::kError) {
           known = v.type;
@@ -653,6 +744,7 @@ class Translator {
             "`" + name +
                 "` is given two kinds of value; one name holds one kind");
       }
+      SayEmpty(local, name, line, column);
       if (local.order >= 0) order.emplace_back(local.order, name);
     }
     std::sort(order.begin(), order.end());
@@ -737,7 +829,7 @@ class Translator {
                   : g + ".get()") +
              ");\n";
     }
-    if (pixels_used_) top += ChannelSetup();
+    if (pixels_used_) top += ChannelSetup() + PlaceSetup();
     if (samples_used_) top += SampleSetup();
     return top + functions + body + kIndent + shape_->end + "\n";
   }
@@ -844,7 +936,10 @@ class Translator {
       first = false;
     }
     text = first ? "" : text + ";\n";
-    if (Guarded()) text += std::string(kIndent) + "bool gps_known = true;\n";
+    if (Guarded()) {
+      text +=
+          std::string(kIndent) + "[[maybe_unused]] bool gps_known = true;\n";
+    }
     text +=
         std::string(kIndent) + "switch (" + shape_->given + ".format()) {\n";
     for (const Layout* l : layouts) {
@@ -890,6 +985,48 @@ class Translator {
     return text;
   }
 
+  // One pixel by its place. Read outside the frame it is the nearest one in
+  // it; written there, nothing happens.
+  std::string PlaceSetup() {
+    const std::string g = shape_->given, i = kIndent;
+    const std::string nearest =
+        i +
+        "    const auto gps_px = static_cast<int>(std::clamp<int64_t>(x, "
+        "0, " +
+        g + ".width() - 1));\n" + i +
+        "    const auto gps_py = static_cast<int>(std::clamp<int64_t>(y, 0, " +
+        g + ".height() - 1));\n";
+    std::string text;
+    if (near_used_) {
+      text += i +
+              "auto gps_near = [&](int64_t x, int64_t y) -> const "
+              "uint8_t* {\n" +
+              nearest + i + "    return " + g + ".row(0, gps_py) + gps_px * " +
+              g + ".pixelStride(0);\n" + i + "};\n";
+    }
+    if (spot_used_) {
+      text += i + "auto gps_spot = [&](int64_t x, int64_t y) -> uint8_t* {\n" +
+              i + "    if (x < 0 || y < 0 || x >= " + g +
+              ".width() || y >= " + g + ".height()) return nullptr;\n" + i +
+              "    return " + g + ".row(0, static_cast<int>(y)) + x * " + g +
+              ".pixelStride(0);\n" + i + "};\n";
+    }
+    if (original_used_) {
+      includes_.insert("<vector>");
+      text +=
+          i + "// The frame as it came, before anything here changes it.\n" +
+          i + "const std::vector<uint8_t> gps_came(" + g + ".row(0, 0), " + g +
+          ".row(0, " + g + ".height() - 1) + " + g + ".width() * " + g +
+          ".pixelStride(0));\n" + i +
+          "auto gps_original = [&](int64_t x, int64_t y) -> const "
+          "uint8_t* {\n" +
+          nearest + i + "    return gps_came.data() + gps_py * " + g +
+          ".planeStride(0) + gps_px * " + g + ".pixelStride(0);\n" + i + "};\n";
+    }
+    if (near_used_ || original_used_) includes_.insert("<algorithm>");
+    return text;
+  }
+
   // The C++ that reads a channel, and whether it may be missing.
   bool ChannelAlways(const std::string& c) const {
     if (formats_.empty()) return false;
@@ -917,7 +1054,7 @@ class Translator {
           function_ != nullptr) {
         const Type t = Eval(*s.value).type;
         function_->gives = true;
-        if (t != Type::kError && !Item(t)) {
+        if (t != Type::kError && !Item(t) && !IsList(t)) {
           Widen(function_->returns, t, function_->conflict);
         }
       }
@@ -925,8 +1062,10 @@ class Translator {
       if (s.kind == Stmt::Kind::kFor) {
         const bool walk = IsWalk(*s.value);
         if (!walk) {
-          Merge(s.op, Type::kInt, s.line, s.column + 4);
-          if (s.value->kind == Expr::Kind::kCall) {
+          const bool range = s.value->kind == Expr::Kind::kCall;
+          Merge(s.op, range ? Type::kInt : HeldBy(Eval(*s.value).type), s.line,
+                s.column + 4);
+          if (range) {
             for (size_t i = 1; i < s.value->args.size(); ++i) {
               (void)Eval(*s.value->args[i]);
             }
@@ -955,9 +1094,16 @@ class Translator {
 
   void CollectAssign(const Stmt& s) {
     Type t = Eval(*s.value).type;
+    if (s.target->kind == Expr::Kind::kIndex) {
+      (void)Eval(*s.target->args[1]);
+      Hold(*s.target->args[0], t);
+    }
+    if (s.target->kind == Expr::Kind::kMember && IsPlace(*s.target->args[0])) {
+      (void)Eval(*s.target);
+    }
     if (s.target->kind != Expr::Kind::kName) return;
     const std::string& name = s.target->text;
-    if (properties_.count(name) || name == in_.param || IsFunction(name) ||
+    if (properties_.count(name) || name == in_.param || Taken(name) ||
         functions_.count(name) || name == in_.pixel_var || IsObject(name)) {
       return;
     }
@@ -983,8 +1129,26 @@ class Translator {
       now = t;
     } else if (Number(now) && Number(t)) {
       now = Type::kFloat;
+    } else if (IsList(now) && t == Type::kList) {
+      return;  // nothing new
+    } else if (now == Type::kList && IsList(t)) {
+      now = t;
+    } else if (Number(HeldBy(now)) && Number(HeldBy(t))) {
+      now = Type::kFloats;
     } else {
       conflict = true;
+    }
+  }
+
+  // The list this name is, or nullptr.
+  Local* ListNamed(const Expr& e) {
+    Local* local = e.kind == Expr::Kind::kName ? Find(e.text) : nullptr;
+    return local != nullptr && IsList(local->type) ? local : nullptr;
+  }
+  // The list of this name holds such a value.
+  void Hold(const Expr& list, Type value) {
+    if (Local* local = ListNamed(list)) {
+      Widen(local->type, ListOf(value), local->conflict);
     }
   }
 
@@ -999,6 +1163,7 @@ class Translator {
   }
 
   static Type Arithmetic(const std::string& op, Type a, Type b) {
+    if (IsList(a) || IsList(b)) return Type::kError;
     if (a == Type::kError || b == Type::kError) return Type::kError;
     if (op == "/") return Number(a) && Number(b) ? Type::kFloat : Type::kError;
     if (op == "+" && a == Type::kText && b == Type::kText) return Type::kText;
@@ -1060,12 +1225,143 @@ class Translator {
         return MemberValue(e);
       case Expr::Kind::kCall:
         return CallValue(e);
+      case Expr::Kind::kIndex:
+        return IndexValue(e);
+      case Expr::Kind::kList:
+        return ListValue(e);
       case Expr::Kind::kUnary:
         return UnaryValue(e);
       case Expr::Kind::kBinary:
         return BinaryValue(e);
     }
     return {};
+  }
+
+  // ---- lists ----
+
+  static constexpr const char* kLists = "<gps_elem/lists.h>";
+
+  // [a, b]: of what is widest in it.
+  Value ListValue(const Expr& e) {
+    Type type = Type::kList;
+    bool conflict = false;
+    for (const auto& a : e.args) {
+      const Value v = Eval(*a);
+      if (v.type == Type::kError) return {};
+      if (ListOf(v.type) == Type::kError) {
+        Bad(*a, "a list holds numbers, texts, True and False, not " +
+                    std::string(Words(v.type)));
+        return {};
+      }
+      Widen(type, ListOf(v.type), conflict);
+    }
+    if (conflict) {
+      Bad(e,
+          "a list holds one kind of value: numbers, or texts, or True and "
+          "False");
+      return {};
+    }
+    includes_.insert("<vector>");
+    return {type, ListCpp(e, type)};
+  }
+
+  // Its C++, as a list of this type.
+  std::string ListCpp(const Expr& e, Type type) {
+    std::string text;
+    for (const auto& a : e.args) {
+      const Value v = Eval(*a);
+      text += (text.empty() ? "" : ", ") +
+              (type == Type::kFloats && v.type == Type::kInt
+                   ? "static_cast<double>(" + v.cpp + ")"
+                   : v.cpp);
+    }
+    return std::string(CppType(type)) + "{" + text + "}";
+  }
+
+  // A list's place, a whole number; "" when it is not one.
+  std::string PlaceIn(const Expr& e) {
+    const Value v = Eval(e);
+    if (v.type == Type::kError) return "";
+    if (v.type != Type::kInt) {
+      Bad(StartOf(e),
+          "a place in a list is a whole number: 0 is the first; "
+          "`int(…)` makes one");
+      return "";
+    }
+    return v.cpp;
+  }
+
+  Value IndexValue(const Expr& e) {
+    const Value list = Eval(*e.args[0]);
+    const std::string at = PlaceIn(*e.args[1]);
+    if (list.type == Type::kError) return {};
+    if (!IsList(list.type)) {
+      Bad(StartOf(e),
+          "only a list has places, not " + std::string(Words(list.type)));
+      return {};
+    }
+    if (at.empty()) return {};
+    includes_.insert(kLists);
+    return {Held(list.type), "gps::elem::listAt(" + list.cpp + ", " + at + ")"};
+  }
+  // One nothing was put in reads as whole numbers, once all is known.
+  Type Held(Type list) const {
+    return list == Type::kList && report_ ? Type::kInt : HeldBy(list);
+  }
+
+  // `seen.append(1)`; nullopt when what is called is not a list's.
+  std::optional<Value> ListCall(const Expr& e) {
+    const Expr& callee = *e.args[0];
+    if (callee.kind != Expr::Kind::kMember) return std::nullopt;
+    const Expr& name = *callee.args[0];
+    Local* list = ListNamed(name);
+    if (list == nullptr) return std::nullopt;
+    const std::string& m = callee.text;
+    const size_t given = e.args.size() - 1;
+    includes_.insert(kLists);
+    if (!IsListMethod(m)) {
+      Bad(callee, ListHas(), Closest(m, {"append", "pop", "clear"}));
+      return Value{};
+    }
+    if (report_ && in_.locals.count(name.text) &&
+        !in_.assigned.count(name.text)) {
+      (void)NameValue(name);  // says that it has no value yet
+    }
+    if (m == "append") {
+      if (given != 1) {
+        Bad(e, "`append` takes the one value to add");
+        return Value{};
+      }
+      const Value v = Eval(*e.args[1]);
+      if (v.type == Type::kError) return Value{};
+      if (ListOf(v.type) == Type::kError) {
+        Bad(*e.args[1], "a list holds numbers, texts, True and False, not " +
+                            std::string(Words(v.type)));
+        return Value{};
+      }
+      Hold(name, v.type);
+      return Value{Type::kError,
+                   "gps::elem::listAdd(" + name.text + ", " + v.cpp + ")"};
+    }
+    if (m == "clear") {
+      if (given != 0) {
+        Bad(e, "`clear` takes nothing in its ( )");
+        return Value{};
+      }
+      return Value{Type::kError, name.text + ".clear()"};
+    }
+    if (given > 1) {
+      Bad(e, "`pop` takes a place, 0 for the first, or nothing for the last");
+      return Value{};
+    }
+    const std::string at = given == 0 ? "-1" : PlaceIn(*e.args[1]);
+    if (at.empty()) return Value{};
+    return Value{Held(list->type),
+                 "gps::elem::listTake(" + name.text + ", " + at + ")"};
+  }
+  static std::string ListHas() {
+    return "a list has append(…), pop() and clear(); `len(…)` says how many "
+           "it holds, `[0]` is its first";
   }
 
   Value NumberValue(const Expr& e) {
@@ -1151,9 +1447,13 @@ class Translator {
       type = shape_->param;
     } else if (object.kind == Expr::Kind::kName && IsObject(object.text)) {
       return ObjectMember(e, object.text);
+    } else if (OfFrame(object)) {
+      return PlaceMember(e);
     } else {
       const Value v = Eval(object);
-      if (v.type != Type::kError) {
+      if (IsList(v.type)) {
+        Bad(e, ListHas(), Closest(m, {"append", "pop", "clear"}));
+      } else if (v.type != Type::kError) {
         Bad(e, std::string(Words(v.type)) + " has no members");
       }
       return {};
@@ -1183,11 +1483,17 @@ class Translator {
                    ".pixels():`");
         return {};
       }
+      if (m == "pixel" || m == "original") {
+        SayOnePixel(e, object.text);
+        return {};
+      }
       Bad(e,
-          "a frame has width, height, format, pixels(), and what a detector "
-          "found in it: objects() and found (how many)",
-          Closest(m,
-                  {"width", "height", "format", "pixels", "objects", "found"}));
+          "a frame has width, height, format, pixels(), one pixel by its "
+          "place, "
+          "pixel(x, y) and original(x, y), and what a detector found in it: "
+          "objects() and found (how many)",
+          Closest(m, {"width", "height", "format", "pixels", "pixel",
+                      "original", "objects", "found"}));
       return {};
     }
     if (type == Type::kAudio) {
@@ -1262,6 +1568,84 @@ class Translator {
     return {};
   }
 
+  void SayOnePixel(const Expr& e, const std::string& frame) {
+    Bad(e, "one pixel is used through its colours: `" + frame + "." + e.text +
+               "(0, 0).r`");
+  }
+
+  // `f.pixel(x, y)` of the frame this body is given.
+  bool OfFrame(const Expr& e) const {
+    return IsPlace(e) && shape_->param == Type::kFrame && !in_.param.empty() &&
+           e.args[0]->args[0]->text == in_.param;
+  }
+
+  // Its x and y as the C++ of two whole numbers; "" when they are not two.
+  std::string PlaceOf(const Expr& call) {
+    if (call.args.size() != 3) {
+      Bad(call, "`" + call.args[0]->text +
+                    "` takes two numbers: how far from the left, how far from "
+                    "the top");
+      return "";
+    }
+    std::string text;
+    for (size_t i = 1; i < 3; ++i) {
+      const Value v = Eval(*call.args[i]);
+      if (v.type == Type::kError) return "";
+      if (!Number(v.type)) {
+        Bad(*call.args[i], "a pixel's place is two numbers, not " +
+                               std::string(Words(v.type)));
+        return "";
+      }
+      if (v.type == Type::kFloat) includes_.insert("<cmath>");
+      text += (i == 1 ? "" : ", ") +
+              (v.type == Type::kInt
+                   ? v.cpp
+                   : "static_cast<int64_t>(std::floor(" + v.cpp + "))");
+    }
+    return text;
+  }
+
+  // A colour of one pixel is used: the frame's channels are needed.
+  void UseChannel(const Expr& member) {
+    const Expr& at = StartOf(member);
+    channels_.try_emplace(member.text, std::make_pair(at.line, at.column));
+    pixels_used_ = true;
+    if (pixels_line_ == 0) {
+      pixels_line_ = at.line;
+      pixels_column_ = at.column;
+    }
+  }
+
+  // `f.pixel(x, y).r`
+  Value PlaceMember(const Expr& e) {
+    const Expr& call = *e.args[0];
+    const Expr& callee = *call.args[0];
+    const std::string at = PlaceOf(call);
+    if (!IsChannel(e.text)) {
+      Bad(e, "one pixel has its colours: r, g, b, a, gray",
+          Closest(e.text, {"r", "g", "b", "a", "gray"}));
+      return {};
+    }
+    if (at.empty()) return {};
+    const bool original = callee.text == "original";
+    if (report_) {
+      UseChannel(e);
+      (original ? original_used_ : near_used_) = true;
+      if (!original && in_.pixel_loop > 0 && in_.loop_writes) {
+        SayAt(callee, "warning",
+              "this loop changes pixels, and this one may be changed already: "
+              "`original` reads the frame as it came",
+              "original");
+      }
+    }
+    const std::string read =
+        std::string(original ? "gps_original(" : "gps_near(") + at + ")[gps_" +
+        e.text + "]";
+    if (ChannelAlways(e.text)) return {Type::kInt, "int64_t{" + read + "}"};
+    return {Type::kInt,
+            "(gps_" + e.text + " >= 0 ? int64_t{" + read + "} : int64_t{0})"};
+  }
+
   Value ObjectMember(const Expr& e, const std::string& object) {
     static const std::map<std::string, Type> kMembers{
         {"label", Type::kText}, {"confidence", Type::kFloat},
@@ -1288,6 +1672,17 @@ class Translator {
   Value CallValue(const Expr& e) {
     const Expr& callee = *e.args[0];
     std::vector<Value> args;
+    if (const auto of_list = ListCall(e)) {
+      if (!of_list->cpp.empty() && callee.text != "pop") {
+        Bad(e, "`" + callee.text + "` stands on a line of its own");
+      }
+      if (callee.text == "pop") ListNamed(*callee.args[0])->read = true;
+      return *of_list;
+    }
+    if (OfFrame(e)) {
+      SayOnePixel(callee, in_.param);
+      return {};
+    }
     if (callee.kind == Expr::Kind::kMember) {
       if (callee.text == "pixels" && e.args.size() == 1 &&
           callee.args[0]->kind == Expr::Kind::kName &&
@@ -1325,7 +1720,8 @@ class Translator {
       }
       return v;
     }
-    if (callee.kind != Expr::Kind::kName || !IsFunction(callee.text)) {
+    if (callee.kind != Expr::Kind::kName || !IsFunction(callee.text) ||
+        Find(callee.text) != nullptr) {
       const Value v = Eval(callee);
       if (v.type != Type::kError) {
         Bad(e, std::string(Words(v.type)) + " cannot be called");
@@ -1372,6 +1768,31 @@ class Translator {
     if (f == "range") {
       Bad(e, "range(…) is walked by a for: `for i in range(10):`");
       return {};
+    }
+    if (f == "len" || f == "sum" ||
+        ((f == "min" || f == "max") && args.size() == 1)) {
+      if (!count(1, 1, f == "len" ? "a list or a text" : "a list")) return {};
+      const Value& a = args[0];
+      if (f == "len" && (IsList(a.type) || a.type == Type::kText)) {
+        return {Type::kInt, "static_cast<int64_t>(" + a.cpp + ".size())"};
+      }
+      const Type held = Held(a.type);
+      if (f == "len" || !IsList(a.type) ||
+          (held != Type::kError && !Number(held))) {
+        Bad(*e.args[1],
+            "`" + f + "` works on " +
+                (f == "len"   ? "a list or a text"
+                 : f == "sum" ? "a list of numbers"
+                              : "two numbers or more, or on a list of them") +
+                ", not " + Words(a.type));
+        return {};
+      }
+      includes_.insert(kLists);
+      return {held, std::string("gps::elem::list") +
+                        (f == "sum"   ? "Sum("
+                         : f == "min" ? "Least("
+                                      : "Most(") +
+                        a.cpp + ")"};
     }
     if (f == "clamp") {
       if (!count(3, 3, "three numbers: clamp(value, lowest, highest)") ||
@@ -1432,6 +1853,30 @@ class Translator {
     const std::string& op = e.text;
     const std::string both =
         std::string(Words(a.type)) + " and " + Words(b.type);
+    if (op == "in" || op == "not in") {
+      const Type held = HeldBy(b.type);
+      if (!IsList(b.type)) {
+        Bad(e, "`" + op + "` looks for a value in a list, not in " +
+                   Words(b.type));
+        return {};
+      }
+      if (held != Type::kError && held != a.type &&
+          !(Number(held) && Number(a.type))) {
+        Bad(e, std::string(Words(a.type)) + " is never in " + Words(b.type));
+        return {};
+      }
+      if (ListOf(a.type) == Type::kError) {
+        Bad(*e.args[0], std::string(Words(a.type)) + " is never in a list");
+        return {};
+      }
+      includes_.insert(kLists);
+      // A list nothing is put in is one of numbers, and has none.
+      const bool none = held == Type::kError && !Number(a.type);
+      return {Type::kBool,
+              std::string(op == "in" ? "" : "!") +
+                  (none ? "gps::elem::listHas(" + b.cpp + ", 0)"
+                        : "gps::elem::listHas(" + b.cpp + ", " + a.cpp + ")")};
+    }
     if (op == "and" || op == "or") {
       if (a.type != Type::kBool || b.type != Type::kBool) {
         Bad(e,
@@ -1446,7 +1891,7 @@ class Translator {
       const bool same = (Number(a.type) && Number(b.type)) || a.type == b.type;
       const bool ordered = Number(a.type) && Number(b.type);
       if (!same || (!ordered && op != "==" && op != "!=") ||
-          a.type == Type::kPixels || a.type == Type::kRange) {
+          a.type == Type::kPixels || a.type == Type::kRange || IsList(a.type)) {
         Bad(e, "cannot compare " + both + " with `" + op + "`");
         return {};
       }
@@ -1641,9 +2086,12 @@ class Translator {
       return pad + "return;\n";
     }
     const Value v = Eval(*s.value);
-    if (Item(v.type)) {
+    if (Item(v.type) || IsList(v.type)) {
       SayAt(StartOf(*s.value), "error",
-            std::string(Words(v.type)) + " cannot be given back");
+            std::string(Words(v.type)) + " cannot be given back" +
+                (IsList(v.type) ? ": give the function the list, and let it "
+                                  "change that one"
+                                : ""));
     }
     return pad + "return " + v.cpp + ";\n";
   }
@@ -1661,7 +2109,7 @@ class Translator {
         }
         const std::string word = line.substr(i, j - i);
         if (Local* local = Find(word)) {
-          local->read = true;
+          local->read = local->in_cpp = true;
           in_.assigned.insert(word);
         }
         if (auto f = functions_.find(word); f != functions_.end()) {
@@ -1698,6 +2146,9 @@ class Translator {
           piece = "std::to_string(" + v.cpp + ")";
         } else if (v.type == Type::kBool) {
           piece = "std::string(" + v.cpp + " ? \"True\" : \"False\")";
+        } else if (IsList(v.type)) {
+          includes_.insert(kLists);
+          piece = "gps::elem::listText(" + v.cpp + ")";
         } else if (v.type != Type::kError && report_) {
           SayAt(*e.args[i], "error",
                 std::string(Words(v.type)) + " cannot be written out");
@@ -1712,6 +2163,14 @@ class Translator {
     if (e.kind == Expr::Kind::kCall && e.args[0]->kind == Expr::Kind::kName &&
         functions_.count(e.args[0]->text)) {
       return Pad(depth) + OwnCall(e, functions_[e.args[0]->text]).cpp + ";\n";
+    }
+    if (e.kind == Expr::Kind::kCall) {
+      if (const auto of_list = ListCall(e)) {
+        const bool takes = e.args[0]->text == "pop";
+        return of_list->cpp.empty() ? ""
+                                    : Pad(depth) + (takes ? "(void)" : "") +
+                                          of_list->cpp + ";\n";
+      }
     }
     const Value v = Eval(e);
     if (v.type != Type::kError && report_) {
@@ -1742,8 +2201,8 @@ class Translator {
               "my_" + n + " = " + n);
         return "";
       }
-      if (n == in_.param || n == in_.pixel_var || IsObject(n) ||
-          IsFunction(n) || functions_.count(n)) {
+      if (n == in_.param || n == in_.pixel_var || IsObject(n) || Taken(n) ||
+          functions_.count(n)) {
         SayAt(target, "error", "`" + n + "` cannot be given a value");
         return "";
       }
@@ -1762,6 +2221,15 @@ class Translator {
                        ? ": go through it, `for one in " +
                              script::PrintValue(*s.value) + ":`"
                        : ""));
+        return "";
+      }
+      if (IsList(v.type) && s.value->kind != Expr::Kind::kList) {
+        SayAt(*s.value, "error",
+              "a list keeps its own name: use `" + s.value->text +
+                  "`, or add its values one by one: `for one in " +
+                  script::PrintValue(*s.value) + ":`");
+        in_.assigned.insert(n);  // said once
+        local->in_cpp = true;
         return "";
       }
       if (s.op != "=") {
@@ -1785,8 +2253,13 @@ class Translator {
         }
       }
       in_.assigned.insert(n);
+      if (IsList(v.type)) {
+        return pad + n + " = " + ListCpp(*s.value, local->type) + ";\n";
+      }
       return pad + n + " " + s.op + " " + v.cpp + ";\n";
     }
+    if (target.kind == Expr::Kind::kIndex) return PutInList(s, v, pad);
+    if (OfFrame(*target.args[0])) return PutPlace(s, v, pad);
     // a member
     const Expr& object = *target.args[0];
     const std::string& m = target.text;
@@ -1875,6 +2348,89 @@ class Translator {
     return "";
   }
 
+  // `seen[0] = 3`
+  std::string PutInList(const Stmt& s, const Value& v, const std::string& pad) {
+    const Expr& target = *s.target;
+    const Value now = IndexValue(target);
+    if (now.type == Type::kError || v.type == Type::kError) return "";
+    const Expr& name = *target.args[0];
+    if (ListNamed(name) == nullptr) {
+      SayAt(StartOf(target), "error", "only a list with a name can be changed");
+      return "";
+    }
+    const bool plain = s.op == "=";
+    const Type t =
+        plain ? v.type : Arithmetic(s.op.substr(0, 1), now.type, v.type);
+    if (t == Type::kError ||
+        (t != now.type && !(Number(t) && Number(now.type)))) {
+      SayAt(*s.value, "error",
+            "`" + name.text + "` is " + Words(ListOf(now.type)) + ": " +
+                Words(v.type) + " cannot go in it");
+      return "";
+    }
+    std::string value = v.cpp;
+    if (s.op == "/=") {
+      value = "static_cast<double>(" + now.cpp + ") / static_cast<double>(" +
+              v.cpp + ")";
+    } else if (!plain) {
+      value = now.cpp + " " + s.op.substr(0, 1) + " (" + v.cpp + ")";
+    }
+    return pad + "gps::elem::listPut(" + name.text + ", " +
+           Eval(*target.args[1]).cpp + ", " + value + ");\n";
+  }
+
+  // `f.pixel(x, y).r = 255`
+  std::string PutPlace(const Stmt& s, const Value& v, const std::string& pad) {
+    const Expr& target = *s.target;
+    const Expr& call = *target.args[0];
+    const Expr& callee = *call.args[0];
+    if (callee.text == "original") {
+      SayAt(callee, "error",
+            "`original` is the frame as it came: `pixel` is the one to change",
+            "pixel");
+      return "";
+    }
+    if (!IsChannel(target.text)) {
+      (void)PlaceMember(target);
+      return "";
+    }
+    const std::string at = PlaceOf(call);
+    if (at.empty() || v.type == Type::kError) return "";
+    if (!Number(v.type)) {
+      SayAt(*s.value, "error",
+            "a channel holds a number from 0 to 255, not " +
+                std::string(Words(v.type)));
+      return "";
+    }
+    UseChannel(target);
+    sat_ = spot_used_ = true;
+    const std::string to = "gps_to[gps_" + target.text + "]";
+    std::string value = v.cpp;
+    if (s.op == "/=") {
+      value = "static_cast<double>(" + to + ") / static_cast<double>(" + v.cpp +
+              ")";
+    } else if (s.op != "=") {
+      value = "int64_t{" + to + "} " + s.op.substr(0, 1) + " (" + v.cpp + ")";
+    }
+    return pad + "if (uint8_t* gps_to = gps_spot(" + at +
+           "); gps_to != nullptr" +
+           (ChannelAlways(target.text) ? ""
+                                       : " && gps_" + target.text + " >= 0") +
+           ") " + to + " = gps_sat(" + value + ");\n";
+  }
+
+  // A step of this body gives this pixel a colour.
+  static bool Writes(const std::vector<Stmt>& body, const std::string& pixel) {
+    return std::any_of(body.begin(), body.end(), [&](const Stmt& s) {
+      return (s.kind == Stmt::Kind::kAssign &&
+              s.target->kind == Expr::Kind::kMember &&
+              s.target->args[0]->kind == Expr::Kind::kName &&
+              s.target->args[0]->text == pixel) ||
+             std::any_of(s.blocks.begin(), s.blocks.end(),
+                         [&](const auto& b) { return Writes(b, pixel); });
+    });
+  }
+
   std::string For(const Stmt& s, int depth) {
     const std::string pad = Pad(depth);
     const Expr& what = *s.value;
@@ -1913,10 +2469,12 @@ class Translator {
       const int outer_label = in_.pixel_label;
       in_.pixel_loop = in_.loops;
       in_.pixel_label = label;
+      in_.loop_writes = !samples && Writes(s.blocks[0], s.op);
       const bool guard = samples || Guarded();
       const std::string inner = Block(s.blocks[0], depth + 2 + (guard ? 1 : 0));
       const bool breaks = inner.find("goto gps_done" + std::to_string(label) +
                                      ";") != std::string::npos;
+      in_.loop_writes = false;
       in_.pixel_loop = outer_loop;
       in_.pixel_label = outer_label;
       --in_.loops;
@@ -2031,12 +2589,38 @@ class Translator {
              ") {\n" + inner + pad + "    }\n" + pad + "}\n";
     }
     const Value v = Eval(what);
+    if (IsList(v.type)) return ForList(s, v, depth);
     if (v.type != Type::kError) {
       SayAt(what, "error",
-            "a for walks a range(…) or a frame's pixels(): `for p in "
+            "a for walks a range(…), a list or a frame's pixels(): `for p in "
             "f.pixels():`");
     }
     return "";
+  }
+
+  std::string ForList(const Stmt& s, const Value& list, int depth) {
+    const std::string pad = Pad(depth);
+    if (properties_.count(s.op) || functions_.count(s.op) ||
+        s.op == in_.param || s.op == in_.pixel_var || IsObject(s.op) ||
+        CppReserved(s.op)) {
+      SayAt(s, "error",
+            "`" + s.op + "` is taken: give the value a name of its own");
+      return "";
+    }
+    if (Local* value = Find(s.op)) {
+      value->read = true;
+      in_.assigned.insert(s.op);
+    }
+    const std::string n = std::to_string(++labels_);
+    ++in_.loops;
+    const std::string inner = Block(s.blocks[0], depth + 2);
+    --in_.loops;
+    // Counted, not iterated: its steps may add to the list or take from it.
+    return pad + "{\n" + pad + "    auto&& gps_list" + n + " = " + list.cpp +
+           ";\n" + pad + "    for (size_t gps_n" + n + " = 0; gps_n" + n +
+           " < gps_list" + n + ".size(); ++gps_n" + n + ") {\n" + pad +
+           "        " + s.op + " = gps_list" + n + "[gps_n" + n + "];\n" +
+           inner + pad + "    }\n" + pad + "}\n";
   }
 
   std::string ForObjects(const Stmt& s, int depth) {
@@ -2099,11 +2683,28 @@ class Translator {
   std::map<std::string, std::pair<int, int>> channels_;  // used: first place
   bool report_ = true, sat_ = false, mod_ = false, floordiv_ = false;
   bool pixels_used_ = false, samples_used_ = false, objects_used_ = false;
+  // One pixel by its place: read, written, read as it came.
+  bool near_used_ = false, spot_used_ = false, original_used_ = false;
   int samples_line_ = 0, samples_column_ = 0;
   int pixels_line_ = 0, pixels_column_ = 0, labels_ = 0;
 };
 
 }  // namespace
+
+bool IsFunction(std::string_view name) {
+  return std::find(std::begin(kFunctions), std::end(kFunctions), name) !=
+         std::end(kFunctions);
+}
+bool IsListMethod(std::string_view name) {
+  return std::find(std::begin(kListMethods), std::end(kListMethods), name) !=
+         std::end(kListMethods);
+}
+bool IsPlace(const Expr& e) {
+  return e.kind == Expr::Kind::kCall &&
+         e.args[0]->kind == Expr::Kind::kMember &&
+         (e.args[0]->text == "pixel" || e.args[0]->text == "original") &&
+         e.args[0]->args[0]->kind == Expr::Kind::kName;
+}
 
 CompiledScript Translate(const Spec& spec, const Tree& tree,
                          std::vector<ScriptProblem> problems) {

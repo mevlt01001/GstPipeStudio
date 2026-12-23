@@ -31,6 +31,7 @@ void NamedIn(const std::vector<script::Stmt>& body,
     if (s.kind == script::Stmt::Kind::kAssign && s.op == "=" &&
         s.target->kind == script::Expr::Kind::kName) {
       const script::Expr::Kind kind = s.value->kind;
+      if (kind == script::Expr::Kind::kList) continue;  // ListsIn's
       out[s.target->text] = kind != script::Expr::Kind::kString &&
                             kind != script::Expr::Kind::kBool;
     }
@@ -39,9 +40,63 @@ void NamedIn(const std::vector<script::Stmt>& body,
         s.value->args[0]->text == "range") {
       out[s.op] = false;  // it counts by itself
     }
+    if (s.kind == script::Stmt::Kind::kFor &&
+        (s.value->kind == script::Expr::Kind::kName ||
+         s.value->kind == script::Expr::Kind::kList)) {
+      out[s.op] = false;  // a list's values, one after the other
+    }
     for (const auto& b : s.blocks) NamedIn(b, out);
   }
 }
+
+// A value of the kind a list holds, by what is put in it: "", False or 0.
+std::string Sample(const script::Expr& e) {
+  using Kind = script::Expr::Kind;
+  if (e.kind == Kind::kString) return "\"\"";
+  if (e.kind == Kind::kMember && (e.text == "label" || e.text == "format")) {
+    return "\"\"";
+  }
+  return e.kind == Kind::kBool ? "False" : "0";
+}
+// Every list of the script, with a value it could hold.
+class Lists {
+ public:
+  explicit Lists(const script::Tree& tree) {
+    for (const script::Top& t : tree.tops) {
+      if (t.kind == script::Top::Kind::kKept) Named(t.name, *t.value);
+      In(t.body);
+    }
+  }
+  const std::map<std::string, std::string>& all() const { return all_; }
+
+ private:
+  void Named(const std::string& name, const script::Expr& value) {
+    if (value.kind != script::Expr::Kind::kList) return;
+    all_.try_emplace(name, "0");
+    if (!value.args.empty()) all_[name] = Sample(*value.args[0]);
+  }
+  void In(const std::vector<script::Stmt>& body) {
+    using Kind = script::Expr::Kind;
+    for (const script::Stmt& s : body) {
+      if (s.kind == script::Stmt::Kind::kAssign &&
+          s.target->kind == Kind::kName) {
+        Named(s.target->text, *s.value);
+      }
+      if (s.value != nullptr && s.value->kind == Kind::kCall &&
+          s.value->args.size() == 2 &&
+          s.value->args[0]->kind == Kind::kMember &&
+          s.value->args[0]->text == "append") {
+        const auto it = all_.find(s.value->args[0]->args[0]->text);
+        if (it != all_.end() && it->second == "0") {
+          it->second = Sample(*s.value->args[1]);
+        }
+      }
+      for (const auto& b : s.blocks) In(b);
+    }
+  }
+
+  std::map<std::string, std::string> all_;
+};
 
 bool GivesBack(const std::vector<script::Stmt>& body) {
   return std::any_of(body.begin(), body.end(), [](const script::Stmt& s) {
@@ -77,6 +132,11 @@ ScriptWord CallOf(const script::Tree& tree, const script::Top& f,
         arg = "o";
         w.inside = "for o in " + given + ".objects():";
         break;
+      case script::Role::kList: {
+        const Lists lists(tree);
+        arg = lists.all().empty() ? "my_list" : lists.all().begin()->first;
+        break;
+      }
     }
     args += (args.empty() ? "" : ", ") + arg;
   }
@@ -152,6 +212,24 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
         p + ".height");
     add("Frame", "reporter", "how its colours are stored, a text: \"RGBA\"",
         p + ".format");
+    // One pixel by its place, wherever the steps are.
+    std::erase(channels, "a");
+    for (const std::string& c : channels) {
+      add("Places", "stack",
+          "one pixel's " + ChannelName(c) +
+              " becomes this; column 0 is the left edge, row 0 the top",
+          p + ".pixel(0, 0)." + c + " = 0");
+    }
+    for (const std::string& c : channels) {
+      add("Places", "reporter",
+          "how much " + ChannelName(c) + " the pixel at this place has now",
+          p + ".pixel(0, 0)." + c);
+    }
+    for (const std::string& c : channels) {
+      add("Places", "reporter",
+          "the same, before your steps changed anything: for a mirror, a blur",
+          p + ".original(0, 0)." + c);
+    }
   } else if (shape->param == Type::kAudio) {
     const std::string loop = "for s in " + p + ".samples():";
     add("Audio", "c", "goes through the sound sample by sample", loop);
@@ -231,7 +309,10 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
           " to the next, as a counter is",
       "count = 0");
   for (const script::Top& t : tree.tops) {
-    if (t.kind != script::Top::Kind::kKept) continue;
+    if (t.kind != script::Top::Kind::kKept ||
+        t.value->kind == script::Expr::Kind::kList) {
+      continue;
+    }
     add("Variables", "reporter", "what you keep as " + t.name, t.name);
     const script::Expr::Kind kind = t.value->kind;
     if (kind != script::Expr::Kind::kString &&
@@ -257,6 +338,31 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
     if (number) {
       add("Variables", "stack", name + " grows by this", name + " += 1");
     }
+  }
+  add("Lists", "top",
+      std::string("empty at first, and remembered from one ") + it +
+          " to the next",
+      "my_list = []");
+  const Lists lists(tree);
+  for (const auto& [list, value] : lists.all()) {
+    add("Lists", "stack", "one more value, at its end",
+        list + ".append(" + value + ")");
+    add("Lists", "stack", "the oldest one goes: to keep only the last few",
+        list + ".pop(0)");
+    add("Lists", "stack", "it holds nothing any more", list + ".clear()");
+    add("Lists", "c", "goes through its values, one by one",
+        "for value in " + list + ":");
+    add("Lists", "boolean", "is this value in it?", value + " in " + list);
+    add("Lists", "boolean", "is it not in it yet?", value + " not in " + list);
+    add("Lists", "reporter", "how many values it holds", "len(" + list + ")");
+    add("Lists", "reporter", "one of its values: 0 is the first, -1 the last",
+        list + "[0]");
+    add("Lists", "stack", "the value at this place becomes another",
+        list + "[0] = " + value);
+    if (value != "0") continue;
+    add("Lists", "reporter", "all its numbers added up", "sum(" + list + ")");
+    add("Lists", "reporter", "", "min(" + list + ")");
+    add("Lists", "reporter", "", "max(" + list + ")");
   }
   const std::string function = "def my_function():";
   add("Functions", "top", "steps of your own under one name", function);

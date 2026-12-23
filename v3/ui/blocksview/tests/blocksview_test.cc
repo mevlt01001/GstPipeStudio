@@ -180,14 +180,15 @@ int main(int argc, char** argv) {
 
   std::puts("-- the palette: its families; a double click adds at the end");
   BlockPalette palette;
-  palette.Show(gps::forge::PaletteOf(spec));
+  palette.Show(gps::forge::PaletteOf(
+      spec, "seen = []\n\non frame(f):\n    seen.append(f.width)\n"));
   palette.resize(330, 520);
   palette.show();
   GPS_CHECK(palette.shown() > 5);
   palette.ShowFamily("Properties");
   GPS_CHECK_EQ(palette.shown(), 1);
-  for (const char* family : {"Frame", "Objects", "Variables", "Functions",
-                             "Math", "Output", "Control"}) {
+  for (const char* family : {"Frame", "Objects", "Places", "Variables", "Lists",
+                             "Functions", "Math", "Output", "Control"}) {
     palette.ShowFamily(family);
     QCoreApplication::processEvents();
     for (const QLabel* words : palette.findChildren<QLabel*>()) {

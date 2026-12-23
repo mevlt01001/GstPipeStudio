@@ -80,6 +80,85 @@ std::string First(const CompiledScript& c) {
          (p.fix.empty() ? "" : " (" + p.fix + ")");
 }
 
+std::string Why(const std::string& body, const std::string& above = "") {
+  return First(CompileScript(Filter(), above + "on frame(f):\n" + body));
+}
+
+// Several values under one name.
+void Lists() {
+  const std::string script =
+      "seen = []\n"
+      "last = [0.5, 1]\n\n"
+      "def keep(v, x):\n    v.append(x)\n"
+      "    while len(v) > 5:\n        v.pop(0)\n\n"
+      "on frame(f):\n"
+      "    keep(last, f.found)\n    last[-1] += 1\n"
+      "    for o in f.objects():\n"
+      "        if o.label not in seen:\n"
+      "            seen.append(o.label)\n"
+      "    copy = []\n"
+      "    for one in last:\n        copy.append(one * 2)\n"
+      "    if \"car\" in seen and sum(last) > max(copy):\n"
+      "        seen.clear()\n"
+      "    f.pixel(f.width / 2, 3).r = copy[0]\n"
+      "    f.pixel(3, 3).g += f.original(-1, 3).b\n"
+      "    print(seen, copy.pop(), min(copy))\n";
+  const CompiledScript c = CompileScript(Filter(), script);
+  GPS_CHECK_EQ(First(c), "");
+  GPS_CHECK(Contains(c.cpp, "std::vector<std::string> seen"));
+  GPS_CHECK(Contains(c.cpp,
+                     "std::vector<double> last = std::vector<double>{"
+                     "0.5, static_cast<double>("));
+  GPS_CHECK(Contains(c.cpp, "std::vector<double>& v"));
+  GPS_CHECK(Contains(c.cpp, "gps::elem::listAdd(seen, o.label);"));
+  GPS_CHECK(std::find(c.includes.begin(), c.includes.end(),
+                      "<gps_elem/lists.h>") != c.includes.end());
+  std::vector<gps::forge::ScriptProblem> problems;
+  const auto tree = gps::forge::script::ParseScript(script, problems);
+  GPS_CHECK_EQ(gps::forge::script::PrintScript(tree), script);
+
+  const std::string a = "a = [1]\n";
+  GPS_CHECK(Contains(Why("    print(a)\n", "a = []\n"), "nothing is ever put"));
+  GPS_CHECK(Contains(Why("    print(a)\n", "a = [1, \"x\"]\n"),
+                     "a list holds one kind of value"));
+  GPS_CHECK(Contains(Why("    a.append(\"x\")\n    print(a)\n", a),
+                     "two kinds of value"));
+  GPS_CHECK(Contains(Why("    b = a\n    print(b)\n", a),
+                     "a list keeps its own name"));
+  GPS_CHECK(Why("    a.apend(1)\n    print(a)\n", a).ends_with("(append)"));
+  GPS_CHECK(Contains(Why("    print(a[0.5])\n", a), "a whole number"));
+  GPS_CHECK(Contains(Why("    print(\"x\" in a)\n", a), "is never in"));
+  GPS_CHECK(Contains(Why("    b = a.append(1)\n    print(b, a)\n", a),
+                     "on a line of its own"));
+  GPS_CHECK(Contains(Why("    print(g(a))\n", a + "def g(l):\n    return l\n"),
+                     "cannot be given back"));
+  GPS_CHECK(Contains(Why("    a = [1\n"), "a list is closed on its line"));
+  GPS_CHECK_EQ(Why("    for v in [1, 2]:\n        print(v)\n"), "");
+}
+
+// One pixel by its place.
+void Places() {
+  const CompiledScript mirror =
+      CompileScript(Filter(),
+                    "on frame(f):\n    for p in f.pixels():\n"
+                    "        p.r = f.original(f.width - 1 - p.x, p.y).r\n");
+  GPS_CHECK_EQ(First(mirror), "");
+  GPS_CHECK(Contains(mirror.cpp, "gps_came("));
+  GPS_CHECK(!Contains(mirror.cpp, "gps_near"));
+  GPS_CHECK(!Contains(
+      CompileScript(Filter(), "on frame(f):\n    f.pixel(1, 2).r = 3\n").cpp,
+      "gps_came"));  // the copy is made only when it is read
+  GPS_CHECK(Why("    for p in f.pixels():\n"
+                "        p.r = f.pixel(p.x - 1, p.y).r\n")
+                .ends_with("(original)"));
+  GPS_CHECK(Why("    f.original(1, 2).r = 5\n").ends_with("(pixel)"));
+  GPS_CHECK(Contains(Why("    f.pixel(1).r = 5\n"), "takes two numbers"));
+  GPS_CHECK(Contains(Why("    f.pixel(\"a\", 1).r = 5\n"), "two numbers, not"));
+  GPS_CHECK(Contains(Why("    print(f.pixel(1, 2))\n"), "through its colours"));
+  GPS_CHECK(Contains(Why("    f.pixel(1, 2).left = 5\n"),
+                     "one pixel has its colours"));
+}
+
 // What a detector found.
 void Found() {
   const CompiledScript c = CompileScript(
@@ -249,8 +328,8 @@ int main() {
       {"n = 0\non frame(f):\n    pass\n",
        "1:1 warning `n` is kept but never used"},
       {"n = f\non frame(f):\n    pass\n",
-       "1:5 error what is kept begins as a number, a text, True or False: `n "
-       "= 0`"},
+       "1:5 error what is kept begins as a number, a text, True or False, "
+       "or a list of those: `n = 0`, `n = []`"},
       {"amount = 0\non frame(f):\n    pass\n",
        "1:1 error `amount` is a property already: give this another name"},
       {"n = 0\non frame(f):\n    n = \"a\"\n    print(n)\n",
@@ -569,6 +648,9 @@ int main() {
                "2:5 error `n` has no value yet: give it one first, `n = 0`");
 
   Found();
+  std::puts("-- lists, and one pixel by its place");
+  Lists();
+  Places();
 
   {  // the word for a type, and the blocks that join two answers
     const std::string why =

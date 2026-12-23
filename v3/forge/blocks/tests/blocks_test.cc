@@ -102,7 +102,23 @@ int main() {
   for (const char* text :
        {"on buffer(b):\n    drop  # gone\n", "on samples(a):\n    pass\n",
         "on buffer(b):\n    if b.index == 3:\n        stop\n",
-        "on frame(f):\n    x = True or False\n    y = \"\"\n"}) {
+        "on frame(f):\n    x = True or False\n    y = \"\"\n",
+        "seen = []\n"
+        "last = [0.5, 1]\n\n"
+        "def keep(v, x):\n    v.append(x)\n"
+        "    while len(v) > 5:\n        v.pop(0)\n\n"
+        "on frame(f):\n"
+        "    keep(last, f.found)\n    last[-1] += 1\n"
+        "    for o in f.objects():\n"
+        "        if o.label not in seen:\n"
+        "            seen.append(o.label)\n"
+        "    copy = []\n"
+        "    for one in last:\n        copy.append(one * 2)\n"
+        "    if \"car\" in seen and sum(last) > max(copy):\n"
+        "        seen.clear()\n"
+        "    f.pixel(f.width / 2, 3).r = copy[0]\n"
+        "    f.pixel(3, 3).g += f.original(-1, 3).b\n"
+        "    print(seen, copy.pop(), min(copy))\n"}) {
     GPS_CHECK_EQ(Back(BlocksOf(Filter(), text).json), text);
   }
 
