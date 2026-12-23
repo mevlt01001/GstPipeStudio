@@ -1,9 +1,8 @@
 # Getting help
 
-- Installation: [quick start and Docker](docs/install.md).
-- Bugs: use **Help → Request support…**, or the [bug form](https://github.com/mevlt01001/GstPipeStudio/issues/new?template=bug_report.yml).
-- Missing features: describe one task and the expected result in the feature form.
-- Device compatibility: use the hardware report form, even if the result is a failure.
-- Vulnerabilities: follow [SECURITY.md](SECURITY.md).
+- **How do I…?** The [guide](https://mevlt01001.github.io/GstPipeStudio/guide/) first, then an
+  [issue](https://github.com/mevlt01001/GstPipeStudio/issues/new/choose).
+- **Something is broken:** in the window, **Help > Report a Problem** writes the report. Without a window: `gps-doctor report`.
+- **A security problem:** [SECURITY.md](SECURITY.md).
 
-Include the app version/commit from About, Ubuntu and GStreamer versions, installation method and a minimal pipeline. Remove passwords, private addresses and personal media before posting. Maintainer time and hardware coverage are limited; reports and small verified pull requests are especially helpful.
+`gps-doctor check` says whether GStreamer on this computer is one the program can work with.

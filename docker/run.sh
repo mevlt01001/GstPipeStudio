@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Linux X11/XWayland desktop launcher: narrow cookie access, user-owned saved files.
+# run.sh – starts GstPipeStudio from its image on your X11 or XWayland desktop. The folder you are in is shared with it, and
+# what it saves there is yours. It gets one X11 cookie, not the whole screen's (no xhost +).
 set -euo pipefail
 if [[ "${1:-}" == --help ]]; then
     echo 'Usage: docker/run.sh [pipeline.conf]'; echo 'Run from the folder to share with the app. GPS_DOCKER_IMAGE overrides the image tag.'; exit 0
 fi
 command -v docker >/dev/null || { echo 'Install Docker first: https://docs.docker.com/engine/install/ubuntu/' >&2; exit 1; }
-docker info >/dev/null 2>&1 || { echo 'Docker is not accessible. See docs/install.md (Docker permissions).' >&2; exit 1; }
+docker info >/dev/null 2>&1 || { echo 'Docker cannot be used by this user: https://docs.docker.com/engine/install/linux-postinstall/' >&2; exit 1; }
 [[ -n "${DISPLAY:-}" && -d /tmp/.X11-unix ]] || { echo 'A local Linux X11/XWayland desktop is required. Use the .deb for other desktop setups.' >&2; exit 1; }
 command -v xauth >/dev/null || { echo 'Install xauth: sudo apt install xauth' >&2; exit 1; }
 STATE_DIR="$(mktemp -d)"

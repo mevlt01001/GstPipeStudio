@@ -1,30 +1,23 @@
 # Contributing
 
-Start with the [architecture](docs/architecture/README.md) [coding style](docs/development/coding-style.md), and [build/test guide](docs/development/README.md).
+Thank you for helping. The most useful things, in this order:
 
-Pick one observable problem and describe the expected behavior. Keep each change small enough to review. Use the same process whether writing code manually or with assistance; the contributor is responsible for understanding and verifying the change.
+1. **A pipeline that went wrong.** Open an [issue](https://github.com/mevlt01001/GstPipeStudio/issues/new/choose) with the `.conf`
+   or the `gst-launch` line, what you expected and what you saw. `gps-doctor report` writes most of it for you. Take out
+   passwords and addresses first.
+2. **What you did not understand.** A word in the window, a step in the guide: that is a bug too.
+3. **A device or a plugin** it works on, or does not.
+4. **Code.**
 
-- **Pipeline** owns document edits, identities, connections and undo/redo. New actions use GraphEditor so failures are atomic. Keep it independent of Qt and GStreamer.
-- **GUI** renders the document and invokes actions. Keep native GStreamer objects out of widgets; positions are presentation and come from nice alignment.
-- **GstEngine** owns native resources, binding, cancellation and observations. Work from snapshots; return values tagged to their run, never mutate the GUI document.
+## Changing code
 
-Avoid duplicating state or editing rules. Add an interface when multiple implementations need the same contract; simple data records do not need inheritance. Explain ownership and callback lifetimes where they cross a boundary.
+[Working on GstPipeStudio](docs/development/README.md) says how to build and test. [Architecture](docs/development/architecture.md)
+says where a change goes; [AGENTS.md](AGENTS.md) is the same in short, for people and for AI helpers.
 
-For a bug fix, add a focused regression when practical. For a behavior change, update the relevant test and documentation together. Record the actual commands/results in the PR, including skipped hardware checks and environments you could not exercise. A plugin discovered in the registry is not evidence that it runs on a GPU.
+- Say the problem in an issue before a large change.
+- One change for one problem, small enough to read in one sitting.
+- New or changed behaviour has a test. A command line can do what the window can.
+- `scripts/lint.sh` and the tests pass.
+- Whoever sends a change has read it and can explain it, also when an AI wrote it.
 
-A PR should explain the user-visible problem, resulting behavior, affected contract/format and verification. Discuss file-format or architectural changes before widening their scope. Maintainer review is required before merging dev-zero into main.
-
-## Where a change belongs
-
-| Change | Owner | Verification |
-|---|---|---|
-| Graph operation, connections, undo | `Pipeline` / GraphEditor | unit tests |
-| Native elements, runtime metrics | `GstEngine` | engine tests |
-| Window, dialog, shared input behavior | `GUI/ui` | GUI tests |
-| Pads, elements, connection visuals | `GUI/canvas` | GUI tests and visual review |
-
-Keep animation state in the visual object that owns it; document edits go through Controller and Pipeline transactions. A new input rule belongs in a shared component, not copied event handlers. Use `.clang-format` and `.editorconfig`; avoid reformatting unrelated files.
-
-Follow [C++ Core Guidelines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines) for ownership and RAII, and [Qt object ownership](https://doc.qt.io/qt-6/objecttrees.html) for widgets and animations. Prefer composition; introduce polymorphism when there are interchangeable implementations. Keep factory-specific behavior out of generic widgets.
-
-Useful starting contributions: reproduce an import failure with a camera-free pipeline; improve plugin-load diagnostics; add a focused canvas/input regression; or submit a device compatibility report. Custom-plugin templates are a future community contribution area. Open an issue describing the smallest useful result before starting a large feature.
+Your change is published under the [MIT licence](LICENSE).

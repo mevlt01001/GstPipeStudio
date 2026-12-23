@@ -7,7 +7,7 @@ description: Applies David Parnas's information-hiding, A-7E secret taxonomy, us
 
 Apply David Parnas's modularization theory (1972–1994) when deciding **what belongs inside a module** and **how to judge structural health**.
 
-For repository-specific folder placement, CMake `DEPS`, and verification commands, follow [component-tree](../component-tree/SKILL.md) and [architecture-audit](../architecture-audit/SKILL.md) rather than duplicating those rules here.
+For this repository's folders, `DEPS` and checks, follow [modules](../modules/SKILL.md).
 
 ## Parnas Principles (with Source Papers)
 
@@ -31,8 +31,6 @@ For repository-specific folder placement, CMake `DEPS`, and verification command
    - **Lack of movement:** Failing to adapt to changing user needs and environments.
    - **Ignorant surgery:** Making quick patches without understanding the original modular boundaries, causing structural decay and leaked secrets.
 
-## Local Repository Conventions
+## Checklist
 
-Repo-specific enforcement rules live in their owning files—do not redefine them here:
-- Folder placement, CMake `DEPS`/`PARTS`, `<= 8` pure virtuals (`I...` prefix), and Qt/GStreamer boundaries: [component-tree](../component-tree/SKILL.md) and [oop-architecture.md](../../rules/oop-architecture.md).
-- Diagnostic playbook for evaluating changes: [refactoring-playbook.md](references/refactoring-playbook.md).
+[Questions for judging a module](references/refactoring-playbook.md).

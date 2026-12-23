@@ -1,7 +1,13 @@
-# Security policy
+# Security
 
-GstPipeStudio is early-stage software. Security fixes target the latest release and main; older releases do not have a maintenance guarantee.
+Write to **mevlutbasaran01@gmail.com**, or use GitHub's **Security > Report a vulnerability**. Please do not open a public issue.
+Fixes go into the newest release.
 
-Report vulnerabilities privately to **mevlutbasaran01@gmail.com** with the affected version, operating system, reproduction and likely impact. Do not open a public issue containing exploit details, credentials or private media. If GitHub private vulnerability reporting is available, you may use the repository's Security → Report a vulnerability action. We cannot promise a response deadline or a bounty.
+What to know before opening a file someone sent you:
 
-GStreamer plugins execute native code. Pipeline files and imported launch descriptions may access files, devices and network resources and may be probed during validation. Open trusted pipelines and plugins; Docker GUI access and explicitly shared folders/devices are not a security sandbox. Share a synthetic reproducer rather than private camera credentials or recordings.
+- **A pipeline can read files, open devices and use the network**, as a `gst-launch` command can. Opening a `.conf` checks it, and
+  a check starts its elements. A check never writes to a file.
+- **A custom element is native code.** Building or installing one runs it on your computer.
+- **An AI client** works through `gps-mcp`: it edits the pipeline in front, checks it, plays it and builds elements. It cannot save over a
+  file you changed, or save anything but a `.conf` in a new place. Everything it asks is written to a record you can read
+  (**View > AI Activity**).

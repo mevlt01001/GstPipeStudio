@@ -18,5 +18,5 @@ Use this checklist when auditing existing modules or designing new subsystems.
 ## 3. Anti-Aging Questions (1986 / 1994)
 
 - **No ignorant surgery:** Are callers bypassing an interface via side-channel maps, `dynamic_cast`, or `mutable` state inside `const` queries?
-- **Living documentation:** Does the Module Guide match the actual tree and secrets on disk?
-- **Contract verification:** Is each abstract interface's external promise tested uniformly across all implementations (`ctest -L contract`)?
+- **Living documentation:** Is `docs/development/modules.md` what `scripts/module_guide.py` writes?
+- **Contract verification:** Is each abstract interface's external promise tested the same way on all its implementations (`src/engine/api/tests/contract.h`)?

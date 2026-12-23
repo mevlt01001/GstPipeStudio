@@ -1,22 +1,14 @@
-name: Feature request
-description: Describe a task that the application could make easier
-title: "[Feature] "
+name: Something is missing
+description: A thing you want to do with a pipeline and cannot
 body:
   - type: textarea
     id: task
     attributes:
       label: What are you trying to do?
-      description: Describe the user task and current workaround.
+      description: The job itself, and how you do it today.
     validations:
       required: true
   - type: textarea
-    id: behavior
+    id: result
     attributes:
-      label: What would a useful result look like?
-    validations:
-      required: true
-  - type: textarea
-    id: example
-    attributes:
-      label: Example pipeline, plugin or hardware
-      description: Optional. Custom-plugin templates and integrations are welcome contribution topics.
+      label: What would make it easy?

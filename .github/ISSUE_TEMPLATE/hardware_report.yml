@@ -1,29 +1,27 @@
-name: Hardware / plugin compatibility
-description: Share a working setup or a failure on hardware the maintainer may not own
-title: "[Hardware] "
+name: It works here / it does not work here
+description: A camera, a GPU, a Jetson, a plugin
 body:
-  - type: textarea
-    id: environment
+  - type: input
+    id: device
     attributes:
-      label: Device and software versions
-      description: Board/GPU/camera, driver or SDK, OS/architecture, app and GStreamer versions, installation method.
+      label: Device
+      placeholder: Jetson Orin Nano, JetPack 6.1, DeepStream 7.1
     validations:
       required: true
   - type: dropdown
     id: outcome
     attributes:
-      label: Result
-      options: [Works, Partially works, Fails]
+      label: Does it work?
+      options: [Yes, Partly, No]
     validations:
       required: true
   - type: textarea
     id: pipeline
     attributes:
-      label: Minimal pipeline and reproduction
-      description: Include results outside GstPipeStudio (gst-launch) if available. Remove device credentials.
-    validations:
-      required: true
+      label: The pipeline you tried
+      render: text
   - type: textarea
-    id: evidence
+    id: notes
     attributes:
-      label: Validation output, logs or observations
+      label: What you saw
+      description: Does the same pipeline work with gst-launch-1.0?

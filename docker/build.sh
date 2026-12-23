@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the development image. Usage: docker/build.sh [ubuntu|deepstream]
+# build.sh – builds the development image. Usage: docker/build.sh [ubuntu|deepstream]
 #   ubuntu      gstpipestudio-dev             plain Ubuntu 22.04, as in CI
 #   deepstream  gstpipestudio-dev-deepstream  DEEPSTREAM_IMAGE (default DeepStream 6.4, Ubuntu 22.04) for the GPU tests
 set -euo pipefail

@@ -1,10 +1,4 @@
 **
-!docker/
 !docker/**
-!scripts/
-!scripts/**
-!examples/
-!examples/monitoring/
-!examples/monitoring/**
-!out/
-!out/*.deb
+!scripts/setup/**
+!build-deb/*.deb

@@ -1,8 +1,8 @@
 {
   "name": "gstpipestudio",
   "displayName": "GstPipeStudio",
-  "description": "Design, validate, debug, and compile real-time GStreamer and DeepStream pipelines, build custom C++17 ElementSDK nodes, and export dual-personality .so runtimes via gps-mcp.",
-  "version": "0.5.0",
+  "description": "Builds, checks, plays and measures GStreamer and DeepStream pipelines with GstPipeStudio, writes custom elements, and exports a pipeline as a library.",
+  "version": "1.0.0",
   "author": {
     "name": "mevlt01001",
     "url": "https://github.com/mevlt01001"
@@ -11,8 +11,9 @@
   "repository": "https://github.com/mevlt01001/GstPipeStudio",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "Inspect my active GstPipeStudio pipeline and diagnose any caps or latency bottlenecks",
-    "Build a custom ElementSDK C++17 node with an async UDP float control mailbox input",
-    "Expose runtime parameters, export my pipeline as a compiled .so, and generate a Host UI integration guide"
+    "What is wrong with my pipeline?",
+    "Which element is slow, and why?",
+    "Make a pipeline that shows my camera",
+    "Export this pipeline for my C++ program"
   ]
 }

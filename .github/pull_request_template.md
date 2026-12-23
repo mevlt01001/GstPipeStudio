@@ -1,14 +1,11 @@
-## User-visible change
+## What is better now
 
-What problem does this solve? Link the issue if there is one.
+The problem, and what a user sees after this change. Link the issue if there is one.
 
-## Verification
+## How it was checked
 
-Commands/results, manual checks, and skipped hardware or untested environments:
+Commands and their results; what you looked at by hand; what you could not check (hardware, another Ubuntu).
 
-## Review
-
-- [ ] Changes follow the GUI / Pipeline / GstEngine ownership boundaries.
-- [ ] Relevant checks pass; new behavior or regressions have appropriate coverage.
-- [ ] User-facing changes and compatibility limits are described where needed.
-- [ ] I reviewed and understand the submitted code, including any AI-assisted changes.
+- [ ] New or changed behaviour has a test, and the tests pass.
+- [ ] `scripts/lint.sh` finds nothing.
+- [ ] I have read all of this change and can explain it.
