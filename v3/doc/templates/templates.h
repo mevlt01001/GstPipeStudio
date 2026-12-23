@@ -29,7 +29,8 @@ using TemplateSource = std::function<std::variant<model::Graph, std::string>(
 // its prop.<param> values set the template's exposed parameters:
 // "element.property", "element.caps.<field>" (the element's caps property, else
 // its one src link's caps) or "element.<srcpad>.caps.<field>" (that pad's
-// link); "" removes. Errors read "template <name>: <why>". owners, when given:
+// link); "" removes. The document's own links come last, in their order. Errors
+// read "template <name>: <why>". owners, when given:
 // each element a reference placed, and that reference's id.
 std::variant<model::Graph, std::string> Expand(
     const model::Graph& doc, const TemplateSource& source,

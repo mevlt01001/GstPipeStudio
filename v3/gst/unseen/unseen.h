@@ -14,13 +14,15 @@ struct _GstBus;
 
 namespace gps::gst {
 
-// Lives longer than the pipeline plays: its windows go with it.
+// Lives longer than the pipeline: its windows go with it.
 class Unseen {
  public:
-  explicit Unseen(_GstBus* bus);  // takes the bus's sync handler
+  Unseen();
   ~Unseen();
   Unseen(const Unseen&) = delete;
   Unseen& operator=(const Unseen&) = delete;
+
+  void Watch(_GstBus* bus);  // once; takes the bus's sync handler
 
   int Windows() const;  // given so far
 

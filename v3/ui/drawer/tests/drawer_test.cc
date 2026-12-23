@@ -213,7 +213,10 @@ int main(int argc, char** argv) {
 
   std::puts("-- a link: its caps and its sink pad's properties");
   form->ShowLink("v.src → mix.sink_0", "video/x-raw",
-                 {Property("xpos", "int", "0")}, {{"xpos", "320"}});
+                 {Property("xpos", "int", "0")}, {{"xpos", "320"}},
+                 {{"Size", "1280×720"}, {"Format", "NV12"}});
+  auto* size = form->findChild<QLabel*>("flowed:Size");
+  GPS_CHECK(size && size->text() == "1280×720");
   auto* caps_line = form->findChild<QLineEdit*>("caps");
   GPS_CHECK(caps_line && caps_line->text() == "video/x-raw");
   caps_line->setText("video/x-raw,width=640");

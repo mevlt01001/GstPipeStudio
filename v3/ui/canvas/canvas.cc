@@ -79,6 +79,7 @@ constexpr double kHit = 7;        // how near a dot a press takes it
 constexpr double kLinkHit = 10;   // how wide a link is to the mouse
 constexpr double kNoteLine = 16;  // a line under a box
 constexpr double kNoteGap = 4;    // between a box and its lines
+constexpr double kWords = 3;      // a link's words lie over the links
 constexpr double kOut = 14;       // a link's way out of a box, round it
 constexpr double kNext = 7;       // the "+" beside a free src pad, its radius
 constexpr double kNextAway = 14;  // its middle, from the dot
@@ -274,6 +275,48 @@ void CanvasView::ShowNotes(const Notes& notes, const std::string& help) {
   Redraw();
 }
 
+void CanvasView::ShowLinkNotes(const LinkNotes& notes) {
+  link_notes_ = notes;
+  Redraw();
+}
+
+// Above a straight link, over the upright part of another.
+void CanvasView::DrawLinkNotes() {
+  const qtui::Colors& c = qtui::Current();
+  const QFont font = qtui::UiFont(8);
+  const QFontMetricsF metrics(font);
+  std::vector<QRectF> taken;
+  for (const Box& b : boxes_) taken.push_back(b.rect.united(b.notes));
+  for (const Link& l : links_) {
+    const auto it = link_notes_.find(l.src);
+    if (it == link_notes_.end() || it->second.lines.empty()) continue;
+    double width = 0;
+    for (const std::string& line : it->second.lines) {
+      width = std::max(width, metrics.horizontalAdvance(Q(line)));
+    }
+    const double high =
+        metrics.height() * static_cast<double>(it->second.lines.size());
+    const QRectF way = l.item->path().boundingRect();
+    QRectF pill(0, 0, width + 2 * kNoteGap, high + kNoteGap);
+    pill.moveCenter(way.center());
+    if (way.height() < pill.height()) pill.moveBottom(way.top() - kNoteGap);
+    if (std::ranges::any_of(
+            taken, [&](const QRectF& r) { return r.intersects(pill); })) {
+      continue;
+    }
+    taken.push_back(pill);
+    QPainterPath round;
+    round.addRoundedRect(pill, 4, 4);
+    scene_.addPath(round, QPen(c.line), QBrush(c.background))->setZValue(kWords);
+    double y = pill.top() + kNoteGap / 2;
+    for (const std::string& line : it->second.lines) {
+      Text(scene_, line, font, c.muted, QPointF(pill.left() + kNoteGap, y))
+          ->setZValue(kWords);
+      y += metrics.height();
+    }
+  }
+}
+
 void CanvasView::Redraw() {
   const model::Graph graph = graph_;
   const Pads pads = pads_;
@@ -462,6 +505,7 @@ void CanvasView::Show(const model::Graph& graph, const Pads& pads) {
     scene_.addItem(item);  // the scene owns it
     links_.push_back({l.src, item});
   }
+  DrawLinkNotes();
   begin_->setVisible(boxes_.empty());
   PlaceOverlays();
   if (!move_) Bound(layout.by_hand);
@@ -769,6 +813,10 @@ QString CanvasView::TipAt(QPointF point) const {
   }
   for (const Box& b : boxes_) {
     if (b.notes.contains(point)) return Q(notes_help_);
+  }
+  if (const Link* link = LinkAt(point)) {
+    const auto it = link_notes_.find(link->src);
+    if (it != link_notes_.end()) return Q(it->second.help);
   }
   return "";
 }

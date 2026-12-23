@@ -11,12 +11,15 @@
 
 #include <QMetaObject>
 #include <QObject>
+#include <QString>
 #include <QTabWidget>
 #include <Qt>
 
 #include "doc/session/session.h"
 #include "doc/trend/trend.h"
+#include "doc/view/view.h"
 #include "engine/api/api.h"
+#include "model/capswords/capswords.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
@@ -33,6 +36,23 @@ constexpr int kAfterBusyMs = 50;  // a due validation looks again
 
 bool Empty(const model::Graph& g) {
   return g.elements().empty() && g.templates().empty();
+}
+
+// What each link carried, in words.
+LinkNotes WordsOnLinks(const doc::Session& session) {
+  LinkNotes notes;
+  for (const auto& [src, caps] : doc::FlowsOf(session)) {
+    const model::CapsWords words = model::WordsOf(caps);
+    std::string help = "<b>What flowed here when it was last checked</b>";
+    for (const auto& [what, value] : words.all) {
+      help += "<br>" +
+              QString::fromStdString(what + ": " + value)
+                  .toHtmlEscaped()
+                  .toStdString();
+    }
+    notes[src] = {words.brief, help};
+  }
+  return notes;
 }
 
 }  // namespace
@@ -152,6 +172,8 @@ void RunFlow::Validate() {
         if (!token->cancelled()) {
           if (const auto kept = session_.FinishValidation(*job, *report)) {
             views_.validation.Show(*kept);
+            views_.canvas.ShowLinkNotes(WordsOnLinks(session_));
+            emit Validated();
             views_.panes.setCurrentWidget(&views_.validation);  // an answer
           }
         } else if (!schedule_.DueIn(os::Now())) {

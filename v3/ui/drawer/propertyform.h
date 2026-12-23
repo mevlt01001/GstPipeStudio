@@ -9,6 +9,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <QObject>
@@ -42,10 +43,12 @@ class PropertyForm : public QWidget {
   void ShowTemplate(const std::string& name, const std::string& template_name,
                     const std::vector<std::string>& parameters,
                     const Values& values);
-  // A link: its caps, and its sink pad's properties (compositor's xpos).
-  void ShowLink(const std::string& title, const std::string& caps,
-                const std::vector<model::PropertyInfo>& sink_pad,
-                const Values& values);
+  // A link: its caps, its sink pad's properties (compositor's xpos), and what
+  // flowed in it, said by name.
+  void ShowLink(
+      const std::string& title, const std::string& caps,
+      const std::vector<model::PropertyInfo>& sink_pad, const Values& values,
+      const std::vector<std::pair<std::string, std::string>>& flowed = {});
 
  signals:
   // nullopt: back to the default.

@@ -28,7 +28,7 @@ int main() {
   std::puts("-- a chain: one row, left to right");
   auto p = LayOut(Boxes({"c", "b", "a"}), {{"a", "b"}, {"b", "c"}});
   GPS_CHECK(p.size() == 3);
-  GPS_CHECK(p["a"].x == 0 && p["b"].x == 170 && p["c"].x == 340);
+  GPS_CHECK(p["a"].x == 0 && p["b"].x == 210 && p["c"].x == 420);
   GPS_CHECK(p["a"].y == p["b"].y && p["b"].y == p["c"].y);
 
   std::puts("-- a branch, then a join: one layer each, stacked, centred");
@@ -46,7 +46,7 @@ int main() {
 
   std::puts("-- the longest path: a short cut does not pull a box left");
   p = LayOut(Boxes({"a", "b", "c"}), {{"a", "b"}, {"b", "c"}, {"a", "c"}});
-  GPS_CHECK(p["c"].x == 340);
+  GPS_CHECK(p["c"].x == 420);
 
   std::puts("-- in a layer, a box goes by where it comes from");
   p = LayOut(Boxes({"s1", "s2", "k2", "k1"}), {{"s1", "k1"}, {"s2", "k2"}});
@@ -59,7 +59,7 @@ int main() {
 
   std::puts("-- wide boxes push the next layer");
   p = LayOut({{"w", 300, 50}, {"n", 100, 50}}, {{"w", "n"}});
-  GPS_CHECK(p["n"].x == 370);
+  GPS_CHECK(p["n"].x == 410);
 
   std::puts("-- the same input, the same places; nothing in, nothing out");
   const auto once = LayOut(Boxes({"src", "tee", "q1", "q2", "mix"}), diamond);

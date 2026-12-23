@@ -75,6 +75,43 @@ int main() {
   GPS_CHECK(std::holds_alternative<std::monostate>(
       doc::LinkShows(s, library, {"mix", "src", -1})));
 
+  std::puts("-- what flowed, on the document's own links");
+  GPS_CHECK(doc::FlowsOf(s).empty());
+  std::string inside = "none";  // the name the template's element got
+  engine.on_validate = [&](const gps::model::Plan&, const gps::engine::CancelToken&) {
+    gps::engine::Report report;
+    for (const auto& [element, caps] :
+         {std::pair(std::string("src"), "video/x-raw, width=(int)320"),
+          std::pair(inside, "video/x-raw, width=(int)64")}) {
+      gps::engine::PadReport pad;
+      pad.element = element;
+      pad.pad = pad.identity = "src";
+      pad.is_src = true;
+      pad.caps = caps;
+      report.pads.push_back(pad);
+    }
+    return report;
+  };
+  GPS_CHECK(!s.Edit([](Graph& g) -> std::optional<std::string> {
+    Graph::Link l;
+    l.src = {"cam#1", "v.src", -1};
+    l.sink = {"mix", "sink_%u"};
+    g.Add(l);
+    return std::nullopt;
+  }));
+  for (const auto& [name, box] : s.Owners()) {
+    if (box == "cam#1") inside = name;
+  }
+  const gps::engine::CancelToken never;
+  GPS_CHECK(std::holds_alternative<doc::Validation>(s.Validate(never)));
+  const auto flows = doc::FlowsOf(s);
+  GPS_CHECK_EQ(flows.size(), 2U);
+  GPS_CHECK(flows.at({"src", "src", -1}) == "video/x-raw, width=(int)320");
+  GPS_CHECK(flows.at({"cam#1", "v.src", -1}) == "video/x-raw, width=(int)64");
+  const doc::Shown flowed = doc::LinkShows(s, library, {"src", "src", -1});
+  GPS_CHECK(std::get<doc::LinkView>(flowed).flowed ==
+            "video/x-raw, width=(int)320");
+
   std::puts("-- what a src pad gives");
   GPS_CHECK(doc::OfferOf(s, library, "src", "src").has_value());
   GPS_CHECK(!doc::OfferOf(s, library, "src", "nosuch"));

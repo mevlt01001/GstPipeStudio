@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/canvas/canvas.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +22,8 @@
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
+#include <QGraphicsItem>
+#include <QGraphicsScene>
 #include <QMimeData>
 #include <QPoint>
 #include <QString>
@@ -349,6 +352,27 @@ int main(int argc, char** argv) {
   Shoot(canvas, "canvas-notes");
   canvas.ShowNotes({});
   GPS_CHECK(*canvas.PadPoint("k", "sink") == before);
+
+  std::puts("-- words on a link: drawn where there is room, said anyway");
+  const auto written = [&canvas](const QString& text) {
+    const auto items = canvas.scene()->items();
+    return std::ranges::count_if(items, [&text](const QGraphicsItem* i) {
+      const auto* t = qgraphicsitem_cast<const QGraphicsSimpleTextItem*>(i);
+      return t != nullptr && t->text() == text;
+    });
+  };
+  canvas.ShowLinkNotes(
+      {{{"v", "src", -1}, {{"1280×720", "NV12 · 30 fps"}, "all of it"}},
+       {{"t", "src_%u", 0}, {{"640×480"}, "more"}},
+       {{"gone", "src", -1}, {{"no link"}, ""}}});
+  GPS_CHECK(written("1280×720") == 1 && written("640×480") == 1 &&
+            written("no link") == 0);
+  GPS_CHECK(*canvas.PadPoint("k", "sink") == before);  // nothing moved
+  Shoot(canvas, "canvas-link-notes");
+  canvas.Show(Document(true), kPads);
+  GPS_CHECK(written("1280×720") == 1);  // kept while the document changes
+  canvas.ShowLinkNotes({});
+  GPS_CHECK(written("1280×720") == 0);
 
   std::puts("-- links flow while running; the zoom keeps its bounds");
   canvas.Flow(true);

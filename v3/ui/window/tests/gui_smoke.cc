@@ -9,6 +9,8 @@
 #include <variant>
 #include <vector>
 
+#include <QGraphicsScene>
+#include <QGraphicsItem>
 #include <QAction>
 #include <QApplication>
 #include <QDir>
@@ -123,6 +125,12 @@ int main(int argc, char** argv) {
   GPS_CHECK(v && v->report.status == gps::engine::Report::Status::kOk &&
             v->report.complete);
   GPS_CHECK(w.action(Command::kRun)->isEnabled());
+  int sizes = 0;  // written beside the links
+  for (const QGraphicsItem* i : w.document().canvas().scene()->items()) {
+    const auto* t = qgraphicsitem_cast<const QGraphicsSimpleTextItem*>(i);
+    if (t != nullptr && t->text() == "320×240") ++sizes;
+  }
+  GPS_CHECK_EQ(sizes, 2);
   Shoot(w, "smoke-open");
 
   std::puts("-- run until it logs, then stop");

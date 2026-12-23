@@ -26,6 +26,7 @@
 #include "gst/pipeline/pipeline.h"
 #include "gst/pretend/pretend.h"
 #include "gst/registry/registry.h"
+#include "gst/unseen/unseen.h"
 #include "gst/value/caps.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
@@ -326,7 +327,8 @@ Report LocalEngine::Validate(const model::Plan& plan,
   } else {
     gst::Options gopts;
     gopts.free_pads = gst::FreePadMode::kTemporaryEnd;
-    gopts.unseen = true;  // checked, not watched
+    gst::Unseen unseen;  // checked, not watched; outlives the pipeline
+    gopts.with_bus = [&unseen](_GstBus* bus) { unseen.Watch(bus); };
     auto created = gst::LivePipeline::Create(
         plan, gopts, [&](const std::string& l) { lines.Push(l); });
     if (created.error) {

@@ -24,6 +24,8 @@
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
+struct _GstBus;
+
 namespace gps::gst {
 
 enum class FreePadMode {
@@ -57,7 +59,8 @@ struct Options {
                                     // the plan's own values
   FreePadMode free_pads = FreePadMode::kFree;
   std::vector<HostPort> host_ports{};
-  bool unseen = false;  // no video sink opens a window: it is only checked
+  // Given the pipeline's bus before anything plays (gst.unseen listens there).
+  std::function<void(_GstBus*)> with_bus{};
   bool meter =
       false;  // count what flows through every plan element, for ReadMeter()
 };

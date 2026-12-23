@@ -64,6 +64,10 @@ with tempfile.TemporaryDirectory() as tmp:
           f"link: {link}")
     code, nolink = run("link", doc, "fakesink_1", "src")
     check(code == 1 and "no link" in nolink["error"], f"no link: {nolink}")
+    code, flows = run("flows", doc)
+    carried = flows["links"][0]
+    check(code == 0 and flows["complete"] and carried["sink"] == "fakesink_1" and carried["caps"].startswith("video/x-raw")
+          and "×" in carried["words"][0], f"flows: {flows}")
     code, after = run("after", doc, "videotestsrc_0", "src")
     check(code == 0 and "videoconvert" in after["factories"] and "audioconvert" not in after["factories"], f"after: {after}")
     check(run("after", doc, "videotestsrc_0", "nosuch")[0] == 1, "no such pad")

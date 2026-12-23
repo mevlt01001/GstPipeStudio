@@ -33,6 +33,7 @@
 #include "engine/api/api.h"
 #include "forge/trial/trial.h"
 #include "layoutengine/layoutengine.h"
+#include "model/capswords/capswords.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
@@ -60,7 +61,8 @@ void ShowIn(PropertyForm& form, const doc::Shown& shown) {
   } else if (const auto* r = std::get_if<doc::ReferenceView>(&shown)) {
     form.ShowTemplate(r->id, r->template_name, r->parameters, r->values);
   } else if (const auto* l = std::get_if<doc::LinkView>(&shown)) {
-    form.ShowLink(l->title, l->caps, l->sink_pad, l->values);
+    form.ShowLink(l->title, l->caps, l->sink_pad, l->values,
+                  model::WordsOf(l->flowed).all);
   } else {
     form.ShowNothing();
   }
@@ -166,6 +168,13 @@ void Document::Connect() {
     emit TemplatesChanged();  // it may be one that others refer to
   });
   connect(&runs_, &RunFlow::Changed, this, [this] { emit StateChanged(); });
+  connect(&runs_, &RunFlow::Validated, this, [this] {
+    // What flowed, beside the link; not under a hand that types.
+    if (std::holds_alternative<model::SrcPadKey>(canvas_->selection()) &&
+        !properties_.isAncestorOf(QApplication::focusWidget())) {
+      ShowSelection();
+    }
+  });
   connect(&runs_, &RunFlow::RunEnded, this, [this] { emit RunEnded(); });
   connect(canvas_, &CanvasView::Selected, this, [this](const Selection&) {
     ShowSelection();

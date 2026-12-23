@@ -25,7 +25,8 @@ int main(int argc, char** argv) {
     GPS_CHECK(gst_element_link_many(source, convert, end, nullptr));
     GstBus* bus = gst_element_get_bus(pipeline);
     {
-      const gps::gst::Unseen unseen(bus);
+      gps::gst::Unseen unseen;
+      unseen.Watch(bus);
       gst_element_set_state(pipeline, GST_STATE_PAUSED);
       const bool showed =
           gst_element_get_state(pipeline, nullptr, nullptr, 5 * GST_SECOND) ==

@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <QCheckBox>
@@ -113,7 +114,8 @@ void PropertyForm::ShowTemplate(const std::string& name,
 
 void PropertyForm::ShowLink(const std::string& title, const std::string& caps,
                             const std::vector<model::PropertyInfo>& sink_pad,
-                            const Values& values) {
+                            const Values& values,
+                            const std::vector<std::pair<std::string, std::string>>& flowed) {
   Start(title, "link");
   model::PropertyInfo caps_row;
   caps_row.name = "caps";
@@ -129,6 +131,18 @@ void PropertyForm::ShowLink(const std::string& title, const std::string& caps,
   };
   for (const model::PropertyInfo& p : sink_pad) {
     if (p.writable && IsText(p)) AddRow(p, values, tell);
+  }
+  if (flowed.empty()) return;
+  auto* head = new QLabel("What flowed here when it was last checked");
+  head->setWordWrap(true);
+  head->setForegroundRole(QPalette::PlaceholderText);
+  form_->addRow(head);
+  for (const auto& [what, value] : flowed) {
+    auto* text = new QLabel(Q(value));
+    text->setObjectName(Q("flowed:" + what));
+    text->setWordWrap(true);
+    text->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    form_->addRow(new QLabel(Q(what)), text);
   }
 }
 

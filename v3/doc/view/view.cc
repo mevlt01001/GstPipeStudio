@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 #include "doc/view/view.h"
 
+#include <cstddef>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -101,7 +103,12 @@ Shown LinkShows(const Session& session, Library& library,
         model::DisplayName(l.src) + " → " + model::DisplayName(l.sink),
         l.caps,
         {},
-        l.sink_pad_props};
+        l.sink_pad_props,
+        {}};
+    const auto flows = FlowsOf(session);
+    if (const auto it = flows.find(link); it != flows.end()) {
+      view.flowed = it->second;
+    }
     if (const model::Graph::Element* sink = g.Find(l.sink.element)) {
       if (const auto info = InfoOf(library, sink->factory)) {
         for (const model::PadTemplateInfo& p : info->pad_templates) {
@@ -114,6 +121,28 @@ Shown LinkShows(const Session& session, Library& library,
     return view;
   }
   return std::monostate{};
+}
+
+std::map<model::SrcPadKey, std::string> FlowsOf(const Session& session) {
+  std::map<model::SrcPadKey, std::string> flows;
+  const auto& validation = session.validation();
+  if (!validation) return flows;
+  std::map<std::pair<std::string, std::string>, std::string> seen;
+  for (const engine::PadReport& p : validation->report.pads) {
+    if (p.is_src && !p.caps.empty()) seen[{p.element, p.identity}] = p.caps;
+  }
+  // A link of a reference is of an element its template placed.
+  const auto opened = Expand(session.graph(), session.templates());
+  const auto* whole = std::get_if<model::Graph>(&opened);
+  if (whole == nullptr) return flows;
+  const auto& mine = session.graph().links();
+  const std::size_t first = whole->links().size() - mine.size();
+  for (std::size_t i = 0; i < mine.size(); ++i) {
+    const model::SrcPadKey& there = whole->links()[first + i].src;
+    const auto it = seen.find({there.element, model::PadText(there)});
+    if (it != seen.end()) flows[mine[i].src] = it->second;
+  }
+  return flows;
 }
 
 std::optional<std::string> OfferOf(const Session& session, Library& library,

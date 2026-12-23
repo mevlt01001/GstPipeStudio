@@ -44,6 +44,7 @@ struct LinkView {
   std::string caps;
   std::vector<model::PropertyInfo> sink_pad;  // its sink pad's properties
   Values values;                              // those set
+  std::string flowed;  // what the last validation saw in it; "": not known
 };
 // Nothing: what is selected is not there, or its factory is not known.
 using Shown =
@@ -54,6 +55,8 @@ Shown BoxShows(const Session& session, Library& library,
                const std::string& box);
 Shown LinkShows(const Session& session, Library& library,
                 const model::SrcPadKey& link);
+// The caps each link carried at the last validation, those it saw.
+std::map<model::SrcPadKey, std::string> FlowsOf(const Session& session);
 // What a src pad gives, for Catalog::Compatible: what the last validation
 // saw it could carry, or what its template says. "ANY": anything; none: there
 // is no such pad.

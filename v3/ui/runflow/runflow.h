@@ -67,6 +67,7 @@ class RunFlow : public QObject {
 
  signals:
   void Changed();  // validating or running is not what it was
+  void Validated();  // the document has a new answer
   void RunEnded();
 
  private:

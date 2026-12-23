@@ -74,6 +74,13 @@ using Pads = doc::Pads;
 // Lines drawn under a box (a run's numbers), by box.
 using Notes = std::map<std::string, std::vector<std::string>>;
 
+// Short lines beside a link's middle, and all of it where the mouse rests.
+struct LinkNote {
+  std::vector<std::string> lines;
+  std::string help;
+};
+using LinkNotes = std::map<model::SrcPadKey, LinkNote>;
+
 class CanvasView : public QGraphicsView {
   Q_OBJECT
 
@@ -90,6 +97,9 @@ class CanvasView : public QGraphicsView {
   // boxes are placed anew to make room. help: said where the mouse rests on
   // them.
   void ShowNotes(const Notes& notes, const std::string& help = "");
+  // Until the next ShowLinkNotes. One that would lie over a box or another is
+  // not drawn; its help is still said.
+  void ShowLinkNotes(const LinkNotes& notes);
   void Redraw();  // the same document: its places changed
   void Select(const Selection& selection);  // and shows it; no Selected
   void SelectAll();                         // told as Selected
@@ -196,6 +206,7 @@ class CanvasView : public QGraphicsView {
   Selection Under(QPointF point) const;
   void Hover(const Selection& over);  // where a dragged one would go
   QString TipAt(QPointF point) const;
+  void DrawLinkNotes();
   void PlaceOverlays();
   const Box* FindBox(const std::string& id) const;
   void Choose(const Selection& selection);  // Select, and told if it changed
@@ -205,6 +216,7 @@ class CanvasView : public QGraphicsView {
   model::Graph graph_;  // what Show drew, to draw it again with notes
   Pads pads_;
   Notes notes_;
+  LinkNotes link_notes_;
   std::vector<Box> boxes_;
   std::vector<Link> links_;
   Selection selection_;

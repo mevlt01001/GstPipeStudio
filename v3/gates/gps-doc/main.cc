@@ -64,6 +64,7 @@
 #include "gst/base/init.h"
 #include "json/json.h"
 #include "layoutengine/layoutengine.h"
+#include "model/capswords/capswords.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "os/cli/cli.h"
@@ -93,6 +94,7 @@ Its picture
   view <pipeline.conf>                    The boxes and their pads
   box <pipeline.conf> <box>               What one box shows
   link <pipeline.conf> <element> <pad>    What the link from a src pad shows
+  flows <pipeline.conf>                   Checks it: what each link carries
   after <pipeline.conf> <element> <pad>   The elements that can come next
   layout <pipeline.conf> [<sizes | ->]    Where the boxes go
   part <pipeline.conf> <box>...           Some of it, to add to another
@@ -122,6 +124,7 @@ const char* const kUsage =
     "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
     "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
     "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
+    "| flows <pipeline.conf> "
     "| after <pipeline.conf> <element> <src pad> "
     "| layout <pipeline.conf> [<sizes JSON | ->] "
     "| part <pipeline.conf> <box>... "
@@ -216,6 +219,36 @@ void Values(gps::json::Writer& w, const doc::Values& values) {
   w.Key("values").BeginObject();
   for (const auto& [key, value] : values) w.Key(key).String(value);
   w.End();
+}
+
+// What each link carries once the pipeline is checked.
+int Flows(os::JsonOut& out, doc::Session& session) {
+  const gps::engine::CancelToken never;
+  const auto checked = session.Validate(never);
+  if (const auto* why = std::get_if<std::string>(&checked)) {
+    return Failed(out, *why);
+  }
+  const auto& report = std::get<doc::Validation>(checked).report;
+  const auto flows = doc::FlowsOf(session);
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
+  w.Key("complete").Boolean(report.complete);
+  w.Key("message").String(report.message).Key("links").BeginArray();
+  for (const auto& l : session.graph().links()) {
+    const auto it = flows.find(l.src);
+    const std::string caps = it == flows.end() ? "" : it->second;
+    w.BeginObject().Key("src").String(l.src.element);
+    w.Key("srcPad").String(gps::model::PadText(l.src));
+    w.Key("sink").String(l.sink.element).Key("sinkPad").String(l.sink.name);
+    w.Key("caps").String(caps).Key("words").BeginArray();
+    for (const std::string& line : gps::model::WordsOf(caps).brief) {
+      w.String(line);
+    }
+    w.End().End();
+  }
+  w.End();
+  out.Line(w.End().str());
+  return 0;
 }
 
 // view, box, link, after, part and layout: what the document shows, on an open
@@ -381,7 +414,7 @@ int main(int argc, char** argv) {
       (command == "new" && args.size() == 2) ||
       (command == "show" && args.size() == 2) ||
       (command == "edit" && args.size() == 3) ||
-      (command == "view" && args.size() == 2) ||
+      ((command == "view" || command == "flows") && args.size() == 2) ||
       ((command == "box" || command == "restore") && args.size() == 3) ||
       ((command == "link" || command == "after") && args.size() == 4) ||
       (command == "part" && args.size() >= 3) ||
@@ -419,6 +452,7 @@ int main(int argc, char** argv) {
     if (auto bad = session.BackTo(found)) return Failed(out, *bad);
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
   }
+  if (command == "flows") return Flows(out, session);
   if (command == "view" || command == "box" || command == "link" ||
       command == "after" || command == "layout" || command == "part") {
     return Viewed(out, args, session, engine);

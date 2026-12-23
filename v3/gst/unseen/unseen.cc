@@ -98,14 +98,18 @@ struct Unseen::Impl {
   }
 };
 
-Unseen::Unseen(_GstBus* bus) : impl_(std::make_unique<Impl>()) {
+Unseen::Unseen() : impl_(std::make_unique<Impl>()) {}
+
+void Unseen::Watch(_GstBus* bus) {
   impl_->bus = GST_BUS(gst_object_ref(bus));
   gst_bus_set_sync_handler(bus, &Impl::Hear, impl_.get(), nullptr);
 }
 
 Unseen::~Unseen() {
-  gst_bus_set_sync_handler(impl_->bus, nullptr, nullptr, nullptr);
-  gst_object_unref(impl_->bus);
+  if (impl_->bus != nullptr) {
+    gst_bus_set_sync_handler(impl_->bus, nullptr, nullptr, nullptr);
+    gst_object_unref(impl_->bus);
+  }
   if (impl_->display != nullptr) impl_->x.close(impl_->display);
 }
 

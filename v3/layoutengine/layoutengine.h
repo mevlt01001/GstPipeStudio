@@ -13,7 +13,7 @@ namespace gps::layoutengine {
 
 // The gaps between boxes (v2: studio/layout/elk/elkengine.cpp): from one to
 // what it leads to, and to the one below.
-inline constexpr double kBetweenLayers = 70;
+inline constexpr double kBetweenLayers = 110;  // a link's words fit
 inline constexpr double kBetweenBoxes = 40;
 
 // The caller measures a box: only it knows how wide its text is.
