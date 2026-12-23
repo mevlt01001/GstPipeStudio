@@ -50,7 +50,7 @@ const char* Words(Type t) {
     case Type::kFloat:
       return "a number";
     case Type::kBool:
-      return "0 > 0 or 0 > 0";
+      return "True or False";
     case Type::kText:
       return "a text";
     case Type::kFrame:
@@ -2403,7 +2403,7 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
     add("Math", "boolean", "", std::string("0 ") + op + " 0");
   }
   add("Math", "boolean", "both have to be so", "0 > 0 and 0 > 0");
-  add("Math", "boolean", "one of them is enough", "True or False");
+  add("Math", "boolean", "one of them is enough", "0 > 0 or 0 > 0");
   add("Math", "boolean", "turns it around", "not 0 > 0");
   add("Math", "reporter", "never below the first, never above the second",
       "clamp(0, 0, 255)");

@@ -519,6 +519,20 @@ int main() {
   GPS_CHECK_EQ(First(CompileScript(Filter(), "on frame(f):\n    n += 1\n")),
                "2:5 error `n` has no value yet: give it one first, `n = 0`");
 
+  {  // the word for a type, and the blocks that join two answers
+    const std::string why =
+        First(CompileScript(Filter(), "on frame(f):\n    n = True + 1\n"));
+    if (!Contains(why, "True or False")) std::puts(why.c_str());
+    GPS_CHECK(Contains(why, "True or False"));
+    std::string joined;
+    for (const auto& w : gps::forge::WordsOf(Filter())) {
+      if (w.shape == "boolean") joined += w.script + "|";
+    }
+    GPS_CHECK_EQ(joined,
+                 "0 == 0|0 != 0|0 < 0|0 > 0|0 <= 0|0 >= 0|0 > 0 and 0 > 0|"
+                 "0 > 0 or 0 > 0|not 0 > 0|True|False|");
+  }
+
   std::puts("-- a tree written back: the same script, its comments kept");
   {
     namespace sc = gps::forge::script;
