@@ -1,1 +1,0 @@
-gps_component(gps_studio_contract DEPS gps_pipeline_catalog gps_pipeline_runtime Qt6::Core)

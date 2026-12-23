@@ -1,1 +1,0 @@
-gps_component(gps_studio_agents_mcphelpers QT DEPS gps_studio_contract gps_pipeline_wire gps_pipeline_graph Qt6::Gui)

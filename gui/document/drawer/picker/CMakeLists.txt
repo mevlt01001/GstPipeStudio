@@ -1,2 +1,0 @@
-add_subdirectory(factoryrow)
-gps_component(gps_gui_document_drawer_picker QT DEPS gps_studio_componentcatalog gps_studio_documents_document gps_gui_document_base_peek gps_gui_document_drawer_picker_factoryrow gps_gui_document_drawer_base_frame gps_gui_base_theme Qt6::Widgets)

@@ -1,1 +1,0 @@
-gps_component(gps_gstreamer_build_element DEPS gps_gstreamer_log gps_gstreamer_terms gps_pipeline_graph PkgConfig::GST)

@@ -1,1 +1,0 @@
-gps_component(gps_gui_document_drawer_slot QT DEPS gps_gui_document_drawer_base_frame gps_gui_base_docks gps_gui_base_theme Qt6::Widgets)

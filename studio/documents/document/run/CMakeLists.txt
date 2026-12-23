@@ -1,1 +1,0 @@
-gps_component(gps_studio_documents_document_run QT DEPS gps_studio_helperclient gps_pipeline_conf gps_pipeline_wire gps_pipeline_graph Qt6::Gui Qt6::Network)

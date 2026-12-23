@@ -1,1 +1,0 @@
-gps_component(gps_gui_document_canvas_link QT DEPS gps_studio_canvasmetrics gps_studio_contract gps_studio_documents_document_elementview gps_gui_document_canvas_base_host gps_gui_document_canvas_base_pad gps_gui_base_theme Qt6::Widgets PARTS capslabel)

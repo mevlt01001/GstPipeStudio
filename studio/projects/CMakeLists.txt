@@ -1,4 +1,0 @@
-add_subdirectory(projectfile)
-add_subdirectory(versionhistory)
-
-gps_node(gps_studio_projects gps_studio_projects_projectfile gps_studio_projects_versionhistory)

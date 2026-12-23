@@ -1,1 +1,0 @@
-gps_component(gps_gui_document_drawer_caps QT DEPS gps_studio_contract gps_gui_document_drawer_base_propertyeditor gps_gui_document_drawer_base_frame gps_pipeline_capstext gps_pipeline_graph Qt6::Widgets PARTS capsfield)

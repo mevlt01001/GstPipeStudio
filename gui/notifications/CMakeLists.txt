@@ -1,1 +1,0 @@
-gps_component(gps_gui_notifications QT DEPS gps_studio_notice gps_gui_base_icons gps_gui_base_theme Qt6::Widgets)

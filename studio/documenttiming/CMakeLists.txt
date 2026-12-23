@@ -1,1 +1,0 @@
-gps_component(gps_studio_documenttiming)

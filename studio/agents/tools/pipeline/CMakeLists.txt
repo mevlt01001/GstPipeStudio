@@ -1,1 +1,0 @@
-gps_component(gps_studio_agents_tools_pipeline QT DEPS gps_studio_mcptool gps_studio_boxplacement gps_studio_agents_mcphelpers gps_studio_helperclient gps_studio_documenttiming gps_pipeline_conf Qt6::Gui Qt6::Network)

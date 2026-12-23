@@ -1,1 +1,0 @@
-gps_component(gps_gui_document_setup QT DEPS gps_studio_environment_startup gps_gui_base_theme Qt6::Widgets)

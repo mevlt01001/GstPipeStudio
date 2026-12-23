@@ -1,1 +1,0 @@
-gps_component(gps_studio_documents_document_validation_execute QT DEPS gps_studio_contract gps_studio_helperclient gps_pipeline_pipeline gps_pipeline_conf Qt6::Gui Qt6::Network)

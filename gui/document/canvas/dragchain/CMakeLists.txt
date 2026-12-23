@@ -1,1 +1,0 @@
-gps_component(gps_gui_document_canvas_dragchain QT DEPS gps_gui_document_canvas_base_element Qt6::Widgets)

@@ -1,1 +1,0 @@
-gps_component(gps_gui_document_panes_statusbar_spinner QT DEPS gps_gui_base_theme Qt6::Widgets)

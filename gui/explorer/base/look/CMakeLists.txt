@@ -1,1 +1,0 @@
-gps_component(gps_gui_explorer_base_look QT DEPS gps_gui_explorer_base_entry gps_gui_explorer_base_source gps_gui_base_icons gps_gui_base_theme Qt6::Widgets)
