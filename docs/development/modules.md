@@ -172,8 +172,9 @@ Small modules that belong to no group.
 | [`geometry`](../../src/geometry) | 1 | Where a box goes among those that are already placed. | The free place a new box gets when the others may not move: beside what it is linked to, below what is in the way. |
 | [`identifier`](../../src/identifier) | 0 | The name a thing gets from the words a person typed. | How words become lowercase letters, digits and underscores. |
 | [`json`](../../src/json) | 0 | Writes and reads JSON text; no dependency, the output is always valid UTF-8. | JSON syntax and escaping. |
-| [`layoutengine`](../../src/layoutengine) | 0 | Where each box of a graph is drawn. | The layout algorithm (layers from left to right). |
+| [`layoutengine`](../../src/layoutengine) | 0 | Where each box of a graph is drawn. | The layout algorithm (layers from left to right, broken into rows where they get too wide, sorted until few links cross, and moved until the links lie straight). |
 | [`nvidia.badge`](../../src/nvidia/badge) | 0 | Whether a factory gets the NVIDIA badge in listings. | The rule, a name prefix. |
+| [`routing`](../../src/routing) | 0 | Which way a link runs between placed boxes. | The shapes a way may have (right angles, at most four corners) and what makes one better than another: short, few corners, round the boxes, and apart from the links that are there already, but for those of the same pad. |
 | [`wire`](../../src/wire) | 3 | The engine's answers as JSON lines, the form other programs read, and the engine worker's protocol. | Which keys and values a message has. |
 
 ## Programs

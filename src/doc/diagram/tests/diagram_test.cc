@@ -42,5 +42,23 @@ int main() {
   const auto again = gps::doc::Placement(g, {{"src", {300, 40}}});
   GPS_CHECK(again.at("cam#1").x == placed.at("cam#1").x &&
             again.at("cam#1").y == placed.at("cam#1").y);  // the same again
+
+  std::puts("-- pads are brought to one height; the way joins them");
+  const std::map<std::string, gps::doc::BoxSize> sizes = {
+      {"src", {100, 80, {{"src", 70}}}}, {"sink", {100, 60, {{"sink", 50}}}}};
+  const auto level = gps::doc::Placement(g, sizes);
+  GPS_CHECK(level.at("src").y + 70 == level.at("sink").y + 50);
+  auto ways = gps::doc::WaysOf(g, sizes, level);
+  GPS_CHECK(ways.size() == 1 && ways[0].size() == 2 &&
+            ways[0].front().x == level.at("src").x + 100 &&
+            ways[0].front().y == level.at("src").y + 70 &&
+            ways[0].back().x == level.at("sink").x);
+
+  std::puts("-- too narrow for both: a row below; no place, no way");
+  const auto rows = gps::doc::Placement(g, sizes, {}, 150);
+  GPS_CHECK(rows.at("sink").x == rows.at("src").x &&
+            rows.at("sink").y > rows.at("src").y + 80);
+  ways = gps::doc::WaysOf(g, sizes, {{"src", {0, 0}}});
+  GPS_CHECK(ways.size() == 1 && ways[0].empty());
   return gps::testing::Finish("diagram_test");
 }

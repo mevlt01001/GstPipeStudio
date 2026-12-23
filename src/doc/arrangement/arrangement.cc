@@ -17,18 +17,18 @@
 namespace gps::doc {
 
 Places Arrangement::Place(const model::Graph& graph,
-                          const std::map<std::string, BoxSize>& sizes) {
+                          const std::map<std::string, BoxSize>& sizes,
+                          double width) {
   if (ByHand() && next_) {
     for (const DiagramBox& b : BoxesOf(graph, {})) {
       if (kept_.contains(b.id)) continue;
-      const auto it = sizes.find(b.id);
-      const BoxSize size = it == sizes.end() ? kUnmeasured : it->second;
+      const BoxSize size = SizeOf(sizes, b.id);
       kept_[b.id] = {next_->x - size.width / 2, next_->y - size.height / 2};
       next_.reset();
       break;
     }
   }
-  shown_ = Placement(graph, sizes, kept_);
+  shown_ = Placement(graph, sizes, kept_, width);
   if (ByHand()) kept_.insert(shown_.begin(), shown_.end());
   return shown_;
 }

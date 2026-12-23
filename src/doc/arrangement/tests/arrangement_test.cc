@@ -71,8 +71,8 @@ int main() {
   std::puts("-- a new one where it was dropped, once");
   a.PutNext(gps::layoutengine::Placed{1000, 2000});
   at = a.Place(With(5), {});
-  GPS_CHECK(at.at("e4").x == 1000 - gps::doc::kUnmeasured.width / 2 &&
-            at.at("e4").y == 2000 - gps::doc::kUnmeasured.height / 2);
+  GPS_CHECK(at.at("e4").x == 1000 - gps::doc::kUnmeasuredWidth / 2 &&
+            at.at("e4").y == 2000 - gps::doc::kUnmeasuredHeight / 2);
   GPS_CHECK(a.Place(With(6), {}).at("e5").y != at.at("e4").y - 1);
   GPS_CHECK(a.Place(With(6), {}).at("e5").x > at.at("e4").x);
 
