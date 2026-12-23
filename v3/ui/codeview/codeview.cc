@@ -459,12 +459,17 @@ void CodeView::Offer(bool asked) {
   }
   const QString word = before.mid(from);
   completer_->setCompletionPrefix(word);
-  const int found = completer_->completionCount();
-  const bool whole =
-      found == 1 &&
-      completer_->currentIndex().data(Qt::UserRole).toString() == word;
+  const QAbstractItemModel& fits = *completer_->completionModel();
+  const int found = fits.rowCount();
+  // Enter takes what is offered: nothing is, unasked, once the word is one
+  // that can stand as it is, a number or a word of the list. Enter then ends
+  // the line.
+  bool whole = !word.isEmpty() && word[0].isDigit();
+  for (int i = 0; i < found && !whole; ++i) {
+    whole = fits.index(i, 0).data(Qt::UserRole).toString() == word;
+  }
   const bool comment = before.contains('#') || before.contains("//");
-  if (found == 0 || whole || (!asked && (word.isEmpty() || comment))) {
+  if (found == 0 || (!asked && (word.isEmpty() || whole || comment))) {
     completer_->popup()->hide();
     return;
   }

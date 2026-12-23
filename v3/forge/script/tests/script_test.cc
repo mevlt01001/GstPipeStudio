@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "forge/script/tests/altered.h"
 #include "forge/script/tree.h"
 #include "forge/spec/spec.h"
 #include "testing/check.h"
@@ -718,6 +719,21 @@ int main() {
     GPS_CHECK_EQ(First(CompileScript(Transform(),
                                      "on buffer(b):\n    drop\n    # why\n")),
                  "");
+  }
+
+  std::puts("-- whatever is typed is answered");
+  for (const char* line : {"1 = 0", "\"a\" += 1", "[] += 1", "2.5 = 0"}) {
+    const CompiledScript c = gps::forge::CompileScript(
+        Filter(), "on frame(f):\n    " + std::string(line) + "\n");
+    GPS_CHECK(Contains(First(c), "can be given a value"));
+  }
+  const std::string deep(20000, '(');
+  GPS_CHECK(Contains(First(gps::forge::CompileScript(
+                         Filter(), "on frame(f):\n    n = " + deep + "\n")),
+                     "too long or too deep"));
+  GPS_CHECK(gps::forge::CompileScript(Filter(), gps::forge::kGoodScript).Ok());
+  for (unsigned seed = 0; seed < 2000; ++seed) {
+    (void)gps::forge::CompileScript(Filter(), gps::forge::Altered(seed));
   }
 
   std::puts("-- kept in its hole");

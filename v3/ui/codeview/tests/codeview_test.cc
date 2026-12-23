@@ -65,6 +65,20 @@ int main(int argc, char** argv) {
   QTest::keyClick(completer->popup(), Qt::Key_Return);
   GPS_CHECK_EQ(view.Code(), std::string("on frame(f):\n    n = amount"));
 
+  std::puts("-- Enter after a number or a whole word ends the line");
+  view.SetWords({{"0 + 1", ""}, {"p", ""}, {"p.r", ""}, {"p.r = 0", ""}});
+  for (const char* line : {"n = 0", "n = p", "n = p.r"}) {
+    view.ShowCode("");
+    QTest::keyClicks(&view, line);
+    GPS_CHECK(!completer->popup()->isVisible());
+    QTest::keyClick(&view, Qt::Key_Return);
+    GPS_CHECK_EQ(view.Code(), std::string(line) + "\n");
+  }
+  QTest::keyClicks(&view, "p.");
+  GPS_CHECK(completer->popup()->isVisible());
+  completer->popup()->hide();
+  view.ShowCode("on frame(f):\n    n = amount");
+
   std::puts("-- a problem is under its word; lines past the end are ignored");
   view.SetMarks({{2, 9, true, "there is no name"}, {40, 1, true, "x"}});
   GPS_CHECK_EQ(view.extraSelections().size(), 1);

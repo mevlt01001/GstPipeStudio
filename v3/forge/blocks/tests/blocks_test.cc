@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 
+#include "forge/script/tests/altered.h"
 #include "forge/spec/spec.h"
 #include "json/json.h"
 #include "testing/check.h"
@@ -373,6 +374,13 @@ int main() {
                  "write to the log {value/args/0} {value/args/1}");
     GPS_CHECK_EQ(body[2].Find("phrases")->items[0].text, "if {conditions/0}");
     GPS_CHECK_EQ(body[2].Find("phrases")->items[1].text, "otherwise");
+  }
+
+  std::puts("-- whatever is typed has blocks and words, or none");
+  for (unsigned seed = 0; seed < 1500; ++seed) {
+    const std::string script = gps::forge::Altered(seed);
+    (void)BlocksOf(Filter(), script);
+    if (seed % 10 == 0) (void)PaletteOf(Filter(), script);
   }
   return gps::testing::Finish("blocks_test");
 }

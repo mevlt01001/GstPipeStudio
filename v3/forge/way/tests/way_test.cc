@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "forge/script/tests/altered.h"
 #include "forge/spec/spec.h"
 #include "testing/check.h"
 
@@ -121,5 +122,10 @@ int main() {
   GPS_CHECK(gps::testing::Contains(Told(WayOf(tint, "")),
                                    "Your C++ runs | the work hole"));
   GPS_CHECK(WayOf(tint, "on frame(f):\n    for p in\n").size() >= 3U);
+
+  std::puts("-- whatever is typed has a way, or none");
+  for (unsigned seed = 0; seed < 2000; ++seed) {
+    (void)WayOf(tint, gps::forge::Altered(seed));
+  }
   return gps::testing::Finish("way_test");
 }

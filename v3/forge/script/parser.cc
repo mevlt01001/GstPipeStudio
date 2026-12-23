@@ -550,11 +550,34 @@ class Parser {
   bool failed_ = false;
 };
 
+// What is read calls itself for what is inside, and so do all who go through
+// the tree: a line or a nesting without end would use up the stack. The first
+// token too many; none in what a person writes.
+const Token* TooMuch(const std::vector<Token>& tokens) {
+  constexpr int kInLine = 1000;
+  constexpr int kNested = 50;
+  int in_line = 0;
+  int nested = 0;
+  for (const Token& t : tokens) {
+    in_line = t.kind == TokenKind::kNewline ? 0 : in_line + 1;
+    if (t.kind == TokenKind::kIndent) ++nested;
+    if (t.kind == TokenKind::kDedent) --nested;
+    if (in_line > kInLine || nested > kNested) return &t;
+  }
+  return nullptr;
+}
+
 }  // namespace
 
 Tree Parse(const std::vector<Token>& tokens,
            std::vector<ScriptProblem>& problems,
            const std::vector<Comment>& comments) {
+  if (const Token* at = TooMuch(tokens)) {
+    Problem(problems, at->line, at->column, "error",
+            "this is too long or too deep to be read: give parts of it names, "
+            "or put them in functions");
+    return {};
+  }
   return Parser(tokens, problems, comments).Run();
 }
 

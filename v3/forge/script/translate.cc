@@ -2190,6 +2190,11 @@ class Translator {
           std::make_pair(StartOf(target).line, StartOf(target).column));
     }
     const Value v = Eval(*s.value);
+    if (target.kind != Expr::Kind::kName &&
+        target.kind != Expr::Kind::kMember &&
+        target.kind != Expr::Kind::kIndex) {
+      return "";  // `1 = 0`: the parser said it
+    }
     if (target.kind == Expr::Kind::kName) {
       const std::string& n = target.text;
       if (properties_.count(n)) {
