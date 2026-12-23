@@ -32,7 +32,7 @@ def two_branches(m):
 
 
 def refusals(m):
-    print("-- what v2 took without a word")
+    print("-- what is easily taken without a word")
     before = m.tool("get_pipeline_state")
     for why, op in (("nosuchfactory", {"op": "add_element", "factory": "nosuchfactory"}),
                     ("no property speed", {"op": "set_property", "element": "videotestsrc_0", "property": "speed", "value": 1}),

@@ -30,7 +30,7 @@ const char* const kAll[] = {"antigravity", "claude-desktop", "claude-code",
 }  // namespace
 
 int main() {
-  os::TempFolder tmp("gps-v3-clients");
+  os::TempFolder tmp("gps-clients");
   const ClientPlaces places{tmp.path() + "/home", tmp.path() + "/plugin",
                             false};
   auto file = [&](const std::string& name) {

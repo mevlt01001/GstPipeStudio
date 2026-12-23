@@ -1,5 +1,4 @@
-// conffile_test.cc – the .conf syntax (v2 plan_test confRoundTrip and
-// confErrors).
+// conffile_test.cc – the .conf syntax: what is read back, what is refused.
 // SPDX-License-Identifier: MIT
 #include "doc/conffile/conffile.h"
 
@@ -62,7 +61,7 @@ std::string FileText(const std::string& path) {
 }  // namespace
 
 int main() {
-  // The text v2 writes is a fixed point; every field survives.
+  // A file of the first releases is a fixed point; every field survives.
   const model::Graph g = Read(kText);
   GPS_CHECK_EQ(doc::WriteConf(g), std::string(kText));
   GPS_CHECK_EQ(g.header().name, std::string("demo robot"));

@@ -1,10 +1,10 @@
 // launchtext.h – a gst-launch command as a person pastes it: recognised, and
-// cleaned into a pipeline description. Secret (C5a): what surrounds the
-// description: continued lines, VAR=value, the command's name and flags. No
-// GStreamer.
+// cleaned into a pipeline description.
+// Secret: what surrounds the description: continued lines, VAR=value, the
+// command's name and flags. No GStreamer.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
-#define GPS_V3_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
+#ifndef GPS_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
+#define GPS_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
 
 #include <string>
 
@@ -18,4 +18,4 @@ bool LooksLikeLaunch(const std::string& text);
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_LAUNCHTEXT_LAUNCHTEXT_H_
+#endif  // GPS_DOC_LAUNCHTEXT_LAUNCHTEXT_H_

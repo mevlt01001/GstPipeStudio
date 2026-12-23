@@ -1,10 +1,9 @@
 // graph.h – a pipeline document as it is held in memory.
-// Secret (C38): the representation of the document: what a .conf file carries
-// (positions are not kept, v2 decision). How it may be edited is
-// doc.editrules'.
+// Secret: the representation of the document: what a .conf file carries
+// (positions are not kept). How it may be edited is doc.editrules'.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_GRAPH_GRAPH_H_
-#define GPS_V3_MODEL_GRAPH_GRAPH_H_
+#ifndef GPS_MODEL_GRAPH_GRAPH_H_
+#define GPS_MODEL_GRAPH_GRAPH_H_
 
 #include <map>
 #include <set>
@@ -99,4 +98,4 @@ int SuffixOf(const std::string& name);
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_GRAPH_GRAPH_H_
+#endif  // GPS_MODEL_GRAPH_GRAPH_H_

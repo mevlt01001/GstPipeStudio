@@ -74,8 +74,7 @@ int main() {
   GPS_CHECK_EQ(policy::WaitAfterStartMs(5000, 9000), 0);
   GPS_CHECK_EQ(policy::WaitAfterStartMs(0, 90'000), 10'000);
 
-  // settled(): the table v2 session.cpp ran inline, the live idle branch
-  // included (v2 never tested it).
+  // settled(): the whole table, the live idle branch included.
   policy::Settling s;
   GPS_CHECK(policy::settled(s) == S::kNo);
   s.unknown_at_ms = 100;

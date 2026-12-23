@@ -1,13 +1,11 @@
-// main.cc – gps-inspect: the registry's answers with v2's contract
-// (tests/cli/cli_inspect_test.py is its acceptance test).
+// main.cc – gps-inspect: what the installed elements are and what fits them.
 //   gps-inspect version | list [--text <words>] [--role <r>] [--pads <p>]
 //   [--domain <d>] | element <factory> | plugin-file <module> |
 //   compatible [--caps <caps>] | caps <caps>
 // One JSON line on stdout. Exit 0 for every answer, errors included; 1 when
 // `version` finds GStreamer unable to start; 2 for usage. plugin-file loads the
-// module into this process (the GUI's isolation is engine.supervisor's). A
-// gate: it reads arguments, asks the engine and prints its answer; it holds no
-// rule.
+// module into this process (the GUI's isolation is engine.supervisor's). It
+// reads arguments, asks the engine and prints its answer; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cstddef>

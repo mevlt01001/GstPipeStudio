@@ -27,7 +27,7 @@ def run(*args, env=None):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="gps-v3-doctor-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="gps-doctor-") as tmp:
         env = {**os.environ, "GPS_USER_DIR": os.path.join(tmp, "user")}
 
         print("-- check")

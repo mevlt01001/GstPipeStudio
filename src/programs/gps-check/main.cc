@@ -1,10 +1,9 @@
-// main.cc – gps-update: validates a .conf with v2's contract
-// (tests/cli/cli_update_test.py is its acceptance test).
-//   gps-update <plan.conf> [--timeout-ms N] [--gst-*]
+// main.cc – gps-check: checks a .conf: its elements, links and formats.
+//   gps-check <plan.conf> [--timeout-ms N] [--gst-*]
 // One JSON line on stdout, always a result (exit 0), even for a file that
 // cannot be read; logs on stderr. Exit 2: usage, or GStreamer cannot start.
-// SIGINT and SIGTERM cancel the validation (status error). A gate: it reads
-// arguments, wires the modules and prints their answer; it holds no rule.
+// SIGINT and SIGTERM cancel the validation (status error). It reads arguments,
+// wires the modules and prints their answer; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>
@@ -36,7 +35,7 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-update <pipeline.conf> [--timeout-ms <N>]
+    R"(Usage: gps-check <pipeline.conf> [--timeout-ms <N>]
 
 Checks a pipeline without showing anything: that every part is there and fits
 the next, and what flows between them.
@@ -49,7 +48,7 @@ The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
 Exit: 0 checked, also when it found a problem; 2 wrong arguments.
 )";
 
-const char* const kUsage = "gps-update <plan.conf> [--timeout-ms N]";
+const char* const kUsage = "gps-check <plan.conf> [--timeout-ms N]";
 
 void LogLine(const std::string& line) {
   std::fprintf(stderr, "%s\n", line.c_str());

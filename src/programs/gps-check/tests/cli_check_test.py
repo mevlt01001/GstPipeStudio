@@ -1,4 +1,4 @@
-"""gps-update: JSON schema of SPEC 7, exit codes, malformed input, --timeout-ms, SIGTERM (the GUI's Cancel)."""
+"""gps-check: the JSON it prints, exit codes, malformed input, --timeout-ms, SIGTERM (the GUI's Cancel)."""
 import json
 import os
 import signal
@@ -33,7 +33,7 @@ def main():
         plan = t.write("demux.conf", conf(
             [("file", "filesrc", {"location": av}), ("dm", "avidemux", {})],
             [("file", "src", "dm", "sink")]))
-        code, d, err = t.json("gps-update", plan)
+        code, d, err = t.json("gps-check", plan)
         check_eq(code, 0, "update exit")
         has_types(d, RESULT, "result")
         check_eq(d["status"], "ok", "status")
@@ -59,44 +59,44 @@ def main():
         # ---- complete plan, exit code and flag
         done = t.write("done.conf", conf(
             [("v", "videotestsrc", {"num-buffers": 5}), ("k", "fakesink", {})], [("v", "src", "k", "sink")]))
-        code, d, err = t.json("gps-update", done)
+        code, d, err = t.json("gps-check", done)
         check_eq((code, d["status"], d["complete"]), (0, "ok", True), "complete plan")
 
         # ---- errors are results: exit 0, status error, the element named
         bad = t.write("badfile.conf", conf(
             [("f", "filesrc", {"location": "/nonexistent/none.avi"}), ("dm", "avidemux", {})], [("f", "src", "dm", "sink")]))
-        code, d, err = t.json("gps-update", bad)
+        code, d, err = t.json("gps-check", bad)
         check_eq(code, 0, "error result exit")
         has_types(d, RESULT, "error result")
         check_eq((d["status"], d["errorElement"]), ("error", "f"), "error result")
         check(d["message"] != "", "error message")
 
         wrong = t.write("badvalue.conf", conf([("a", "audiotestsrc", {"volume": 5})], []))
-        code, d, err = t.json("gps-update", wrong)
+        code, d, err = t.json("gps-check", wrong)
         check_eq((code, d["status"], d["errorElement"]), (0, "error", "a"), "bad value result")
         check(d["message"].startswith("a.volume: '5' is not valid, "), f"bad value message: {d['message']}")
 
-        code, d, err = t.json("gps-update", t.write("nofactory.conf", conf([("x", "no_such_factory_xyz", {})], [])))
+        code, d, err = t.json("gps-check", t.write("nofactory.conf", conf([("x", "no_such_factory_xyz", {})], [])))
         check_eq((code, d["status"], d["errorElement"]), (0, "error", "x"), "unknown factory result")
 
         # ---- pad-missing
         po = t.write("padmissing.conf", conf(
             [("f", "filesrc", {"location": t.path("video_only.avi")}), ("dm", "avidemux", {}), ("q", "queue", {}), ("k", "fakesink", {})],
             [("f", "src", "dm", "sink"), ("dm", "audio_%u#0", "q", "sink"), ("q", "src", "k", "sink")]))
-        code, d, err = t.json("gps-update", po)
+        code, d, err = t.json("gps-check", po)
         check_eq((code, d["status"], d["missing"], d["complete"]), (0, "pad-missing", ["dm.audio_%u#0"], False), "pad-missing")
 
         # ---- refused: the sink does not wait, so the status stays ok and the refusal is listed
         rf = t.write("refused.conf", conf(
             [("v", "videotestsrc", {"num-buffers": 5}), ("k", "fakesink", {"async": "false"})],
             [("v", "src", "k", "sink", "audio/x-raw")]))
-        code, d, err = t.json("gps-update", rf)
+        code, d, err = t.json("gps-check", rf)
         check_eq((code, d["status"], d["complete"]), (0, "ok", False), "refused result")
         check(len(d["refused"]) == 1 and d["refused"][0].startswith("v.src -> k.sink: "), f"refused list {d['refused']}")
 
         # ---- unknown data
         ud = t.write("unknown.conf", conf([("f", "filesrc", {"location": t.path("random.bin")})], []))
-        code, d, err = t.json("gps-update", ud)
+        code, d, err = t.json("gps-check", ud)
         check_eq((code, d["status"]), (0, "ok"), "unknown data result")
         p = pad(d, "f", "src")
         check(p and p["unknownData"] and p["temporaryEnd"], "unknown data pad")
@@ -106,13 +106,13 @@ def main():
             [("v", "videotestsrc", {"num-buffers": 30}), ("t", "tee", {}, {"src_%u": 2}), ("k1", "fakesink", {}), ("k2", "fakesink", {})],
             [("v", "src", "t", "sink"), ("t", "src_%u#0", "k1", "sink"), ("t", "src_%u#1", "k2", "sink")]))
         begin = time.time()
-        code, d, err = t.json("gps-update", stall, "--timeout-ms", "1000")
+        code, d, err = t.json("gps-check", stall, "--timeout-ms", "1000")
         took = (time.time() - begin) * 1000
         check_eq((code, d["status"]), (0, "timeout"), "timeout result")
         check(1000 <= d["ms"] < 3500 and took < 5000, f"timeout took {d['ms']} ms ({took:.0f} ms wall)")
         check("1000" in d["message"], "timeout message names the limit")
         begin = time.time()
-        code, d, err = t.json("gps-update", "--timeout-ms", "700", stall)  # option first
+        code, d, err = t.json("gps-check", "--timeout-ms", "700", stall)  # option first
         check_eq((code, d["status"]), (0, "timeout"), "option before file")
         check(700 <= d["ms"] < 3000, f"700 ms timeout took {d['ms']}")
 
@@ -120,7 +120,7 @@ def main():
         # line as always, no process and no temp file left behind.
         tmp = t.path("cancel-tmp")
         os.mkdir(tmp)
-        for tool in ("gps-update", "gps-run"):
+        for tool in ("gps-check", "gps-run"):
             p = subprocess.Popen([os.path.join(t.bin, tool), stall, "--timeout-ms", "600000"], stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=tmp))
             time.sleep(1)
@@ -142,8 +142,8 @@ def main():
             check_eq(len(lines), 1, f"{tool}: one JSON line after SIGTERM")
             if lines:
                 d = json.loads(lines[0])
-                check_eq(d["status"], "error" if tool == "gps-update" else "interrupted", f"{tool}: status after SIGTERM")
-                if tool == "gps-update":
+                check_eq(d["status"], "error" if tool == "gps-check" else "interrupted", f"{tool}: status after SIGTERM")
+                if tool == "gps-check":
                     check("asked to stop" in d["message"], f"{tool}: message says why: {d['message']}")
 
         # ---- malformed and missing files: still a result, exit 0
@@ -152,29 +152,29 @@ def main():
                            ("unclosed.conf", "[gstpipestudio\nversion=1\n"),
                            ("badlink.conf", "[gstpipestudio]\nversion=1\n[element:a]\nfactory=fakesink\n[link:0]\nsrc=a\nsrcpad=src\nsink=ghost\nsinkpad=sink\n"),
                            ("empty.conf", "")):
-            code, d, err = t.json("gps-update", t.write(name, text))
+            code, d, err = t.json("gps-check", t.write(name, text))
             check_eq(code, 0, f"{name} exit")
             has_types(d, RESULT, name)
             check_eq(d["status"], "error", f"{name} status")
             check(name in d["message"], f"{name}: message names the file: {d['message']}")
             check_eq(d["pads"], [], f"{name}: no pads")
-        code, d, err = t.json("gps-update", t.path("does-not-exist.conf"))
+        code, d, err = t.json("gps-check", t.path("does-not-exist.conf"))
         check_eq((code, d["status"]), (0, "error"), "missing file")
         check("does-not-exist.conf" in d["message"], "missing file message")
 
         # ---- usage errors: exit 2
         for args in ([], ["a.conf", "b.conf"], [plan, "--timeout-ms"], [plan, "--timeout-ms", "abc"], [plan, "--timeout-ms", "0"],
                       [plan, "--timeout-ms", "-5"]):
-            code, d, err = t.json("gps-update", *args)
+            code, d, err = t.json("gps-check", *args)
             check_eq(code, 2, f"usage exit for {args}")
             check(d is not None and is_str(d.get("error")), f"usage JSON for {args}")
         # ---- GStreamer debug output stays on stderr
-        code, d, err = t.json("gps-update", done, env={"GST_DEBUG": "4"})
+        code, d, err = t.json("gps-check", done, env={"GST_DEBUG": "4"})
         check_eq((code, d["status"]), (0, "ok"), "GST_DEBUG run")
         check(len(err) > 2000, "GST_DEBUG goes to stderr")
     finally:
         t.cleanup()
-    return finish("cli_update_test")
+    return finish("cli_check_test")
 
 
 sys.exit(main())

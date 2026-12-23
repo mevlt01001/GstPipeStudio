@@ -17,7 +17,7 @@
 #include "testing/check.h"
 
 int main() {
-  char path[] = "/tmp/gps-v3-files-XXXXXX";
+  char path[] = "/tmp/gps-files-XXXXXX";
   const int fd = mkstemp(path);
   const std::string bytes("a\0b\nc", 5);
   GPS_CHECK(fd >= 0 && write(fd, bytes.data(), bytes.size()) == 5);
@@ -33,7 +33,7 @@ int main() {
   GPS_CHECK((gps::os::PathList("a::b:") == std::vector<std::string>{"a", "b"}));
   GPS_CHECK(gps::os::PathList("").empty());
   {
-    gps::os::TempFolder t("gps-v3-files");
+    gps::os::TempFolder t("gps-files");
     for (const char* n : {"b.conf", "a.conf", ".conf", "notes.txt"}) {
       std::fclose(std::fopen((t.path() + "/" + n).c_str(), "w"));
     }
@@ -44,7 +44,7 @@ int main() {
     GPS_CHECK(gps::os::FilesIn(t.path() + "/missing", ".conf").empty());
   }
   {
-    gps::os::TempFolder t("gps-v3-files");
+    gps::os::TempFolder t("gps-files");
     const std::string file = t.path() + "/new/deep/a.conf",
                       link = t.path() + "/link.conf";
     GPS_CHECK(!gps::os::WriteFileAtomic(
@@ -72,7 +72,7 @@ int main() {
   }
   std::string made;
   {
-    gps::os::TempFolder t("gps-v3-files");
+    gps::os::TempFolder t("gps-files");
     made = t.path();
     GPS_CHECK(!made.empty() && gps::os::FolderOf(made + "/x") == made);
     std::FILE* f = std::fopen((made + "/inner.txt").c_str(), "w");
@@ -82,7 +82,7 @@ int main() {
   GPS_CHECK(!gps::os::ReadFile(made + "/inner.txt") &&
             access(made.c_str(), F_OK) != 0);  // gone, with what was in it
   {  // a folder made beside its place, then put there
-    gps::os::TempFolder t("gps-v3-files");
+    gps::os::TempFolder t("gps-files");
     const std::string root = t.path() + "/not/yet", place = root + "/b";
     std::string left;
     {

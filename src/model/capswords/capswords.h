@@ -1,9 +1,9 @@
 // capswords.h – says fixed caps in a person's words.
-// Secret (C73): which of the many fields matter at a glance (the size, the
-// format, the rate, whose memory), and how each is written.
+// Secret: which of the many fields matter at a glance (the size, the format,
+// the rate, whose memory), and how each is written.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_CAPSWORDS_CAPSWORDS_H_
-#define GPS_V3_MODEL_CAPSWORDS_CAPSWORDS_H_
+#ifndef GPS_MODEL_CAPSWORDS_CAPSWORDS_H_
+#define GPS_MODEL_CAPSWORDS_CAPSWORDS_H_
 
 #include <string>
 #include <utility>
@@ -26,4 +26,4 @@ CapsWords WordsOf(const std::string& caps);
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_CAPSWORDS_CAPSWORDS_H_
+#endif  // GPS_MODEL_CAPSWORDS_CAPSWORDS_H_

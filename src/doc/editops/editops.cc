@@ -269,7 +269,7 @@ const std::vector<Operation>& Operations() {
          "what later operations of this call name the first new one by"}},
        Duplicate},
       {"add_part",
-       "adds the elements and links of a .conf text (gps-doc part gives one), "
+       "adds the elements and links of a .conf text (gps-edit part gives one), "
        "under new names",
        {{"text", Type::kText, "the .conf text", kRequired}},
        AddPart},

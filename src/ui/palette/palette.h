@@ -1,10 +1,9 @@
-// palette.h – the command palette: every command and element, found by
-// typing.
-// Secret (C37, the frame): how typed text picks and orders the entries, and
-// how the pop-up is shown and left (Enter runs, Escape or a click away goes).
+// palette.h – the command palette: every command and element, found by typing.
+// Secret: how typed text picks and orders the entries, and how the pop-up is
+// shown and left (Enter runs, Escape or a click away goes).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_PALETTE_PALETTE_H_
-#define GPS_V3_UI_PALETTE_PALETTE_H_
+#ifndef GPS_UI_PALETTE_PALETTE_H_
+#define GPS_UI_PALETTE_PALETTE_H_
 
 #include <functional>
 #include <vector>
@@ -64,4 +63,4 @@ class CommandPalette : public QFrame {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_PALETTE_PALETTE_H_
+#endif  // GPS_UI_PALETTE_PALETTE_H_

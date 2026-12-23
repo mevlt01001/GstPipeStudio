@@ -1,9 +1,9 @@
 // geometry.h – where a box goes among those that are already placed.
-// Secret (C44): the free place a new box gets when the others may not move:
-// beside what it is linked to, below what is in the way.
+// Secret: the free place a new box gets when the others may not move: beside
+// what it is linked to, below what is in the way.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GEOMETRY_GEOMETRY_H_
-#define GPS_V3_GEOMETRY_GEOMETRY_H_
+#ifndef GPS_GEOMETRY_GEOMETRY_H_
+#define GPS_GEOMETRY_GEOMETRY_H_
 
 #include <map>
 #include <string>
@@ -23,4 +23,4 @@ std::map<std::string, layoutengine::Placed> FillIn(
 
 }  // namespace gps::geometry
 
-#endif  // GPS_V3_GEOMETRY_GEOMETRY_H_
+#endif  // GPS_GEOMETRY_GEOMETRY_H_

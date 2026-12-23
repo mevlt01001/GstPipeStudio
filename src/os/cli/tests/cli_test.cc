@@ -1,5 +1,6 @@
 // cli_test.cc – a stop signal is a request, not an end; a child gets no copy of
-// the saved stdout (the JSON line and fd redirection are tested on the gates).
+// the saved stdout (the JSON line and fd redirection are tested on the
+// programs).
 // SPDX-License-Identifier: MIT
 #include "os/cli/cli.h"
 
@@ -22,10 +23,10 @@ int Inheritable() {  // file descriptors a child would get, besides 0, 1 and 2
 }  // namespace
 
 int main() {
-  char name[] = "/x/cli_test-v3", help[] = "--help", other[] = "help";
+  char name[] = "/x/cli_test-mine", help[] = "--help", other[] = "help";
   char* asked[] = {name, help};
   char* not_asked[] = {name, other};
-  // On stdout: "Usage: cli_test-v3", the name it was called by.
+  // On stdout: "Usage: cli_test-mine", the name it was called by.
   GPS_CHECK(gps::os::Helped(2, asked, "Usage: cli_test\n"));
   GPS_CHECK(!gps::os::Helped(2, not_asked, "") &&
             !gps::os::Helped(1, asked, ""));

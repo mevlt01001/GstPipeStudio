@@ -1,5 +1,5 @@
-# v3/.clang-tidy – the Google C++ style of v3, checked by clang-tidy (plan: docs/v3/style-google.md §4.1).
-# Based on google-cloud-cpp's file; the differences are commented. Every finding is an error (since S6).
+# src/.clang-tidy – the Google C++ style, checked by clang-tidy (docs/development/style.md).
+# Based on google-cloud-cpp's file; the differences are commented. Every finding is an error.
 Checks: >
   -*,
   google-*,
@@ -13,7 +13,7 @@ Checks: >
   modernize-use-nullptr,
   modernize-use-using,
   cppcoreguidelines-special-member-functions
-HeaderFilterRegex: '/v3/.*'
+HeaderFilterRegex: '/src/.*'
 WarningsAsErrors: '*'
 CheckOptions:
   # Google's "neither copyable nor movable" deletes the copy operations only; the moves are then not declared either.
@@ -25,7 +25,7 @@ CheckOptions:
   readability-identifier-naming.EnumCase: CamelCase
   readability-identifier-naming.TypeAliasCase: CamelCase
   readability-identifier-naming.TemplateParameterCase: CamelCase
-  # google-cloud-cpp: aNy_CasE. v3: PascalCase; snake_case only for accessors and mutators (set_*) and for a name whose
+  # google-cloud-cpp: aNy_CasE. Here: PascalCase; snake_case only for accessors and mutators (set_*) and for a name whose
   # PascalCase would hide a type (Google). clang-tidy cannot tell an accessor, so both are listed by name; a new one
   # is added here. C entry points (gps_, gst_) keep their C names. Never camelCase.
   readability-identifier-naming.FunctionCase: CamelCase
@@ -60,5 +60,5 @@ CheckOptions:
   # Qt's lower-case inner headers (<QWidget> is written; qwidget.h holds it).
   misc-include-cleaner.IgnoreHeaders: 'gstreamer-1\.0/gst/.*;glib-2\.0/.*;bits/.*;asm-generic/.*;Qt[A-Za-z0-9]+/q[a-z0-9_]+\.h'
   # The standard headers Google bans. A library's headers (GStreamer, GLib, Qt) are the layering check's: a module
-  # includes them only with the library in its LIBS (v3/cmake/module.cmake).
+  # includes them only with the library in its LIBS (cmake/module.cmake).
   portability-restrict-system-includes.Includes: '*,-filesystem,-ratio,-cfenv'

@@ -1,9 +1,9 @@
 // plugin.cc – libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a
-// GStreamer element named after its file. tests/plugin/plugin_test.py is its
-// acceptance test. A gate: it reads the environment, finds and plans the .conf
-// files (templates from <conf folder>/templates, then GPS_TEMPLATE_PATH) and
-// hands each plan to gst.pipeline's BinHost; a file that cannot be read or
-// planned is skipped. It holds no rule and sees no GStreamer type.
+// GStreamer element named after its file. It reads the environment, finds and
+// plans the .conf files (templates from <conf folder>/templates, then
+// GPS_TEMPLATE_PATH) and hands each plan to gst.pipeline's BinHost; a file that
+// cannot be read or planned is skipped. It holds no rule and sees no GStreamer
+// type.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cstdlib>

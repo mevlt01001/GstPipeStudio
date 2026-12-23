@@ -4,8 +4,8 @@
 // it, the engine knows which names are taken and loads a module where it cannot
 // harm.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_WORKSHOP_WORKSHOP_H_
-#define GPS_V3_FORGE_WORKSHOP_WORKSHOP_H_
+#ifndef GPS_FORGE_WORKSHOP_WORKSHOP_H_
+#define GPS_FORGE_WORKSHOP_WORKSHOP_H_
 
 #include <functional>
 #include <map>
@@ -70,7 +70,7 @@ class Workshop {
   std::variant<Entry, std::string> SetSource(const std::string& id,
                                              const std::string& text);
 
-  // The file as its parts, for a file made since step 11a.
+  // The file as its parts, for a file made since 1.0.
   std::variant<std::vector<Part>, std::string> Parts(
       const std::string& id) const;
   // One hole's text; the frozen parts stay as they are.
@@ -154,4 +154,4 @@ wire::ElementParts PartsReply(
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_WORKSHOP_WORKSHOP_H_
+#endif  // GPS_FORGE_WORKSHOP_WORKSHOP_H_

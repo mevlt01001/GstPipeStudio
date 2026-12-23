@@ -31,7 +31,7 @@ bool Add(gps::doc::Session& s, const std::string& name) {
 
 int main() {
   using std::chrono::milliseconds;
-  const gps::os::TempFolder tmp("gps-v3-hotexit");
+  const gps::os::TempFolder tmp("gps-hotexit");
   gps::doc::Backups backups(tmp.path() + "/backups");
   gps::testing::FakeEngine engine;
   gps::doc::Session session(engine, {});

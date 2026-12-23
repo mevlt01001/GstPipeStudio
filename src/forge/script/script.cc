@@ -1,5 +1,5 @@
-// script.cc – see script.h: the script's way through the lexer, the parser
-// and the translator, and how it is kept in its hole.
+// script.cc – see script.h: the script's way through the lexer, the parser and
+// the translator, and how it is kept in its hole.
 // SPDX-License-Identifier: MIT
 
 #include "forge/script/script.h"

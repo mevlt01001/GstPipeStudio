@@ -1,13 +1,13 @@
 // editops.h – the document's edits as JSON calls: each operation's name and
 // arguments, and a list of them run on a document.
 // Secret: the operations (add_element, connect, set_property, …), the fields
-// each takes and what they mean, the names a call gives new elements (an
-// `id`), and what a run of them answers (the elements made, the warnings).
-// What an edit may do is doc.editrules'; the MCP's edit_pipeline, gps-doc and
-// any interface speak this.
+// each takes and what they mean, the names a call gives new elements (an `id`),
+// and what a run of them answers (the elements made, the warnings). What an
+// edit may do is doc.editrules'; the MCP's edit_pipeline, gps-edit and any
+// interface speak this.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_EDITOPS_EDITOPS_H_
-#define GPS_V3_DOC_EDITOPS_EDITOPS_H_
+#ifndef GPS_DOC_EDITOPS_EDITOPS_H_
+#define GPS_DOC_EDITOPS_EDITOPS_H_
 
 #include <functional>
 #include <optional>
@@ -56,4 +56,4 @@ std::variant<Edited, std::string> Apply(model::Graph& graph,
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_EDITOPS_EDITOPS_H_
+#endif  // GPS_DOC_EDITOPS_EDITOPS_H_

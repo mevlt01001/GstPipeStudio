@@ -1,13 +1,13 @@
 // parts.h – a custom element's C++ file as named parts: the frozen ones the
 // studio writes, the holes the author writes.
-// Secret (C61): how a part is marked in the file (a line of its own,
-// "// gps:frozen <name>", "// gps:hole <name>", "// gps:end <name>"), which
-// parts each kind of element has and in which order, which are holes, and
-// what each does, said for someone who has never made an element. The C++
-// inside the parts is forge.codegen's.
+// Secret: how a part is marked in the file (a line of its own, "// gps:frozen
+// <name>", "// gps:hole <name>", "// gps:end <name>"), which parts each kind of
+// element has and in which order, which are holes, and what each does, said for
+// someone who has never made an element. The C++ inside the parts is
+// forge.codegen's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_PARTS_PARTS_H_
-#define GPS_V3_FORGE_PARTS_PARTS_H_
+#ifndef GPS_FORGE_PARTS_PARTS_H_
+#define GPS_FORGE_PARTS_PARTS_H_
 
 #include <optional>
 #include <string>
@@ -39,14 +39,14 @@ std::string_view WhatOf(Archetype kind, std::string_view part);
 // What a kind asks of its author, in a sentence: to choose a kind with.
 std::string_view CostOf(Archetype kind);
 
-// True when the file is marked in parts (made since step 11a).
+// True when the file is marked in parts (made since 1.0).
 bool HasParts(const std::string& source);
 // Every line in one part; blank lines between parts are dropped. The string
 // says what is wrong and on which line.
 std::variant<std::vector<Part>, std::string> ReadParts(
     const std::string& source);
 std::string WriteParts(const std::vector<Part>& parts);
-// Of any file: one that is not marked (made before step 11a) is one hole, all
+// Of any file: one that is not marked (made before 1.0) is one hole, all
 // of it, called kWholeFile. TextOf is the other way.
 inline constexpr std::string_view kWholeFile = "file";
 std::variant<std::vector<Part>, std::string> AnyParts(
@@ -65,4 +65,4 @@ std::optional<std::string> SetHole(std::vector<Part>& parts,
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_PARTS_PARTS_H_
+#endif  // GPS_FORGE_PARTS_PARTS_H_

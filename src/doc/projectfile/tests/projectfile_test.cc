@@ -1,5 +1,5 @@
 // projectfile_test.cc – doc.projectfile: a project's layout, what it records,
-// v2's file read back, and the user's list.
+// an older version's file read back, and the user's list.
 // SPDX-License-Identifier: MIT
 #include "doc/projectfile/projectfile.h"
 
@@ -17,7 +17,7 @@ using gps::doc::ProjectFile;
 using gps::model::Graph;
 
 int main() {
-  const gps::os::TempFolder tmp("gps-v3-project");
+  const gps::os::TempFolder tmp("gps-project");
   const std::string folder = tmp.path() + "/cams";
   GPS_CHECK(!gps::os::MakeFolder(folder));
 

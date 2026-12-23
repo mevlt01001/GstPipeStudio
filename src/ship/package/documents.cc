@@ -1,5 +1,4 @@
-// documents.cc – see documents.h. v2 studio/export/docs, the example byte for
-// byte.
+// documents.cc – see documents.h.
 // SPDX-License-Identifier: MIT
 #include "ship/package/documents.h"
 

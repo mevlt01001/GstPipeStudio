@@ -1,12 +1,12 @@
 // factoryfilter.h – which factories a typed text and three choices leave.
-// Secret (C60): what makes a factory a source, a filter or a sink, which of
-// its pads a choice asks for, which domain it is of (its class's words;
-// DeepStream: NVIDIA's own), how a typed text is matched (every word, anywhere
-// in its name, long name or class), and the words a command line and a menu
-// use for each choice.
+// Secret: what makes a factory a source, a filter or a sink, which of its pads
+// a choice asks for, which domain it is of (its class's words; DeepStream:
+// NVIDIA's own), how a typed text is matched (every word, anywhere in its name,
+// long name or class), and the words a command line and a menu use for each
+// choice.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_FACTORYFILTER_FACTORYFILTER_H_
-#define GPS_V3_MODEL_FACTORYFILTER_FACTORYFILTER_H_
+#ifndef GPS_MODEL_FACTORYFILTER_FACTORYFILTER_H_
+#define GPS_MODEL_FACTORYFILTER_FACTORYFILTER_H_
 
 #include <optional>
 #include <string>
@@ -51,4 +51,4 @@ std::optional<DomainChoice> DomainNamed(std::string_view word);
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_FACTORYFILTER_FACTORYFILTER_H_
+#endif  // GPS_MODEL_FACTORYFILTER_FACTORYFILTER_H_

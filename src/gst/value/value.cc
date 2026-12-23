@@ -141,8 +141,7 @@ std::string ValueText(const GValue* v) {
 
 std::string TypeName(const GValue* v) { return g_type_name(G_VALUE_TYPE(v)); }
 
-// One caps field: a fixed value, a list or a range (v2
-// gstreamer/terms/nativeinfo.cpp fieldOf).
+// One caps field: a fixed value, a list or a range.
 model::CapsField FieldOf(const char* name, const GValue* v) {
   model::CapsField f;
   f.name = name;

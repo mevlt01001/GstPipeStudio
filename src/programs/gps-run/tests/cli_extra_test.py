@@ -1,4 +1,4 @@
-"""gps-run: what v2 never tested (docs/v3/evidence/hydrogen-step1-test-inventory.md): the --timeout-ms range and
+"""gps-run: the --timeout-ms range and
 that a plugin printing to stdout cannot break the one JSON line."""
 import json
 import os
@@ -23,7 +23,7 @@ def run(exe, *args):
 
 def main():
     exe = sys.argv[1]
-    folder = tempfile.mkdtemp(prefix="gps-v3-cli-")
+    folder = tempfile.mkdtemp(prefix="gps-cli-")
     plan = os.path.join(folder, "dump.conf")
     with open(plan, "w") as f:  # fakesink dump=true hexdumps every buffer to stdout
         f.write("[gstpipestudio]\nversion=1\n\n[element:v]\nfactory=videotestsrc\nprop.num-buffers=2\n\n"

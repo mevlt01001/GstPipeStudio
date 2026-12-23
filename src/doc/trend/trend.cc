@@ -199,7 +199,7 @@ std::map<std::string, std::vector<std::string>> Trend::Notes(
   for (const auto& entry : boxes) {
     const Worst& w = entry.second;  // a lambda below takes it
     const auto line = [&](std::string name, Metric m, const char* unit) {
-      if (w.many) {  // v2's words for a template's box
+      if (w.many) {  // a template's box
         name[0] = static_cast<char>(std::tolower(name[0]));
         name = "Max " + name;
       }

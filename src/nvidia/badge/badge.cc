@@ -1,4 +1,4 @@
-// badge.cc – see badge.h. The rule is v2 gstreamer/inspect/inspector.cpp's.
+// badge.cc – see badge.h.
 // SPDX-License-Identifier: MIT
 #include "nvidia/badge/badge.h"
 

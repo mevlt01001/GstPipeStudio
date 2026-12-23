@@ -1,12 +1,12 @@
 // runflow.h – the document validated and run, off the GUI thread, and shown.
-// Secret (C37, the run flow): that an edit validates after
-// doc.validationschedule's pause and cancels the validation that runs; how a
-// validation and a run go off the GUI thread and their answers come back; where
-// they are shown (the validation pane, the log, the metrics, the canvas's
-// notes). The window says when; this carries it out.
+// Secret: that an edit validates after doc.validationschedule's pause and
+// cancels the validation that runs; how a validation and a run go off the GUI
+// thread and their answers come back; where they are shown (the validation
+// pane, the log, the metrics, the canvas's notes). The window says when; this
+// carries it out.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_RUNFLOW_RUNFLOW_H_
-#define GPS_V3_UI_RUNFLOW_RUNFLOW_H_
+#ifndef GPS_UI_RUNFLOW_RUNFLOW_H_
+#define GPS_UI_RUNFLOW_RUNFLOW_H_
 
 #include <functional>
 #include <map>
@@ -98,4 +98,4 @@ class RunFlow : public QObject {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_RUNFLOW_RUNFLOW_H_
+#endif  // GPS_UI_RUNFLOW_RUNFLOW_H_

@@ -1,4 +1,4 @@
-"""gps-import: what v2's test leaves out of its contract (docs/v3/step3-metrics-import.md §1.2) and the GUI relies on:
+"""gps-import: what the window relies on:
 the usage errors, warnings, a path it cannot write, and that gps-run plays what it wrote."""
 import json
 import os
@@ -21,7 +21,7 @@ def check(cond, text):
 
 def main():
     bin_dir = sys.argv[1]
-    tmp = tempfile.mkdtemp(prefix="gps-v3-import-")
+    tmp = tempfile.mkdtemp(prefix="gps-import-")
 
     def tool(name, *args):
         p = subprocess.run([os.path.join(bin_dir, name), *args], capture_output=True, text=True, errors="replace", timeout=60)

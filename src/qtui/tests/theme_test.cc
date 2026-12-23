@@ -1,5 +1,5 @@
-// theme_test.cc – Apply puts a scheme's palette, the Fusion style, the font
-// and the style sheet on the application, and every widget hears of a change.
+// theme_test.cc – Apply puts a scheme's palette, the Fusion style, the font and
+// the style sheet on the application, and every widget hears of a change.
 // SPDX-License-Identifier: MIT
 #include "qtui/theme.h"
 

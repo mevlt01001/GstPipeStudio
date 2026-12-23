@@ -1,8 +1,8 @@
 // caps.h – caps text read, without a GStreamer type in sight (engine code
-// includes this, never value.h). Part of gst.value (C2): caps text <-> values.
+// includes this, never value.h). Part of gst.value: caps text <-> values.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_VALUE_CAPS_H_
-#define GPS_V3_GST_VALUE_CAPS_H_
+#ifndef GPS_GST_VALUE_CAPS_H_
+#define GPS_GST_VALUE_CAPS_H_
 
 #include <optional>
 #include <string>
@@ -25,4 +25,4 @@ std::optional<std::string> SetCapsField(std::string& caps,
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_VALUE_CAPS_H_
+#endif  // GPS_GST_VALUE_CAPS_H_

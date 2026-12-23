@@ -1,5 +1,5 @@
-// pipeline_test.cc – the step-1 [1] cases of docs/v3/step1-gst-pipeline.md §5,
-// on stock GStreamer 1.20.
+// pipeline_test.cc – elements made, linked, played and ended, on stock
+// GStreamer 1.20.
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/pipeline.h"
 
@@ -80,7 +80,7 @@ std::string MakeWav(const std::string& path) {
 
 int main(int argc, char** argv) {
   gst_init(&argc, &argv);
-  const std::string tmp = std::string(g_get_tmp_dir()) + "/gps-v3-pipeline-" +
+  const std::string tmp = std::string(g_get_tmp_dir()) + "/gps-pipeline-" +
                           std::to_string(getpid());
   g_mkdir_with_parents(tmp.c_str(), 0700);
 

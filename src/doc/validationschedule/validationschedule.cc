@@ -11,7 +11,7 @@
 namespace gps::doc {
 
 void ValidationSchedule::Edited(os::Moment now) {
-  due_ = now + kWait;  // a later edit waits again (v2)
+  due_ = now + kWait;  // a later edit waits again
   CancelRunning();
 }
 

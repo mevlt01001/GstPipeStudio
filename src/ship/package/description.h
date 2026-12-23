@@ -1,8 +1,8 @@
 // description.h – ship.package's own part: what a package will say about
 // itself, found out from the catalog.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_SHIP_PACKAGE_DESCRIPTION_H_
-#define GPS_V3_SHIP_PACKAGE_DESCRIPTION_H_
+#ifndef GPS_SHIP_PACKAGE_DESCRIPTION_H_
+#define GPS_SHIP_PACKAGE_DESCRIPTION_H_
 
 #include <string>
 #include <variant>
@@ -20,4 +20,4 @@ std::variant<Manifest, std::string> Describe(engine::Catalog& catalog,
 
 }  // namespace gps::ship
 
-#endif  // GPS_V3_SHIP_PACKAGE_DESCRIPTION_H_
+#endif  // GPS_SHIP_PACKAGE_DESCRIPTION_H_

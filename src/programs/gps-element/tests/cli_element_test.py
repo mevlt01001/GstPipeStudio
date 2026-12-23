@@ -1,4 +1,4 @@
-"""gps-element with the real tools (docs/v3/step4-element-workshop.md §5): making, changing and listing custom elements; then
+"""gps-element with the real tools: making, changing and listing custom elements; then
 each kind of them compiled, installed and run with gps-run, and what is imported. argv: bin/, the test plugins' folder."""
 import json
 import os
@@ -229,7 +229,7 @@ def cmdline(pid):
 
 def main():
     program = os.path.join(sys.argv[1], "gps-element")
-    tmp = tempfile.mkdtemp(prefix="gps-v3-element-")
+    tmp = tempfile.mkdtemp(prefix="gps-element-")
     root = os.path.join(tmp, "plugins")
     env = {**os.environ, "GST_REGISTRY_1_0": os.path.join(tmp, "registry.bin"), "GPS_USER_DIR": tmp}
 

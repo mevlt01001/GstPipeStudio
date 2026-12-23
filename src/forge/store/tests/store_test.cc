@@ -49,7 +49,7 @@ std::string Ids(const Store& store) {
 }  // namespace
 
 int main() {
-  os::TempFolder tmp("gps-v3-store");
+  os::TempFolder tmp("gps-store");
   const std::string root = tmp.path() + "/plugins";
   Store store(root);
   GPS_CHECK(store.List().empty() &&
@@ -217,7 +217,8 @@ int main() {
     GPS_CHECK(old == "module 1" &&
               os::ReadFile(module) == std::string("module 2"));
 
-    // v2's record knows no module: built, but not as far as this one can tell
+    // An older record knows no module: built, but not as far as this one can
+    // tell
     put("el/.build-status.json", "{\"fingerprint\": \"" + std::string(64, 'a') +
                                      "\", \"error\": \"\", \"output\": \"\"}");
     GPS_CHECK(is(State::kOutdated, Installed::kOld));

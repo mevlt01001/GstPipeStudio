@@ -1,12 +1,13 @@
 // codegen.h – the C++ and CMake text of a custom element, made from its
-// definition. Secret (C30): the text: how gps_elem (sdk/element) is used by
-// each kind of element, what each frozen part (forge.parts) holds, and where
-// the author begins in each hole. A hole is the author's and is never changed;
-// a frozen part is always the definition's. Files made before step 11a keep
-// v2's marked regions and are changed only inside them.
+// definition.
+// Secret: the text: how gps_elem (sdk/element) is used by each kind of element,
+// what each frozen part (forge.parts) holds, and where the author begins in
+// each hole. A hole is the author's and is never changed; a frozen part is
+// always the definition's. Files made before 1.0 keep their marked regions and
+// are changed only inside them.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_CODEGEN_CODEGEN_H_
-#define GPS_V3_FORGE_CODEGEN_CODEGEN_H_
+#ifndef GPS_FORGE_CODEGEN_CODEGEN_H_
+#define GPS_FORGE_CODEGEN_CODEGEN_H_
 
 #include <string>
 #include <variant>
@@ -42,4 +43,4 @@ const std::vector<std::string>& PkgConfigPackages();
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_CODEGEN_CODEGEN_H_
+#endif  // GPS_FORGE_CODEGEN_CODEGEN_H_

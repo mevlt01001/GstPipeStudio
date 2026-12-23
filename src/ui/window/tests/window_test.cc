@@ -300,9 +300,10 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   const std::string claude = home + "/.claude.json";
   const std::string codex = home + "/.codex/config.toml";
   GPS_CHECK(!gps::os::WriteFileAtomic(
-      claude, R"({"mcpServers": {"gstpipestudio": {"command": "/v2/gps"}}})"));
+      claude,
+      R"({"mcpServers": {"gstpipestudio": {"command": "/other/gps"}}})"));
   GPS_CHECK(!gps::os::WriteFileAtomic(codex, "model = \"o\"\n"));
-  folders.clients = {{home, "", false}, "/v3/gps-mcp"};
+  folders.clients = {{home, "", false}, "/here/gps-mcp"};
   Window w(engine, folders, check, &prompt);
   w.show();
   w.Start();
@@ -317,7 +318,7 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   const auto press = [&](const char* id) {
     QTest::mouseClick(dialog->RowOf(id).button, Qt::LeftButton);
   };
-  GPS_CHECK_EQ(state("claude-code"), "Uses another studio: /v2/gps");
+  GPS_CHECK_EQ(state("claude-code"), "Uses another studio: /other/gps");
   GPS_CHECK_EQ(state("codex"), "Not connected");
   GPS_CHECK_EQ(state("antigravity"), "Not found on this computer");
   GPS_CHECK(!dialog->RowOf("antigravity").button->isEnabled());
@@ -327,8 +328,8 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   press("codex");
   GPS_CHECK(state("claude-code") == "Connected" &&
             state("codex") == "Connected");
-  GPS_CHECK(Contains(*gps::os::ReadFile(claude), "/v3/gps-mcp") &&
-            Contains(*gps::os::ReadFile(codex), "/v3/gps-mcp"));
+  GPS_CHECK(Contains(*gps::os::ReadFile(claude), "/here/gps-mcp") &&
+            Contains(*gps::os::ReadFile(codex), "/here/gps-mcp"));
   press("codex");
   GPS_CHECK_EQ(state("codex"), "Not connected");
   GPS_CHECK_EQ(*gps::os::ReadFile(codex), "model = \"o\"\n");
@@ -768,7 +769,7 @@ void ByHand(Window& w, Written& prompt) {
 }
 
 // The command palette adds an element and runs a command; View > Theme
-// changes the scheme at once and tells the gate.
+// changes the scheme at once and tells the program.
 // An element that loads a model takes minutes the first time: the window says
 // what it waits for, and Cancel ends it.
 void LongValidation(Window& w, gps::testing::FakeEngine& engine) {
@@ -815,7 +816,7 @@ void PaletteAndTheme(Window& w) {
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements().size(), had);
 
-  std::puts("-- View > Theme: on at once, and said to the gate");
+  std::puts("-- View > Theme: on at once, and said to the program");
   std::vector<gps::qtui::Scheme> chosen;
   QObject::connect(&w, &Window::SchemeChosen, &w,
                    [&chosen](gps::qtui::Scheme s) { chosen.push_back(s); });

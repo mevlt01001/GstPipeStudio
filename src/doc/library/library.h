@@ -1,10 +1,10 @@
 // library.h – the factory catalog, asked once.
-// Secret (C27): what is kept (every answer of the catalog but a plugin file's)
-// and when it is forgotten (Refresh). The GUI prefetches what it will ask, off
-// its thread, so that its own questions are answered from here.
+// Secret: what is kept (every answer of the catalog but a plugin file's) and
+// when it is forgotten (Refresh). The GUI prefetches what it will ask, off its
+// thread, so that its own questions are answered from here.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_LIBRARY_LIBRARY_H_
-#define GPS_V3_DOC_LIBRARY_LIBRARY_H_
+#ifndef GPS_DOC_LIBRARY_LIBRARY_H_
+#define GPS_DOC_LIBRARY_LIBRARY_H_
 
 #include <cstdint>
 #include <map>
@@ -69,4 +69,4 @@ class Library : public engine::Engine {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_LIBRARY_LIBRARY_H_
+#endif  // GPS_DOC_LIBRARY_LIBRARY_H_

@@ -1,5 +1,4 @@
-// parse_test.cc – descriptions read back as plans (v2
-// gstreamer/tests/import_test.cpp, and what v2 left untested).
+// parse_test.cc – descriptions read back as plans.
 // SPDX-License-Identifier: MIT
 #include "gst/parse/parse.h"
 

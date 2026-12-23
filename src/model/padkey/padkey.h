@@ -1,12 +1,12 @@
 // padkey.h – the name of a pad inside a plan.
-// Secret (C40): the naming scheme. A src pad is known by its template and the
-// order it came in ("src_%u#0"), because most Request pads ignore the number
-// asked for and Sometimes pad names change from run to run; an Always pad is
-// known by its name. A sink pad is its name or its Request template
-// ("sink_%u"). No other module splits or joins '%', '#' or '.' in pad names.
+// Secret: the naming scheme. A src pad is known by its template and the order
+// it came in ("src_%u#0"), because most Request pads ignore the number asked
+// for and Sometimes pad names change from run to run; an Always pad is known by
+// its name. A sink pad is its name or its Request template ("sink_%u"). No
+// other module splits or joins '%', '#' or '.' in pad names.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_PADKEY_PADKEY_H_
-#define GPS_V3_MODEL_PADKEY_PADKEY_H_
+#ifndef GPS_MODEL_PADKEY_PADKEY_H_
+#define GPS_MODEL_PADKEY_PADKEY_H_
 
 #include <optional>
 #include <string>
@@ -85,4 +85,4 @@ std::string ExpandSlot(const std::string& template_name, unsigned number);
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_PADKEY_PADKEY_H_
+#endif  // GPS_MODEL_PADKEY_PADKEY_H_

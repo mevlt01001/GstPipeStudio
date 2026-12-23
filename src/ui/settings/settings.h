@@ -1,10 +1,10 @@
 // settings.h – the window where the user makes the choices the studio keeps.
-// Secret (C70): what there is to choose, and how an AI client that has the
-// studio, another studio or none is shown and changed. Every choice is on at
-// once; there is no OK. The gate keeps them.
+// Secret: what there is to choose, and how an AI client that has the studio,
+// another studio or none is shown and changed. Every choice is on at once;
+// there is no OK. The program keeps them.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_SETTINGS_SETTINGS_H_
-#define GPS_V3_UI_SETTINGS_SETTINGS_H_
+#ifndef GPS_UI_SETTINGS_SETTINGS_H_
+#define GPS_UI_SETTINGS_SETTINGS_H_
 
 #include <map>
 #include <string>
@@ -60,4 +60,4 @@ class SettingsDialog : public QDialog {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_SETTINGS_SETTINGS_H_
+#endif  // GPS_UI_SETTINGS_SETTINGS_H_

@@ -1,29 +1,25 @@
-// main.cc – gps-element: makes and changes custom GStreamer elements
-// (docs/v3/step4-element-workshop.md §5).
-//   gps-element [--plugins <folder>] new <definition.json> | update <id>
-//   <definition.json> | list
-//                                | build <id> | install <id> | import <folder
-//                                or .so> | remove <id> | parts <id> | check
-//                                <id> | set-hole <id> <hole> <file> | restore
-//                                <id>
-//                                | script <id> | set-script <id> <file>
-//                                | analyze <id> | blocks <id>
-//                                | set-blocks <id> <file> | way <id>
-//                                | try <id> [<folder>]
+// main.cc – gps-element: makes and changes custom GStreamer elements.
+//   gps-element [--plugins <folder>] <command> …
+//     new <definition.json> | update <id> <definition.json> | list
+//     build <id> | install <id> | import <folder or .so> | remove <id>
+//     parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>
+//     script <id> | set-script <id> <file> | analyze <id>
+//     blocks <id> | set-blocks <id> <file> | way <id>
+//     try <id> [<folder>]
 // parts: the C++ file as its frozen parts and holes; check: exit 1 when a
 // frozen part was changed by hand; restore puts the frozen parts back.
 // script: the work hole in the element language (forge.script), and its
 // problems; set-script writes the hole from a script, or says why not.
 // analyze: the compiler checks the C++ without building it; each diagnostic
 // names its part and, under a script, the script's line.
-// blocks: the work as blocks and the palette; set-blocks writes the work
-// from blocks (they are a script). way: what happens to a buffer in the
-// element, step by step. try: the installed element played on a moving test
-// picture, and what it did to it; with a folder, the pictures before and after
-// are written there.
+// blocks: the work as blocks and the palette; set-blocks writes the work from
+// blocks (they are a script). way: what happens to a buffer in the element,
+// step by step. try: the installed element played on a moving test picture, and
+// what it did to it; with a folder, the pictures before and after are written
+// there.
 // --plugins: the custom elements' folder; otherwise the user's own (os.places).
 // One JSON line on stdout; the compiler's output and logs on stderr. Exit: 0
-// done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. A gate: it reads
+// done, 1 not done, 2 usage. SIGINT and SIGTERM stop a build. It reads
 // arguments, wires the modules and turns their answer into an exit code; it
 // holds no rule.
 // SPDX-License-Identifier: MIT

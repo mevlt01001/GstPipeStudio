@@ -1,10 +1,9 @@
-// main.cc – gps-monitor: runs a .conf and tells what flows through it, with
-// v2's contract (docs/v3/step3-metrics-import.md §1.1).
+// main.cc – gps-monitor: runs a .conf and tells what flows through it.
 //   gps-monitor <pipeline.conf> [--timeout-ms N] [--gst-*]
 // One JSON sample per line on stdout while it runs, the run's result as the
 // last line; logs on stderr. Exit: 0 eos/interrupted/timeout, 1 error/refused,
-// 2 usage, a bad file, or GStreamer cannot start. A gate: it reads arguments,
-// wires the modules and turns their answer into an exit code; it holds no rule.
+// 2 usage, a bad file, or GStreamer cannot start. It reads arguments, wires the
+// modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>

@@ -1,13 +1,13 @@
 // explorer.h – the project panel: a folder's pipelines, or the projects to
 // open.
-// Secret (C37, the drawer): how a project is shown and gone through (its
-// pipelines, then its template copies; with none open, the projects known),
-// which project is shown (the one of the document in front, until another is
-// chosen), and when the folder is read again. What a project is, and what is
-// made or removed, is doc.projectfile's.
+// Secret: how a project is shown and gone through (its pipelines, then its
+// template copies; with none open, the projects known), which project is shown
+// (the one of the document in front, until another is chosen), and when the
+// folder is read again. What a project is, and what is made or removed, is
+// doc.projectfile's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_EXPLORER_EXPLORER_H_
-#define GPS_V3_UI_EXPLORER_EXPLORER_H_
+#ifndef GPS_UI_EXPLORER_EXPLORER_H_
+#define GPS_UI_EXPLORER_EXPLORER_H_
 
 #include <functional>
 #include <string>
@@ -87,4 +87,4 @@ class Explorer : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_EXPLORER_EXPLORER_H_
+#endif  // GPS_UI_EXPLORER_EXPLORER_H_

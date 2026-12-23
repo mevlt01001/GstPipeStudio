@@ -1,5 +1,5 @@
-// topbar_test.cc – the bar's word for each state, and buttons that follow
-// their actions.
+// topbar_test.cc – the bar's word for each state, and buttons that follow their
+// actions.
 // SPDX-License-Identifier: MIT
 #include "ui/topbar/topbar.h"
 

@@ -1,4 +1,4 @@
-// bin_host.cc – see bin_host.h. v2 gstgpsconf.cpp's GObject part.
+// bin_host.cc – see bin_host.h.
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/bin_host.h"
 

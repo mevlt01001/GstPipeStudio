@@ -14,8 +14,8 @@
 #include "testing/check.h"
 
 int main(int argc, char** argv) {
-  const std::string tmp = std::string(g_get_tmp_dir()) + "/gps-v3-local-" +
-                          std::to_string(getpid());
+  const std::string tmp =
+      std::string(g_get_tmp_dir()) + "/gps-local-" + std::to_string(getpid());
   gps::contract::Prepare(tmp);
   gst_init(&argc, &argv);
   gps::engine::LocalEngine e;

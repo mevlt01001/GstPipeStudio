@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Mechanical governance check for AGENTS.md, .agents/rules/, and agentskills.io skills."""
+"""check_agents_governance.py – what AI helpers are told stays short and true: AGENTS.md, .agents/rules/, the skills.
+
+AGENTS.md: at most 120 lines, one in a folder 80, a rule 120; none has frontmatter. A skill (agentskills.io): at most
+350 lines, the folder's name and a description in its frontmatter. Every relative link leads to a file. The plugin AI
+clients get (agent_plugin/) has the program's version.
+"""
 from __future__ import annotations
 
+import json
 import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-if not (ROOT / "AGENTS.md").exists():
-    # Fallback when invoked from gstpipestudio/scripts before Phase 2 move
-    ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
@@ -47,7 +50,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str] | None, str]:
 def check_links(md_path: pathlib.Path, body: str, errors: list[str]) -> None:
     for match in LINK_RE.finditer(body):
         target = match.group(1).strip()
-        if not target or target.startswith(("http://", "https://", "mailto:", "#", "customization://", "gps://")):
+        if not target or target.startswith(("http://", "https://", "mailto:", "#", "gps://")):
             continue
         target_path = target.split("#", 1)[0]
         if not target_path:
@@ -102,11 +105,12 @@ def main() -> int:
         lines = text.splitlines()
         if len(lines) > 120:
             errors.append(f"AGENTS.md: exceeds 120-line budget ({len(lines)} lines)")
+        check_links(root_agents, text, errors)
 
     # Subtree AGENTS.md files
     for path in sorted(ROOT.rglob("AGENTS.md")):
         rel = path.relative_to(ROOT)
-        if any(part.startswith("build") or part in (".archive", "external", "third_party") for part in rel.parts):
+        if any(part.startswith("build") or part in (".archive", ".claude", "node_modules") for part in rel.parts):
             continue
         if path == root_agents:
             continue
@@ -115,6 +119,7 @@ def main() -> int:
             errors.append(f"{rel}: AGENTS.md must not contain YAML frontmatter")
         if len(text.splitlines()) > 80:
             errors.append(f"{rel}: subtree AGENTS.md exceeds 80-line budget ({len(text.splitlines())} lines)")
+        check_links(path, text, errors)
 
     # .agents/rules/*.md
     rules_dir = ROOT / ".agents" / "rules"
@@ -130,19 +135,26 @@ def main() -> int:
                 errors.append(f"{rel}: rule file must not contain YAML frontmatter")
             if len(text.splitlines()) > 120:
                 errors.append(f"{rel}: exceeds 120-line budget ({len(text.splitlines())} lines)")
+            check_links(rule_md, text, errors)
 
     dev_skills = check_skills_root(ROOT / ".agents" / "skills", errors)
     if dev_skills == 0:
         errors.append("Missing developer skills under .agents/skills/*/SKILL.md")
     plugin_skills = check_skills_root(ROOT / "agent_plugin" / "gstpipestudio" / "skills", errors)
 
+    version = re.search(r"^project\(GstPipeStudio VERSION ([0-9.]+)", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"), re.M)
+    for plugin in sorted((ROOT / "agent_plugin" / "gstpipestudio").rglob("plugin.json")):
+        has = json.loads(plugin.read_text(encoding="utf-8")).get("version")
+        if version is None or has != version.group(1):
+            errors.append(f"{plugin.relative_to(ROOT)}: version {has}, the program's is {version and version.group(1)}")
+
     if errors:
-        print("AGENTS governance check FAILED:", file=sys.stderr)
+        print("agents' rules:", file=sys.stderr)
         for err in errors:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"governance.agents OK (dev_skills={dev_skills}, plugin_skills={plugin_skills})")
+    print(f"agents' rules: no problem ({dev_skills} skills for this repository, {plugin_skills} for AI clients)")
     return 0
 
 

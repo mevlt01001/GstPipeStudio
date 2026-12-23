@@ -1,13 +1,13 @@
-// calls.h – the arguments a JSON call takes: what each is, the check of a
-// call, and reading them.
+// calls.h – the arguments a JSON call takes: what each is, the check of a call,
+// and reading them.
 // Secret: the kinds of argument and which JSON values each takes (a text is
 // also a number, true or false), what a call that is not right is told, and
-// that null is as if the argument were not given unless it says something.
-// The MCP's tools, the document's edit operations and the programs that take
-// them read their calls through this.
+// that null is as if the argument were not given unless it says something. The
+// MCP's tools, the document's edit operations and the programs that take them
+// read their calls through this.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_CALLS_CALLS_H_
-#define GPS_V3_CALLS_CALLS_H_
+#ifndef GPS_CALLS_CALLS_H_
+#define GPS_CALLS_CALLS_H_
 
 #include <optional>
 #include <string>
@@ -52,4 +52,4 @@ bool Flag(const json::Value& arguments, const char* name, bool otherwise);
 
 }  // namespace gps::calls
 
-#endif  // GPS_V3_CALLS_CALLS_H_
+#endif  // GPS_CALLS_CALLS_H_

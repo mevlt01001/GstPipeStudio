@@ -20,7 +20,7 @@ def check(cond, text):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="gps-v3-project-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="gps-project-") as tmp:
         env = {**os.environ, "GPS_USER_DIR": os.path.join(tmp, "user")}  # not the real user's folders
 
         def run(*args):

@@ -1,8 +1,8 @@
 // identifier.h – the name a thing gets from the words a person typed.
-// Secret (C72): how words become lowercase letters, digits and underscores.
+// Secret: how words become lowercase letters, digits and underscores.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_IDENTIFIER_IDENTIFIER_H_
-#define GPS_V3_IDENTIFIER_IDENTIFIER_H_
+#ifndef GPS_IDENTIFIER_IDENTIFIER_H_
+#define GPS_IDENTIFIER_IDENTIFIER_H_
 
 #include <string>
 #include <string_view>
@@ -16,4 +16,4 @@ std::string Identifier(std::string_view words, std::string_view prefix);
 
 }  // namespace gps
 
-#endif  // GPS_V3_IDENTIFIER_IDENTIFIER_H_
+#endif  // GPS_IDENTIFIER_IDENTIFIER_H_

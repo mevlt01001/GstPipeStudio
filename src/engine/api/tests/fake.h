@@ -1,8 +1,8 @@
 // fake.h – an engine for tests of what asks one: it knows the factories it is
 // given and answers what it is told to.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_API_TESTS_FAKE_H_
-#define GPS_V3_ENGINE_API_TESTS_FAKE_H_
+#ifndef GPS_ENGINE_API_TESTS_FAKE_H_
+#define GPS_ENGINE_API_TESTS_FAKE_H_
 
 #include <algorithm>
 #include <cstddef>
@@ -114,4 +114,4 @@ struct FakeEngine : engine::Engine {
 
 }  // namespace gps::testing
 
-#endif  // GPS_V3_ENGINE_API_TESTS_FAKE_H_
+#endif  // GPS_ENGINE_API_TESTS_FAKE_H_

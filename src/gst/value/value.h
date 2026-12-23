@@ -1,10 +1,11 @@
 // value.h – writes a property from text, but only a text that really is a value
-// of that property; reads caps as values. Secret (C2): text <-> typed value:
-// GType names, ranges, what GStreamer would otherwise accept silently (volume=5
-// ignored, -5 on an unsigned turned into 4294967291, "" turned into 0).
+// of that property; reads caps as values.
+// Secret: text <-> typed value: GType names, ranges, what GStreamer would
+// otherwise accept silently (volume=5 ignored, -5 on an unsigned turned into
+// 4294967291, "" turned into 0).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_VALUE_VALUE_H_
-#define GPS_V3_GST_VALUE_VALUE_H_
+#ifndef GPS_GST_VALUE_VALUE_H_
+#define GPS_GST_VALUE_VALUE_H_
 
 #include <map>
 #include <optional>
@@ -59,7 +60,7 @@ model::PropertyInfo Describe(GParamSpec* spec);
 // A new property spec named name with the target's type, range, default and
 // mutability (boolean, numbers, string, enum, flags); anything else, a missing
 // target or a read-only one becomes a string with no default. blurb is put
-// before the target's own blurb. v2 gstgpsconf.cpp cloneSpec.
+// before the target's own blurb.
 GParamSpec* CloneSpec(const std::string& name, const std::string& blurb,
                       GParamSpec* target);
 
@@ -69,4 +70,4 @@ std::vector<model::CapsStructure> Structures(const GstCaps* caps);
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_VALUE_VALUE_H_
+#endif  // GPS_GST_VALUE_VALUE_H_

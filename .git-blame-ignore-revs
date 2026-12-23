@@ -1,8 +1,9 @@
-# Mechanical move/format commits ignored by `git blame`
-d65ef2963894b0dbdecbcb94002a5fe956f2a43d
+# Commits that only move or format files: `git blame` looks past them.
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
 
-# v3's move to the Google C++ style (docs/v3/style-google.md): file moves, format, guards and license lines, names.
-dffcebe74c8d7384d546135ac0cd0a6a5dd2aa41  # v3: style step S2a, C++ sources are .cc (moves only)
-299deda6bf245a77f21041696f8ecd60cdc923a0  # v3: style step S3, Google format (clang-format, no other change)
-44a869e8364888c441f463757440473d494b58a5  # v3: style step S4, #define guards and the license line
-a8cc48057039572a2f5ffc25cfe29f2b57e9f940  # v3: style step S5, Google names
+d65ef2963894b0dbdecbcb94002a5fe956f2a43d  # moves and format
+dffcebe74c8d7384d546135ac0cd0a6a5dd2aa41  # C++ sources are .cc
+299deda6bf245a77f21041696f8ecd60cdc923a0  # clang-format, the Google style
+44a869e8364888c441f463757440473d494b58a5  # include guards, the license line
+a8cc48057039572a2f5ffc25cfe29f2b57e9f940  # Google names
+c00ec622dc3f1a8383bd01bc0bc37c03eaf2b076  # src/, with its checks and tests beside it

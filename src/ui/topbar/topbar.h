@@ -1,12 +1,12 @@
-// topbar.h – the bar over the window: the menus, the search, what the
-// pipeline is now, Validate, Stop and Run, and the window's own buttons.
-// Secret (C37, the frame): what the bar says for a state (a word and its
-// colour), how its buttons follow their commands, and what it leaves out
-// when the window is narrow. It is the window's title bar: dragged, it moves
-// the window; double-clicked, it maximizes it.
+// topbar.h – the bar over the window: the menus, the search, what the pipeline
+// is now, Validate, Stop and Run, and the window's own buttons.
+// Secret: what the bar says for a state (a word and its colour), how its
+// buttons follow their commands, and what it leaves out when the window is
+// narrow. It is the window's title bar: dragged, it moves the window;
+// double-clicked, it maximizes it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_TOPBAR_TOPBAR_H_
-#define GPS_V3_UI_TOPBAR_TOPBAR_H_
+#ifndef GPS_UI_TOPBAR_TOPBAR_H_
+#define GPS_UI_TOPBAR_TOPBAR_H_
 
 #include <QObject>
 #include <QString>
@@ -66,4 +66,4 @@ class TopBar : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_TOPBAR_TOPBAR_H_
+#endif  // GPS_UI_TOPBAR_TOPBAR_H_

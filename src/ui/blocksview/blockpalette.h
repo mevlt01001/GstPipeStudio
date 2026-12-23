@@ -1,8 +1,8 @@
 // blockpalette.h – the blocks a kind's work can use, by family, to drag out.
-// Secret (C37, the palette): its families and pieces.
+// Secret: its families and pieces.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_BLOCKSVIEW_BLOCKPALETTE_H_
-#define GPS_V3_UI_BLOCKSVIEW_BLOCKPALETTE_H_
+#ifndef GPS_UI_BLOCKSVIEW_BLOCKPALETTE_H_
+#define GPS_UI_BLOCKSVIEW_BLOCKPALETTE_H_
 
 #include <string>
 
@@ -62,4 +62,4 @@ class BlockPalette : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_BLOCKSVIEW_BLOCKPALETTE_H_
+#endif  // GPS_UI_BLOCKSVIEW_BLOCKPALETTE_H_

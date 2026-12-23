@@ -1,6 +1,5 @@
 // spec.cc – see spec.h. Fields() lists the keys of one object once; the Reader
-// and the Writer walk that same list. The rules, their order and their messages
-// are v2 studio/pluginspec's.
+// and the Writer walk that same list.
 // SPDX-License-Identifier: MIT
 #include "forge/spec/spec.h"
 

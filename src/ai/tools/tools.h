@@ -1,10 +1,10 @@
 // tools.h – what an AI client can ask the studio, and the answers.
-// Secret (C56): the Model Context Protocol and everything offered through it:
-// the tools and what they take, the resources, the prompts, the manual. What an
+// Secret: the Model Context Protocol and everything offered through it: the
+// tools and what they take, the resources, the prompts, the manual. What an
 // answer about a pipeline looks like in JSON is wire's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_AI_TOOLS_TOOLS_H_
-#define GPS_V3_AI_TOOLS_TOOLS_H_
+#ifndef GPS_AI_TOOLS_TOOLS_H_
+#define GPS_AI_TOOLS_TOOLS_H_
 
 #include <functional>
 #include <string>
@@ -55,4 +55,4 @@ class Server {
 
 }  // namespace gps::ai
 
-#endif  // GPS_V3_AI_TOOLS_TOOLS_H_
+#endif  // GPS_AI_TOOLS_TOOLS_H_

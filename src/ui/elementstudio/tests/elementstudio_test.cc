@@ -1,7 +1,7 @@
-// elementstudio_test.cc – an element made in the studio with the real
-// workshop: blocks, script, parts and C++ follow each other and the file;
-// problems and their fixes; the definition; another editor's change; and the
-// compiler's word on it when there is one.
+// elementstudio_test.cc – an element made in the studio with the real workshop:
+// blocks, script, parts and C++ follow each other and the file; problems and
+// their fixes; the definition; another editor's change; and the compiler's word
+// on it when there is one.
 // SPDX-License-Identifier: MIT
 #include "ui/elementstudio/elementstudio.h"
 

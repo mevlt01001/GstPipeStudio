@@ -1,5 +1,4 @@
-// value_test.cc – v2's 16 refused and 8 accepted values
-// (gstreamer/tests/property_test.cpp), on bare elements.
+// value_test.cc – 16 refused and 8 accepted values, on bare elements.
 // SPDX-License-Identifier: MIT
 #include "gst/value/value.h"
 
@@ -88,7 +87,7 @@ int main(int argc, char** argv) {
   g_object_get(e, "num-buffers", &n, nullptr);
   GPS_CHECK_EQ(n, 7);
   gst_object_unref(e);
-  // Caps as values (v2 nativeinfo): fixed, list, range; features; ANY and
+  // Caps as values: fixed, list, range; features; ANY and
   // nullptr give nothing.
   GstCaps* caps = gst_caps_from_string(
       "video/x-raw(memory:NVMM), format=(string){ NV12, RGBA }, width=(int)[ "
@@ -114,7 +113,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(gps::gst::Structures(any).empty());
   gst_caps_unref(any);
   GPS_CHECK(gps::gst::Structures(nullptr).empty());
-  // SetCapsField: a template's caps-field parameter (v2 templates.cpp setParam)
+  // SetCapsField: a template's caps-field parameter
   std::string c = "video/x-raw, width=(int)320, format=(string)I420";
   GPS_CHECK(!gps::gst::SetCapsField(c, "width", "640"));
   GPS_CHECK_EQ(c,

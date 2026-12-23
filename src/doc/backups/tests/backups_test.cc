@@ -9,7 +9,7 @@
 #include "testing/check.h"
 
 int main() {
-  const gps::os::TempFolder tmp("gps-v3-backups");
+  const gps::os::TempFolder tmp("gps-backups");
   gps::doc::Backups backups(tmp.path() + "/backups");
 
   std::puts("-- none in a folder that is not there");

@@ -1,12 +1,11 @@
-// exportflow.h – the open document made into a shared library, from the
-// window.
-// Secret (C37, the window): what is asked before (qtui::Prompt::AskPackage),
-// how ship.package runs off the GUI thread and is stopped, and where what it
-// says is shown: the compiler's lines in the Log, the outcome there and in the
-// status bar, a failure as an error.
+// exportflow.h – the open document made into a shared library, from the window.
+// Secret: what is asked before (qtui::Prompt::AskPackage), how ship.package
+// runs off the GUI thread and is stopped, and where what it says is shown: the
+// compiler's lines in the Log, the outcome there and in the status bar, a
+// failure as an error.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_EXPORTFLOW_EXPORTFLOW_H_
-#define GPS_V3_UI_EXPORTFLOW_EXPORTFLOW_H_
+#ifndef GPS_UI_EXPORTFLOW_EXPORTFLOW_H_
+#define GPS_UI_EXPORTFLOW_EXPORTFLOW_H_
 
 #include <atomic>
 #include <functional>
@@ -64,4 +63,4 @@ class ExportFlow {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_EXPORTFLOW_EXPORTFLOW_H_
+#endif  // GPS_UI_EXPORTFLOW_EXPORTFLOW_H_

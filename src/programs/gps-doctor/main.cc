@@ -1,11 +1,11 @@
 // main.cc – gps-doctor: whether the studio can run here, and a problem report
-// to send (docs/v3/step8-core.md, 8e).
+// to send.
 //   gps-doctor check
 //   gps-doctor report [--title <text>] [--action <text>]
 //                     [--validation <text>] [--log <file>]
 // One JSON line. check: exit 0 ready, 1 not. report: the issue's title, body
-// and link, nothing private in them; it opens nothing. 2: usage. A gate: it
-// reads arguments and the computer, wires the modules and holds no rule.
+// and link, nothing private in them; it opens nothing. 2: usage. It reads
+// arguments and the computer, wires the modules and holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstddef>
 #include <cstdio>

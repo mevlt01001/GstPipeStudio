@@ -1,8 +1,8 @@
-// altered.h – a good script with a word or a line of it changed at random, as
-// a hand slips: whatever is typed is answered, never a crash.
+// altered.h – a good script with a word or a line of it changed at random, as a
+// hand slips: whatever is typed is answered, never a crash.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_SCRIPT_TESTS_ALTERED_H_
-#define GPS_V3_FORGE_SCRIPT_TESTS_ALTERED_H_
+#ifndef GPS_FORGE_SCRIPT_TESTS_ALTERED_H_
+#define GPS_FORGE_SCRIPT_TESTS_ALTERED_H_
 
 #include <cctype>
 #include <cstddef>
@@ -96,4 +96,4 @@ inline std::string Altered(unsigned seed) {
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_SCRIPT_TESTS_ALTERED_H_
+#endif  // GPS_FORGE_SCRIPT_TESTS_ALTERED_H_

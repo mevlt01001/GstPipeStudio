@@ -1,39 +1,36 @@
-// main.cc – gps-doc: a pipeline document made and changed from the command
+// main.cc – gps-edit: a pipeline document made and changed from the command
 // line, with the same edit operations as the MCP's edit_pipeline.
-//   gps-doc new <pipeline.conf>
-//   gps-doc show <pipeline.conf>
-//   gps-doc edit <pipeline.conf> <operations JSON | ->
-//   gps-doc operations
-//   gps-doc view <pipeline.conf>               its boxes and their pads
-//   gps-doc box <pipeline.conf> <box>          what a box shows
-//   gps-doc link <pipeline.conf> <element> <src pad>
-//                                              what a link shows; the pad as
-//                                              in the .conf: src, src_%u#0
-//   gps-doc after <pipeline.conf> <element> <src pad>
-//                                              the factories that can follow it
-//   gps-doc layout <pipeline.conf> [<sizes JSON | ->]
-//                                              where its boxes go;
-//                                              {"<box>":{"width","height"}},
-//                                              and "x","y" of one that stays
-//   gps-doc part <pipeline.conf> <box>...      them and the links between them
-//                                              as a .conf text, for add_part
-//   gps-doc versions <pipeline.conf>           what saves went over, and what
-//                                              each of them did
-//   gps-doc restore <pipeline.conf> <saved>    back to one of them; what it
-//                                              goes over is a version too
-//   gps-doc backups                            hot exit's, not saved
-//   gps-doc recover <backup id> <pipeline.conf>
-//   gps-doc discard <backup id>
-//   gps-doc templates                          the library's and
-//   GPS_TEMPLATE_PATH's gps-doc template-rename <name> <new name>  the user's
-//   library only gps-doc template-remove <name>             to the trash
-//   gps-doc template-export <name> <file.conf>
-//   gps-doc template-import <file.conf> [<name>]
+//   gps-edit new <pipeline.conf>
+//   gps-edit show <pipeline.conf>
+//   gps-edit edit <pipeline.conf> <operations JSON | ->
+//   gps-edit operations
+//   gps-edit view <pipeline.conf>       its boxes and their pads
+//   gps-edit box <pipeline.conf> <box>  what a box shows
+//   gps-edit link <pipeline.conf> <element> <src pad>
+//       what a link shows; the pad as in the .conf: src, src_%u#0
+//   gps-edit after <pipeline.conf> <element> <src pad>
+//       the factories that can follow it
+//   gps-edit layout <pipeline.conf> [<sizes JSON | ->]
+//       where its boxes go; {"<box>":{"width","height"}}, and "x","y" of one
+//       that stays
+//   gps-edit part <pipeline.conf> <box>...
+//       them and the links between them as a .conf text, for add_part
+//   gps-edit versions <pipeline.conf>
+//       what saves went over, and what each of them did
+//   gps-edit restore <pipeline.conf> <saved>
+//       back to one of them; what it goes over is a version too
+//   gps-edit backups                    hot exit's, not saved
+//   gps-edit recover <backup id> <pipeline.conf>
+//   gps-edit discard <backup id>
+//   gps-edit templates                  the library's and GPS_TEMPLATE_PATH's
+//   gps-edit template-rename <name> <new name>    the user's library only
+//   gps-edit template-remove <name>               to the trash
+//   gps-edit template-export <name> <file.conf>
+//   gps-edit template-import <file.conf> [<name>]
 // One JSON line on stdout; logs on stderr. Exit: 0 done, 1 not done (the file
 // is as it was), 2 usage or GStreamer cannot start. Each call opens the file,
-// does one thing and writes it: the file is the state. A gate: it reads
-// arguments, wires the modules and turns their answer into an exit code; it
-// holds no rule.
+// does one thing and writes it: the file is the state. It reads arguments,
+// wires the modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <cstdio>
@@ -78,7 +75,7 @@ namespace doc = gps::doc;
 namespace os = gps::os;
 namespace wire = gps::wire;
 
-const char* const kHelp = R"(Usage: gps-doc <command> ...
+const char* const kHelp = R"(Usage: gps-edit <command> ...
 
 Makes and changes a pipeline's file, one step at a time.
 
@@ -112,8 +109,8 @@ What the window kept and did not save
   discard <backup id>
 
 Example
-  gps-doc new cam.conf
-  gps-doc edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
+  gps-edit new cam.conf
+  gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
                           {"op":"add_after","element":"s","factory":"autovideosink"}]'
 
 The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
@@ -121,7 +118,7 @@ Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments.
 )";
 
 const char* const kUsage =
-    "gps-doc new <pipeline.conf> | show <pipeline.conf> | edit "
+    "gps-edit new <pipeline.conf> | show <pipeline.conf> | edit "
     "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
     "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
     "| flows <pipeline.conf> "

@@ -2,8 +2,8 @@
 // operation, what it takes and who does it. The check of a call, the schema a
 // client gets and the manual are all read from them.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_AI_TOOLS_TABLE_H_
-#define GPS_V3_AI_TOOLS_TABLE_H_
+#ifndef GPS_AI_TOOLS_TABLE_H_
+#define GPS_AI_TOOLS_TABLE_H_
 
 #include <functional>
 #include <optional>
@@ -89,4 +89,4 @@ std::optional<std::string> prompt(const std::string& name,
 
 }  // namespace gps::ai
 
-#endif  // GPS_V3_AI_TOOLS_TABLE_H_
+#endif  // GPS_AI_TOOLS_TABLE_H_

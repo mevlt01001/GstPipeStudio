@@ -1,7 +1,7 @@
 // dragged.h – an element or a template on its way from a list to a canvas.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_DRAGGED_H_
-#define GPS_V3_QTUI_DRAGGED_H_
+#ifndef GPS_QTUI_DRAGGED_H_
+#define GPS_QTUI_DRAGGED_H_
 
 #include <optional>
 #include <string>
@@ -19,4 +19,4 @@ std::optional<Dragged> DraggedIn(const QMimeData& mime);  // nullopt: no such
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_DRAGGED_H_
+#endif  // GPS_QTUI_DRAGGED_H_

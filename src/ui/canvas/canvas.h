@@ -1,11 +1,10 @@
 // canvas.h – the document drawn and edited by hand.
-// Secret (C37, the canvas): how boxes, pads and links look and are hit, and
-// how a drag becomes a link, a move or a selection. It knows what to draw, not
-// what is right: the window gives what is asked to doc::Editor, which takes it
-// or says why not.
+// Secret: how boxes, pads and links look and are hit, and how a drag becomes a
+// link, a move or a selection. It knows what to draw, not what is right: the
+// window gives what is asked to doc::Editor, which takes it or says why not.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_CANVAS_CANVAS_H_
-#define GPS_V3_UI_CANVAS_CANVAS_H_
+#ifndef GPS_UI_CANVAS_CANVAS_H_
+#define GPS_UI_CANVAS_CANVAS_H_
 
 #include <functional>
 #include <map>
@@ -237,4 +236,4 @@ class CanvasView : public QGraphicsView {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_CANVAS_CANVAS_H_
+#endif  // GPS_UI_CANVAS_CANVAS_H_

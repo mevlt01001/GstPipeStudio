@@ -2,8 +2,8 @@
 // face. Each kind is a file of its name; each field is a part's text
 // (forge.parts).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_CODEGEN_ARCHETYPE_H_
-#define GPS_V3_FORGE_CODEGEN_ARCHETYPE_H_
+#ifndef GPS_FORGE_CODEGEN_ARCHETYPE_H_
+#define GPS_FORGE_CODEGEN_ARCHETYPE_H_
 
 #include <string>
 
@@ -24,4 +24,4 @@ extern const ArchetypeCode kVideoFilter, kAudioFilter, kTransform, kSource,
 
 }  // namespace gps::forge::codegen
 
-#endif  // GPS_V3_FORGE_CODEGEN_ARCHETYPE_H_
+#endif  // GPS_FORGE_CODEGEN_ARCHETYPE_H_

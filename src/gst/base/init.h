@@ -1,8 +1,8 @@
 // init.h – starts GStreamer in this process and shows it plugins; no GStreamer
-// header, so program gates can call it.
+// header, so the programs can call it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_BASE_INIT_H_
-#define GPS_V3_GST_BASE_INIT_H_
+#ifndef GPS_GST_BASE_INIT_H_
+#define GPS_GST_BASE_INIT_H_
 
 #include <string>
 
@@ -18,4 +18,4 @@ void ScanPlugins(const std::string& folder);
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_BASE_INIT_H_
+#endif  // GPS_GST_BASE_INIT_H_

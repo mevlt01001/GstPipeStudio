@@ -1,12 +1,12 @@
 // registry.h – what the GStreamer registry of this process knows about element
-// factories; no GStreamer header. Secret (C4): the registry questions: listing,
-// looking again, a factory's role (source, sink, filter), pad templates and
-// their pad properties, properties, which factories accept caps, loading a
-// plugin file, the version and counts. No element is known by name. gst_init
-// must have been called.
+// factories; no GStreamer header.
+// Secret: the registry questions: listing, looking again, a factory's role
+// (source, sink, filter), pad templates and their pad properties, properties,
+// which factories accept caps, loading a plugin file, the version and counts.
+// No element is known by name. gst_init must have been called.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_REGISTRY_REGISTRY_H_
-#define GPS_V3_GST_REGISTRY_REGISTRY_H_
+#ifndef GPS_GST_REGISTRY_REGISTRY_H_
+#define GPS_GST_REGISTRY_REGISTRY_H_
 
 #include <string>
 #include <variant>
@@ -35,4 +35,4 @@ model::VersionInfo Version();
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_REGISTRY_REGISTRY_H_
+#endif  // GPS_GST_REGISTRY_REGISTRY_H_

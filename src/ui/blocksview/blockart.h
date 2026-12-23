@@ -1,8 +1,8 @@
 // blockart.h – blocks laid out and painted: their shapes, words and places.
 // Inside ui.blocksview; the view and the palette draw with it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_BLOCKSVIEW_BLOCKART_H_
-#define GPS_V3_UI_BLOCKSVIEW_BLOCKART_H_
+#ifndef GPS_UI_BLOCKSVIEW_BLOCKART_H_
+#define GPS_UI_BLOCKSVIEW_BLOCKART_H_
 
 #include <set>
 #include <string>
@@ -101,4 +101,4 @@ class BlockArt {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_BLOCKSVIEW_BLOCKART_H_
+#endif  // GPS_UI_BLOCKSVIEW_BLOCKART_H_

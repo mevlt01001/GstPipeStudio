@@ -128,7 +128,7 @@ int main() {
               SuggestFor("/demo").folder.empty());
   }
 
-  os::TempFolder tmp("gps-v3-package");
+  os::TempFolder tmp("gps-package");
   const std::string tools = tmp.path() + "/tools", kit = tmp.path() + "/kit",
                     out = tmp.path() + "/out", seen = tmp.path() + "/seen";
   for (const char* tool : {"pkg-config", "c++"}) {

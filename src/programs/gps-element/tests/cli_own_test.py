@@ -101,8 +101,8 @@ def main():
         conf = os.path.join(folder, "p.conf")
         code, d = run("gps-import", "--output", conf, "videotestsrc num-buffers=3 ! gpsown ! fakesink")
         check(code == 0 and d["elements"] == 3, f"gps-import: {d}")
-        code, d = run("gps-update", conf)
-        check(d["status"] == "ok", f"gps-update: {d.get('message')}")
+        code, d = run("gps-check", conf)
+        check(d["status"] == "ok", f"gps-check: {d.get('message')}")
         code, d = run("gps-run", conf)
         check(code == 0 and d["status"] == "eos", f"gps-run: {d}")
         code, d = run("gps-monitor", conf)
@@ -116,11 +116,11 @@ def main():
         check(os.path.isfile(os.path.join(folder, "out/plugins/libgstgpsown.so")), "gps-ship takes it along")
 
         print("-- --help, by the name it was called")
-        for program in ("doc", "doctor", "element", "import", "inspect", "mcp", "monitor", "project", "run", "ship", "update"):
-            link = os.path.join(folder, f"gps-{program}-v3")
+        for program in ("check", "doctor", "edit", "element", "import", "inspect", "mcp", "monitor", "project", "run", "ship"):
+            link = os.path.join(folder, f"gps-{program}-mine")
             os.symlink(os.path.join(os.path.realpath(BIN), f"gps-{program}"), link)
             p = subprocess.run([link, "--help"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30, env=env)
-            check(p.returncode == 0 and p.stdout.startswith(f"Usage: gps-{program}-v3 ") and ("Exit: 0 " in p.stdout or program == "mcp") and not p.stderr
+            check(p.returncode == 0 and p.stdout.startswith(f"Usage: gps-{program}-mine ") and ("Exit: 0 " in p.stdout or program == "mcp") and not p.stderr
                   and max(map(len, p.stdout.splitlines())) <= 90, f"gps-{program} --help: {p.returncode} {p.stdout[:80]} {p.stderr[:80]}")
     finally:
         shutil.rmtree(folder)

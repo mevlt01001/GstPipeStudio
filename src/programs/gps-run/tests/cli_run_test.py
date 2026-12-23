@@ -1,4 +1,4 @@
-"""gps-run: JSON schema of SPEC 7, exit codes (0 eos, 1 failure, 2 usage, 3 refused), parameters, SIGINT."""
+"""gps-run: the JSON it prints, exit codes (0 eos, 1 failure, 2 usage, 3 refused), parameters, SIGINT."""
 import os
 import signal
 import subprocess

@@ -94,7 +94,7 @@ int main() {
   s.busy = true;
   GPS_CHECK(Off(Command::kDelete, s, "busy") && Off(Command::kRun, s, "busy"));
 
-  std::puts("-- Run: the engine, validation and its verdict, in v2's order");
+  std::puts("-- Run: the engine, validation and its verdict, in this order");
   s = Ready();
   s.engine_ready = false;
   GPS_CHECK(Off(Command::kRun, s, "GStreamer is not ready") &&

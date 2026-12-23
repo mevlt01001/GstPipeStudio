@@ -1,10 +1,10 @@
 // catalog.h – what the registry tells about element factories, as plain values.
-// Secret (C46): how factory information is shown to the rest of v3 (entries,
-// pad templates, properties, the registry's summary). Filled by gst.registry;
+// Secret: how factory information is shown to the other modules (entries, pad
+// templates, properties, the registry's summary). Filled by gst.registry;
 // nobody outside gst.* sees GStreamer for it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_CATALOG_CATALOG_H_
-#define GPS_V3_MODEL_CATALOG_CATALOG_H_
+#ifndef GPS_MODEL_CATALOG_CATALOG_H_
+#define GPS_MODEL_CATALOG_CATALOG_H_
 
 #include <string>
 #include <vector>
@@ -81,4 +81,4 @@ struct VersionInfo {
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_CATALOG_CATALOG_H_
+#endif  // GPS_MODEL_CATALOG_CATALOG_H_

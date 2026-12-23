@@ -4,8 +4,8 @@
 // date before each tool. Otherwise it is this program's own, and it stays so
 // while that has work that is not saved.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_AI_TOOLS_DESK_H_
-#define GPS_V3_AI_TOOLS_DESK_H_
+#ifndef GPS_AI_TOOLS_DESK_H_
+#define GPS_AI_TOOLS_DESK_H_
 
 #include <functional>
 #include <optional>
@@ -65,4 +65,4 @@ class Desk {
 
 }  // namespace gps::ai
 
-#endif  // GPS_V3_AI_TOOLS_DESK_H_
+#endif  // GPS_AI_TOOLS_DESK_H_

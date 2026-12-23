@@ -1,11 +1,12 @@
 // module.h – a packaged pipeline: one shared library that is both a C module
-// and a GStreamer plugin. Secret (C53): how the runtime's C calls
-// (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and
-// a new start are; and how the same pipeline is an element. This header is all
-// the source ship.package writes needs, so it includes nothing.
+// and a GStreamer plugin.
+// Secret: how the runtime's C calls (sdk/runtime's abi.h) drive a live
+// pipeline: threads, locks, what a stop and a new start are; and how the same
+// pipeline is an element. This header is all the source ship.package writes
+// needs, so it includes nothing.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_SHIP_MODULE_MODULE_H_
-#define GPS_V3_SHIP_MODULE_MODULE_H_
+#ifndef GPS_SHIP_MODULE_MODULE_H_
+#define GPS_SHIP_MODULE_MODULE_H_
 
 namespace gps::ship {
 
@@ -32,4 +33,4 @@ const void* PluginFace(const char* manifest,
     return ::gps::ship::PluginFace(manifest, plan);             \
   }
 
-#endif  // GPS_V3_SHIP_MODULE_MODULE_H_
+#endif  // GPS_SHIP_MODULE_MODULE_H_

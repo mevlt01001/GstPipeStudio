@@ -3,8 +3,8 @@
 // whether what validation last said is still about it, and what the file says
 // of it (complete; the number new names continue from).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_SESSION_SESSION_H_
-#define GPS_V3_DOC_SESSION_SESSION_H_
+#ifndef GPS_DOC_SESSION_SESSION_H_
+#define GPS_DOC_SESSION_SESSION_H_
 
 #include <cstdint>
 #include <functional>
@@ -171,4 +171,4 @@ class Session {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_SESSION_SESSION_H_
+#endif  // GPS_DOC_SESSION_SESSION_H_

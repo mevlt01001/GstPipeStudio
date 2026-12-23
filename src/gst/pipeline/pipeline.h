@@ -1,14 +1,14 @@
 // pipeline.h – a live GStreamer pipeline built from a Plan; no GStreamer
-// header, so engine code stays GStreamer-free. Secret (C3): building elements,
-// Request and Sometimes pads, linking them as they appear (pad-added), caps
-// filters, state changes, bus messages and whom they belong to, EOS, teardown,
-// the pad probes that count what flows. Free src pads stay free (a run), get a
-// temporary end (a validation) or become ghost pads of the bin (BinHost); a
-// host program gives and takes frames at the free pads it names (frames.h,
-// C51).
+// header, so engine code stays GStreamer-free.
+// Secret: building elements, Request and Sometimes pads, linking them as they
+// appear (pad-added), caps filters, state changes, bus messages and whom they
+// belong to, EOS, teardown, the pad probes that count what flows. Free src pads
+// stay free (a run), get a temporary end (a validation) or become ghost pads of
+// the bin (BinHost); a host program gives and takes frames at the free pads it
+// names (frames.h).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_PIPELINE_PIPELINE_H_
-#define GPS_V3_GST_PIPELINE_PIPELINE_H_
+#ifndef GPS_GST_PIPELINE_PIPELINE_H_
+#define GPS_GST_PIPELINE_PIPELINE_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -179,4 +179,4 @@ class LivePipeline {
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_PIPELINE_PIPELINE_H_
+#endif  // GPS_GST_PIPELINE_PIPELINE_H_

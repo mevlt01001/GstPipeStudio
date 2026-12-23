@@ -308,7 +308,7 @@ void Document::Redo() {
 }
 
 // On the clipboard a part is .conf text: another tab, another studio and
-// gps-doc read it.
+// gps-edit read it.
 void Document::Copy() const {
   const Boxes boxes = BoxesIn(canvas_->selection());
   QApplication::clipboard()->setText(QString::fromStdString(

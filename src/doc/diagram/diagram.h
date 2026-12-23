@@ -1,12 +1,12 @@
 // diagram.h – what of a document is drawn, and where.
-// Secret (C13): which boxes a document has (its elements, then its template
+// Secret: which boxes a document has (its elements, then its template
 // references), the pad rows of each (a pad only a link names is drawn too),
 // which lines join them, and the size of a box no one measured. Where a box
 // goes is layoutengine's, or geometry's when some may not move; how big it is,
 // the caller's (only it knows its font).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_DIAGRAM_DIAGRAM_H_
-#define GPS_V3_DOC_DIAGRAM_DIAGRAM_H_
+#ifndef GPS_DOC_DIAGRAM_DIAGRAM_H_
+#define GPS_DOC_DIAGRAM_DIAGRAM_H_
 
 #include <map>
 #include <string>
@@ -41,4 +41,4 @@ std::map<std::string, layoutengine::Placed> Placement(
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_DIAGRAM_DIAGRAM_H_
+#endif  // GPS_DOC_DIAGRAM_DIAGRAM_H_

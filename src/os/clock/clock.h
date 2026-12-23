@@ -1,9 +1,9 @@
 // clock.h – how long it is since a moment, in milliseconds.
-// Secret (C57): which clock measures it (monotonic: a changed wall clock does
-// not move it) and how its unit is spelled.
+// Secret: which clock measures it (monotonic: a changed wall clock does not
+// move it) and how its unit is spelled.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_OS_CLOCK_CLOCK_H_
-#define GPS_V3_OS_CLOCK_CLOCK_H_
+#ifndef GPS_OS_CLOCK_CLOCK_H_
+#define GPS_OS_CLOCK_CLOCK_H_
 
 #include <chrono>
 
@@ -18,4 +18,4 @@ double MsSince(Moment since);
 
 }  // namespace gps::os
 
-#endif  // GPS_V3_OS_CLOCK_CLOCK_H_
+#endif  // GPS_OS_CLOCK_CLOCK_H_

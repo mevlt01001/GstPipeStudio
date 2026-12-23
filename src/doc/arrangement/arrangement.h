@@ -1,12 +1,12 @@
 // arrangement.h – where the user put the boxes, while the document is open.
-// Secret (C67): how long a place given by hand is kept. A move is no change of
-// the document: it is never saved (docs/TEMPLATE_PLAN.md, D21) and the next
-// opening lays everything out anew. Until a box is moved the layout places all
-// of them; from then on none moves by itself, and only new ones are placed. A
-// move is undone among the document's own steps, in the order they were made.
+// Secret: how long a place given by hand is kept. A move is no change of the
+// document: it is never saved (docs/TEMPLATE_PLAN.md, D21) and the next opening
+// lays everything out anew. Until a box is moved the layout places all of them;
+// from then on none moves by itself, and only new ones are placed. A move is
+// undone among the document's own steps, in the order they were made.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_ARRANGEMENT_ARRANGEMENT_H_
-#define GPS_V3_DOC_ARRANGEMENT_ARRANGEMENT_H_
+#ifndef GPS_DOC_ARRANGEMENT_ARRANGEMENT_H_
+#define GPS_DOC_ARRANGEMENT_ARRANGEMENT_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -65,4 +65,4 @@ class Arrangement {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_ARRANGEMENT_ARRANGEMENT_H_
+#endif  // GPS_DOC_ARRANGEMENT_ARRANGEMENT_H_

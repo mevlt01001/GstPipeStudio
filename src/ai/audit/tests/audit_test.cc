@@ -63,7 +63,8 @@ int main() {
   GPS_CHECK(stat(file.c_str(), &st) == 0 && (st.st_mode & 0777) == 0600);
 
   std::puts(
-      "-- a file of v2's: anybody could read it, its keys are sorted; a line "
+      "-- an older version's file: anybody could read it, its keys are sorted; "
+      "a line "
       "that was cut off");
   os::WriteFileAtomic(file, "{\"ok\":true,\"seq\":41}\n{\"seq\":77,\"o");
   chmod(file.c_str(), 0644);

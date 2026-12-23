@@ -1,15 +1,15 @@
 // store.h – the custom elements on the disk: one folder each.
-// Secret (C31): the folders' layout, plugin.json's place and the keys it has
-// besides the definition's, what makes a folder an element, how a half-written
-// one is never seen; how a build is remembered, so that only a module that was
+// Secret: the folders' layout, plugin.json's place and the keys it has besides
+// the definition's, what makes a folder an element, how a half-written one is
+// never seen; how a build is remembered, so that only a module that was
 // verified, from the sources as they are, is installed; what makes GStreamer
 // notice a new module. Nothing is kept in memory: every answer is read from the
 // disk.
 //   <root>/<id>/plugin.json, <id>.cpp, CMakeLists.txt, build/,
 //   .build-status.json    <root>/.bin/libgst<id>.so
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_STORE_STORE_H_
-#define GPS_V3_FORGE_STORE_STORE_H_
+#ifndef GPS_FORGE_STORE_STORE_H_
+#define GPS_FORGE_STORE_STORE_H_
 
 #include <map>
 #include <optional>
@@ -124,4 +124,4 @@ class Store {
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_STORE_STORE_H_
+#endif  // GPS_FORGE_STORE_STORE_H_

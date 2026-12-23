@@ -1,10 +1,10 @@
 // policy.h – how long things may take, when a validation has seen enough, and
-// what a run that met a problem ends as. Secret (C18): the numbers and the
-// verdicts. No GStreamer; every waiting time of a run or validation lives here
-// only.
+// what a run that met a problem ends as.
+// Secret: the numbers and the verdicts. No GStreamer; every waiting time of a
+// run or validation lives here only.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_POLICY_POLICY_H_
-#define GPS_V3_ENGINE_POLICY_POLICY_H_
+#ifndef GPS_ENGINE_POLICY_POLICY_H_
+#define GPS_ENGINE_POLICY_POLICY_H_
 
 #include <optional>
 #include <string>
@@ -15,9 +15,8 @@
 
 namespace gps::engine::policy {
 
-constexpr std::int64_t kEosWaitMs =
-    1500;  // after a stop request EOS gets this long to
-           // come back (v2 session.cpp:10)
+constexpr std::int64_t kEosWaitMs = 1500;  // after a stop request EOS gets this
+                                           // long to come back
 constexpr std::int64_t kStopForceKillMs =
     6000;  // a program asked to stop ends by then even if GStreamer hangs:
            // kEosWaitMs, then what a heavy pipeline takes to come down
@@ -28,7 +27,7 @@ constexpr std::int64_t kMaxProbeMs =
     10'000;  // how long an import may play what it imports
 constexpr std::int64_t kStudioProbeMs =
     1000;  // the studio's imports (the window, MCP) play this long, to find
-           // the pads that come later; gps-import's own default is 0 (v2's)
+           // the pads that come later; gps-import's own default is 0
 static_assert(kStopForceKillMs > kEosWaitMs,
               "the forced end must leave EOS its time");
 
@@ -49,7 +48,7 @@ std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text);
 // pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
 std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free);
 
-// ---- validation (v2 gstreamer/session.cpp update())
+// ---- validation
 
 constexpr std::int64_t kDefaultValidateTimeoutMs =
     10'000;  // for the first buffers, once every element has started
@@ -105,4 +104,4 @@ bool Complete(const Report& report);
 
 }  // namespace gps::engine::policy
 
-#endif  // GPS_V3_ENGINE_POLICY_POLICY_H_
+#endif  // GPS_ENGINE_POLICY_POLICY_H_

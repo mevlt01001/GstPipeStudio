@@ -1,11 +1,11 @@
 // filewatch.h – tells when a file changed on the disk.
-// Secret (C17): how Qt is made to tell it: editors and the studio replace a
-// file instead of writing into it, after which Qt watches nothing, so its
-// folder is watched too; what comes in a burst is told once, when it is over.
-// It may tell of what was no change: who listens looks at the file.
+// Secret: how Qt is made to tell it: editors and the studio replace a file
+// instead of writing into it, after which Qt watches nothing, so its folder is
+// watched too; what comes in a burst is told once, when it is over. It may tell
+// of what was no change: who listens looks at the file.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_FILEWATCH_H_
-#define GPS_V3_QTUI_FILEWATCH_H_
+#ifndef GPS_QTUI_FILEWATCH_H_
+#define GPS_QTUI_FILEWATCH_H_
 
 #include <QFileSystemWatcher>
 #include <QObject>
@@ -35,4 +35,4 @@ class FileWatch : public QObject {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_FILEWATCH_H_
+#endif  // GPS_QTUI_FILEWATCH_H_

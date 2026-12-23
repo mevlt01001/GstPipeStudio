@@ -5,8 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cli"))
-from clitest import check, check_eq, finish, conf  # noqa: E402
+from clitest import check, check_eq, finish, conf
 
 FRAME = 384  # 16x16 I420
 CAPS = "video/x-raw, format=(string)I420, width=(int)16, height=(int)16"

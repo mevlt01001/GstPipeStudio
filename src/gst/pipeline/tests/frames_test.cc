@@ -180,8 +180,7 @@ int main(int argc, char** argv) {
     GPS_CHECK_EQ(Finish(*empty), std::string("eos"));
   }
 
-  // The host's frames beside a source of the pipeline's own: one end for both
-  // (v2 never ended).
+  // The host's frames beside a source of the pipeline's own: one end for both.
   {
     Plan both = filter;
     both.elements.push_back(El("v", "videotestsrc", {{"is-live", "true"}}));

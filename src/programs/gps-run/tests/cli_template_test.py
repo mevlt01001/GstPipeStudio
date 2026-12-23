@@ -1,5 +1,4 @@
-"""gps-run and gps-update on .conf files that reference templates (v2 never tested this,
-docs/v3/evidence/hydrogen-step2-templates-gstgpsconf.md C): the project's templates/ folder, GPS_TEMPLATE_PATH,
+"""gps-run and gps-check on .conf files that reference templates: the project's templates/ folder, GPS_TEMPLATE_PATH,
 a nested reference, parameters, a run-time parameter through a member, and the errors. With a second argument (the
 plugin folder) also libgstgpsconf.so: a referencing .conf is an element too."""
 import json
@@ -42,8 +41,8 @@ def project(name, ref_keys, extra=""):
 
 
 def main():
-    run_exe, update_exe = os.path.join(sys.argv[1], "gps-run"), os.path.join(sys.argv[1], "gps-update")
-    base = tempfile.mkdtemp(prefix="gps-v3-templates-")
+    run_exe, check_exe = os.path.join(sys.argv[1], "gps-run"), os.path.join(sys.argv[1], "gps-check")
+    base = tempfile.mkdtemp(prefix="gps-templates-")
     proj, lib = os.path.join(base, "project"), os.path.join(base, "lib")
     os.makedirs(os.path.join(proj, "templates"))
     os.makedirs(lib)
@@ -54,7 +53,7 @@ def main():
         write(plan, project("cam", "prop.frames=5\nprop.width=640\n"))
         code, d = run(run_exe, plan)
         check((code, d.get("status")) == (0, "eos"), f"run through a reference: {code} {d}")
-        code, d = run(update_exe, plan)
+        code, d = run(check_exe, plan)
         check(code == 0 and d.get("status") == "ok" and d.get("complete"), f"update through a reference: {d.get('status')} {d.get('message')}")
         widths = [p["caps"] for p in d.get("pads", []) if p["element"].startswith("videotestsrc") and p["isSrc"]]
         check(widths and "width=(int)640" in widths[0], f"the caps-field parameter reached the link: {widths}")
@@ -68,13 +67,13 @@ def main():
         write(os.path.join(lib, "rig.conf"), "[template:c#1]\ntemplate=cam\nprop.frames=5\n\n[expose:frames]\ntarget=c#1.v.num-buffers\n")
         write(os.path.join(lib, "cam.conf"), CAM)
         shutil.rmtree(os.path.join(proj, "templates"))
-        # rig's own members are the names its inner copy was placed under (videotestsrc_0, capsfilter_1), as in v2
+        # rig's own members are the names its inner copy was placed under (videotestsrc_0, capsfilter_1)
         write(plan, "[template:rig#1]\ntemplate=rig\nprop.frames=4\n\n[element:k]\nfactory=fakesink\n\n"
                     "[link:0]\nsrc=rig#1\nsrcpad=capsfilter_1.src\nsink=k\nsinkpad=sink\n")
         code, d = run(run_exe, plan, env={"GPS_TEMPLATE_PATH": ""})
         check(code == 1 and d.get("status") == "error" and "template rig: not found in" in d.get("message", ""), f"no library: {code} {d}")
-        code, d = run(update_exe, plan, env={"GPS_TEMPLATE_PATH": ""})
-        check(code == 0 and d.get("status") == "error" and "run.conf" in d.get("message", ""), f"update, no library: {d}")
+        code, d = run(check_exe, plan, env={"GPS_TEMPLATE_PATH": ""})
+        check(code == 0 and d.get("status") == "error" and "run.conf" in d.get("message", ""), f"check, no library: {d}")
         code, d = run(run_exe, plan, env={"GPS_TEMPLATE_PATH": "/nonexistent:" + lib})
         check((code, d.get("status")) == (0, "eos"), f"run with a nested library reference: {code} {d}")
 

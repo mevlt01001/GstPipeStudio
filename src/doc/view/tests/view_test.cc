@@ -24,7 +24,7 @@
 int main() {
   namespace doc = gps::doc;
   using gps::model::Graph;
-  const gps::os::TempFolder tmp("gps-v3-view");
+  const gps::os::TempFolder tmp("gps-view");
   gps::testing::FakeEngine engine;
   engine.Knows("videotestsrc", "<src", {"pattern"});
   engine.Knows("compositor", "<src|sink_%u?");

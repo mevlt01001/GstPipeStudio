@@ -1,11 +1,11 @@
 // planning.h – the Plan to run, taken out of a document.
-// Secret (C23): which part of a document runs. Presentation (group, name,
-// complete, revision, template copy bookkeeping) is dropped; run-time
-// parameters become Plan::Param. Run-time values are gst.pipeline's to apply;
-// template references are opened by doc.templates before planning.
+// Secret: which part of a document runs. Presentation (group, name, complete,
+// revision, template copy bookkeeping) is dropped; run-time parameters become
+// Plan::Param. Run-time values are gst.pipeline's to apply; template references
+// are opened by doc.templates before planning.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_PLANNING_PLANNING_H_
-#define GPS_V3_DOC_PLANNING_PLANNING_H_
+#ifndef GPS_DOC_PLANNING_PLANNING_H_
+#define GPS_DOC_PLANNING_PLANNING_H_
 
 #include <functional>
 #include <string>
@@ -45,4 +45,4 @@ model::Plan Reached(
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_PLANNING_PLANNING_H_
+#endif  // GPS_DOC_PLANNING_PLANNING_H_

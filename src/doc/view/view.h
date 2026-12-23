@@ -1,15 +1,15 @@
 // view.h – what a document shows of itself: each box's pads, what a selected
 // box or link shows, the factories it needs, and a reference's file.
-// Secret (C37's rules, without a screen): which of the catalog's answers a
-// box shows (an element's pad templates, a reference's open pads); what a
-// selection shows (an element's factory and values, a reference's template,
-// parameters and values, a link's caps and its sink pad's properties); which
-// factories a document asks the catalog for (those of the templates it
-// refers to too); which file a reference's box opens. Any interface draws
-// these; it asks the catalog that is kept (doc::Library).
+// Secret: which of the catalog's answers a box shows (an element's pad
+// templates, a reference's open pads); what a selection shows (an element's
+// factory and values, a reference's template, parameters and values, a link's
+// caps and its sink pad's properties); which factories a document asks the
+// catalog for (those of the templates it refers to too); which file a
+// reference's box opens. Any interface draws these; it asks the catalog that is
+// kept (doc::Library).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_VIEW_VIEW_H_
-#define GPS_V3_DOC_VIEW_VIEW_H_
+#ifndef GPS_DOC_VIEW_VIEW_H_
+#define GPS_DOC_VIEW_VIEW_H_
 
 #include <map>
 #include <optional>
@@ -78,4 +78,4 @@ std::optional<std::string> TemplatePathOf(const Session& session,
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_VIEW_VIEW_H_
+#endif  // GPS_DOC_VIEW_VIEW_H_

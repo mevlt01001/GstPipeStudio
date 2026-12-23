@@ -1,11 +1,11 @@
 // disknotice.h – the strip over a document that says its file was changed by
 // another program, and asks what to do.
-// Secret (C37): when the file is looked at (it changed, the document can take
-// a change again), and in which words what doc::Session::CheckDisk found is
-// told: a strip while there is something to choose, else a word in passing.
+// Secret: when the file is looked at (it changed, the document can take a
+// change again), and in which words what doc::Session::CheckDisk found is told:
+// a strip while there is something to choose, else a word in passing.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_DISKNOTICE_DISKNOTICE_H_
-#define GPS_V3_UI_DISKNOTICE_DISKNOTICE_H_
+#ifndef GPS_UI_DISKNOTICE_DISKNOTICE_H_
+#define GPS_UI_DISKNOTICE_DISKNOTICE_H_
 
 #include <functional>
 #include <string>
@@ -58,4 +58,4 @@ class DiskNotice : public QFrame {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_DISKNOTICE_DISKNOTICE_H_
+#endif  // GPS_UI_DISKNOTICE_DISKNOTICE_H_

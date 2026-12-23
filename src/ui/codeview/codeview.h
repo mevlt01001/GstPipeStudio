@@ -1,11 +1,10 @@
 // codeview.h – an editor for a script or C++.
-// Secret (C37, the editor): how code is written and read on the screen: its
-// colours, the line numbers, the lit lines, a problem under its words, the
-// words offered while typing, and the indent Enter and Tab keep. It knows no
-// element.
+// Secret: how code is written and read on the screen: its colours, the line
+// numbers, the lit lines, a problem under its words, the words offered while
+// typing, and the indent Enter and Tab keep. It knows no element.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_CODEVIEW_CODEVIEW_H_
-#define GPS_V3_UI_CODEVIEW_CODEVIEW_H_
+#ifndef GPS_UI_CODEVIEW_CODEVIEW_H_
+#define GPS_UI_CODEVIEW_CODEVIEW_H_
 
 #include <string>
 #include <vector>
@@ -105,4 +104,4 @@ class CodeView : public QPlainTextEdit {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_CODEVIEW_CODEVIEW_H_
+#endif  // GPS_UI_CODEVIEW_CODEVIEW_H_

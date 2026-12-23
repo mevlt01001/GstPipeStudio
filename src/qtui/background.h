@@ -1,10 +1,10 @@
 // background.h – work done off the GUI thread, its end told back on it.
-// Secret (C17, with theme.h): the threads, and how a result crosses back to
-// the thread that asked (Qt's queued calls). The GUI never waits for the
-// engine: every engine call goes through here.
+// Secret: the threads, and how a result crosses back to the thread that asked
+// (Qt's queued calls). The GUI never waits for the engine: every engine call
+// goes through here.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_BACKGROUND_H_
-#define GPS_V3_QTUI_BACKGROUND_H_
+#ifndef GPS_QTUI_BACKGROUND_H_
+#define GPS_QTUI_BACKGROUND_H_
 
 #include <functional>
 #include <memory>
@@ -38,4 +38,4 @@ class Background {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_BACKGROUND_H_
+#endif  // GPS_QTUI_BACKGROUND_H_

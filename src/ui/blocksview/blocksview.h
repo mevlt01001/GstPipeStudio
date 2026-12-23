@@ -1,10 +1,10 @@
 // blocksview.h – a script's blocks, read and changed by hand.
-// Secret (C37, the blocks): how blocks look, are hit and are dragged, and how a
-// slot is written in. What a change makes of the script is forge.blocks'
-// (edit.h); whether that script is right, the studio asks the language.
+// Secret: how blocks look, are hit and are dragged, and how a slot is written
+// in. What a change makes of the script is forge.blocks' (edit.h); whether that
+// script is right, the studio asks the language.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_BLOCKSVIEW_BLOCKSVIEW_H_
-#define GPS_V3_UI_BLOCKSVIEW_BLOCKSVIEW_H_
+#ifndef GPS_UI_BLOCKSVIEW_BLOCKSVIEW_H_
+#define GPS_UI_BLOCKSVIEW_BLOCKSVIEW_H_
 
 #include <optional>
 #include <set>
@@ -96,4 +96,4 @@ class BlocksView : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_BLOCKSVIEW_BLOCKSVIEW_H_
+#endif  // GPS_UI_BLOCKSVIEW_BLOCKSVIEW_H_

@@ -1,13 +1,13 @@
-// hotexit.h – one document's part in hot exit: when its unsaved work is
-// written to the backups, and when its backup goes.
-// Secret (C25, hot exit): the wait after a change; that work not saved is
-// written and a document that is what its file holds has no backup; that the
-// backup it was reopened from is the one it goes on writing. The caller gives
-// the time and calls Write when it is due (and when the program quits). Of the
-// backups' files it knows nothing (doc.backups).
+// hotexit.h – one document's part in hot exit: when its unsaved work is written
+// to the backups, and when its backup goes.
+// Secret: the wait after a change; that work not saved is written and a
+// document that is what its file holds has no backup; that the backup it was
+// reopened from is the one it goes on writing. The caller gives the time and
+// calls Write when it is due (and when the program quits). Of the backups'
+// files it knows nothing (doc.backups).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_HOTEXIT_HOTEXIT_H_
-#define GPS_V3_DOC_HOTEXIT_HOTEXIT_H_
+#ifndef GPS_DOC_HOTEXIT_HOTEXIT_H_
+#define GPS_DOC_HOTEXIT_HOTEXIT_H_
 
 #include <chrono>
 #include <optional>
@@ -42,4 +42,4 @@ class HotExit {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_HOTEXIT_HOTEXIT_H_
+#endif  // GPS_DOC_HOTEXIT_HOTEXIT_H_

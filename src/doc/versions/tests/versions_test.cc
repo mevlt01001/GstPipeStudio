@@ -11,7 +11,7 @@
 #include "testing/check.h"
 
 int main() {
-  const gps::os::TempFolder tmp("gps-v3-versions");
+  const gps::os::TempFolder tmp("gps-versions");
   const std::string file = tmp.path() + "/cam.conf";
 
   std::puts("-- nothing to keep: no file yet, or the same text");

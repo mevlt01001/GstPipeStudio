@@ -1,10 +1,10 @@
 // theme.h – the studio's colours and fonts, put on the whole application.
-// Secret (C17, with background.h): the two schemes, dark and light (GStreamer
-// blue designs, NVIDIA green runs; docs/v3/step9-ui.md), which one the system
-// wants, and how Qt is told (the Fusion style and one palette).
+// Secret: the two schemes, dark and light (GStreamer blue designs, NVIDIA green
+// runs), which one the system wants, and how Qt is told (the Fusion style and
+// one palette).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_THEME_H_
-#define GPS_V3_QTUI_THEME_H_
+#ifndef GPS_QTUI_THEME_H_
+#define GPS_QTUI_THEME_H_
 
 #include <optional>
 #include <string>
@@ -80,4 +80,4 @@ bool IsSchemeChange(const QEvent& event);
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_THEME_H_
+#endif  // GPS_QTUI_THEME_H_

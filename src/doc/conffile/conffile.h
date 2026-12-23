@@ -1,12 +1,11 @@
 // conffile.h – turns .conf text into a Graph and a Graph into .conf text.
-// Secret (C20): the text syntax. v3 reads and writes v2's format (version=1)
-// unchanged: sections [gstpipestudio], [element:<name>], [link:<n>],
-// [expose:<name>], [template:<id>]; key=value lines with \\, \n and \r escaped;
-// '#' starts a comment; unknown sections and keys (old x=, y= included) are
-// ignored.
+// Secret: the text syntax. The format (version=1) is the first release's:
+// sections [gstpipestudio], [element:<name>], [link:<n>], [expose:<name>],
+// [template:<id>]; key=value lines with \\, \n and \r escaped; '#' starts a
+// comment; unknown sections and keys (old x=, y= included) are ignored.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_CONFFILE_CONFFILE_H_
-#define GPS_V3_DOC_CONFFILE_CONFFILE_H_
+#ifndef GPS_DOC_CONFFILE_CONFFILE_H_
+#define GPS_DOC_CONFFILE_CONFFILE_H_
 
 #include <string>
 #include <string_view>
@@ -29,4 +28,4 @@ std::string WriteConf(const model::Graph& graph);
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_CONFFILE_CONFFILE_H_
+#endif  // GPS_DOC_CONFFILE_CONFFILE_H_

@@ -1,5 +1,4 @@
-// padkey_test.cc – the pad naming scheme (v2 plan_test identities,
-// pipeline_test padRefs).
+// padkey_test.cc – the pad naming scheme.
 // SPDX-License-Identifier: MIT
 #include "model/padkey/padkey.h"
 

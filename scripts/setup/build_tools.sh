@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_build_tools.sh – makes sure the tools that build GstPipeStudio are on this system (it uses apt).
+# build_tools.sh – makes sure the tools that build GstPipeStudio are on this system (it uses apt).
 set -euo pipefail
 
 MIN_CMAKE=3.16

@@ -1,6 +1,5 @@
-// theme.cc – see theme.h. The values are the "combined" direction of the
-// design (docs/v3/step9-ui.md §2): a neutral graphite or paper, GStreamer's
-// blue for designing, NVIDIA's green for running, GStreamer's red for errors.
+// theme.cc – see theme.h. A neutral graphite or paper, GStreamer's blue for
+// designing, NVIDIA's green for running, GStreamer's red for errors.
 // SPDX-License-Identifier: MIT
 #include "qtui/theme.h"
 

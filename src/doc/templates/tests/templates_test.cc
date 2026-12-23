@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
   std::puts(
       "-- files: <folder>/templates first, then the libraries; nested "
       "references from the template's folder; cycles");
-  char base[] = "/tmp/gps-v3-templates-XXXXXX";
+  char base[] = "/tmp/gps-templates-XXXXXX";
   GPS_CHECK(mkdtemp(base) != nullptr);
   const std::string project = std::string(base) + "/project",
                     lib = std::string(base) + "/lib";

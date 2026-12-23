@@ -10,17 +10,17 @@ import check_uses  # noqa: E402
 
 
 def with_head(rel, body):
-    """A C++ file of v3/<rel> as rule 4 wants it around body."""
+    """A C++ file at <rel> as rule 4 wants it around body."""
     head = f"// {os.path.basename(rel)} – a test file.\n{check_uses.LICENSE}\n"
     if not rel.endswith(".h"):
         return head + body
-    guard = "GPS_V3_" + "".join(c if c.isalnum() else "_" for c in rel.upper()) + "_"
+    guard = "GPS_" + "".join(c if c.isalnum() else "_" for c in rel.upper()) + "_"
     return f"{head}#ifndef {guard}\n#define {guard}\n{body}\n#endif  // {guard}\n"
 
 
 def tree(files):
-    """A temporary <tmp>/v3 root holding files ({relative path: text}); a C++ text gets its head unless it has one."""
-    root = os.path.join(tempfile.mkdtemp(), "v3")
+    """A temporary source root holding files ({relative path: text}); a C++ text gets its head unless it has one."""
+    root = os.path.join(tempfile.mkdtemp(), "src")
     for rel, text in files.items():
         path = os.path.join(root, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -39,8 +39,8 @@ CLEAN = {
     "gst/base/CMakeLists.txt": "gps_module(gst.base SOURCES gst.cc LIBS PkgConfig::GST)\n",
     "gst/base/gst.h": "#include <gst/gst.h>\n",
     "gst/base/gst.cc": "#include <gst/gst.h>\n",
-    "gates/run/CMakeLists.txt": "gps_program(gates.run gps-run SOURCES main.cc\n            DEPS b.y gst.base)\n",
-    "gates/run/main.cc": '#include "b/y/y.h"\n#include "gst/base/gst.h"\n',
+    "programs/run/CMakeLists.txt": "gps_program(programs.run gps-run SOURCES main.cc\n            DEPS b.y gst.base)\n",
+    "programs/run/main.cc": '#include "b/y/y.h"\n#include "gst/base/gst.h"\n',
 }
 
 
@@ -54,8 +54,8 @@ class CheckUsesTest(unittest.TestCase):
     def test_clean_tree(self):
         mods, found, levels = check_uses.check(tree(CLEAN))
         self.assertEqual(found, [])
-        self.assertEqual(mods["gates.run"]["deps"], ["b.y", "gst.base"])  # the program name is not a dependency
-        self.assertEqual((levels["a.x"], levels["b.y"], levels["gates.run"]), (0, 1, 2))
+        self.assertEqual(mods["programs.run"]["deps"], ["b.y", "gst.base"])  # the program name is not a dependency
+        self.assertEqual((levels["a.x"], levels["b.y"], levels["programs.run"]), (0, 1, 2))
 
     def test_folder_follows_the_name(self):
         self.assertIn("a.z: lives in a/x, expected a/z",
@@ -92,13 +92,13 @@ class CheckUsesTest(unittest.TestCase):
         ok = {"qtui/CMakeLists.txt": "gps_module(qtui SOURCES theme.cc LIBS Qt6::Widgets)\n"
                                      "gps_test(qtui theme_test tests/theme_test.cc LIBS Qt6::Test)\n",
               "ui/canvas/CMakeLists.txt": "gps_module(ui.canvas SOURCES canvas.cc LIBS Qt6::Widgets)\n",
-              "gates/gstpipestudio/CMakeLists.txt": "gps_program(gates.gstpipestudio gstpipestudio SOURCES main.cc "
+              "programs/gstpipestudio/CMakeLists.txt": "gps_program(programs.gstpipestudio gstpipestudio SOURCES main.cc "
                                                     "LIBS Qt6::Widgets)\n"}
         self.assertEqual(problems(ok), [])
         found = problems({"b/y/CMakeLists.txt": "gps_module(b.y SOURCES y.cc DEPS a.x LIBS Qt6::Core)\n"
                                                "gps_test(b.y y_test tests/y_test.cc LIBS Qt6::Test)\n"})
-        self.assertEqual(found, ["b.y: LIBS Qt6::Core; Qt belongs to qtui, ui.* and gates.gstpipestudio",
-                                 "b.y: LIBS Qt6::Test; Qt belongs to qtui, ui.* and gates.gstpipestudio"])
+        self.assertEqual(found, ["b.y: LIBS Qt6::Core; Qt belongs to qtui, ui.* and programs.gstpipestudio",
+                                 "b.y: LIBS Qt6::Test; Qt belongs to qtui, ui.* and programs.gstpipestudio"])
 
     def test_gstreamer_only_in_face_headers(self):
         found = problems({"gst/base/other.h": "#include <gst/gst.h>\n", "gst/base/tests/fake.h": "#include <gst/gst.h>\n"})
@@ -112,13 +112,13 @@ class CheckUsesTest(unittest.TestCase):
             good.replace("// x.h – a test file.", "// y.h – a test file."): "the first line is its job: // x.h – <job>",
             good.replace("// x.h – a test file.\n", "// x.h – a test file.\n" + check_uses.LICENSE + "\n// More.\n", 1)
                 .replace(check_uses.LICENSE + "\n#ifndef", "#ifndef"): "its top comment ends with " + check_uses.LICENSE,
-            good.replace("GPS_V3_A_X_X_H_", "X_H"): "guarded by #ifndef/#define GPS_V3_A_X_X_H_ after its top comment, "
-                                                     "#endif  // GPS_V3_A_X_X_H_ last",
+            good.replace("GPS_A_X_X_H_", "X_H"): "guarded by #ifndef/#define GPS_A_X_X_H_ after its top comment, "
+                                                     "#endif  // GPS_A_X_X_H_ last",
             "// x.h – a test file.\n" + check_uses.LICENSE + "\n#pragma once\n": "guarded by #ifndef/#define "
-                "GPS_V3_A_X_X_H_ after its top comment, #endif  // GPS_V3_A_X_X_H_ last",
+                "GPS_A_X_X_H_ after its top comment, #endif  // GPS_A_X_X_H_ last",
         }
         for text, why in cases.items():
-            self.assertEqual(problems({"a/x/x.h": text}), ["v3/a/x/x.h: " + why], text)
+            self.assertEqual(problems({"a/x/x.h": text}), ["a/x/x.h: " + why], text)
 
     def test_unused_dependency(self):
         files = dict(CLEAN)

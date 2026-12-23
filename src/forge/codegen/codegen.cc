@@ -1,5 +1,5 @@
-// codegen.cc – see codegen.h. A file made since step 11a is in parts
-// (forge.parts); one made before keeps v2's marked regions.
+// codegen.cc – see codegen.h. A file made since 1.0 is in parts (forge.parts);
+// an older one keeps its marked regions.
 // SPDX-License-Identifier: MIT
 #include "forge/codegen/codegen.h"
 
@@ -122,7 +122,7 @@ std::string Properties(const Spec& spec) {
   return text + "    }\n";
 }
 
-// v2's region: identity, pads, properties and setup in one.
+// The older region: identity, pads, properties and setup in one.
 std::string Description(const Spec& spec) {
   return Identity(spec) + Pads(spec) + Properties(spec) +
          CodeOf(spec).setup(spec);

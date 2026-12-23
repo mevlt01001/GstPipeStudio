@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(gps::gst::Init(&argc, &argv, &why));
   const QApplication app(argc, argv);
   gps::qtui::Apply();
-  const gps::os::TempFolder out("gps-v3-gui-smoke");
+  const gps::os::TempFolder out("gps-gui-smoke");
   const std::string plugins = out.path() + "/plugins";
   gps::engine::SupervisorEngine engine(
       {std::getenv("GPS_WORKER"), {gps::forge::Binaries(plugins)}});

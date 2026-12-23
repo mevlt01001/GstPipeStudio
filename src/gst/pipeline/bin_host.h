@@ -1,16 +1,15 @@
 // bin_host.h – makes plans GStreamer elements of a plugin: one GstBin subclass
-// per plan; no GStreamer header, so the plugin's gate stays GStreamer-free.
-// Secret (C3, BinHost): GObject classes and properties, the plugin's
-// description and its file dependency. Each element builds its children and
-// ghost pads when it is made (so gst-inspect-1.0 sees them) and refuses NULL ->
-// READY with the reason when its plan could not be built. Its parameters are
-// properties typed like their targets (gst.value::CloneSpec; plain strings when
-// the plugin is loaded by its file name) and still reach the inner element once
-// it plays. Only plugins use it: the gstgpsconf gate and packaged pipelines
-// (step 1 decision 3).
+// per plan; no GStreamer header, so the plugin's own file stays GStreamer-free.
+// Secret: GObject classes and properties, the plugin's description and its file
+// dependency. Each element builds its children and ghost pads when it is made
+// (so gst-inspect-1.0 sees them) and refuses NULL -> READY with the reason when
+// its plan could not be built. Its parameters are properties typed like their
+// targets (gst.value::CloneSpec; plain strings when the plugin is loaded by its
+// file name) and still reach the inner element once it plays. Only plugins use
+// it: gstgpsconf and packaged pipelines.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_PIPELINE_BIN_HOST_H_
-#define GPS_V3_GST_PIPELINE_BIN_HOST_H_
+#ifndef GPS_GST_PIPELINE_BIN_HOST_H_
+#define GPS_GST_PIPELINE_BIN_HOST_H_
 
 #include <optional>
 #include <string>
@@ -73,4 +72,4 @@ const void* PluginDescription(const char* name, const char* description,
     return ::gps::gst::PluginDescription(#name, description, version, init); \
   }
 
-#endif  // GPS_V3_GST_PIPELINE_BIN_HOST_H_
+#endif  // GPS_GST_PIPELINE_BIN_HOST_H_

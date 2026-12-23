@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A package is a GStreamer element too. argv: the test packages' folder, the repository."""
+"""A package is a GStreamer element too. argv: the test packages' folder."""
 import os
 import re
 import shutil
@@ -7,8 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(sys.argv[2], "tests", "cli"))
-from clitest import check, check_eq, finish  # noqa: E402
+from clitest import check, check_eq, finish
 
 packages = sys.argv[1]
 tmp = tempfile.mkdtemp(prefix="gps-ship-")

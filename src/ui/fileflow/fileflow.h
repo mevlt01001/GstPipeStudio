@@ -1,12 +1,12 @@
 // fileflow.h – the file commands, and the question before a document is left.
-// Secret (C37, the file flow): which question comes before New, Open, Import
-// and closing (Save / Don't Save / Cancel); that Save goes to Save As when the
-// document is in no file; what Import asks, how long it plays to find late
-// pads, and that it opens a new document; the words of a failure. The window
-// shows what is opened or saved; this asks and writes.
+// Secret: which question comes before New, Open, Import and closing (Save /
+// Don't Save / Cancel); that Save goes to Save As when the document is in no
+// file; what Import asks, how long it plays to find late pads, and that it
+// opens a new document; the words of a failure. The window shows what is opened
+// or saved; this asks and writes.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_FILEFLOW_FILEFLOW_H_
-#define GPS_V3_UI_FILEFLOW_FILEFLOW_H_
+#ifndef GPS_UI_FILEFLOW_FILEFLOW_H_
+#define GPS_UI_FILEFLOW_FILEFLOW_H_
 
 #include <cstdint>
 #include <functional>
@@ -59,4 +59,4 @@ class FileFlow {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_FILEFLOW_FILEFLOW_H_
+#endif  // GPS_UI_FILEFLOW_FILEFLOW_H_

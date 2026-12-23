@@ -1,4 +1,4 @@
-"""Shared bits of the cli tests: run a helper, parse its one JSON line, tiny check functions."""
+"""clitest.py – what the tests of the command line programs share: run a helper, parse its one JSON line, tiny check functions."""
 import json
 import os
 import subprocess
@@ -23,7 +23,7 @@ def check_eq(actual, expected, text):
 
 def finish(name):
     print(f"{name}: {checks} checks, {failures} failures")
-    return 1 if failures else 0
+    return 1 if failures or not checks else 0
 
 
 class Tools:

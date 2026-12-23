@@ -1,4 +1,4 @@
-// clients.cc – see clients.h. v2 studio/agents/clients.
+// clients.cc – see clients.h.
 // SPDX-License-Identifier: MIT
 #include "ai/clients/clients.h"
 

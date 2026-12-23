@@ -1,4 +1,4 @@
-"""DeepStream scenarios on the GPU: every plan in plans/ goes through gps-update and gps-run (and the plugin for s6).
+"""deepstream_test.py – DeepStream on a real GPU: every plan in plans/ goes through gps-check and gps-run (s6 the plugin too).
 Usage: deepstream_test.py <bin dir> <plugin dir> <plans dir> <out dir> <group>      group: fast | infer | expose
 Writes <out dir>/deepstream-<group>.json and .md (status, timings and the caps of every pad).
 Exit codes: 0 pass, 1 failure, 77 skipped (no DeepStream elements)."""
@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cli"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "testing"))
 from clitest import check, check_eq, finish  # noqa: E402
 
 BIN, PLUGIN, PLANS, OUT, GROUP = sys.argv[1:6]
@@ -61,13 +61,13 @@ def has(caps, text):
 
 
 def update_plan(scenario, plan, timeout_ms=60000, expect_ok=True):
-    """gps-update must be ok and complete (expect_ok). Records status, timing and every pad's caps."""
-    code, obj, err, wall = tool("gps-update", plan, "--timeout-ms", str(timeout_ms), timeout=timeout_ms / 1000 + 30)
-    check(obj is not None, f"{scenario}: gps-update gave no JSON (exit {code}) {err[-300:]!r}")
+    """gps-check must be ok and complete (expect_ok). Records status, timing and every pad's caps."""
+    code, obj, err, wall = tool("gps-check", plan, "--timeout-ms", str(timeout_ms), timeout=timeout_ms / 1000 + 30)
+    check(obj is not None, f"{scenario}: gps-check gave no JSON (exit {code}) {err[-300:]!r}")
     if obj is None:
-        results.append({"scenario": scenario, "tool": "gps-update", "status": "no-json", "exit": code, "wall_ms": round(wall), "pads": []})
+        results.append({"scenario": scenario, "tool": "gps-check", "status": "no-json", "exit": code, "wall_ms": round(wall), "pads": []})
         return None
-    results.append({"scenario": scenario, "tool": "gps-update", "status": obj["status"], "message": obj["message"], "ms": round(obj["ms"]),
+    results.append({"scenario": scenario, "tool": "gps-check", "status": obj["status"], "message": obj["message"], "ms": round(obj["ms"]),
                     "wall_ms": round(wall), "complete": obj["complete"], "refused": obj["refused"], "missing": obj["missing"],
                     "pads": [{"element": p["element"], "pad": p["pad"], "dir": "src" if p["isSrc"] else "sink", "linked": p["linked"],
                               "temporaryEnd": p["temporaryEnd"], "caps": p["caps"]} for p in obj["pads"]]})

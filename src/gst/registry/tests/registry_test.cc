@@ -1,5 +1,5 @@
-// registry_test.cc – v2 gstreamer/tests/inspector_test.cpp's cases, and the
-// plugin file v2 left untested.
+// registry_test.cc – what the registry tells of factories, of what fits a pad,
+// and of a plugin's file.
 // SPDX-License-Identifier: MIT
 #include "gst/registry/registry.h"
 

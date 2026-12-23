@@ -1,5 +1,4 @@
-"""gps-mcp: v2's tests/cli/cli_mcp_test.py, sections 1-7, as its contract stands in v3 (no positions; docs/v3/step6-studio-mcp.md
-§1.1), and the program's own options.   cli_mcp_test.py <bin folder>"""
+"""gps-mcp: what a client meets first: the tools, their answers and their refusals; and the program's own options.   cli_mcp_test.py <bin folder>"""
 import json
 import os
 import shutil

@@ -1,9 +1,8 @@
-// main.cc – gps-import: writes a gst-launch description as a .conf, with v2's
-// contract (docs/v3/step3-metrics-import.md §1.2).
+// main.cc – gps-import: writes a gst-launch description as a .conf.
 //   gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>
 // One JSON line on stdout; logs on stderr. Exit: 0 written, 1 no pipeline or
-// not written, 2 usage or GStreamer cannot start. A gate: it reads arguments,
-// wires the modules and turns their answer into an exit code; it holds no rule.
+// not written, 2 usage or GStreamer cannot start. It reads arguments, wires the
+// modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>

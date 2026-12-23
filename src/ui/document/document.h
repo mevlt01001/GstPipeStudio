@@ -1,13 +1,13 @@
 // document.h – one open document of the window: a tab.
-// Secret (C37, the window): what a tab holds (the document, its canvas, its
-// validation, log and metrics), what an edit, a selection or a click on it
-// becomes, and how its flows are wired to it: ui.fileflow asks and writes its
-// file, ui.runflow validates and runs it, ui.exportflow packages it,
-// doc.view says what is shown. Its work off the GUI thread goes through its
-// own qtui::Background: closing a tab waits for none of the others.
+// Secret: what a tab holds (the document, its canvas, its validation, log and
+// metrics), what an edit, a selection or a click on it becomes, and how its
+// flows are wired to it: ui.fileflow asks and writes its file, ui.runflow
+// validates and runs it, ui.exportflow packages it, doc.view says what is
+// shown. Its work off the GUI thread goes through its own qtui::Background:
+// closing a tab waits for none of the others.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_DOCUMENT_DOCUMENT_H_
-#define GPS_V3_UI_DOCUMENT_DOCUMENT_H_
+#ifndef GPS_UI_DOCUMENT_DOCUMENT_H_
+#define GPS_UI_DOCUMENT_DOCUMENT_H_
 
 #include <deque>
 #include <functional>
@@ -216,4 +216,4 @@ class Document : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_DOCUMENT_DOCUMENT_H_
+#endif  // GPS_UI_DOCUMENT_DOCUMENT_H_

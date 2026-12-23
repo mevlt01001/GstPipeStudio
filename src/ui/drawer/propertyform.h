@@ -1,9 +1,9 @@
 // propertyform.h – the properties of what is selected, to change.
-// Secret (C37, the drawer): which editor a property kind gets (a check box, a
-// list, a line), and that every row can go back to its default.
+// Secret: which editor a property kind gets (a check box, a list, a line), and
+// that every row can go back to its default.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_DRAWER_PROPERTYFORM_H_
-#define GPS_V3_UI_DRAWER_PROPERTYFORM_H_
+#ifndef GPS_UI_DRAWER_PROPERTYFORM_H_
+#define GPS_UI_DRAWER_PROPERTYFORM_H_
 
 #include <functional>
 #include <map>
@@ -91,4 +91,4 @@ class PropertyForm : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_DRAWER_PROPERTYFORM_H_
+#endif  // GPS_UI_DRAWER_PROPERTYFORM_H_

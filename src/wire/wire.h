@@ -1,12 +1,11 @@
 // wire.h – the engine's answers as JSON lines, the form other programs read,
-// and the engine worker's protocol. Secret (C7): which keys and values a
-// message has. v2's RunResult, ErrorReply, UpdateResult (Report) and the
-// gps-inspect and gps-import answers, unchanged; since step 2d the requests and
-// replies between engine.supervisor and gps-engine-worker (one JSON object per
-// line, docs/v3/step2-isolation-validation.md §6).
+// and the engine worker's protocol.
+// Secret: which keys and values a message has. The programs' answers, and the
+// requests and replies between engine.supervisor and gps-engine-worker (one
+// JSON object per line).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_WIRE_WIRE_H_
-#define GPS_V3_WIRE_WIRE_H_
+#ifndef GPS_WIRE_WIRE_H_
+#define GPS_WIRE_WIRE_H_
 
 #include <cstdint>
 #include <memory>
@@ -319,4 +318,4 @@ class Frame {
 
 }  // namespace gps::wire
 
-#endif  // GPS_V3_WIRE_WIRE_H_
+#endif  // GPS_WIRE_WIRE_H_

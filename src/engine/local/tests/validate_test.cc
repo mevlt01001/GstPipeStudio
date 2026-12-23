@@ -1,6 +1,5 @@
-// validate_test.cc – the engine's validation contract: v2
-// gstreamer/tests/update_test.cpp's scenarios, on the engine in this process.
-// engine.supervisor (step 2d) must pass the same cases.
+// validate_test.cc – the engine's validation contract, on the engine in this
+// process. engine.supervisor must pass the same cases.
 // SPDX-License-Identifier: MIT
 #include <stdlib.h>
 
@@ -28,7 +27,7 @@ using Presence = model::PadPresence;
 
 namespace {
 
-std::string g_dir;  // v2's fixtures: av.avi, video_only.avi, random.bin
+std::string g_dir;  // the fixtures: av.avi, video_only.avi, random.bin
 
 Plan::Element El(const std::string& name, const std::string& factory,
                  std::map<std::string, std::string> props = {},
@@ -368,7 +367,7 @@ void TimingAndLive() {
   r = Validate(u, 6000);
   GPS_CHECK(r.status == Status::kOk && r.complete && r.ms < 5500);
 
-  std::puts("-- cancel ends it at once with v2's words");
+  std::puts("-- cancel ends it at once, and says so");
   engine::LocalEngine e;
   engine::CancelToken cancel;
   cancel.Cancel();
@@ -400,7 +399,7 @@ void TimingAndLive() {
 int main(int argc, char** argv) {
   gst_init(&argc, &argv);
   const char* script = std::getenv("GPS_FIXTURES");
-  char dir[] = "/tmp/gps-v3-validate-XXXXXX";
+  char dir[] = "/tmp/gps-validate-XXXXXX";
   if (!script || !mkdtemp(dir)) return 2;
   g_dir = dir;
   if (std::system(

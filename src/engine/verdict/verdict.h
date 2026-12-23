@@ -1,10 +1,10 @@
 // verdict.h – what a live pipeline's state means as a run's result.
-// Secret (C54): which of the things gst.pipeline reports ends a run, as what,
-// and in which words. A run in this process (engine.local) and a packaged
-// pipeline (ship.module) both ask here, so they end the same way.
+// Secret: which of the things gst.pipeline reports ends a run, as what, and in
+// which words. A run in this process (engine.local) and a packaged pipeline
+// (ship.module) both ask here, so they end the same way.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_VERDICT_VERDICT_H_
-#define GPS_V3_ENGINE_VERDICT_VERDICT_H_
+#ifndef GPS_ENGINE_VERDICT_VERDICT_H_
+#define GPS_ENGINE_VERDICT_VERDICT_H_
 
 #include <optional>
 #include <string>
@@ -28,4 +28,4 @@ std::string MissingText(
 
 }  // namespace gps::engine
 
-#endif  // GPS_V3_ENGINE_VERDICT_VERDICT_H_
+#endif  // GPS_ENGINE_VERDICT_VERDICT_H_

@@ -1,7 +1,7 @@
 // literal.h – values as C++ text; forge.codegen's own part, not its face.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_CODEGEN_LITERAL_H_
-#define GPS_V3_FORGE_CODEGEN_LITERAL_H_
+#ifndef GPS_FORGE_CODEGEN_LITERAL_H_
+#define GPS_FORGE_CODEGEN_LITERAL_H_
 
 #include <string>
 #include <vector>
@@ -22,4 +22,4 @@ std::vector<std::string> ValuesOf(const Property& property);
 
 }  // namespace gps::forge::codegen
 
-#endif  // GPS_V3_FORGE_CODEGEN_LITERAL_H_
+#endif  // GPS_FORGE_CODEGEN_LITERAL_H_

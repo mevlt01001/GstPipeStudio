@@ -1,7 +1,7 @@
 // self.h – ship.module's own part: the package this shared library is.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_SHIP_MODULE_SELF_H_
-#define GPS_V3_SHIP_MODULE_SELF_H_
+#ifndef GPS_SHIP_MODULE_SELF_H_
+#define GPS_SHIP_MODULE_SELF_H_
 
 #include "model/plan/plan.h"
 #include "ship/manifest/manifest.h"
@@ -23,4 +23,4 @@ void ShowBundledPlugins();
 
 }  // namespace gps::ship
 
-#endif  // GPS_V3_SHIP_MODULE_SELF_H_
+#endif  // GPS_SHIP_MODULE_SELF_H_

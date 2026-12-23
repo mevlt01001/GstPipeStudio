@@ -1,11 +1,10 @@
 // elementlist.h – the installed elements and the library's templates, to add.
-// Secret (C37, the drawer): how they are listed (a row: the name, its long
-// name, NVIDIA's mark), and how the search and the role, pads and domain
-// choices are shown. What a search and the choices leave is
-// model.factoryfilter's.
+// Secret: how they are listed (a row: the name, its long name, NVIDIA's mark),
+// and how the search and the role, pads and domain choices are shown. What a
+// search and the choices leave is model.factoryfilter's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_DRAWER_ELEMENTLIST_H_
-#define GPS_V3_UI_DRAWER_ELEMENTLIST_H_
+#ifndef GPS_UI_DRAWER_ELEMENTLIST_H_
+#define GPS_UI_DRAWER_ELEMENTLIST_H_
 
 #include <string>
 #include <vector>
@@ -70,4 +69,4 @@ class ElementList : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_DRAWER_ELEMENTLIST_H_
+#endif  // GPS_UI_DRAWER_ELEMENTLIST_H_

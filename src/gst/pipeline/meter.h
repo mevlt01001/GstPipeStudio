@@ -3,8 +3,8 @@
 // nothing. No GStreamer header. Destroy it only when the pipeline is at NULL:
 // removing a probe does not wait for one that is running.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_PIPELINE_METER_H_
-#define GPS_V3_GST_PIPELINE_METER_H_
+#ifndef GPS_GST_PIPELINE_METER_H_
+#define GPS_GST_PIPELINE_METER_H_
 
 #include <memory>
 #include <string>
@@ -43,4 +43,4 @@ class Meter {
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_PIPELINE_METER_H_
+#endif  // GPS_GST_PIPELINE_METER_H_

@@ -1,11 +1,11 @@
 // clients.h – the studio's MCP server registered with the AI clients of this
-// machine. Secret (C15): which clients there are, how each is noticed, where it
-// keeps its servers and in what form, what else it gets (the skills). Nothing
-// else in a client's file is changed, and a file that cannot be read right is
-// left alone.
+// machine.
+// Secret: which clients there are, how each is noticed, where it keeps its
+// servers and in what form, what else it gets (the skills). Nothing else in a
+// client's file is changed, and a file that cannot be read right is left alone.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_AI_CLIENTS_CLIENTS_H_
-#define GPS_V3_AI_CLIENTS_CLIENTS_H_
+#ifndef GPS_AI_CLIENTS_CLIENTS_H_
+#define GPS_AI_CLIENTS_CLIENTS_H_
 
 #include <optional>
 #include <string>
@@ -41,4 +41,4 @@ std::optional<std::string> Uninstall(const std::string& id,
 
 }  // namespace gps::ai
 
-#endif  // GPS_V3_AI_CLIENTS_CLIENTS_H_
+#endif  // GPS_AI_CLIENTS_CLIENTS_H_

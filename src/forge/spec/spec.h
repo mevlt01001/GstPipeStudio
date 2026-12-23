@@ -1,13 +1,12 @@
 // spec.h – a custom element's definition: what plugin.json says, what kinds of
-// element there are, and when it is right. Secret (C28, C29): plugin.json's
-// keys, options and defaults; every rule a definition must follow, the kinds of
-// element and what each asks of its ports. v2's format and messages, with three
-// rules stricter (docs/v3/step4-element-workshop.md §1.1): an unknown key and a
-// value of the wrong type are errors, a missing "schema" is 1. The C++ made
-// from it is forge.codegen's.
+// element there are, and when it is right.
+// Secret: plugin.json's keys, options and defaults; every rule a definition
+// must follow, the kinds of element and what each asks of its ports. An unknown
+// key and a value of the wrong type are errors, a missing "schema" is 1. The
+// C++ made from it is forge.codegen's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_SPEC_SPEC_H_
-#define GPS_V3_FORGE_SPEC_SPEC_H_
+#ifndef GPS_FORGE_SPEC_SPEC_H_
+#define GPS_FORGE_SPEC_SPEC_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -145,4 +144,4 @@ constexpr const char* kCMakeFile = "CMakeLists.txt";
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_SPEC_SPEC_H_
+#endif  // GPS_FORGE_SPEC_SPEC_H_

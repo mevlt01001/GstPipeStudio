@@ -1,10 +1,10 @@
 // aiguest.h – lets AI clients work on the document in front.
-// Secret (C69): what they may do to it and when: nothing while it runs, while
-// the user answers a question, or on a state they have not seen; each change
-// is one step the user can undo, and is told.
+// Secret: what they may do to it and when: nothing while it runs, while the
+// user answers a question, or on a state they have not seen; each change is one
+// step the user can undo, and is told.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_AIGUEST_AIGUEST_H_
-#define GPS_V3_UI_AIGUEST_AIGUEST_H_
+#ifndef GPS_UI_AIGUEST_AIGUEST_H_
+#define GPS_UI_AIGUEST_AIGUEST_H_
 
 #include <functional>
 #include <memory>
@@ -55,4 +55,4 @@ class AiGuest : public QObject {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_AIGUEST_AIGUEST_H_
+#endif  // GPS_UI_AIGUEST_AIGUEST_H_

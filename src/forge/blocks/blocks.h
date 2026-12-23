@@ -1,12 +1,12 @@
-// blocks.h – a script shown as Scratch-like blocks, and blocks written back
-// as the script.
-// Secret (C63): which block each part of a script is (its kind, family, shape
-// and words, the slots it holds) and the blocks' JSON, both ways. The script
-// stays the truth under the C++: a change made with blocks is a change of the
-// script, and so of the C++.
+// blocks.h – a script shown as Scratch-like blocks, and blocks written back as
+// the script.
+// Secret: which block each part of a script is (its kind, family, shape and
+// words, the slots it holds) and the blocks' JSON, both ways. The script stays
+// the truth under the C++: a change made with blocks is a change of the script,
+// and so of the C++.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_BLOCKS_BLOCKS_H_
-#define GPS_V3_FORGE_BLOCKS_BLOCKS_H_
+#ifndef GPS_FORGE_BLOCKS_BLOCKS_H_
+#define GPS_FORGE_BLOCKS_BLOCKS_H_
 
 #include <string>
 #include <string_view>
@@ -50,4 +50,4 @@ std::string PaletteOf(const Spec& spec, std::string_view script = {});
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_BLOCKS_BLOCKS_H_
+#endif  // GPS_FORGE_BLOCKS_BLOCKS_H_

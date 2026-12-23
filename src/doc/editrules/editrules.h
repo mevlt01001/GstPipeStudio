@@ -1,11 +1,11 @@
 // editrules.h – edits a document.
-// Secret (C24): what an edit may do and what it takes along: which pad a link
-// goes to, what goes when an element goes. A refused edit says why and leaves
-// the document as it was. Whether a property's value fits is not asked here;
+// Secret: what an edit may do and what it takes along: which pad a link goes
+// to, what goes when an element goes. A refused edit says why and leaves the
+// document as it was. Whether a property's value fits is not asked here;
 // validation tells.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_EDITRULES_EDITRULES_H_
-#define GPS_V3_DOC_EDITRULES_EDITRULES_H_
+#ifndef GPS_DOC_EDITRULES_EDITRULES_H_
+#define GPS_DOC_EDITRULES_EDITRULES_H_
 
 #include <map>
 #include <optional>
@@ -128,4 +128,4 @@ class Editor {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_EDITRULES_EDITRULES_H_
+#endif  // GPS_DOC_EDITRULES_EDITRULES_H_

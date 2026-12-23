@@ -1,9 +1,8 @@
 // layoutengine.h – where each box of a graph is drawn.
-// Secret (C13): the layout algorithm (7a: layers from left to right, v2's
-// ELK spacing; ELK later, behind the same face).
+// Secret: the layout algorithm (layers from left to right).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_LAYOUTENGINE_LAYOUTENGINE_H_
-#define GPS_V3_LAYOUTENGINE_LAYOUTENGINE_H_
+#ifndef GPS_LAYOUTENGINE_LAYOUTENGINE_H_
+#define GPS_LAYOUTENGINE_LAYOUTENGINE_H_
 
 #include <map>
 #include <string>
@@ -11,8 +10,8 @@
 
 namespace gps::layoutengine {
 
-// The gaps between boxes (v2: studio/layout/elk/elkengine.cpp): from one to
-// what it leads to, and to the one below.
+// The gaps between boxes: from one to what it leads to, and to the one
+// below.
 inline constexpr double kBetweenLayers = 110;  // a link's words fit
 inline constexpr double kBetweenBoxes = 40;
 
@@ -38,4 +37,4 @@ std::map<std::string, Placed> LayOut(const std::vector<Box>& boxes,
 
 }  // namespace gps::layoutengine
 
-#endif  // GPS_V3_LAYOUTENGINE_LAYOUTENGINE_H_
+#endif  // GPS_LAYOUTENGINE_LAYOUTENGINE_H_

@@ -3,8 +3,8 @@
 // there is no "started already?" to know; after Stop() it is over and the
 // handle makes a new one.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_SHIP_MODULE_LIVE_H_
-#define GPS_V3_SHIP_MODULE_LIVE_H_
+#ifndef GPS_SHIP_MODULE_LIVE_H_
+#define GPS_SHIP_MODULE_LIVE_H_
 
 #include <atomic>
 #include <condition_variable>
@@ -65,4 +65,4 @@ class Live {
 
 }  // namespace gps::ship
 
-#endif  // GPS_V3_SHIP_MODULE_LIVE_H_
+#endif  // GPS_SHIP_MODULE_LIVE_H_

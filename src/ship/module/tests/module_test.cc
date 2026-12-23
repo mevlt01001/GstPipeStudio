@@ -48,8 +48,7 @@ int main(int, char** argv) {
   folder = argv[1];
   std::string error;
 
-  // v2's contract (studio/tests/application_test.cpp): the manifest, a
-  // parameter, a run to its end.
+  // The manifest, a parameter, a run to its end.
   if (auto p = Open("run")) {
     GPS_CHECK_EQ(p->manifest().name, std::string("gpspkgrun"));
     GPS_CHECK_EQ(p->manifest().version, std::string("0.2.0"));

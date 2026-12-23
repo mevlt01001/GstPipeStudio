@@ -1,9 +1,9 @@
 // history.h – a document's earlier versions, listed, to go back to one.
-// Secret (C37, the drawer): how a version is shown (its time as people say it,
-// and what the save after it did), and how one is chosen.
+// Secret: how a version is shown (its time as people say it, and what the save
+// after it did), and how one is chosen.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_HISTORY_HISTORY_H_
-#define GPS_V3_UI_HISTORY_HISTORY_H_
+#ifndef GPS_UI_HISTORY_HISTORY_H_
+#define GPS_UI_HISTORY_HISTORY_H_
 
 #include <string>
 
@@ -51,4 +51,4 @@ class HistoryPane : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_HISTORY_HISTORY_H_
+#endif  // GPS_UI_HISTORY_HISTORY_H_

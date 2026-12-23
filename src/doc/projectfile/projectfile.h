@@ -1,15 +1,15 @@
 // projectfile.h – a project: a folder of pipelines and the one file that knows
 // them and the templates each uses.
-// Secret (C21): a project's layout (<folder>/<folder name>.gpsproj, its main
-// <folder name>.conf, its templates/), the .gpsproj's format (v2's INI:
-// [project] name and format, one [conf <file>] each, template names in hex
-// with the revision used), and the per-user list of projects (one path a
-// line; a project no longer on the disk drops out), which tells what a
-// template's change reaches. A folder of pipelines without the file is shown as
-// a project is; the file comes with its first pipeline made here.
+// Secret: a project's layout (<folder>/<folder name>.gpsproj, its main <folder
+// name>.conf, its templates/), the .gpsproj's format (an INI: [project] name
+// and format, one [conf <file>] each, template names in hex with the revision
+// used), and the per-user list of projects (one path a line; a project no
+// longer on the disk drops out), which tells what a template's change reaches.
+// A folder of pipelines without the file is shown as a project is; the file
+// comes with its first pipeline made here.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_PROJECTFILE_PROJECTFILE_H_
-#define GPS_V3_DOC_PROJECTFILE_PROJECTFILE_H_
+#ifndef GPS_DOC_PROJECTFILE_PROJECTFILE_H_
+#define GPS_DOC_PROJECTFILE_PROJECTFILE_H_
 
 #include <map>
 #include <optional>
@@ -85,4 +85,4 @@ std::vector<std::string> ProjectsUsing(const std::string& list_file,
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_PROJECTFILE_PROJECTFILE_H_
+#endif  // GPS_DOC_PROJECTFILE_PROJECTFILE_H_

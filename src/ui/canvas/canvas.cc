@@ -1,6 +1,6 @@
-// canvas.cc – see canvas.h. A box: its name and what it is on top, then one
-// row per pad, sinks on the left, srcs on the right; a Request template is
-// "+ sink_%u". A link is a curve from a src dot to a sink dot.
+// canvas.cc – see canvas.h. A box: its name and what it is on top, then one row
+// per pad, sinks on the left, srcs on the right; a Request template is "+
+// sink_%u". A link is a curve from a src dot to a sink dot.
 // SPDX-License-Identifier: MIT
 #include "ui/canvas/canvas.h"
 

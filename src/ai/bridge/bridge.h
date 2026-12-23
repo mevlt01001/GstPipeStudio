@@ -1,10 +1,10 @@
 // bridge.h – the document in front of the studio's window, for another program.
-// Secret (C16): how the two meet: a socket in the user's folder that only the
-// user's own programs may use, what is sent over it, and how long an answer is
-// waited for. What a program may do to the document is the window's to say.
+// Secret: how the two meet: a socket in the user's folder that only the user's
+// own programs may use, what is sent over it, and how long an answer is waited
+// for. What a program may do to the document is the window's to say.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_AI_BRIDGE_BRIDGE_H_
-#define GPS_V3_AI_BRIDGE_BRIDGE_H_
+#ifndef GPS_AI_BRIDGE_BRIDGE_H_
+#define GPS_AI_BRIDGE_BRIDGE_H_
 
 #include <cstdint>
 #include <functional>
@@ -91,4 +91,4 @@ class Guest {
 
 }  // namespace gps::ai
 
-#endif  // GPS_V3_AI_BRIDGE_BRIDGE_H_
+#endif  // GPS_AI_BRIDGE_BRIDGE_H_

@@ -1,12 +1,13 @@
 // package.h – a pipeline made into a package: a shared library that other
-// programs load. Secret (C32): what is checked before, what is compiled, what
-// the package's folder holds:
+// programs load.
+// Secret: what is checked before, what is compiled, what the package's folder
+// holds:
 //   lib<name>.so, INTEGRATION.md, example_host.cpp, include/gps_runtime/,
 //   src/pipeline.cpp, plugins/
 // What the library does once loaded is ship.module's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_SHIP_PACKAGE_PACKAGE_H_
-#define GPS_V3_SHIP_PACKAGE_PACKAGE_H_
+#ifndef GPS_SHIP_PACKAGE_PACKAGE_H_
+#define GPS_SHIP_PACKAGE_PACKAGE_H_
 
 #include <functional>
 #include <map>
@@ -82,4 +83,4 @@ std::variant<Guide, std::string> GuideOf(
 
 }  // namespace gps::ship
 
-#endif  // GPS_V3_SHIP_PACKAGE_PACKAGE_H_
+#endif  // GPS_SHIP_PACKAGE_PACKAGE_H_

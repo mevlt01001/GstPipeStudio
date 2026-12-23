@@ -1,12 +1,12 @@
 // elementstudio.h – a custom element made by hand, in a tab.
-// Secret (C37, the element studio): how the four views of one C++ file, its
-// blocks, its script, its parts and itself, follow each other. The file is
-// the base: what is written in any view is written there (forge.workshop),
-// and every view is read from it. The script's editor holds the one text the
-// blocks and the script share, and its one undo.
+// Secret: how the four views of one C++ file, its blocks, its script, its parts
+// and itself, follow each other. The file is the base: what is written in any
+// view is written there (forge.workshop), and every view is read from it. The
+// script's editor holds the one text the blocks and the script share, and its
+// one undo.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
-#define GPS_V3_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
+#ifndef GPS_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
+#define GPS_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
 
 #include <atomic>
 #include <functional>
@@ -184,4 +184,4 @@ class ElementStudio : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_
+#endif  // GPS_UI_ELEMENTSTUDIO_ELEMENTSTUDIO_H_

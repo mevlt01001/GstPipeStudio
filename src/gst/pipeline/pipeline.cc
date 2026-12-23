@@ -1,5 +1,4 @@
-// pipeline.cc – see pipeline.h. Carried over from v2
-// gstreamer/build/builder.cpp and session.cpp.
+// pipeline.cc – see pipeline.h.
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/pipeline.h"
 
@@ -33,8 +32,7 @@ using model::SinkPadKey;
 using model::SrcPadKey;
 
 // The temporary end of a free src pad names its three factories and two pads:
-// core plumbing, the one exception to "the engine knows no element by name"
-// (docs/v3/module-guide.md §3).
+// core plumbing, the one exception to "the engine knows no element by name".
 const char* const kQueueFactory = "queue";
 const char* const kTypefindFactory = "typefind";
 const char* const kFakesinkFactory = "fakesink";

@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
   const char* worker_path = std::getenv("GPS_ENGINE_WORKER");
   GPS_CHECK(worker_path != nullptr);
   if (!worker_path) return gps::testing::Finish("supervisor_test");
-  os::TempFolder tmp("gps-v3-supervisor");
+  os::TempFolder tmp("gps-supervisor");
   contract::Prepare(tmp.path());
   gst_init(&argc, &argv);  // this process only looks up a stock plugin's file
   engine::CancelToken never;

@@ -1,5 +1,4 @@
-// main.cc – gps-project: projects, folders of pipelines, from the command line
-// (docs/v3/step8-core.md, 8g).
+// main.cc – gps-project: projects, folders of pipelines, from the command line.
 //   gps-project new <folder>          the folder, its main pipeline, its file
 //   gps-project add <folder> <name>   one more, empty pipeline in it
 //   gps-project remove <pipeline.conf>   out of it, the file to the trash
@@ -8,8 +7,8 @@
 //   gps-project forget <pipeline.conf>   it left its project
 //   gps-project list                  the user's projects
 //   gps-project using <template>      the projects that use it
-// One JSON line; exit 0 done, 1 not done, 2 usage. A gate: it reads arguments,
-// wires the modules and holds no rule.
+// One JSON line; exit 0 done, 1 not done, 2 usage. It reads arguments, wires
+// the modules and holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <optional>

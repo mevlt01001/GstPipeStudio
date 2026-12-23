@@ -1,4 +1,4 @@
-"""gps-inspect: JSON schema of SPEC 7, exit codes, stdout holds one line only."""
+"""gps-inspect: the JSON it prints, exit codes, stdout holds one line only."""
 import subprocess
 import sys
 

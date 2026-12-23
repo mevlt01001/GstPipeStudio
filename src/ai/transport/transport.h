@@ -1,11 +1,12 @@
 // transport.h – carries requests from an AI client and the answers back: MCP's
-// stdio transport. Secret (C14): how a message is framed (one JSON-RPC 2.0
-// object a line), the two threads that keep a long request from making the
-// client wait for anything else, cancelling, and what is still answered when
-// the client goes away. What the methods mean is ai.tools'.
+// stdio transport.
+// Secret: how a message is framed (one JSON-RPC 2.0 object a line), the two
+// threads that keep a long request from making the client wait for anything
+// else, cancelling, and what is still answered when the client goes away. What
+// the methods mean is ai.tools'.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_AI_TRANSPORT_TRANSPORT_H_
-#define GPS_V3_AI_TRANSPORT_TRANSPORT_H_
+#ifndef GPS_AI_TRANSPORT_TRANSPORT_H_
+#define GPS_AI_TRANSPORT_TRANSPORT_H_
 
 #include <functional>
 #include <string>
@@ -40,4 +41,4 @@ void Serve(int in, const std::function<void(const std::string&)>& out,
 
 }  // namespace gps::ai
 
-#endif  // GPS_V3_AI_TRANSPORT_TRANSPORT_H_
+#endif  // GPS_AI_TRANSPORT_TRANSPORT_H_

@@ -1,13 +1,13 @@
 // templates.h – the templates: found, kept, and the references to them in a
-// document opened. Secret (C22): what a reference is and how it is placed (new
-// element names, parameter values, the links and exposes that name "<copy>" and
+// document opened.
+// Secret: what a reference is and how it is placed (new element names,
+// parameter values, the links and exposes that name "<copy>" and
 // "<member>.<pad>"), the caps-field parameter forms, where template files are
-// and what a library is. Writing references, fingerprints and sync come with
-// the GUI (step 7). Caps-field parameters are written by gst.value, so gst_init
-// must have been called.
+// and what a library is. Caps-field parameters are written by gst.value, so
+// gst_init must have been called.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_TEMPLATES_TEMPLATES_H_
-#define GPS_V3_DOC_TEMPLATES_TEMPLATES_H_
+#ifndef GPS_DOC_TEMPLATES_TEMPLATES_H_
+#define GPS_DOC_TEMPLATES_TEMPLATES_H_
 
 #include <functional>
 #include <map>
@@ -83,4 +83,4 @@ std::optional<std::string> KeepTemplates(const model::Graph& doc,
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_TEMPLATES_TEMPLATES_H_
+#endif  // GPS_DOC_TEMPLATES_TEMPLATES_H_

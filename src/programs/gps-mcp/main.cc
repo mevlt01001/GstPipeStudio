@@ -1,13 +1,13 @@
 // main.cc – gps-mcp: the studio for an AI client, over the Model Context
-// Protocol (docs/v3/step6-studio-mcp.md §4.5).
+// Protocol.
 //   gps-mcp [--headless] [--audit-dir <folder>]
 //   gps-mcp --client-status | --install-client <id|all> | --uninstall-client
 //   <id|all>  [--home <folder>] [--command <path>]
 // One JSON-RPC message a line on stdin and stdout; logs on stderr. It ends when
 // stdin does, after everything asked was answered; SIGINT and SIGTERM end it at
 // once. The second form serves nobody: it registers the first with AI clients.
-// Exit: 0, 1 a client could not be registered, 2 usage.
-// A gate: it reads arguments and wires the modules; it holds no rule.
+// Exit: 0, 1 a client could not be registered, 2 usage. It reads arguments and
+// wires the modules; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>

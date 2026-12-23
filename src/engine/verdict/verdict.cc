@@ -1,4 +1,4 @@
-// verdict.cc – see verdict.h. v2 gstreamer/session.cpp run().
+// verdict.cc – see verdict.h.
 // SPDX-License-Identifier: MIT
 #include "engine/verdict/verdict.h"
 

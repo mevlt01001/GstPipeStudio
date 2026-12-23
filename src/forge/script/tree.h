@@ -1,8 +1,8 @@
 // tree.h – a script's words and its syntax tree: inside forge.script, and the
 // face the views of a script read and write it by (forge.blocks).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_SCRIPT_TREE_H_
-#define GPS_V3_FORGE_SCRIPT_TREE_H_
+#ifndef GPS_FORGE_SCRIPT_TREE_H_
+#define GPS_FORGE_SCRIPT_TREE_H_
 
 #include <memory>
 #include <string>
@@ -161,4 +161,4 @@ void Problem(std::vector<ScriptProblem>& problems, int line, int column,
 
 }  // namespace gps::forge::script
 
-#endif  // GPS_V3_FORGE_SCRIPT_TREE_H_
+#endif  // GPS_FORGE_SCRIPT_TREE_H_

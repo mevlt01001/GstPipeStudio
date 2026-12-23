@@ -1,21 +1,22 @@
-# module.cmake – declares one v3 module: one folder, one target, its uses (DEPS) and its tests.
+# module.cmake – declares one module: one folder, one target, its uses (DEPS) and its tests.
 #
 #   gps_module(<name> [SOURCES ...] [MOC <header> ...] [DEPS <module> ...] [LIBS <external> ...] [TEST_DEPS <module> ...])
 #   gps_test(<module> <test-name> <source> [DEPS <module> ...] [LIBS <external> ...] [ENV ...])
-#   gps_program(<name> <executable> SOURCES ... DEPS ... [LIBS ...])   (a gate)
+#   gps_program(<name> <executable> SOURCES ... DEPS ... [LIBS ...])
+#   gps_script_test(<module> <test-name> [TIMEOUT <s>] [ARGS ...])
 #
 # <name> is the module's dotted name (model.padkey); its target is gps_<name with _> (gps_model_padkey). TEST_DEPS:
 # what its tests/ headers use beyond the module's own uses, when other modules' tests include them (engine/api/tests).
-# Every module includes headers as "<folder>/<file>.h" from the v3 root. DEPS and LIBS are the one place that says
+# Every module includes headers as "<folder>/<file>.h" from src/. DEPS and LIBS are the one place that says
 # whose headers a module may include: gps_write_module_map() writes them as a clang module map, and clang's layering
-# check (-fmodules-decluse, run by clang-tidy) refuses any other include (docs/v3/style-google.md §1.3).
+# check (-fmodules-decluse, run by clang-tidy) refuses any other include.
 #   modules.map   module "<name>" { header <its .h> use <DEPS> use "lib.<LIBS target>" }
 #                 module "<name>.tests" { header <tests/*.h> use <name>, its uses, test DEPS and LIBS, "testing",
 #                 "<DEPS>.tests", "<test DEPS>.tests" }
 #                 module "lib.<target>" { one umbrella per include folder of the target, the compiler's own excluded }
 # MOC: the module's Q_OBJECT headers; Qt's moc writes their code, which is built apart, without clang-tidy (it is
 # Qt's, not ours; CMake 3.22 has no SKIP_LINTING), and linked into the module.
-# GPS_LINT=ON runs clang-tidy with the layering check on every v3 target while it builds; v3/scripts/lint.sh runs
+# GPS_LINT=ON runs clang-tidy with the layering check on every target while it builds; scripts/lint.sh runs
 # the same without a build.
 
 # gps_map_uses(<out> <libs>): the map modules of the libraries a block uses, and of the libraries they use in turn
@@ -61,8 +62,7 @@ function(gps_map_block name headers uses)
     set_property(GLOBAL APPEND_STRING PROPERTY GPS_MAP "${text}")
 endfunction()
 
-# gps_cxx(<target>): how v3's own code is compiled, beyond the C++ standard (v3/CMakeLists.txt): Google's no
-# exceptions. The SDK and the code that plays a user's or a host's part (ship/module's tests) keep the compiler's.
+# gps_cxx(<target>): how the program's own code is compiled, beyond the C++ standard: Google's no exceptions. The SDK and the code that plays a user's or a host's part (ship/module's tests) keep the compiler's.
 function(gps_cxx target)
     target_compile_options(${target} PRIVATE -fno-exceptions)
 endfunction()
@@ -76,7 +76,7 @@ function(gps_lint target name)
     endif()
 endfunction()
 
-# gps_write_module_map(): writes GPS_MODULE_MAP once every module is declared (the end of v3/CMakeLists.txt).
+# gps_write_module_map(): writes GPS_MODULE_MAP once every module is declared (the end of CMakeLists.txt).
 function(gps_write_module_map)
     get_property(modules GLOBAL PROPERTY GPS_MAP_MODULES)
     foreach(m IN LISTS modules)                   # the tests of every module, so "<dep>.tests" always exists
@@ -143,19 +143,19 @@ function(gps_module name)
     if(M_SOURCES)
         add_library(${target} STATIC ${M_SOURCES})
         gps_cxx(${target})
-        target_include_directories(${target} PUBLIC ${GPS_V3_ROOT})
+        target_include_directories(${target} PUBLIC ${GPS_SRC_ROOT})
         target_link_libraries(${target} PUBLIC ${deps} ${M_LIBS})
         if(M_MOC)
             qt6_wrap_cpp(moc_sources ${M_MOC})
             add_library(${target}_moc OBJECT ${moc_sources})
             gps_cxx(${target}_moc)
-            target_include_directories(${target}_moc PRIVATE ${GPS_V3_ROOT})
+            target_include_directories(${target}_moc PRIVATE ${GPS_SRC_ROOT})
             target_link_libraries(${target}_moc PRIVATE ${deps} ${M_LIBS})
             target_sources(${target} PRIVATE $<TARGET_OBJECTS:${target}_moc>)
         endif()
     else()
         add_library(${target} INTERFACE)
-        target_include_directories(${target} INTERFACE ${GPS_V3_ROOT})
+        target_include_directories(${target} INTERFACE ${GPS_SRC_ROOT})
         target_link_libraries(${target} INTERFACE ${deps} ${M_LIBS})
     endif()
     gps_map_uses(libs ${M_LIBS})
@@ -218,8 +218,19 @@ function(gps_test module name source)
     endif()
 endfunction()
 
-# gps_program(<dotted name> <executable> SOURCES ... DEPS ... [LIBS ...]): a gate, a program that wires modules and holds
-# no rule; LIBS: the libraries it includes itself (the studio's Qt application).
+# gps_script_test(<module> <test-name> [TIMEOUT <s>] [ARGS ...]): tests/<test-name>.py, a test that starts programs. It
+# imports testing/clitest.py by its name, and sees no element or template of who runs it (GPS_USER_DIR).
+function(gps_script_test module name)
+    cmake_parse_arguments(T "" "TIMEOUT" "ARGS" ${ARGN})
+    if(NOT T_TIMEOUT)
+        set(T_TIMEOUT 120)
+    endif()
+    add_test(NAME ${module}.${name} COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/tests/${name}.py ${T_ARGS})
+    set_tests_properties(${module}.${name} PROPERTIES LABELS ${module} TIMEOUT ${T_TIMEOUT}
+                         ENVIRONMENT "PYTHONPATH=${GPS_SRC_ROOT}/testing;GPS_USER_DIR=${CMAKE_BINARY_DIR}/nobody")
+endfunction()
+
+# gps_program(<dotted name> <executable> SOURCES ... DEPS ... [LIBS ...]): a program wires modules and holds no rule; LIBS: the libraries it includes itself (the studio's Qt application).
 function(gps_program name exe)
     cmake_parse_arguments(P "" "" "SOURCES;DEPS;LIBS" ${ARGN})
     set(deps "")
@@ -235,7 +246,7 @@ function(gps_program name exe)
     gps_lint(${exe} ${name})
 endfunction()
 
-# gps_plugin(<dotted name> <library> SOURCES ... DEPS ...): a gate that is a GStreamer plugin, lib<library>.so in
+# gps_plugin(<dotted name> <library> SOURCES ... DEPS ...): a GStreamer plugin, lib<library>.so in
 # ${CMAKE_BINARY_DIR}/plugins (a folder of its own, for GST_PLUGIN_PATH).
 function(gps_plugin name lib)
     cmake_parse_arguments(P "" "" "SOURCES;DEPS" ${ARGN})

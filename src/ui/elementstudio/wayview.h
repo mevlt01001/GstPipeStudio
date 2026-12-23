@@ -1,8 +1,8 @@
-// wayview.h – the way a buffer takes through an element, drawn as steps.
-// Inside ui.elementstudio.
+// wayview.h – the way a buffer takes through an element, drawn as steps. Inside
+// ui.elementstudio.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_ELEMENTSTUDIO_WAYVIEW_H_
-#define GPS_V3_UI_ELEMENTSTUDIO_WAYVIEW_H_
+#ifndef GPS_UI_ELEMENTSTUDIO_WAYVIEW_H_
+#define GPS_UI_ELEMENTSTUDIO_WAYVIEW_H_
 
 #include <vector>
 
@@ -52,4 +52,4 @@ class WayView : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_ELEMENTSTUDIO_WAYVIEW_H_
+#endif  // GPS_UI_ELEMENTSTUDIO_WAYVIEW_H_

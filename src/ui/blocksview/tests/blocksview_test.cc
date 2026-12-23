@@ -1,5 +1,5 @@
-// blocksview_test.cc – blocks chosen, written in, dropped, moved and taken,
-// by the mouse and the keys.
+// blocksview_test.cc – blocks chosen, written in, dropped, moved and taken, by
+// the mouse and the keys.
 // SPDX-License-Identifier: MIT
 #include "ui/blocksview/blocksview.h"
 

@@ -1,5 +1,4 @@
-// frames.cc – see frames.h. v2 studio/export's generated module
-// (moduleabi.cpp).
+// frames.cc – see frames.h.
 // SPDX-License-Identifier: MIT
 #include "gst/pipeline/frames.h"
 
@@ -18,11 +17,11 @@
 namespace gps::gst {
 namespace {
 
-// Core plumbing named like the temporary end's (docs/v3/module-guide.md §3).
+// Core plumbing named like the temporary end's.
 const char* const kIn = "appsrc";
 const char* const kOut = "fakesink";
 
-// A host program may look the ends up by these names (v2 moduleabi.cpp).
+// A host program may look the ends up by these names.
 std::string EndName(const HostPort& port) {
   return std::string(port.is_src ? "gps_fakesink_" : "gps_appsrc_") + port.name;
 }

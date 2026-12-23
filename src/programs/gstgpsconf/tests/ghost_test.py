@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""A .conf whose input is open is a filter: its free Always sink pad is a pad of the element (new in v3)."""
+"""A .conf whose input is open is a filter: its free Always sink pad is a pad of the element."""
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, os.path.join(sys.argv[3], "tests", "cli"))
-from clitest import check, check_eq, conf, finish  # noqa: E402
+from clitest import check, check_eq, conf, finish
 
 FRAME = 384  # 16x16 I420
 CAPS = "video/x-raw,format=I420,width=16,height=16"

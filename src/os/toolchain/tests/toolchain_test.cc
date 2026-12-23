@@ -34,7 +34,7 @@ void Script(const std::string& path, const std::string& body) {
 }  // namespace
 
 int main() {
-  os::TempFolder tmp("gps-v3-toolchain");
+  os::TempFolder tmp("gps-toolchain");
   const std::string tools = tmp.path() + "/bin", said = tmp.path() + "/said",
                     folder = tmp.path() + "/build";
   mkdir(tools.c_str(), 0755);

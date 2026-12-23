@@ -1,11 +1,11 @@
 // trial.h – a custom element tried on a moving test picture.
-// Secret (C66): the pipelines an element is tried and shown in (the test
-// picture, what stands around the element so that its formats and size do not
-// matter), how the pictures before and after it are kept, and when two
-// pictures count as different.
+// Secret: the pipelines an element is tried and shown in (the test picture,
+// what stands around the element so that its formats and size do not matter),
+// how the pictures before and after it are kept, and when two pictures count as
+// different.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_TRIAL_TRIAL_H_
-#define GPS_V3_FORGE_TRIAL_TRIAL_H_
+#ifndef GPS_FORGE_TRIAL_TRIAL_H_
+#define GPS_FORGE_TRIAL_TRIAL_H_
 
 #include <array>
 #include <functional>
@@ -61,4 +61,4 @@ std::string ShowLaunch(const Entry& element);
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_TRIAL_TRIAL_H_
+#endif  // GPS_FORGE_TRIAL_TRIAL_H_

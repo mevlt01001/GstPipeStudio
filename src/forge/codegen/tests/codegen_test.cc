@@ -206,7 +206,7 @@ int main() {
               !Contains(text, "commitPreroll"));
     GPS_CHECK(Contains(Generate(spec({in})).source, "commitPreroll();"));
   }
-  {  // made before step 11a: only v2's regions change
+  {  // made before 1.0: only its regions change
     const Spec s = spec({sink, src});
     const Files old{
         "// mine\n// BEGIN GPS_PLUGIN_SPEC\nold\n// END GPS_PLUGIN_SPEC\n"
@@ -253,7 +253,7 @@ int main() {
                           "Restore the GPS_PLUGIN_SPEC markers before editing "
                           "the specification.",
                       pair = "Use exactly one ordered pair of GPS_PLUGIN_";
-    // Made before step 11a: v2's markers.
+    // Made before 1.0: the older markers.
     const std::string old =
         "// BEGIN GPS_PLUGIN_SPEC\n// END GPS_PLUGIN_SPEC\n"
         "// BEGIN GPS_PLUGIN_PROPERTIES\n// END GPS_PLUGIN_PROPERTIES\n";

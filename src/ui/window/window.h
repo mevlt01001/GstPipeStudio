@@ -1,12 +1,12 @@
 // window.h – the main window: menus, the drawer, the open documents' tabs.
-// Secret (C37, the window): how the panels are laid out, which command is on
-// (commands' rules from the window's and the current tab's state), which tab
-// a file opens in, and when a tab or the window may close. A tab is a
-// ui.document; the drawer and the menus act on the current one. Every engine
-// call that waits goes through qtui::Background: the window never waits.
+// Secret: how the panels are laid out, which command is on (commands' rules
+// from the window's and the current tab's state), which tab a file opens in,
+// and when a tab or the window may close. A tab is a ui.document; the drawer
+// and the menus act on the current one. Every engine call that waits goes
+// through qtui::Background: the window never waits.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_WINDOW_WINDOW_H_
-#define GPS_V3_UI_WINDOW_WINDOW_H_
+#ifndef GPS_UI_WINDOW_WINDOW_H_
+#define GPS_UI_WINDOW_WINDOW_H_
 
 #include <functional>
 #include <map>
@@ -88,16 +88,16 @@ class Window : public QMainWindow {
   // In its tab if it is open; else in the current tab when that is untouched,
   // or in a new one.
   void Open(const std::string& path);
-  // The scheme View > Theme shows as chosen; it puts nothing on (the gate
+  // The scheme View > Theme shows as chosen; it puts nothing on (the program
   // applied it).
   void ShowScheme(qtui::Scheme scheme);
-  // File > Open Recent, the last one first; the gate kept them.
+  // File > Open Recent, the last one first; the program kept them.
   void ShowRecent(const std::vector<std::string>& paths);
 
   // AI clients may work on the document in front, or not; View says which.
   void LetAi(bool on);
 
-  // What tests and the gate look at; the panes are the current tab's.
+  // What tests and the program look at; the panes are the current tab's.
   bool idle() const;  // nothing runs in the background, no validation is due
   QAction* action(commands::Command command) const;
   QTabWidget& tabs() const { return *tabs_; }
@@ -122,10 +122,10 @@ class Window : public QMainWindow {
   }
 
  signals:
-  // View > Theme: it is on already; the gate keeps the choice.
+  // View > Theme: it is on already; the program keeps the choice.
   void SchemeChosen(gps::qtui::Scheme scheme);
   void RecentChanged(const std::vector<std::string>& paths);
-  void AiLet(bool on);  // the user chose; the gate keeps it
+  void AiLet(bool on);  // the user chose; the program keeps it
 
  protected:
   void closeEvent(QCloseEvent* event) override;
@@ -208,4 +208,4 @@ class Window : public QMainWindow {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_WINDOW_WINDOW_H_
+#endif  // GPS_UI_WINDOW_WINDOW_H_

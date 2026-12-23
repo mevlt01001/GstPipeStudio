@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_lint_tools.sh – makes sure clang-tidy, clang-format (LLVM 23) and clang-uml are on this system (it uses apt).
+# lint_tools.sh – makes sure clang-tidy, clang-format (LLVM 23) and clang-uml are on this system (it uses apt).
 set -euo pipefail
 
 LLVM=23

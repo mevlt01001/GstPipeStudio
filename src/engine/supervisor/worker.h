@@ -4,8 +4,8 @@
 // follows when it does not. How a process is started and reaped is
 // os.process's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_SUPERVISOR_WORKER_H_
-#define GPS_V3_ENGINE_SUPERVISOR_WORKER_H_
+#ifndef GPS_ENGINE_SUPERVISOR_WORKER_H_
+#define GPS_ENGINE_SUPERVISOR_WORKER_H_
 
 #include <functional>
 #include <memory>
@@ -72,4 +72,4 @@ class Worker {
 
 }  // namespace gps::engine::supervised
 
-#endif  // GPS_V3_ENGINE_SUPERVISOR_WORKER_H_
+#endif  // GPS_ENGINE_SUPERVISOR_WORKER_H_

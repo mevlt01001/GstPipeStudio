@@ -1,10 +1,9 @@
 // json.h – writes and reads JSON text; no dependency, the output is always
-// valid UTF-8. Secret (C43): JSON syntax and escaping. Which keys a message has
-// is wire's. The reader joined in step 2d (the engine worker's protocol);
-// carried over from v2 pipeline/wire/json.
+// valid UTF-8.
+// Secret: JSON syntax and escaping. Which keys a message has is wire's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_JSON_JSON_H_
-#define GPS_V3_JSON_JSON_H_
+#ifndef GPS_JSON_JSON_H_
+#define GPS_JSON_JSON_H_
 
 #include <optional>
 #include <string>
@@ -74,4 +73,4 @@ double Number(const std::string& text);
 
 }  // namespace gps::json
 
-#endif  // GPS_V3_JSON_JSON_H_
+#endif  // GPS_JSON_JSON_H_

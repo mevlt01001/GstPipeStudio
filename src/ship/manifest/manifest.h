@@ -1,10 +1,10 @@
 // manifest.h – what a packaged pipeline says about itself: its name, its
-// parameters, its open ports. Secret (C52): the text it is embedded as.
-// ship.package writes it into the module it builds; ship.module, inside that
-// module, reads it back.
+// parameters, its open ports.
+// Secret: the text it is embedded as. ship.package writes it into the module it
+// builds; ship.module, inside that module, reads it back.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_SHIP_MANIFEST_MANIFEST_H_
-#define GPS_V3_SHIP_MANIFEST_MANIFEST_H_
+#ifndef GPS_SHIP_MANIFEST_MANIFEST_H_
+#define GPS_SHIP_MANIFEST_MANIFEST_H_
 
 #include <optional>
 #include <string>
@@ -40,4 +40,4 @@ const char* NameOf(Param::Type type);  // "string", "bool", "int64", "double"
 
 }  // namespace gps::ship
 
-#endif  // GPS_V3_SHIP_MANIFEST_MANIFEST_H_
+#endif  // GPS_SHIP_MANIFEST_MANIFEST_H_

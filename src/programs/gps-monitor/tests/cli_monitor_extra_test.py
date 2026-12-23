@@ -1,5 +1,4 @@
-"""gps-monitor: what v2's test leaves out of its contract (docs/v3/step3-metrics-import.md §1.1) and the GUI and the
-MCP tool rely on: the sample's keys, SIGTERM, the exit codes, a bad file, a template, a plugin printing to stdout."""
+"""gps-monitor: what the window and the MCP tool rely on: the sample's keys, SIGTERM, the exit codes, a bad file, a template, a plugin printing to stdout."""
 import json
 import os
 import shutil
@@ -22,7 +21,7 @@ def check(cond, text):
 
 def main():
     exe = sys.argv[1]
-    tmp = tempfile.mkdtemp(prefix="gps-v3-monitor-")
+    tmp = tempfile.mkdtemp(prefix="gps-monitor-")
 
     def conf(name, text, header="[gstpipestudio]\nversion=1\n\n"):
         path = os.path.join(tmp, name)

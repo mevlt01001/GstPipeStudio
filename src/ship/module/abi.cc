@@ -1,8 +1,8 @@
-// abi.cc – the C module's face of a packaged pipeline (sdk/runtime's abi.h). v2
-// studio/export/source/abi. Two locks. `control` puts start, pause, stop and
-// destroy in a row; `state` guards the members and is never held while
-// GStreamer is called in a way that can wait for a callback: a callback may
-// call set_param while another thread stops.
+// abi.cc – the C module's face of a packaged pipeline (sdk/runtime's abi.h).
+// Two locks. `control` puts start, pause, stop and destroy in a row; `state`
+// guards the members and is never held while GStreamer is called in a way that
+// can wait for a callback: a callback may call set_param while another thread
+// stops.
 // SPDX-License-Identifier: MIT
 #include "gps_runtime/abi.h"
 
@@ -127,8 +127,8 @@ struct GpsPipelineHandle {
 
 namespace {
 
-// work() gives why not, or nullopt. v3 is built without exceptions: none can
-// leave the module.
+// work() gives why not, or nullopt. The program is built without exceptions:
+// none can leave the module.
 template <class Work>
 int answer(char* err, size_t cap, const Work& work) {
   const std::optional<std::string> why = work();

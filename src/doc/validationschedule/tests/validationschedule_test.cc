@@ -1,6 +1,6 @@
-// validationschedule_test.cc – the wait, edits one after another, an edit
-// while one runs, a late Finished, Cancel and DueNow; with moments of its own,
-// never waiting.
+// validationschedule_test.cc – the wait, edits one after another, an edit while
+// one runs, a late Finished, Cancel and DueNow; with moments of its own, never
+// waiting.
 // SPDX-License-Identifier: MIT
 #include "doc/validationschedule/validationschedule.h"
 

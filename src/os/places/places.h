@@ -1,10 +1,10 @@
 // places.h – where the programs' own files and the user's are.
-// Secret (C8): the folders' names, the environment variables that move them,
-// and what stands when none is set. Read from the environment at every call:
-// only a gate calls it, and passes down what the modules need. Makes no folder.
+// Secret: the folders' names, the environment variables that move them, and
+// what stands when none is set. Read from the environment at every call: only a
+// program calls it, and passes down what the modules need. Makes no folder.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_OS_PLACES_PLACES_H_
-#define GPS_V3_OS_PLACES_PLACES_H_
+#ifndef GPS_OS_PLACES_PLACES_H_
+#define GPS_OS_PLACES_PLACES_H_
 
 #include <string>
 #include <vector>
@@ -48,4 +48,4 @@ Places places();
 
 }  // namespace gps::os
 
-#endif  // GPS_V3_OS_PLACES_PLACES_H_
+#endif  // GPS_OS_PLACES_PLACES_H_

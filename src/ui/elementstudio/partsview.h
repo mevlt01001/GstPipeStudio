@@ -1,8 +1,8 @@
-// partsview.h – an element's C++ file, part by part.
-// Inside ui.elementstudio. The frozen parts are read, the holes written in.
+// partsview.h – an element's C++ file, part by part. Inside ui.elementstudio.
+// The frozen parts are read, the holes written in.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_ELEMENTSTUDIO_PARTSVIEW_H_
-#define GPS_V3_UI_ELEMENTSTUDIO_PARTSVIEW_H_
+#ifndef GPS_UI_ELEMENTSTUDIO_PARTSVIEW_H_
+#define GPS_UI_ELEMENTSTUDIO_PARTSVIEW_H_
 
 #include <map>
 #include <string>
@@ -66,4 +66,4 @@ class PartsView : public QScrollArea {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_ELEMENTSTUDIO_PARTSVIEW_H_
+#endif  // GPS_UI_ELEMENTSTUDIO_PARTSVIEW_H_

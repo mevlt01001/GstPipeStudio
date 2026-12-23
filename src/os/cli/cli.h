@@ -1,11 +1,12 @@
 // cli.h – a command-line tool's process plumbing: its one JSON line on the real
-// stdout, its help, and its stop signals. Secret (C47): file descriptors,
-// signals, where the program is and what it was called. A plugin that prints to
-// stdout cannot break the JSON line; SIGINT and SIGTERM become a stop request,
-// and the process ends on its own a set time later even if GStreamer hangs.
+// stdout, its help, and its stop signals.
+// Secret: file descriptors, signals, where the program is and what it was
+// called. A plugin that prints to stdout cannot break the JSON line; SIGINT and
+// SIGTERM become a stop request, and the process ends on its own a set time
+// later even if GStreamer hangs.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_OS_CLI_CLI_H_
-#define GPS_V3_OS_CLI_CLI_H_
+#ifndef GPS_OS_CLI_CLI_H_
+#define GPS_OS_CLI_CLI_H_
 
 #include <string>
 
@@ -24,7 +25,7 @@ class JsonOut {
 
 // Whether the only argument is -h or --help; text is then on stdout, and the
 // program ends with 0. text names the program as it is built; a link's name
-// (gps-run-v3) is written instead when it was started by one, so an example can
+// is written instead when it was started by one, so an example can
 // be typed as it stands. Before JsonOut and GStreamer.
 bool Helped(int argc, char** argv, std::string text);
 
@@ -40,4 +41,4 @@ std::string ProgramFolder();
 
 }  // namespace gps::os
 
-#endif  // GPS_V3_OS_CLI_CLI_H_
+#endif  // GPS_OS_CLI_CLI_H_

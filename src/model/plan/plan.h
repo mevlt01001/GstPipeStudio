@@ -1,10 +1,11 @@
 // plan.h – what the engine runs: elements, links and run-time parameters, as
-// plain values. Secret (C39): the representation of the engine's input and its
-// structural rules. A Plan holds no pointer and no GStreamer type; it is copied
-// and compared like a value.
+// plain values.
+// Secret: the representation of the engine's input and its structural rules. A
+// Plan holds no pointer and no GStreamer type; it is copied and compared like a
+// value.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_PLAN_PLAN_H_
-#define GPS_V3_MODEL_PLAN_PLAN_H_
+#ifndef GPS_MODEL_PLAN_PLAN_H_
+#define GPS_MODEL_PLAN_PLAN_H_
 
 #include <map>
 #include <optional>
@@ -84,4 +85,4 @@ std::optional<PlanError> CheckValues(const Plan& plan,
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_PLAN_PLAN_H_
+#endif  // GPS_MODEL_PLAN_PLAN_H_

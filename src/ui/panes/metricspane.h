@@ -1,12 +1,12 @@
 // metricspane.h – a run's numbers: charts of the numbers chosen, over the
 // elements chosen, and the last sample as a table.
-// Secret (C37, the panels): which numbers and elements are drawn and how
-// (a chart a number, side by side; a line an element, in its own colour), what
-// a hover shows, and which columns the table leaves out. What the numbers mean
-// and how they are written are doc.trend's.
+// Secret: which numbers and elements are drawn and how (a chart a number, side
+// by side; a line an element, in its own colour), what a hover shows, and which
+// columns the table leaves out. What the numbers mean and how they are written
+// are doc.trend's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_PANES_METRICSPANE_H_
-#define GPS_V3_UI_PANES_METRICSPANE_H_
+#ifndef GPS_UI_PANES_METRICSPANE_H_
+#define GPS_UI_PANES_METRICSPANE_H_
 
 #include <set>
 #include <string>
@@ -60,4 +60,4 @@ class MetricsPane : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_PANES_METRICSPANE_H_
+#endif  // GPS_UI_PANES_METRICSPANE_H_

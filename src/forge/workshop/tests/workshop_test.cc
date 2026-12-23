@@ -105,7 +105,7 @@ void Script(const std::string& path, const std::string& body) {
 }  // namespace
 
 int main() {
-  os::TempFolder tmp("gps-v3-workshop");
+  os::TempFolder tmp("gps-workshop");
   const std::string root = tmp.path() + "/plugins", sdk = tmp.path() + "/sdk",
                     tools = tmp.path() + "/tools",
                     module = root + "/el/build/libgstel.so";

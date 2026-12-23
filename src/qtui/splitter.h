@@ -1,11 +1,10 @@
 // splitter.h – panes whose borders are dragged: lit while held, and where two
 // borders meet, both move at once.
-// Secret (C17, with theme.h): how a border looks, hears the mouse and finds
-// the other border at a meeting point (Qt's QSplitterHandle, asked where the
-// mouse is).
+// Secret: how a border looks, hears the mouse and finds the other border at a
+// meeting point (Qt's QSplitterHandle, asked where the mouse is).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_SPLITTER_H_
-#define GPS_V3_QTUI_SPLITTER_H_
+#ifndef GPS_QTUI_SPLITTER_H_
+#define GPS_QTUI_SPLITTER_H_
 
 #include <QSplitter>
 #include <Qt>
@@ -33,4 +32,4 @@ class Splitter : public QSplitter {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_SPLITTER_H_
+#endif  // GPS_QTUI_SPLITTER_H_

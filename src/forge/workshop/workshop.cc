@@ -1,5 +1,4 @@
-// workshop.cc – see workshop.h. The order of the steps and the messages are v2
-// studio/plugins'.
+// workshop.cc – see workshop.h.
 // SPDX-License-Identifier: MIT
 #include "forge/workshop/workshop.h"
 

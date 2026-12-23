@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_qt.sh – makes sure Qt 6.8.3 is in ~/Qt; it is built from its source on every system (it uses apt).
+# qt.sh – makes sure Qt 6.8.3 is in ~/Qt; it is built from its source on every system (it uses apt).
 # One way on every Ubuntu and architecture: the ready-made Qt for ARM needs glibc 2.38 (Ubuntu 24.04), so it is not used.
 set -euo pipefail
 
@@ -33,9 +33,9 @@ if [ ! -f "$QT_DONE" ]; then
     curl -fL "https://download.qt.io/archive/qt/6.8/$QT_VERSION/submodules/qtbase-everywhere-src-$QT_VERSION.tar.xz" \
         | tar -xJ -C "$SRC_DIR"
     cd "$SRC_DIR/build"
-    # -no-sbom: the software bill of materials of Qt needs CMake 3.19, and Ubuntu 20.04 has 3.16
+    # -no-sbom: Qt's list of its own parts is not needed
     # -no-icu: otherwise Qt links the ICU of the machine when it finds one, and then Qt differs from system to system (and the
-    #          package would need libicu66, libicu70 or libicu74); we show only technical names, no language rules are needed
+    #          package would need libicu70 or libicu74); we show only technical names, no language rules are needed
     # -no-feature-vulkan: the same reason; a machine with older Vulkan headers (the DeepStream images) even breaks the build,
     #          and the program draws with QPainter only
     "../qtbase-everywhere-src-$QT_VERSION/configure" -prefix "$QT_PREFIX" -release -nomake examples -nomake tests -no-sbom -no-icu \

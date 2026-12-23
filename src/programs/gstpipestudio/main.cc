@@ -1,8 +1,8 @@
 // main.cc – gstpipestudio: the studio's window, one pipeline at work.
 //   gstpipestudio [<pipeline.conf>] [--gst-* ...] [Qt's options]
 // The window opens even when GStreamer cannot start: it says why, and Retry
-// tries again. Exit: 0, 2 usage.
-// A gate: it reads arguments and wires the modules; it holds no rule.
+// tries again. Exit: 0, 2 usage. It reads arguments and wires the modules; it
+// holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdio>
 #include <string>

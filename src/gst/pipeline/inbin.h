@@ -2,8 +2,8 @@
 // someone else owns. Free pads become the bin's ghost pads; state, bus and
 // teardown stay the bin's. No GStreamer header.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_GST_PIPELINE_INBIN_H_
-#define GPS_V3_GST_PIPELINE_INBIN_H_
+#ifndef GPS_GST_PIPELINE_INBIN_H_
+#define GPS_GST_PIPELINE_INBIN_H_
 
 #include <memory>
 #include <variant>
@@ -33,4 +33,4 @@ class InBin {
 
 }  // namespace gps::gst
 
-#endif  // GPS_V3_GST_PIPELINE_INBIN_H_
+#endif  // GPS_GST_PIPELINE_INBIN_H_

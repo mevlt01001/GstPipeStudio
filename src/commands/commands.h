@@ -1,10 +1,9 @@
 // commands.h – the studio's commands: names, keys, and why one is off.
-// Secret (C34): the set of commands and the rules that turn them off (v2's
-// texts: gui/mainwindow.cpp, studio/documents/document/controller.cpp). The
-// window runs a command; this knows nothing of Qt or of the document.
+// Secret: the set of commands and the rules that turn them off. The window runs
+// a command; this knows nothing of Qt or of the document.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_COMMANDS_COMMANDS_H_
-#define GPS_V3_COMMANDS_COMMANDS_H_
+#ifndef GPS_COMMANDS_COMMANDS_H_
+#define GPS_COMMANDS_COMMANDS_H_
 
 #include <span>
 #include <string>
@@ -77,4 +76,4 @@ std::string WhyOff(Command command, const State& state);
 
 }  // namespace gps::commands
 
-#endif  // GPS_V3_COMMANDS_COMMANDS_H_
+#endif  // GPS_COMMANDS_COMMANDS_H_

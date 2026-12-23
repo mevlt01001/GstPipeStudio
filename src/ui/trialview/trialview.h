@@ -1,9 +1,9 @@
 // trialview.h – the picture before and after a custom element, moving.
-// Secret (C37, the trial): how the two are shown side by side in step, and
-// what is said beside them. The pictures and the words are forge.trial's.
+// Secret: how the two are shown side by side in step, and what is said beside
+// them. The pictures and the words are forge.trial's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_TRIALVIEW_TRIALVIEW_H_
-#define GPS_V3_UI_TRIALVIEW_TRIALVIEW_H_
+#ifndef GPS_UI_TRIALVIEW_TRIALVIEW_H_
+#define GPS_UI_TRIALVIEW_TRIALVIEW_H_
 
 #include <cstddef>
 #include <string>
@@ -50,4 +50,4 @@ class TrialView : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_TRIALVIEW_TRIALVIEW_H_
+#endif  // GPS_UI_TRIALVIEW_TRIALVIEW_H_

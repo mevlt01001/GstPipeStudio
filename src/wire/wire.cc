@@ -1,5 +1,5 @@
 // wire.cc – see wire.h. Fields() lists the JSON of one type once; Writer and
-// Reader walk that same list (v2 design).
+// Reader walk that same list.
 // SPDX-License-Identifier: MIT
 #include "wire/wire.h"
 
@@ -771,7 +771,7 @@ class Reader {
 
 }  // namespace
 
-// ---- the gates' answers
+// ---- the programs' answers
 
 std::string ToJson(const engine::RunResult& result) { return Written(result); }
 std::string ToJson(const ErrorReply& reply) { return Written(reply); }

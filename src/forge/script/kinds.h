@@ -1,8 +1,8 @@
 // kinds.h – what each kind's hook is given and how it ends, and the pixel
 // formats the language reads: inside forge.script (secret C62).
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_SCRIPT_KINDS_H_
-#define GPS_V3_FORGE_SCRIPT_KINDS_H_
+#ifndef GPS_FORGE_SCRIPT_KINDS_H_
+#define GPS_FORGE_SCRIPT_KINDS_H_
 
 #include <string_view>
 
@@ -73,4 +73,4 @@ bool IsChannel(std::string_view member);
 
 }  // namespace gps::forge::script
 
-#endif  // GPS_V3_FORGE_SCRIPT_KINDS_H_
+#endif  // GPS_FORGE_SCRIPT_KINDS_H_

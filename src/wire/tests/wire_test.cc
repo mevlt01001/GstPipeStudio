@@ -1,4 +1,4 @@
-// wire_test.cc – v2's JSON shape of RunResult, ErrorReply and UpdateResult
+// wire_test.cc – the JSON shape of RunResult, ErrorReply and UpdateResult
 // (Report); the worker protocol read back.
 // SPDX-License-Identifier: MIT
 #include "wire/wire.h"
@@ -26,7 +26,7 @@ int main() {
           "{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1}"));
   GPS_CHECK_EQ(gps::wire::ToJson(gps::wire::ErrorReply{"bad"}),
                std::string("{\"error\":\"bad\"}"));
-  {  // gps-import's answer, v2's keys in v2's order; the worker's answer and
+  {  // gps-import's answer, its keys in their order; the worker's answer and
      // request read back
     GPS_CHECK_EQ(
         gps::wire::ToJson(
@@ -55,7 +55,7 @@ int main() {
     GPS_CHECK(read && read->op == q.op && read->text == q.text &&
               read->timeout_ms == 500);
   }
-  {  // gps-monitor's line, v2's keys in v2's order; the worker's sample line
+  {  // gps-monitor's line, its keys in their order; the worker's sample line
      // read back
     gps::engine::ElementMetrics m;
     m.element = "q";

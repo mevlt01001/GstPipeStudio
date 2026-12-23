@@ -1,12 +1,12 @@
-# .clang-uml – the diagrams of v3's docs, made from the code (v3/scripts/diagrams.sh, docs/v3/style-google.md §4.5).
+# src/.clang-uml – the diagrams of docs/diagrams/, made from the code (scripts/diagrams.sh).
 # Paths are relative to this folder; diagrams.sh gives the build folder (compile_commands.json) with -d.
-compilation_database_dir: ../build-v3
-output_directory: ../docs/v3/diagrams
+compilation_database_dir: ../build
+output_directory: ../docs/diagrams
 add_compile_flags:
   - -fno-cxx-modules
 diagrams:
   # Folders are modules; an arrow is a use of a type (not every DEPS: free functions draw no arrow).
-  v3_modules:
+  modules:
     type: package
     package_type: directory
     glob:

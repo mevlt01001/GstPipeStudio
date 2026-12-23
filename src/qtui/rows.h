@@ -1,9 +1,9 @@
 // rows.h – a list's row of two lines: what it is, and under it a word on it.
-// Secret (C17): how such a row is drawn: bold over muted, the accent's colour,
+// Secret: how such a row is drawn: bold over muted, the accent's colour,
 // NVIDIA's mark.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_ROWS_H_
-#define GPS_V3_QTUI_ROWS_H_
+#ifndef GPS_QTUI_ROWS_H_
+#define GPS_QTUI_ROWS_H_
 
 #include <QListWidget>
 #include <QListWidgetItem>
@@ -39,4 +39,4 @@ class Row : public QStyledItemDelegate {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_ROWS_H_
+#endif  // GPS_QTUI_ROWS_H_

@@ -1,9 +1,9 @@
 // prompt.h – the questions the studio asks a person.
-// Secret (C17, with theme.h and background.h): how a question is put (Qt's
-// dialogs). Tests give a Prompt of their own, with answers written ahead.
+// Secret: how a question is put (Qt's dialogs). Tests give a Prompt of their
+// own, with answers written ahead.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_QTUI_PROMPT_H_
-#define GPS_V3_QTUI_PROMPT_H_
+#ifndef GPS_QTUI_PROMPT_H_
+#define GPS_QTUI_PROMPT_H_
 
 #include <optional>
 #include <string>
@@ -98,4 +98,4 @@ class DialogPrompt : public Prompt {
 
 }  // namespace gps::qtui
 
-#endif  // GPS_V3_QTUI_PROMPT_H_
+#endif  // GPS_QTUI_PROMPT_H_

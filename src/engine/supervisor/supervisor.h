@@ -1,8 +1,7 @@
 // supervisor.h – the engine in child processes: what the engine does, where a
-// crash or a hang cannot reach the caller. Secret (C6): worker process
-// lifetimes, the isolated registry of a plugin file, framing, the SIGTERM ->
-// SIGKILL escalation. Five lifetimes (docs/v3/module-guide.md §7,
-// step2-isolation-validation.md §6):
+// crash or a hang cannot reach the caller.
+// Secret: worker process lifetimes, the isolated registry of a plugin file,
+// framing, the SIGTERM -> SIGKILL escalation. Five lifetimes:
 //   - registry questions: one long-lived worker, one question at a time,
 //   started again after a crash or Refresh();
 //   - PluginFile: a fresh worker each time, with an empty temporary registry
@@ -14,8 +13,8 @@
 //   - run: a worker of its own per RunHandle.
 // A crash, a hang or a cancel is no new status: an error with its own message.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_SUPERVISOR_SUPERVISOR_H_
-#define GPS_V3_ENGINE_SUPERVISOR_SUPERVISOR_H_
+#ifndef GPS_ENGINE_SUPERVISOR_SUPERVISOR_H_
+#define GPS_ENGINE_SUPERVISOR_SUPERVISOR_H_
 
 #include <memory>
 #include <string>
@@ -30,8 +29,8 @@
 namespace gps::engine {
 
 struct SupervisorOptions {
-  std::string worker_path;  // the gps-engine-worker program; the gate finds it,
-                            // this module never searches
+  std::string worker_path;  // the gps-engine-worker program; the program finds
+                            // it, this module never searches
   std::vector<std::string> plugin_dirs =
       {};  // absolute; searched for plugins before the inherited
            // GST_PLUGIN_PATH
@@ -72,4 +71,4 @@ class SupervisorEngine final : public Engine {
 
 }  // namespace gps::engine
 
-#endif  // GPS_V3_ENGINE_SUPERVISOR_SUPERVISOR_H_
+#endif  // GPS_ENGINE_SUPERVISOR_SUPERVISOR_H_

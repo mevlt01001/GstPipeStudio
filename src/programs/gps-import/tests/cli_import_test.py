@@ -19,6 +19,7 @@ def main():
         check_eq(d["status"], "error", "bad import status")
     finally:
         t.cleanup()
+    return finish("cli_import_test")
 
-if __name__ == "__main__":
-    main()
+
+sys.exit(main())

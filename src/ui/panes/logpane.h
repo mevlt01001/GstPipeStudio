@@ -1,8 +1,8 @@
 // logpane.h – what a run says, line by line, and how it ended.
-// Secret (C37, the panels): how a run's end is worded.
+// Secret: how a run's end is worded.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_PANES_LOGPANE_H_
-#define GPS_V3_UI_PANES_LOGPANE_H_
+#ifndef GPS_UI_PANES_LOGPANE_H_
+#define GPS_UI_PANES_LOGPANE_H_
 
 #include <string>
 
@@ -35,4 +35,4 @@ class LogPane : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_PANES_LOGPANE_H_
+#endif  // GPS_UI_PANES_LOGPANE_H_

@@ -1,8 +1,8 @@
 // cppliteral.h – a text as it is written in C++ code.
-// Secret (C55): how any byte is written inside a C++ string literal.
+// Secret: how any byte is written inside a C++ string literal.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_CPPLITERAL_CPPLITERAL_H_
-#define GPS_V3_CPPLITERAL_CPPLITERAL_H_
+#ifndef GPS_CPPLITERAL_CPPLITERAL_H_
+#define GPS_CPPLITERAL_CPPLITERAL_H_
 
 #include <string>
 
@@ -14,4 +14,4 @@ std::string CppLiteral(
 
 }  // namespace gps
 
-#endif  // GPS_V3_CPPLITERAL_CPPLITERAL_H_
+#endif  // GPS_CPPLITERAL_CPPLITERAL_H_

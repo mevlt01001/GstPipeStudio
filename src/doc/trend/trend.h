@@ -1,11 +1,11 @@
 // trend.h – a run's samples, kept for the window to show.
-// Secret (C58): what is kept of a run (the last kKept samples of each
-// element), how a rate is made of counts, what a box shows of the elements
-// drawn in it (their worst), which numbers are worth a chart and what each
-// means, and how a measured number is written and scaled.
+// Secret: what is kept of a run (the last kKept samples of each element), how a
+// rate is made of counts, what a box shows of the elements drawn in it (their
+// worst), which numbers are worth a chart and what each means, and how a
+// measured number is written and scaled.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_TREND_TREND_H_
-#define GPS_V3_DOC_TREND_TREND_H_
+#ifndef GPS_DOC_TREND_TREND_H_
+#define GPS_DOC_TREND_TREND_H_
 
 #include <array>
 #include <cstddef>
@@ -96,4 +96,4 @@ std::string NotesHelp();
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_TREND_TREND_H_
+#endif  // GPS_DOC_TREND_TREND_H_

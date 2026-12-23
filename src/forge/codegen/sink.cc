@@ -1,5 +1,4 @@
-// sink.cc – an element that takes buffers out of the pipeline; see
-// archetype.h.
+// sink.cc – an element that takes buffers out of the pipeline; see archetype.h.
 // SPDX-License-Identifier: MIT
 #include <string>
 

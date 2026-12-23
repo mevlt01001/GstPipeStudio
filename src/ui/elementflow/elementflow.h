@@ -1,12 +1,12 @@
 // elementflow.h – custom elements made, built and installed from the window.
-// Secret (C37, the window): what is asked (the kind a new element starts as,
-// which one to build), that a new one opens in the desktop's editor and is
-// built, installed and tried at once, how forge.workshop runs off the GUI
-// thread and is stopped, and where what it says is shown: the compiler's lines
-// in a Log, the outcome there and in the status bar, a failure as an error.
+// Secret: what is asked (the kind a new element starts as, which one to build),
+// that a new one opens in the desktop's editor and is built, installed and
+// tried at once, how forge.workshop runs off the GUI thread and is stopped, and
+// where what it says is shown: the compiler's lines in a Log, the outcome there
+// and in the status bar, a failure as an error.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_ELEMENTFLOW_ELEMENTFLOW_H_
-#define GPS_V3_UI_ELEMENTFLOW_ELEMENTFLOW_H_
+#ifndef GPS_UI_ELEMENTFLOW_ELEMENTFLOW_H_
+#define GPS_UI_ELEMENTFLOW_ELEMENTFLOW_H_
 
 #include <atomic>
 #include <functional>
@@ -80,4 +80,4 @@ class ElementFlow {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_ELEMENTFLOW_ELEMENTFLOW_H_
+#endif  // GPS_UI_ELEMENTFLOW_ELEMENTFLOW_H_

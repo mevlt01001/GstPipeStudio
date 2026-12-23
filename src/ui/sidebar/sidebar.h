@@ -1,9 +1,9 @@
 // sidebar.h – the rail and the panel it shows: one at a time, or none.
-// Secret (C37, the frame): how the panels take turns: a click on another's
-// button shows it, a click on the shown one's hides it.
+// Secret: how the panels take turns: a click on another's button shows it, a
+// click on the shown one's hides it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_SIDEBAR_SIDEBAR_H_
-#define GPS_V3_UI_SIDEBAR_SIDEBAR_H_
+#ifndef GPS_UI_SIDEBAR_SIDEBAR_H_
+#define GPS_UI_SIDEBAR_SIDEBAR_H_
 
 #include <vector>
 
@@ -59,4 +59,4 @@ class SideBar : public QWidget {  // the panel; its place is the window's
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_SIDEBAR_SIDEBAR_H_
+#endif  // GPS_UI_SIDEBAR_SIDEBAR_H_

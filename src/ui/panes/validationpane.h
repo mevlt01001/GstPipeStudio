@@ -1,8 +1,8 @@
 // validationpane.h – what the last validation said, a row per problem.
-// Secret (C37, the panels): how a report is worded and listed.
+// Secret: how a report is worded and listed.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_PANES_VALIDATIONPANE_H_
-#define GPS_V3_UI_PANES_VALIDATIONPANE_H_
+#ifndef GPS_UI_PANES_VALIDATIONPANE_H_
+#define GPS_UI_PANES_VALIDATIONPANE_H_
 
 #include <string>
 
@@ -52,4 +52,4 @@ class ValidationPane : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_PANES_VALIDATIONPANE_H_
+#endif  // GPS_UI_PANES_VALIDATIONPANE_H_

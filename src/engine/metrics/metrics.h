@@ -1,9 +1,9 @@
 // metrics.h – what a run's samples say, and how often they come.
-// Secret (C19): the definition of every measured number. No GStreamer:
-// gst.pipeline counts, this makes numbers of it.
+// Secret: the definition of every measured number. No GStreamer: gst.pipeline
+// counts, this makes numbers of it.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_METRICS_METRICS_H_
-#define GPS_V3_ENGINE_METRICS_METRICS_H_
+#ifndef GPS_ENGINE_METRICS_METRICS_H_
+#define GPS_ENGINE_METRICS_METRICS_H_
 
 #include <vector>
 
@@ -20,4 +20,4 @@ MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
 
 }  // namespace gps::engine::metrics
 
-#endif  // GPS_V3_ENGINE_METRICS_METRICS_H_
+#endif  // GPS_ENGINE_METRICS_METRICS_H_

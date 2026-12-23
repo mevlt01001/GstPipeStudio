@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""gps-ship with the real tools (docs/v3/step5-packager.md §6): packages made, then used as a host program, gst-inspect-1.0
-and gst-launch-1.0 use them. argv: bin/, the repository."""
+"""gps-ship with the real tools: packages made, then used as a host program, gst-inspect-1.0
+and gst-launch-1.0 use them. argv: bin/."""
 import hashlib
 import json
 import os
@@ -12,8 +12,7 @@ import sys
 import tempfile
 import time
 
-sys.path.insert(0, os.path.join(sys.argv[2], "tests", "cli"))
-from clitest import check, check_eq, conf, finish  # noqa: E402
+from clitest import check, check_eq, conf, finish
 
 bin = os.path.abspath(sys.argv[1])
 tmp = tempfile.mkdtemp(prefix="gps-ship-test-")
@@ -106,7 +105,7 @@ try:
     ENV["TMPDIR"] = os.path.join(tmp, "t")
     demo = write("demo.conf", DEMO)
 
-    # ---- v2's package: a source, a sink, a parameter (application_test.cpp)
+    # ---- a package: a source, a sink, a parameter
     d = packed(DEMO, "test_export", "out/one", "--version", "0.2.0", "--description", 'Unit "test" \\ ü')
     out = os.path.join(tmp, "out/one")
     check_eq(d["library"], os.path.join(out, "libtest_export.so"), "the library")

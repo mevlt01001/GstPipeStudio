@@ -1,11 +1,11 @@
-// script.h – the studio's element language: a Python-like text for a hole of
-// an element's C++, checked and turned into that C++.
-// Secret (C62): the language: its grammar, the names and types in scope in
-// each kind's hook, the checks and their words, the C++ each line becomes,
-// and how a script is kept in its hole above that C++.
+// script.h – the studio's element language: a Python-like text for a hole of an
+// element's C++, checked and turned into that C++.
+// Secret: the language: its grammar, the names and types in scope in each
+// kind's hook, the checks and their words, the C++ each line becomes, and how a
+// script is kept in its hole above that C++.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_SCRIPT_SCRIPT_H_
-#define GPS_V3_FORGE_SCRIPT_SCRIPT_H_
+#ifndef GPS_FORGE_SCRIPT_SCRIPT_H_
+#define GPS_FORGE_SCRIPT_SCRIPT_H_
 
 #include <optional>
 #include <string>
@@ -63,4 +63,4 @@ int ScriptLineOf(const Spec& spec, std::string_view hole, int hole_line);
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_SCRIPT_SCRIPT_H_
+#endif  // GPS_FORGE_SCRIPT_SCRIPT_H_

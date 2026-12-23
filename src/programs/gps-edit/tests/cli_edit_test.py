@@ -1,11 +1,11 @@
-"""gps-doc: a document made and changed from the command line.   cli_doc_test.py <gps-doc>"""
+"""gps-edit: a document made and changed from the command line.   cli_edit_test.py <gps-edit>"""
 import json
 import os
 import subprocess
 import sys
 import tempfile
 
-GPS_DOC = sys.argv[1]
+GPS_EDIT = sys.argv[1]
 failed = []
 
 
@@ -16,7 +16,7 @@ def check(ok, what):
 
 
 def run(*args, stdin=None):
-    p = subprocess.run([GPS_DOC, *args], input=stdin, capture_output=True, text=True, timeout=60,
+    p = subprocess.run([GPS_EDIT, *args], input=stdin, capture_output=True, text=True, timeout=60,
                        env={**os.environ, "GPS_USER_DIR": user})
     lines = p.stdout.strip().splitlines()
     check(len(lines) == 1, f"one JSON line from {args[:2]}: {p.stdout!r} {p.stderr!r}")

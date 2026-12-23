@@ -1,11 +1,10 @@
 // contract.h – the engine contract: the cases every Engine passes, wherever it
-// runs (docs/v3/step1-engine-core.md §12, step2-isolation-validation.md §8).
-// engine.local and engine.supervisor run it on their own engine. A test calls
-// Prepare() before gst_init and before it makes an engine; tmp is a folder the
-// cases may write files in.
+// runs. engine.local and engine.supervisor run it on their own engine. A test
+// calls Prepare() before gst_init and before it makes an engine; tmp is a
+// folder the cases may write files in.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_API_TESTS_CONTRACT_H_
-#define GPS_V3_ENGINE_API_TESTS_CONTRACT_H_
+#ifndef GPS_ENGINE_API_TESTS_CONTRACT_H_
+#define GPS_ENGINE_API_TESTS_CONTRACT_H_
 
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -159,7 +158,7 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
   GPS_CHECK_EQ(r.message, std::string(""));
   GPS_CHECK_EQ(FileSize(out), 3 * kFrame);
 
-  // run_param: a run-time value wins; run_bad_value: refused with v2's text
+  // run_param: a run-time value wins; run_bad_value: refused, and why
   r = Run(e, Recorder(out, "1000000"), {{"frames", "5"}, {"pattern", "ball"}});
   GPS_CHECK(r.end == End::kEos && FileSize(out) == 5 * kFrame);
   r = Run(e, Recorder(out, "3"), {{"frames", "abc"}});
@@ -290,7 +289,7 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
   std::remove(out.c_str());
 }
 
-// Step 2: the registry's questions and validation.
+// The registry's questions and validation.
 inline void CatalogCases(engine::Engine& e) {
   std::puts("-- catalog");
   const auto all = e.Factories();
@@ -350,7 +349,7 @@ inline void ValidateCases(engine::Engine& e) {
   if (!(took < 800)) std::printf("   cancel took %.0f ms\n", took);
 }
 
-// Step 3: samples of a run that is measured.
+// Samples of a run that is measured.
 inline void MetricsCases(engine::Engine& e) {
   std::puts("-- samples");
   auto measured = [&](const Plan& plan, std::int64_t timeout_ms, bool measure,
@@ -408,7 +407,7 @@ inline void MetricsCases(engine::Engine& e) {
   }
 }
 
-// Step 3: a description imported; the plan it gives is one the same engine
+// A description imported; the plan it gives is one the same engine
 // accepts.
 inline void ImportCases(engine::Engine& e) {
   std::puts("-- import");
@@ -463,7 +462,7 @@ inline void ImportCases(engine::Engine& e) {
   }
 }
 
-// Step 4: a plugin dropped in a searched folder is known after Refresh().
+// A plugin dropped in a searched folder is known after Refresh().
 inline void RefreshCases(engine::Engine& e, const std::string& tmp) {
   std::puts("-- refresh");
   Plan p;
@@ -494,4 +493,4 @@ inline void EngineContract(engine::Engine& e, const std::string& tmp) {
 
 }  // namespace gps::contract
 
-#endif  // GPS_V3_ENGINE_API_TESTS_CONTRACT_H_
+#endif  // GPS_ENGINE_API_TESTS_CONTRACT_H_

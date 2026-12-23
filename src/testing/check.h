@@ -1,8 +1,8 @@
 // check.h – the smallest test helper: CHECK and CHECK_EQ count failures,
 // Finish() turns them into the exit code.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_TESTING_CHECK_H_
-#define GPS_V3_TESTING_CHECK_H_
+#ifndef GPS_TESTING_CHECK_H_
+#define GPS_TESTING_CHECK_H_
 
 #include <cstdio>
 #include <sstream>
@@ -53,4 +53,4 @@ inline bool Contains(const std::string& text, const std::string& part) {
     }                                                                     \
   } while (0)
 
-#endif  // GPS_V3_TESTING_CHECK_H_
+#endif  // GPS_TESTING_CHECK_H_

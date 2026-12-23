@@ -1,11 +1,11 @@
-// backups.h – hot exit's backups: the documents not saved, kept in a folder,
-// so that quitting asks nothing and a crash loses little.
-// Secret (C25, hot exit): the folder's files. A backup is two: <id>.conf, the
-// document's text, written first, and <id>.path, the file it is of ("": it is
-// in none), written last; one without its .path is not a backup yet.
+// backups.h – hot exit's backups: the documents not saved, kept in a folder, so
+// that quitting asks nothing and a crash loses little.
+// Secret: the folder's files. A backup is two: <id>.conf, the document's text,
+// written first, and <id>.path, the file it is of ("": it is in none), written
+// last; one without its .path is not a backup yet.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_BACKUPS_BACKUPS_H_
-#define GPS_V3_DOC_BACKUPS_BACKUPS_H_
+#ifndef GPS_DOC_BACKUPS_BACKUPS_H_
+#define GPS_DOC_BACKUPS_BACKUPS_H_
 
 #include <optional>
 #include <string>
@@ -38,4 +38,4 @@ class Backups {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_BACKUPS_BACKUPS_H_
+#endif  // GPS_DOC_BACKUPS_BACKUPS_H_

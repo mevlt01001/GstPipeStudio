@@ -1,5 +1,5 @@
-// calls_test.cc – calls: which values each kind of argument takes, what a
-// call that is not right is told, and reading arguments.
+// calls_test.cc – calls: which values each kind of argument takes, what a call
+// that is not right is told, and reading arguments.
 // SPDX-License-Identifier: MIT
 #include "calls/calls.h"
 

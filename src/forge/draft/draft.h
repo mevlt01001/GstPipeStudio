@@ -1,11 +1,11 @@
 // draft.h – what was written in an element and is not in its file yet.
-// Secret (C65): when a text may go into the file, which other programs write
-// too: only while the hole it is for still has the text this author last saw
-// there. Otherwise, and when the workshop refuses it, the text is kept here,
-// with why, until it is written again, or the author chooses.
+// Secret: when a text may go into the file, which other programs write too:
+// only while the hole it is for still has the text this author last saw there.
+// Otherwise, and when the workshop refuses it, the text is kept here, with why,
+// until it is written again, or the author chooses.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_DRAFT_DRAFT_H_
-#define GPS_V3_FORGE_DRAFT_DRAFT_H_
+#ifndef GPS_FORGE_DRAFT_DRAFT_H_
+#define GPS_FORGE_DRAFT_DRAFT_H_
 
 #include <map>
 #include <string>
@@ -59,4 +59,4 @@ class Draft {
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_DRAFT_DRAFT_H_
+#endif  // GPS_FORGE_DRAFT_DRAFT_H_

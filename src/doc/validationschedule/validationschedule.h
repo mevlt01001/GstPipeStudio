@@ -1,9 +1,9 @@
 // validationschedule.h – when a document is validated again.
-// Secret (C26): the wait after an edit (v2's), and that an edit cancels the
-// validation that runs. The caller gives the time and starts the validation.
+// Secret: the wait after an edit, and that an edit cancels the validation that
+// runs. The caller gives the time and starts the validation.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_
-#define GPS_V3_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_
+#ifndef GPS_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_
+#define GPS_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_
 
 #include <chrono>
 #include <optional>
@@ -14,7 +14,6 @@ namespace gps::doc {
 
 class ValidationSchedule {
  public:
-  // v2: studio/documenttiming/documenttiming.h:6
   static constexpr std::chrono::milliseconds kWait{35};
 
   // These three cancel the one that runs (cancel_wanted); its Finished comes
@@ -42,4 +41,4 @@ class ValidationSchedule {
 
 }  // namespace gps::doc
 
-#endif  // GPS_V3_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_
+#endif  // GPS_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_

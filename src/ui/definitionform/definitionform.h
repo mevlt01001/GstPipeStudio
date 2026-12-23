@@ -1,9 +1,9 @@
 // definitionform.h – a custom element's definition, filled in by hand.
-// Secret (C37, the definition's form): which of a definition's fields a
-// person fills in, in which words. What is right, the workshop says.
+// Secret: which of a definition's fields a person fills in, in which words.
+// What is right, the workshop says.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_UI_DEFINITIONFORM_DEFINITIONFORM_H_
-#define GPS_V3_UI_DEFINITIONFORM_DEFINITIONFORM_H_
+#ifndef GPS_UI_DEFINITIONFORM_DEFINITIONFORM_H_
+#define GPS_UI_DEFINITIONFORM_DEFINITIONFORM_H_
 
 #include <string>
 #include <vector>
@@ -61,4 +61,4 @@ class DefinitionForm : public QWidget {
 
 }  // namespace gps::ui
 
-#endif  // GPS_V3_UI_DEFINITIONFORM_DEFINITIONFORM_H_
+#endif  // GPS_UI_DEFINITIONFORM_DEFINITIONFORM_H_

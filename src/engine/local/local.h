@@ -1,11 +1,11 @@
 // local.h – the engine in this process: answers the registry's questions,
-// validates, runs and imports pipelines. Secret (C45): the run and validation
-// loops: threads, how often they look at the bus, how many log lines they hold.
-// gst_init must have been called. Step 2's engine.supervisor puts this same
-// engine in a child process.
+// validates, runs and imports pipelines.
+// Secret: the run and validation loops: threads, how often they look at the
+// bus, how many log lines they hold. gst_init must have been called.
+// engine.supervisor puts this same engine in a child process.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_ENGINE_LOCAL_LOCAL_H_
-#define GPS_V3_ENGINE_LOCAL_LOCAL_H_
+#ifndef GPS_ENGINE_LOCAL_LOCAL_H_
+#define GPS_ENGINE_LOCAL_LOCAL_H_
 
 #include <memory>
 #include <string>
@@ -46,4 +46,4 @@ class LocalEngine : public Engine {
 
 }  // namespace gps::engine
 
-#endif  // GPS_V3_ENGINE_LOCAL_LOCAL_H_
+#endif  // GPS_ENGINE_LOCAL_LOCAL_H_

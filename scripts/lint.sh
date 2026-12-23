@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# lint.sh – checks v3's C++ against its style: clang-format, clang-tidy (v3/.clang-tidy) and check_uses.py.
+# lint.sh – checks the C++ of src/ against its style: clang-format, clang-tidy (src/.clang-tidy) and check_uses.py.
 #
-#   v3/scripts/lint.sh [--all] [--fix] [file ...]
-#     no file      the C++ files changed since HEAD (untracked ones too); with --all, every file of v3
+#   scripts/lint.sh [--all] [--fix] [file ...]
+#     no file      the C++ files changed since HEAD (untracked ones too); with --all, every file
 #     --fix        applies the format and the clang-tidy fixes instead of reporting them
 #
-# clang-tidy reads compile_commands.json from GPS_BUILD (default build-v3; configure it first:
-# cmake -S v3 -B build-v3). Tools: GPS_CLANG_TIDY / GPS_CLANG_FORMAT, else PATH, else the copies the VS Code
+# clang-tidy reads compile_commands.json from GPS_BUILD (default build; configure it first:
+# cmake -S . -B build). Tools: GPS_CLANG_TIDY / GPS_CLANG_FORMAT, else PATH, else the copies the VS Code
 # C/C++ extension bundles. Exit code: 0 = no finding.
 set -uo pipefail
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
@@ -20,7 +20,7 @@ for arg in "$@"; do
         *) FILES+=("$arg") ;;
     esac
 done
-BUILD="${GPS_BUILD:-build-v3}"
+BUILD="${GPS_BUILD:-build}"
 JOBS="${GPS_LINT_JOBS:-4}"
 
 # The VS Code extension ships its tools without the execute bit, so they are run from a private copy.
@@ -45,14 +45,14 @@ case "$TIDY" in *gps-lint*) EXTRA+=(--extra-arg="-isystem$GCC_DIR/include") ;; e
 # The files: given, every one, or the changed ones.
 if [ ${#FILES[@]} -eq 0 ]; then
     if [ $ALL = 1 ]; then
-        mapfile -t FILES < <(git ls-files --cached --others --exclude-standard 'v3/*.cpp' 'v3/*.cc' 'v3/*.h' |
+        mapfile -t FILES < <(git ls-files --cached --others --exclude-standard 'src/*.cpp' 'src/*.cc' 'src/*.h' |
             sort -u)  # also what is new and not added yet
     else
-        mapfile -t FILES < <({ git diff --name-only HEAD -- v3; git ls-files --others --exclude-standard v3; } |
+        mapfile -t FILES < <({ git diff --name-only HEAD -- src; git ls-files --others --exclude-standard src; } |
             grep -E '\.(cpp|cc|h)$' | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
     fi
 fi
-if [ ${#FILES[@]} -eq 0 ]; then echo "lint.sh: no C++ file to check"; exec python3 v3/scripts/check_uses.py v3; fi
+if [ ${#FILES[@]} -eq 0 ]; then echo "lint.sh: no C++ file to check"; exec python3 scripts/check_uses.py; fi
 
 # clang-tidy runs on sources; a changed header is checked through the sources of its folder.
 mapfile -t SOURCES < <(for f in "${FILES[@]}"; do
@@ -74,14 +74,14 @@ fi
 
 echo "== clang-tidy ($("$TIDY" --version | grep -o 'version [0-9.]*'), ${#SOURCES[@]} sources)"
 if [ ! -f "$BUILD/compile_commands.json" ]; then
-    echo "lint.sh: $BUILD/compile_commands.json is missing; configure first: cmake -S v3 -B $BUILD" >&2; exit 2
+    echo "lint.sh: $BUILD/compile_commands.json is missing; configure first: cmake -S . -B $BUILD" >&2; exit 2
 fi
 MAP="$BUILD/modules.map"
-[ -f "$MAP" ] || { echo "lint.sh: $MAP is missing; configure again: cmake -S v3 -B $BUILD" >&2; exit 2; }
+[ -f "$MAP" ] || { echo "lint.sh: $MAP is missing; configure again: cmake -S . -B $BUILD" >&2; exit 2; }
 # The layering check: a file is part of the module of its folder (check_uses.py rule 1), a test of <module>.tests.
 tidy_one() {  # tidy_one <file> [clang-tidy option ...]
     local file="$1" dir name; shift
-    dir="$(dirname "${file#v3/}")"
+    dir="$(dirname "${file#src/}")"
     case "/$dir/" in
         */tests/*) dir="${dir%%/tests*}"; name="${dir//\//.}.tests" ;;
         *) name="${dir//\//.}" ;;
@@ -113,5 +113,5 @@ echo "$total findings ($errors errors), listed in $FOUND"
 [ "$total" = 0 ] || status=1
 
 echo "== check_uses.py"
-python3 v3/scripts/check_uses.py v3 || status=1
+python3 scripts/check_uses.py || status=1
 exit $status

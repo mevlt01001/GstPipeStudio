@@ -1,10 +1,10 @@
 // way.h – a buffer's way through a custom element, told step by step.
-// Secret (C64): how each kind's way is told: what the locked parts do before
-// and after the work, and the words each line of the script becomes, for
-// someone who has never made an element.
+// Secret: how each kind's way is told: what the locked parts do before and
+// after the work, and the words each line of the script becomes, for someone
+// who has never made an element.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_WAY_WAY_H_
-#define GPS_V3_FORGE_WAY_WAY_H_
+#ifndef GPS_FORGE_WAY_WAY_H_
+#define GPS_FORGE_WAY_WAY_H_
 
 #include <string>
 #include <string_view>
@@ -28,4 +28,4 @@ std::vector<WayStep> WayOf(const Spec& spec, std::string_view script);
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_WAY_WAY_H_
+#endif  // GPS_FORGE_WAY_WAY_H_

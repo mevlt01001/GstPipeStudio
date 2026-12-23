@@ -1,9 +1,9 @@
 // history.h – the undo history of a document.
-// Secret (C42): a step is the whole document as it was (documents are small:
-// a copy is cheap and never wrong), and how many steps are kept.
+// Secret: a step is the whole document as it was (documents are small: a copy
+// is cheap and never wrong), and how many steps are kept.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_MODEL_HISTORY_HISTORY_H_
-#define GPS_V3_MODEL_HISTORY_HISTORY_H_
+#ifndef GPS_MODEL_HISTORY_HISTORY_H_
+#define GPS_MODEL_HISTORY_HISTORY_H_
 
 #include <cstddef>
 #include <cstdint>
@@ -15,8 +15,7 @@ namespace gps::model {
 
 class History {
  public:
-  static constexpr int kMaxUndos =
-      64;  // v2: pipeline/pipeline/pipeline.cpp:186
+  static constexpr int kMaxUndos = 64;
 
   explicit History(Graph first);
   // Forgets every step; first is the only one, with a number not given yet.
@@ -44,4 +43,4 @@ class History {
 
 }  // namespace gps::model
 
-#endif  // GPS_V3_MODEL_HISTORY_HISTORY_H_
+#endif  // GPS_MODEL_HISTORY_HISTORY_H_

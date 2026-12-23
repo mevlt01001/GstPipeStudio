@@ -15,6 +15,7 @@ def main():
         check_eq(lines[-1]["status"], "eos", "final status eos")
     finally:
         t.cleanup()
+    return finish("cli_monitor_test")
 
-if __name__ == "__main__":
-    main()
+
+sys.exit(main())

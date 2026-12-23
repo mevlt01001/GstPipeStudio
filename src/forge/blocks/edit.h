@@ -1,8 +1,8 @@
-// edit.h – one block put, taken, moved or changed among a script's blocks.
-// Part of the secret C63 (blocks.h): where a block stands in the blocks' JSON.
+// edit.h – one block put, taken, moved or changed among a script's blocks. Part
+// of the secret C63 (blocks.h): where a block stands in the blocks' JSON.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_V3_FORGE_BLOCKS_EDIT_H_
-#define GPS_V3_FORGE_BLOCKS_EDIT_H_
+#ifndef GPS_FORGE_BLOCKS_EDIT_H_
+#define GPS_FORGE_BLOCKS_EDIT_H_
 
 #include <string>
 #include <string_view>
@@ -42,4 +42,4 @@ BlocksScript ChangeSlot(std::string_view blocks, const std::string& slot,
 
 }  // namespace gps::forge
 
-#endif  // GPS_V3_FORGE_BLOCKS_EDIT_H_
+#endif  // GPS_FORGE_BLOCKS_EDIT_H_
