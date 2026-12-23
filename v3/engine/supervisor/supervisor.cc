@@ -266,11 +266,10 @@ Report SupervisorEngine::Validate(const model::Plan& plan,
   }
   wire::Request q = Request(wire::Request::Op::kValidate);
   q.plan = plan;
-  q.timeout_ms = options.timeout_ms > 0 ? options.timeout_ms
-                                        : policy::kDefaultValidateTimeoutMs;
+  q.timeout_ms = options.timeout_ms;
   const Answer a = worker->Ask(
       q, options.log, [&] { return cancel.cancelled(); },
-      q.timeout_ms + supervised::kWatchdogGraceMs);
+      policy::ValidateLimitMs(q.timeout_ms) + supervised::kWatchdogGraceMs);
   std::lock_guard<std::mutex> lock(impl_->validate_mutex);
   auto r = AnswerOf<Report>(a);
   if (auto* why = std::get_if<std::string>(&r)) return Failed(*why, begin);

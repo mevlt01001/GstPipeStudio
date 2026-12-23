@@ -40,6 +40,7 @@ namespace {
 using End = RunResult::End;
 
 constexpr int kBusPollMs = 50;  // how long one look at the bus waits
+constexpr int kLateLooks = 50;  // messages read when the time is up
 constexpr size_t kMaxQueuedLines =
     10000;  // log lines held for the observer; beyond that the oldest go
 
@@ -250,17 +251,16 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
             os::Moment begin, LineQueue& lines,
             const std::function<void(const std::string&)>& say, Report& r) {
   using Status = Report::Status;
-  pipe.Start();
+  pipe.Start();  // an element that loads a model does it here
+  const os::Moment started = os::Now();
+  const std::int64_t wait_ms =
+      policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
   const bool fanout = policy::UnqueuedMultiSinkFanout(plan);
   std::optional<double> unknown_at;
+  double progress_at = 0;
+  int negotiated = 0;
   for (bool settled = false; !settled;) {
     lines.Drain(say);
-    if (os::MsSince(begin) > timeout_ms) {
-      r.status = Status::kTimeout;
-      r.message = "timed out: no buffer arrived within " +
-                  std::to_string(timeout_ms) + " ms";
-      return;
-    }
     if (cancel.cancelled()) {
       r.status = Status::kError;
       r.message =
@@ -279,15 +279,36 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       return;
     }
     const gst::Readiness ready = pipe.readiness();
+    const double now = os::MsSince(started);
+    if (ready.negotiated != negotiated) {
+      negotiated = ready.negotiated;
+      progress_at = now;
+    }
     const policy::Settled why = policy::settled(
-        {os::MsSince(begin), pipe.IsLive(), unknown_at, ready.ends_have_caps,
+        {now, progress_at, pipe.IsLive(), unknown_at, ready.ends_have_caps,
          ready.all_linked_pads_have_caps, ready.all_planned_links_connected,
          !snap.refused_links.empty(), fanout});
     if (why != policy::Settled::kNo) {
       if (say) say(SettledText(why));
       return;
     }
-    const auto event = pipe.PollBus(kBusPollMs);
+    // Late, it still reads what the bus holds: an element that failed after a
+    // long start said why.
+    const bool late = now > static_cast<double>(wait_ms);
+    auto event = pipe.PollBus(late ? 0 : kBusPollMs);
+    // No event can also be a message that says nothing: look behind it.
+    for (int i = 0; late && !event && i < kLateLooks; ++i) {
+      event = pipe.PollBus(0);
+    }
+    if (!event && late) {
+      r.status = Status::kTimeout;
+      r.message =
+          "timed out: no buffer arrived within " +
+          std::to_string(timeout_ms > 0 ? timeout_ms
+                                        : policy::kDefaultValidateTimeoutMs) +
+          " ms";
+      return;
+    }
     if (!event) continue;
     switch (event->kind) {
       case gst::BusEvent::Kind::kAsyncDone:
@@ -295,7 +316,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
         settled = true;
         break;
       case gst::BusEvent::Kind::kUnknownData:
-        unknown_at = os::MsSince(begin);
+        unknown_at = os::MsSince(started);
         break;
       case gst::BusEvent::Kind::kError:
         SetProblem(r, Status::kError, event->text, event->element);
@@ -313,9 +334,6 @@ Report LocalEngine::Validate(const model::Plan& plan,
                              const CancelToken& cancel) {
   using Status = Report::Status;
   const os::Moment begin = os::Now();
-  const std::int64_t timeout_ms = options.timeout_ms > 0
-                                      ? options.timeout_ms
-                                      : policy::kDefaultValidateTimeoutMs;
   LineQueue lines;  // GStreamer's threads speak too; the caller hears every
                     // line on its own thread
   auto say = [&](const std::string& l) {
@@ -336,7 +354,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
                  created.error->element);
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
-      Settle(pipe, plan, timeout_ms, cancel, begin, lines, say, r);
+      Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
       if (r.status == Status::kOk) {
         pipe.CheckMissing();
         if (!pipe.snapshot().missing_pads.empty()) {

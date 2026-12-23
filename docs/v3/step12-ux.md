@@ -213,6 +213,23 @@ What came back from v2:
   still what is checked. Limits: `waylandsink`, and `glimagesink` on Wayland, open their own. Wired by `engine.local`, so a
   library `gps-ship` makes does not need it.
 
-## 11. Still v2's
+## 11. Real DeepStream pipelines, end to end (step 17a)
+
+The user's own face tracking (five H.264 cameras over RTSP → `nvstreammux` → `nvinfer` → `nvtracker` → tiler → screen) was
+taken through v3 in the DeepStream 6.4 container: checked, run and measured in the window, exported, and the library played
+from a C++ program. The cameras were stand-ins: recorded videos served over RTSP. It played as fast as `gst-launch-1.0`
+does (about 25 pictures a second from each camera). The check was wrong in three ways, all from one mistake: its waits
+began before the elements had started, and `nvinfer` takes seconds to load a model, or minutes to make its engine first.
+
+| Seen | Now |
+|---|---|
+| "OK", but no caps on any NVIDIA link: the 1.5 s wait for live input was over before the cameras were connected | waits begin when the elements have started; a live pipeline is done 3 s after the last thing that was negotiated |
+| A model that cannot be loaded: "no buffer arrived within 10000 ms" | what the element said, and which one it was |
+| A first engine build (54 s for a small model) was killed after 12 s, so Run never opened | the start has its own limit, 10 minutes (`kValidateStartLimitMs`); the window says what it waits for, Cancel and an edit end it |
+
+A timeout the caller chooses (`gps-update --timeout-ms`) is still for all of it. The price: an element that hangs while it
+starts is noticed after 10 minutes, not 12 seconds, unless it is cancelled; the two cannot be told apart from outside.
+
+## 12. Still v2's
 
 A first tour (the empty canvas says how to start) and notifications (the status bar says what happened).

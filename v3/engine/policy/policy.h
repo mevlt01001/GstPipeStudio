@@ -51,21 +51,35 @@ std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free);
 
 // ---- validation (v2 gstreamer/session.cpp update())
 
-constexpr std::int64_t kDefaultValidateTimeoutMs = 10'000;
+constexpr std::int64_t kDefaultValidateTimeoutMs =
+    10'000;  // for the first buffers, once every element has started
+constexpr std::int64_t kValidateStartLimitMs =
+    600'000;  // for the elements to start: one that loads a model makes its
+              // engine first, and the first time that takes minutes
 constexpr std::int64_t kUnknownGraceMs =
     500;  // a dead end (unknown data) never prerolls; the others get this long
           // after it
 constexpr std::int64_t kLiveCapsGraceMs =
     400;  // a live pipeline with all caps negotiated is done after this
 constexpr std::int64_t kLiveIdleGraceMs =
-    1500;  // a live pipeline waiting for input,
-           // all links made, is done after this
+    3000;  // a live pipeline, all links made, in which nothing new was
+           // negotiated for this long waits for input: it is done
 
-// What the validation loop knows at one look; everything is measured from the
-// start.
+// The longest a validation asked for with this timeout may take, its elements'
+// start included. A timeout the caller chose (> 0) is for all of it; without
+// one the start has its own limit.
+std::int64_t ValidateLimitMs(std::int64_t timeout_ms);
+
+// How long after its elements have started a validation gives up, when their
+// start took started_ms.
+std::int64_t WaitAfterStartMs(std::int64_t timeout_ms, double started_ms);
+
+// What the validation loop knows at one look; everything is measured from when
+// the elements had started: loading a model says nothing about the input.
 struct Settling {
   double elapsed_ms = 0;
-  bool live = false;  // no preroll: ASYNC_DONE will not come
+  double progress_ms = 0;  // when something was negotiated last
+  bool live = false;       // no preroll: ASYNC_DONE will not come
   std::optional<double>
       unknown_at_ms;  // when the last temporary end met unknown data
   bool ends_have_caps = false, all_linked_pads_have_caps = false,

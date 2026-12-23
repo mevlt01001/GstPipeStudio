@@ -41,7 +41,9 @@ const char* const kHelp =
 Checks a pipeline without showing anything: that every part is there and fits
 the next, and what flows between them.
 
---timeout-ms <N>   How long it may wait for the first buffers
+--timeout-ms <N>   How long all of it may take. Without it the elements get 10
+                   minutes to start, as one that loads a model needs the first
+                   time, and then 10 seconds for the first buffers
 
 The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
 Exit: 0 checked, also when it found a problem; 2 wrong arguments.

@@ -62,6 +62,8 @@ class RunFlow : public QObject {
   void EndNow();                     // stopped and waited for: closing
 
   bool validating() const { return schedule_.running(); }
+  // It takes long: an element is still starting, as one that loads a model.
+  bool ValidatingLong() const { return validating() && long_; }
   bool running() const { return run_.has_value(); }
   bool idle() const;  // nothing runs and no validation is due
 
@@ -86,6 +88,8 @@ class RunFlow : public QObject {
   std::function<bool()> busy_;
   doc::ValidationSchedule schedule_;
   QTimer timer_;
+  QTimer long_timer_;
+  bool long_ = false;  // the validation that runs has taken kLongMs
   std::shared_ptr<engine::CancelToken> token_;  // of the validation that runs
   std::optional<engine::RunHandle> run_;
   doc::Trend trend_;  // of the last run, shown until the document changes

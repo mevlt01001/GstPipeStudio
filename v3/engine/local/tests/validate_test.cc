@@ -281,6 +281,66 @@ void RefusedLinks() {
   GPS_CHECK_EQ(mix_sinks, 0);
 }
 
+// A fakesink that takes its time to start, as an element that loads a model
+// does, and that fails then when its name says so.
+constexpr gulong kSlowStartMs = 3500;
+
+GstStateChangeReturn SlowChange(GstElement* element,
+                                GstStateChange transition) {
+  if (transition == GST_STATE_CHANGE_READY_TO_PAUSED) {
+    g_usleep(kSlowStartMs * 1000);
+    if (g_str_has_prefix(GST_OBJECT_NAME(element), "bad")) {
+      GST_ELEMENT_ERROR(element, RESOURCE, FAILED, ("the model is broken"),
+                        (nullptr));
+      return GST_STATE_CHANGE_FAILURE;
+    }
+  }
+  auto* parent = GST_ELEMENT_CLASS(
+      g_type_class_peek(g_type_parent(g_type_from_name("GpsSlowSink"))));
+  return parent->change_state(element, transition);
+}
+
+void SlowClass(gpointer klass, gpointer) {
+  auto* element = GST_ELEMENT_CLASS(klass);
+  element->change_state = SlowChange;
+  gst_element_class_set_static_metadata(element, "Slow sink", "Sink",
+                                        "Starts late", "GstPipeStudio");
+}
+
+void RegisterSlowSink() {
+  GstElement* model = gst_element_factory_make("fakesink", nullptr);
+  const GType parent = G_OBJECT_TYPE(model);
+  gst_object_unref(model);
+  GTypeQuery size;
+  g_type_query(parent, &size);
+  const GType type = g_type_register_static_simple(
+      parent, "GpsSlowSink", static_cast<guint>(size.class_size), SlowClass,
+      static_cast<guint>(size.instance_size), nullptr,
+      static_cast<GTypeFlags>(0));
+  gst_element_register(nullptr, "slowsink", GST_RANK_NONE, type);
+}
+
+// Loading says nothing about the input: every wait begins after it.
+void SlowStart() {
+  RegisterSlowSink();
+  std::puts("-- live, a slow start: still waited for until the caps are there");
+  Plan p;
+  p.elements = {El("v", "videotestsrc", {{"is-live", "true"}}),
+                El("k", "slowsink")};
+  p.links = {Ln("v", "src", "k", "sink")};
+  auto r = Validate(p, 0);
+  GPS_CHECK(r.status == Status::kOk && r.complete);
+  const engine::PadReport* src = Pad(r, "v", "src");
+  GPS_CHECK(src && Contains(src->caps, "video/x-raw"));
+
+  std::puts("-- what failed after a long start is said, not the timeout");
+  p.elements[1].name = "bad";
+  p.links = {Ln("v", "src", "bad", "sink")};
+  r = Validate(p, 1000);
+  GPS_CHECK(r.status == Status::kError && r.error_element == "bad");
+  GPS_CHECK(Contains(r.message, "the model is broken"));
+}
+
 void TimingAndLive() {
   std::puts(
       "-- tee straight into two sinks times out; a queue per branch settles");
@@ -306,7 +366,7 @@ void TimingAndLive() {
   u.elements = {El("u", "udpsrc", {{"port", "0"}}), El("k", "fakesink")};
   u.links = {Ln("u", "src", "k", "sink")};
   r = Validate(u, 6000);
-  GPS_CHECK(r.status == Status::kOk && r.complete && r.ms < 4000);
+  GPS_CHECK(r.status == Status::kOk && r.complete && r.ms < 5500);
 
   std::puts("-- cancel ends it at once with v2's words");
   engine::LocalEngine e;
@@ -354,6 +414,7 @@ int main(int argc, char** argv) {
   Problems();
   RefusedLinks();
   TimingAndLive();
+  SlowStart();
   std::system(("rm -rf " + g_dir).c_str());
   return gps::testing::Finish("validate_test");
 }

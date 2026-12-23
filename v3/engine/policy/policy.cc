@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "engine/policy/policy.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
@@ -49,6 +50,17 @@ std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free) {
   return std::nullopt;
 }
 
+std::int64_t ValidateLimitMs(std::int64_t timeout_ms) {
+  return timeout_ms > 0 ? timeout_ms
+                        : kValidateStartLimitMs + kDefaultValidateTimeoutMs;
+}
+
+std::int64_t WaitAfterStartMs(std::int64_t timeout_ms, double started_ms) {
+  if (timeout_ms <= 0) return kDefaultValidateTimeoutMs;
+  return std::max<std::int64_t>(
+      0, timeout_ms - static_cast<std::int64_t>(started_ms));
+}
+
 Settled settled(const Settling& s) {
   if (s.unknown_at_ms && s.elapsed_ms - *s.unknown_at_ms > kUnknownGraceMs &&
       s.ends_have_caps) {
@@ -58,8 +70,8 @@ Settled settled(const Settling& s) {
   if (s.elapsed_ms >= kLiveCapsGraceMs && s.all_linked_pads_have_caps) {
     return Settled::kLiveCaps;
   }
-  if (s.elapsed_ms >= kLiveIdleGraceMs && s.all_planned_links_connected &&
-      !s.fanout) {
+  if (s.elapsed_ms - s.progress_ms >= kLiveIdleGraceMs &&
+      s.all_planned_links_connected && !s.fanout) {
     return Settled::kLiveIdle;
   }
   return Settled::kNo;

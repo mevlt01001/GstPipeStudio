@@ -124,7 +124,8 @@ class RunHandle {
 // pad, every pad and its caps reported.
 
 struct ValidateOptions {
-  std::int64_t timeout_ms = 0;  // 0: engine.policy's default
+  std::int64_t timeout_ms = 0;  // for all of it; 0: engine.policy's limits, one
+                                // for the start and one for the first buffers
   std::function<void(const std::string&)>
       log;  // called on the validating thread; may be empty
 };

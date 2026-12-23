@@ -120,6 +120,8 @@ struct Readiness {
       false;  // and both sides of every link have negotiated caps
   bool all_planned_links_connected = false;  // every planned link exists, every
                                              // Sometimes-src element made a pad
+  int negotiated = 0;  // linked pads that have caps: it grows while the
+                       // pipeline still gets somewhere
 };
 
 class LivePipeline {

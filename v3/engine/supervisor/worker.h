@@ -27,7 +27,7 @@ constexpr std::int64_t kKillAfterTermMs =
     policy::kStopForceKillMs +
     500;  // a worker ends itself by then; a hung one is killed
 constexpr std::int64_t kWatchdogGraceMs =
-    2000;  // a validation's watchdog: its timeout and this
+    2000;  // a validation's watchdog: its limit and this
 constexpr std::int64_t kQueryTimeoutMs =
     30000;  // the registry's questions, plugin files included; an import
             // besides its probe

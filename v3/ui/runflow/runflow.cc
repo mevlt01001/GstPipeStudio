@@ -33,6 +33,7 @@ namespace gps::ui {
 namespace {
 
 constexpr int kAfterBusyMs = 50;  // a due validation looks again
+constexpr int kLongMs = 3000;     // a validation that takes this says why
 
 bool Empty(const model::Graph& g) {
   return g.elements().empty() && g.templates().empty();
@@ -92,6 +93,11 @@ RunFlow::RunFlow(doc::Session& session, engine::Engine& engine,
       busy_(std::move(busy)) {
   timer_.setSingleShot(true);
   connect(&timer_, &QTimer::timeout, this, [this] { Validate(); });
+  long_timer_.setSingleShot(true);
+  connect(&long_timer_, &QTimer::timeout, this, [this] {
+    long_ = true;
+    emit Changed();
+  });
 }
 
 RunFlow::~RunFlow() { EndNow(); }
@@ -162,6 +168,8 @@ void RunFlow::Validate() {
   auto token = std::make_shared<engine::CancelToken>();
   auto report = std::make_shared<engine::Report>();
   token_ = token;
+  long_ = false;
+  long_timer_.start(kLongMs);
   background_.Run(
       [this, job, token, report] {
         *report = doc::Play(engine_, *job, *token);

@@ -66,6 +66,14 @@ int main() {
                  std::string("--probe-ms must be 0–10000"));
   }
 
+  // A chosen timeout is for all of a validation. Without one the elements have
+  // their own time to start: a model's engine is made in minutes.
+  GPS_CHECK_EQ(policy::ValidateLimitMs(5000), 5000);
+  GPS_CHECK_EQ(policy::ValidateLimitMs(0), 610'000);
+  GPS_CHECK_EQ(policy::WaitAfterStartMs(5000, 2000), 3000);
+  GPS_CHECK_EQ(policy::WaitAfterStartMs(5000, 9000), 0);
+  GPS_CHECK_EQ(policy::WaitAfterStartMs(0, 90'000), 10'000);
+
   // settled(): the table v2 session.cpp ran inline, the live idle branch
   // included (v2 never tested it).
   policy::Settling s;
@@ -90,9 +98,13 @@ int main() {
   live = {};
   live.live = true;
   live.all_planned_links_connected = true;
-  live.elapsed_ms = 1499;
+  live.elapsed_ms = 2999;
   GPS_CHECK(policy::settled(live) == S::kNo);
-  live.elapsed_ms = 1500;
+  live.elapsed_ms = 3000;
+  GPS_CHECK(policy::settled(live) == S::kLiveIdle);
+  live.progress_ms = 1000;  // something was negotiated a second ago
+  GPS_CHECK(policy::settled(live) == S::kNo);
+  live.elapsed_ms = 4000;
   GPS_CHECK(policy::settled(live) == S::kLiveIdle);
   live.fanout = true;
   GPS_CHECK(policy::settled(live) == S::kNo);

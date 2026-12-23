@@ -46,6 +46,7 @@
 #include <QString>
 #include <QTabWidget>
 #include <QTest>
+#include <QThread>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <Qt>
@@ -768,6 +769,33 @@ void ByHand(Window& w, Written& prompt) {
 
 // The command palette adds an element and runs a command; View > Theme
 // changes the scheme at once and tells the gate.
+// An element that loads a model takes minutes the first time: the window says
+// what it waits for, and Cancel ends it.
+void LongValidation(Window& w, gps::testing::FakeEngine& engine) {
+  std::puts("-- a validation that takes long says why");
+  const auto usual = engine.on_validate;
+  engine.on_validate = [](const model::Plan&, const engine::CancelToken& stop) {
+    while (!stop.cancelled()) QThread::msleep(5);
+    return engine::Report{};
+  };
+  const auto says = [&w](const char* text) {
+    const auto labels = w.statusBar()->findChildren<QLabel*>();
+    return std::ranges::any_of(
+        labels, [text](const QLabel* l) { return l->text().contains(text); });
+  };
+  w.action(Command::kValidate)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return says("Validating…"); }));
+  GPS_CHECK(!says("still starting"));
+  GPS_CHECK(QTest::qWaitFor([&] { return says("still starting"); }, 8000));
+  for (auto* b : w.statusBar()->findChildren<QPushButton*>()) {
+    if (b->text() == "Cancel") b->click();
+  }
+  GPS_CHECK(QTest::qWaitFor([&] { return !says("Validating…"); }));
+  engine.on_validate = usual;
+  w.action(Command::kValidate)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return !says("Validating…"); }));
+}
+
 void PaletteAndTheme(Window& w) {
   std::puts("-- the palette: an element, typed, then Enter");
   const std::size_t had = Doc(w).elements().size();
@@ -984,6 +1012,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(Doc(w).links().empty());
 
   Newcomer(w, engine, prompt);
+  LongValidation(w, engine);
   ByHand(w, prompt);
 
   std::puts("-- import: into a tab of its own, nothing asked");

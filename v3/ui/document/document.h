@@ -132,6 +132,7 @@ class Document : public QWidget {
   void set_number(int number) { number_ = number; }
   bool untouched() const;  // no file, no change: Open may take it
   bool idle() const;       // nothing off the GUI thread, nothing due
+  bool ValidatingLong() const { return runs_.ValidatingLong(); }
   bool exporting() const { return exports_.exporting(); }
 
   FileFlow& files() { return files_; }

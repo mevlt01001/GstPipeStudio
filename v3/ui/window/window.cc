@@ -661,6 +661,10 @@ void Window::RefreshNow() {
   setWindowTitle(tabs_->tabText(tabs_->currentIndex()) + " — GstPipeStudio");
   const bool exporting = d.exporting();
   status_->setText(Q(s.running             ? "Running…"
+                     : d.ValidatingLong()  ? "Validating… an element is still "
+                                             "starting. One that loads a "
+                                             "model takes minutes the first "
+                                             "time"
                      : s.validating        ? "Validating…"
                      : exporting           ? "Exporting…"
                      : s.building          ? "Building the custom element…"

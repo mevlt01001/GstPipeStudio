@@ -531,6 +531,12 @@ struct LivePipeline::Impl {
     return true;
   }
 
+  int Negotiated() const {
+    return static_cast<int>(std::count_if(
+        pads.begin(), pads.end(),
+        [](const PadInfo& p) { return p.linked && HasCaps(p.pad); }));
+  }
+
   std::vector<PadState> PadStates() const {
     std::lock_guard<std::recursive_mutex> lock(mutex);
     std::vector<PadState> out;
@@ -886,7 +892,7 @@ Snapshot LivePipeline::snapshot() const {
 Readiness LivePipeline::readiness() const {
   std::lock_guard<std::recursive_mutex> lock(impl_->mutex);
   return Readiness{impl_->EndsHaveCaps(), impl_->AllLinkedPadsHaveCaps(),
-                   impl_->AllPlannedLinksConnected()};
+                   impl_->AllPlannedLinksConnected(), impl_->Negotiated()};
 }
 
 std::vector<PadState> LivePipeline::pads() const { return impl_->PadStates(); }
