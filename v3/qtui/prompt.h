@@ -40,8 +40,10 @@ class Prompt {
   virtual SaveAnswer AskSave(const std::string& name) = 0;
   virtual void ShowError(const std::string& text) = 0;
   // nullopt: cancelled.
+  // suggested: what the field holds at first.
   virtual std::optional<std::string> AskName(const std::string& title,
-                                             const std::string& label) = 0;
+                                             const std::string& label,
+                                             const std::string& suggested) = 0;
   virtual std::optional<std::string> AskLines(const std::string& title,
                                               const std::string& label) = 0;
   virtual std::optional<std::string> AskOpenPath() = 0;  // a .conf
@@ -72,7 +74,8 @@ class DialogPrompt : public Prompt {
   SaveAnswer AskSave(const std::string& name) override;
   void ShowError(const std::string& text) override;
   std::optional<std::string> AskName(const std::string& title,
-                                     const std::string& label) override;
+                                     const std::string& label,
+                                     const std::string& suggested) override;
   std::optional<std::string> AskLines(const std::string& title,
                                       const std::string& label) override;
   std::optional<std::string> AskOpenPath() override;

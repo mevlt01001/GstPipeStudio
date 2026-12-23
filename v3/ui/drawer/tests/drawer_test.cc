@@ -175,6 +175,48 @@ int main(int argc, char** argv) {
             form->findChild<QToolButton*>("reset:num-buffers")->isEnabled());
   Shoot(drawer, "drawer-element");
 
+  std::puts("-- searched by name and words; only the changed; none like that");
+  auto* sift = form->findChild<QLineEdit*>("PropertySearch");
+  const auto seen = [form](const char* name) {
+    return form->findChild<QWidget*>(name)->isVisible();
+  };
+  const auto cleared = [] {  // the rows shown before are gone
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+  };
+  sift->setText("BUF");
+  GPS_CHECK(seen("num-buffers") && !seen("is-live") && !seen("pattern"));
+  form->ShowElement("v", info, {{"num-buffers", "100"}});  // an edit: kept
+  cleared();
+  GPS_CHECK(seen("num-buffers") && !seen("is-live"));
+  sift->clear();
+  auto* only = form->findChild<QToolButton*>("FilterToggle");
+  only->click();
+  GPS_CHECK(seen("num-buffers") && !seen("pattern"));
+  form->ShowElement("other", info, {});  // another one: all of it
+  cleared();
+  GPS_CHECK(!only->isChecked() && seen("pattern"));
+
+  std::puts("-- set from outside: asked for, shown, taken back");
+  std::vector<std::string> outside;
+  QObject::connect(form, &PropertyForm::ParameterWanted,
+                   [&](const std::string& p) { outside.push_back("+" + p); });
+  QObject::connect(form, &PropertyForm::ParameterUnwanted,
+                   [&](const std::string& n) { outside.push_back("-" + n); });
+  form->findChild<QToolButton*>("outside:is-live")->click();
+  form->ShowElement("v", info, {{"num-buffers", "100"}}, {{"pattern", "look"}});
+  cleared();
+  GPS_CHECK(form->findChild<QToolButton*>("outside:pattern")->isChecked());
+  Shoot(drawer, "drawer-outside");
+  form->findChild<QToolButton*>("outside:pattern")->click();
+  form->ShowNothing({{"look", "v.pattern"}});
+  cleared();
+  Shoot(drawer, "drawer-parameters");
+  form->findChild<QToolButton*>("remove:look")->click();
+  GPS_CHECK(outside ==
+            std::vector<std::string>({"+is-live", "-look", "-look"}));
+  form->ShowElement("v", info, {{"num-buffers", "100"}});
+  cleared();
+
   std::puts("-- what an editor tells; a reset goes back to the default");
   form->findChild<QCheckBox*>("is-live")->click();
   auto* combo = form->findChild<QComboBox*>("pattern");

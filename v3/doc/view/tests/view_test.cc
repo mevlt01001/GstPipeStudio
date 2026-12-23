@@ -6,15 +6,18 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
 #include "doc/diagram/diagram.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
+#include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "testing/check.h"
 
@@ -67,6 +70,21 @@ int main() {
   GPS_CHECK(std::holds_alternative<std::monostate>(
       doc::BoxShows(s, library, "none")));
 
+  std::puts("-- what is set from outside, by the name it is shown by");
+  GPS_CHECK(!s.Edit([](Graph& g) -> std::optional<std::string> {
+    g.Add(Graph::Expose{"picture", "src", "pattern"});
+    g.Add(Graph::Expose{"camera", "cam#1", "v.pattern"});
+    return std::nullopt;
+  }));
+  const doc::Shown out = doc::BoxShows(s, library, "src");
+  GPS_CHECK(std::get<doc::ElementView>(out).outside ==
+            (doc::Values{{"pattern", "picture"}}));
+  const doc::Shown through = doc::BoxShows(s, library, "cam#1");
+  GPS_CHECK(std::get<doc::ReferenceView>(through).outside ==
+            (doc::Values{{"look", "camera"}}));
+  GPS_CHECK(doc::ParametersOf(s) == (doc::Values{{"picture", "src.pattern"},
+                                                 {"camera", "cam#1.look"}}));
+
   std::puts("-- a link: its caps and its sink pad's values");
   const doc::Shown l = doc::LinkShows(s, library, {"src", "src", -1});
   const auto* lv = std::get_if<doc::LinkView>(&l);
@@ -78,7 +96,8 @@ int main() {
   std::puts("-- what flowed, on the document's own links");
   GPS_CHECK(doc::FlowsOf(s).empty());
   std::string inside = "none";  // the name the template's element got
-  engine.on_validate = [&](const gps::model::Plan&, const gps::engine::CancelToken&) {
+  engine.on_validate = [&](const gps::model::Plan&,
+                           const gps::engine::CancelToken&) {
     gps::engine::Report report;
     for (const auto& [element, caps] :
          {std::pair(std::string("src"), "video/x-raw, width=(int)320"),

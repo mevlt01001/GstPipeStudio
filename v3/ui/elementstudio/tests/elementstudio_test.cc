@@ -54,7 +54,7 @@ struct Written : gps::qtui::Prompt {
     return gps::qtui::SaveAnswer::kCancel;
   }
   void ShowError(const std::string& text) override { errors.push_back(text); }
-  std::optional<std::string> AskName(const std::string&,
+  std::optional<std::string> AskName(const std::string&, const std::string&,
                                      const std::string&) override {
     return std::nullopt;
   }

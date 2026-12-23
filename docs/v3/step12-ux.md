@@ -185,6 +185,34 @@ What the window does can be done without it (K2, [step8-core.md](step8-core.md))
   `/usr/lib/gstpipestudio-v3/gstreamer-1.0`, which GStreamer does not search by itself; v2's is where it does.
   `GST_PLUGIN_PATH` shows it.
 
-## 10. Still v2's
+## 10. What an outside review found (step 16a)
+
+Seen from far, v3 lacked four things v2 did well, and a second reader (Antigravity's Carbon) found bugs in the engine and
+the files. Four of its eight claims were true:
+
+| Bug | Now |
+|---|---|
+| `save_pipeline` with `overwrite` went over any file, `~/.bashrc` too | `Session::Save`: a new place ends with `.conf` |
+| A file changed while the program was closed was gone at the next save, when hot exit brought work back | the backup keeps what the file held (`<id>.file`); the notice of §6 shows |
+| Two tabs checked at once: the first got a false error | a validation is ended only by its own token |
+| A big pipeline sent to a hung worker waited for ever | `Worker::Ask` sends inside its loop: stop and the watchdog count |
+
+What came back from v2:
+
+- **What a link carries** is written on it: size, format, rate, and whose memory when it is not the system's. Of the last
+  validation; kept while the document changes, replaced by the next. Not drawn where it would lie over a box; the mouse's
+  tip and the inspector ("What flowed here…") say all fields. `model.capswords` (C73) says caps in words, `doc::FlowsOf`
+  finds a reference's link inside its template, `gps-doc flows` prints it. Layers stand 110 apart, not 70, to make room.
+- **Properties are searched** by name and description, or only the changed ones. The search stays while the same element is
+  shown.
+- **A parameter from the window:** the arrow beside a property lets it be set from outside (its name is asked), pressed
+  again it is taken back. With nothing selected the inspector lists the pipeline's parameters. The operations are
+  `expose_param` and `remove_param`, for `gps-doc edit` and the AI too.
+- **An older element's C++** (made before step 11a) is shown and changed in the studio: a file without parts is one hole.
+- **A check opens no video window** (`gst.unseen`, C74): an X11 sink gets a window that is never shown, so what it accepts is
+  still what is checked. Limits: `waylandsink`, and `glimagesink` on Wayland, open their own. Wired by `engine.local`, so a
+  library `gps-ship` makes does not need it.
+
+## 11. Still v2's
 
 A first tour (the empty canvas says how to start) and notifications (the status bar says what happened).

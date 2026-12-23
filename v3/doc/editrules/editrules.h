@@ -98,6 +98,7 @@ class Editor {
   // of its template's parameters.
   Why Expose(const std::string& name, const std::string& element,
              const std::string& property);
+  Why Unexpose(const std::string& name);  // the property keeps its value
 
  private:
   struct SrcEnd {

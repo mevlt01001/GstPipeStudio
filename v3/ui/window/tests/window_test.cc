@@ -112,7 +112,7 @@ struct Written : gps::qtui::Prompt {
     return a;
   }
   void ShowError(const std::string& text) override { errors.push_back(text); }
-  std::optional<std::string> AskName(const std::string&,
+  std::optional<std::string> AskName(const std::string&, const std::string&,
                                      const std::string&) override {
     return Next(names);
   }
@@ -478,6 +478,36 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   buttons[0]->click();
   GPS_CHECK(w.side().Shows(&w.elements()));
   GPS_CHECK(w.close());
+}
+
+// With an element of a property "pattern" first in the document.
+void Parameters(Window& w, Written& prompt) {
+  std::puts("-- a property set from outside: named, listed, taken back");
+  const Selection was = w.canvas().selection();
+  w.canvas().Select(Selection(w.session().graph().elements()[0].name));
+  emit w.canvas().Selected(w.canvas().selection());
+  const auto press = [&w](const char* name) {
+    auto* b = w.properties().findChild<QToolButton*>(name);
+    GPS_CHECK(b != nullptr);
+    if (b != nullptr) b->click();
+    GPS_CHECK(Settled(w));
+  };
+  prompt.names.emplace_back("look");
+  press("outside:pattern");
+  GPS_CHECK(Doc(w).exposed().size() == 1 && Doc(w).exposed()[0].name == "look");
+  GPS_CHECK(
+      w.properties().findChild<QToolButton*>("outside:pattern")->isChecked());
+  w.canvas().Select(Selection());
+  emit w.canvas().Selected(w.canvas().selection());
+  Shoot(w, "window-parameters");
+  press("remove:look");
+  GPS_CHECK(Doc(w).exposed().empty());
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Doc(w).exposed().size() == 1);
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Doc(w).exposed().empty() && Settled(w));
+  w.canvas().Select(was);
+  emit w.canvas().Selected(was);
 }
 
 // Made, opened in its studio, built (there is no SDK here: it fails), closed
@@ -887,6 +917,8 @@ int main(int argc, char** argv) {
   w.action(Command::kRedo)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements()[0].props.contains("pattern"));
+
+  Parameters(w, prompt);
 
   std::puts("-- run: its log, stop, its end; editing waits for it");
   w.action(Command::kRun)->trigger();

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/drawer/propertyform.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
@@ -16,7 +17,9 @@
 #include <QLayoutItem>
 #include <QLineEdit>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QString>
+#include <QStringList>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -51,7 +54,11 @@ PropertyForm::PropertyForm(QWidget* parent)
       title_(new QLabel),
       subtitle_(new QLabel),
       rows_(new QWidget),
-      form_(new QFormLayout(rows_)) {
+      form_(new QFormLayout(rows_)),
+      filter_(new QWidget),
+      search_(new QLineEdit),
+      changed_(new QToolButton),
+      none_(new QLabel("No property like that")) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   QFont bold = qtui::UiFont(11);
@@ -67,6 +74,21 @@ PropertyForm::PropertyForm(QWidget* parent)
   form_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
   layout->addWidget(title_);
   layout->addWidget(subtitle_);
+  auto* line = new QHBoxLayout(filter_);
+  line->setContentsMargins(0, 4, 0, 4);
+  search_->setObjectName("PropertySearch");
+  search_->setPlaceholderText("Search properties");
+  search_->setClearButtonEnabled(true);
+  changed_->setObjectName("FilterToggle");
+  changed_->setText("Changed");
+  changed_->setToolTip("Only those that are not at their default");
+  changed_->setCheckable(true);
+  line->addWidget(search_, 1);
+  line->addWidget(changed_);
+  layout->addWidget(filter_);
+  layout->addWidget(none_);
+  connect(search_, &QLineEdit::textChanged, this, [this] { Sift(); });
+  connect(changed_, &QToolButton::toggled, this, [this] { Sift(); });
   auto* scroll = new QScrollArea;
   scroll->setWidgetResizable(true);
   scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -78,8 +100,30 @@ PropertyForm::PropertyForm(QWidget* parent)
 
 PropertyForm::~PropertyForm() = default;
 
-void PropertyForm::ShowNothing() {
+void PropertyForm::ShowNothing(const Values& parameters) {
   Start("Nothing selected", "Select an element, a template or a link");
+  if (parameters.empty()) return;
+  auto* head = new QLabel(
+      "This pipeline's parameters: set from outside, when it runs or is used "
+      "as a template");
+  head->setWordWrap(true);
+  form_->addRow(head);
+  for (const auto& [name, target] : parameters) {
+    auto* row = new QWidget;
+    auto* line = new QHBoxLayout(row);
+    line->setContentsMargins(0, 0, 0, 0);
+    auto* text = new QLabel(Q(target));
+    text->setWordWrap(true);
+    line->addWidget(text, 1);
+    auto* remove = new QToolButton;
+    remove->setObjectName(Q("remove:" + name));
+    remove->setText("✕");
+    remove->setToolTip("No longer set from outside; the value stays");
+    connect(remove, &QToolButton::clicked, this,
+            [this, parameter = name] { emit ParameterUnwanted(parameter); });
+    line->addWidget(remove);
+    form_->addRow(new QLabel(Q(name)), row);
+  }
 }
 
 void PropertyForm::ShowSeveral(int boxes) {
@@ -89,33 +133,37 @@ void PropertyForm::ShowSeveral(int boxes) {
 
 void PropertyForm::ShowElement(const std::string& name,
                                const model::FactoryInfo& info,
-                               const Values& values) {
+                               const Values& values, const Values& outside) {
   Start(name, info.entry.factory);
   const Tell tell = [this](const std::string& p,
                            const std::optional<std::string>& v) {
     emit Changed(p, v);
   };
   for (const model::PropertyInfo& p : info.properties) {
-    if (p.writable && IsText(p)) AddRow(p, values, tell);
+    if (p.writable && IsText(p)) AddRow(p, values, tell, &outside);
   }
+  Sift();
 }
 
 void PropertyForm::ShowTemplate(const std::string& name,
                                 const std::string& template_name,
                                 const std::vector<std::string>& parameters,
-                                const Values& values) {
+                                const Values& values, const Values& outside) {
   Start(name, "template " + template_name);
   const Tell tell = [this](const std::string& p,
                            const std::optional<std::string>& v) {
     emit Changed(p, v);
   };
-  for (const std::string& p : parameters) AddRow(Parameter(p), values, tell);
+  for (const std::string& p : parameters) {
+    AddRow(Parameter(p), values, tell, &outside);
+  }
+  Sift();
 }
 
-void PropertyForm::ShowLink(const std::string& title, const std::string& caps,
-                            const std::vector<model::PropertyInfo>& sink_pad,
-                            const Values& values,
-                            const std::vector<std::pair<std::string, std::string>>& flowed) {
+void PropertyForm::ShowLink(
+    const std::string& title, const std::string& caps,
+    const std::vector<model::PropertyInfo>& sink_pad, const Values& values,
+    const std::vector<std::pair<std::string, std::string>>& flowed) {
   Start(title, "link");
   model::PropertyInfo caps_row;
   caps_row.name = "caps";
@@ -148,8 +196,17 @@ void PropertyForm::ShowLink(const std::string& title, const std::string& caps,
 
 void PropertyForm::Start(const std::string& title,
                          const std::string& subtitle) {
+  if (title_->text() != Q(title)) {  // another one: all of it is shown
+    const QSignalBlocker quiet(search_);
+    const QSignalBlocker still(changed_);
+    search_->clear();
+    changed_->setChecked(false);
+  }
   title_->setText(Q(title));
   subtitle_->setText(Q(subtitle));
+  found_.clear();
+  filter_->hide();  // shown again by those that have many rows
+  none_->hide();
   // Later, not now: the window shows anew while a row's editor tells it of a
   // change, and that editor must outlive its own signal.
   while (form_->rowCount() > 0) {
@@ -164,8 +221,25 @@ void PropertyForm::Start(const std::string& title,
   }
 }
 
+void PropertyForm::Sift() {
+  const QStringList words =
+      search_->text().split(' ', Qt::SkipEmptyParts);  // all of them
+  int shown = 0;
+  for (const Row& row : found_) {
+    const bool fits = (row.set || !changed_->isChecked()) &&
+                      std::ranges::all_of(words, [&row](const QString& word) {
+                        return row.text.contains(word, Qt::CaseInsensitive);
+                      });
+    form_->setRowVisible(row.field, fits);
+    if (fits) ++shown;
+  }
+  filter_->setVisible(!found_.empty());
+  none_->setVisible(!found_.empty() && shown == 0);
+}
+
 void PropertyForm::AddRow(const model::PropertyInfo& property,
-                          const Values& values, const Tell& tell) {
+                          const Values& values, const Tell& tell,
+                          const Values* outside) {
   const auto it = values.find(property.name);
   const std::optional<std::string> value =
       it == values.end() ? std::nullopt : std::optional(it->second);
@@ -214,7 +288,35 @@ void PropertyForm::AddRow(const model::PropertyInfo& property,
   connect(reset, &QToolButton::clicked, this,
           [tell, name] { tell(name, std::nullopt); });
   line->addWidget(reset);
-  auto* label = new QLabel(Q(name));
+  std::string shown = name;
+  if (outside != nullptr) {
+    const auto as = outside->find(name);
+    const std::string parameter = as == outside->end() ? "" : as->second;
+    auto* out = new QToolButton;
+    out->setObjectName(Q("outside:" + name));
+    out->setText("↗");
+    out->setCheckable(true);
+    out->setChecked(!parameter.empty());
+    out->setToolTip(
+        parameter.empty()
+            ? "Let it be set from outside: when the pipeline is run "
+              "(gps-run <file> name=value) or used as a template"
+            : Q("Set from outside as \"" + parameter +
+                "\". Press to take that back"));
+    connect(out, &QToolButton::clicked, this, [this, out, name, parameter] {
+      out->setChecked(!parameter.empty());  // until the document says so
+      if (parameter.empty()) {
+        emit ParameterWanted(name);
+      } else {
+        emit ParameterUnwanted(parameter);
+      }
+    });
+    line->addWidget(out);
+    if (!parameter.empty() && parameter != name) shown += "\n↗ " + parameter;
+    found_.push_back({row, Q(name + " " + property.blurb + " " + parameter),
+                      value.has_value() || !parameter.empty()});
+  }
+  auto* label = new QLabel(Q(shown));
   label->setToolTip(
       Q(property.blurb.empty() ? name : name + "\n" + property.blurb));
   if (value) {

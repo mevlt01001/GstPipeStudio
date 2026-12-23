@@ -57,9 +57,10 @@ using commands::Command;
 // What a selection shows (doc.view), drawn in the form.
 void ShowIn(PropertyForm& form, const doc::Shown& shown) {
   if (const auto* e = std::get_if<doc::ElementView>(&shown)) {
-    form.ShowElement(e->name, e->info, e->values);
+    form.ShowElement(e->name, e->info, e->values, e->outside);
   } else if (const auto* r = std::get_if<doc::ReferenceView>(&shown)) {
-    form.ShowTemplate(r->id, r->template_name, r->parameters, r->values);
+    form.ShowTemplate(r->id, r->template_name, r->parameters, r->values,
+                      r->outside);
   } else if (const auto* l = std::get_if<doc::LinkView>(&shown)) {
     form.ShowLink(l->title, l->caps, l->sink_pad, l->values,
                   model::WordsOf(l->flowed).all);
@@ -529,6 +530,28 @@ void Document::SetProperty(const std::string& property,
   });
 }
 
+void Document::AddParameter(const std::string& property) {
+  const auto* id = std::get_if<std::string>(&canvas_->selection());
+  if (!id) return;
+  const std::string element = *id;
+  const doc::Values taken = doc::ParametersOf(session_);
+  const auto name = prompt_.AskName(
+      "Set " + property + " from outside",
+      "The parameter's name, as in: gps-run <file> <name>=<value>",
+      taken.contains(property) ? element + "_" + property : property);
+  if (!name) return;
+  if (taken.contains(*name)) {
+    prompt_.ShowError("There is a parameter named " + *name +
+                      " already: it sets " + taken.at(*name));
+    return;
+  }
+  Edit([&](doc::Editor& e) { return e.Expose(*name, element, property); });
+}
+
+void Document::RemoveParameter(const std::string& name) {
+  Edit([&](doc::Editor& e) { return e.Unexpose(name); });
+}
+
 void Document::SetCaps(const std::string& caps) {
   const auto* key = std::get_if<model::SrcPadKey>(&canvas_->selection());
   if (!key) return;
@@ -630,7 +653,7 @@ void Document::ShowSelection() {
     } else if (const auto* several = std::get_if<Boxes>(&s)) {
       properties_.ShowSeveral(static_cast<int>(several->size()));
     } else {
-      properties_.ShowNothing();
+      properties_.ShowNothing(doc::ParametersOf(session_));
     }
   }
 }

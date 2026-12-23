@@ -31,13 +31,15 @@ using Values = std::map<std::string, std::string>;
 struct ElementView {
   std::string name;
   model::FactoryInfo info;
-  Values values;  // its properties set
+  Values values;   // its properties set
+  Values outside;  // property -> the document's parameter that sets it
 };
 struct ReferenceView {
   std::string id;
   std::string template_name;
   std::vector<std::string> parameters;  // its template's; none: not found
   Values values;                        // the parameters set
+  Values outside;  // of them -> the document's parameter that sets it
 };
 struct LinkView {
   std::string title;  // "src → sink"
@@ -49,6 +51,9 @@ struct LinkView {
 // Nothing: what is selected is not there, or its factory is not known.
 using Shown =
     std::variant<std::monostate, ElementView, ReferenceView, LinkView>;
+
+// The document's parameters: name -> "<box>.<property>".
+Values ParametersOf(const Session& session);
 
 Pads PadsOf(const Session& session, Library& library);
 Shown BoxShows(const Session& session, Library& library,

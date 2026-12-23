@@ -91,6 +91,10 @@ class Document : public QWidget {
                                      const std::string& pad) const;
   void SetProperty(const std::string& property,
                    const std::optional<std::string>& value);
+  // A property of the selection becomes one of the document's parameters; its
+  // name is asked.
+  void AddParameter(const std::string& property);
+  void RemoveParameter(const std::string& name);
   void SetCaps(const std::string& caps);
   void SetSinkPadProperty(const std::string& property,
                           const std::optional<std::string>& value);

@@ -9,11 +9,11 @@
 #include <variant>
 #include <vector>
 
-#include <QGraphicsScene>
-#include <QGraphicsItem>
 #include <QAction>
 #include <QApplication>
 #include <QDir>
+#include <QGraphicsItem>
+#include <QGraphicsScene>
 #include <QString>
 #include <QTabWidget>
 #include <QTest>
@@ -53,7 +53,7 @@ struct NoQuestions : gps::qtui::Prompt {
     std::printf("   error: %s\n", text.c_str());
     GPS_CHECK(false);
   }
-  std::optional<std::string> AskName(const std::string&,
+  std::optional<std::string> AskName(const std::string&, const std::string&,
                                      const std::string&) override {
     return std::nullopt;
   }

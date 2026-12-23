@@ -352,6 +352,12 @@ const std::vector<Operation>& Operations() {
          return e.editor.Expose(Text(op, "name"), e.Element(op, "element"),
                                 Text(op, "property"));
        }},
+      {"remove_param",
+       "takes a run-time parameter back; the property keeps its value",
+       {{"name", Type::kText, "the parameter's name", kRequired}},
+       [](Editing& e, const json::Value& op) {
+         return e.editor.Unexpose(Text(op, "name"));
+       }},
       {"add_gst_launch",
        "adds what a gst-launch-1.0 line describes; the answer's `created` says "
        "how its elements are named here",

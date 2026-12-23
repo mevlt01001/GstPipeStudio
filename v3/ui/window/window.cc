@@ -422,6 +422,13 @@ void Window::Connect() {
                  const std::optional<std::string>& value) {
             document().SetProperty(property, value);
           });
+  connect(properties_, &PropertyForm::ParameterWanted, this,
+          [this](const std::string& property) {
+            document().AddParameter(property);
+          });
+  connect(
+      properties_, &PropertyForm::ParameterUnwanted, this,
+      [this](const std::string& name) { document().RemoveParameter(name); });
   connect(properties_, &PropertyForm::CapsChanged, this,
           [this](const std::string& caps) { document().SetCaps(caps); });
   connect(properties_, &PropertyForm::SinkPadChanged, this,

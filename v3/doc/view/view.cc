@@ -51,7 +51,40 @@ std::optional<model::FactoryInfo> InfoOf(Library& library,
   return std::nullopt;
 }
 
+// The name a box shows a property by: a reference's is its template's
+// parameter, not the "<member>.<property>" it stands for.
+std::string ShownName(const model::Graph* content,
+                      const std::string& property) {
+  if (content != nullptr) {
+    for (const model::Graph::Expose& x : content->exposed()) {
+      if (x.element + "." + x.property == property) return x.name;
+    }
+  }
+  return property;
+}
+
+Values OutsideOf(const model::Graph& g, const std::string& box,
+                 const model::Graph* content) {
+  Values outside;
+  for (const model::Graph::Expose& x : g.exposed()) {
+    if (x.element == box) outside[ShownName(content, x.property)] = x.name;
+  }
+  return outside;
+}
+
 }  // namespace
+
+Values ParametersOf(const Session& session) {
+  const model::Graph& g = session.graph();
+  Values parameters;
+  for (const model::Graph::Expose& x : g.exposed()) {
+    const model::Graph::Template* t = Reference(g, x.element);
+    const auto content = t ? ContentOf(session, *t) : std::nullopt;
+    parameters[x.name] =
+        x.element + "." + ShownName(content ? &*content : nullptr, x.property);
+  }
+  return parameters;
+}
 
 Pads PadsOf(const Session& session, Library& library) {
   const model::Graph& g = session.graph();
@@ -75,18 +108,20 @@ Shown BoxShows(const Session& session, Library& library,
   const model::Graph& g = session.graph();
   if (const model::Graph::Element* e = g.Find(box)) {
     if (auto info = InfoOf(library, e->factory)) {
-      return ElementView{box, std::move(*info), e->props};
+      return ElementView{box, std::move(*info), e->props,
+                         OutsideOf(g, box, nullptr)};
     }
     return std::monostate{};
   }
   const model::Graph::Template* t = Reference(g, box);
   if (!t) return std::monostate{};
-  ReferenceView view{box, "", {}, {}};
+  ReferenceView view{box, "", {}, {}, {}};
   if (const std::string* name = t->Get("template")) view.template_name = *name;
   if (const auto content = ContentOf(session, *t)) {
     for (const model::Graph::Expose& x : content->exposed()) {
       view.parameters.push_back(x.name);
     }
+    view.outside = OutsideOf(g, box, &*content);
   }
   for (const auto& [key, value] : t->keys) {
     if (key.starts_with("prop.")) view.values[key.substr(5)] = value;

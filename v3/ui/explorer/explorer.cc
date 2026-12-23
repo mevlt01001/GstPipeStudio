@@ -283,7 +283,7 @@ bool Explorer::OpenProject() {
 }
 
 void Explorer::NewPipeline() {
-  const auto name = prompt_.AskName("New pipeline", "Its name");
+  const auto name = prompt_.AskName("New pipeline", "Its name", "");
   if (!name) return;
   const doc::Made made = doc::AddPipeline(folder_, *name, options_.projects);
   if (!made.why.empty()) {

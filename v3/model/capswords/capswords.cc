@@ -62,15 +62,15 @@ std::string Value(std::string text) {
 
 std::string Media(const std::string& type) {
   static const std::map<std::string, std::string> kKnown{
-      {"video/x-raw", "Raw video"},   {"audio/x-raw", "Raw audio"},
-      {"video/x-h264", "H.264"},      {"video/x-h265", "H.265"},
-      {"video/x-av1", "AV1"},         {"video/x-vp8", "VP8"},
-      {"video/x-vp9", "VP9"},         {"image/jpeg", "JPEG"},
-      {"image/png", "PNG"},           {"audio/x-opus", "Opus"},
-      {"audio/mpeg", "MPEG audio"},   {"text/x-raw", "Text"},
-      {"application/x-rtp", "RTP"},   {"video/quicktime", "MP4 file"},
-      {"video/mpegts", "MPEG-TS"},    {"video/x-matroska", "Matroska file"},
-      {"audio/x-flac", "FLAC"},       {"audio/x-vorbis", "Vorbis"}};
+      {"video/x-raw", "Raw video"}, {"audio/x-raw", "Raw audio"},
+      {"video/x-h264", "H.264"},    {"video/x-h265", "H.265"},
+      {"video/x-av1", "AV1"},       {"video/x-vp8", "VP8"},
+      {"video/x-vp9", "VP9"},       {"image/jpeg", "JPEG"},
+      {"image/png", "PNG"},         {"audio/x-opus", "Opus"},
+      {"audio/mpeg", "MPEG audio"}, {"text/x-raw", "Text"},
+      {"application/x-rtp", "RTP"}, {"video/quicktime", "MP4 file"},
+      {"video/mpegts", "MPEG-TS"},  {"video/x-matroska", "Matroska file"},
+      {"audio/x-flac", "FLAC"},     {"audio/x-vorbis", "Vorbis"}};
   const auto it = kKnown.find(type);
   return it == kKnown.end() ? type : it->second;
 }
@@ -78,10 +78,9 @@ std::string Media(const std::string& type) {
 // 30/1 -> "30", 30000/1001 -> "29.97"
 std::string Rate(const std::string& fraction) {
   const auto slash = fraction.find('/');
-  const double over =
-      slash == std::string::npos
-          ? 1
-          : std::strtod(fraction.c_str() + slash + 1, nullptr);
+  const double over = slash == std::string::npos
+                          ? 1
+                          : std::strtod(fraction.c_str() + slash + 1, nullptr);
   const double rate = std::strtod(fraction.c_str(), nullptr);
   if (rate <= 0 || over <= 0) return "";
   char text[32];
@@ -162,7 +161,10 @@ CapsWords WordsOf(const std::string& caps) {
 
   const bool raw = type.ends_with("/x-raw");
   std::vector<std::string> lines{
-      raw ? "" : Media(type), size, format, fps.empty() ? "" : fps + " fps",
+      raw ? "" : Media(type),
+      size,
+      format,
+      fps.empty() ? "" : fps + " fps",
       Joined(hertz, channels.empty() ? "" : channels + " ch"),
       memory.empty() || memory == "SystemMemory" ? "" : memory + " memory"};
   for (const std::string& line : lines) {

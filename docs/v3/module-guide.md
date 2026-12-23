@@ -122,6 +122,8 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C70 | Kullanıcının neleri seçebildiği ve bir yapay zekâ istemcisinin bağlı, başka bir stüdyoya bağlı ya da bağsız oluşunun nasıl gösterildiği | `ui.settings` | `Settings`, `ViewPreferences` |
 | C71 | Algılayıcı gibi davranan elemanın görüntüde neyi nerede var saydığı ve bunu tampona nasıl yazdığı (GStreamer'ın ilgi bölgesi meta verisi) | `gst.pretend` | — (yeni) |
 | C72 | Bir insanın yazdığı sözlerden bir adın nasıl yapıldığı: küçük harf, rakam ve alt çizgi; "Kırmızı" `kirmizi` olur | `identifier` | — (yeni; önce `ship.package`'in içindeydi) |
+| C73 | Caps'in bir bakışta hangi alanlarının önemli olduğu (boyut, format, hız, bellek) ve bunların nasıl yazıldığı | `model.capswords` | kanvastaki `capslabel` |
+| C74 | Bir görüntü sink'inin penceresini nasıl istediği ve ona görünmeyen bir pencerenin nasıl verildiği (X11) | `gst.unseen` | — (yeni) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -142,7 +144,7 @@ Bunlardan biri değişirse rehberin kendisi değişir.
 eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayrı modül değildir (Neon #11).
 
 ### 1. Platformu saklayanlar
-- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b) · `gst.pretend` (C71)
+- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b) · `gst.pretend` (C71) · `gst.unseen` (C74)
 - `engine.supervisor` (C6) · `wire` (C7)
 - `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47) · `os.process` (C50) · `os.clock` (C57)
 - `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)
@@ -155,7 +157,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (C56), `ui.*` (C37)
 
 ### 3. Yazılım kararlarını saklayanlar
-- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44) · `cppliteral` (C55) · `identifier` (C72)
+- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.capswords` (C73) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44) · `cppliteral` (C55) · `identifier` (C72)
 
 ### 4. Dışarıya verilen kütüphaneler
 - `sdk.element` — özel eleman yazarlarının bağlandığı kütüphane (v2'deki hâli iyi; korunur).

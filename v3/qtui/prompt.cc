@@ -74,11 +74,12 @@ void DialogPrompt::ShowError(const std::string& text) {
 }
 
 std::optional<std::string> DialogPrompt::AskName(const std::string& title,
-                                                 const std::string& label) {
+                                                 const std::string& label,
+                                                 const std::string& suggested) {
   bool ok = false;
   const QString text = QInputDialog::getText(
       parent_, QString::fromStdString(title), QString::fromStdString(label),
-      QLineEdit::Normal, "", &ok);
+      QLineEdit::Normal, QString::fromStdString(suggested), &ok);
   if (!ok || text.trimmed().isEmpty()) return std::nullopt;
   return text.trimmed().toStdString();
 }

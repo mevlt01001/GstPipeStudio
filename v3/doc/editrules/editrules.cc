@@ -595,6 +595,13 @@ Why Editor::Expose(const std::string& name, const std::string& element,
   return std::nullopt;
 }
 
+Why Editor::Unexpose(const std::string& name) {
+  const auto gone = std::erase_if(
+      graph_.exposed(), [&](const Graph::Expose& x) { return x.name == name; });
+  if (gone == 0) return "there is no parameter named " + name;
+  return std::nullopt;
+}
+
 // ---- links
 
 Editor::Pads Editor::PadsOf(const std::string& element, bool src,

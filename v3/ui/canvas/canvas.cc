@@ -307,7 +307,8 @@ void CanvasView::DrawLinkNotes() {
     taken.push_back(pill);
     QPainterPath round;
     round.addRoundedRect(pill, 4, 4);
-    scene_.addPath(round, QPen(c.line), QBrush(c.background))->setZValue(kWords);
+    scene_.addPath(round, QPen(c.line), QBrush(c.background))
+        ->setZValue(kWords);
     double y = pill.top() + kNoteGap / 2;
     for (const std::string& line : it->second.lines) {
       Text(scene_, line, font, c.muted, QPointF(pill.left() + kNoteGap, y))

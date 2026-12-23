@@ -339,6 +339,9 @@ void Removing() {
   g.links()[1].sink_pad_props = {{"xpos", "5"}};
   Ok(e.Expose("level", "queue", "max-size-buffers"));
   Ok(e.Expose("sync", "k1", "sync"));
+  Ok(e.Expose("other", "k1", "sync"));
+  Ok(e.Unexpose("other"));
+  Refused(e.Unexpose("other"), "no parameter named other");
   Ok(e.Remove("queue", true));
   GPS_CHECK_EQ(Links(g), std::string("tee.src_%u#0>compositor.sink_%u"));
   GPS_CHECK(g.links()[0].caps == "video/x-raw" &&

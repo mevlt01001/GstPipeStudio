@@ -45,10 +45,9 @@ LinkNotes WordsOnLinks(const doc::Session& session) {
     const model::CapsWords words = model::WordsOf(caps);
     std::string help = "<b>What flowed here when it was last checked</b>";
     for (const auto& [what, value] : words.all) {
-      help += "<br>" +
-              QString::fromStdString(what + ": " + value)
-                  .toHtmlEscaped()
-                  .toStdString();
+      help += "<br>" + QString::fromStdString(what + ": " + value)
+                           .toHtmlEscaped()
+                           .toStdString();
     }
     notes[src] = {words.brief, help};
   }

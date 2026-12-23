@@ -85,7 +85,7 @@ Example:
 
 ### Templates
 A template is a pipeline with a pad or more left open, used as one element in others; its exposed properties are its parameters.
-- Make one: build it, `expose_param` what is to differ from use to use, `validate_pipeline` (`complete` is false: a pad is open), `save_template`.
+- Make one: build it, `expose_param` (`remove_param` takes it back) what is to differ from use to use, `validate_pipeline` (`complete` is false: a pad is open), `save_template`.
 - Use it: `add_template` with its parameters in `props`; `set_property` changes one later. Leave `srcPad` and `sinkPad` out when it has one open pad that
   fits; otherwise they are `<element inside>.<pad>`, as `inspect_template` lists them.
 - Two of them are two references: when the template is saved again, every pipeline that uses it changes with it.
