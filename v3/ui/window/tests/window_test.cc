@@ -486,7 +486,7 @@ void CustomElements(Window& w, Written& prompt) {
   std::puts(
       "-- a custom element: made, opened in its studio; no SDK builds it");
   const int list_width = w.elements().width();
-  prompt.elements.push_back({"my_filter", "My filter", 0});
+  prompt.elements.push_back({"My Filter", "My filter", 0});
   w.action(Command::kNewElement)->trigger();
   GPS_CHECK(Settled(w));
   const gps::ui::Document* pipeline = &w.document();

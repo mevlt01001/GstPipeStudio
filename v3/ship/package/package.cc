@@ -3,7 +3,6 @@
 #include "ship/package/package.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -15,6 +14,7 @@
 
 #include "cppliteral/cppliteral.h"
 #include "engine/api/api.h"
+#include "identifier/identifier.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
@@ -55,22 +55,9 @@ std::optional<std::string> NameProblem(const std::string& name) {
 }  // namespace
 
 std::string NameFor(std::string_view text) {
-  std::string name;
-  for (const char c : text) {
-    const char low =
-        static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    if ((low >= 'a' && low <= 'z') || (low >= '0' && low <= '9')) {
-      name += low;
-    } else if (!name.empty() && name.back() != '_') {
-      name += '_';
-    }
-  }
-  if (name.empty() || name[0] < 'a' || name[0] > 'z' ||
-      name.starts_with("gst")) {
-    name = "pipeline_" + name;
-  }
-  while (name.back() == '_') name.pop_back();
-  return name;
+  const std::string name = Identifier(text, "pipeline_");
+  if (name.empty()) return "pipeline";
+  return name.starts_with("gst") ? "pipeline_" + name : name;
 }
 
 Suggestion SuggestFor(const std::string& conf_path) {

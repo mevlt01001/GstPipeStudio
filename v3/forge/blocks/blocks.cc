@@ -506,6 +506,12 @@ class Writer {
             (callee.text == "print" || callee.text == "log")) {
           family = "Output";
         }
+        // Asked of a list: how many it holds, its sum, one taken out.
+        if ((callee.kind == Expr::Kind::kName && e.args.size() == 2 &&
+             !functions_.count(callee.text) && OfList(*e.args[1])) ||
+            (callee.kind == Expr::Kind::kMember && OfList(*callee.args[0]))) {
+          family = family == "Output" ? family : "Lists";
+        }
         Common("call", family, shape, callee.text, e.line);
         w.Key("phrase").String(callee.kind == Expr::Kind::kName &&
                                        functions_.count(callee.text)

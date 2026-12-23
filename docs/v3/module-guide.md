@@ -121,6 +121,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C69 | Bir yapay zekâ istemcisinin öndeki belgeye ne zaman ne yapabildiği: çalışırken, bir soru açıkken ya da görmediği bir hâl üzerinde hiçbir şey; her değişiklik geri alınabilen bir adımdır | `ui.aiguest` | `mcpbridge` |
 | C70 | Kullanıcının neleri seçebildiği ve bir yapay zekâ istemcisinin bağlı, başka bir stüdyoya bağlı ya da bağsız oluşunun nasıl gösterildiği | `ui.settings` | `Settings`, `ViewPreferences` |
 | C71 | Algılayıcı gibi davranan elemanın görüntüde neyi nerede var saydığı ve bunu tampona nasıl yazdığı (GStreamer'ın ilgi bölgesi meta verisi) | `gst.pretend` | — (yeni) |
+| C72 | Bir insanın yazdığı sözlerden bir adın nasıl yapıldığı: küçük harf, rakam ve alt çizgi; "Kırmızı" `kirmizi` olur | `identifier` | — (yeni; önce `ship.package`'in içindeydi) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -154,7 +155,7 @@ eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayr
 - **Komutlar ve yüzler:** `commands` (C34), `ai.audit` (C35), `ai.tools` (C56), `ui.*` (C37)
 
 ### 3. Yazılım kararlarını saklayanlar
-- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44) · `cppliteral` (C55)
+- `model.graph` (C38) · `model.plan` (C39) · `model.padkey` (C40) · `model.caps` (C41) · `model.history` (C42) · `model.meter` (C49) · `json` (C43) · `geometry` (C44) · `cppliteral` (C55) · `identifier` (C72)
 
 ### 4. Dışarıya verilen kütüphaneler
 - `sdk.element` — özel eleman yazarlarının bağlandığı kütüphane (v2'deki hâli iyi; korunur).
@@ -220,7 +221,7 @@ süreçte yüklenene kadar çıktı klasörüne dokunmaz.
 Seviye = 1 + kullandığı modüllerin en yüksek seviyesi (seviye 0, modüllerimizden hiçbirini kullanmaz).
 
 ```text
-L0  json · cppliteral · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
+L0  json · cppliteral · identifier · model.padkey · model.caps · model.meter · gst.base · os.cli · os.clock · os.files · os.process · os.settings · nvidia.badge · doc.launchtext · qtui
 L1  ai.bridge · model.plan · model.graph · model.catalog · os.places · os.toolchain · forge.spec · ship.manifest · ai.transport · ai.clients · ai.audit · sdk.runtime
 L2  engine.api · gst.value · doc.conffile · doc.importing · model.history · forge.codegen · forge.store · layoutengine · geometry · sdk.element
 L3  wire · gst.pipeline · gst.parse · gst.registry · engine.policy · engine.metrics · doc.templates · doc.timeline · forge.workshop

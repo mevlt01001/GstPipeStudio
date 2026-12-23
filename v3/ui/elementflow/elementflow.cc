@@ -22,6 +22,7 @@
 #include "forge/store/store.h"
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
+#include "identifier/identifier.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
 #include "ui/panes/logpane.h"
@@ -67,9 +68,11 @@ void ElementFlow::New() {
   for (const Kind& k : kKinds) kinds.emplace_back(k.name);
   const std::optional<qtui::ElementAnswer> answer = prompt_.AskElement(kinds);
   if (!answer) return;
+  // "Red Mirror" is a fine answer: what pipelines call it is made from it.
+  const std::string id = Identifier(answer->id, "my_");
   const auto kind = static_cast<size_t>(answer->kind);
   const auto made = workshop_.Create(
-      forge::Starter(answer->id, answer->name,
+      forge::Starter(id, answer->name,
                      kind < kKinds.size() ? kKinds[kind].archetype
                                           : forge::Archetype::kVideoFilter));
   if (const auto* why = std::get_if<std::string>(&made)) {
@@ -79,10 +82,10 @@ void ElementFlow::New() {
   // Blocks to begin with, where the studio has them for the kind.
   const forge::Spec& spec = std::get<forge::Entry>(made).spec;
   if (const std::string script = forge::StarterScript(spec); !script.empty()) {
-    const auto written = workshop_.SetScript(answer->id, script);
+    const auto written = workshop_.SetScript(id, script);
     if (written.status != "ok") prompt_.ShowError(written.message);
   }
-  hooks_.open(answer->id);
+  hooks_.open(id);
 }
 
 std::vector<forge::Entry> ElementFlow::Editable() const {

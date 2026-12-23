@@ -250,7 +250,9 @@ int main() {
     const auto words = gps::json::Parse(gps::forge::PaletteOf(filter, script));
     int lists = 0;
     for (const auto& e : words->items) {
-      if (e.Find("shape")->text == "top") {  // its colour
+      if (e.Find("shape")->text == "top" ||
+          (e.Find("family")->text == "Lists" &&
+           e.Find("set") == nullptr)) {  // its colour
         GPS_CHECK_EQ(e.Find("block")->Find("family")->text,
                      e.Find("family")->text);
       }

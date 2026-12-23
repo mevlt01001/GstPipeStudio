@@ -227,7 +227,8 @@ std::optional<ElementAnswer> DialogPrompt::AskElement(
   form->addRow(new QLabel(
       "An element of your own. It opens in a tab, where you make it of "
       "blocks, in a script or in C++, and try it on a test picture."));
-  id->setToolTip("How pipelines call it: lowercase letters, digits and _");
+  id->setToolTip(
+      "How pipelines call it. Written in lowercase, with _ for spaces");
   form->addRow("Short name", id);
   form->addRow("Title", name);
   form->addRow("Kind", kind);
