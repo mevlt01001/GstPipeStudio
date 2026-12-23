@@ -62,7 +62,7 @@ class Worker {
  private:
   Worker(std::unique_ptr<os::Process> process, int io, int err)
       : process_(std::move(process)), io_(io), err_(err) {}
-  bool Send(const std::string& text);
+  void Send(std::string& text);  // what it takes now; the rest stays
   void Kill();
 
   std::unique_ptr<os::Process> process_;

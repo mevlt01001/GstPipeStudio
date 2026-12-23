@@ -149,8 +149,6 @@ struct SupervisorEngine::Impl {
   std::unique_ptr<Worker> registry;
   std::mutex validate_mutex;
   std::unique_ptr<Worker> idle_validator;
-  std::shared_ptr<std::atomic<bool>>
-      validating;  // the running validation's "superseded" flag
   std::int64_t refreshed =
       0;  // how many times: a validator from before the last one is not kept
 
@@ -251,16 +249,10 @@ Report SupervisorEngine::Validate(const model::Plan& plan,
                                   const ValidateOptions& options,
                                   const CancelToken& cancel) {
   const os::Moment begin = os::Now();
-  auto superseded = std::make_shared<std::atomic<bool>>(false);
   std::unique_ptr<Worker> worker;
   std::int64_t refreshed = 0;
   {
     std::lock_guard<std::mutex> lock(impl_->validate_mutex);
-    if (impl_->validating) {
-      *impl_->validating =
-          true;  // the one before ends now; its caller hears it was stopped
-    }
-    impl_->validating = superseded;
     worker = std::move(impl_->idle_validator);
     refreshed = impl_->refreshed;
   }
@@ -277,10 +269,9 @@ Report SupervisorEngine::Validate(const model::Plan& plan,
   q.timeout_ms = options.timeout_ms > 0 ? options.timeout_ms
                                         : policy::kDefaultValidateTimeoutMs;
   const Answer a = worker->Ask(
-      q, options.log, [&] { return cancel.cancelled() || *superseded; },
+      q, options.log, [&] { return cancel.cancelled(); },
       q.timeout_ms + supervised::kWatchdogGraceMs);
   std::lock_guard<std::mutex> lock(impl_->validate_mutex);
-  if (impl_->validating == superseded) impl_->validating.reset();
   auto r = AnswerOf<Report>(a);
   if (auto* why = std::get_if<std::string>(&r)) return Failed(*why, begin);
   const bool current = impl_->refreshed == refreshed;

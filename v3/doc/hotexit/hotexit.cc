@@ -29,7 +29,8 @@ std::optional<std::string> HotExit::Write(const Session& session) {
     return std::nullopt;
   }
   if (id_.empty()) id_ = backups_.NewId();
-  return backups_.Write({id_, session.path(), WriteConf(session.graph())});
+  return backups_.Write(
+      {id_, session.path(), WriteConf(session.graph()), session.FileText()});
 }
 
 void HotExit::Drop() {

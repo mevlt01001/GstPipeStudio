@@ -1,5 +1,5 @@
 // supervisor_test.cc – the engine contract on engine.supervisor, then what only
-// isolation gives: a crashing or hung worker, a superseded validation, a plugin
+// isolation gives: a crashing or hung worker, two validations at once, a plugin
 // file's own registry, plugin folders of its own, a refresh while a validation
 // runs, a missing worker program, a plugin's stdout.
 // SPDX-License-Identifier: MIT
@@ -146,19 +146,44 @@ int main(int argc, char** argv) {
                   engine::policy::kStopForceKillMs + 2500);
   }
 
-  std::puts("-- a new validation supersedes the running one");
+  std::puts("-- two validations at once, of two tabs: each has its own answer");
   {
     engine::Report first;
+    engine::CancelToken cancel;
     std::thread older(
-        [&] { first = e.Validate(contract::Live(), {5000, {}}, never); });
+        [&] { first = e.Validate(contract::Live(), {5000, {}}, cancel); });
     std::this_thread::sleep_for(std::chrono::milliseconds(400));
     const auto begin = gps::os::Now();
     auto second = e.Validate(Open(), {}, never);
-    older.join();
     GPS_CHECK(second.status == Status::kOk);
+    GPS_CHECK(gps::os::MsSince(begin) < 2000);
+    cancel.Cancel();  // only its own caller ends it
+    older.join();
     GPS_CHECK(first.status == Status::kError &&
               Contains(first.message, "asked to stop"));
-    GPS_CHECK(gps::os::MsSince(begin) < 2000);
+  }
+
+  std::puts("-- a big question, and a worker that speaks before it reads");
+  {
+    model::Plan big = Open();
+    big.elements.at(0).props["name"] = std::string(2'000'000, 'x');
+    engine::SupervisorEngine hung(
+        {Script(tmp.path(), "deaf.sh", "exec sleep 30\n")});
+    engine::CancelToken cancel;
+    std::thread asker([&] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      cancel.Cancel();
+    });
+    const auto begin = gps::os::Now();
+    GPS_CHECK(hung.Validate(big, {}, cancel).status == Status::kError);
+    GPS_CHECK(gps::os::MsSince(begin) <
+              engine::policy::kStopForceKillMs + 2500);
+    asker.join();
+    engine::SupervisorEngine talks(
+        {Script(tmp.path(), "talks.sh",
+                "head -c 500000 /dev/zero | tr '\\0' '\\n' >&2\nread line\n"
+                "echo '{\"error\":\"heard\"}'\n")});
+    GPS_CHECK_EQ(talks.Validate(big, {}, never).message, std::string("heard"));
   }
 
   std::puts(

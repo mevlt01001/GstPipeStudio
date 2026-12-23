@@ -188,6 +188,12 @@ int main() {
             s.graph().elements().size() == 2 && !s.validation() &&
             s.graph().header().complete);
 
+  std::puts("-- only a .conf is saved over");
+  const std::string other = folder.path() + "/.bashrc";
+  os::WriteFileAtomic(other, "mine");
+  GPS_CHECK(Says(s.Save(other, true), "ends with .conf") &&
+            *os::ReadFile(other) == "mine");
+
   std::puts("-- restore: a backup's text, modified until saved");
   {
     Session r(engine, {});
@@ -200,6 +206,12 @@ int main() {
     r.Undo();
     GPS_CHECK(r.modified());  // still not what the file holds
     GPS_CHECK(!r.Save("", false) && !r.modified());
+    // The file changed while the program was closed: seen, not written over.
+    Session w(engine, {});
+    GPS_CHECK(!w.Restore(file, text, "as it was"));
+    GPS_CHECK(!AddElement(w, "more", "fakesink"));
+    GPS_CHECK(w.CheckDisk() == gps::doc::OnDisk::kChanged);
+    GPS_CHECK(Says(w.Save("", false), "another program changed"));
     Session u(engine, {});
     GPS_CHECK(!u.Restore("", text) && u.path().empty() && u.modified());
   }

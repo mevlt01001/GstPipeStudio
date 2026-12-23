@@ -526,10 +526,15 @@ void Document() {
   GPS_CHECK_EQ(c.Tool("save_pipeline", "{\"path\":\"" + file + "\"}"),
                "{\"path\":\"" + file + "\"}");
   GPS_CHECK_EQ(c.Tool("save_pipeline"), "{\"path\":\"" + file + "\"}");
-  std::ofstream(file + "2") << "x";
-  GPS_CHECK(Contains(c.No("save_pipeline", "{\"path\":\"" + file + "2\"}"),
+  const std::string second = c.folder.path() + "/b.conf";
+  std::ofstream(second) << "x";
+  GPS_CHECK(Contains(c.No("save_pipeline", "{\"path\":\"" + second + "\"}"),
                      "already"));
-  c.Tool("save_pipeline", "{\"path\":\"" + file + "2\",\"overwrite\":true}");
+  c.Tool("save_pipeline", "{\"path\":\"" + second + "\",\"overwrite\":true}");
+  GPS_CHECK(Contains(
+      c.No("save_pipeline",
+           "{\"path\":\"" + c.folder.path() + "/.bashrc\",\"overwrite\":true}"),
+      "ends with .conf"));
   const std::string opened =
       c.Tool("open_pipeline", "{\"path\":\"" + file + "\"}");
   GPS_CHECK(

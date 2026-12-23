@@ -102,8 +102,13 @@ class Session {
   void New();       // an empty document in no file; what was there is gone
   // Work that was not saved, back from hot exit's backup: text, as a .conf, of
   // the file at path ("": in none). Modified until saved; not over changes.
-  std::optional<std::string> Restore(const std::string& path,
-                                     std::string_view text);
+  // file_text: what FileText() was then, so that a change since is seen;
+  // none: not known, the file is taken as it is.
+  std::optional<std::string> Restore(
+      const std::string& path, std::string_view text,
+      const std::optional<std::string>& file_text = std::nullopt);
+  // The document's file, as last read or written; none: no file was there.
+  const std::optional<std::string>& FileText() const { return file_text_; }
 
   // As another process has the document (the studio's window, for an AI
   // client's tools); what was here is gone. The validation stays when it is

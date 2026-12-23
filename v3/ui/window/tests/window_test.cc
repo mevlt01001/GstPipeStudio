@@ -1043,6 +1043,8 @@ int main(int argc, char** argv) {
     GPS_CHECK(hot.tabs().count() == 2 && hot.close());
     GPS_CHECK_EQ(gps::doc::Backups(backups).List().size(), 2U);
   }
+  // Another program writes the file while the window is closed.
+  GPS_CHECK(!gps::os::WriteFileAtomic(a, *gps::os::ReadFile(a) + "\n"));
   {
     Window again(engine, {{library}, {}, elements, backups}, check, &prompt);
     again.show();
@@ -1051,6 +1053,9 @@ int main(int argc, char** argv) {
     GPS_CHECK_EQ(again.tabs().count(), 2);
     GPS_CHECK(again.session().path() == a && again.session().modified() &&
               Doc(again).elements().size() == in_a + 1);
+    const auto* notice =
+        again.tabs().currentWidget()->findChild<gps::ui::DiskNotice*>();
+    GPS_CHECK(notice != nullptr && notice->isVisible());
     Shoot(again, "window-hot-exit");
     prompt.saves.push_back(SaveAnswer::kDontSave);
     again.action(Command::kCloseTab)->trigger();  // its backup goes

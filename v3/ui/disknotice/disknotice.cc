@@ -62,6 +62,7 @@ void DiskNotice::Follow() {
     file_ = session_.path();
     watch_.Watch(QString::fromStdString(file_));
     hide();
+    if (session_.ChangedOnDisk()) Look();  // back from a backup
   }
   if (!isHidden() && !session_.ChangedOnDisk()) hide();  // saved over it
   if (waiting_ && can_take_()) Look();

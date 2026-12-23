@@ -29,12 +29,19 @@ std::string Backups::NewId() const {
 std::optional<std::string> Backups::Write(const Backup& backup) {
   const std::string stem = folder_ + "/" + backup.id;
   if (auto why = os::WriteFileAtomic(stem + ".conf", backup.text)) return why;
+  if (!backup.file_text) {
+    os::Remove(stem + ".file");
+  } else if (auto why =
+                 os::WriteFileAtomic(stem + ".file", *backup.file_text)) {
+    return why;
+  }
   return os::WriteFileAtomic(stem + ".path", backup.path);
 }
 
 void Backups::Remove(const std::string& id) {
   os::Remove(folder_ + "/" + id + ".path");  // not a backup from here on
   os::Remove(folder_ + "/" + id + ".conf");
+  os::Remove(folder_ + "/" + id + ".file");
 }
 
 std::vector<Backup> Backups::List() const {
@@ -44,7 +51,8 @@ std::vector<Backup> Backups::List() const {
     const auto path = os::ReadFile(file);
     const auto text = os::ReadFile(stem + ".conf");
     if (!path || !text) continue;
-    list.push_back({stem.substr(stem.rfind('/') + 1), *path, *text});
+    list.push_back({stem.substr(stem.rfind('/') + 1), *path, *text,
+                    os::ReadFile(stem + ".file")});
   }
   return list;
 }

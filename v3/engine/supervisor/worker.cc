@@ -72,20 +72,17 @@ void Worker::Kill() {
 
 bool Worker::Alive() { return !process_->WaitExit(0); }
 
-bool Worker::Send(const std::string& text) {
-  for (size_t done = 0; done < text.size();) {
-    const ssize_t n =
-        ::send(io_, text.data() + done, text.size() - done, MSG_NOSIGNAL);
+void Worker::Send(std::string& text) {
+  while (!text.empty()) {
+    const ssize_t n = ::send(io_, text.data(), text.size(), MSG_NOSIGNAL);
     if (n > 0) {
-      done += static_cast<size_t>(n);
-    } else if (n < 0 && (errno == EAGAIN || errno == EINTR)) {
-      pollfd out{io_, POLLOUT, 0};
-      poll(&out, 1, static_cast<int>(kPollSliceMs));
-    } else {
-      return false;
+      text.erase(0, static_cast<size_t>(n));
+    } else if (n == 0 || errno == EAGAIN) {
+      return;
+    } else if (errno != EINTR) {
+      text.clear();  // it is gone: the end of its output tells
     }
   }
-  return true;
 }
 
 Answer Worker::Ask(const wire::Request& request,
@@ -98,8 +95,12 @@ Answer Worker::Ask(const wire::Request& request,
   Answer a;
   const os::Moment begin = os::Now();
   os::Moment term_at{};
-  bool open = Send(wire::ToJson(request) + "\n");
+  // Sent as it is read from: a worker that speaks first, or hangs, holds
+  // neither the clock nor stop.
+  std::string unsent = wire::ToJson(request) + "\n";
+  bool open = true;
   while (open) {
+    Send(unsent);
     if (!a.stopped &&
         ((stop && stop()) ||
          (watchdog_ms > 0 && os::MsSince(begin) >= watchdog_ms))) {
@@ -113,6 +114,7 @@ Answer Worker::Ask(const wire::Request& request,
       return a;
     }
     pollfd fds[2] = {{io_, POLLIN, 0}, {err_, POLLIN, 0}};
+    if (!unsent.empty()) fds[0].events |= POLLOUT;
     poll(fds, 2, static_cast<int>(kPollSliceMs));
     said_.Read(err_);
     while (auto line = said_.Next()) say(*line);

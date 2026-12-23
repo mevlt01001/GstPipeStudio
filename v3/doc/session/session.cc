@@ -39,6 +39,8 @@ model::Plan PlayedOf(const model::Plan& whole, engine::Engine& engine) {
   });
 }
 
+constexpr std::string_view kConf = ".conf";
+
 // A relative path would be from this process's folder, which whoever names the
 // file does not know.
 std::optional<std::string> PathProblem(const std::string& path) {
@@ -140,8 +142,9 @@ std::optional<std::string> Session::Open(const std::string& path) {
   return std::nullopt;
 }
 
-std::optional<std::string> Session::Restore(const std::string& path,
-                                            std::string_view text) {
+std::optional<std::string> Session::Restore(
+    const std::string& path, std::string_view text,
+    const std::optional<std::string>& file_text) {
   const bool empty = graph_.elements().empty() && graph_.templates().empty();
   if (modified() && !empty) {
     return "the document has changes that are not saved";
@@ -153,7 +156,9 @@ std::optional<std::string> Session::Restore(const std::string& path,
   Start(std::get<model::Graph>(std::move(read)));
   path_ = path.empty() ? path : os::AbsolutePath(path);
   file_at_ = -1;  // no state of its history is in the file
-  file_text_ = path_.empty() ? std::nullopt : os::ReadFile(path_);
+  file_text_ = path_.empty() ? std::nullopt
+               : file_text   ? file_text
+                             : os::ReadFile(path_);
   return std::nullopt;
 }
 
@@ -175,6 +180,10 @@ std::optional<std::string> Session::Save(const std::string& path,
   const std::string& asked = path.empty() ? path_ : path;
   if (auto why = PathProblem(asked)) return why;
   const std::string file = os::AbsolutePath(asked);
+  if (file != path_ && !file.ends_with(kConf)) {  // ~/.bashrc is no pipeline
+    return "a pipeline's file ends with " + std::string(kConf) + ": " + file +
+           " does not";
+  }
   if (file != path_ && !overwrite && os::Exists(file)) {
     return "there is a file at " + file + " already";
   }

@@ -32,6 +32,10 @@ int main() {
   list = backups.List();
   GPS_CHECK(list.size() == 2 && list[0].text == "changed");
 
+  GPS_CHECK(!list[0].file_text);
+  GPS_CHECK(!backups.Write({a, "/x/a.conf", "changed", "the file's"}));
+  GPS_CHECK(backups.List()[0].file_text == "the file's");
+
   std::puts("-- removed");
   backups.Remove(a);
   list = backups.List();

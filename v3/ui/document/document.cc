@@ -380,7 +380,7 @@ void Document::Opened() {
 }
 
 void Document::Restore(const doc::Backup& backup) {
-  if (auto why = session_.Restore(backup.path, backup.text)) {
+  if (auto why = session_.Restore(backup.path, backup.text, backup.file_text)) {
     emit Said("Cannot reopen the backup " + backup.id + ": " + *why);
     return;
   }

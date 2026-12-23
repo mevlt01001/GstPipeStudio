@@ -8,9 +8,9 @@
 //   - PluginFile: a fresh worker each time, with an empty temporary registry
 //   and no plugin path;
 //   - import: a fresh worker each time;
-//   - validate: one worker, used again after a clean answer; cancelled,
-//   superseded, timed out, crashed or older than
-//     the last Refresh() -> ended;
+//   - validate: a worker each, one of them kept after a clean answer for the
+//   next; cancelled, timed out, crashed or older than the last Refresh() ->
+//   ended. Two at once (two tabs) do not disturb each other;
 //   - run: a worker of its own per RunHandle.
 // A crash, a hang or a cancel is no new status: an error with its own message.
 // SPDX-License-Identifier: MIT

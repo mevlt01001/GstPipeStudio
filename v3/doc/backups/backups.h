@@ -18,6 +18,8 @@ struct Backup {
   std::string id;
   std::string path;  // absolute; "": in no file
   std::string text;  // the document, as a .conf
+  std::optional<std::string> file_text =
+      {};  // what the file held when it was last read or written
 };
 
 class Backups {
