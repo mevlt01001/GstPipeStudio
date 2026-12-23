@@ -94,14 +94,23 @@ std::string Over(const Value& loop) {  // what a for block goes over
   return script == nullptr ? "" : script->text;
 }
 
-// The innermost loop around this body that goes over the same as `over`.
+// "pixels" of "f.pixels()" and of "o.pixels()"; "" when it walks no such thing.
+std::string WalkedIn(const std::string& over) {
+  const size_t dot = over.find('.');
+  return dot == std::string::npos || !over.ends_with("()")
+             ? ""
+             : over.substr(dot + 1, over.size() - dot - 3);
+}
+
+// The innermost loop around this body that hands out the same: pixels, be they
+// the frame's or an object's.
 Value* LoopAround(Value& all, const std::string& body,
-                  const std::string& over) {
+                  const std::string& walked) {
   for (size_t at = body.rfind('/'); at != std::string::npos && at > 0;
        at = body.rfind('/', at - 1)) {
     Value* v = At(all, body.substr(0, at));
     if (v == nullptr || v->type != Value::Type::kObject) continue;
-    if (!over.empty() && Over(*v) == over) return v;
+    if (!walked.empty() && WalkedIn(Over(*v)) == walked) return v;
   }
   return nullptr;
 }
@@ -209,31 +218,6 @@ bool GivenItem(Value& all, const std::string& body, const Value& loop) {
   return true;
 }
 
-// A step that works on the item of this loop (or of a function), as it is in
-// that body: on the item there is there, or else with the loop around it.
-Value Settled(Value& all, const std::string& body, Value loop, Value step) {
-  const Value* item = loop.Find("variable");
-  if (item == nullptr) return step;
-  const std::string was = item->text;
-  const size_t end = body.find('/', std::string_view("/hooks/").size());
-  const Value* there = nullptr;
-  if (const Value* around = LoopAround(all, body, Over(loop))) {
-    there = around->Find("variable");
-  } else if (const Value* top = At(all, body.substr(0, end))) {
-    there = top->Find("item");
-  }
-  if (there != nullptr) {
-    Rename(step, was, there->text);
-    return step;
-  }
-  if (GivenItem(all, body, loop)) return step;
-  if (Value* steps = At(loop, "/body")) {
-    steps->items.clear();
-    steps->items.push_back(std::move(step));
-  }
-  return loop;
-}
-
 // Where the hook stands in "hooks"; past the end when there is none.
 size_t HookAt(const Value& all) {
   const Value* tops = all.Find("hooks");
@@ -243,6 +227,58 @@ size_t HookAt(const Value& all) {
     ++at;
   }
   return at;
+}
+
+// What a function is given one of, by its name: an object's, a pixel's.
+const Value* ItemOf(const Value& top, const std::string& walked) {
+  const Value* of = top.Find("item_of");
+  return of != nullptr && of->text == walked ? top.Find("item") : nullptr;
+}
+
+// A loop over pixels goes over those of the object it comes to stand in: of
+// the frame's where it stands in none.
+void Aim(Value& all, const std::string& body, const Value* top, Value& loop) {
+  if (WalkedIn(Over(loop)) != "pixels") return;
+  const Value* of = nullptr;
+  if (const Value* around = LoopAround(all, body, "objects")) {
+    of = around->Find("variable");
+  } else if (top != nullptr) {
+    of = ItemOf(*top, "objects");
+  }
+  if (of == nullptr) {
+    of = At(all, "/hooks/" + std::to_string(HookAt(all)) + "/param");
+  }
+  Value* in = At(loop, "/in");
+  if (of == nullptr || in == nullptr) return;
+  if (auto over = ValueBlock(of->text + ".pixels()")) *in = std::move(*over);
+}
+
+// A step that works on the item of this loop (or of a function), as it is in
+// that body: on the item there is there, or else with the loop around it.
+Value Settled(Value& all, const std::string& body, Value loop, Value step) {
+  const Value* item = loop.Find("variable");
+  if (item == nullptr) return step;
+  const std::string was = item->text;
+  const size_t end = body.find('/', std::string_view("/hooks/").size());
+  const std::string walked = WalkedIn(Over(loop));
+  const Value* top = At(all, body.substr(0, end));
+  const Value* there = nullptr;
+  if (const Value* around = LoopAround(all, body, walked)) {
+    there = around->Find("variable");
+  } else if (top != nullptr) {
+    there = ItemOf(*top, walked);
+  }
+  if (there != nullptr) {
+    Rename(step, was, there->text);
+    return step;
+  }
+  Aim(all, body, top, loop);
+  if (GivenItem(all, body, loop)) return step;
+  if (Value* steps = At(loop, "/body")) {
+    steps->items.clear();
+    steps->items.push_back(std::move(step));
+  }
+  return loop;
 }
 
 // The loop whose item the block at this place works on: one around it, or the
@@ -255,22 +291,20 @@ std::optional<Value> LoopOf(Value& all, const std::string& statement,
     if (v == nullptr || v->type != Value::Type::kObject) continue;
     const Value* item = v->Find("variable");
     const std::string over = Over(*v);
-    if (item != nullptr && Uses(block, item->text) &&
-        (over.ends_with(".pixels()") || over.ends_with(".samples()"))) {
+    if (item != nullptr && Uses(block, item->text) && !WalkedIn(over).empty()) {
       return *v;
     }
     item = v->Find("item");
     const std::string hook = "/hooks/" + std::to_string(HookAt(all));
     const Value* given = At(all, hook + "/param");
-    const Value* name = At(all, hook + "/name");
-    if (item == nullptr || given == nullptr || name == nullptr ||
+    const Value* of = v->Find("item_of");
+    if (item == nullptr || given == nullptr || of == nullptr ||
         !Uses(block, item->text)) {
       continue;
     }
     const ScriptBlocks read = BlocksOf(
         Spec{}, "on frame(f):\n    for " + item->text + " in " + given->text +
-                    (name->text == "samples" ? ".samples" : ".pixels") +
-                    "():\n        pass\n");
+                    "." + of->text + "():\n        pass\n");
     auto made = json::Parse(read.json);
     if (Value* loop = made ? At(*made, "/hooks/0/body/0") : nullptr) {
       return *loop;

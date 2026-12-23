@@ -54,6 +54,8 @@ package [pipeline] as C_0008165020382530844984 {
 }
 package [parse] as C_0010348769313794841892 {
 }
+package [pretend] as C_0005592645068994148916 {
+}
 package [registry] as C_0014211470977521589884 {
 }
 package [value] as C_0003491961963497477026 {

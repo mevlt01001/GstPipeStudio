@@ -35,6 +35,7 @@ struct Trial {
   // source.
   std::vector<std::string> before, after;
   std::array<double, 3> mean_before{}, mean_after{};  // red, green, blue, 0–255
+  bool pretended = false;  // it asks what detectors found: a pretend one said
   double changed_percent = 0;      // of the pixels, over all the frames
   std::vector<std::string> lines;  // what was said while it played
 };
@@ -54,8 +55,9 @@ wire::ElementTrial ReplyTo(const Trial& trial, const std::string& id,
                            const std::string& folder = "");
 
 // The gst-launch line of a small pipeline that shows it on the screen: where
-// using it begins. "" when WhyNoTrial.
-std::string ShowLaunch(const Spec& spec);
+// using it begins; a pretend detector stands before one that works on what
+// detectors find. "" when WhyNoTrial.
+std::string ShowLaunch(const Entry& element);
 
 }  // namespace gps::forge
 

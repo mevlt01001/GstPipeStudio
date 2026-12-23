@@ -24,7 +24,8 @@ BlocksScript PutBlock(std::string_view blocks, const std::string& body,
 // entry: a palette entry's JSON, put as a person means it: a value that can be
 // set becomes the step that sets it, and a step that needs a loop over the
 // frame's pixels (or the samples) brings it when it is put outside of one; in
-// a function, that is given the pixel instead.
+// a function, that is given the pixel instead. Pixels are those of the object
+// that is walked there, if one is.
 BlocksScript PutWord(std::string_view blocks, const std::string& body,
                      int index, std::string_view entry);
 BlocksScript TakeBlock(std::string_view blocks, const std::string& statement);

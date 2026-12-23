@@ -80,6 +80,54 @@ std::string First(const CompiledScript& c) {
          (p.fix.empty() ? "" : " (" + p.fix + ")");
 }
 
+// What a detector found.
+void Found() {
+  const CompiledScript c = CompileScript(
+      Filter(),
+      "def hide(p):\n    p.r = 0\n\n"
+      "def small(o):\n    return o.width < 20 or o.confidence < 0.5\n\n"
+      "on frame(f):\n"
+      "    if f.found > 0:\n"
+      "        for o in f.objects():\n"
+      "            if o.label == \"person\" and not small(o):\n"
+      "                for p in o.pixels():\n"
+      "                    hide(p)\n");
+  GPS_CHECK_EQ(First(c), "");
+  GPS_CHECK(Contains(c.cpp,
+                     "const auto gps_found = gps::elem::foundObjects("
+                     "frame.buffer(), frame.width(), frame.height());"));
+  GPS_CHECK(Contains(c.cpp, "const gps::elem::FoundObject& o"));
+  GPS_CHECK(Contains(c.cpp, "std::clamp<int64_t>(o.left + o.width, 0, "));
+  GPS_CHECK(std::find(c.includes.begin(), c.includes.end(),
+                      "<gps_elem/objects.h>") != c.includes.end());
+  GPS_CHECK(!Contains(
+      CompileScript(Filter(), "on frame(f):\n    n = f.width\n    print(n)\n")
+          .cpp,
+      "gps_found"));
+  const auto why = [](const std::string& body) {
+    return First(CompileScript(Filter(), "on frame(f):\n" + body));
+  };
+  GPS_CHECK(Contains(why("    for o in f.objects():\n        print(o)\n"),
+                     "used through its members"));
+  GPS_CHECK(Contains(why("    for o in f.objects():\n        print(o.lable)\n"),
+                     "an object has label"));
+  GPS_CHECK(!why("    for o in f.objects():\n        o.left = 3\n").empty());
+  GPS_CHECK(
+      Contains(why("    n = f.objects()\n"), "`for one in f.objects():`"));
+  GPS_CHECK_EQ(First(CompileScript(Sink(),
+                                   "on buffer(b):\n    for o in b.objects():\n"
+                                   "        print(o.label, o.id)\n")),
+               "");
+  GPS_CHECK(!First(CompileScript(Sink(),
+                                 "on buffer(b):\n    for o in b.objects():\n"
+                                 "        for p in o.pixels():\n"
+                                 "            pass\n"))
+                 .empty());
+  GPS_CHECK(
+      !First(CompileScript(Source(), "on buffer(b):\n    print(b.found)\n"))
+           .empty());
+}
+
 }  // namespace
 
 int main() {
@@ -422,7 +470,8 @@ int main() {
     GPS_CHECK(Contains(c.cpp, "        return src.push(std::move(buffer));\n"));
     GPS_CHECK_EQ(
         First(CompileScript(Sink(), "on buffer(b):\n    n = b.index\n")),
-        "2:11 error a buffer has size, pts and duration");
+        "2:11 error a buffer has size, pts, duration, and what a detector "
+        "found in it: objects() and found (how many)");
     GPS_CHECK(CompileScript(Source(), "on buffer(b):\n    b.pts = 0\n").Ok());
   }
 
@@ -519,6 +568,8 @@ int main() {
   GPS_CHECK_EQ(First(CompileScript(Filter(), "on frame(f):\n    n += 1\n")),
                "2:5 error `n` has no value yet: give it one first, `n = 0`");
 
+  Found();
+
   {  // the word for a type, and the blocks that join two answers
     const std::string why =
         First(CompileScript(Filter(), "on frame(f):\n    n = True + 1\n"));
@@ -529,7 +580,8 @@ int main() {
       if (w.shape == "boolean") joined += w.script + "|";
     }
     GPS_CHECK_EQ(joined,
-                 "0 == 0|0 != 0|0 < 0|0 > 0|0 <= 0|0 >= 0|0 > 0 and 0 > 0|"
+                 "o.label == \"person\"|0 == 0|0 != 0|0 < 0|0 > 0|0 <= 0|0 >= "
+                 "0|0 > 0 and 0 > 0|"
                  "0 > 0 or 0 > 0|not 0 > 0|True|False|");
   }
 

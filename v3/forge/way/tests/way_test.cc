@@ -75,6 +75,19 @@ int main() {
                                    "Your again runs | again() @9\n"
                                    "  again() @5\n"));
 
+  std::puts("-- what a detector found, and only its pixels");
+  const std::string found =
+      Told(WayOf(tint,
+                 "def hide(o):\n    for p in o.pixels():\n        p.r = 0\n\n"
+                 "on frame(f):\n    for o in f.objects():\n        hide(o)\n"
+                 "    for p in f.pixels():\n        p.g = 0\n"));
+  GPS_CHECK(gps::testing::Contains(
+      found,
+      "For each object found | by a detector before this element @6\n"
+      "  Your hide runs | hide(o) @7\n"
+      "    For each pixel of the object | those of its place only @2\n"));
+  GPS_CHECK(gps::testing::Contains(found, "\nFor each pixel | width"));
+
   std::puts("-- the other kinds begin and end their own way");
   GPS_CHECK_EQ(
       Told(WayOf(Starter("s", "S", Archetype::kSource),

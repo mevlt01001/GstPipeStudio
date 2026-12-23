@@ -137,10 +137,12 @@ bool Uses(const std::vector<Stmt>& body, const std::string& name);
 // What a function's parameter is, told by what its body asks of it.
 enum class Role {
   kValue,
-  kItem,   // the pixel or the sample of a loop
-  kGiven,  // what the hook is given: the frame, the audio, the buffer
+  kItem,    // the pixel or the sample of a loop
+  kObject,  // a thing a detector found
+  kGiven,   // what the hook is given: the frame, the audio, the buffer
 };
-Role RoleOf(const Top& function, const std::string& param, Archetype kind);
+Role RoleOf(const Tree& tree, const Top& function, const std::string& param,
+            Archetype kind);
 
 void Problem(std::vector<ScriptProblem>& problems, int line, int column,
              const char* severity, std::string message, std::string fix = "");

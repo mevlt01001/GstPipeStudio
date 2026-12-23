@@ -821,7 +821,7 @@ void Window::ShowHistory() {
 void Window::Use(const std::string& id) {
   for (const forge::Entry& e : custom_.Editable()) {
     if (e.spec.id == id) {
-      Target().files().Begin(forge::ShowLaunch(e.spec));
+      Target().files().Begin(forge::ShowLaunch(e));
       return;
     }
   }

@@ -51,9 +51,9 @@ std::string Without(const std::string& text, std::string_view head) {
 
 class Teller {
  public:
-  Teller(std::string_view script, const script::Tree& tree,
+  Teller(std::string_view script, const script::Tree& tree, Archetype kind,
          std::vector<WayStep>& steps)
-      : script_(script), steps_(steps) {
+      : script_(script), tree_(tree), kind_(kind), steps_(steps) {
     for (const script::Top& t : tree.tops) {
       if (t.kind == script::Top::Kind::kFunction) functions_[t.name] = &t;
     }
@@ -82,13 +82,24 @@ class Teller {
     Add(title, LineOf(script_, s.line), s.line, depth);
   }
 
+  // The name of what the hook is given: a frame, and not an object.
+  bool Given(const Expr& e) const {
+    return e.kind != Expr::Kind::kName || objects_.count(e.text) == 0;
+  }
+
   void Loop(const Stmt& s, int depth) {
     std::string walked;
     if (s.kind == Stmt::Kind::kFor && s.value->kind == Expr::Kind::kCall &&
         s.value->args[0]->kind == Expr::Kind::kMember) {
       walked = s.value->args[0]->text;
     }
-    if (walked == "pixels") {
+    if (walked == "objects") {
+      Add("For each object found", "by a detector before this element", s.line,
+          depth);
+    } else if (walked == "pixels" && !Given(*s.value->args[0]->args[0])) {
+      Add("For each pixel of the object", "those of its place only", s.line,
+          depth);
+    } else if (walked == "pixels") {
       Add("For each pixel", "width × height times", s.line, depth);
     } else if (walked == "samples") {
       Add("For each sample", "of every channel", s.line, depth);
@@ -98,7 +109,9 @@ class Teller {
       Add("As long as " + Without(LineOf(script_, s.line), "while "), "",
           s.line, depth);
     }
+    const bool object = walked == "objects" && objects_.insert(s.op).second;
     Body(s.blocks[0], depth + 1);
+    if (object) objects_.erase(s.op);
   }
 
   void If(const Stmt& s, int depth) {
@@ -126,7 +139,15 @@ class Teller {
     } else if (functions_.count(name) && open_.insert(name).second) {
       // What it does, there where it is called; not again within itself.
       Add("Your " + name + " runs", line, s.line, depth);
-      Body(functions_[name]->body, depth + 1);
+      const script::Top& f = *functions_[name];
+      const std::set<std::string> outer = std::exchange(objects_, {});
+      for (const std::string& p : f.params) {
+        if (script::RoleOf(tree_, f, p, kind_) == script::Role::kObject) {
+          objects_.insert(p);
+        }
+      }
+      Body(f.body, depth + 1);
+      objects_ = outer;
       open_.erase(name);
     } else {
       Add(line, "", s.line, depth);
@@ -169,9 +190,12 @@ class Teller {
   }
 
   std::string_view script_;
+  const script::Tree& tree_;
+  Archetype kind_;
   std::vector<WayStep>& steps_;
   std::map<std::string, const script::Top*> functions_;
-  std::set<std::string> open_;  // those whose steps are being told
+  std::set<std::string> objects_;  // the names objects have here
+  std::set<std::string> open_;     // those whose steps are being told
 };
 
 const Port* First(const Spec& spec, Direction direction) {
@@ -215,7 +239,7 @@ std::vector<WayStep> WayOf(const Spec& spec, std::string_view text) {
   } else {
     std::vector<ScriptProblem> problems;
     const script::Tree tree = script::ParseScript(text, problems);
-    Teller teller(text, tree, steps);
+    Teller teller(text, tree, kind, steps);
     for (const script::Top& t : tree.tops) {
       if (t.kind == script::Top::Kind::kHook) teller.Body(t.body, 0);
     }

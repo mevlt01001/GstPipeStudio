@@ -120,7 +120,7 @@ def check(root):
         for parent in by_folder:
             if parent != m["folder"] and m["folder"].startswith(parent + "/"):
                 problems.append(f"{name}: inside module {by_folder[parent]}; inner folders hold no code")
-        if GST_LIB in m["libs"] and not name.startswith("gst."):
+        if any(lib.startswith(GST_LIB) for lib in m["libs"]) and not name.startswith("gst."):
             problems.append(f"{name}: LIBS {GST_LIB}; GStreamer belongs to gst.* modules")
         if not QT_MODULE.fullmatch(name):
             for lib in m["libs"] + m["test_libs"]:

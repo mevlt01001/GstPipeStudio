@@ -8,11 +8,13 @@
 
 #include <QApplication>
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
 #include <QEvent>
 #include <QFocusEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QMimeData>
 #include <QPixmap>
@@ -184,9 +186,14 @@ int main(int argc, char** argv) {
   GPS_CHECK(palette.shown() > 5);
   palette.ShowFamily("Properties");
   GPS_CHECK_EQ(palette.shown(), 1);
-  for (const char* family :
-       {"Frame", "Variables", "Functions", "Math", "Output", "Control"}) {
+  for (const char* family : {"Frame", "Objects", "Variables", "Functions",
+                             "Math", "Output", "Control"}) {
     palette.ShowFamily(family);
+    QCoreApplication::processEvents();
+    for (const QLabel* words : palette.findChildren<QLabel*>()) {
+      if (!words->isVisible() || !words->wordWrap()) continue;
+      GPS_CHECK(words->height() >= words->heightForWidth(words->width()));
+    }
     palette.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
                         "/palette-" + family + ".png");
   }

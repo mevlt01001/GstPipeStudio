@@ -41,7 +41,7 @@ std::string StarterScript(const Spec& spec);
 
 // One thing a script may write in this kind's hook: a block of the palette.
 struct ScriptWord {
-  std::string family;  // Events|Control|Frame|Audio|Buffer|Properties|
+  std::string family;  // Events|Control|Frame|Audio|Buffer|Objects|Properties|
                        // Variables|Functions|Math|Output|C++|Notes
   std::string shape;   // hat|top|stack|c|cap|reporter|boolean; top: at the
                        // left edge

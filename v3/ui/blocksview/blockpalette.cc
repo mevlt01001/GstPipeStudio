@@ -238,7 +238,10 @@ void BlockPalette::FitWords() {
   if (pieces_->widget() == nullptr) return;
   const int width = pieces_->viewport()->width() - 16;
   for (QLabel* words : pieces_->widget()->findChildren<QLabel*>()) {
-    words->setMaximumWidth(std::max(width, 80));
+    const int fits = std::max(width, 80);
+    words->setMaximumWidth(fits);
+    // The scroll area does not ask how high wrapped words are at this width.
+    if (words->wordWrap()) words->setMinimumHeight(words->heightForWidth(fits));
   }
 }
 

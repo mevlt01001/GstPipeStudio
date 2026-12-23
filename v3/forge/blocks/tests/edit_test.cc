@@ -203,6 +203,41 @@ int main() {
   change("/hooks/0/body/0/variable", "dot");
   GPS_CHECK(Contains(text, "for dot in f.pixels():\n        dot.r = 0\n"));
 
+  std::puts("-- what a detector found: a step stands in the loops it needs");
+  text = "on frame(f):\n    pass\n";
+  put("/hooks/0/body", "p.r = 0");
+  GPS_CHECK_EQ(text, loop + "p.r = 0\n");
+  text = "on frame(f):\n    pass\n";
+  put("/hooks/0/body", "for p in o.pixels():");
+  const std::string objects = "on frame(f):\n    for o in f.objects():\n";
+  const std::string dots = objects + "        for p in o.pixels():\n";
+  GPS_CHECK_EQ(text, dots + "            pass\n");
+  put("/hooks/0/body/0/body/0/body", "p.r = 0");  // the pixels there are
+  GPS_CHECK_EQ(text, dots + "            p.r = 0\n");
+  text = objects + "        pass\n";
+  put("/hooks/0/body/0/body", "p.r = 0");  // the object's, not the frame's
+  GPS_CHECK_EQ(text, dots + "            p.r = 0\n");
+  put("/hooks/0/body/0/body", "if o.label == \"person\":");
+  GPS_CHECK_EQ(text, objects +
+                         "        if o.label == \"person\":\n            pass\n"
+                         "        for p in o.pixels():\n"
+                         "            p.r = 0\n");
+  text = moved("/hooks/0/body/0/body/0", dots + "            p.r = 0\n",
+               "/hooks/0/body");  // out of both: over the frame's again
+  GPS_CHECK(Contains(text,
+                     "    for o in f.objects():\n        for p in "
+                     "o.pixels():\n            p.r = 0\n"));
+  text = moved("/hooks/0/body/0/body/0/body/0", dots + "            p.r = 0\n",
+               "/hooks/0/body");
+  GPS_CHECK(Contains(text, "    for p in f.pixels():\n        p.r = 0\n"));
+  text = "def near():\n    pass\n\n" + objects + "        near()\n";
+  put("/hooks/0/body", "if o.label == \"person\":");  // it is given one
+  GPS_CHECK(text.starts_with(
+      "def near(o):\n    if o.label == \"person\":\n        pass\n"));
+  GPS_CHECK(Contains(text, "        near(o)\n"));
+  put("/hooks/0/body", "p.r = 0");
+  GPS_CHECK(Contains(text, "    for p in o.pixels():\n        p.r = 0\n"));
+
   std::puts("-- every block of every kind can be put in a new element");
   for (const auto kind :
        {gps::forge::Archetype::kVideoFilter, gps::forge::Archetype::kTransform,

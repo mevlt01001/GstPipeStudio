@@ -108,6 +108,10 @@ const char* const kLanguageRest = R"(
 - A function of your own stands at the left edge too: `def half(x):` with `return x / 2` under it; call it as `half(p.r)`. It
   can be given a pixel, a sample or the frame (`def dim(p):`, `dim(p)`). It knows what it is given, what is kept and the
   properties, not the hook's own names; it cannot call itself, `drop` or `stop`.
+- What a detector before the element found (`nvinfer`, or anything that writes regions of interest), in a picture or a
+  buffer: `for o in f.objects():`, with `o.label` (`"person"`), `o.confidence` (0 to 1), `o.id` (after a tracker), `o.left`,
+  `o.top`, `o.width`, `o.height`, `o.source` (its camera); `f.found` is how many. In a picture `for p in o.pixels():` goes
+  through that object's pixels only. `try_custom_plugin` says that two persons and a car are there.
 - `if …:`, `elif …:`, `else:`, `for i in range(10):`, `while …:`, `break`, `continue`, `return` (ends the work), `pass`.
 - Numbers, `"text"`, `True`, `False`; `+ - * / // %`, `== != < <= > >=`, `and or not`; `clamp(v, lowest, highest)`,
   `min`, `max`, `abs`, `int`, `float`, `round`, `sqrt`. A channel is kept from 0 to 255, a sample from -1 to 1.

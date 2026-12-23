@@ -120,6 +120,7 @@ Her satırın **tek** sahibi var. "v2'de" sütunu bugün o kararı bilen yerleri
 | C68 | İki sürümün nasıl karşılaştırıldığı ve farkın hangi sözlerle söylendiği | `doc.timeline` | `versionhistory` |
 | C69 | Bir yapay zekâ istemcisinin öndeki belgeye ne zaman ne yapabildiği: çalışırken, bir soru açıkken ya da görmediği bir hâl üzerinde hiçbir şey; her değişiklik geri alınabilen bir adımdır | `ui.aiguest` | `mcpbridge` |
 | C70 | Kullanıcının neleri seçebildiği ve bir yapay zekâ istemcisinin bağlı, başka bir stüdyoya bağlı ya da bağsız oluşunun nasıl gösterildiği | `ui.settings` | `Settings`, `ViewPreferences` |
+| C71 | Algılayıcı gibi davranan elemanın görüntüde neyi nerede var saydığı ve bunu tampona nasıl yazdığı (GStreamer'ın ilgi bölgesi meta verisi) | `gst.pretend` | — (yeni) |
 
 ## 3. Değişmeyeceğini varsaydığımız şeyler
 
@@ -140,7 +141,7 @@ Bunlardan biri değişirse rehberin kendisi değişir.
 eleman türü, her paket hedefi) aynı modülün içinde ayrı dosyalardır, ayrı modül değildir (Neon #11).
 
 ### 1. Platformu saklayanlar
-- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b)
+- `gst.base` (C1) · `gst.value` (C2) · `gst.pipeline` (C3) · `gst.registry` (C4) · `gst.parse` (C5b) · `gst.pretend` (C71)
 - `engine.supervisor` (C6) · `wire` (C7)
 - `os.places` (C8) · `os.files` (C9) · `os.settings` (C10) · `os.toolchain` (C11) · `os.cli` (C47) · `os.process` (C50) · `os.clock` (C57)
 - `nvidia.*` (C12) · `layoutengine` (C13) · `ai.transport` (C14) · `ai.clients` (C15) · `ai.bridge` (C16) · `qtui` (C17)

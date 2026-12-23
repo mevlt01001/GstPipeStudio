@@ -60,6 +60,8 @@ public:
     const uint8_t* planeData(int plane) const noexcept;
     uint8_t* planeData(int plane) noexcept;
 
+    GstBuffer* buffer() const noexcept { return m_mapped ? m_frame.buffer : nullptr; }  // what it is mapped from
+
     int planeStride(int plane) const noexcept;
     int pixelStride(int plane) const noexcept;
 

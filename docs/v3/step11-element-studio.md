@@ -153,6 +153,24 @@ of each line. The headers the C++ needs (`<algorithm>` for `clamp`) are added to
 taken away. A change of the definition writes the script's C++ again; when the script no longer fits (a
 property it reads was taken away), the change is refused and nothing is written.
 
+## 4a. What a detector found
+
+`for o in f.objects():` goes through what a detector before the element found: `o.label`, `o.confidence` (0 to 1, -1 not
+said), `o.id` (after a tracker, else -1), `o.left`, `o.top`, `o.width`, `o.height` in the frame's own pixels, `o.source`
+(its camera, in a batch). `f.found` is how many. In a video filter `for p in o.pixels():` goes through that object's
+pixels, cut at the frame's edge. A transform and a sink have `b.objects()` and `b.found`; they see no pixels, so they
+read NVIDIA memory's buffers too. A source and sound have none.
+
+**Where it is read** (`sdk/element`, `gps_elem/objects.h`): one header, two writers it knows. GStreamer's own regions of
+interest, always; DeepStream's batch metadata when its headers were there when the element was compiled. Nothing of
+DeepStream is linked: the same element loads on a machine without it. DeepStream's boxes are measured in the muxer's
+picture and are scaled to the frame's.
+
+**Tried without a detector:** the test picture has nothing to find, so an element is tried behind `pretenddetector`
+(`gst.pretend`), which says that two persons and a car move through any picture; the result says that they are made up.
+It belongs to the studio's engine, so `gst-launch-1.0` and a shipped library do not know it. "Use it in a pipeline"
+puts it before the element: there the real detector goes later.
+
 ## 5. Checking while typing
 
 Two checkers, one list of problems, shown as the author types (as `doc.validationschedule` does for a
@@ -318,10 +336,13 @@ enough to give a small model as a constrained grammar (GBNF), and every answer i
 
 - **15a** (done) – values kept from one buffer to the next, and functions (§4, §6). Checked by playing: an element that
   counts its frames through a function and clears the red with another, twice in one pipeline, each with its own count
-  (`cli_own_test`). Left in the language: lists, one pixel reached by its place, the bytes of a buffer, DeepStream's
-  results.
+  (`cli_own_test`). Left in the language: lists, one pixel reached by its place, the bytes of a buffer.
 - **15b** (done) – the blocks' words and shapes gone through as someone who never coded: the user asked what `p`, `f` and
   "red of p" were. §6 says the rules. The Result tab says what its numbers are ("0 is none, 255 is full").
+- **15c** (done) – what a detector found, in the script and as blocks (§4a). Checked by playing: on the host and in CI
+  behind the pretend detector (`cli_own_test`), and by hand in the DeepStream container behind `nvinfer` and
+  `nvtracker`, on a frame scaled after the detector. Left: changing or adding detections, and pixels in NVIDIA memory
+  (`nvvideoconvert` to `video/x-raw` stands before a video filter).
 
 A learning page goes with 11a: an element taken apart, each part of `deneme.cpp` beside the C it replaces, for
 someone who has never made one.

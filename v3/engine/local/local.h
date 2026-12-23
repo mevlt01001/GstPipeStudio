@@ -21,6 +21,7 @@ namespace gps::engine {
 
 class LocalEngine : public Engine {
  public:
+  LocalEngine();  // its pipelines can use the pretend detector too
   model::VersionInfo Version() override;
   std::vector<model::FactoryEntry> Factories() override;
   std::variant<model::FactoryInfo, std::string> Factory(

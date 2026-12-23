@@ -57,6 +57,24 @@ def main():
         said = [line for line in (p.stdout + p.stderr).splitlines() if line.startswith("twice ")]
         check(said == ["twice 2", "twice 2", "twice 4", "twice 4", "twice 6", "twice 6"], f"each keeps its own: {said}")
 
+        print("-- what a detector found: only the persons' places turn black")
+        with open(os.path.join(folder, "hide.json"), "w") as f:
+            json.dump({"id": "gpshide", "longName": "Hide", "archetype": "VideoFilter",
+                       "ports": [{"name": "sink", "direction": "Sink", "capsPreset": "VideoRaw", "capsDetail": "RGBA"},
+                                 {"name": "src", "direction": "Src", "capsPreset": "VideoRaw", "capsDetail": "RGBA"}]}, f)
+        hide = os.path.join(folder, "hide.gps")
+        with open(hide, "w") as f:
+            f.write("def black(p):\n    p.r = 0\n    p.g = 0\n    p.b = 0\n\n"
+                    "on frame(f):\n    for o in f.objects():\n        if o.label == \"person\" and o.confidence > 0.5 and f.found == 3:\n"
+                    "            for p in o.pixels():\n                black(p)\n")
+        for args in (["new", f.name.replace("hide.gps", "hide.json")], ["set-script", "gpshide", hide], ["build", "gpshide"], ["install", "gpshide"]):
+            code, d = run("gps-element", *args)
+            check(code == 0 and d["status"] == "ok", f"{args}: {d}")
+        code, d = run("gps-element", "try", "gpshide")
+        # Two persons: 14% x 50% and 11% x 40% of the picture, some of it black already, or one before the other.
+        check(code == 0 and 5 < d["changedPercent"] < 11.5 and "pretend detector" in d["summary"], f"try: {d}")
+        check(all(after < before for before, after in zip(d["meanBefore"], d["meanAfter"])), f"darker: {d}")
+
         print("-- in a pipeline: checked, played, measured, imported, listed, shipped")
         conf = os.path.join(folder, "p.conf")
         code, d = run("gps-import", "--output", conf, "videotestsrc num-buffers=3 ! gpsown ! fakesink")

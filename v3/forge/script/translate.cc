@@ -40,6 +40,8 @@ enum class Type {
   kAudio,
   kSample,
   kSamples,
+  kObject,
+  kObjects,
   kError
 };
 
@@ -69,6 +71,10 @@ const char* Words(Type t) {
       return "a sample";
     case Type::kSamples:
       return "a buffer's samples";
+    case Type::kObject:
+      return "an object";
+    case Type::kObjects:
+      return "what was found";
     case Type::kError:
       break;
   }
@@ -327,9 +333,10 @@ struct Scope {
   std::map<std::string, Local> locals;
   std::map<std::string, std::pair<int, int>> first_at;
   std::set<std::string> assigned;
-  std::string param;         // the frame, audio or buffer
-  std::string pixel_var;     // the pixel or the sample
-  Type walk = Type::kPixel;  // which of the two
+  std::string param;                 // the frame, audio or buffer
+  std::string pixel_var;             // the pixel or the sample
+  std::vector<std::string> objects;  // each a thing found, the innermost last
+  Type walk = Type::kPixel;          // which of the two
   int next_order = 0, loops = 0, pixel_loop = 0, pixel_label = 0;
 };
 
@@ -349,7 +356,13 @@ struct Function {
 bool Item(Type t) {  // it is reached through its members, and not kept
   return t == Type::kFrame || t == Type::kPixel || t == Type::kBuffer ||
          t == Type::kPixels || t == Type::kRange || t == Type::kAudio ||
-         t == Type::kSample || t == Type::kSamples;
+         t == Type::kSample || t == Type::kSamples || t == Type::kObject ||
+         t == Type::kObjects;
+}
+
+// Detectors write what they found on pictures that come in.
+bool FindsObjects(const HookShape& shape) {
+  return shape.param != Type::kAudio && *shape.index == '\0';
 }
 
 class Translator {
@@ -548,6 +561,8 @@ class Translator {
       if (t == Type::kPixel || t == Type::kSample) {
         in_.pixel_var = name;
         in_.walk = t;
+      } else if (t == Type::kObject) {
+        if (!IsObject(name)) in_.objects.push_back(name);
       } else if (t == shape_->param) {
         in_.param = name;
       } else {
@@ -660,6 +675,8 @@ class Translator {
         params +=
             "[[maybe_unused]] int gps_at, [[maybe_unused]] int gps_i, "
             "[[maybe_unused]] int gps_c";
+      } else if (type == Type::kObject) {
+        params += "[[maybe_unused]] const gps::elem::FoundObject& " + name;
       } else if (type == shape_->param) {
         params +=
             "[[maybe_unused]] " + std::string(shape_->given_type) + " " + name;
@@ -697,9 +714,10 @@ class Translator {
 
   // One nothing calls: what is wrong in it is said, and it is not written.
   void Uncalled(Function& f) {
-    const auto flags = std::make_tuple(sat_, mod_, floordiv_, includes_);
+    const auto flags =
+        std::make_tuple(sat_, mod_, floordiv_, includes_, objects_used_);
     Within(f, [&] { (void)Block(f.top->body, 1); });
-    std::tie(sat_, mod_, floordiv_, includes_) = flags;
+    std::tie(sat_, mod_, floordiv_, includes_, objects_used_) = flags;
     SayAt(*f.top, "warning", "`" + f.top->name + "` is never called");
   }
 
@@ -727,11 +745,14 @@ class Translator {
         v.cpp = v.type == Type::kPixel    ? arg.text + ", gps_x, gps_y"
                 : v.type == Type::kSample ? "gps_at, gps_i, gps_c"
                                           : shape_->given;
+      } else if (arg.kind == Expr::Kind::kName && IsObject(arg.text)) {
+        v = {Type::kObject, arg.text};
       } else {
         v = Eval(arg);
       }
       bad = bad || v.type == Type::kError;
-      if (v.type == Type::kPixels || v.type == Type::kSamples) {
+      if (v.type == Type::kPixels || v.type == Type::kSamples ||
+          v.type == Type::kObjects) {
         Bad(arg, std::string(Words(v.type)) + " cannot be given to a function");
         bad = true;
         continue;
@@ -849,6 +870,16 @@ class Translator {
              "auto gps_floordiv = [](int64_t a, int64_t b) { const int64_t q = "
              "a / b; "
              "return a % b != 0 && ((a < 0) != (b < 0)) ? q - 1 : q; };\n";
+    }
+    if (objects_used_) {
+      const std::string g = shape_->given;
+      includes_.insert("<gps_elem/objects.h>");
+      top += std::string(kIndent) +
+             "const auto gps_found = gps::elem::foundObjects(" +
+             (shape_->param == Type::kFrame
+                  ? g + ".buffer(), " + g + ".width(), " + g + ".height()"
+                  : g + ".get()") +
+             ");\n";
     }
     if (pixels_used_) top += ChannelSetup();
     if (samples_used_) top += SampleSetup();
@@ -1045,6 +1076,12 @@ class Translator {
             }
           }
         }
+        if (walk && WalkOf(*s.value) == Type::kObject) {
+          in_.objects.push_back(s.op);
+          Collect(s.blocks[0]);
+          in_.objects.pop_back();
+          continue;
+        }
         const std::string outer = in_.pixel_var;
         const Type outer_walk = in_.walk;
         if (walk) {
@@ -1065,7 +1102,7 @@ class Translator {
     if (s.target->kind != Expr::Kind::kName) return;
     const std::string& name = s.target->text;
     if (properties_.count(name) || name == in_.param || IsFunction(name) ||
-        functions_.count(name) || name == in_.pixel_var) {
+        functions_.count(name) || name == in_.pixel_var || IsObject(name)) {
       return;
     }
     if (s.op != "=") {
@@ -1115,14 +1152,23 @@ class Translator {
     return Type::kError;
   }
 
-  // pixels() and samples(): what a for walks one item at a time.
+  bool IsObject(const std::string& name) const {
+    return std::find(in_.objects.begin(), in_.objects.end(), name) !=
+           in_.objects.end();
+  }
+
+  // pixels(), samples(), objects(): what a for walks one item at a time.
   bool IsWalk(const Expr& e) const {
     return e.kind == Expr::Kind::kCall && e.args.size() == 1 &&
            e.args[0]->kind == Expr::Kind::kMember &&
-           (e.args[0]->text == "pixels" || e.args[0]->text == "samples");
+           (e.args[0]->text == "pixels" || e.args[0]->text == "samples" ||
+            e.args[0]->text == "objects");
   }
   static Type WalkOf(const Expr& e) {
-    return e.args[0]->text == "samples" ? Type::kSample : Type::kPixel;
+    const std::string& walked = e.args[0]->text;
+    return walked == "samples"   ? Type::kSample
+           : walked == "objects" ? Type::kObject
+                                 : Type::kPixel;
   }
 
   // ---- values ----
@@ -1140,6 +1186,7 @@ class Translator {
     for (const char* f : kFunctions) names.emplace_back(f);
     if (!in_.param.empty()) names.push_back(in_.param);
     if (!in_.pixel_var.empty()) names.push_back(in_.pixel_var);
+    names.insert(names.end(), in_.objects.begin(), in_.objects.end());
     return names;
   }
 
@@ -1196,6 +1243,11 @@ class Translator {
                  ".x` …");
       return {};
     }
+    if (IsObject(n)) {
+      Bad(e, "an object is used through its members: `" + n + ".label`, `" + n +
+                 ".left` …");
+      return {};
+    }
     if (n == in_.param && !n.empty()) {
       Bad(e, "`" + n + "` is used through its members, such as `" + n +
                  (shape_->param == Type::kFrame ? ".width`" : ".size`"));
@@ -1241,6 +1293,8 @@ class Translator {
     } else if (object.kind == Expr::Kind::kName && object.text == in_.param &&
                !in_.param.empty()) {
       type = shape_->param;
+    } else if (object.kind == Expr::Kind::kName && IsObject(object.text)) {
+      return ObjectMember(e, object.text);
     } else {
       const Value v = Eval(object);
       if (v.type != Type::kError) {
@@ -1249,6 +1303,17 @@ class Translator {
       return {};
     }
     const std::string& g = shape_->given;
+    if (FindsObjects(*shape_) && type == shape_->param) {
+      if (m == "found") {
+        if (report_) objects_used_ = true;
+        return {Type::kInt, "static_cast<int64_t>(gps_found.size())"};
+      }
+      if (m == "objects") {
+        Bad(e, "objects() is walked by a for: `for o in " + object.text +
+                   ".objects():`");
+        return {};
+      }
+    }
     if (type == Type::kFrame) {
       if (m == "width" || m == "height") {
         return {Type::kInt, "static_cast<int64_t>(" + g + "." + m + "())"};
@@ -1262,8 +1327,11 @@ class Translator {
                    ".pixels():`");
         return {};
       }
-      Bad(e, "a frame has width, height, format and pixels()",
-          Closest(m, {"width", "height", "format", "pixels"}));
+      Bad(e,
+          "a frame has width, height, format, pixels(), and what a detector "
+          "found in it: objects() and found (how many)",
+          Closest(m,
+                  {"width", "height", "format", "pixels", "objects", "found"}));
       return {};
     }
     if (type == Type::kAudio) {
@@ -1330,9 +1398,34 @@ class Translator {
           "it)",
           Closest(m, {"size", "pts", "duration", "index"}));
     } else {
-      Bad(e, "a buffer has size, pts and duration",
-          Closest(m, {"size", "pts", "duration"}));
+      Bad(e,
+          "a buffer has size, pts, duration, and what a detector found in it: "
+          "objects() and found (how many)",
+          Closest(m, {"size", "pts", "duration", "objects", "found"}));
     }
+    return {};
+  }
+
+  Value ObjectMember(const Expr& e, const std::string& object) {
+    static const std::map<std::string, Type> kMembers{
+        {"label", Type::kText}, {"confidence", Type::kFloat},
+        {"id", Type::kInt},     {"source", Type::kInt},
+        {"left", Type::kInt},   {"top", Type::kInt},
+        {"width", Type::kInt},  {"height", Type::kInt}};
+    const auto it = kMembers.find(e.text);
+    if (it != kMembers.end()) return {it->second, object + "." + e.text};
+    if (e.text == "pixels" && shape_->param == Type::kFrame) {
+      Bad(e,
+          "pixels() is walked by a for: `for p in " + object + ".pixels():`");
+      return {};
+    }
+    std::vector<std::string> names;
+    for (const auto& [name, type] : kMembers) names.push_back(name);
+    Bad(e,
+        "an object has label, confidence (0 to 1), id (its number while it is "
+        "tracked), left, top, width, height, source (its camera)" +
+            std::string(shape_->param == Type::kFrame ? " and pixels()" : ""),
+        Closest(e.text, names));
     return {};
   }
 
@@ -1344,6 +1437,16 @@ class Translator {
           callee.args[0]->kind == Expr::Kind::kName &&
           callee.args[0]->text == in_.param && shape_->param == Type::kFrame) {
         return {Type::kPixels, ""};
+      }
+      if (callee.text == "pixels" && e.args.size() == 1 &&
+          callee.args[0]->kind == Expr::Kind::kName &&
+          IsObject(callee.args[0]->text) && shape_->param == Type::kFrame) {
+        return {Type::kPixels, callee.args[0]->text};  // its own
+      }
+      if (callee.text == "objects" && e.args.size() == 1 &&
+          callee.args[0]->kind == Expr::Kind::kName &&
+          callee.args[0]->text == in_.param && FindsObjects(*shape_)) {
+        return {Type::kObjects, ""};
       }
       if (callee.text == "samples" && e.args.size() == 1 &&
           callee.args[0]->kind == Expr::Kind::kName &&
@@ -1783,8 +1886,8 @@ class Translator {
               "my_" + n + " = " + n);
         return "";
       }
-      if (n == in_.param || n == in_.pixel_var || IsFunction(n) ||
-          functions_.count(n)) {
+      if (n == in_.param || n == in_.pixel_var || IsObject(n) ||
+          IsFunction(n) || functions_.count(n)) {
         SayAt(target, "error", "`" + n + "` cannot be given a value");
         return "";
       }
@@ -1797,7 +1900,12 @@ class Translator {
       if (local == nullptr || v.type == Type::kError) return "";
       if (Item(v.type)) {
         SayAt(*s.value, "error",
-              std::string(Words(v.type)) + " cannot be kept in a name");
+              std::string(Words(v.type)) + " cannot be kept in a name" +
+                  (v.type == Type::kPixels || v.type == Type::kSamples ||
+                           v.type == Type::kObjects
+                       ? ": go through it, `for one in " +
+                             script::PrintValue(*s.value) + ":`"
+                       : ""));
         return "";
       }
       if (s.op != "=") {
@@ -1916,6 +2024,7 @@ class Translator {
     const Expr& what = *s.value;
     if (IsWalk(what)) {
       const Value v = CallValue(what);
+      if (v.type == Type::kObjects) return ForObjects(s, depth);
       if (v.type != Type::kPixels && v.type != Type::kSamples) return "";
       const bool samples = v.type == Type::kSamples;
       const char* item = samples ? "sample" : "pixel";
@@ -1925,7 +2034,8 @@ class Translator {
         return "";
       }
       if (Find(s.op) != nullptr || functions_.count(s.op) ||
-          properties_.count(s.op) || s.op == in_.param || CppReserved(s.op)) {
+          properties_.count(s.op) || s.op == in_.param || IsObject(s.op) ||
+          CppReserved(s.op)) {
         SayAt(
             s, "error",
             "`" + s.op + "` is taken: give the " + item + " a name of its own");
@@ -1977,11 +2087,29 @@ class Translator {
         if (guard) text += pad + "}\n";
         return text;
       }
+      std::string x0 = "0", y0 = "0", x1 = g + ".width()", y1 = g + ".height()";
+      if (!v.cpp.empty()) {  // an object's: the part of it in the frame
+        const auto edge = [&](const char* at, const char* size,
+                              const std::string& most) {
+          return "static_cast<int>(std::clamp<int64_t>(" + v.cpp + "." + at +
+                 (*size == '\0' ? "" : " + " + v.cpp + "." + size) + ", 0, " +
+                 most + "))";
+        };
+        const std::string n = std::to_string(label);
+        text += p + "const int gps_left" + n + " = " + edge("left", "", x1) +
+                ", gps_right" + n + " = " + edge("left", "width", x1) + ";\n" +
+                p + "const int gps_top" + n + " = " + edge("top", "", y1) +
+                ", gps_bottom" + n + " = " + edge("top", "height", y1) + ";\n";
+        x0 = "gps_left" + n;
+        x1 = "gps_right" + n;
+        y0 = "gps_top" + n;
+        y1 = "gps_bottom" + n;
+      }
       text +=
-          p + "for (int gps_y = 0; gps_y < " + g + ".height(); ++gps_y) {\n";
+          p + "for (int gps_y = " + y0 + "; gps_y < " + y1 + "; ++gps_y) {\n";
       text += p + "    uint8_t* gps_row = " + g + ".row(0, gps_y);\n";
-      text +=
-          p + "    for (int gps_x = 0; gps_x < " + g + ".width(); ++gps_x) {\n";
+      text += p + "    for (int gps_x = " + x0 + "; gps_x < " + x1 +
+              "; ++gps_x) {\n";
       text += p + "        [[maybe_unused]] uint8_t* " + s.op +
               " = gps_row + gps_x * " + g + ".pixelStride(0);\n";
       text += inner;
@@ -2055,6 +2183,24 @@ class Translator {
     return "";
   }
 
+  std::string ForObjects(const Stmt& s, int depth) {
+    if (Find(s.op) != nullptr || functions_.count(s.op) ||
+        properties_.count(s.op) || s.op == in_.param || IsObject(s.op) ||
+        s.op == in_.pixel_var || CppReserved(s.op)) {
+      SayAt(s, "error",
+            "`" + s.op + "` is taken: give the object a name of its own");
+      return "";
+    }
+    objects_used_ = true;
+    in_.objects.push_back(s.op);
+    ++in_.loops;
+    const std::string inner = Block(s.blocks[0], depth + 1);
+    --in_.loops;
+    in_.objects.pop_back();
+    return Pad(depth) + "for ([[maybe_unused]] const auto& " + s.op +
+           " : gps_found) {\n" + inner + Pad(depth) + "}\n";
+  }
+
   // Says once, on the terminal, that buffers in this format go on unchanged:
   // the element would look as if it did nothing.
   std::string Unread(const std::string& format) const {
@@ -2096,7 +2242,7 @@ class Translator {
   std::set<std::string> used_properties_, includes_;
   std::map<std::string, std::pair<int, int>> channels_;  // used: first place
   bool report_ = true, sat_ = false, mod_ = false, floordiv_ = false;
-  bool pixels_used_ = false, samples_used_ = false;
+  bool pixels_used_ = false, samples_used_ = false, objects_used_ = false;
   int samples_line_ = 0, samples_column_ = 0;
   int pixels_line_ = 0, pixels_column_ = 0, labels_ = 0;
 };
@@ -2144,12 +2290,65 @@ bool Uses(const std::vector<Stmt>& body, const std::string& name) {
   });
 }
 
-Role RoleOf(const Top& function, const std::string& param, Archetype kind) {
+namespace {
+
+// A call of this function that gives it an object in this place.
+bool GivesObject(const Expr& e, const std::string& function, size_t place,
+                 const std::set<std::string>& objects) {
+  if (e.kind == Expr::Kind::kCall && e.args[0]->kind == Expr::Kind::kName &&
+      e.args[0]->text == function && e.args.size() > place + 1) {
+    const Expr& given = *e.args[place + 1];
+    if (given.kind == Expr::Kind::kName && objects.count(given.text)) {
+      return true;
+    }
+  }
+  return std::any_of(e.args.begin(), e.args.end(), [&](const auto& a) {
+    return GivesObject(*a, function, place, objects);
+  });
+}
+bool GivesObject(const std::vector<Stmt>& body, const std::string& function,
+                 size_t place, const std::set<std::string>& objects) {
+  const auto in = [&](const std::unique_ptr<Expr>& e) {
+    return e != nullptr && GivesObject(*e, function, place, objects);
+  };
+  return std::any_of(body.begin(), body.end(), [&](const Stmt& s) {
+    std::set<std::string> inside = objects;
+    if (s.kind == Stmt::Kind::kFor && s.value->kind == Expr::Kind::kCall &&
+        s.value->args[0]->text == "objects") {
+      inside.insert(s.op);
+    }
+    return in(s.value) ||
+           std::any_of(s.conditions.begin(), s.conditions.end(), in) ||
+           std::any_of(s.blocks.begin(), s.blocks.end(), [&](const auto& b) {
+             return GivesObject(b, function, place, inside);
+           });
+  });
+}
+
+}  // namespace
+
+Role RoleOf(const Tree& tree, const Top& function, const std::string& param,
+            Archetype kind) {
   std::set<std::string> members;
   MembersOf(function.body, param, members);
   if (members.empty()) return Role::kValue;
   const HookShape* shape = ShapeOf(kind);
   const Type given = shape == nullptr ? Type::kError : shape->param;
+  if (shape != nullptr && FindsObjects(*shape)) {
+    for (const char* m :
+         {"label", "confidence", "id", "source", "left", "top"}) {
+      if (members.count(m)) return Role::kObject;
+    }
+    // A frame has pixels() and a width too: its calls tell which it is.
+    const auto place = static_cast<size_t>(
+        std::find(function.params.begin(), function.params.end(), param) -
+        function.params.begin());
+    if (std::any_of(tree.tops.begin(), tree.tops.end(), [&](const Top& t) {
+          return GivesObject(t.body, function.name, place, {});
+        })) {
+      return Role::kObject;
+    }
+  }
   const bool item =
       std::any_of(members.begin(), members.end(), [&](const std::string& m) {
         return given == Type::kFrame ? m == "x" || m == "y" || IsChannel(m)
@@ -2205,8 +2404,9 @@ bool GivesBack(const std::vector<script::Stmt>& body) {
 
 // A call of a script's function: with the loop's item where it uses a pixel
 // or a sample, what the hook is given where it uses that, 0 elsewhere.
-ScriptWord CallOf(const script::Top& f, const script::HookShape& shape,
-                  Archetype kind, const std::string& given) {
+ScriptWord CallOf(const script::Tree& tree, const script::Top& f,
+                  const script::HookShape& shape, Archetype kind,
+                  const std::string& given) {
   ScriptWord w;
   w.family = "Functions";
   w.shape = GivesBack(f.body) ? "reporter" : "stack";
@@ -2214,7 +2414,7 @@ ScriptWord CallOf(const script::Top& f, const script::HookShape& shape,
   std::string args;
   for (const std::string& p : f.params) {
     std::string arg = "0";
-    switch (script::RoleOf(f, p, kind)) {
+    switch (script::RoleOf(tree, f, p, kind)) {
       case script::Role::kValue:
         break;
       case script::Role::kGiven:
@@ -2224,6 +2424,10 @@ ScriptWord CallOf(const script::Top& f, const script::HookShape& shape,
         arg = shape.param == script::Type::kAudio ? "s" : "p";
         w.inside = "for " + arg + " in " + given +
                    (arg == "s" ? ".samples():" : ".pixels():");
+        break;
+      case script::Role::kObject:
+        arg = "o";
+        w.inside = "for o in " + given + ".objects():";
         break;
     }
     args += (args.empty() ? "" : ", ") + arg;
@@ -2330,6 +2534,36 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
           p + ".index");
     }
   }
+  if (script::FindsObjects(*shape)) {
+    const std::string loop = "for o in " + p + ".objects():";
+    add("Objects", "c", "goes through what was found, one by one", loop);
+    if (shape->param == Type::kFrame) {
+      add("Objects", "c", "goes through the dots of the object only",
+          "for p in o.pixels():", loop);
+    }
+    add("Objects", "c", "only for what the detector calls so",
+        "if o.label == \"person\":", loop);
+    add("Objects", "boolean", "is it this? As the detector calls it",
+        "o.label == \"person\"", loop);
+    add("Objects", "reporter", "what it is, as the detector calls it: a text",
+        "o.label", loop);
+    add("Objects", "reporter",
+        "how sure the detector is, from 0 to 1 (-1: not said)", "o.confidence",
+        loop);
+    add("Objects", "reporter",
+        "the same from frame to frame, after a tracker (-1: there is none)",
+        "o.id", loop);
+    add("Objects", "reporter", "where it begins, from the left", "o.left",
+        loop);
+    add("Objects", "reporter", "where it begins, from the top", "o.top", loop);
+    add("Objects", "reporter", "how wide it is, in pixels", "o.width", loop);
+    add("Objects", "reporter", "how high it is, in pixels", "o.height", loop);
+    add("Objects", "reporter",
+        "which camera it is from, when there are several: from 0", "o.source",
+        loop);
+    add("Objects", "reporter", std::string("how many were found in this ") + it,
+        p + ".found");
+  }
   if (*shape->no_drop == '\0') {
     add("Buffer", "cap", "it is thrown away: it does not go on", "drop");
   }
@@ -2382,7 +2616,7 @@ std::vector<ScriptWord> WordsOf(const Spec& spec, std::string_view text) {
       "return 0", function);
   for (const script::Top& t : tree.tops) {
     if (t.kind != script::Top::Kind::kFunction) continue;
-    ScriptWord w = CallOf(t, *shape, Resolved(spec), p);
+    ScriptWord w = CallOf(tree, t, *shape, Resolved(spec), p);
     add("Functions", w.shape.c_str(), w.words, w.script, w.inside);
   }
   add("Control", "c", "only when it is so", "if 0 > 0:\n    pass");

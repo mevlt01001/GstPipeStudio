@@ -320,6 +320,28 @@ int main() {
     auto phrase = [](const gps::json::Value& v) {
       return v.Find("phrase")->text;
     };
+    {  // what a detector found, and its pixels: no name is said
+      const auto found = gps::json::Parse(
+          BlocksOf(gps::forge::Starter("e", "E",
+                                       gps::forge::Archetype::kVideoFilter),
+                   "def hide(o):\n    for p in o.pixels():\n        p.r = 0\n\n"
+                   "on frame(f):\n    for o in f.objects():\n"
+                   "        n = o.width - f.width\n        hide(o)\n")
+              .json);
+      const auto& tops = found->Find("hooks")->items;
+      GPS_CHECK_EQ(phrase(tops[0]),
+                   "define {name} for an object, with {params}");
+      GPS_CHECK_EQ(phrase(tops[0].Find("body")->items[0]),
+                   "for each pixel of the object");
+      const auto& each = tops[1].Find("body")->items[0];
+      GPS_CHECK_EQ(phrase(each), "for each object found");
+      const auto& steps = each.Find("body")->items;
+      GPS_CHECK_EQ(phrase(steps[0].Find("value")->Find("args")->items[0]),
+                   "object width");
+      GPS_CHECK_EQ(phrase(steps[0].Find("value")->Find("args")->items[1]),
+                   "frame width");
+      GPS_CHECK_EQ(phrase(steps[1]), "do hide with the object");
+    }
     GPS_CHECK_EQ(phrase(all->Find("hooks")->items[0]), "when a frame comes");
     GPS_CHECK_EQ(phrase(body[0]), "for each pixel");
     const gps::json::Value& set = body[0].Find("body")->items[0];

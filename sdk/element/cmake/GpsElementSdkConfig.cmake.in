@@ -4,3 +4,7 @@ find_dependency(PkgConfig)
 pkg_check_modules(GPS_ELEM_GST REQUIRED IMPORTED_TARGET
     gstreamer-1.0 gstreamer-base-1.0 gstreamer-video-1.0 gstreamer-audio-1.0 gstreamer-allocators-1.0)
 include("${CMAKE_CURRENT_LIST_DIR}/GpsElementSdkTargets.cmake")
+# gps_elem/objects.h reads DeepStream's metadata where its headers are; nothing of it is linked.
+if(EXISTS "@DS_ROOT@/sources/includes/gstnvdsmeta.h")
+    set_property(TARGET GpsElementSdk::Plugin APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES "@DS_ROOT@/sources/includes")
+endif()

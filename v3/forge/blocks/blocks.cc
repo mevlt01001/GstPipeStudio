@@ -91,7 +91,7 @@ std::string OpPhrase(const Expr& e) {
   return "{args/0} " + (it == kSigns.end() ? e.text : it->second) + " {args/1}";
 }
 
-// "pixels" or "samples" when a for walks what the hook was given; "" else.
+// "pixels", "samples" or "objects" when a for walks those; "" else.
 std::string Walked(const Stmt& s) {
   const Expr& in = *s.value;
   if (s.kind != Stmt::Kind::kFor || in.kind != Expr::Kind::kCall ||
@@ -99,16 +99,29 @@ std::string Walked(const Stmt& s) {
     return "";
   }
   const std::string& walked = in.args[0]->text;
-  return walked == "pixels" || walked == "samples" ? walked : "";
+  return walked == "pixels" || walked == "samples" || walked == "objects"
+             ? walked
+             : "";
 }
 
-// A loop over pixels in another one: which pixel is meant has to be said.
-bool Nested(const std::vector<Stmt>& body, bool inside) {
+// The family of what a loop hands out one by one.
+const char* FamilyOfWalk(const std::string& walked) {
+  return walked == "samples"   ? "Audio"
+         : walked == "objects" ? "Objects"
+         : walked == "pixels"  ? "Frame"
+                               : "";
+}
+
+// A loop over pixels in another one, or over objects: which pixel or object is
+// meant has to be said.
+bool Nested(const std::vector<Stmt>& body, bool in_items, bool in_objects) {
   return std::any_of(body.begin(), body.end(), [&](const Stmt& s) {
-    const bool walks = !Walked(s).empty();
-    return (walks && inside) ||
+    const std::string walked = Walked(s);
+    const bool object = walked == "objects";
+    const bool item = !walked.empty() && !object;
+    return (item && in_items) || (object && in_objects) ||
            std::any_of(s.blocks.begin(), s.blocks.end(), [&](const auto& b) {
-             return Nested(b, inside || walks);
+             return Nested(b, in_items || item, in_objects || object);
            });
   });
 }
@@ -125,6 +138,10 @@ const char* AboutOf(const std::string& family) {
       {"Buffer",
        "A buffer is one piece of what flows through a pipeline: a picture, a "
        "bit of sound, some bytes."},
+      {"Objects",
+       "What a detector found in the picture: a person, a car. Each has a "
+       "label and a place. Put a detector, such as nvinfer, before your "
+       "element."},
       {"Properties", "What people can set on your element from outside."},
       {"Variables", "A name that holds a value, to use it again later."},
       {"Functions", "Steps you give a name, to use them in several places."},
@@ -164,7 +181,11 @@ class Writer {
   // The script's own functions.
   void Own(const Tree& tree) {
     for (const Top& t : tree.tops) {
-      if (t.kind == Top::Kind::kFunction) functions_.insert(t.name);
+      if (t.kind != Top::Kind::kFunction) continue;
+      functions_.insert(t.name);
+      for (const std::string& p : t.params) {
+        roles_[t.name][p] = script::RoleOf(tree, t, p, kind_);
+      }
     }
   }
 
@@ -173,23 +194,27 @@ class Writer {
     names_.clear();
     given_.clear();
     item_.clear();
-    int items = 0;
+    object_.clear();
+    int items = 0, objects = 0;
     for (const std::string& p : t.params) {
-      const Role role = t.kind == Top::Kind::kHook
-                            ? Role::kGiven
-                            : script::RoleOf(t, p, kind_);
+      const Role role =
+          t.kind == Top::Kind::kHook ? Role::kGiven : roles_[t.name][p];
       if (role == Role::kValue) continue;
-      names_[p] = given_family_;
-      (role == Role::kItem ? item_ : given_) = p;
+      const bool object = role == Role::kObject;
+      names_[p] = object ? "Objects" : given_family_;
+      (object ? object_ : role == Role::kItem ? item_ : given_) = p;
       items += role == Role::kItem ? 1 : 0;
+      objects += object ? 1 : 0;
     }
-    // One frame, one pixel at a time: no name has to say which.
-    plain_ = !Nested(t.body, items > 0) &&
-             (items == 0 || (items == 1 && t.params[0] == item_));
+    // One frame, one pixel, one object at a time: no name has to say which.
+    plain_ = !Nested(t.body, items > 0, objects > 0) && items + objects <= 1 &&
+             (items == 0 || t.params[0] == item_) &&
+             (objects == 0 || t.params[0] == object_);
   }
   void Name(const std::string& name, const std::string& family) {
     names_[name] = family;
     if (family == "Frame" || family == "Audio") item_ = name;
+    if (family == "Objects") object_ = name;
   }
 
   void TopBlock(const Top& t) {
@@ -214,16 +239,24 @@ class Writer {
         break;
       case Top::Kind::kFunction: {
         Common("function", "Functions", "top", "function", t.line);
-        const bool item = plain_ && !item_.empty();
+        const bool object = !object_.empty();
+        const bool item = plain_ && (object || !item_.empty());
         w.Key("phrase").String(
             item ? "define {name} for " +
-                       std::string(kind_ == Archetype::kAudioFilter
+                       std::string(object ? "an object"
+                                   : kind_ == Archetype::kAudioFilter
                                        ? "a sample"
                                        : "a pixel") +
                        ", with {params}"
                  : "define {name} with {params}");
         w.Key("name").String(t.name);
-        if (item) w.Key("item").String(item_);
+        if (item) {
+          w.Key("item").String(object ? object_ : item_);
+          w.Key("item_of").String(object ? "objects"
+                                  : kind_ == Archetype::kAudioFilter
+                                      ? "samples"
+                                      : "pixels");
+        }
         std::string params;
         for (size_t i = item ? 1 : 0; i < t.params.size(); ++i) {
           params += (params.empty() ? "" : ", ") + t.params[i];
@@ -319,20 +352,20 @@ class Writer {
       }
       case Stmt::Kind::kFor: {
         const std::string walked = Walked(s);
-        const std::string family = walked == "pixels"    ? "Frame"
-                                   : walked == "samples" ? "Audio"
-                                                         : "Control";
+        const std::string family =
+            walked.empty() ? "Control" : FamilyOfWalk(walked);
         Common("for", family, "c", "for each", s.line);
         w.Key("phrase").String(ForPhrase(s));
         w.Key("variable").String(s.op);
         w.Key("in");
         Value(*s.value);
         const std::string outer = names_.count(s.op) ? names_[s.op] : "";
-        const std::string outer_item = item_;
+        const std::string outer_item = item_, outer_object = object_;
         Name(s.op, walked.empty() ? "Variables" : family);
         w.Key("body");
         Body(s.blocks[0]);
         item_ = outer_item;
+        object_ = outer_object;
         if (outer.empty()) {
           names_.erase(s.op);
         } else {
@@ -455,6 +488,7 @@ class Writer {
     if (!plain_ || name.empty()) return nullptr;
     const bool audio = kind_ == Archetype::kAudioFilter;
     if (name == item_) return audio ? "sample" : "pixel";
+    if (name == object_) return "object";
     if (name != given_) return nullptr;
     return kind_ == Archetype::kVideoFilter ? "frame"
            : audio                          ? "sound"
@@ -481,10 +515,18 @@ class Writer {
         {"size", "buffer size"},
         {"pts", "buffer time"},
         {"duration", "buffer length"},
+        {"found", "number of objects found"},
     };
-    const auto it = kWords.find(e.text);
-    const std::string word = it == kWords.end() ? e.text : it->second;
+    static const std::map<std::string, std::string> kOfObject{
+        {"label", "object label"},        {"confidence", "object confidence"},
+        {"id", "object tracking number"}, {"source", "object camera"},
+        {"left", "object left edge"},     {"top", "object top edge"},
+        {"width", "object width"},        {"height", "object height"},
+    };
     const Expr& of = *e.args[0];
+    const auto& words = FamilyOf(of, "") == "Objects" ? kOfObject : kWords;
+    const auto it = words.find(e.text);
+    const std::string word = it == words.end() ? e.text : it->second;
     return of.kind == Expr::Kind::kName && Known(of.text) != nullptr
                ? word
                : word + " of {of}";
@@ -494,9 +536,15 @@ class Writer {
   std::string ForPhrase(const Stmt& s) const {
     const Expr& in = *s.value;
     if (const std::string walked = Walked(s); !walked.empty()) {
+      if (walked == "objects") {
+        return plain_ ? "for each object found"
+                      : "for each object {variable} found in {in/callee/of}";
+      }
       const std::string each =
           walked == "pixels" ? "for each pixel" : "for each sample";
-      return plain_ ? each : each + " {variable} of {in/callee/of}";
+      if (!plain_) return each + " {variable} of {in/callee/of}";
+      const Expr& of = *in.args[0]->args[0];
+      return FamilyOf(of, "") == "Objects" ? each + " of the object" : each;
     }
     if (in.kind == Expr::Kind::kCall && in.args[0]->text == "range") {
       const std::string counted =
@@ -560,9 +608,12 @@ class Writer {
   }
 
   std::set<std::string> properties_, functions_;
+  // A function's: what each thing it is given is.
+  std::map<std::string, std::map<std::string, Role>> roles_;
   Archetype kind_;
-  std::string given_, item_;  // the names of what is given, and of the pixel
-  bool plain_ = true;         // those two need no name
+  // The names of what is given, of the pixel or sample, and of the object.
+  std::string given_, item_, object_;
+  bool plain_ = true;  // those need no name
   std::string given_family_ = "Buffer";
   std::string event_;                         // the hook's words
   std::map<std::string, std::string> names_;  // in scope: the family of each
@@ -950,6 +1001,7 @@ std::string Indented(const std::string& text, const std::string& pad) {
 bool LoopOver(const ScriptWord& word) {
   return !word.inside.empty() &&
          (word.family == "Frame" || word.family == "Audio" ||
+          word.family == "Objects" ||
           (word.family == "Functions" && word.inside.starts_with("for ")));
 }
 
@@ -961,7 +1013,8 @@ void Step(Writer& writer, const ScriptWord& step, const std::string& hook,
   const bool loops = !step.inside.empty();
   const Tree tree = script::ParseScript(
       hook + "\n    " + (loops ? step.inside + "\n        " : "") +
-          step.script + "\n",
+          step.script + "\n" +
+          (step.script.ends_with(":") ? "            pass\n" : ""),
       problems);
   if (!problems.empty()) return;
   if (!loops) {  // it stands anywhere: what is kept
@@ -974,7 +1027,7 @@ void Step(Writer& writer, const ScriptWord& step, const std::string& hook,
   writer.Scope(tree.tops[0]);
   if (set) {
     writer.w.Key("set");
-    writer.Name(loop.op, Walked(loop) == "samples" ? "Audio" : "Frame");
+    writer.Name(loop.op, FamilyOfWalk(Walked(loop)));
     writer.Statement(loop.blocks[0].front());
   }
   writer.Scope(tree.tops[0]);
@@ -1065,9 +1118,9 @@ std::string PaletteOf(const Spec& spec, std::string_view script) {
       writer.Scope(tree.tops[0]);
       if (!word.inside.empty() && !in_function) {
         const Stmt& loop = tree.tops[0].body.front();
-        writer.Name(loop.op, Walked(loop).empty()        ? "Variables"
-                             : Walked(loop) == "samples" ? "Audio"
-                                                         : "Frame");
+        const std::string walked = Walked(loop);
+        writer.Name(loop.op,
+                    walked.empty() ? "Variables" : FamilyOfWalk(walked));
       }
       Stmt& s = body_of->front();
       for (auto& b : s.blocks) Empty(b);

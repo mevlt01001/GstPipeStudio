@@ -33,6 +33,8 @@ constexpr int kStep = kTrialWidth / kFrames;  // pixels a frame: once round
 constexpr std::int64_t kTimeoutMs = 15'000;   // an element that hangs
 constexpr std::size_t kFrameBytes =
     static_cast<std::size_t>(kTrialWidth) * kTrialHeight * 4;
+// What it says is found is there for whoever asks; others do not notice.
+constexpr const char* kDetector = "pretenddetector ! ";
 constexpr int kSame = 2;  // a conversion there and back may be this far off
 
 bool Fits(const Port& port) {  // raw video goes through it
@@ -57,7 +59,7 @@ std::string TrialLaunch(const Spec& spec, const std::string& before,
   return TestPicture() + " num-buffers=" + std::to_string(kFrames) + " ! " +
          Picture() + ",framerate=" + std::to_string(kTrialFps) +
          "/1 ! tee name=t " + "t. ! queue ! filesink location=\"" + before +
-         "\" t. ! queue ! " + fit + spec.id + end;
+         "\" t. ! queue ! " + fit + kDetector + spec.id + end;
 }
 
 class Listener : public engine::RunObserver {
@@ -144,6 +146,12 @@ std::optional<std::string> Saved(const std::vector<std::string>& frames,
 
 std::string Whole(double value) { return std::to_string(std::lround(value)); }
 
+// It works on what a detector found, be it written as blocks or as C++.
+bool Finds(const Entry& element) {
+  return os::ReadFile(element.source).value_or("").find("foundObjects(") !=
+         std::string::npos;
+}
+
 std::string WhyEnded(const engine::RunResult& result, bool stopped) {
   if (stopped) return "Stopped";
   if (result.end == engine::RunResult::End::kEos) return "";
@@ -185,6 +193,7 @@ Trial Try(engine::Runner& engine, const Entry& element,
                 "is not what its file says";
     return trial;
   }
+  trial.pretended = Finds(element);
   const os::TempFolder folder("gps-trial");
   const std::string before = folder.path() + "/before.raw";
   const std::string after = folder.path() + "/after.raw";
@@ -216,8 +225,9 @@ Trial Try(engine::Runner& engine, const Entry& element,
   return trial;
 }
 
-std::string Summary(const Trial& trial) {
-  if (!trial.why.empty()) return trial.why;
+namespace {
+
+std::string Told(const Trial& trial) {
   if (trial.after.empty()) return "No picture came out of it";
   if (trial.before.empty()) {
     return "Pictures that came out of it: " +
@@ -249,6 +259,17 @@ std::string Summary(const Trial& trial) {
   return text;
 }
 
+}  // namespace
+
+std::string Summary(const Trial& trial) {
+  if (!trial.why.empty()) return trial.why;
+  return Told(trial) +
+         (trial.pretended
+              ? ". Nothing real was found in the test picture: a pretend "
+                "detector says that two persons and a car move through it"
+              : "");
+}
+
 wire::ElementTrial ReplyTo(const Trial& trial, const std::string& id,
                            const std::string& folder) {
   wire::ElementTrial reply;
@@ -275,10 +296,13 @@ std::string TestPicture() {
   return "videotestsrc horizontal-speed=" + std::to_string(kStep);
 }
 
-std::string ShowLaunch(const Spec& spec) {
+std::string ShowLaunch(const Entry& element) {
+  const Spec& spec = element.spec;
   if (WhyNoTrial(spec)) return "";
-  return (Has(spec, Direction::kSink) ? TestPicture() + " ! videoconvert ! "
-                                      : "") +
+  const bool finds = Finds(element);
+  return (Has(spec, Direction::kSink)
+              ? TestPicture() + " ! videoconvert ! " + (finds ? kDetector : "")
+              : "") +
          spec.id + " ! videoconvert ! autovideosink";
 }
 

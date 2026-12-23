@@ -99,10 +99,19 @@ void Kinds() {
                                   {Archetype::kGeneralElement, false}}) {
     const auto spec = Starter("el", "El", kind);
     GPS_CHECK_EQ(!gps::forge::WhyNoTrial(spec), can);
-    const std::string shown = gps::forge::ShowLaunch(spec);
+    const std::string shown = gps::forge::ShowLaunch(Element(kind));
     GPS_CHECK_EQ(!shown.empty(), can);
     GPS_CHECK(!Contains(shown, "videotestsrc") ||
               shown.starts_with(gps::forge::TestPicture() + " !"));
+  }
+  {  // one that works on what detectors find is shown behind one
+    const gps::os::TempFolder folder("gps-trial-test");
+    gps::forge::Entry e = Element(Archetype::kVideoFilter);
+    GPS_CHECK(!Contains(gps::forge::ShowLaunch(e), "pretenddetector"));
+    e.source = folder.path() + "/el.cpp";
+    (void)gps::os::WriteFileAtomic(e.source, "gps::elem::foundObjects(b);");
+    GPS_CHECK(Contains(gps::forge::ShowLaunch(e),
+                       "videoconvert ! pretenddetector ! el ! "));
   }
   Fake f;
   const Trial none = gps::forge::Try(f.engine, Element(Archetype::kSink), {});
@@ -135,6 +144,16 @@ void Pictures() {
   f.after = f.before;
   GPS_CHECK_EQ(gps::forge::Summary(gps::forge::Try(f.engine, spec, {})),
                std::string("Nothing changed: the picture is as it came"));
+  {  // what was found is not real, and that is said
+    const gps::os::TempFolder made("gps-trial-test");
+    auto finds = spec;
+    finds.source = made.path() + "/el.cpp";
+    (void)gps::os::WriteFileAtomic(finds.source, "foundObjects(b);");
+    const std::string told =
+        gps::forge::Summary(gps::forge::Try(f.engine, finds, {}));
+    GPS_CHECK(told.starts_with("Nothing changed") &&
+              Contains(told, "pretend detector"));
+  }
   f.after = "";
   GPS_CHECK_EQ(gps::forge::Summary(gps::forge::Try(f.engine, spec, {})),
                std::string("No picture came out of it"));

@@ -24,6 +24,7 @@
 #include "engine/verdict/verdict.h"
 #include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
+#include "gst/pretend/pretend.h"
 #include "gst/registry/registry.h"
 #include "gst/value/caps.h"
 #include "model/caps/caps.h"
@@ -378,6 +379,8 @@ Report LocalEngine::Validate(const model::Plan& plan,
   r.ms = os::MsSince(begin);
   return r;
 }
+
+LocalEngine::LocalEngine() { gst::AddPretendDetector(); }
 
 model::VersionInfo LocalEngine::Version() { return gst::Version(); }
 std::vector<model::FactoryEntry> LocalEngine::Factories() {
