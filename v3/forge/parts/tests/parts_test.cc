@@ -94,6 +94,17 @@ int main() {
                  all);
   }
 
+  std::puts("-- a file made before the parts: one hole, all of it");
+  {
+    const std::string old = "// BEGIN GPS_PLUGIN_SPEC\nint x;";
+    auto parts = std::get<std::vector<Part>>(gps::forge::AnyParts(old));
+    GPS_CHECK(parts.size() == 1 && parts[0].name == gps::forge::kWholeFile);
+    GPS_CHECK_EQ(gps::forge::TextOf(parts), old);
+    GPS_CHECK(!gps::forge::SetHole(parts, "file", "int y;"));
+    GPS_CHECK_EQ(gps::forge::TextOf(parts), std::string("int y;\n"));
+    GPS_CHECK(gps::forge::AnyParts("// gps:frozen a\n").index() == 1);
+  }
+
   std::puts("-- what is wrong, and where");
   GPS_CHECK(!gps::forge::HasParts("// BEGIN GPS_PLUGIN_SPEC\n"));
   GPS_CHECK_EQ(Problem("int x;\n// gps:frozen a\n// gps:end a\n"),

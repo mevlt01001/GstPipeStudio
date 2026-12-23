@@ -292,13 +292,7 @@ std::variant<std::vector<Part>, std::string> Workshop::Parts(
     const std::string& id) const {
   const auto now = source(id);
   if (auto* why = std::get_if<std::string>(&now)) return *why;
-  const std::string& text = std::get<Source>(now).text;
-  if (!HasParts(text)) {
-    return std::string(
-        "This element was made before the studio wrote its C++ in parts; "
-        "it has none.");
-  }
-  return ReadParts(text);
+  return AnyParts(std::get<Source>(now).text);
 }
 
 std::variant<Entry, std::string> Workshop::SetHole(const std::string& id,
@@ -308,7 +302,7 @@ std::variant<Entry, std::string> Workshop::SetHole(const std::string& id,
   if (auto* why = std::get_if<std::string>(&parts)) return *why;
   auto& list = std::get<std::vector<Part>>(parts);
   if (auto why = forge::SetHole(list, hole, text)) return *why;
-  if (auto why = store_.SetText(id, SourceFile(id), WriteParts(list))) {
+  if (auto why = store_.SetText(id, SourceFile(id), TextOf(list))) {
     return *why;
   }
   return entry(id);
@@ -323,8 +317,9 @@ wire::ElementParts Workshop::PartsOf(const std::string& id) const {
   const auto parts = Parts(id);
   if (parts.index() != 0) return PartsReply(spec, parts, {});
   const auto now = source(id);
-  std::vector<std::string> changed =
-      ChangedFrozen(spec, std::get<Source>(now).text);
+  const std::string& text = std::get<Source>(now).text;
+  std::vector<std::string> changed;
+  if (HasParts(text)) changed = ChangedFrozen(spec, text);
   wire::ElementParts reply = PartsReply(spec, parts, {});
   const Part* work = Find(std::get<std::vector<Part>>(parts), "work");
   if (const auto script = work ? ScriptIn(work->text) : std::nullopt) {
@@ -351,6 +346,7 @@ wire::ElementScript Workshop::Script(const std::string& id) const {
   }
   reply.status = "ok";
   const Part* work = Find(std::get<std::vector<Part>>(parts), "work");
+  if (work == nullptr) reply.hole = kWholeFile;  // an older file
   const auto script = work ? ScriptIn(work->text) : std::nullopt;
   reply.language = script ? "script" : "cpp";
   if (script) {
@@ -438,6 +434,11 @@ wire::ElementScript Workshop::SetScript(const std::string& id,
                 FirstError(compiled.problems) + ".");
   }
   auto& list = std::get<std::vector<Part>>(parts);
+  if (Find(list, "work") == nullptr) {
+    return fail(
+        "This element was made before the studio had blocks and scripts: its "
+        "work is C++ only. Make a new element for them.");
+  }
   if (auto why = WriteScript(list, script, compiled)) return fail(*why);
   if (auto why = store_.SetText(id, SourceFile(id), WriteParts(list))) {
     return fail(*why);

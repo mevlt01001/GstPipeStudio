@@ -341,6 +341,28 @@ int main(int argc, char** argv) {
   ButtonOf(studio, "Begin with blocks")->click();
   GPS_CHECK_EQ(shop.Script("tint").language, std::string("script"));
 
+  std::puts("-- an element made before the parts: its whole C++, to change");
+  {
+    gps::forge::Spec older = spec;
+    older.id = "older";
+    GPS_CHECK(shop.Create(older).index() == 0);
+    const std::string path =
+        std::get<gps::forge::Source>(shop.source("older")).path;
+    GPS_CHECK(!gps::os::WriteFileAtomic(path, "// by hand\nint x;\n"));
+    ElementStudio old({shop, background, prompt}, "older");
+    old.resize(1200, 760);
+    old.show();
+    GPS_CHECK_EQ(old.file().CodeOf("file")->Code(),
+                 std::string("// by hand\nint x;"));
+    Shoot(old, "studio-older");
+    old.file().CodeOf("file")->Replace("// by hand\nint y;\n");
+    old.Write();
+    const auto now = shop.source("older");  // outlives the check
+    GPS_CHECK_EQ(std::get<gps::forge::Source>(now).text,
+                 std::string("// by hand\nint y;\n"));
+    GPS_CHECK(!old.unwritten() && Settled(old));
+  }
+
   gps::qtui::Apply(gps::qtui::Scheme::kLight);
   studio.script().Replace(first);
   studio.Write();

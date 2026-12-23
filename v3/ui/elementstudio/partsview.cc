@@ -76,7 +76,7 @@ void PartsView::Make(const wire::ElementParts& parts) {
     layout->addWidget(row.code);
     column_->addWidget(row.frame);
     row.what->setVisible(cards);  // in its frame: no window of its own
-    SetOpen(row, !cards || p.name == "work");
+    SetOpen(row, !cards || p.name == "work" || parts.parts.size() == 1);
     connect(row.title, &QToolButton::clicked, this, [this, row] {
       SetOpen(row, !row.code->isVisibleTo(row.frame));
       if (row.hole) row.code->setFocus();

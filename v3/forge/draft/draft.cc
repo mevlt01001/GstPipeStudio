@@ -28,7 +28,7 @@ std::string_view Ended(std::string_view text) {
 // it is made anew with the definition. nullopt: the file has no such part.
 std::optional<std::string> WrittenIn(const std::string& file,
                                      const std::string& hole) {
-  const auto read = ReadParts(file);
+  const auto read = AnyParts(file);
   const auto* parts = std::get_if<std::vector<Part>>(&read);
   const Part* part = parts == nullptr ? nullptr : Find(*parts, hole);
   if (part == nullptr) return std::nullopt;

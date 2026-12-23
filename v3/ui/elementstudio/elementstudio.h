@@ -142,6 +142,7 @@ class ElementStudio : public QWidget {
   std::vector<std::string> changed_;  // the file's own parts, by hand
   std::string unread_;                // why there are no parts to show
   bool scripted_ = false;
+  bool old_ = false;  // made before its C++ was in parts: one hole, all of it
   View view_ = View::kBlocks;
   int line_ = 0;  // chosen, the script's
   bool choosing_ = false;

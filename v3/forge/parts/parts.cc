@@ -70,6 +70,11 @@ std::vector<PartInfo> PartsOf(Archetype /*kind*/) {
 }
 
 std::string_view WhatOf(Archetype kind, std::string_view part) {
+  if (part == kWholeFile) {
+    return "The whole C++ of the element. It was made before the studio wrote "
+           "it in parts, so all of it is yours. What stands between BEGIN and "
+           "END lines is written anew when the definition changes.";
+  }
   if (part == "work") {
     switch (kind) {
       case Archetype::kVideoFilter:
@@ -303,6 +308,18 @@ std::string WriteParts(const std::vector<Part>& parts) {
         .append("\n");
   }
   return out;
+}
+
+std::variant<std::vector<Part>, std::string> AnyParts(
+    const std::string& source) {
+  if (HasParts(source)) return ReadParts(source);
+  return std::vector<Part>{
+      {std::string(kWholeFile), PartKind::kHole, source, 1}};
+}
+
+std::string TextOf(const std::vector<Part>& parts) {
+  return parts.size() == 1 && parts[0].name == kWholeFile ? parts[0].text
+                                                          : WriteParts(parts);
 }
 
 std::optional<std::string> SetHole(std::vector<Part>& parts,

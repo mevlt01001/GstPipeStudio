@@ -168,7 +168,7 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
   }
   Connect();
   Load();
-  ShowView(scripted_ ? View::kBlocks : View::kParts);
+  ShowView(scripted_ ? View::kBlocks : old_ ? View::kCpp : View::kParts);
   script_->document()->clearUndoRedoStacks();
 }
 
@@ -460,6 +460,7 @@ void ElementStudio::Load() {
     return;
   }
   scripted_ = script.language == "script" || my_script;
+  old_ = script.hole == forge::kWholeFile;
   ShowSpec();
   if (scripted_) {
     if (!my_script && Trimmed(script_->Code()) != Trimmed(script.script)) {
@@ -471,9 +472,13 @@ void ElementStudio::Load() {
     lines_.clear();
     script_problems_.clear();
     script_ok_ = true;
-    const bool can = !forge::StarterScript(spec_).empty();
+    const bool can = !old_ && !forge::StarterScript(spec_).empty();
     start_text_->setText(
-        can ? "This element's work is written in C++, so it has no blocks and "
+        old_ ? "This element was made before the studio had blocks. All of its "
+               "C++ is in the C++ view, to read and to change. For blocks, "
+               "make a new element."
+        : can
+            ? "This element's work is written in C++, so it has no blocks and "
               "no script. You can begin again with blocks: they then take the "
               "place of that C++."
             : "The studio has no blocks for this kind yet: write its work in "

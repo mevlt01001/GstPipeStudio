@@ -46,6 +46,12 @@ bool HasParts(const std::string& source);
 std::variant<std::vector<Part>, std::string> ReadParts(
     const std::string& source);
 std::string WriteParts(const std::vector<Part>& parts);
+// Of any file: one that is not marked (made before step 11a) is one hole, all
+// of it, called kWholeFile. TextOf is the other way.
+inline constexpr std::string_view kWholeFile = "file";
+std::variant<std::vector<Part>, std::string> AnyParts(
+    const std::string& source);
+std::string TextOf(const std::vector<Part>& parts);
 // The part of this name, or nullptr.
 const Part* Find(const std::vector<Part>& parts, std::string_view name);
 // A file whose marker lines were broken by hand, read as well as it can be: the
