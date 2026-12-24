@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-${{ matrix.ubuntu }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # GitHub's 22.04 comes with LLVM's libunwind; GStreamer needs the other one.
+      - if: matrix.ubuntu == '22.04'
+        run: sudo apt-get update && sudo apt-get install -y libunwind-dev
       - run: scripts/setup/gstreamer.sh && scripts/setup/build_tools.sh
       - run: cmake -S . -B build -G Ninja && cmake --build build -j4
       - run: ctest --test-dir build -j4 --output-on-failure
@@ -34,6 +37,8 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # As above: the other libunwind has to go first.
+      - run: sudo apt-get update && sudo apt-get install -y libunwind-dev
       - run: scripts/setup/gstreamer.sh && scripts/setup/build_tools.sh
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
