@@ -28,6 +28,7 @@ __
 +drop_rate_percent : double
 +element : std::string
 +input_buffers : std::uint64_t
++lost_buffers : std::int64_t
 +output_buffers : std::uint64_t
 +pending_ms : double
 +processing_cycles : std::uint64_t
@@ -35,6 +36,7 @@ __
 +qos_dropped : std::uint64_t
 +qos_processed : std::uint64_t
 +queue_ms : double
++waiting_ms : double
 }
 class "engine::MetricsSample" as C_0003472098405653911115
 class C_0003472098405653911115 {
