@@ -194,7 +194,7 @@ Files, folders, processes, the clock and the command line.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its answer on the real stdout, its help, its version, and its stop signals. | File descriptors, signals, terminals, where the program is, what it was called and which version it is. |
+| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its answer on the real stdout, its help, its version, and its stop signals. | File descriptors, signals, terminals, what a shell takes for one word, where the program is, what it was called and which version it is. |
 | [`os.clock`](../../src/os/clock) | 0 | How long it is since a moment. | Which clock measures it (monotonic: a changed wall clock does not move it), how its unit is spelled, and how a length of time is told. |
 | [`os.files`](../../src/os/files) | 0 | Reading and writing files whole, the names and paths files are found by, and temporary folders. | How files are read, written, named and held for a while. |
 | [`os.lock`](../../src/os/lock) | 0 | A file that one running program at a time has for itself. | How the system keeps it, and that it lets go of it when the program ends, however that happens. |

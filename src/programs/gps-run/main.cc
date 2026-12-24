@@ -2,10 +2,11 @@
 //   gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms N] [--json]
 //           [--gst-*]
 // One JSON line on stdout, or words for a person; logs on stderr. Exit: 0 eos,
-// 1 error/timeout/interrupted/bad file, 2 usage, 3 refused. SIGINT and SIGTERM
-// end the run with EOS so files are finished; it is cut off after
-// engine.policy's forced end. It reads arguments, wires the modules and turns
-// their answer into an exit code; it holds no rule.
+// 1 error/timeout/interrupted/a file that makes no pipeline, 2 usage or a file
+// that cannot be read, 3 refused. SIGINT and SIGTERM end the run with EOS so
+// files are finished; it is cut off after engine.policy's forced end. It reads
+// arguments, wires the modules and turns their answer into an exit code; it
+// holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>
@@ -51,8 +52,8 @@ Plays a pipeline. Ctrl+C ends it, and the files it writes are finished.
 In a terminal the answer is in words; a program that reads it gets one line of
 JSON on stdout. The log of what happens meanwhile is on stderr; in a terminal
 it is left out, and 2> log.txt keeps it.
-Exit: 0 played to its end, 1 failed or stopped, 2 wrong arguments, 3 it is not
-complete.
+Exit: 0 played to its end, 1 failed or stopped, also when the file holds no
+pipeline, 2 wrong arguments or a file that cannot be read, 3 it is not complete.
 )";
 
 const char* const kUsage =
@@ -73,10 +74,11 @@ void Answer(os::JsonOut& out, const engine::RunResult& result) {
   out.Line(Words(out, result));
 }
 
-int Failed(os::JsonOut& out, const std::string& message) {
+// There is no plan to play. The answer is a result too, for whoever reads its
+// status.
+void Failed(os::JsonOut& out, const std::string& message) {
   out.Log(message);
   Answer(out, {engine::RunResult::End::kError, message, "", 0});
-  return 1;
 }
 
 struct Logged : engine::RunObserver {
@@ -143,7 +145,8 @@ int main(int argc, char** argv) {
   auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* why = std::get_if<std::string>(&planned)) {
     const bool named = why->find(path) != std::string::npos;
-    return Failed(out, named ? *why : path + ": " + *why);
+    Failed(out, named ? *why : path + ": " + *why);
+    return os::ReadFile(path) ? 1 : 2;
   }
   const model::Plan& plan = std::get<model::Plan>(planned);
   if (auto e = model::CheckValues(plan, values)) return Usage(out, e->message);

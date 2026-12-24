@@ -32,7 +32,7 @@ we do not test that.
 gps-doctor check
 ```
 
-It says whether pipelines can play here, and what is missing.
+It says whether pipelines can play here, what is missing, and the command that installs it.
 
 ## The examples
 

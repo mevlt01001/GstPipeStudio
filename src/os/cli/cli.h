@@ -1,9 +1,10 @@
 // cli.h – a command-line tool's process plumbing: its answer on the real
 // stdout, its help, its version, and its stop signals.
-// Secret: file descriptors, signals, terminals, where the program is, what it
-// was called and which version it is. A plugin that prints to stdout cannot
-// break the answer; SIGINT and SIGTERM become a stop request, and the process
-// ends on its own a set time later even if GStreamer hangs.
+// Secret: file descriptors, signals, terminals, what a shell takes for one
+// word, where the program is, what it was called and which version it is. A
+// plugin that prints to stdout cannot break the answer; SIGINT and SIGTERM
+// become a stop request, and the process ends on its own a set time later even
+// if GStreamer hangs.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_OS_CLI_CLI_H_
 #define GPS_OS_CLI_CLI_H_
@@ -27,7 +28,8 @@ class JsonOut {
   void Line(const std::string& text);  // and a newline, written whole
   // On a terminal, in place of what it drew last: a title, a table, then words
   // about it. The sentences are wrapped to the room there is; the table gives
-  // way, its rows cut, and those left out for which there is none.
+  // way: its last rows and its last columns are left out, never a part of one,
+  // and a line says how many. Two spaces in every row divide two columns.
   void Draw(const std::string& title, const std::string& table,
             const std::string& words);
   // A line of the log, on stderr; left out when it would come between what a
@@ -42,6 +44,10 @@ class JsonOut {
   bool log_ = true;
   int drawn_ = 0;  // lines, by the last Draw()
 };
+
+// A word of a command that somebody is told to type: in quotes where a shell
+// would make something else of it.
+std::string InShell(const std::string& word);
 
 // The version every program of the studio has: "1.0.0".
 std::string Version();

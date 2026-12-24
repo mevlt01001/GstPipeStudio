@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from clitest import at_terminal
+
 PROGRAM = sys.argv[1]
 failed = False
 
@@ -45,6 +47,16 @@ def main():
         _, d = run("check", env=bare)
         check(d["ready"] and "sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good" in d["install"] and
               d["install"].count("sudo") == 1 and "build-essential" in d["install"], f"nothing installed: {d}")
+
+        print("-- check, for a person: words, and the command alone in its line")
+        code, seen = at_terminal(PROGRAM, "check", env=bare)
+        lines = seen.splitlines()
+        check(code == 0 and lines[0] == f"✓ Pipelines can play here: {d['text']}." and lines[-1] == d["install"] and
+              all(any(p["purpose"] in line for line in lines) for p in d["missing"]), f"in words: {code} {seen}")
+        code, seen = at_terminal(PROGRAM, "check", "--json", env=bare)
+        check(json.loads(seen) == d, f"--json in a terminal: {seen}")
+        code, seen = at_terminal(PROGRAM, "chek", env=env)
+        check(code == 2 and seen.startswith("gps-doctor check ") and seen.count("\n") == 1, f"a slip: {code} {seen}")
 
         print("-- report: nothing private")
         home = os.path.expanduser("~")

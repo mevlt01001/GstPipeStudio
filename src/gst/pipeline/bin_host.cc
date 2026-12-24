@@ -222,6 +222,8 @@ void InstanceInit(GTypeInstance* instance, gpointer g_class) {
       });
   if (auto* error = std::get_if<BuildError>(&built)) {
     *self->error = error->message;
+    // It has no pads then: whoever links it is told only that this cannot be.
+    g_printerr("%s: %s\n", d->bin.name.c_str(), error->message.c_str());
   } else {
     self->built = std::get<std::unique_ptr<InBin>>(built).release();
   }

@@ -1,10 +1,13 @@
 """gps-edit: a document made and changed from the command line.   cli_edit_test.py <gps-edit>"""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+
+from clitest import at_terminal
 
 GPS_EDIT = sys.argv[1]
 failed = []
@@ -49,6 +52,16 @@ with tempfile.TemporaryDirectory() as tmp:
     code, shown = run("show", doc)
     check(code == 0 and len(shown["graph"]["elements"]) == 2 and len(shown["graph"]["links"]) == 1,
           f"show: {shown}")
+
+    print("-- an id is gone with its command: the names there are")
+    ball = {"op": "set_property", "element": "s", "property": "pattern", "value": "ball"}
+    code, gone = run("edit", doc, json.dumps([ball]))
+    check(code == 1 and gone["error"] == "op[0] set_property: there is no element named s. "
+          "The file has these: videotestsrc_0, fakesink_1", f"another name: {gone}")
+    empty = os.path.join(tmp, "empty.conf")
+    run("new", empty)
+    code, gone = run("edit", empty, json.dumps([ball]))
+    check(code == 1 and gone["error"].endswith("named s. The file has none yet"), f"no names: {gone}")
 
     print("-- view, box, layout: what the document shows")
     code, view = run("view", doc)
@@ -254,6 +267,14 @@ with tempfile.TemporaryDirectory() as tmp:
     camera = next((e for e in answer["examples"] if e["title"] == "Watch a network camera"), {})
     check(camera.get("words") and [p["name"] for p in camera["parameters"]] == ["address", "latency"], f"a camera: {camera}")
     check(run("show", camera["path"])[0] == 0, "it can be read")
+    code, seen = at_terminal(GPS_EDIT, "examples", columns=80)
+    check(code == 0 and seen.startswith(f"In {os.path.dirname(camera['path'])}:\n") and
+          re.search(r"\nnetwork-camera\.conf +Watch a network camera\n    address: the camera's address\n    latency: ", seen),
+          f"to a person in words: {seen}")
+    check(all(os.path.basename(e["path"]) in seen and e["title"] in seen for e in answer["examples"]) and
+          max(map(len, seen.splitlines()[1:])) <= 80, f"all of them, in the room there is: {seen}")
+    code, seen = at_terminal(GPS_EDIT, "examples", "--json")
+    check(code == 0 and json.loads(seen) == answer, f"--json in a terminal: {seen}")
 
     print("-- usage")
     for args, says in (((), "--help"), (("edit", doc), "gps-edit edit <pipeline.conf> <operations"),

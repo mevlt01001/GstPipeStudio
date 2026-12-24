@@ -1,12 +1,12 @@
 // main.cc – gps-doctor: whether the studio can run here, and a problem report
 // to send.
-//   gps-doctor check
+//   gps-doctor check [--json]
 //   gps-doctor report [--title <text>] [--action <text>]
 //                     [--validation <text>] [--log <file>]
-// One JSON line. check: exit 0 ready, 1 not; what most people need and is not
-// here. report: the issue's title, body and link, nothing private in them; it
-// opens nothing. 2: usage. It reads arguments and the computer, wires the
-// modules and holds no rule.
+// One JSON line. check: words for a person; exit 0 ready, 1 not; what most
+// people need and is not here. report: the issue's title, body and link,
+// nothing private in them; it opens nothing. 2: usage. It reads arguments and
+// the computer, wires the modules and holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstddef>
 #include <cstdio>
@@ -35,7 +35,7 @@ namespace {
 namespace doc = gps::doc;
 namespace os = gps::os;
 
-const char* const kHelp = R"(Usage: gps-doctor check
+const char* const kHelp = R"(Usage: gps-doctor check [--json]
        gps-doctor report [--title <text>] [--action <text>]
                          [--validation <text>] [--log <file>]
 
@@ -44,17 +44,22 @@ check    Whether the studio can run on this computer, and if not, why; which
 report   A problem report to send, without your name, folders or computer's
          name; nothing is sent
 
-The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+--json   The answer of a check for a program, in a terminal too
+
+In a terminal a check answers in words; a program that reads it, and whoever
+asks for a report, gets one line of JSON on stdout. What happens meanwhile is on
+stderr.
 Exit: 0 ready, 1 not, 2 wrong arguments.
 )";
 
 const char* const kUsage =
-    "gps-doctor check | report [--title <text>] [--action <text>] "
+    "gps-doctor check [--json] | report [--title <text>] [--action <text>] "
     "[--validation <text>] [--log <file>]";
 
 int Usage(os::JsonOut& out) {
-  std::fprintf(stderr, "%s\n", kUsage);
-  out.Line(gps::wire::ToJson(gps::wire::ErrorReply{kUsage}));
+  out.Log(kUsage);
+  out.Line(out.ForPerson() ? kUsage
+                           : gps::wire::ToJson(gps::wire::ErrorReply{kUsage}));
   return 2;
 }
 
@@ -80,8 +85,30 @@ Found Ask() {
   return found;
 }
 
+std::string InWords(const Found& found) {
+  const auto& [ready, text] = found.readiness;
+  std::string said = ready ? "✓ Pipelines can play here: " + text + "."
+                           : "✗ Pipelines cannot play here. " + text + ".";
+  if (!ready) return said;
+  if (found.lacking.empty()) {
+    return said + "\nEverything most people need is installed.";
+  }
+  said += "\n\nNot installed, and most people need it sooner or later:";
+  for (const doc::Lack& lack : found.lacking) {
+    said += "\n  " + lack.purpose;
+    if (!lack.part.element.empty()) said += " (" + lack.part.element + ")";
+  }
+  const std::string command = doc::InstallCommand(found.lacking);
+  return command.empty() ? said : said + "\n\nThis installs it:\n" + command;
+}
+
 int Check(os::JsonOut& out) {
   const Found found = Ask();
+  const int code = found.readiness.ready ? 0 : 1;
+  if (out.ForPerson()) {
+    out.Line(InWords(found));
+    return code;
+  }
   const os::Machine m = os::ReadMachine();
   gps::json::Writer w;
   w.BeginObject()
@@ -122,7 +149,7 @@ int Check(os::JsonOut& out) {
   }
   w.End().Key("install").String(doc::InstallCommand(found.lacking)).End();
   out.Line(w.str());
-  return found.readiness.ready ? 0 : 1;
+  return code;
 }
 
 int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
@@ -177,7 +204,7 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
 
 int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gps::gst::LibraryVersion())) return 0;
-  os::JsonOut out;
+  os::JsonOut out(&argc, argv);
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() == 1 && args[0] == "check") return Check(out);
   if (args.empty() || args[0] != "report" || args.size() % 2 == 0) {

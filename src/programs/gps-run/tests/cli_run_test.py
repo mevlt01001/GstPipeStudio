@@ -1,4 +1,4 @@
-"""gps-run: the JSON it prints, exit codes (0 eos, 1 failure, 2 usage, 3 refused), parameters, SIGINT."""
+"""gps-run: the JSON it prints, exit codes (0 eos, 1 failure, 2 usage or no such file, 3 refused), parameters, SIGINT."""
 import json
 import os
 import re
@@ -88,12 +88,12 @@ def main():
         check_eq((code, d["status"]), (1, "error"), "run error")
         check(d["message"].startswith("f: "), f"run error message {d['message']}")
 
-        # ---- malformed / missing conf: failure result, exit 1
+        # ---- malformed / missing conf: a failure as a result, exit 1; 2 when there is no such file
         code, d, err = t.json("gps-run", t.write("junk.conf", "junk\n"))
         check_eq((code, d["status"]), (1, "error"), "malformed")
         check("junk.conf" in d["message"], "malformed names the file")
         code, d, err = t.json("gps-run", t.path("none.conf"))
-        check_eq((code, d["status"]), (1, "error"), "missing file")
+        check_eq((code, d["status"]), (2, "error"), "missing file")
 
         # ---- usage
         for args in ([], ["--timeout-ms", "5"], [plan, "--timeout-ms", "x"], [plan, "extra.conf"], [plan, "--bogus"]):

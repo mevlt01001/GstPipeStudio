@@ -10,9 +10,11 @@
 #include <optional>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "doc/conffile/conffile.h"
 #include "doc/importing/importing.h"
+#include "doc/launchtext/launchtext.h"
 #include "doc/sharelink/sharelink.h"
 #include "doc/versions/versions.h"
 #include "engine/local/local.h"
@@ -63,16 +65,23 @@ const char* const kUsage =
     "gps-import --output <pipeline.conf> [--probe-ms N] "
     "\"<pipeline description>\"";
 
-// A shell hands on "a ! b" without its quotes as three words.
-std::string Unquoted(const std::string& path, const std::string& words) {
+// A shell hands on "a ! b" without its quotes as three words. The command that
+// means what they would to gst-launch-1.0.
+std::string Unquoted(const std::string& path, std::int64_t probe_ms,
+                     const std::vector<std::string>& words) {
+  std::string typed;
+  for (const std::string& word : words) typed += os::InShell(word) + " ";
   return "Put the pipeline in quotes, so that all of it arrives: gps-import "
          "--output " +
-         (path.empty() ? "pipeline.conf" : path) + " \"" + words + "\"";
+         os::InShell(path.empty() ? "pipeline.conf" : path) +
+         (probe_ms > 0 ? " --probe-ms " + std::to_string(probe_ms) : "") + " " +
+         os::InShell(doc::NormalizeLaunch(typed));
 }
 
+// To a person in words alone: in JSON a command cannot be copied.
 int Usage(os::JsonOut& out, const std::string& message) {
-  std::fprintf(stderr, "%s\n", message.c_str());
-  out.Line(wire::ToJson(wire::ErrorReply{message}));
+  out.Log(message);
+  out.Line(out.ForPerson() ? message : wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
@@ -88,7 +97,7 @@ int Failed(os::JsonOut& out, const std::string& message) {
 
 int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
-  os::JsonOut out;
+  os::JsonOut out(&argc, argv);
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
@@ -96,8 +105,8 @@ int main(int argc, char** argv) {
   }
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
-  std::string path, description;
-  bool one_word = true;
+  std::string path;
+  std::vector<std::string> words;
   std::int64_t probe_ms = 0;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
@@ -108,14 +117,14 @@ int main(int argc, char** argv) {
       if (auto* bad = std::get_if<std::string>(&ms)) return Usage(out, *bad);
       probe_ms = std::get<std::int64_t>(ms);
     } else if (arg.rfind("--", 0) != 0) {
-      one_word = description.empty();
-      description += (one_word ? "" : " ") + arg;
+      words.push_back(arg);
     } else {
       return Usage(out, kUsage);
     }
   }
-  if (!one_word) return Usage(out, Unquoted(path, description));
-  if (path.empty() || description.empty()) return Usage(out, kUsage);
+  if (words.size() > 1) return Usage(out, Unquoted(path, probe_ms, words));
+  if (path.empty() || words.empty()) return Usage(out, kUsage);
+  const std::string& description = words.front();
 
   wire::ImportReply reply;
   reply.status = "ok";

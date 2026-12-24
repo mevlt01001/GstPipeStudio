@@ -50,8 +50,8 @@ the next, and what flows between them.
 In a terminal the answer is in words; a program that reads it gets one line of
 JSON on stdout. The log of what happens meanwhile is on stderr; in a terminal
 it is left out, and 2> log.txt keeps it.
-Exit: 0 checked, also when it found a problem; 2 wrong arguments or a file that
-cannot be read.
+Exit: 0 checked, also when it found a problem or the file holds no pipeline: its
+answer says so; 2 wrong arguments or a file that cannot be read.
 )";
 
 const char* const kUsage =

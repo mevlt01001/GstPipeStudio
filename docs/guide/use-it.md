@@ -26,8 +26,8 @@ JSON, and its exit code says it too:
 | Exit code | The pipeline |
 |---|---|
 | 0 | came to its end |
-| 1 | failed, or was stopped: by Ctrl+C, or when the time given with `--timeout-ms` was up |
-| 2 | was not played: the command is not right, or a parameter has another name |
+| 1 | failed, also when the file holds no pipeline, or was stopped: by Ctrl+C, or when the time given with `--timeout-ms` was up |
+| 2 | was not played: the command is not right, the file cannot be read, or a parameter has another name |
 | 3 | is not complete: an output leads nowhere |
 
 ## As an element of its own
@@ -64,7 +64,8 @@ pipeline.set_state(Gst.State.PLAYING)
 GLib.MainLoop().run()
 ```
 
-GstPipeStudio has to be installed where it runs; the window is not used.
+GstPipeStudio has to be installed where it runs; the window is not used. When [an element of your own](own-element.md#in-other-programs) is in
+the pipeline, GStreamer has to be told where that is.
 
 ## As a library
 

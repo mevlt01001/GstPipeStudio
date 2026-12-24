@@ -87,16 +87,41 @@ The property `amount` looks like this there:
 "properties": [{"name": "amount", "type": "Int", "default": "40", "min": "0", "max": "255"}]
 ```
 
-Then hand it over, and build it again:
+Hand it over, then use `amount` in the script, which does not know the name before the `update`, and build it again:
 
 ```sh
 gps-element update my_red plugin.json
+cat > red.txt <<'END'
+on frame(f):
+    for p in f.pixels():
+        p.r = clamp(p.r + amount, 0, 255)
+END
+gps-element set-script my_red red.txt
 gps-element build my_red
 gps-element install my_red
 ```
 
+Now it is an element like any other. This shows the test picture with more red in it:
+
+```sh
+gps-import --output red.conf "videotestsrc ! videoconvert ! my_red amount=100 ! videoconvert ! autovideosink"
+gps-run red.conf
+```
+
+## In other programs
+
+The programs of GstPipeStudio find your elements by themselves. GStreamer's own do not, and neither does a pipeline that is used as
+[an element of its own](use-it.md#as-an-element-of-its-own) there. Tell them where to look:
+
+```sh
+export GST_PLUGIN_PATH=~/.local/share/GstPipeStudio/gstpipestudio/plugins/.bin:$GST_PLUGIN_PATH
+gst-launch-1.0 videotestsrc ! videoconvert ! my_red amount=100 ! videoconvert ! autovideosink
+```
+
+That holds for the terminal it was typed in. In that folder each element is one file, `libgstmy_red.so` for `my_red`: an ordinary GStreamer
+plugin. Another computer needs only this file, in `~/.local/share/gstreamer-1.0/plugins`, where GStreamer looks by itself.
+
 ## More
 
 - [Everything the language knows](language.md): values kept from picture to picture, functions, lists, single pixels, detected objects.
-- Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each with its source. They are ordinary GStreamer plugins:
-  another computer needs only the `.so` file.
+- Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each in a folder of its own with its source.

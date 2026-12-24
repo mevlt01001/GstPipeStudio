@@ -32,7 +32,8 @@ command itself, and the next check tells you when they turn out different.
 ## And back
 
 **File > Copy as gst-launch** gives the command for what is on the canvas, to paste into a terminal. When it holds something private, a
-camera's password for example, you are told what to take out before you show it to others. In a terminal: `gps-edit launch webcam.conf`.
+camera's password for example, you are told what to take out before you show it to others. In a terminal: `gps-edit launch webcam.conf`. That
+also gives the line GStreamer needs to find [elements of your own](own-element.md#in-other-programs).
 
 ## Show it to someone
 
