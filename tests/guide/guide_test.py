@@ -307,6 +307,20 @@ def check_files(page, text):
           f'{page.name}: the file shown does not play: {said}')
 
 
+def check_script_line(text):
+  """The line a script asks with says no to what gps-run does not play."""
+  line = re.search(r'^gps-check pipeline\.conf \| .*$', text, flags=re.M)
+  for name, pipeline in (('free', 'videotestsrc ! videoconvert'),
+                         ('part', 'videoconvert ! videoscale')):
+    place = home / name
+    place.mkdir()
+    run('gps-import', '--output', place / 'pipeline.conf', pipeline)
+    code = line and subprocess.run(['bash', '-c', line[0]], env=env, cwd=place,
+                                   capture_output=True, timeout=60,
+                                   check=False).returncode
+    check(code == 1, f'commands.md: "{pipeline}" passes a script\'s check')
+
+
 run('gps-inspect', 'version')  # GStreamer looks through its plugins once
 make_elements()
 pages = sorted(guide.glob('*.md'))
@@ -322,6 +336,7 @@ for page in pages:
   check_files(page, text)
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
   list(pool.map(run_page, pages))
+check_script_line((guide / 'commands.md').read_text())
 for begin, why in NOT_RUN.items():
   check(begin in used, f'no page has "{begin}" any more: {why}')
 

@@ -25,11 +25,13 @@ Each explains itself with `--help`.
 line of JSON, as with the other commands; `gps-monitor` writes one for each measurement. What happens meanwhile goes to stderr.
 
 The exit code is 0 when it was done and 2 when the command was wrong; [`gps-run`](use-it.md#in-a-terminal-or-a-script) says more with it, and
-`--help` has the codes of each. `gps-check` also ends with 0 when it *found* problems, because it did its job; read `status`:
+`--help` has the codes of each. `gps-check` also ends with 0 when it *found* problems, because it did its job; read `status` and `complete`:
 
 ```sh
-gps-check pipeline.conf | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["status"] != "ok")'
+gps-check pipeline.conf | python3 -c 'import json,sys; r = json.load(sys.stdin); sys.exit(r["status"] != "ok" or not r["complete"])'
 ```
+
+`ok` without `complete` means: what is there fits together, but it is not finished; something has no link yet, and `gps-run` does not play it.
 
 ## Examples
 
