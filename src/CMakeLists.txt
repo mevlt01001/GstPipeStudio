@@ -19,7 +19,7 @@ foreach(module
         engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor
         doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
         doc/session doc/validationschedule doc/library doc/environment doc/support doc/trend doc/backups doc/versions
-        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view
+        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/picture doc/view
         wire
         ai/bridge ai/transport ai/audit ai/clients
         ship/manifest ship/module ship/package

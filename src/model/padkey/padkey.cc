@@ -99,4 +99,9 @@ std::string ExpandSlot(const std::string& template_name, unsigned number) {
   return out;
 }
 
+std::string SinkNames::Next(const SinkPadKey& key) {
+  const std::string numbered = ExpandSlot(key.name, given_[key]++);
+  return numbered.empty() ? key.name : numbered;
+}
+
 }  // namespace gps::model

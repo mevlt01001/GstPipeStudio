@@ -142,8 +142,11 @@ CapsWords WordsOf(const std::string& caps) {
 
   const std::string width = take("width");
   const std::string height = take("height");
-  const std::string size =
-      width.empty() || height.empty() ? "" : width + "×" + height;
+  const std::string size = !width.empty() && !height.empty()
+                               ? width + "×" + height
+                           : !width.empty()  ? width + " wide"
+                           : !height.empty() ? height + " high"
+                                             : "";
   const std::string format = take("format");
   const bool video = !type.starts_with("audio/");
   const std::string fps = video ? Rate(take("framerate")) : "";
