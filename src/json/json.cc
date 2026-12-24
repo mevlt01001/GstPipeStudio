@@ -12,32 +12,9 @@
 #include <string>
 #include <utility>
 
+#include "utf8/utf8.h"
+
 namespace gps::json {
-namespace {
-
-// Length of the valid UTF-8 sequence at text[i], or 0 when the bytes are not
-// valid UTF-8.
-size_t Utf8Length(const std::string& text, size_t i) {
-  const unsigned char c = static_cast<unsigned char>(text[i]);
-  const size_t length = c < 0x80                   ? 1
-                        : (c >= 0xC2 && c <= 0xDF) ? 2
-                        : (c >= 0xE0 && c <= 0xEF) ? 3
-                        : (c >= 0xF0 && c <= 0xF4) ? 4
-                                                   : 0;
-  if (length == 0 || i + length > text.size()) return 0;
-  for (size_t k = 1; k < length; ++k) {
-    if ((static_cast<unsigned char>(text[i + k]) & 0xC0) != 0x80) return 0;
-  }
-  const unsigned char c1 =
-      length > 1 ? static_cast<unsigned char>(text[i + 1]) : 0;
-  if (c == 0xE0 && c1 < 0xA0) return 0;  // overlong
-  if (c == 0xED && c1 > 0x9F) return 0;  // surrogate
-  if (c == 0xF0 && c1 < 0x90) return 0;  // overlong
-  if (c == 0xF4 && c1 > 0x8F) return 0;  // above U+10FFFF
-  return length;
-}
-
-}  // namespace
 
 std::string Escape(const std::string& text) {
   std::string out;
@@ -63,11 +40,11 @@ std::string Escape(const std::string& text) {
       std::snprintf(buf, sizeof buf, "\\u%04x", c);
       out += buf;
       ++i;
-    } else if (const size_t length = Utf8Length(text, i)) {
-      out.append(text, i, length);
-      i += length;
+    } else if (const size_t size = utf8::LetterAt(text, i).size) {
+      out.append(text, i, size);
+      i += size;
     } else {
-      out += "\xEF\xBF\xBD";  // U+FFFD
+      out += utf8::kBroken;
       ++i;
     }
   }
