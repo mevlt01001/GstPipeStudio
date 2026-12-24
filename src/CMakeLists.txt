@@ -9,7 +9,7 @@ gps_map_block(testing "${GPS_SRC_ROOT}/testing/check.h" "${testing_libs}")
 add_subdirectory(testing)
 
 foreach(module
-        commands layoutengine geometry utf8 json calls cppliteral identifier
+        colors commands layoutengine geometry utf8 json calls cppliteral identifier
         os/cli os/clock os/files os/process os/places os/machine os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store
