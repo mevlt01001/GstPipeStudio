@@ -124,9 +124,11 @@ int main() {
   GPS_CHECK(policy::Complete(r));
   r.pads[0].temporary_end = true;
   GPS_CHECK(!policy::Complete(r));
+  r.pads[0].temporary_end = false;
+  r.pads[0].linked = false;
   r.pads[0].spare = true;  // a camera's sound: it plays without
   GPS_CHECK(policy::Complete(r));
-  r.pads[0].spare = r.pads[0].temporary_end = false;
+  r.pads[0] = src;
   r.refused = {{{"v", "src", -1}, {"k", "sink"}, "no"}};
   GPS_CHECK(!policy::Complete(r));
   r.refused.clear();

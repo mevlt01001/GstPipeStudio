@@ -407,16 +407,16 @@ struct LivePipeline::Impl {
       if (result == Link::kFailed) return;  // Fail() told why
       // refused: the pad stays free, so it is treated like any other free pad
     }
+    if (stored.spare && free_pad_mode != FreePadMode::kGhostFree) {
+      Say("not used: " + model::DisplayName(info.key));
+      return;
+    }
     if (free_pad_mode == FreePadMode::kTemporaryEnd) {
       AttachEnd(stored);
       return;
     }
     if (free_pad_mode == FreePadMode::kGhostFree) {
       Ghost(element_name, stored.pad);
-      return;
-    }
-    if (stored.spare) {
-      Say("not used: " + model::DisplayName(info.key));
       return;
     }
     free_pads.push_back(info.key);
@@ -524,7 +524,7 @@ struct LivePipeline::Impl {
 
   bool EndsHaveCaps() const {
     for (const PadInfo& p : pads) {
-      if (p.end < 0 || p.unknown_data || p.spare) continue;
+      if (p.end < 0 || p.unknown_data) continue;
       GstPad* sink =
           gst_element_get_static_pad(ends[p.end].fakesink, kEndSinkPad);
       const bool has = HasCaps(sink);
@@ -610,7 +610,6 @@ struct LivePipeline::Impl {
                                 : info.pad;
         GstCaps* caps = gst_pad_get_current_caps(
             read_from);  // a free pad has no caps of its own, its end has
-        if (!caps && info.spare) caps = gst_pad_get_current_caps(info.pad);
         r.caps = CapsText(caps);
         if (caps) gst_caps_unref(caps);
         if (read_from != info.pad) gst_object_unref(read_from);

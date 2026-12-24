@@ -385,11 +385,11 @@ Report LocalEngine::Validate(const model::Plan& plan,
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
       Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
-      if (r.status == Status::kOk) {
-        pipe.CheckMissing();
-        if (!pipe.snapshot().missing_pads.empty()) {
-          r.status = Status::kPadMissing;
-        }
+      if (r.status == Status::kOk) pipe.CheckMissing();
+      // What fails when an output did not come fails for want of it.
+      if ((r.status == Status::kOk || r.status == Status::kError) &&
+          !pipe.snapshot().missing_pads.empty()) {
+        r.status = Status::kPadMissing;
       }
       // A run would stop there before the first picture, so it is told before a
       // picture that did not come.

@@ -99,7 +99,7 @@ Passed PassedOf(const std::string& element,
       if (pad.passed > 0 && !p.in) p.in = &pad;
     } else if (pad.passed > 0) {
       p.out = true;
-    } else if ((pad.linked || pad.temporary_end) && !pad.spare && !p.silent) {
+    } else if ((pad.linked || pad.temporary_end) && !p.silent) {
       p.silent = &pad;
     }
   }

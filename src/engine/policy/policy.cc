@@ -117,9 +117,7 @@ bool Complete(const Report& r) {
     return false;
   }
   for (const PadReport& p : r.pads) {
-    if (p.is_src && !p.spare && (p.temporary_end || p.unknown_data)) {
-      return false;
-    }
+    if (p.is_src && (p.temporary_end || p.unknown_data)) return false;
   }
   return true;
 }
