@@ -70,6 +70,18 @@ bool Writes(GstElement* e) {
   return SaysItWrites(e) || (GST_IS_BASE_SINK(e) && PlaceOf(e));
 }
 
+// One that plays or shows on a device, not in a window: a loudspeaker, a
+// v4l2 output, the screen without a desktop (kmssink), a DeckLink card.
+bool PlaysOnADevice(GstElement* e) {
+  if (!GST_IS_BASE_SINK(e)) return false;
+  if (IsKind(e, "Audio")) return true;
+  GObjectClass* klass = G_OBJECT_GET_CLASS(e);
+  return IsKind(e, "Video") &&
+         (g_object_class_find_property(klass, "device") != nullptr ||
+          g_object_class_find_property(klass, "device-number") != nullptr ||
+          g_object_class_find_property(klass, "connector-id") != nullptr);
+}
+
 // A camera's source (rtspsrc, rtpsrc) has a sender inside: without its answers
 // the pictures may not come. Such a bin says that it is a source and no sink.
 bool AnswersACamera(GstElement* e) {
@@ -221,17 +233,31 @@ void StandInClass(gpointer klass, gpointer) {
   }
 }
 
+// The device is opened and asked what it takes, as a run would. It is given
+// nothing, and its clock, which goes only while it plays, is not used.
+void QuietClass(gpointer klass, gpointer) {
+  GST_ELEMENT_CLASS(klass)->provide_clock =
+      GST_ELEMENT_CLASS(PlainSink())->provide_clock;
+  auto* sink = GST_BASE_SINK_CLASS(klass);
+  sink->prepare = PlainSink()->prepare;
+  sink->prepare_list = PlainSink()->prepare_list;
+  sink->preroll = PlainSink()->preroll;
+  sink->render = PlainSink()->render;
+  sink->render_list = PlainSink()->render_list;
+  sink->wait_event = PlainSink()->wait_event;
+}
+
 // One type for each original, and like any type for the life of the process.
-GType StandInFor(GType original) {
+GType TypeFrom(GType original, const char* prefix, GClassInitFunc change) {
   static std::mutex mutex;
   const std::lock_guard<std::mutex> lock(mutex);
-  const std::string name = std::string("GpsStandIn") + g_type_name(original);
+  const std::string name = std::string(prefix) + g_type_name(original);
   if (const GType known = g_type_from_name(name.c_str())) return known;
   GTypeQuery size;
   g_type_query(original, &size);
   GTypeInfo info{};
   info.class_size = static_cast<guint16>(size.class_size);
-  info.class_init = &StandInClass;
+  info.class_init = change;
   info.instance_size = static_cast<guint16>(size.instance_size);
   return g_type_register_static(original, name.c_str(), &info,
                                 static_cast<GTypeFlags>(0));
@@ -239,11 +265,11 @@ GType StandInFor(GType original) {
 
 // The element stays the one that links, signals and the pipeline know; only
 // its class changes, to one that adds nothing to an instance.
-void LeaveOutItsWork(GstElement* e) {
+void Change(GstElement* e, const char* prefix, GClassInitFunc change) {
   auto* instance = reinterpret_cast<GTypeInstance*>(e);
   GTypeClass* original = instance->g_class;
   instance->g_class = static_cast<GTypeClass*>(
-      g_type_class_ref(StandInFor(G_TYPE_FROM_CLASS(original))));
+      g_type_class_ref(TypeFrom(G_TYPE_FROM_CLASS(original), prefix, change)));
   g_type_class_unref(original);
 }
 
@@ -343,11 +369,12 @@ class Keeper {
     if (g_object_get_qdata(G_OBJECT(e), Mark()) != nullptr) return;
     g_object_set_qdata(G_OBJECT(e), Mark(), this);
     if (!Writes(e)) {
+      if (PlaysOnADevice(e)) Change(e, "GpsQuiet", &QuietClass);
       for (const Side& side : kSides) HoldBack(e, side);
       return;
     }
     if (AnswersACamera(e)) return;
-    LeaveOutItsWork(e);
+    Change(e, "GpsStandIn", &StandInClass);
     if (GST_IS_BASE_SINK(e)) return;  // it says when it starts
     CheckPlace(e);
     g_signal_connect(e, "pad-added", G_CALLBACK(&CutOff), nullptr);
@@ -415,7 +442,11 @@ class Keeper {
     }
     std::string here = NewFolder();
     if (!folder) here += was.substr(was.find_last_of('/') + 1);
-    if (side.read && os::Exists(was)) os::CopyFile(was, here);
+    if (side.read) {
+      for (const char* part : {"", ".mbtree"}) {  // x264 keeps two
+        if (os::Exists(was + part)) os::CopyFile(was + part, here + part);
+      }
+    }
     return here;
   }
 

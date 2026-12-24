@@ -550,6 +550,34 @@ void AnyElement() {
   GPS_CHECK_EQ(g_sent, 5);
 }
 
+void TheSecondPassFindsTheFirst() {
+  std::puts("-- an encoder's second pass reads what the first one noted");
+  if (!Installed("x264enc")) return;
+  const gps::os::TempFolder folder("gps-standin");
+  const std::string notes = " multipass-cache-file=" + folder.path() + "/notes",
+                    pass = kPicture + std::string("x264enc pass=pass");
+  GPS_CHECK_EQ(Play(pass + "1" + notes + " ! fakesink", false).end, "eos");
+  GPS_CHECK_EQ(Play(pass + "2" + notes + " ! fakesink").end, "eos");
+}
+
+// ALSA's own "file" device writes down what it is given.
+void NothingIsHeard() {
+  std::puts("-- a device is opened, and given nothing");
+  if (!Installed("alsasink")) return;
+  const gps::os::TempFolder folder("gps-standin");
+  const std::string heard = folder.path() + "/heard",
+                    text = "audiotestsrc num-buffers=20 ! alsasink device=\"file:" +
+                           heard + ",raw\"";
+  GPS_CHECK_EQ(Play(text).end, "eos");
+  GPS_CHECK(gps::os::ReadFile(heard).value_or("").empty());
+  GPS_CHECK_EQ(Play(text, false).end, "eos");  // a run
+  GPS_CHECK(!gps::os::ReadFile(heard).value_or("").empty());
+  // What a run would stop at is still found.
+  GPS_CHECK(Play("audiotestsrc ! alsasink device=nosuchcard").end != "eos");
+  GPS_CHECK(Play("audiotestsrc num-buffers=5 ! audio/x-raw,rate=8001 ! "
+                 "alsasink device=null").end == "eos");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -558,6 +586,8 @@ int main(int argc, char** argv) {
   NothingIsLeft();
   EveryPropertyWasLookedAt();
   NothingIsSent();
+  NothingIsHeard();
+  TheSecondPassFindsTheFirst();
   ACameraIsAnswered();
   SaysWhatARunWould();
   AnyElement();

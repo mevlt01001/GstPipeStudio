@@ -5,11 +5,14 @@
 // nothing is done: only what every sink does for the clock and the first
 // picture. What it accepts is still what is checked. What another element
 // writes on the side (a playlist, the notes of a first pass, a copy of the raw
-// pictures) goes to a folder that is deleted, or is not written. What a
-// camera's source sends back to the camera is let through: it asks for the
-// pictures. So is the model nvinfer makes and keeps: the first check makes it.
-// An element that writes or sends, and says so neither in its class nor by a
-// property, is not known here: an add-on does in its own code what it wants.
+// pictures) goes to a folder that is deleted, or is not written. A loudspeaker
+// or another device is opened, as a run would stop where it cannot be, and is
+// given nothing.
+// Let through is what a camera's source sends back to the camera, for it asks
+// for the pictures, and the model nvinfer makes and keeps: the first check
+// makes it. An element that writes or sends, and says so neither in its class
+// nor by a property, is not known here: an add-on does in its own code what it
+// wants.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_GST_STANDIN_STANDIN_H_
 #define GPS_GST_STANDIN_STANDIN_H_

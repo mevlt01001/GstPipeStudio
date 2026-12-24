@@ -61,9 +61,14 @@ int Usage(os::JsonOut& out, const std::string& message) {
   return 2;
 }
 
+std::string Words(const os::JsonOut& out, const engine::Report& report,
+                  const model::Plan& plan) {
+  return out.ForPerson() ? doc::Said(report, plan) : wire::ToJson(report);
+}
+
 void Answer(os::JsonOut& out, const engine::Report& report,
             const model::Plan& plan) {
-  out.Line(out.ForPerson() ? doc::Said(report, plan) : wire::ToJson(report));
+  out.Line(Words(out, report, plan));
 }
 
 // A file that cannot be validated is still a result: the work was done, the
@@ -122,6 +127,13 @@ int main(int argc, char** argv) {
   engine::LocalEngine engine;
   const engine::CancelToken cancel(os::StopRequested);
   const model::Plan& plan = std::get<model::Plan>(planned);
+  if (options.timeout_ms > 0) {  // an element may hang as it starts
+    engine::Report hangs;
+    hangs.status = engine::Report::Status::kTimeout;
+    hangs.message = engine::Hangs().message;
+    os::ForceEndSays(out, Words(out, hangs, plan));
+    os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
+  }
   Answer(out, engine.Validate(plan, options, cancel), plan);
   return 0;
 }
