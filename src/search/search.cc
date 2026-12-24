@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -17,6 +18,16 @@ std::string Lower(std::string_view text) {
   for (char& c : out) {
     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   }
+  return out;
+}
+
+// Letters, digits and blanks alone: "H.264" is found by h264, and the other way
+// round.
+std::string Plain(const std::string& text) {
+  std::string out;
+  std::ranges::copy_if(text, std::back_inserter(out), [](unsigned char c) {
+    return std::isalnum(c) != 0 || c == ' ' || c >= 0x80;
+  });
   return out;
 }
 
@@ -75,7 +86,11 @@ std::optional<int> Typed::Rank(const Thing& thing) const {
   std::istringstream in(text_);
   std::string word;
   while (in >> word) {
-    const auto rank = RankOf(name, words, about, thing.everyday, word);
+    auto rank = RankOf(name, words, about, thing.everyday, word);
+    if (const std::string plain = Plain(word); !rank && !plain.empty()) {
+      rank = RankOf(Plain(name), Plain(words), Plain(about), thing.everyday,
+                    plain);
+    }
     if (!rank) return std::nullopt;
     worst = std::max(worst, *rank);
   }

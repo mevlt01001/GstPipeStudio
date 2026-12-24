@@ -17,6 +17,11 @@ gps-import --output webcam.conf "v4l2src ! videoconvert ! autovideosink"
 
 No GStreamer at hand? The [viewer](../view/) on this site draws a command in your browser. What you type stays there.
 
+## A command that does not work
+
+It opens all the same. An element this computer lacks is there as a box, and **Problems** gives the command that installs it. Where two
+elements do not fit, the link is there and Problems says why, with a button for what belongs between them.
+
 ## Links that come later
 
 `decodebin`, `rtspsrc` and the demuxers make their outputs only when data arrives: they have to look into the file or ask the camera

@@ -7,13 +7,13 @@
 #include <cctype>
 #include <cstddef>
 #include <string>
-#include <utility>
 #include <variant>
 #include <vector>
 
 #include "ai/tools/table.h"
 #include "ai/tools/tools.h"
 #include "engine/api/api.h"
+#include "model/factoryfilter/factoryfilter.h"
 #include "wire/wire.h"
 
 namespace gps::ai {
@@ -24,34 +24,6 @@ std::string Lower(std::string text) {
     c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   }
   return text;
-}
-
-// As it is searched: "H.264" is found by h264.
-std::string Plain(const std::string& text) {
-  std::string out = Lower(text);
-  out.erase(std::remove_if(out.begin(), out.end(),
-                           [](unsigned char c) { return !std::isalnum(c); }),
-            out.end());
-  return out;
-}
-
-// How well an element answers the query: 0 the best, -1 not at all.
-int Fit(const model::FactoryEntry& e, const std::string& query) {
-  const std::string name = Plain(e.factory);
-  if (query.empty() || name == query) return 0;
-  const size_t at = name.find(query);
-  if (at != std::string::npos) return at == 0 ? 1 : 2;
-  for (const std::string& other : {e.long_name, e.klass, e.plugin}) {
-    if (Plain(other).find(query) != std::string::npos) return 3;
-  }
-  return -1;
-}
-
-bool Plays(const model::FactoryEntry& e, const std::string& role) {
-  if (role == "source") return e.is_source;
-  if (role == "sink") return e.is_sink;
-  if (role == "filter") return !e.is_source && !e.is_sink;
-  return true;
 }
 
 bool Carries(engine::Catalog& catalog, const model::FactoryEntry& e,
@@ -69,28 +41,26 @@ bool Carries(engine::Catalog& catalog, const model::FactoryEntry& e,
 
 Answer SearchElements(const Studio& studio, const json::Value& arguments,
                       const Stop& stop) {
-  const std::string query = Plain(Text(arguments, "query")),
-                    role = Text(arguments, "role"),
-                    caps = Lower(Text(arguments, "caps"));
-  std::vector<std::pair<int, model::FactoryEntry>> found;
-  for (const model::FactoryEntry& e : studio.engine.Factories()) {
-    if (stop()) return {"cancelled", false};
-    const int fits = Fit(e, query);
-    if (fits >= 0 && Plays(e, role) &&
-        (caps.empty() || Carries(studio.engine, e, caps))) {
-      found.emplace_back(fits, e);
-    }
+  model::FactoryFilter filter;
+  filter.text = Text(arguments, "query");
+  filter.role = model::RoleNamed(Text(arguments, "role"))
+                    .value_or(model::RoleChoice::kAny);
+  const std::string caps = Lower(Text(arguments, "caps"));
+  std::vector<model::FactoryEntry> found =
+      model::Filtered(filter, studio.engine.Factories());
+  if (!caps.empty()) {
+    std::erase_if(found, [&](const model::FactoryEntry& e) {
+      return stop() || !Carries(studio.engine, e, caps);
+    });
   }
-  std::stable_sort(
-      found.begin(), found.end(),
-      [](const auto& a, const auto& b) { return a.first < b.first; });
+  if (stop()) return {"cancelled", false};
 
   wire::FoundElements answer;
   answer.total = static_cast<int>(found.size());
-  const auto limit = static_cast<size_t>(
+  const auto limit = static_cast<std::size_t>(
       std::clamp(Number(arguments, "limit", 50), 1.0, 200.0));
-  for (size_t i = 0; i < found.size() && i < limit; ++i) {
-    answer.elements.push_back(found[i].second);
+  for (std::size_t i = 0; i < found.size() && i < limit; ++i) {
+    answer.elements.push_back(found[i]);
   }
   return {wire::ToJson(answer)};
 }

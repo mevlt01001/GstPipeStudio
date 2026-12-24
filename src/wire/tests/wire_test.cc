@@ -72,12 +72,13 @@ int main() {
     in.request_sink["m_1"]["sink_%u"] = 3;
     in.next = 2;
     in.warnings = {"w"};
+    in.as_written = true;
     in.not_installed = {"nvinfer"};
     const auto frame = gps::wire::Frame::Of(gps::wire::ResultLine(in));
     GPS_CHECK(frame && frame->Read(back));
     GPS_CHECK(back.native_name == in.native_name && back.plan == in.plan &&
               back.request_sink == in.request_sink && back.next == 2 &&
-              back.warnings == in.warnings &&
+              back.warnings == in.warnings && back.as_written &&
               back.not_installed == in.not_installed);
     gps::wire::Request q;
     q.op = gps::wire::Request::Op::kImport;

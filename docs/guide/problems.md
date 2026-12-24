@@ -9,13 +9,14 @@ A check starts the pipeline for a moment, shows nothing and touches no file. It 
 
 | It says | Why | What helps |
 |---|---|---|
-| *… is not installed* | The element is in a package this computer does not have. | The message names the package; **Copy the command** gives the line for the terminal. |
-| *… gives I420, but … takes only RGB* | The two sides of a link have no format in common. | The message says what to put between them: `videoconvert` for colours, `videoscale` for sizes, `audioconvert ! audioresample` for sound. |
+| *… is not installed* | The element is in a package this computer does not have. | The message names the package; **Copy the Command** gives the line for the terminal. |
+| *… gives I420, but … takes only RGB* | The two sides of a link have no format in common. | The button beside it puts in what is missing, `gps-edit fix pipeline.conf` does the same in a terminal: `videoconvert` for colours, `videoscale` for sizes, `audioconvert ! audioresample` for sound. |
 | *Nothing came from …* | A source is silent: a camera that is off, a file that ends at once, a port nobody sends to. | Look at the source, not at the elements behind it. |
 | *… took pictures in but let none out* | An element keeps everything it gets: a closed `valve`, a model that never answers. | Look at its properties, then at the log. |
 | *Could not open …* | A file or device is not there, or you may not read it. | Check the path. A camera needs you in the group `video`. |
 | *… has no link* | An output leads nowhere, so GStreamer would stop. | Press its **+**, or put `fakesink` there when you do not need it. |
-| *a queue is missing* | Two branches of a `tee` wait for each other. | A `queue` at the beginning of each branch. |
+| *A queue is missing* | Two branches of a `tee` wait for each other. | A `queue` at the beginning of each branch. |
+| *… wants dozens of pictures before it gives the first* | `x264enc` looks ahead to compress better, and behind a `tee` the other branch does not wait that long. | `tune=zerolatency` on the encoder. |
 
 ## Free pads
 

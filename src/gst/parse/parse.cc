@@ -461,16 +461,15 @@ class Built {
   Warnings warnings_;
 };
 
-// The plan from the text alone, when not all of it is installed.
+// The plan from the text alone, and why GStreamer made none of it.
 model::Imported FromText(const doc::Described& described,
-                         std::vector<std::string> not_installed) {
+                         const std::string& why) {
   model::Imported out = ImportedOf(described, TemplatesOf);
   for (model::Plan::Link& l : out.plan.links) {
     if (!l.caps.empty()) l.caps = NormalCaps(l.caps);
   }
-  out.not_installed = std::move(not_installed);
-  out.warnings.insert(out.warnings.begin(),
-                      os::Say(NotInstalled(out.not_installed)));
+  out.as_written = true;
+  out.warnings.insert(out.warnings.begin(), why);
   return out;
 }
 
@@ -499,7 +498,12 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
       late_pads = late_pads || HasSometimesTemplate(factory.get());
     }
   }
-  if (!not_installed.empty()) return FromText(described, not_installed);
+  if (!not_installed.empty()) {
+    model::Imported out =
+        FromText(described, os::Say(NotInstalled(not_installed)));
+    out.not_installed = std::move(not_installed);
+    return out;
+  }
 
   StandIns stand_ins;  // both outlive the pipeline
   Unseen unseen;
@@ -509,9 +513,14 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   std::unique_ptr<GstElement, EndAndUnref> root(parsed);
   if (error || !root) {  // GStreamer may return what it could build next to an
                          // error: a failure all the same
+    const bool link =
+        g_error_matches(error, GST_PARSE_ERROR, GST_PARSE_ERROR_LINK) != 0;
     const std::string why = ErrorText(error, nullptr);
     g_clear_error(&error);
-    return why;
+    if (!link) return why;
+    // A check tells at its place what is wrong with a link, and what helps.
+    return FromText(described, "GStreamer refuses it: " + why +
+                                   ". A check says what would help.");
   }
   Built built(root.get(), described);
   Warnings warnings;

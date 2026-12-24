@@ -18,22 +18,19 @@
 #include "doc/templates/templates.h"
 #include "model/graph/graph.h"
 #include "os/files/files.h"
-#include "qtui/prompt.h"
+#include "qtui/tests/silent.h"
 #include "testing/check.h"
 
 namespace {
 
 // Only a name and a file are asked for here.
-struct Written : gps::qtui::DialogPrompt {
-  Written() : DialogPrompt(nullptr) {}
+struct Written : gps::testing::Silent {
   std::optional<std::string> name, path;
-  std::vector<std::string> errors;
   std::optional<std::string> AskName(const std::string&, const std::string&,
                                      const std::string&) override {
     return name;
   }
   std::optional<std::string> AskSavePath() override { return path; }
-  void ShowError(const std::string& text) override { errors.push_back(text); }
 };
 
 }  // namespace

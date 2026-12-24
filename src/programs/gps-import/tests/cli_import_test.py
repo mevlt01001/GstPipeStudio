@@ -19,6 +19,13 @@ def main():
         check_eq([(a["element"], a["similar"]) for a in d["notInstalled"]], [("no_such_element_xyz", ""), ("fakesnk", "fakesink")],
                  "every element that is not installed")
 
+        # Two that cannot be linked: there to see too, and the check names the place.
+        code, d, err = t.json("gps-import", "--output", out, "videotestsrc num-buffers=2 ! jpegdec ! fakesink")
+        check_eq((code, d["reader"], d["links"]), (0, "text", 2), "a link GStreamer refuses")
+        check("could not link" in d["warnings"][0], f"it says so: {d}")
+        code, d, err = t.json("gps-check", out)
+        check(d["status"] == "error" and d["refused"], f"the check names the link: {d}")
+
         # A link that was sent: what it holds, as a file.
         code, d, err = t.json("gps-import", "--output", out,
                               "https://mevlt01001.github.io/GstPipeStudio/view/#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA")

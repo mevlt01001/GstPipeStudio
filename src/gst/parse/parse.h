@@ -18,8 +18,9 @@ namespace gps::gst {
 // that these pads are there; what goes wrong then is a warning, and a pad that
 // did not come is the one the text means. It writes no file, sends nothing and
 // opens no window meanwhile. Its properties are those the text names. With an
-// element that is not installed here (Imported::not_installed) the plan is what
-// the text says. The string says why it is no pipeline.
+// element that is not installed here (Imported::not_installed), or a link that
+// GStreamer refuses, the plan is what the text says. The string says why it is
+// no pipeline.
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                                                        std::int64_t probe_ms);
 

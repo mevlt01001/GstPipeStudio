@@ -68,9 +68,10 @@ struct Imported {
       request_sink;  // element -> Request sink template -> its pads
   int next = 0;      // the number new element names continue from
   std::vector<std::string> warnings;
-  // The factories this computer does not have. With any, the plan is what the
-  // text says, and nothing of it has been tried.
-  std::vector<std::string> not_installed;
+  // The plan is what the text says and GStreamer made nothing of it: an element
+  // is not installed, or two cannot be linked. A warning says which.
+  bool as_written = false;
+  std::vector<std::string> not_installed;  // factories this computer lacks
 };
 
 struct PlanError {

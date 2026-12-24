@@ -461,6 +461,11 @@ inline void ImportCases(engine::Engine& e) {
   GPS_CHECK(unknown.plan.links.size() == 1 &&
             unknown.not_installed ==
                 std::vector<std::string>{"no_such_element_xyz"});
+  // Pictures into a decoder for JPEG: there to be looked at, not refused.
+  const auto wrong = imported("videotestsrc ! jpegdec ! fakesink", 0);
+  GPS_CHECK(wrong.as_written && wrong.not_installed.empty() &&
+            wrong.plan.links.size() == 2 && !wrong.warnings.empty() &&
+            Contains(wrong.warnings.front(), "could not link"));
   GPS_CHECK(Contains(why("queue name=q ! identity ! q.", 0), "cycle"));
   for (long bad : {-1L, 10001L}) {
     GPS_CHECK(

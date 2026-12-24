@@ -356,6 +356,7 @@ void Fields(V& v, model::Imported& i) {
   v("requestSink", i.request_sink);
   v("next", i.next);
   v("warnings", i.warnings);
+  v("asWritten", i.as_written);
   v("notInstalled", i.not_installed);
 }
 template <class V>

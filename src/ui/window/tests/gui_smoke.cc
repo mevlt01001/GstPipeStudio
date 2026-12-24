@@ -23,6 +23,7 @@
 #include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "qtui/prompt.h"
+#include "qtui/tests/silent.h"
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
@@ -45,30 +46,10 @@ using gps::ui::Window;
 namespace {
 
 // Nothing is asked: the example is not changed.
-struct NoQuestions : gps::qtui::Prompt {
-  gps::qtui::SaveAnswer AskSave(const std::string&) override {
-    GPS_CHECK(false);
-    return gps::qtui::SaveAnswer::kCancel;
-  }
+struct NoQuestions : gps::testing::Silent {
   void ShowError(const std::string& text) override {
     std::printf("   error: %s\n", text.c_str());
     GPS_CHECK(false);
-  }
-  std::optional<std::string> AskName(const std::string&, const std::string&,
-                                     const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<std::string> AskLines(const std::string&,
-                                      const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<std::string> AskOpenPath() override { return std::nullopt; }
-  std::optional<std::string> AskSavePath() override { return std::nullopt; }
-  std::optional<std::string> AskFolder(const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<std::string> AskProject(const std::string&) override {
-    return std::nullopt;
   }
   // The name proposed, into folder.
   std::optional<gps::qtui::PackageAnswer> AskPackage(
@@ -79,12 +60,6 @@ struct NoQuestions : gps::qtui::Prompt {
       const std::vector<std::string>&) override {
     return gps::qtui::ElementAnswer{"smoke_filter", "Smoke filter", 0};
   }
-  std::optional<std::string> AskChoice(
-      const std::string&, const std::string&,
-      const std::vector<std::string>&) override {
-    return std::nullopt;
-  }
-  void ShowFile(const std::string&) override {}
   std::string folder;
 };
 

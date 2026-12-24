@@ -54,6 +54,12 @@ int main() {
   GPS_CHECK_EQ(Order("scaletempo", things), "scaletempo");
   GPS_CHECK_EQ(Order("v4l2SRC", things), "v4l2src");
   GPS_CHECK_EQ(Order("nothing like it", things), "");
+  std::puts("-- H.264 or h264, x-raw or xraw: the same");
+  const std::vector<Thing> codecs{{"openh264enc", "", "OpenH264 encoder"},
+                                  {"avdec_h264", "", "libav H.264 decoder"}};
+  GPS_CHECK_EQ(Order("H.264", codecs), "openh264enc avdec_h264");
+  GPS_CHECK_EQ(Order("avdec-h264", codecs), "avdec_h264");
+  GPS_CHECK_EQ(Order("-- avdec", codecs), "");
   std::puts("-- nothing typed: all, as they were");
   GPS_CHECK(Order("  ", things).starts_with("camerabin cvtscale filesink"));
   GPS_CHECK(Typed(" ").empty());

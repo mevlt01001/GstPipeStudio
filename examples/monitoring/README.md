@@ -1,6 +1,7 @@
 # Live metrics examples
 
-Open any `.conf` in GstPipeStudio, wait for validation, open **View → Live metrics**, and press **Start monitoring**. The table and canvas show every element; the graph compares all elements by default. Select one element for a focused graph. Stop monitoring before editing the graph.
+Open one in GstPipeStudio and press **Run**. The boxes and the **Live** pane below show the numbers of every element, and one sentence
+says what holds the rest up. Click an element to see only its line in the chart.
 
 - `01-live-baseline.conf`: a live source, a converter, a queue and a sink.
 - `02-slow-stage.conf`: an `identity` that takes too long, behind a queue. The queue fills, the pictures wait in it and get older.

@@ -42,5 +42,5 @@ target=videotestsrc_0.num-buffers
 - Where the boxes stand is not in this file, so that moving one is no change.
 - What it does not know is left alone: files of every earlier version open.
 
-Several pipelines of one job live in a folder with a `.gpsproj` file. Earlier states of a file are kept beside it in `.gpsstudio/`; **View >
-Version History** goes back to one. Add that folder to your `.gitignore`.
+Several pipelines of one job live in a folder with a `.gpsproj` file. Earlier states of a file are kept beside it in `.gpsstudio/`; **File >
+Version History** (Ctrl+H) goes back to one. Add that folder to your `.gitignore`.

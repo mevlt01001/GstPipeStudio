@@ -31,8 +31,8 @@
 #include "forge/workshop/workshop.h"
 #include "os/files/files.h"
 #include "qtui/background.h"
-#include "qtui/prompt.h"
 #include "qtui/tests/shoot.h"
+#include "qtui/tests/silent.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/blocksview/blocksview.h"
@@ -50,37 +50,8 @@ using View = ElementStudio::View;
 
 namespace {
 
-struct Written : gps::qtui::Prompt {
+struct Written : gps::testing::Silent {
   std::deque<int> choices;  // by index
-  std::vector<std::string> errors, shown;
-  gps::qtui::SaveAnswer AskSave(const std::string&) override {
-    return gps::qtui::SaveAnswer::kCancel;
-  }
-  void ShowError(const std::string& text) override { errors.push_back(text); }
-  std::optional<std::string> AskName(const std::string&, const std::string&,
-                                     const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<std::string> AskLines(const std::string&,
-                                      const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<std::string> AskOpenPath() override { return std::nullopt; }
-  std::optional<std::string> AskSavePath() override { return std::nullopt; }
-  std::optional<std::string> AskFolder(const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<std::string> AskProject(const std::string&) override {
-    return std::nullopt;
-  }
-  std::optional<gps::qtui::PackageAnswer> AskPackage(
-      const gps::qtui::PackageAnswer&) override {
-    return std::nullopt;
-  }
-  std::optional<gps::qtui::ElementAnswer> AskElement(
-      const std::vector<std::string>&) override {
-    return std::nullopt;
-  }
   std::optional<std::string> AskChoice(
       const std::string&, const std::string&,
       const std::vector<std::string>& from) override {
@@ -90,7 +61,6 @@ struct Written : gps::qtui::Prompt {
     choices.pop_front();
     return from.at(i);
   }
-  void ShowFile(const std::string& path) override { shown.push_back(path); }
 };
 
 bool Settled(const ElementStudio& studio) {

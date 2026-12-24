@@ -46,8 +46,9 @@ description may also be a link to a pipeline (gps-edit share).
 --probe-ms <N>             Plays it this long first, to find the pads that come
                            only when it plays (decodebin)
 
-An element that is not installed is no obstacle: the pipeline is written as
-the command says it, and the answer names what is missing.
+An element that is not installed or a link that GStreamer refuses is no
+obstacle: the pipeline is written as the command says it, and the answer names
+what is wrong. gps-check then says what helps, and gps-edit fix does it.
 
 Example
   gps-import --output test.conf "videotestsrc ! videoconvert ! autovideosink"
@@ -126,7 +127,7 @@ int main(int argc, char** argv) {
   const auto& imported = std::get<model::Imported>(r);
   reply.native_name = imported.native_name;
   reply.warnings = imported.warnings;
-  reply.reader = imported.not_installed.empty() ? "gstreamer" : "text";
+  reply.reader = imported.as_written ? "text" : "gstreamer";
   reply.absent = gst::NotInstalled(imported.not_installed);
   return written(doc::GraphOf(imported));
 }

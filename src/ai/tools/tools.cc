@@ -214,8 +214,8 @@ const std::vector<Tool>& Tools() {
       {"search_elements",
        "Finds GStreamer elements among those installed here.",
        {{"query", Type::kText,
-         "a part of the factory's name, its description, its class or its "
-         "plugin"},
+         "what it is for, or a part of its name: `webcam`, `h264 encoder`, "
+         "`tee`; an element must have every word"},
         {"role",
          Type::kText,
          "only these",
