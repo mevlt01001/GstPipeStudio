@@ -3,6 +3,7 @@
 #include "model/stock/stock.h"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -79,9 +80,10 @@ std::vector<StockItem> Stock::Found(const FactoryFilter& filter) const {
     found.push_back(ItemOf(f));
   }
   if (!filter.text.empty()) {
-    std::ranges::stable_partition(found, [](const StockItem& item) {
-      return item.kind == Kind::kTemplate || item.kind == Kind::kOwn;
-    });
+    std::ranges::stable_sort(
+        found, std::ranges::greater{}, [](const StockItem& item) {
+          return item.kind == Kind::kTemplate || item.kind == Kind::kOwn;
+        });
   }
   return found;
 }

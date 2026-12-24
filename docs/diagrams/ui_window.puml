@@ -8,136 +8,110 @@ class C_0015569221689972024407 {
 +operator=(const ui::Window &) = deleted : ui::Window &
 ..
 -AddDocument() : ui::Document *
--AddTab(QWidget * tab, const QString & name) : void
-+AiAction() const : QAction *
 +AiLet(bool on) : void
--AskNext(const std::string & box, const std::string & pad) : void
--BuildMenus() : void
--BuildView(QMenu * view) : void
 -Busy(int change) : void
+-CanEdit() const : bool
 -Close(ui::ElementStudio * studio) : void
 -Close(ui::Document * document) : void
 -Connect() : void
 -Current(int index) : void
+-Describe(doc::SupportInfo & info) const : void
 -Do(commands::Command command) : void
 -Documents() const : std::vector<Document *>
--Import() : void
+-Import(const std::optional<std::string> & pasted = std::nullopt) : void
 -Lay() : void
+-Let(QWidget & part, bool on) : void
 +LetAi(bool on) : void
--ListElements() : void
 +Open(const std::string & path) : void
--OpenPalette() : void
 -OpenSettings() : void
 -OpenStudio(const std::string & id) : void
-+PaletteAction() const : QAction *
+-ReadElements() : void
+-ReadEverything() : void
+-ReadTemplates() : void
 +RecentChanged(const std::vector<std::string> & paths) : void
 -Refresh() : void
 -RefreshNow() : void
 -Remember(const std::string & path) : void
 -Say(const std::string & text) : void
-+SchemeAction(qtui::Scheme scheme) const : QAction *
 +SchemeChosen(qtui::Scheme scheme) : void
 -ShowAi(const std::string & who, const std::string & what) : void
 -ShowHistory() : void
 -ShowMenu(const QPoint & at) : void
 +ShowRecent(const std::vector<std::string> & paths) : void
 +ShowScheme(qtui::Scheme scheme) : void
--ShowSides() : void
+-ShowStanding() : void
 +Start() : void
+-State() const : commands::State
 -Studios() const : std::vector<ElementStudio *>
 -Target() : ui::Document &
 -Use(const std::string & id) : void
 +action(commands::Command command) const : QAction *
-+ai() const : QLabel *
-+canvas() const : ui::CanvasView &
++activity() const : ui::ActivityPane &
 #closeEvent(QCloseEvent * event) : void
++dock() const : ui::Dock &
 +document() const : ui::Document &
-+elements() const : ui::ElementList &
 +explorer() const : ui::Explorer &
++finder() const : ui::Finder &
 +history() const : ui::HistoryPane &
 +idle() const : bool
-+log() const : ui::LogPane &
++menus() const : ui::Menus &
 +metaObject() const : const QMetaObject *
-+metrics() const : ui::MetricsPane &
-+properties() const : ui::PropertyForm &
 +qt_metacall(QMetaObject::Call, int, void **) : int
 +qt_metacast(const char *) : void *
 {static} -qt_static_metacall(QObject *, QMetaObject::Call, int, void **) : void
 +session() const : const doc::Session &
 +side() const : ui::SideBar &
 +studio() const : ui::ElementStudio *
-+tabs() const : QTabWidget &
++tabs() const : ui::Tabs &
++top() const : ui::TopBar &
 {static} +tr(const char * s, const char * c = nullptr, int n = -1) : QString
-+validation() const : ui::ValidationPane &
 __
--actions_ : std::map<commands::Command,QAction *>
--ai_ : QLabel *
--ai_action_ : QAction *
+-activity_ : ui::ActivityPane *
+-asking_ready_ : bool
 -background_ : qtui::Background
 -backups_ : std::optional<doc::Backups>
 -busy_ : int
--cancel_ : QPushButton *
 -center_ : QStackedWidget *
 -check_ : std::function<doc::Readiness ()>
 -custom_ : ui::ElementFlow
 -document_ : ui::Document *
--elements_ : ui::ElementList *
 -explorer_ : ui::Explorer *
--factories_ : std::vector<model::FactoryEntry>
+-finder_ : ui::Finder *
 -folders_ : ui::Window::Folders
+-got_keyboard_ : QPointer<QWidget>
 -guest_ : std::unique_ptr<AiGuest>
+-had_keyboard_ : QPointer<QWidget>
+-help_ : ui::Help *
 -history_ : ui::HistoryPane *
--inspector_ : QWidget *
 -library_ : doc::Library
--menus_ : QMenuBar *
+-menus_ : ui::Menus *
 -not_ready_ : QLabel *
 -own_prompt_ : std::unique_ptr<qtui::Prompt>
--palette_ : ui::CommandPalette *
--palette_action_ : QAction *
--panes_ : QSplitter *
 -prompt_ : qtui::Prompt *
--properties_ : ui::PropertyForm *
 -ready_ : doc::Readiness
 -recent_ : std::vector<std::string>
--recent_menu_ : QMenu *
 -refresh_timer_ : QTimer
--retry_ : QPushButton *
--schemes_ : std::map<qtui::Scheme,QAction *>
 -side_ : ui::SideBar *
--sides_ : QByteArray
 {static} +staticMetaObject : const QMetaObject
--status_ : QLabel *
--tabs_ : QTabWidget *
--templates_ : std::vector<std::string>
+-tabs_ : ui::Tabs *
+-top_ : ui::TopBar *
 }
 class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
 __
++ai_activity : std::string
 +ai_socket : std::string
 +backups : std::string
 +clients : SettingsDialog::Clients
 +elements : forge::WorkshopOptions
++help : Help::From
++home : std::string
++known : doc::KnownFiles
 +packaging : ExportFlow::Folders
 +project_location : std::string
 +projects : std::string
 +template_libraries : std::vector<std::string>
 +trash : std::string
-}
-class "ui::PropertyForm" as C_0000187481565799218857
-class C_0000187481565799218857 {
-__
-}
-class "ui::ValidationPane" as C_0000439460503619832577
-class C_0000439460503619832577 {
-__
-}
-class "ui::MetricsPane" as C_0002794256366161337099
-class C_0002794256366161337099 {
-__
-}
-class "ui::CommandPalette" as C_0006534498053271132846
-class C_0006534498053271132846 {
-__
 }
 class "ui::HistoryPane" as C_0008224316799483200566
 class C_0008224316799483200566 {
@@ -145,6 +119,10 @@ __
 }
 class "ui::AiGuest" as C_0008248242195821622299
 class C_0008248242195821622299 {
+__
+}
+class "ui::Dock" as C_0009273544418334579730
+class C_0009273544418334579730 {
 __
 }
 class "ui::SideBar" as C_0010860751095462467795
@@ -155,34 +133,26 @@ class "ui::Explorer" as C_0010920402097511255726
 class C_0010920402097511255726 {
 __
 }
-class "ui::LogPane" as C_0011620295307077233600
-class C_0011620295307077233600 {
-__
-}
-class "ui::CanvasView" as C_0014872623636814869518
-class C_0014872623636814869518 {
+class "ui::ActivityPane" as C_0011413778373540226838
+class C_0011413778373540226838 {
 __
 }
 class "ui::ElementStudio" as C_0016036301082241625285
 class C_0016036301082241625285 {
 __
 }
-class "ui::ElementList" as C_0017920606684520224913
-class C_0017920606684520224913 {
+class "ui::TopBar" as C_0016378127024042416900
+class C_0016378127024042416900 {
 __
 }
 C_0015569221689972024407 ..> C_0016036301082241625285
-C_0015569221689972024407 ..> C_0014872623636814869518
-C_0015569221689972024407 ..> C_0000439460503619832577
-C_0015569221689972024407 ..> C_0011620295307077233600
-C_0015569221689972024407 ..> C_0002794256366161337099
+C_0015569221689972024407 ..> C_0009273544418334579730
 C_0015569221689972024407 o-- C_0002682346194768532382 : -folders_
-C_0015569221689972024407 --> C_0017920606684520224913 : -elements_
-C_0015569221689972024407 --> C_0000187481565799218857 : -properties_
 C_0015569221689972024407 --> C_0010920402097511255726 : -explorer_
 C_0015569221689972024407 --> C_0008224316799483200566 : -history_
+C_0015569221689972024407 --> C_0011413778373540226838 : -activity_
 C_0015569221689972024407 --> C_0010860751095462467795 : -side_
-C_0015569221689972024407 --> C_0006534498053271132846 : -palette_
+C_0015569221689972024407 --> C_0016378127024042416900 : -top_
 C_0015569221689972024407 o-- C_0008248242195821622299 : -guest_
 C_0002682346194768532382 --+ C_0015569221689972024407
 

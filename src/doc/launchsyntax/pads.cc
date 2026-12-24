@@ -201,7 +201,8 @@ class Joiner {
 
   // The template of a link's src or sink pad.
   model::PadTemplateInfo Template(const Described::Link& link, bool is_src) {
-    const auto& [element, pad] = EndOf(link, is_src);
+    const std::size_t element = EndOf(link, is_src).element;
+    const std::string& pad = EndOf(link, is_src).pad;
     std::vector<const model::PadTemplateInfo*> mine;
     for (const model::PadTemplateInfo& t : pads_[element]) {
       if (t.is_src != is_src) continue;

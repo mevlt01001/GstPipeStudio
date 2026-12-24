@@ -9,6 +9,8 @@ class "doc::ValidationJob" as C_0009409400626459271295
 class C_0009409400626459271295 {
 __
 +at : std::int64_t
++fresh : bool
++known : std::optional<engine::Report>
 +left : std::vector<std::string>
 +played : model::Plan
 }
@@ -37,6 +39,7 @@ class C_0015692005555645138032 {
 +Mirror(const std::string & path, std::string_view text, bool modified) : std::optional<std::string>
 +New() : void
 +Open(const std::string & path) : std::optional<std::string>
++OpenCopy(const std::string & path) : std::optional<std::string>
 +Owners() const : std::map<std::string,std::string>
 +Plan() const : std::variant<model::Plan,std::string>
 +PlayedPlan() const : std::variant<model::Plan,std::string>
@@ -46,7 +49,7 @@ class C_0015692005555645138032 {
 +SaveTemplate(const std::string & name, bool overwrite) const : std::optional<std::string>
 -Show() : void
 -Start(model::Graph graph) : void
-+StartValidation() const : std::variant<ValidationJob,std::string>
++StartValidation(bool fresh = false) const : std::variant<ValidationJob,std::string>
 +TakeFile() : std::optional<std::string>
 +TemplateFiles() const : std::vector<TemplateFile>
 +Undo() : void
@@ -68,6 +71,7 @@ __
 -libraries_ : std::vector<std::string>
 -next_ : int
 -path_ : std::string
+-played_ : std::vector<std::pair<model::Plan,engine::Report>>
 -projects_ : std::string
 -validation_ : std::optional<Validation>
 }

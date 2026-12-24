@@ -241,7 +241,8 @@ std::set<model::SrcPadKey> RefusedOf(const Session& session) {
   if (!validation) return {};
   const engine::Report& r = validation->report;
   std::set<model::SrcPadKey> refused;
-  for (const auto& [mine, there] : LinksPlayed(session)) {
+  for (const auto& link : LinksPlayed(session)) {
+    const model::SrcPadKey& there = link.second;
     const auto is_it = [&there](const engine::Diagnostic& d) {
       return d.is_error && d.element == there.element &&
              d.pad == model::PadText(there);
@@ -250,7 +251,7 @@ std::set<model::SrcPadKey> RefusedOf(const Session& session) {
         std::ranges::any_of(r.refused, [&there](const engine::LinkRefusal& l) {
           return l.src == there;
         })) {
-      refused.insert(mine);
+      refused.insert(link.first);
     }
   }
   return refused;

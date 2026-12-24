@@ -8,6 +8,7 @@ __
 class "engine::RunResult" as C_0006030612541680684986
 class C_0006030612541680684986 {
 __
++absent : std::vector<os::Absent>
 +element : std::string
 +end : engine::RunResult::End
 +message : std::string
@@ -27,22 +28,33 @@ __
 +age_ms : double
 +drop_rate_percent : double
 +element : std::string
++in_thread : int
 +input_buffers : std::uint64_t
 +lost_buffers : std::int64_t
++out_thread : int
 +output_buffers : std::uint64_t
 +pending_ms : double
 +processing_cycles : std::uint64_t
 +processing_ms : double
 +qos_dropped : std::uint64_t
 +qos_processed : std::uint64_t
++queue_full : double
 +queue_ms : double
 +waiting_ms : double
+}
+class "engine::Silence" as C_0004488942847120769022
+class C_0004488942847120769022 {
++operator==(const engine::Silence &) const = default : bool
+__
++element : std::string
++message : std::string
 }
 class "engine::MetricsSample" as C_0003472098405653911115
 class C_0003472098405653911115 {
 __
 +elapsed_ms : double
 +elements : std::vector<ElementMetrics>
++silence : engine::Silence
 }
 abstract "engine::RunObserver" as C_0018002792955903834558
 abstract C_0018002792955903834558 {
@@ -114,6 +126,7 @@ __
 +linked : bool
 +pad : std::string
 +presence : model::PadPresence
++spare : bool
 +template_name : std::string
 +temporary_end : bool
 +unknown_data : bool
@@ -128,6 +141,7 @@ __
 class "engine::Diagnostic" as C_0004196573140795463361
 class C_0004196573140795463361 {
 __
++before_caps : bool
 +between : std::vector<std::string>
 +element : std::string
 +is_error : bool
@@ -137,6 +151,7 @@ __
 class "engine::Report" as C_0001398735235587151967
 class C_0001398735235587151967 {
 __
++absent : std::vector<os::Absent>
 +complete : bool
 +diagnostics : std::vector<Diagnostic>
 +error_element : std::string
@@ -144,6 +159,7 @@ __
 +missing : std::vector<model::SrcPadKey>
 +ms : double
 +pads : std::vector<PadReport>
++part : bool
 +refused : std::vector<LinkRefusal>
 +status : engine::Report::Status
 }
@@ -191,6 +207,7 @@ __
 C_0006030612541680684986 o-- C_0012660720434696273932 : +end
 C_0012660720434696273932 --+ C_0006030612541680684986
 C_0003472098405653911115 o-- C_0000586631436881922049 : +elements
+C_0003472098405653911115 o-- C_0004488942847120769022 : +silence
 C_0018002792955903834558 ..> C_0003472098405653911115
 C_0018002792955903834558 ..> C_0006030612541680684986
 C_0008003477826628786486 ..> C_0006030612541680684986
