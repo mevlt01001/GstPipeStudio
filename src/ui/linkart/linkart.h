@@ -19,9 +19,10 @@ namespace gps::ui {
 
 struct LinkFace {
   bool chosen = false;
-  bool live = false;   // something passes
-  double passed = 0;   // how far the dashes have gone
-  bool drawn = false;  // it is being drawn: it leads nowhere yet
+  bool refused = false;  // its two sides do not meet
+  bool live = false;     // something passes
+  double passed = 0;     // how far the dashes have gone
+  bool drawn = false;    // it is being drawn: it leads nowhere yet
 };
 
 inline constexpr double kDashes = 12;  // passed by this, they look the same

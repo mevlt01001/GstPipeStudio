@@ -51,6 +51,7 @@ using Marks = std::map<std::string, Mark>;
 struct LinkNote {
   std::vector<std::string> lines;
   std::string help;
+  bool refused = false;  // its two sides did not meet
 };
 using LinkNotes = std::map<model::SrcPadKey, LinkNote>;
 

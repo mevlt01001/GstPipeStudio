@@ -89,9 +89,11 @@ void DrawDashes(QPainter& p, const routing::Way& way, double thick,
 
 void DrawLink(QPainter& p, const routing::Way& way, const LinkFace& face) {
   const qtui::Colors& c = qtui::Current();
-  const QColor color =
-      face.chosen || face.drawn ? c.accent : (face.live ? c.live : c.link);
-  const double thick = face.chosen ? kChosen : kLine;
+  const QColor color = face.chosen || face.drawn ? c.accent
+                       : face.refused            ? c.error
+                       : face.live               ? c.live
+                                                 : c.link;
+  const double thick = face.chosen || face.refused ? kChosen : kLine;
   if (face.live || face.drawn) {
     DrawDashes(p, way, thick, face.passed, color);
     return;

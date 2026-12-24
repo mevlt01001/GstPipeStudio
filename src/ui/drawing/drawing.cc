@@ -279,6 +279,13 @@ void Drawing::Route() {
 
 void Drawing::PlaceWords() {
   for (Words* words : std::exchange(words_, {})) delete words;
+  for (Link* link : links_) {
+    const auto note = notes_.find(link->Src());
+    const bool refused = note != notes_.end() && note->second.refused;
+    if (link->Face().refused == refused) continue;
+    link->Face().refused = refused;
+    link->update();
+  }
   std::vector<QRectF> taken;
   for (const Box* box : boxes_) taken.push_back(box->Rect());
   for (const Link* link : links_) {

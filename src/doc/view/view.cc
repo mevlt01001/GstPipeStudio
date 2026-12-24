@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "doc/view/view.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <optional>
@@ -71,6 +72,22 @@ Values OutsideOf(const model::Graph& g, const std::string& box,
     if (x.element == box) outside[ShownName(content, x.property)] = x.name;
   }
   return outside;
+}
+
+// Each of the document's own links as it is, and as it was played: one of a
+// reference is of an element its template placed.
+std::vector<std::pair<model::SrcPadKey, model::SrcPadKey>> LinksPlayed(
+    const Session& session) {
+  const auto opened = Expand(session.graph(), session.templates());
+  const auto* whole = std::get_if<model::Graph>(&opened);
+  if (whole == nullptr) return {};
+  std::vector<std::pair<model::SrcPadKey, model::SrcPadKey>> links;
+  const auto& mine = session.graph().links();
+  const std::size_t first = whole->links().size() - mine.size();
+  for (std::size_t i = 0; i < mine.size(); ++i) {
+    links.emplace_back(mine[i].src, whole->links()[first + i].src);
+  }
+  return links;
 }
 
 }  // namespace
@@ -179,18 +196,31 @@ std::map<model::SrcPadKey, std::string> FlowsOf(const Session& session) {
   for (const engine::PadReport& p : validation->report.pads) {
     if (p.is_src && !p.caps.empty()) seen[{p.element, p.identity}] = p.caps;
   }
-  // A link of a reference is of an element its template placed.
-  const auto opened = Expand(session.graph(), session.templates());
-  const auto* whole = std::get_if<model::Graph>(&opened);
-  if (whole == nullptr) return flows;
-  const auto& mine = session.graph().links();
-  const std::size_t first = whole->links().size() - mine.size();
-  for (std::size_t i = 0; i < mine.size(); ++i) {
-    const model::SrcPadKey& there = whole->links()[first + i].src;
+  for (const auto& [mine, there] : LinksPlayed(session)) {
     const auto it = seen.find({there.element, model::PadText(there)});
-    if (it != seen.end()) flows[mine[i].src] = it->second;
+    if (it != seen.end()) flows[mine] = it->second;
   }
   return flows;
+}
+
+std::set<model::SrcPadKey> RefusedOf(const Session& session) {
+  const auto& validation = session.validation();
+  if (!validation) return {};
+  const engine::Report& r = validation->report;
+  std::set<model::SrcPadKey> refused;
+  for (const auto& [mine, there] : LinksPlayed(session)) {
+    const auto is_it = [&there](const engine::Diagnostic& d) {
+      return d.is_error && d.element == there.element &&
+             d.pad == model::PadText(there);
+    };
+    if (std::ranges::any_of(r.diagnostics, is_it) ||
+        std::ranges::any_of(r.refused, [&there](const engine::LinkRefusal& l) {
+          return l.src == there;
+        })) {
+      refused.insert(mine);
+    }
+  }
+  return refused;
 }
 
 std::optional<std::string> OfferOf(const Session& session, Library& library,

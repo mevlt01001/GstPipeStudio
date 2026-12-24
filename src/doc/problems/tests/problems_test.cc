@@ -59,6 +59,7 @@ int main() {
   GPS_CHECK_EQ(p.size(), 1U);
   GPS_CHECK_EQ(p[0].element, "scale");
   GPS_CHECK_EQ(p[0].text, words);
+  GPS_CHECK_EQ(p[0].Line(), words);  // it names the element itself
   GPS_CHECK(p[0].remedy &&
             WordOf(*p[0].remedy) == "Put videoconvert behind scale");
   GPS_CHECK_EQ(gps::doc::ErrorsIn(p), 1);

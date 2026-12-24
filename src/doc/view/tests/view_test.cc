@@ -104,6 +104,7 @@ int main() {
   engine.on_validate = [&](const gps::model::Plan&,
                            const gps::engine::CancelToken&) {
     gps::engine::Report report;
+    report.diagnostics = {{inside, "src", "it does not fit"}};
     for (const auto& [element, caps] :
          {std::pair(std::string("src"), "video/x-raw, width=(int)320"),
           std::pair(inside, "video/x-raw, width=(int)64")}) {
@@ -132,6 +133,8 @@ int main() {
   GPS_CHECK_EQ(flows.size(), 2U);
   GPS_CHECK(flows.at({"src", "src", -1}) == "video/x-raw, width=(int)320");
   GPS_CHECK(flows.at({"cam#1", "v.src", -1}) == "video/x-raw, width=(int)64");
+  GPS_CHECK(doc::RefusedOf(s) ==
+            (std::set<gps::model::SrcPadKey>{{"cam#1", "v.src", -1}}));
   const doc::Shown flowed = doc::LinkShows(s, library, {"src", "src", -1});
   GPS_CHECK(std::get<doc::LinkView>(flowed).flowed ==
             "video/x-raw, width=(int)320");

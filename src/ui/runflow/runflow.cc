@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/runflow/runflow.h"
 
+#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
@@ -63,6 +64,16 @@ LinkNotes WordsOnLinks(const doc::Session& session) {
                            .toStdString();
     }
     notes[src] = {words.brief, help};
+  }
+  // A refused one asks for something else than what came.
+  for (const model::SrcPadKey& src : doc::RefusedOf(session)) {
+    const auto& links = session.graph().links();
+    const auto link = std::ranges::find(links, src, &model::Graph::Link::src);
+    LinkNote& note = notes[src];
+    note.refused = true;
+    if (link == links.end() || link->caps.empty()) continue;
+    note.lines = model::WordsOf(link->caps).brief;
+    note.lines.insert(note.lines.begin(), "asks for");
   }
   return notes;
 }

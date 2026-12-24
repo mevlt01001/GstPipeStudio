@@ -70,7 +70,8 @@ bool SameThing(const Problem& a, const Problem& b) {
 }  // namespace
 
 std::string Problem::Line() const {
-  std::string line = element.empty() ? text : element + ": " + text;
+  const bool named = element.empty() || text.starts_with(element + " ");
+  std::string line = named ? text : element + ": " + text;
   std::ranges::replace(line, '\n', ' ');
   return line;
 }

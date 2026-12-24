@@ -70,6 +70,8 @@ Shown LinkShows(const Session& session, Library& library,
                 const model::SrcPadKey& link);
 // The caps each link carried at the last validation, those it saw.
 std::map<model::SrcPadKey, std::string> FlowsOf(const Session& session);
+// The links whose two sides did not meet then.
+std::set<model::SrcPadKey> RefusedOf(const Session& session);
 // What a src pad gives, for Catalog::Compatible: what the last validation
 // saw it could carry, or what its template says. "ANY": anything; none: there
 // is no such pad.
