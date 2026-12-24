@@ -44,7 +44,9 @@ Answer Do(const Tool& tool, const Studio& studio, const json::Value& arguments,
   Desk* desk = studio.desk;
   if (desk == nullptr) return tool.run(studio, arguments, stop);
   for (int turn = 0; turn < kTurns; ++turn) {
-    if (const auto why = desk->Take(tool.document)) return {*why, false};
+    if (const auto why = desk->Take(tool.document)) {
+      return {*why, false, "", /*tried=*/false};
+    }
     Answer answer = tool.run(studio, arguments, stop);
     if (!answer.ok || tool.run != EditPipeline) return answer;
     switch (desk->Give(stop)) {
@@ -59,7 +61,7 @@ Answer Do(const Tool& tool, const Studio& studio, const json::Value& arguments,
   return {
       "nothing was changed: the user is changing the document; call "
       "get_pipeline_state, then try again",
-      false};
+      false, "", /*tried=*/false};
 }
 
 // What a deed is about, with what the tool was asked for put in.
@@ -88,6 +90,7 @@ std::string Reason(const std::string& text) {
 std::string Told(const Tool& tool, const json::Value& arguments,
                  const Answer& answer) {
   const Deed& deed = tool.deed;
+  if (!answer.tried) return "";
   if (deed.None() || !answer.told.empty()) return answer.told;
   const std::string what = About(deed.what, arguments);
   if (answer.ok) return deed.done + " " + what;

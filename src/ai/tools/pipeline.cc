@@ -115,7 +115,7 @@ Answer ValidatePipeline(const Studio& studio, const json::Value&,
   const auto& found = std::get<doc::Validation>(answer);
   const engine::Report& report = found.report;
   return {ValidationJson(found), true,
-          "checked the pipeline: " +
+          "checked it: " +
               (report.status != engine::Report::Status::kOk ? report.message
                : report.complete ? std::string("it works")
                                  : std::string("so far it works"))};

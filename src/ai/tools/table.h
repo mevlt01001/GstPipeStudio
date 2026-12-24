@@ -26,6 +26,7 @@ struct Answer {
   std::string text;
   bool ok = true;
   std::string told = {};  // what was done, when more can be said than its deed
+  bool tried = true;  // false: the client looks first; nothing to tell the user
 };
 using Run = Answer(const Studio& studio, const json::Value& arguments,
                    const Stop& stop);

@@ -152,7 +152,7 @@ const std::vector<Tool>& Tools() {
        "none. The answer's `created` lists the new "
        "elements' names. Call validate_pipeline afterwards.",
        {{"operations", Type::kList, "what to do, in order", kRequired}},
-       {"changed", "change", "the pipeline"},
+       {"changed", "change", "it"},
        EditPipeline,
        Use::kWorks},
       {"validate_pipeline",
@@ -163,7 +163,7 @@ const std::vector<Tool>& Tools() {
        "caps that flowed), `missing` pads, `refused` links, and `left`: the "
        "elements no source leads to.",
        {},
-       {"checked", "check", "the pipeline"},
+       {"checked", "check", "it"},
        ValidatePipeline,
        Use::kWorks},
       {"probe_pipeline_metrics",
@@ -182,7 +182,7 @@ const std::vector<Tool>& Tools() {
        "time was up, and its files are cut off there.",
        {{"durationMs", Type::kNumber,
          "at most how long, 200 to 60000; 3000 when not given"}},
-       {"played and measured", "play and measure", "the pipeline"},
+       {"played and measured", "play and measure", "it"},
        ProbePipelineMetrics,
        Use::kWorks},
       {"open_pipeline",
@@ -199,7 +199,7 @@ const std::vector<Tool>& Tools() {
         {"overwrite", Type::kFlag,
          "true: also over another file that is there, or over what another "
          "program changed in its own since it was read"}},
-       {"saved", "save", "the pipeline"},
+       {"saved", "save", "it"},
        SavePipeline,
        Use::kWorks},
       {"inspect_media",

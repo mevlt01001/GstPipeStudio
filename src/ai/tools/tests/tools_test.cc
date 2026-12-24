@@ -1016,7 +1016,9 @@ void Live() {
 
   std::puts("-- another tab in front, then the window closed: told once");
   window->id = "2";
+  const auto before = c.log.Last(1);
   GPS_CHECK(Contains(c.No("validate_pipeline"), "own.conf"));
+  GPS_CHECK(c.log.Last(1) == before);  // it was not tried: no news for the user
   c.Tool("get_pipeline_state");
   window.reset();
   GPS_CHECK(Contains(c.No("edit_pipeline", add("fakesink")), "closed"));
@@ -1046,7 +1048,7 @@ void Told() {
       {"saved the template three", true},
       {"could not open yard.conf: ", false},
       {"saved door.conf", true},
-      {"could not change the pipeline: ", false},
+      {"could not change it: ", false},
       {"added videotestsrc_0", true}};
   GPS_CHECK_EQ(done.size(), expected.size());
   for (size_t i = 0; i < done.size() && i < expected.size(); ++i) {
