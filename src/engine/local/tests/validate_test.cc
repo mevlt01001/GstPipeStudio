@@ -237,7 +237,7 @@ void Problems() {
             r.ms < 3000);
   GPS_CHECK(!r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "dm.audio_%u#0");
-  GPS_CHECK(Contains(r.message, "dm.audio_%u#0 never came"));
+  GPS_CHECK(Contains(r.message, "dm.audio_0 never came"));
   Plan n;
   n.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink")};
@@ -444,6 +444,13 @@ void Parts() {
   GPS_CHECK(Contains(r.message, "d.sink is free for what comes in, q.src "));
 
   std::puts("-- what is wrong in it is said instead");
+  p.elements = {El("t", "tee", {}, {{"src_%u", 2}}), El("k1", "fakesink"),
+                El("k2", "fakesink")};
+  p.links = {Ln("t", "src_%u#0", "k1", "sink"),
+             Ln("t", "src_%u#1", "k2", "sink")};
+  r = Validate(p);
+  GPS_CHECK(r.status == Status::kError && r.part && r.error_element == "t" &&
+            Starts(r.message, "A queue is missing: ") && r.ms < 5000);
   p.elements = {El("a", "audioconvert"), El("c", "videoconvert")};
   p.links = {Ln("a", "src", "c", "sink")};
   r = Validate(p);
@@ -452,6 +459,12 @@ void Parts() {
   p.links.clear();
   r = Validate(p);
   GPS_CHECK(r.status == Status::kError && r.error_element == "k");
+
+  std::puts("-- nothing at all is not a part");
+  r = Validate(Plan{});
+  GPS_CHECK(r.status == Status::kOk && !r.part && !r.complete);
+  GPS_CHECK_EQ(r.message,
+               "There is nothing to play yet: add an element to begin.");
 }
 
 void TimingAndLive() {
@@ -478,12 +491,18 @@ void TimingAndLive() {
   r = Validate(p, 5000);
   GPS_CHECK(r.status == Status::kOk && r.complete);
 
-  std::puts("-- a live source waiting for input settles as ok");
+  std::puts("-- a live source waiting for input settles as ok, and is told");
   Plan u;
   u.elements = {El("u", "udpsrc", {{"port", "0"}}), El("k", "fakesink")};
   u.links = {Ln("u", "src", "k", "sink")};
   r = Validate(u, 6000);
   GPS_CHECK(r.status == Status::kOk && r.complete && r.ms < 5500);
+  GPS_CHECK(Starts(r.message, "Nothing came from u in 3") &&
+            Contains(r.message, "Does the other side send"));
+  u.elements[0] = El("u", "filesrc", {{"location", "/dev/null"}});
+  r = Validate(u, 6000);
+  GPS_CHECK(r.status == Status::kOk);
+  GPS_CHECK_EQ(r.message, "Nothing came from u before its end.");
 
   std::puts("-- cancel ends it at once, and says so");
   engine::LocalEngine e;

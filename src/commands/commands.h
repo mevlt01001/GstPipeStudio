@@ -64,8 +64,8 @@ enum class Command {
 };
 std::span<const Command> All();
 
-// What the last check said; Run needs kReady.
-enum class Verdict { kNone, kProblem, kIncomplete, kReady };
+// What the last check said; Run needs kReady. kPart: nothing in it is a source.
+enum class Verdict { kNone, kProblem, kIncomplete, kPart, kReady };
 
 struct State {
   bool engine_ready = false;

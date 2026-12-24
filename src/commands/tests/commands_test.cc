@@ -122,6 +122,8 @@ int main() {
   s.verdict = Verdict::kIncomplete;
   GPS_CHECK(Off(Command::kRun, s, "goes nowhere") &&
             Off(Command::kExport, s, "goes nowhere"));
+  s.verdict = Verdict::kPart;
+  GPS_CHECK(Off(Command::kRun, s, "link a source to it"));
   GPS_CHECK(WhyOff(Command::kValidate, s).empty());
 
   std::puts("-- nothing to undo, redo, delete");

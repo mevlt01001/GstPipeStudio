@@ -19,6 +19,7 @@
 #include "doc/templates/templates.h"
 #include "doc/versions/versions.h"
 #include "engine/api/api.h"
+#include "engine/policy/policy.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
@@ -69,7 +70,7 @@ engine::Report Play(engine::Engine& engine, const ValidationJob& job,
                     const engine::CancelToken& cancel) {
   engine::Report report;
   if (job.played.elements.empty()) {
-    report.message = "there is nothing to play yet: add an element to begin";
+    report.message = engine::policy::kNothingYet;
   } else if (job.known) {
     report = *job.known;
   } else {

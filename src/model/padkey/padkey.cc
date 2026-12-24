@@ -54,6 +54,14 @@ std::string DisplayName(const SinkPadKey& key) {
   return key.element + "." + key.name;
 }
 
+std::string SpokenName(const SrcPadKey& key) {
+  const std::string numbered =
+      key.ordinal < 0
+          ? ""
+          : ExpandSlot(key.template_name, static_cast<unsigned>(key.ordinal));
+  return numbered.empty() ? DisplayName(key) : key.element + "." + numbered;
+}
+
 std::optional<std::pair<std::string, std::string>> SplitMember(
     const std::string& text) {
   const size_t dot = text.find('.');

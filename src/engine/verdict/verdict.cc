@@ -15,7 +15,7 @@ namespace gps::engine {
 using End = RunResult::End;
 
 std::string MissingText(const model::SrcPadKey& pad) {
-  return model::DisplayName(pad) +
+  return model::SpokenName(pad) +
          " never came, and a link needs it. What comes into " + pad.element +
          " may not hold it.";
 }
@@ -40,7 +40,7 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
   for (const gst::LinkRefusal& r : s.refused_links) {
     if (r.src == pad) {
       return RunResult{End::kRefused,
-                       "link " + model::DisplayName(r.src) + " -> " +
+                       "link " + model::SpokenName(r.src) + " -> " +
                            model::DisplayName(r.sink) +
                            " was refused: " + r.reason,
                        pad.element, 0};
@@ -49,9 +49,9 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
   return RunResult{End::kRefused,
                    started
                        ? "an output came while it ran and has no link: " +
-                             model::DisplayName(pad) +
+                             model::SpokenName(pad) +
                              ". Link it, or put fakesink there."
-                       : model::DisplayName(pad) +
+                       : model::SpokenName(pad) +
                              " has no link. Link it, or put fakesink there.",
                    pad.element, 0};
 }

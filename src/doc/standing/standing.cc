@@ -93,9 +93,14 @@ Standing StandingOf(const Facts& facts) {
                 after + ". The numbers stay until the pipeline changes."};
   }
   switch (s.verdict) {
-    case Verdict::kReady:
+    case Verdict::kReady: {
+      const std::string note = FirstLine(facts, false);
       return {Tone::kGood, "Checked",
-              "Every link agrees on a format. Ready to run."};
+              note.empty() ? "Every link agrees on a format. Ready to run."
+                           : "Ready to run. " + note};
+    }
+    case Verdict::kPart:
+      return {Tone::kQuiet, "A part", FirstLine(facts, false)};
     case Verdict::kIncomplete:
       return {Tone::kWarning, "Not finished",
               "Not finished. " + FirstLine(facts, false)};

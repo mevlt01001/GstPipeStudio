@@ -74,6 +74,9 @@ std::string_view VerdictWhy(Verdict v) {
     case Verdict::kIncomplete:
       return "Not finished: an output goes nowhere. Click the + beside it to "
              "choose what comes next";
+    case Verdict::kPart:
+      return "This is a part: link a source to it first, where pictures or "
+             "sound come from";
     case Verdict::kReady:
       return "";
   }

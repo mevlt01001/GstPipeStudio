@@ -33,6 +33,7 @@ engine::PadReport Out(const std::string& element, const std::string& pad,
 
 int main() {
   Plan plan;
+  plan.elements.resize(1);
   plan.links = {{{"camera", "src", -1}, {"t", "sink"}, "", {}},
                 {{"t", "src_%u", 0}, {"screen", "sink"}, "", {}}};
   const std::string caps =
@@ -49,6 +50,10 @@ int main() {
   GPS_CHECK_EQ(doc::Said(r, plan),
                "✓ Every link agrees on a format. Ready to run." + links);
 
+  r.message = "Nothing came from camera in 3 s.";
+  GPS_CHECK_EQ(doc::Said(r, plan), "✓ Ready to run. " + r.message + links);
+  r.message.clear();
+
   std::puts("-- not complete: what is free is said");
   r.complete = false;
   r.pads.push_back(Out("t", "src_1", "src_%u#1", caps));
@@ -62,6 +67,7 @@ int main() {
   r.pads = {Out("camera", "src", "src", "")};
   GPS_CHECK_EQ(doc::Said(r, plan), "✓ " + r.message);
   r.pads.clear();
+  GPS_CHECK_EQ(doc::Said(r, Plan{}), r.message);  // nothing there, nothing good
 
   std::puts("-- one problem is the verdict; its element is named once");
   r.status = Status::kError;

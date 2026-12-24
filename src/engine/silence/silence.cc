@@ -145,6 +145,12 @@ std::string ForkBefore(const model::Plan& plan, std::string element) {
   return "";
 }
 
+Silence QueueMissing(const std::string& fork) {
+  return {fork, "A queue is missing: the branches after " + fork +
+                    " wait for each other. Put a queue at the beginning of "
+                    "each."};
+}
+
 // Sources of the same kind share a sentence and its question.
 struct Sources {
   Question question;
@@ -152,11 +158,11 @@ struct Sources {
 };
 
 std::string SourcesText(const std::vector<Sources>& kinds,
-                        const std::string& time) {
+                        const std::string& time) {  // "in 3 s"
   std::string text;
   for (const Sources& s : kinds) {
     if (!text.empty()) text += " ";
-    text += "Nothing came from " + Names(s.names) + " in " + time + ".";
+    text += "Nothing came from " + Names(s.names) + " " + time + ".";
     text += s.names.size() > 1 ? s.question.several : s.question.one;
   }
   return text;
@@ -167,7 +173,7 @@ std::string SourcesText(const std::vector<Sources>& kinds,
 Silence SilenceOf(const model::Plan& plan,
                   const std::vector<gst::PadState>& pads,
                   const std::vector<model::FactoryEntry>& factories,
-                  std::int64_t waited_ms) {
+                  std::int64_t waited_ms, bool ended) {
   const std::string time = os::InWords(static_cast<double>(waited_ms));
   const std::vector<const Element*> order = WithTheStream(plan);
 
@@ -196,17 +202,14 @@ Silence SilenceOf(const model::Plan& plan,
     if (kind == kinds.end()) kind = kinds.insert(kind, {question, {}});
     kind->names.push_back(e->name);
   }
-  if (!kinds.empty()) return {first, SourcesText(kinds, time)};
+  if (!kinds.empty()) return {
+        first, SourcesText(kinds, ended ? "before its end" : "in " + time)};
   if (!unfed.element.empty()) return unfed;
 
   for (const Element* e : order) {
     const Passed passed = PassedOf(e->name, pads);
     if (!passed.in || !passed.silent) continue;
-    if (policy::UnqueuedFanout(plan) == e->name) {
-      return {e->name, "A queue is missing: the branches after " + e->name +
-                           " wait for each other. Put a queue at the "
-                           "beginning of each."};
-    }
+    if (policy::UnqueuedFanout(plan) == e->name) return QueueMissing(e->name);
     if (const std::string fork = ForkBefore(plan, e->name);
         !fork.empty() && LooksAhead(*e)) {
       return {e->name, e->name +
@@ -234,15 +237,15 @@ Silence SilenceOf(const model::Plan& plan,
               time + ". The log may say what it waits for."};
 }
 
-std::string PartOf(const model::Plan& plan,
-                   const std::vector<gst::PadState>& pads,
-                   const std::vector<model::FactoryEntry>& factories) {
+std::optional<Silence> PartOf(
+    const model::Plan& plan, const std::vector<gst::PadState>& pads,
+    const std::vector<model::FactoryEntry>& factories) {
   const bool sourced = std::ranges::any_of(plan.elements, [&](const auto& e) {
     const auto known =
         std::ranges::find(factories, e.factory, &model::FactoryEntry::factory);
     return known == factories.end() || known->is_source;
   });
-  if (sourced) return "";
+  if (sourced) return std::nullopt;
 
   std::vector<std::string> in, out;
   for (const Element& e : plan.elements) {
@@ -261,12 +264,17 @@ std::string PartOf(const model::Plan& plan,
     // A mixer makes an input when one is asked for.
     if (!fed("") && in.size() == before) in.push_back(e.name);
   }
-  return "This is a part: " + Names(in) + (in.size() > 1 ? " are" : " is") +
-         " free for what comes in" +
-         (out.empty() ? "" : ", " + Names(out) + " for what goes out") +
-         ". To play it, link a source to it, where pictures or sound come "
-         "from. As it is, it can be an element of its own (GPS_PIPELINE_PATH) "
-         "or be fed by a program (gps-ship).";
+  // A queue for a free output can stand where the part is used.
+  if (const auto fork = policy::UnqueuedFanout(plan); fork && out.empty()) {
+    return QueueMissing(*fork);
+  }
+  return Silence{
+      "", "This is a part: " + Names(in) + (in.size() > 1 ? " are" : " is") +
+              " free for what comes in" +
+              (out.empty() ? "" : ", " + Names(out) + " for what goes out") +
+              ". To play it, link a source to it, where pictures or sound come "
+              "from. As it is, it can be an element of its own "
+              "(GPS_PIPELINE_PATH) or be fed by a program (gps-ship)."};
 }
 
 std::optional<std::int64_t> SilenceWatch::Waited(const MetricsSample& sample) {

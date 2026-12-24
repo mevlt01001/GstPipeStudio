@@ -63,6 +63,10 @@ std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text);
 // pad), so it wins; a run has no temporary ends, so a free src pad refuses it.
 std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free);
 
+// What is said of a pipeline without an element.
+inline constexpr const char* kNothingYet =
+    "There is nothing to play yet: add an element to begin.";
+
 // ---- validation
 
 constexpr std::int64_t kDefaultValidateTimeoutMs =

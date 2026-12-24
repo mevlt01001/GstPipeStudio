@@ -107,7 +107,7 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
   }
   for (const model::SrcPadKey& pad : r.missing) {
     add({pad.element,
-         "Never made its output " + model::PadText(pad) +
+         "Never made " + model::SpokenName(pad) +
              ", which something is linked to. Its input may have no such part.",
          ""});
     told.insert(pad.element);
@@ -126,7 +126,7 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
   if (found.empty()) {
     if (!r.message.empty()) add({"", Sentence(r.message), "", false});
     for (const engine::PadReport& p : r.pads) {
-      if (p.linked) continue;
+      if (p.linked || r.part) continue;  // a part's message names them
       add({p.element,
            p.is_src ? "Its output goes nowhere. Click the + beside it to "
                       "choose what comes next."

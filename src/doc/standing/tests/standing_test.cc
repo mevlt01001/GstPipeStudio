@@ -39,6 +39,13 @@ int main() {
   Standing s = StandingOf(f);
   GPS_CHECK(s.tone == Tone::kGood && s.word == "Checked");
   GPS_CHECK_EQ(s.sentence, "Every link agrees on a format. Ready to run.");
+  f.problems = {{"", "Nothing came from cam in 3 s.", "", false}};
+  GPS_CHECK_EQ(StandingOf(f).sentence,
+               "Ready to run. Nothing came from cam in 3 s.");
+  f.state.verdict = Verdict::kPart;
+  f.problems = {{"", "This is a part: q.sink is free.", "", false}};
+  GPS_CHECK(StandingOf(f).word == "A part" &&
+            StandingOf(f).sentence == "This is a part: q.sink is free.");
   f.state.verdict = Verdict::kIncomplete;
   f.problems = {{"cam", "Its output goes nowhere.", "", false}};
   s = StandingOf(f);

@@ -47,14 +47,14 @@ int main() {
         "link v.src -> k.sink was refused: caps do not match", "v");
 
   s.missing_pads = {kMissing};  // the cause of what follows it
-  Check(engine::ProblemOf(s, true), End::kError, "dm.audio_%u#0 never came",
+  Check(engine::ProblemOf(s, true), End::kError, "dm.audio_0 never came",
         "dm");
   s.failure = gst::BuildError{"m", "boom"};
   Check(engine::ProblemOf(s, true), End::kError, "boom", "m");
 
   const gst::BusEvent error{Kind::kError, "k", "words", "k: words"};
   Check(engine::EndOf(error, {}), End::kError, "k: words", "k");
-  Check(engine::EndOf(error, s), End::kError, "dm.audio_%u#0 never came", "dm");
+  Check(engine::EndOf(error, s), End::kError, "dm.audio_0 never came", "dm");
   Check(engine::EndOf({Kind::kEos, "", "", ""}, {}), End::kEos, "", "");
   for (Kind k : {Kind::kWarning, Kind::kAsyncDone, Kind::kUnknownData}) {
     GPS_CHECK(!engine::EndOf({k, "e", "t", "m"}, s));

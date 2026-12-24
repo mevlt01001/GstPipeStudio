@@ -3,6 +3,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -65,6 +66,21 @@ def main():
         code, d, err = t.json("gps-run", free)
         check_eq((code, d["status"]), (3, "refused"), "refused")
         check("c.src" in d["message"], "refused names the pad")
+
+        # ---- a camera that never answers is named, however short the run
+        with socket.create_server(("127.0.0.1", 0)) as mute:
+            url = f"rtsp://127.0.0.1:{mute.getsockname()[1]}/x"
+            camera = t.write("camera.conf", conf([("cam", "rtspsrc", {"location": url}), ("k", "fakesink", {})],
+                                                 [("cam", "stream_%u#0", "k", "sink")]))
+            code, d, err = t.json("gps-run", camera, "--timeout-ms", "1500")
+            check_eq(code, 1, "a silent camera's exit")
+            check(re.fullmatch(r"Nothing came from cam in [\d.]+ s\. Is the camera on, and is its address right\?", d["message"]),
+                  f"a silent camera: {d}")
+
+        # ---- nothing in it: not played, exit 3
+        code, d, err = t.json("gps-run", t.write("empty.conf", conf([], [])))
+        check_eq((code, d["status"]), (3, "refused"), "an empty pipeline")
+        check("add an element" in d["message"], f"an empty pipeline: {d}")
 
         # ---- error at run time, exit 1
         bad = t.write("bad.conf", conf([("f", "filesrc", {"location": "/nonexistent/x.avi"}), ("k", "fakesink", {})], [("f", "src", "k", "sink")]))

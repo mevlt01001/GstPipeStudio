@@ -214,6 +214,13 @@ int main() {
   GPS_CHECK(w.Ask(40).element.empty() &&
             gps::testing::Contains(w.Ask(40).message, "in 40 ms"));
 
+  Case over;
+  over.plan.elements = {El("s", "udpsrc"), El("k", "work")};
+  over.Link("s", "k");
+  GPS_CHECK(gps::testing::Contains(
+      engine::SilenceOf(over.plan, over.pads, Factories(), 20, true).message,
+      "Nothing came from s before its end."));
+
   std::puts("-- branches that wait for each other");
   Case t;
   t.plan.elements = {El("s", "udpsrc"), El("t", "work"), El("x", "work"),
@@ -254,7 +261,7 @@ int main() {
        "Nothing can come into q: its input has no link. Link a source to it.");
 
   std::puts("-- a part: no element is a source");
-  GPS_CHECK_EQ(engine::PartOf(t.plan, t.pads, Factories()), "");
+  GPS_CHECK(!engine::PartOf(t.plan, t.pads, Factories()));
   Case part;
   part.plan.elements = {El("small", "work"), El("mix", "mux"),
                         El("colour", "work")};
@@ -264,8 +271,9 @@ int main() {
   part.Pad("colour", "sink", false, 0), part.Pad("colour", "src", true, 0);
   part.pads.front().linked = part.pads.back().linked = false;
   const auto said = [&part] {
-    const std::string all = engine::PartOf(part.plan, part.pads, Factories());
-    return all.substr(0, all.find(". "));
+    const auto all = engine::PartOf(part.plan, part.pads, Factories());
+    return all ? all->element + all->message.substr(0, all->message.find(". "))
+               : "";
   };
   GPS_CHECK_EQ(said(),
                "This is a part: small.sink is free for what comes in, "
@@ -277,6 +285,11 @@ int main() {
                "in");
   part.plan.elements.push_back(El("far", "udpsrc"));
   GPS_CHECK_EQ(said(), "");
+  t.plan.elements.erase(t.plan.elements.begin());  // its source
+  t.plan.links.erase(t.plan.links.begin());
+  const auto forked = engine::PartOf(t.plan, t.pads, Factories());
+  GPS_CHECK(forked && forked->element == "t" &&
+            forked->message.starts_with("A queue is missing"));
 
   std::puts("-- a model that is made ready");
   Case model;

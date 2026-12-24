@@ -376,6 +376,7 @@ void Document::Fill(commands::State& s) const {
   if (const auto& v = session_.validation()) {
     s.verdict = v->report.status != engine::Report::Status::kOk
                     ? commands::Verdict::kProblem
+                : v->report.part     ? commands::Verdict::kPart
                 : v->report.complete ? commands::Verdict::kReady
                                      : commands::Verdict::kIncomplete;
   }

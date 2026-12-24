@@ -296,7 +296,7 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
     p.elements.push_back(El("k2", "fakesink"));
     p.links.push_back(Ln("dm", "src_%u#1", "k2", "sink"));
     r = Run(e, p, {}, 5000);
-    GPS_CHECK(r.end == End::kError && Contains(r.message, "dm.src_%u#1") &&
+    GPS_CHECK(r.end == End::kError && Contains(r.message, "dm.src_1") &&
               r.element == "dm");
     if (!Contains(r.message, "dm.src_%u#1")) {
       std::printf("   missing: %s %s\n", Name(r.end), r.message.c_str());

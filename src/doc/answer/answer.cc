@@ -78,7 +78,7 @@ std::vector<std::string> Problems(const engine::Report& r) {
   }
   // The message tells of the first pad that never came.
   for (std::size_t i = 1; i < r.missing.size(); ++i) {
-    all.push_back("the same with " + model::DisplayName(r.missing[i]));
+    all.push_back("the same with " + model::SpokenName(r.missing[i]));
   }
   return all;
 }
@@ -138,12 +138,17 @@ std::string Said(const engine::Report& report, const model::Plan& plan) {
   const std::vector<std::string> problems = Problems(report);
   std::string text;
   if (problems.empty()) {
-    text = kGood + (report.complete
-                        ? "Every link agrees on a format. Ready to run."
-                    : !report.message.empty()
-                        ? report.message
-                        : "What is there fits together. To run it, link what "
-                          "is still free.");
+    if (!plan.elements.empty()) text = kGood;
+    if (report.complete) {
+      text += report.message.empty()
+                  ? "Every link agrees on a format. Ready to run."
+                  : "Ready to run. " + report.message;
+    } else {
+      text += !report.message.empty()
+                  ? report.message
+                  : "What is there fits together. To run it, link what is "
+                    "still free.";
+    }
   } else if (problems.size() == 1) {
     text = kBad + problems.front();
   } else {

@@ -222,7 +222,7 @@ int main(int, char** argv) {
     GPS_CHECK_EQ(
         error,
         std::string(
-            "t.src_%u#0 never came, and a link needs it. What comes into t may "
+            "t.src_0 never came, and a link needs it. What comes into t may "
             "not hold it."));
   }
 

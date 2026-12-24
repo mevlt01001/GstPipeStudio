@@ -110,6 +110,15 @@ class LocalRun : public RunControl {
   RunResult Wait() override { return ended_.get(); }
 
  private:
+  bool GaveNothing(const std::string& element,
+                   const std::vector<gst::PadState>& pads) const {
+    return std::ranges::none_of(
+               plan_.links,
+               [&](const auto& l) { return l.sink.element == element; }) &&
+           std::ranges::none_of(pads, [&](const gst::PadState& p) {
+             return p.element == element && p.passed > 0;
+           });
+  }
   RunResult Work() {
     const os::Moment begin = os::Now();
     RunResult result = Execute(begin);
@@ -120,6 +129,9 @@ class LocalRun : public RunControl {
   }
 
   RunResult Execute(os::Moment begin) {
+    if (plan_.elements.empty()) {
+      return {End::kRefused, policy::kNothingYet, "", 0};
+    }
     if (auto e = model::Check(plan_)) return {End::kError, e->message, "", 0};
     if (auto e = model::CheckValues(plan_, values_)) {
       return {End::kError, e->message, "", 0};
@@ -227,13 +239,14 @@ class LocalRun : public RunControl {
       pipe.CheckMissing();
       if (auto problem = ProblemOf(pipe.snapshot(), true)) {
         result = *problem;
-        // Nothing comes into a source: that it is silent is what is to be said.
-        const bool fed =
-            std::ranges::any_of(plan_.links, [&](const model::Plan::Link& l) {
-              return l.sink.element == result.element;
-            });
-        if (!fed && result.element == silence.element) {
-          result.message = silence.message;
+        // Of a source that gave nothing this is what is to be said, however
+        // short the run was.
+        if (options_.measure && GaveNothing(result.element, pipe.pads())) {
+          const auto ms = static_cast<std::int64_t>(os::MsSince(played));
+          const Silence all =
+              SilenceOf(plan_, pipe.pads(), gst::Factories(), ms);
+          result.element = all.element;
+          result.message = all.message;
         }
       }
     }
@@ -277,7 +290,7 @@ PadReport ReportOf(const gst::PadState& p) {
 }
 
 std::string RefusalText(const gst::LinkRefusal& r) {
-  return model::DisplayName(r.src) + " -> " + model::DisplayName(r.sink) +
+  return model::SpokenName(r.src) + " -> " + model::DisplayName(r.sink) +
          ": " + r.reason;
 }
 
@@ -317,6 +330,11 @@ const char* SettledText(policy::Settled s) {
   return "";
 }
 
+bool NothingCame(const std::vector<gst::PadState>& pads) {
+  return std::ranges::all_of(
+      pads, [](const gst::PadState& p) { return p.passed == 0; });
+}
+
 // The loop: start, then look until the plan settled, failed, timed out or was
 // cancelled.
 void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
@@ -330,10 +348,15 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   const std::int64_t wait_ms =
       policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
   const bool fanout = policy::UnqueuedFanout(plan).has_value();
-  const std::string part = PartOf(plan, pipe.pads(), gst::Factories());
+  const std::optional<Silence> part =
+      PartOf(plan, pipe.pads(), gst::Factories());
   std::optional<double> unknown_at;
   double progress_at = 0;
   int negotiated = 0;
+  const auto silence = [&](double waited, bool ended = false) {
+    return SilenceOf(plan, pipe.pads(), gst::Factories(),
+                     static_cast<std::int64_t>(waited), ended);
+  };
   for (bool settled = false; !settled;) {
     lines.Drain(say);
     if (cancel.cancelled()) {
@@ -362,12 +385,18 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
     const policy::Settled why = policy::settled(
         {now, progress_at, pipe.IsLive(), unknown_at, ready.ends_have_caps,
          ready.all_linked_pads_have_caps, ready.all_planned_links_connected,
-         !snap.refused_links.empty(), !part.empty(), fanout});
+         !snap.refused_links.empty(), part.has_value(), fanout});
     // With one that would not start nothing is settled, whatever the rest says.
     if (why != policy::Settled::kNo && !refused) {
       if (say) say(SettledText(why));
       r.part = why == policy::Settled::kPart;
-      if (r.part) r.message = part;
+      if (r.part && !part->element.empty()) {
+        SetProblem(r, Status::kError, part->message, part->element);
+      } else if (r.part) {
+        r.message = part->message;
+      } else if (why == policy::Settled::kLiveIdle) {
+        r.message = silence(now).message;
+      }
       return;
     }
     if (!snap.refused_links.empty() &&
@@ -384,9 +413,8 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       event = pipe.PollBus(0);
     }
     if (!event && late) {
-      const Silence silence =
-          SilenceOf(plan, pipe.pads(), gst::Factories(), wait_ms);
-      SetProblem(r, Status::kTimeout, silence.message, silence.element);
+      const Silence silent = silence(static_cast<double>(wait_ms));
+      SetProblem(r, Status::kTimeout, silent.message, silent.element);
       return;
     }
     if (!event) {
@@ -397,9 +425,12 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       continue;
     }
     switch (event->kind) {
-      case gst::BusEvent::Kind::kAsyncDone:
+      case gst::BusEvent::Kind::kAsyncDone:  // an end makes it ready too
       case gst::BusEvent::Kind::kEos:
         settled = !refused;
+        if (settled && NothingCame(pipe.pads())) {
+          r.message = silence(now, true).message;
+        }
         break;
       case gst::BusEvent::Kind::kUnknownData:
         unknown_at = os::MsSince(started);
@@ -433,7 +464,9 @@ Report LocalEngine::Validate(const model::Plan& plan,
     if (options.log) options.log(l);
   };
   Report r;
-  if (auto e = model::Check(plan)) {
+  if (plan.elements.empty()) {
+    r.message = policy::kNothingYet;
+  } else if (auto e = model::Check(plan)) {
     SetProblem(r, Status::kError, e->message);
   } else {
     gst::Options gopts;
