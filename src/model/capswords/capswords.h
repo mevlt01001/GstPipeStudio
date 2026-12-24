@@ -24,6 +24,10 @@ struct CapsWords {
 // ("video/x-raw(memory:NVMM), format=(string)NV12, …"). Nothing for "".
 CapsWords WordsOf(const std::string& caps);
 
+// What a media type is: "H.264" for video/x-h264; one with no name of ours is
+// its own.
+std::string MediaWords(const std::string& type);
+
 }  // namespace gps::model
 
 #endif  // GPS_MODEL_CAPSWORDS_CAPSWORDS_H_

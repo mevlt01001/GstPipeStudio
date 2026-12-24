@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -17,12 +18,14 @@
 
 #include "gst/base/gst.h"
 #include "gst/base/log.h"
+#include "gst/mismatch/mismatch.h"
 #include "gst/pipeline/frames.h"
 #include "gst/pipeline/inbin.h"
 #include "gst/pipeline/meter.h"
 #include "gst/registry/registry.h"
 #include "gst/value/value.h"
 #include "model/meter/meter.h"
+#include "model/mismatch/mismatch.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/packages/packages.h"
@@ -48,27 +51,49 @@ std::string Cut(const std::string& text, size_t length = 160) {
   return text.size() <= length ? text : text.substr(0, length) + "...";
 }
 
+// Those that this computer has.
+std::vector<std::string> Installed(const std::vector<std::string>& factories) {
+  std::vector<std::string> out;
+  for (const std::string& name : factories) {
+    if (GstElementFactory* known = gst_element_factory_find(name.c_str())) {
+      out.push_back(name);
+      gst_object_unref(known);
+    }
+  }
+  return out;
+}
+
+struct Why {
+  std::string reason;
+  std::vector<std::string> between;
+};
+
 // Why GStreamer refused a link, from the pads' own caps; GStreamer only answers
-// yes or no.
-std::string WhyRefused(GstPad* src, GstPad* sink, const GstCaps* filter) {
-  if (gst_pad_is_linked(sink)) return "the sink pad is already linked";
+// yes or no. owner: the plan's element a pad belongs to.
+Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
+               const GstCaps* filter,
+               const std::function<std::string(GstPad*)>& owner) {
+  if (gst_pad_is_linked(sink)) return {"the sink pad is already linked", {}};
   GstCaps* a = gst_pad_query_caps(src, nullptr);
   GstCaps* b = gst_pad_query_caps(sink, nullptr);
-  std::string why;
+  model::Mismatch m;
+  std::string taker;
   if (!gst_caps_can_intersect(a, b)) {
-    why = "caps do not match: [" + Cut(CapsText(a)) + "] and [" +
-          Cut(CapsText(b)) + "]";
+    const BadLink bad = WhoRefuses(src, sink, a);
+    m = model::MismatchOf(bad.given, bad.asked);
+    taker = owner(bad.sink.get());
   } else if (filter) {
     GstCaps* both = gst_caps_intersect(a, b);
     if (!gst_caps_can_intersect(both, filter)) {
-      why = "the chosen caps [" + Cut(CapsText(filter)) +
-            "] do not fit, the pads accept [" + Cut(CapsText(both)) + "]";
+      m = model::MismatchOf(Structures(both), Structures(filter));
     }
     gst_caps_unref(both);
   }
   gst_caps_unref(a);
   gst_caps_unref(b);
-  return why.empty() ? "GStreamer refused the link" : why;
+  if (m.given.empty()) return {"GStreamer refused the link", {}};
+  m.between = Installed(m.between);
+  return {model::Sentence(m, giver, taker), m.between};
 }
 
 // The element's pads of one direction now; each is a reference of the caller's.
@@ -607,8 +632,9 @@ struct LivePipeline::Impl {
       Fail(info.key.element, label + ": the target element does not exist");
       return Link::kFailed;
     }
-    auto refuse = [&](const std::string& reason, bool at_sink = false) {
-      refused.push_back({info.key, l.sink, reason, at_sink});
+    auto refuse = [&](const std::string& reason, bool at_sink = false,
+                      const std::vector<std::string>& between = {}) {
+      refused.push_back({info.key, l.sink, reason, at_sink, between});
       Say("refused: " + label + ": " + reason);
       return Link::kRefused;
     };
@@ -655,7 +681,9 @@ struct LivePipeline::Impl {
     } else if (!gst_element_link_pads_filtered(
                    ByName(info.key.element), GST_PAD_NAME(info.pad),
                    sink_element, GST_PAD_NAME(sink_pad), filter)) {
-      result = refuse(WhyRefused(info.pad, sink_pad, filter));
+      const Why why = WhyRefused(info.key.element, info.pad, sink_pad, filter,
+                                 [this](GstPad* pad) { return OwnerOf(pad); });
+      result = refuse(why.reason, false, why.between);
     }
     if (result == Link::kRefused && requested) {
       gst_element_release_request_pad(sink_element, sink_pad);
@@ -720,6 +748,54 @@ struct LivePipeline::Impl {
       current = parent;
     }
     return name;
+  }
+
+  // The plan's element a pad belongs to; "" for the filter a link with caps has
+  // in it.
+  std::string OwnerOf(GstPad* pad) const {
+    GstObject* parent = gst_object_get_parent(GST_OBJECT(pad));
+    const std::string name = PlanElementOf(parent);
+    if (parent) gst_object_unref(parent);
+    return ByName(name) ? name : "";
+  }
+
+  // The src pad of the plan's element that feeds the filter this pad belongs
+  // to; a reference of the caller's.
+  static GstPad* BeforeFilter(GstPad* pad) {
+    GstElement* filter = gst_pad_get_parent_element(pad);
+    GstPad* in =
+        filter ? gst_element_get_static_pad(filter, kEndSinkPad) : nullptr;
+    GstPad* before = in ? gst_pad_get_peer(in) : nullptr;
+    if (in) gst_object_unref(in);
+    if (filter) gst_object_unref(filter);
+    return before;
+  }
+
+  std::optional<Disagreement> Behind(GstMessage* error) const {
+    if (!SaysNotNegotiated(error)) return std::nullopt;
+    GstElement* from = ByName(PlanElementOf(GST_MESSAGE_SRC(error)));
+    const auto bad = from ? FindBadLink(from) : std::nullopt;
+    if (!bad) return std::nullopt;
+    GstPad* src = GST_PAD(gst_object_ref(bad->src.get()));
+    if (OwnerOf(src).empty()) {
+      GstPad* before = BeforeFilter(src);
+      gst_object_unref(src);
+      src = before;
+    }
+    if (!src) return std::nullopt;
+    model::Mismatch m = model::MismatchOf(bad->given, bad->asked);
+    m.between = Installed(m.between);
+    std::optional<Disagreement> out;
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    for (const PadInfo& info : pads) {
+      if (info.pad != src) continue;
+      out = Disagreement{
+          info.key,
+          model::Sentence(m, info.key.element, OwnerOf(bad->sink.get())),
+          m.between};
+    }
+    gst_object_unref(src);
+    return out;
   }
 
   void Stop() {
@@ -839,7 +915,7 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
     gst_message_unref(msg);
     return std::nullopt;
   }
-  BusEvent event{BusEvent::Kind::kEos, "", "", ""};
+  BusEvent event{BusEvent::Kind::kEos, "", "", "", {}};
   if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ASYNC_DONE) {
     const bool own =
         GST_MESSAGE_SRC(msg) ==
@@ -867,6 +943,10 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
     event.message = event.element + ": " + event.text;
     impl_->Say(std::string("bus: ") + (is_error ? "ERROR " : "WARNING ") +
                event.message);
+    if (is_error) event.disagreement = impl_->Behind(msg);
+    if (event.disagreement) {
+      impl_->Say("formats: " + event.disagreement->message);
+    }
     if (is_error && impl_->MarkUnknownData(GST_MESSAGE_SRC(msg))) {
       event.kind = BusEvent::Kind::kUnknownData;
     }

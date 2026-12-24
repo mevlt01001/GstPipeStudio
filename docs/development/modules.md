@@ -19,6 +19,7 @@ What the other modules speak in: a document, a plan, caps, pads. No GStreamer, n
 | [`model.graph`](../../src/model/graph) | 1 | A pipeline document as it is held in memory. | The representation of the document: what a .conf file carries (positions are not kept). |
 | [`model.history`](../../src/model/history) | 2 | The undo history of a document. | A step is the whole document as it was (documents are small: a copy is cheap and never wrong), and how many steps are kept. |
 | [`model.meter`](../../src/model/meter) | 0 | The raw counts of what flowed through one plan element between two readings. | Their representation. gst.pipeline counts them; engine.metrics makes numbers people read of them. |
+| [`model.mismatch`](../../src/model/mismatch) | 1 | Why two formats do not meet, and which element makes them. | Which fields of a format decide, how each is said in a few words, and what turns one into the other. |
 | [`model.padkey`](../../src/model/padkey) | 0 | The name of a pad inside a plan. | The naming scheme. |
 | [`model.plan`](../../src/model/plan) | 1 | What the engine runs: elements, links and run-time parameters, as plain values. | The representation of the engine's input and its structural rules. |
 
@@ -29,6 +30,7 @@ The only modules that include its headers. Everything above them sees plain valu
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`gst.base`](../../src/gst/base) | 0 | How the program talks to the GStreamer and GLib C API, for gst.* modules only. Starts GStreamer in this process and shows it plugins; no GStreamer header, so the programs can call it. Where engine text lines go: one function, no GStreamer header. | Version differences (1.20 and later), reference and GError ownership. |
+| [`gst.mismatch`](../../src/gst/mismatch) | 3 | Finds the link at which a pipeline's formats did not meet. | How it is traced. |
 | [`gst.parse`](../../src/gst/parse) | 4 | A pipeline description (gst-launch) as a plan. | How GStreamer's parser builds a description, and how what it built is read back. gst_init must have been called. |
 | [`gst.pipeline`](../../src/gst/pipeline) | 4 | A live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free. | Building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters, state changes, bus messages and whom they belong to, EOS, teardown, the pad probes that count what flows. |
 | [`gst.pretend`](../../src/gst/pretend) | 0 | An element that acts as a detector, to try others on. | What it says is in the picture, where, and how that is written on a buffer: GStreamer's regions of interest, with a "detection" of a confidence and an object_id. |

@@ -211,7 +211,8 @@ int main(int argc, char** argv) {
     if (refused) {
       const auto s = refused->snapshot();
       GPS_CHECK(s.refused_links.size() == 1 &&
-                Contains(s.refused_links[0].reason, "caps do not match"));
+                s.refused_links[0].reason ==
+                    "s gives raw audio, but mix takes only raw video.");
       GPS_CHECK(s.free_src_pads.size() == 1 &&
                 model::DisplayName(s.free_src_pads[0]) == "s.src");
     }

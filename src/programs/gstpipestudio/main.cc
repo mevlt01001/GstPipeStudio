@@ -16,6 +16,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVariant>
+#include <QtEnvironmentVariables>
 
 #include "commands/commands.h"
 #include "doc/environment/environment.h"
@@ -51,7 +52,13 @@ int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kUsage, gst::LibraryVersion())) return 0;
   std::string init_error;
   gst::Init(&argc, &argv, &init_error);  // its --gst-* options go first
-  const QApplication app(argc, argv);    // then Qt's
+  // The desktop's own file dialog, and whether it is light or dark, come over
+  // its portal; not to the programs this one starts.
+  constexpr const char* kTheme = "QT_QPA_PLATFORMTHEME";
+  const bool ours = !qEnvironmentVariableIsSet(kTheme);
+  if (ours) qputenv(kTheme, "xdgdesktopportal");
+  const QApplication app(argc, argv);  // then Qt's
+  if (ours) qunsetenv(kTheme);
   QApplication::setWindowIcon(QIcon::fromTheme("gstpipestudio"));
   std::string path;
   bool example = false;

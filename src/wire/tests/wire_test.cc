@@ -150,7 +150,7 @@ int main() {
   r.pads = {p};
   r.missing = {{"dm", "audio_%u", 0}};
   r.refused = {{{"v", "src", -1}, {"k", "sink"}, "caps do not match"}};
-  r.diagnostics = {{"dm", "audio_%u#0", "dm.audio_%u#0", false}};
+  r.diagnostics = {{"dm", "audio_%u#0", "dm.audio_%u#0", false, {"queue"}}};
   GPS_CHECK_EQ(
       wire::ToJson(r),
       std::string(
@@ -169,7 +169,8 @@ int main() {
           "match\"],\"diagnostics\":[{"
           "\"element\":\"dm\",\"pad\":\"audio_%"
           "u#0\","
-          "\"message\":\"dm.audio_%u#0\",\"isError\":false}],\"complete\":"
+          "\"message\":\"dm.audio_%u#0\",\"isError\":false,\"between\":"
+          "[\"queue\"]}],\"complete\":"
           "false}"));
   {  // the short form: a link that works is one line, an open pad says what it
      // could be

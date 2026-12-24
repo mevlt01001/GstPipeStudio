@@ -59,6 +59,9 @@ constexpr std::int64_t kValidateStartLimitMs =
 constexpr std::int64_t kUnknownGraceMs =
     500;  // a dead end (unknown data) never prerolls; the others get this long
           // after it
+constexpr std::int64_t kRefusedGraceMs =
+    1000;  // what a refused link should have carried never comes; the other
+           // branches get this long without a step forward
 constexpr std::int64_t kLiveCapsGraceMs =
     400;  // a live pipeline with all caps negotiated is done after this
 constexpr std::int64_t kLiveIdleGraceMs =

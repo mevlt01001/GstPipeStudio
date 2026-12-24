@@ -95,9 +95,9 @@ A template is a pipeline with a pad or more left open, used as one element in ot
 - `complete` true: the pipeline runs as it is. `status` `ok` with `complete` false: something is still open. Look for a pad in `pads` that is
   not `linked`, at `left` (elements no source leads to) and at `missing` (pads that never came).
 - `pads` tells of a link that works only its src pad and the `caps` that flowed, and everything of a pad that is open.
-- A caps mismatch shows as a pad whose `caps` is outside its `allowed`: put `videoconvert`, `audioconvert`, `audioresample` or
-  `nvvideoconvert` (between `video/x-raw` and `video/x-raw(memory:NVMM)`) between, or set the link's caps.
-- `refused` links are those GStreamer would not make; `diagnostics` are its own messages, errors with `isError` true.
+- Where two formats do not meet, a diagnostic says it in words, with the `element` and `pad` whose link it is, and `between`: the installed
+  factories that make the one into the other. Put the first there with `add_after`, and validate again.
+- `refused` links are those GStreamer would not make; other `diagnostics` are its own messages, errors with `isError` true.
 - A property's value is not checked when it is set: a wrong one shows here.
 - Give each branch behind a `tee` a `queue`.
 - `compositor`: where a picture goes is a property of its pad. Give it to the `connect` into it, `"sinkPadProps": {"xpos": 640, "ypos": 0}`.
