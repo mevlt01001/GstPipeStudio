@@ -61,6 +61,7 @@ class Explainer {
   };
   model::Plan plan_;
   double begin_ms_ = 0;  // where the first kept sample began
+  double moved_ms_ = 0;  // when something last went through any element
   std::deque<MetricsSample> kept_;
   std::map<std::string, Seen> seen_;
 };

@@ -6,10 +6,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "engine/api/api.h"
 #include "gst/pipeline/pipeline.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
@@ -78,6 +80,67 @@ void Says(const engine::Silence& s, const std::string& element,
           const std::string& message) {
   GPS_CHECK_EQ(s.element, element);
   GPS_CHECK_EQ(s.message, message);
+}
+
+// How long a run says it has waited, 6 seconds after its first sample. Each:
+// how many buffers came in and went out in the first sample, and in each later
+// one.
+struct Went {
+  std::string element;
+  std::uint64_t in, out, then_in, then_out;
+};
+std::optional<std::int64_t> WaitedIn(const Plan& plan,
+                                     const std::vector<Went>& all) {
+  engine::SilenceWatch watch(plan);
+  std::optional<std::int64_t> waited;
+  for (int i = 0; i <= 24; ++i) {
+    engine::MetricsSample sample;
+    sample.elapsed_ms = 250 * (i + 1);
+    for (const Went& w : all) {
+      engine::ElementMetrics m;
+      m.element = w.element;
+      m.input_buffers = i == 0 ? w.in : w.then_in;
+      m.output_buffers = i == 0 ? w.out : w.then_out;
+      sample.elements.push_back(m);
+    }
+    waited = watch.Waited(sample);
+    if (i < 20) GPS_CHECK(!waited);
+  }
+  return waited;
+}
+
+void WhenARunIsAsked() {
+  Case c;
+  c.plan.elements = {El("s", "videotestsrc"), El("t", "tee"), El("x", "work"),
+                     El("y", "work")};
+  c.Link("s", "t"), c.Link("t", "x"), c.Link("t", "y");
+  // The first picture fills x, which waits for y.
+  GPS_CHECK(WaitedIn(c.plan, {{"s", 0, 1, 0, 0},
+                              {"t", 1, 1, 0, 0},
+                              {"x", 1, 0, 0, 0},
+                              {"y", 0, 0, 0, 0}}) == 6000);
+  // All goes; and all went, for a while.
+  GPS_CHECK(!WaitedIn(c.plan, {{"s", 0, 8, 0, 8},
+                               {"t", 8, 16, 8, 16},
+                               {"x", 8, 0, 8, 0},
+                               {"y", 8, 0, 8, 0}}));
+  GPS_CHECK(!WaitedIn(c.plan, {{"s", 0, 8, 0, 0},
+                               {"t", 8, 16, 0, 0},
+                               {"x", 8, 0, 0, 0},
+                               {"y", 8, 0, 0, 0}}));
+  // A source that is silent beside one that is not; an element that keeps all,
+  // but for a valve that was closed.
+  c.plan.elements = {El("s", "udpsrc"), El("k", "work"), El("s2", "udpsrc"),
+                     El("v", "valve"), El("k2", "work")};
+  c.plan.links.clear();
+  c.Link("s", "k"), c.Link("s2", "v"), c.Link("v", "k2");
+  const Went sends{"s", 0, 8, 0, 8}, takes{"k", 8, 0, 8, 0};
+  GPS_CHECK(WaitedIn(c.plan, {sends, takes, {"s2", 0, 0, 0, 0}}) == 6000);
+  const std::vector<Went> kept{
+      sends, takes, {"s2", 0, 8, 0, 8}, {"v", 8, 0, 8, 0}};
+  GPS_CHECK(WaitedIn(c.plan, kept) == 6000);
+  c.plan.elements[3].props["drop"] = "true";
+  GPS_CHECK(!WaitedIn(c.plan, kept));
 }
 
 }  // namespace
@@ -189,5 +252,18 @@ int main() {
   u.Link("q", "k");
   Says(u.Ask(), "q",
        "Nothing can come into q: its input has no link. Link a source to it.");
+
+  std::puts("-- a model that is made ready");
+  Case model;
+  model.plan.elements = {El("s", "udpsrc"), El("infer", "nvinfer"),
+                         El("k", "work")};
+  model.Link("s", "infer"), model.Link("infer", "k");
+  model.Pad("s", "src", true, 9);
+  model.Pad("infer", "sink", false, 9, "video/x-raw(memory:NVMM)");
+  model.Pad("infer", "src", true, 0);
+  GPS_CHECK(gps::testing::Contains(model.Ask().message, "can take minutes"));
+
+  std::puts("-- when a run is asked: what gave nothing for five seconds");
+  WhenARunIsAsked();
   return gps::testing::Finish("silence_test");
 }

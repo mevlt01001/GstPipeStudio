@@ -115,6 +115,13 @@ int main() {
     GPS_CHECK(frame && frame->kind() == gps::wire::Frame::Kind::kSample &&
               frame->Read(back));
     GPS_CHECK_EQ(gps::wire::ToJson(back), gps::wire::ToJson(s));
+    const gps::engine::MetricsSample waits{5250, {}, {"q", "A queue"}};
+    GPS_CHECK_EQ(gps::wire::ToJson(waits),
+                 std::string("{\"type\":\"sample\",\"elapsedMs\":5250,"
+                             "\"elements\":[],\"silence\":{\"element\":\"q\","
+                             "\"message\":\"A queue\"}}"));
+    const auto waiting = gps::wire::Frame::Of(gps::wire::SampleLine(waits));
+    GPS_CHECK(waiting && waiting->Read(back) && back.silence == waits.silence);
   }
 
   {  // gps-monitor's last line: what set the pace, and the edit that helps

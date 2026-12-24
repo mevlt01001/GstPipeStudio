@@ -37,6 +37,17 @@ def main():
         tables = seen.replace("\x1b[K", "").split("\x1b[6A\r")
         check(all(len(l) <= 20 for table in tables for l in table.split("\x1b[J")[0].split("\n")), f"cut to the room: {seen!r}")
         check("… 4 more: make the w" in tables[0], f"and says so: {tables[0]!r}")
+        # ---- branches without a queue: not one picture, so nobody says that it keeps up, but what a check says
+        stuck = t.write("stuck.conf", conf([("v", "videotestsrc", {}), ("t", "tee", {}, {"src_%u": 2}), ("a", "fakesink", {}), ("b", "fakesink", {})],
+                                           [("v", "src", "t", "sink"), ("t", "src_%u#0", "a", "sink"), ("t", "src_%u#1", "b", "sink")]))
+        why = "A queue is missing: the branches after t wait for each other. Put a queue at the beginning of each."
+        code, out, err = t.run("gps-monitor", stuck, "--timeout-ms", "6500")
+        last = json.loads(out.strip().splitlines()[-1])
+        check(code == 0 and last["message"] == why and last["explanation"]["what"] == why, f"why nothing moves: {code} {last}")
+        check("It keeps up" not in out and '"silence":{"element":"t"' in out, "and never that it keeps up")
+        code, seen = t.at_terminal("gps-run", stuck, stop_at="at the beginning of each.")
+        check(code == 1 and seen.count(why) == 2 and "✗ Stopped after" in seen, f"gps-run tells while it waits, and at the end: {seen!r}")
+
         code, seen = t.at_terminal("gps-monitor", "--json", plan, "--timeout-ms", "600", log=t.path("log.txt"))
         check(code == 0 and all(json.loads(l) for l in seen.split("\n") if l), "--json on a terminal")
     finally:

@@ -106,6 +106,8 @@ int main() {
   GPS_CHECK_EQ(run(End::kInterrupted), "✓ Stopped after 3.2 s.");
   GPS_CHECK_EQ(run(End::kTimeout),
                "✓ Stopped after 3.2 s, when its time was up.");
+  GPS_CHECK_EQ(run(End::kInterrupted, "Nothing came from s in 5 s.", "s"),
+               "✗ Stopped after 3.2 s. Nothing came from s in 5 s.");
   GPS_CHECK_EQ(run(End::kError, "No such file.", "f"), "✗ f: No such file.");
   GPS_CHECK_EQ(run(End::kRefused, "t.src_1 has no link", "t"),
                "✗ t.src_1 has no link");

@@ -158,9 +158,13 @@ std::string Said(const engine::RunResult& result) {
     case End::kEos:
       return kGood + "Played to its end in " + time + ".";
     case End::kInterrupted:
-      return kGood + "Stopped after " + time + ".";
-    case End::kTimeout:
-      return kGood + "Stopped after " + time + ", when its time was up.";
+    case End::kTimeout: {
+      const std::string stopped =
+          "Stopped after " + time +
+          (result.end == End::kTimeout ? ", when its time was up." : ".");
+      if (result.message.empty()) return kGood + stopped;
+      return kBad + stopped + " " + result.message;
+    }
     case End::kError:
     case End::kRefused:
       break;

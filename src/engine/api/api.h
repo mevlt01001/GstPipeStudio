@@ -25,7 +25,8 @@ namespace gps::engine {
 
 struct RunOptions {
   std::int64_t timeout_ms = 0;  // 0 = none; engine.policy gives the range
-  bool measure = false;  // the observer hears samples too; false: nothing is
+  bool measure = false;  // the observer hears samples too, and a run in which
+                         // something never came says so; false: nothing is
                          // measured, at no cost
 };
 
@@ -33,8 +34,9 @@ struct RunResult {
   enum class End { kEos, kInterrupted, kTimeout, kError, kRefused };
   End end = End::kError;  // Refused: a src pad without a link, or a link
                           // GStreamer refused
-  std::string message;  // "" for Eos; otherwise the first problem, as its owner
-                        // worded it
+  // "" for Eos; otherwise the first problem, as its owner worded it. One that
+  // was stopped has it when it is measured and something never came.
+  std::string message;
   std::string element;  // the plan element the problem belongs to, "" when none
   double ms = 0;        // how long the run took
   std::vector<os::Absent> absent{};  // what the plan needs and is not installed
@@ -66,9 +68,18 @@ struct ElementMetrics {
   // Elements with the same number take turns; 0: not known.
   int in_thread = 0, out_thread = 0;
 };
+// What the stream waits for, in the sentence a check says it in.
+struct Silence {
+  std::string element;  // the first one with the stream; "": none stands out
+  std::string message;  // "Nothing came from rtspsrc_1 in 10 s. Is …?"
+  bool operator==(const Silence&) const = default;
+};
 struct MetricsSample {
   double elapsed_ms = 0;                 // since the run began
   std::vector<ElementMetrics> elements;  // plan order
+  // What has given nothing since the run began, once that is long enough to be
+  // told; its message is empty while there is none.
+  Silence silence{};
 };
 
 // Hears a run. Called on the engine's own thread, never at the same time from

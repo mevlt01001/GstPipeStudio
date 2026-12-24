@@ -5,11 +5,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "gst/pipeline/pipeline.h"
 #include "model/catalog/catalog.h"
@@ -120,6 +122,13 @@ bool LooksAhead(const Element& e) {
          !e.props.contains("tune");
 }
 
+// A closed valve lets nothing out because it was told to.
+bool Shut(const Element& e) {
+  const auto drop = e.props.find("drop");
+  return e.factory == "valve" && drop != e.props.end() &&
+         drop->second != "false";
+}
+
 // The element before it whose stream goes more than one way, "": none does.
 std::string ForkBefore(const model::Plan& plan, std::string element) {
   for (std::size_t steps = 0; steps < plan.links.size(); ++steps) {
@@ -212,13 +221,50 @@ Silence SilenceOf(const model::Plan& plan,
                            passed.silent->pad + " in " + time +
                            ". What came in may hold nothing for that output."};
     }
-    return {e->name, e->name + " took " + data + " in but let none out in " +
-                         time + ". Look at its properties."};
+    return {e->name,
+            e->name + " took " + data + " in but let none out in " + time +
+                (e->factory == "nvinfer"
+                     ? ". The first time it makes its model ready for this "
+                       "computer; that can take minutes."
+                     : ". Look at its properties.")};
   }
   return {"",
           "Every element let something through, but the pipeline was not "
           "ready to play in " +
               time + ". The log may say what it waits for."};
+}
+
+std::optional<std::int64_t> SilenceWatch::Waited(const MetricsSample& sample) {
+  const double now = sample.elapsed_ms;
+  if (began_ms_ < 0) began_ms_ = moved_ms_ = now;
+  for (const ElementMetrics& m : sample.elements) {
+    Seen& seen = seen_[m.element];
+    if (m.input_buffers > 0 && seen.first_in_ms < 0) seen.first_in_ms = now;
+    seen.out = seen.out || m.output_buffers > 0;
+    if (m.input_buffers + m.output_buffers > 0) moved_ms_ = now;
+  }
+  const auto long_since = [now](double ms) {
+    return now - ms >= static_cast<double>(policy::kTellSilenceMs);
+  };
+  bool tell = false;
+  for (const Element& e : plan_.elements) {
+    const Seen& seen = seen_[e.name];
+    bool fed = false, leads_on = false;
+    for (const model::Plan::Link& l : plan_.links) {
+      fed = fed || l.sink.element == e.name;
+      leads_on = leads_on || l.src.element == e.name;
+    }
+    if (leads_on && !fed) {
+      tell = tell || (!seen.out && long_since(began_ms_));
+    } else if (leads_on) {
+      tell = tell || (!seen.out && seen.first_in_ms >= 0 &&
+                      long_since(seen.first_in_ms) && !Shut(e));
+    } else if (fed && seen.first_in_ms < 0) {  // an end nothing came to
+      tell = tell || long_since(moved_ms_);
+    }
+  }
+  if (!tell) return std::nullopt;
+  return static_cast<std::int64_t>(now - began_ms_);
 }
 
 }  // namespace gps::engine

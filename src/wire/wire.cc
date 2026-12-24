@@ -145,12 +145,18 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v("outThread", m.out_thread);
 }
 template <class V>
+void Fields(V& v, engine::Silence& s) {
+  v("element", s.element);
+  v("message", s.message);
+}
+template <class V>
 void Fields(V& v, engine::MetricsSample& s) {
   v.Constant(
       "type",
       "sample");  // gps-monitor prints samples and, at the end, a RunResult
   v("elapsedMs", s.elapsed_ms);
   v("elements", s.elements);
+  v.Unless(s.silence.message.empty(), "silence", s.silence);
 }
 
 template <class V>

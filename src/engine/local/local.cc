@@ -132,11 +132,20 @@ class LocalRun : public RunControl {
 
     RunResult result;
     os::Moment last_sample = begin;
+    SilenceWatch watch(plan_);
+    std::vector<model::FactoryEntry> factories;  // once something is silent
+    Silence silence;
     auto sample = [&] {
       last_sample = os::Now();
       lines_.DrainTo(*observer_);
-      observer_->Sample(
-          metrics::SampleOf(pipe.ReadMeter(), os::MsSince(begin)));
+      MetricsSample now =
+          metrics::SampleOf(pipe.ReadMeter(), os::MsSince(begin));
+      if (const auto waited = watch.Waited(now)) {
+        if (factories.empty()) factories = gst::Factories();
+        now.silence = SilenceOf(plan_, pipe.pads(), factories, *waited);
+      }
+      silence = now.silence;
+      observer_->Sample(now);
     };
     pipe.Play();
     std::optional<End>
@@ -186,6 +195,10 @@ class LocalRun : public RunControl {
         result.end == End::kTimeout) {
       pipe.CheckMissing();  // it may have ended before the loop looked
       if (auto problem = ProblemOf(pipe.snapshot(), true)) result = *problem;
+    }
+    if (result.end == End::kInterrupted || result.end == End::kTimeout) {
+      result.message = silence.message;
+      result.element = silence.element;
     }
     pipe.Stop();
     return result;

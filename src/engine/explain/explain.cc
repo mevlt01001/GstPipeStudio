@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/policy/policy.h"
 #include "model/plan/plan.h"
 
 namespace gps::engine {
@@ -26,14 +27,15 @@ namespace {
 
 constexpr double kWindowMs = 5000;  // what is looked at
 constexpr double kSureMs = 2000;    // less says nothing yet
-constexpr double kSilentMs = 5000;  // nothing for so long is told
-constexpr double kAtLimit = 0.95;   // of its time a thread can work: no more
-constexpr double kPressed = 0.8;    // enough when pictures wait for it or are
-                                    // lost before it
-constexpr double kFull = 0.9;       // of what a queue may hold
-constexpr double kLost = 0.01;      // of the pictures; less is not worth a word
-constexpr double kAlone = 0.7;      // one with this much of a thread's work is
-                                    // the slow one, not the company
+constexpr double kStillMs = 1000;   // nothing for so long: no word of a pace
+constexpr double kSilentMs = policy::kTellSilenceMs;
+constexpr double kAtLimit = 0.95;  // of its time a thread can work: no more
+constexpr double kPressed = 0.8;   // enough when pictures wait for it or are
+                                   // lost before it
+constexpr double kFull = 0.9;      // of what a queue may hold
+constexpr double kLost = 0.01;     // of the pictures; less is not worth a word
+constexpr double kAlone = 0.7;     // one with this much of a thread's work is
+                                   // the slow one, not the company
 constexpr double kWorthwhile = 0.8;  // a queue is advised when what is left in
                                      // one thread is no more than this
 
@@ -432,6 +434,7 @@ void Explainer::Add(const MetricsSample& sample) {
       seen.first_in_ms = sample.elapsed_ms;
     }
     if (m.output_buffers) seen.last_out_ms = sample.elapsed_ms;
+    if (m.input_buffers || m.output_buffers) moved_ms_ = sample.elapsed_ms;
   }
   kept_.push_back(sample);
   while (kept_.size() > 1 &&
@@ -454,7 +457,11 @@ std::optional<Explanation> Explainer::Now() const {
                        {}};
   };
 
-  // Nothing comes, or no longer.
+  // Nothing came since the run began, as a check would say it.
+  if (const Silence& silence = kept_.back().silence; !silence.message.empty()) {
+    return trouble(silence.element, silence.message, "");
+  }
+  // Nothing comes yet, or no longer.
   bool flows = false;
   for (const std::string& name : look.Order()) {
     const auto it = seen_.find(name);
@@ -469,40 +476,25 @@ std::optional<Explanation> Explainer::Now() const {
       flows = flows || seen.first_in_ms >= 0;
       continue;
     }
-    const model::Plan::Element& e = *plan_.Find(name);
-    if (!leads(false)) {  // a source
-      if (seen.last_out_ms < 0) {
-        if (now < kSilentMs) return std::nullopt;
-        return trouble(
-            name, "Nothing has come from " + name + " in " + Seconds(now) + ".",
-            Has(e.factory, {"rtsp", "http", "udp", "srt", "tcp"})
-                ? "Is what sends it on, and is the address right?"
-                : "");
-      }
-      if (look.live() && now - seen.last_out_ms >= kSilentMs) {
-        return trouble(name,
-                       "Nothing has come from " + name + " for " +
-                           Seconds(now - seen.last_out_ms) + ".",
-                       "");
-      }
-    } else if (seen.first_in_ms >= 0 && seen.last_out_ms < 0) {
-      if (now - seen.first_in_ms < kSilentMs) return std::nullopt;
-      const auto drop = e.props.find("drop");
-      const bool shut = e.factory == "valve" && drop != e.props.end() &&
-                        drop->second != "false";
-      if (shut) continue;  // as it was set
-      return trouble(
-          name,
-          name + " takes " + std::string(Thing(e.factory)) +
-              "s in and has let nothing out for " +
-              Seconds(now - seen.first_in_ms) + ".",
-          e.factory == "nvinfer"
-              ? "The first time it makes its model ready for this computer; "
-                "that can take minutes."
-              : "");
+    const bool source = !leads(false);
+    if (seen.last_out_ms < 0) {
+      const double since = source ? 0 : seen.first_in_ms;
+      if (since >= 0 && now - since < kSilentMs) return std::nullopt;
+    } else if (source && look.live() && now - seen.last_out_ms >= kSilentMs) {
+      return trouble(name,
+                     "Nothing has come from " + name + " for " +
+                         Seconds(now - seen.last_out_ms) + ".",
+                     "");
     }
   }
-  if (!flows || now - begin_ms_ < kSureMs) return std::nullopt;
+  if (flows && now - moved_ms_ >= kSilentMs) {
+    return trouble("",
+                   "Nothing has moved for " + Seconds(now - moved_ms_) + ".",
+                   "The log may say what it waits for.");
+  }
+  if (!flows || now - begin_ms_ < kSureMs || now - moved_ms_ >= kStillMs) {
+    return std::nullopt;
+  }
 
   const std::vector<Load> loads = look.Loads();
   for (const Load& load : loads) {

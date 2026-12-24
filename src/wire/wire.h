@@ -44,7 +44,8 @@ std::string ToJson(const engine::RunResult& result);
 std::string ToJson(const ErrorReply& reply);
 // gps-monitor's line:
 // {"type":"sample","elapsedMs","elements":[{"element","ageMs",..}]}; an unknown
-// number is null.
+// number is null. "silence":{"element","message"} comes with it while something
+// has given nothing since the run began.
 std::string ToJson(const engine::MetricsSample& sample);
 // {"status":"ok|error|timeout|pad-missing","message","errorElement","ms","pads":[..],"missing":["e.pad"],
 //  "refused":["src -> sink:

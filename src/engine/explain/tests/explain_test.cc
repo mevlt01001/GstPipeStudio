@@ -200,15 +200,16 @@ int main() {
                {Source("src", 8, true), Works("mix", 31, 8), Sink("out", 8)});
   GPS_CHECK(Says(said, Kind::kFine, "", "It keeps up."));
 
-  std::puts("-- nothing comes: from the start, no longer, not yet out");
+  std::puts("-- nothing came since it began: the engine's own sentence");
   const Plan camera = Chain({"cam=rtspsrc", "infer=nvinfer", "out=fakesink"});
   const std::vector<ElementMetrics> nothing = {
       Source("cam", 0), Works("infer", -1, 0), Sink("out", 0)};
   GPS_CHECK(!After(camera, 4, nothing));
-  said = After(camera, 6, nothing);
-  GPS_CHECK(
-      Says(said, Kind::kTrouble, "cam", "Nothing has come from cam in 6"));
-  GPS_CHECK(said->help.find("address") != std::string::npos);
+  Explainer silent(camera);
+  silent.Add({5250, nothing, {"cam", "Nothing came from cam in 5 s."}});
+  GPS_CHECK(Says(silent.Now(), Kind::kTrouble, "cam", "Nothing came from cam"));
+
+  std::puts("-- it came and comes no longer");
   Explainer gone(camera);
   for (double ms = 250; ms <= 9000; ms += 250) {
     const std::uint64_t n = ms <= 3000 ? 8 : 0;
@@ -217,16 +218,17 @@ int main() {
   }
   GPS_CHECK(Says(gone.Now(), Kind::kTrouble, "cam",
                  "Nothing has come from cam for 6 seconds"));
-  ElementMetrics loads = Works("infer", -1, 0);
-  loads.input_buffers = 8;
-  said = After(camera, 8, {Source("cam", 8), loads, Sink("out", 0)});
-  GPS_CHECK(Says(said, Kind::kTrouble, "infer",
-                 "infer takes pictures in and has let nothing out for 8"));
-  GPS_CHECK(said->help.find("model") != std::string::npos);
-  Plan shut = Chain({"src=videotestsrc", "v=valve", "out=fakesink"});
-  shut.elements[1].props["drop"] = "true";
-  loads.element = "v";
-  GPS_CHECK(!After(shut, 8, {Source("src", 8), loads, Sink("out", 0)}));
+
+  std::puts("-- without a picture it is never said to keep up");
+  Explainer still(encode);
+  for (double ms = 250; ms <= 9000; ms += 250) {
+    const std::uint64_t n = ms <= 250 ? 1 : 0;
+    still.Add({ms, {Source("src", n), Works("enc", 5, n), Sink("out", n)}});
+    const auto now = still.Now();
+    GPS_CHECK(!now || now->kind == Kind::kTrouble);
+  }
+  GPS_CHECK(
+      Says(still.Now(), Kind::kTrouble, "", "Nothing has moved for 9 seconds"));
 
   std::puts("-- sound is no picture; an element the plan does not know");
   said = After(Chain({"src=audiotestsrc", "enc=opusenc", "out=fakesink"}), 5,

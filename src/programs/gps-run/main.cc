@@ -74,9 +74,16 @@ int Failed(os::JsonOut& out, const std::string& message) {
 }
 
 struct Logged : engine::RunObserver {
-  explicit Logged(const os::JsonOut& out) : out(out) {}
-  const os::JsonOut& out;
+  explicit Logged(os::JsonOut& out) : out(out) {}
+  os::JsonOut& out;
+  bool told = false;
   void Log(const std::string& line) override { out.Log(line); }
+  // A person who waits for a picture that never comes hears why, once.
+  void Sample(const engine::MetricsSample& sample) override {
+    if (told || !out.ForPerson() || sample.silence.message.empty()) return;
+    told = true;
+    out.Line(sample.silence.message);
+  }
   void Finished(const engine::RunResult&) override {}
 };
 
@@ -96,6 +103,7 @@ int main(int argc, char** argv) {
   // Arguments: --timeout-ms N anywhere, name=value parameters, one file.
   std::vector<std::string> args(argv + 1, argv + argc);
   engine::RunOptions options;
+  options.measure = true;  // else nobody knows what never came
   std::string path;
   model::ParamValues values;
   for (size_t i = 0; i < args.size(); ++i) {

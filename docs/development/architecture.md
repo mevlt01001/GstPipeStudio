@@ -61,7 +61,8 @@ stops it. An output that leads nowhere gets a temporary end, so an unfinished pi
 into a window that is never shown (`gst.unseen`), and an element that writes a file or sends over the network takes what comes
 and lets it go (`gst.standin`): a check, and an import that plays what it imports, change nothing outside the program. What a
 run would stop at is still said: no file is named, its folder is not there. `engine.policy` holds how long each step may take.
-When nothing comes in that time, `engine.silence` names the element it stopped at, by what came through each pad.
+When nothing comes in that time, `engine.silence` names the element it stopped at, by what came through each pad. A run says the
+same sentence when something has given nothing for five seconds.
 
 ## What is measured
 

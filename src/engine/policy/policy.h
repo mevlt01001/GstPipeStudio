@@ -32,6 +32,9 @@ constexpr std::int64_t kStudioProbeMs =
 static_assert(kStopForceKillMs > kEosWaitMs,
               "the forced end must leave EOS its time");
 
+constexpr std::int64_t kTellSilenceMs =
+    5000;  // a run in which something gives nothing for so long says so
+
 // A run time limit a user may give: 1 ms to one day.
 bool TimeoutInRange(std::int64_t ms);
 // The --timeout-ms text read as such a limit, or why it is not one.
