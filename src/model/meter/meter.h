@@ -28,7 +28,11 @@ struct MeterReading {
                 qos_dropped = 0;  // buffers its QoS messages told about
   double pending_ms =
       -1;  // an input waiting for its output now; negative: none, or a queue
-  double queue_ms = -1;  // what a queue holds now; negative: not a queue
+  double queue_ms = -1;    // what a queue holds now; negative: not a queue
+  double queue_full = -1;  // of what it may hold, 0 to 1; negative: no queue
+  // Which thread brought the last buffer in and took the last one out: a number
+  // of its own for each thread, 0 when there was none.
+  int in_thread = 0, out_thread = 0;
 };
 
 }  // namespace gps::model

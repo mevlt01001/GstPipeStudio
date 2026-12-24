@@ -469,6 +469,7 @@ void Document() {
             0) == 0 &&
         Contains(said, "\"processingMs\":2") &&
         Contains(said, "\"lostBuffers\":8") &&
+        Contains(said, "\"explanation\":null") &&
         Contains(said, "\"outputBuffers\":9"));
     return gps::os::MsSince(began);
   };

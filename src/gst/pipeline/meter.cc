@@ -42,6 +42,58 @@ guint Held(gpointer object) {
   return held;
 }
 
+// How full a queue is: of its limits (buffers, bytes, time) the one it is
+// closest to. A multiqueue has them once and a level at each input. -1: it has
+// no limit, or is no queue.
+double Fullness(GstElement* e) {
+  double most = -1;
+  const auto number = [](gpointer object, const std::string& name) {
+    GValue value = G_VALUE_INIT;
+    g_value_init(&value, G_TYPE_DOUBLE);
+    g_object_get_property(G_OBJECT(object), name.c_str(), &value);
+    const double got = g_value_get_double(&value);
+    g_value_unset(&value);
+    return got;
+  };
+  const auto look = [&](gpointer level_of) {
+    for (const char* what : {"buffers", "bytes", "time"}) {
+      const std::string level = std::string("current-level-") + what;
+      const std::string limit = std::string("max-size-") + what;
+      GObjectClass* here = G_OBJECT_GET_CLASS(level_of);
+      if (!g_object_class_find_property(here, level.c_str()) ||
+          !g_object_class_find_property(G_OBJECT_GET_CLASS(e), limit.c_str())) {
+        continue;
+      }
+      const double may = number(e, limit);
+      if (may <= 0) continue;  // no limit
+      most = std::max(most, std::min(1.0, number(level_of, level) / may));
+    }
+  };
+  if (TellsHeld(e)) {
+    look(e);
+    return most;
+  }
+  std::vector<GstPad*> pads;
+  GST_OBJECT_LOCK(e);
+  for (GList* l = e->sinkpads; l; l = l->next) {
+    pads.push_back(GST_PAD(gst_object_ref(l->data)));
+  }
+  GST_OBJECT_UNLOCK(e);
+  for (GstPad* pad : pads) {
+    look(pad);
+    gst_object_unref(pad);
+  }
+  return most;
+}
+
+// A number for the thread that asks, the same each time.
+int ThisThread() {
+  static std::atomic<int> last{0};
+  thread_local int mine = 0;
+  if (mine == 0) mine = ++last;
+  return mine;
+}
+
 // queue2 may keep its data in a file or a ring: what comes out is then cut
 // anew, and buffers cannot be compared.
 bool CutsAnew(GstElement* e) {
@@ -68,6 +120,7 @@ struct Meter::Impl {
     std::atomic<std::int64_t> pending_since_us{
         0};  // the input that waits for an output; 0 = none
     std::atomic<bool> has_src_pad{false};
+    std::atomic<int> in_thread{0}, out_thread{0};
 
     // A queue, by what it tells: an element with an input that says how many
     // buffers it holds, itself or (multiqueue) at each input.
@@ -221,6 +274,7 @@ struct Meter::Impl {
 
   static void In(Probe& p, std::uint64_t count, const void* what) {
     Node& node = *p.node;
+    node.in_thread = ThisThread();
     const std::int64_t now = g_get_monotonic_time();
     if (!node.is_queue) {
       node.in += count;
@@ -243,6 +297,7 @@ struct Meter::Impl {
   void Out(Probe& p, GstBuffer* first, std::uint64_t count,
            const void* what) const {
     Node& node = *p.node;
+    node.out_thread = ThisThread();
     node.out += count;
     if (const std::int64_t age = AgeUs(p, first); age >= 0) {
       node.age_total_us += age * static_cast<std::int64_t>(count);
@@ -393,6 +448,9 @@ std::vector<model::MeterReading> Meter::Read() {
       g_object_get(n.element, "current-level-time", &held, nullptr);
       r.queue_ms = static_cast<double>(held) / GST_MSECOND;
     }
+    if (n.is_queue) r.queue_full = Fullness(n.element);
+    r.in_thread = n.in_thread;
+    r.out_thread = n.out_thread;
     {
       std::lock_guard<std::mutex> lock(n.wait_mutex);
       std::swap(r.waited_count, n.waited_count);

@@ -12,6 +12,7 @@
 
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "model/capswords/capswords.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
@@ -163,6 +164,11 @@ std::string Said(const engine::RunResult& result) {
       break;
   }
   return kBad + Problem(result.element, result.message);
+}
+
+std::string Said(const engine::Explanation& explanation) {
+  return explanation.what +
+         (explanation.help.empty() ? "" : "\n" + explanation.help);
 }
 
 std::string Said(const Trend& trend) {

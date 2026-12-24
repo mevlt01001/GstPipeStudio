@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "json/json.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
@@ -38,6 +39,14 @@ const EndNames& Names(RunResult::End) {
                            {E::kTimeout, "timeout"},
                            {E::kError, "error"},
                            {E::kRefused, "refused"}};
+  return kN;
+}
+using KindNames =
+    std::vector<std::pair<engine::Explanation::Kind, const char*>>;
+const KindNames& Names(engine::Explanation::Kind) {
+  using K = engine::Explanation::Kind;
+  static const KindNames kN{
+      {K::kFine, "fine"}, {K::kPace, "pace"}, {K::kTrouble, "trouble"}};
   return kN;
 }
 using StatusNames = std::vector<std::pair<Report::Status, const char*>>;
@@ -103,6 +112,7 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v("element", m.element);
   v.Optional("ageMs", m.age_ms);
   v.Optional("queueMs", m.queue_ms);
+  v.Optional("queueFull", m.queue_full);
   v.Optional("processingMs", m.processing_ms);
   v.Optional("pendingMs", m.pending_ms);
   v.Optional("waitingMs", m.waiting_ms);
@@ -113,6 +123,8 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v.Optional("lostBuffers", m.lost_buffers);
   v("inputBuffers", m.input_buffers);
   v("outputBuffers", m.output_buffers);
+  v("inThread", m.in_thread);
+  v("outThread", m.out_thread);
 }
 template <class V>
 void Fields(V& v, engine::MetricsSample& s) {
@@ -570,10 +582,38 @@ void Fields(V& v, Media& m) {
   Fields(v, m.result);
   v("streams", m.streams);
 }
+// The remedy as an operation of doc.editops; "": there is none.
+std::string EditOf(const engine::Remedy& remedy) {
+  json::Writer w;
+  if (const auto* queue = std::get_if<engine::QueueAfter>(&remedy)) {
+    w.BeginObject().Key("op").String("add_after");
+    w.Key("factory").String("queue").Key("element").String(queue->pad.element);
+    w.Key("srcPad").String(model::PadText(queue->pad)).End();
+  } else if (const auto* set = std::get_if<engine::SetProperty>(&remedy)) {
+    w.BeginObject().Key("op").String("set_property");
+    w.Key("element").String(set->element).Key("property").String(set->property);
+    w.Key("value").String(set->value).End();
+  }
+  return w.str();
+}
+template <class V>
+void Fields(V& v, engine::Explanation& e) {
+  v("kind", e.kind);
+  v("element", e.element);
+  v("what", e.what);
+  v("help", e.help);
+  v("edit", RawJson{EditOf(e.remedy)});
+}
+template <class V>
+void Fields(V& v, RunSummary& s) {
+  Fields(v, s.result);
+  v("explanation", s.explanation);
+}
 template <class V>
 void Fields(V& v, Probe& p) {
   Fields(v, p.result);
   v("elements", p.elements);
+  v("explanation", p.explanation);
 }
 
 template <class V>
@@ -624,6 +664,14 @@ class Writer {
   void value(std::int64_t i) { w.Integer(i); }
   void value(std::uint64_t i) { w.Integer(static_cast<std::int64_t>(i)); }
   void value(double d) { w.Number(d); }
+  template <class T>
+  void value(const std::optional<T>& maybe) {
+    if (maybe) {
+      value(*maybe);
+    } else {
+      w.Null();
+    }
+  }
   void value(const model::SrcPadKey& k) { w.String(model::DisplayName(k)); }
   void value(const model::SinkPadKey& k) { w.String(model::DisplayName(k)); }
   void value(const engine::LinkRefusal& f) { w.String(RefusalText(f)); }
@@ -805,6 +853,7 @@ std::string ToJson(const model::Graph& graph) { return Written(graph); }
 std::string ToJson(const FoundElements& found) { return Written(found); }
 std::string ToJson(const Validation& validation) { return Written(validation); }
 std::string ToJson(const Probe& probe) { return Written(probe); }
+std::string ToJson(const RunSummary& summary) { return Written(summary); }
 std::string ToJson(const Media& media) { return Written(media); }
 std::string ToJson(const std::variant<model::ParsedCaps, std::string>& caps) {
   CapsAnswer a;

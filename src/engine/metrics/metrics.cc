@@ -28,6 +28,7 @@ MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
     m.element = r.element;
     m.age_ms = MeanMs(r.age_total_us, r.age_count);
     m.queue_ms = r.queue_ms;
+    m.queue_full = r.queue_full;
     m.processing_ms = MeanMs(r.processing_total_us, r.cycles);
     m.pending_ms = r.pending_ms;
     m.waiting_ms = MeanMs(r.waited_total_us, r.waited_count);
@@ -39,6 +40,8 @@ MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
     m.lost_buffers = r.lost;
     m.input_buffers = r.in;
     m.output_buffers = r.out;
+    m.in_thread = r.in_thread;
+    m.out_thread = r.out_thread;
   }
   return sample;
 }

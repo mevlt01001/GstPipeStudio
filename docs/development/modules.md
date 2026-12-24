@@ -46,11 +46,12 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`engine.api`](../../src/engine/api) | 2 | What every engine offers, wherever it runs (in this process or in a child process). | – |
+| [`engine.explain`](../../src/engine/explain) | 3 | What sets a running pipeline's pace, in a plain sentence. | Which measured numbers mean which trouble, how sure they must be before anything is said, and what helps against it. |
 | [`engine.local`](../../src/engine/local) | 6 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
 | [`engine.metrics`](../../src/engine/metrics) | 3 | What a run's samples say, and how often they come. | The definition of every measured number. |
 | [`engine.policy`](../../src/engine/policy) | 3 | How long things may take, when a validation has seen enough, and what a run that met a problem ends as. | The numbers and the verdicts. |
 | [`engine.silence`](../../src/engine/silence) | 5 | Names the element a check waited for in vain. | How it is found from what came through each pad, and what to ask about each kind of source that says nothing. |
-| [`engine.supervisor`](../../src/engine/supervisor) | 4 | The engine in child processes: what the engine does, where a crash or a hang cannot reach the caller. | Worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL escalation. |
+| [`engine.supervisor`](../../src/engine/supervisor) | 5 | The engine in child processes: what the engine does, where a crash or a hang cannot reach the caller. | Worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL escalation. |
 | [`engine.verdict`](../../src/engine/verdict) | 5 | What a live pipeline's state means as a run's result. | Which of the things gst.pipeline reports ends a run, as what, and in which words. |
 
 ## Document
@@ -95,7 +96,7 @@ From a definition, blocks or a script to C++, and from C++ to an installed eleme
 | [`forge.script`](../../src/forge/script) | 4 | The studio's element language: a Python-like text for a hole of an element's C++, checked and turned into that C++. | The language: its grammar, the names and types in scope in each kind's hook, the checks and their words, the C++ each line becomes, and how a script is kept in its hole above that C++. |
 | [`forge.spec`](../../src/forge/spec) | 1 | A custom element's definition: what plugin.json says, what kinds of element there are, and when it is right. | Plugin.json's keys, options and defaults; every rule a definition must follow, the kinds of element and what each asks of its ports. |
 | [`forge.store`](../../src/forge/store) | 2 | The custom elements on the disk: one folder each. | The folders' layout, plugin.json's place and the keys it has besides the definition's, what makes a folder an element, how a half-written one is never seen; how a build is remembered, so that only a module that was verified, from the sources as they are, is installed; what makes GStreamer notice a new module. |
-| [`forge.trial`](../../src/forge/trial) | 4 | A custom element tried on a moving test picture. | The pipelines an element is tried and shown in (the test picture, what stands around the element so that its formats and size do not matter), how the pictures before and after it are kept, and when two pictures count as different. |
+| [`forge.trial`](../../src/forge/trial) | 5 | A custom element tried on a moving test picture. | The pipelines an element is tried and shown in (the test picture, what stands around the element so that its formats and size do not matter), how the pictures before and after it are kept, and when two pictures count as different. |
 | [`forge.way`](../../src/forge/way) | 5 | A buffer's way through a custom element, told step by step. | How each kind's way is told: what the locked parts do before and after the work, and the words each line of the script becomes, for someone who has never made an element. |
 | [`forge.workshop`](../../src/forge/workshop) | 6 | Custom elements from a definition to an installed module: the steps and their order. | – |
 
@@ -107,7 +108,7 @@ A pipeline made into a library that other programs load.
 |---|--:|---|---|
 | [`ship.manifest`](../../src/ship/manifest) | 1 | What a packaged pipeline says about itself: its name, its parameters, its open ports. | The text it is embedded as. ship.package writes it into the module it builds; ship.module, inside that module, reads it back. |
 | [`ship.module`](../../src/ship/module) | 6 | A packaged pipeline: one shared library that is both a C module and a GStreamer plugin. | How the runtime's C calls (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and a new start are; and how the same pipeline is an element. |
-| [`ship.package`](../../src/ship/package) | 4 | A pipeline made into a package: a shared library that other programs load. | What is checked before, what is compiled, what the package's folder holds. |
+| [`ship.package`](../../src/ship/package) | 5 | A pipeline made into a package: a shared library that other programs load. | What is checked before, what is compiled, what the package's folder holds. |
 
 ## AI clients
 
@@ -148,7 +149,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.settings`](../../src/ui/settings) | 2 | The window where the user makes the choices the studio keeps. | What there is to choose, and how an AI client that has the studio, another studio or none is shown and changed. |
 | [`ui.sidebar`](../../src/ui/sidebar) | 0 | The rail and the panel it shows: one at a time, or none. | How the panels take turns: a click on another's button shows it, a click on the shown one's hides it. |
 | [`ui.topbar`](../../src/ui/topbar) | 1 | The bar over the window: the menus, the search, what the pipeline is now, Validate, Stop and Run, and the window's own buttons. | What the bar says for a state (a word and its colour), how its buttons follow their commands, and what it leaves out when the window is narrow. |
-| [`ui.trialview`](../../src/ui/trialview) | 5 | The picture before and after a custom element, moving. | How the two are shown side by side in step, and what is said beside them. |
+| [`ui.trialview`](../../src/ui/trialview) | 6 | The picture before and after a custom element, moving. | How the two are shown side by side in step, and what is said beside them. |
 | [`ui.window`](../../src/ui/window) | 10 | The main window: menus, the drawer, the open documents' tabs. | How the panels are laid out, which command is on (commands' rules from the window's and the current tab's state), which tab a file opens in, and when a tab or the window may close. |
 
 ## Computer
@@ -180,7 +181,7 @@ Small modules that belong to no group.
 | [`layoutengine`](../../src/layoutengine) | 0 | Where each box of a graph is drawn. | The layout algorithm (layers from left to right, broken into rows where they get too wide, sorted until few links cross, and moved until the links lie straight). |
 | [`nvidia.badge`](../../src/nvidia/badge) | 0 | Whether a factory gets the NVIDIA badge in listings. | The rule, a name prefix. |
 | [`routing`](../../src/routing) | 0 | Which way a link runs between placed boxes. | The shapes a way may have (right angles, at most four corners) and what makes one better than another: short, few corners, round the boxes, and apart from the links that are there already, but for those of the same pad. |
-| [`wire`](../../src/wire) | 3 | The engine's answers as JSON lines, the form other programs read, and the engine worker's protocol. | Which keys and values a message has. |
+| [`wire`](../../src/wire) | 4 | The engine's answers as JSON lines, the form other programs read, and the engine worker's protocol. | Which keys and values a message has. |
 
 ## Programs
 
@@ -189,7 +190,7 @@ They read arguments and wire the modules; they hold no rule.
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`gps-check`](../../src/programs/gps-check) | 7 | Checks a .conf: its elements, links and formats. | – |
-| [`gps-doctor`](../../src/programs/gps-doctor) | 5 | Whether the studio can run here, and a problem report to send. | – |
+| [`gps-doctor`](../../src/programs/gps-doctor) | 6 | Whether the studio can run here, and a problem report to send. | – |
 | [`gps-edit`](../../src/programs/gps-edit) | 7 | A pipeline document made and changed from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
 | [`gps-element`](../../src/programs/gps-element) | 7 | Makes and changes custom GStreamer elements. | – |
 | [`gps-engine-worker`](../../src/programs/gps-engine-worker) | 7 | The engine in a child process of engine.supervisor. | – |
@@ -199,6 +200,6 @@ They read arguments and wire the modules; they hold no rule.
 | [`gps-monitor`](../../src/programs/gps-monitor) | 7 | Runs a .conf and tells what flows through it. | – |
 | [`gps-project`](../../src/programs/gps-project) | 5 | Projects, folders of pipelines, from the command line. | – |
 | [`gps-run`](../../src/programs/gps-run) | 7 | Runs a .conf for real. | – |
-| [`gps-ship`](../../src/programs/gps-ship) | 5 | Makes a .conf into a shared library for other programs. | – |
+| [`gps-ship`](../../src/programs/gps-ship) | 6 | Makes a .conf into a shared library for other programs. | – |
 | [`gstgpsconf`](../../src/programs/gstgpsconf) | 5 | Libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a GStreamer element named after its file. | – |
 | [`gstpipestudio`](../../src/programs/gstpipestudio) | 11 | The studio's window, one pipeline at work. | – |

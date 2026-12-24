@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -96,8 +97,8 @@ struct ElementReply {
       message;  // "ok" and "", or "error" and why; the rest is then empty
   std::string id, folder, source;  // new, update, the import of a folder: the
                                    // element, its folder, the file to write in
-  std::string
-      module;  // build, install, the import of a module: the module's file
+  // build, install, the import of a module: the module's file
+  std::string module;
   std::vector<std::string>
       factories;  // install, the import of a module: what can be used now
   std::vector<ElementDiagnostic> diagnostics;  // build, analyze; also when it
@@ -233,13 +234,21 @@ struct Validation {
 // {"element","pad","caps"} of its src pad, of any other pad no structures, and
 // no text longer than a few lines.
 std::string ToJson(const Validation& validation);
+struct RunSummary {  // gps-monitor's last line: a RunResult's keys and one more
+  engine::RunResult result;
+  std::optional<engine::Explanation> explanation;
+};
+std::string ToJson(const RunSummary& summary);  // "explanation" as in a Probe
 struct Probe {
   engine::RunResult result;
   std::vector<engine::ElementMetrics> elements;
+  std::optional<engine::Explanation> explanation;
 };
-std::string ToJson(
-    const Probe& probe);  // {"status","message","ms","elements":[..]}
-struct Media {            // what is in a media file
+// {"status","message","ms","elements":[..],"explanation":null|{"kind":"fine|
+// pace|trouble","element","what","help","edit":null|{"op",..}}}; the edit is
+// one of doc.editops.
+std::string ToJson(const Probe& probe);
+struct Media {  // what is in a media file
   std::string path;
   std::uint64_t bytes = 0;
   engine::RunResult result;  // of reading it

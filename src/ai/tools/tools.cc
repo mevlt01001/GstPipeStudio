@@ -173,12 +173,15 @@ const std::vector<Tool>& Tools() {
        "`processingMs`, `waitingMs` (how long a buffer stays in a queue: what "
        "comes after it is slow, not the queue), `queueMs`, `pendingMs`, "
        "`ageMs` (how long ago a live source's buffer arrived), "
-       "`dropRatePercent`; null is unknown. Two good ends: `status` `eos`, it "
+       "`dropRatePercent`; null is unknown. `explanation` says in words what "
+       "sets the pace and what would help, with `edit` ready for "
+       "edit_pipeline; null when it played less than two seconds. Two good "
+       "ends: `status` `eos`, it "
        "played to its end "
        "and its files are finished; `interrupted`, it still played when the "
        "time was up, and its files are cut off there.",
        {{"durationMs", Type::kNumber,
-         "at most how long, 200 to 60000; 1500 when not given"}},
+         "at most how long, 200 to 60000; 3000 when not given"}},
        true,
        ProbePipelineMetrics,
        Use::kWorks},

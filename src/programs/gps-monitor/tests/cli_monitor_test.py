@@ -1,5 +1,6 @@
 """gps-monitor: a line for each sample and one for how it ended; a table for a person."""
 import json
+import re
 import sys
 from clitest import *
 
@@ -21,7 +22,7 @@ def main():
             [("v", "src", "q", "sink"), ("q", "src", "slow", "sink"), ("slow", "src", "k", "sink")]))
         code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "2600", rows=20, columns=100)
         check(code == 0 and seen.endswith(", when its time was up.\n"), f"how it ended: {code} {seen[-200:]!r}")
-        tables = seen.split("\x1b[9A\r")  # each over the one before
+        tables = re.split(r"\x1b\[\d+A\r", seen)  # each over the one before
         check(4 <= len(tables) <= 6 and seen.count("Ctrl+C ends it.") == len(tables) - 1, f"about one a second: {len(tables)}")
         lines = tables[-1].replace("\x1b[K", "").split("\n")
         title, rows = lines[2].split(), {l.split()[0]: l.split()[1:] for l in lines[4:8]}
@@ -30,6 +31,8 @@ def main():
         check(len({len(l) for l in lines[2:8]}) == 1 and len(lines[2]) <= 80, f"columns below each other: {lines[2:8]}")
         check(70 < float(rows["slow"][2]) < 100 and rows["q"][2] == "—", f"who is slow: {rows}")
         check(float(rows["q"][4]) > 10 and rows["slow"][4] == "—", f"where pictures are lost: {rows}")
+        check("\nslow cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through." in tables[-1].replace("\x1b[K", ""),
+              f"and why it is slow: {tables[-1]!r}")
         code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "900", rows=7, columns=20)
         tables = seen.replace("\x1b[K", "").split("\x1b[6A\r")
         check(all(len(l) <= 20 for table in tables for l in table.split("\x1b[J")[0].split("\n")), f"cut to the room: {seen!r}")

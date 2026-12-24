@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "ai/tools/table.h"
 #include "ai/tools/tools.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "engine/policy/policy.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -24,7 +26,7 @@
 namespace gps::ai {
 namespace {
 
-constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 1500;
+constexpr double kMinProbeMs = 200, kMaxProbeMs = 60'000, kProbeMs = 3000;
 constexpr double kReadMs = 10'000;  // how long a media file may be read
 
 Answer No(const std::string& why) { return {why, false}; }
@@ -34,9 +36,11 @@ Answer No(const std::string& why) { return {why, false}; }
 // together.
 class Samples : public engine::RunObserver {
  public:
+  explicit Samples(const model::Plan& plan) : explainer_(plan) {}
   void Log(const std::string&) override {}
   void Sample(const engine::MetricsSample& sample) override {
     std::lock_guard<std::mutex> lock(mutex_);
+    explainer_.Add(sample);
     before_ = last_.empty() ? sample.elements : last_;
     last_ = sample.elements;
     sum_.resize(last_.size());
@@ -55,6 +59,10 @@ class Samples : public engine::RunObserver {
     }
   }
   void Finished(const engine::RunResult&) override {}
+  std::optional<engine::Explanation> why() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return explainer_.Now();
+  }
   std::vector<engine::ElementMetrics> all() {
     std::lock_guard<std::mutex> lock(mutex_);
     for (size_t i = 0; i < before_.size() && i < sum_.size(); ++i) {
@@ -72,6 +80,7 @@ class Samples : public engine::RunObserver {
 
  private:
   std::mutex mutex_;
+  engine::Explainer explainer_;
   std::vector<engine::ElementMetrics> before_, last_, sum_;
 };
 
@@ -79,13 +88,13 @@ wire::Probe Play(engine::Engine& engine, const model::Plan& plan, double ms,
                  const Stop& stop) {
   engine::RunOptions options;
   options.measure = true;
-  const auto samples = std::make_shared<Samples>();
+  const auto samples = std::make_shared<Samples>(plan);
   const os::Moment began = os::Now();
   engine::RunHandle run = engine.Run(plan, {}, options, samples);
   const auto result =
       run.WaitUntil([&] { return stop() || os::MsSince(began) >= ms; },
                     engine::policy::kStopPollMs);
-  return {result, samples->all()};
+  return {result, samples->all(), samples->why()};
 }
 
 }  // namespace

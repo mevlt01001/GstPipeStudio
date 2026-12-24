@@ -7,6 +7,7 @@
 #include <variant>
 
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "model/caps/caps.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -60,23 +61,49 @@ int main() {
     gps::engine::ElementMetrics m;
     m.element = "q";
     m.queue_ms = 1.5;
+    m.queue_full = 0.5;
     m.lost_buffers = 3;
     m.input_buffers = 7;
+    m.in_thread = 1;
+    m.out_thread = 2;
     const gps::engine::MetricsSample s{250, {m}};
     GPS_CHECK_EQ(
         gps::wire::ToJson(s),
         std::string(
             "{\"type\":\"sample\",\"elapsedMs\":250,\"elements\":[{\"element\":"
-            "\"q\",\"ageMs\":null,\"queueMs\":1.5,\"processingMs\":null,"
+            "\"q\",\"ageMs\":null,\"queueMs\":1.5,\"queueFull\":0.5,"
+            "\"processingMs\":null,"
             "\"pendingMs\":null,\"waitingMs\":null,\"processingCycles\":0,"
             "\"dropRatePercent\":null,\"qosProcessed\":0,\"qosDropped\":0,"
             "\"lostBuffers\":3,"
-            "\"inputBuffers\":7,\"outputBuffers\":0}]}"));
+            "\"inputBuffers\":7,\"outputBuffers\":0,"
+            "\"inThread\":1,\"outThread\":2}]}"));
     const auto frame = gps::wire::Frame::Of(gps::wire::SampleLine(s));
     gps::engine::MetricsSample back;
     GPS_CHECK(frame && frame->kind() == gps::wire::Frame::Kind::kSample &&
               frame->Read(back));
     GPS_CHECK_EQ(gps::wire::ToJson(back), gps::wire::ToJson(s));
+  }
+
+  {  // gps-monitor's last line: what set the pace, and the edit that helps
+    using gps::engine::Explanation;
+    gps::wire::RunSummary s;
+    s.result.end = gps::engine::RunResult::End::kEos;
+    GPS_CHECK(gps::wire::ToJson(s).ends_with(",\"explanation\":null}"));
+    s.explanation =
+        Explanation{Explanation::Kind::kTrouble, "a", "slow", "a queue",
+                    gps::engine::QueueAfter{{"a", "src_%u", 1}}};
+    GPS_CHECK(gps::wire::ToJson(s).ends_with(
+        "\"explanation\":{\"kind\":\"trouble\",\"element\":\"a\","
+        "\"what\":\"slow\",\"help\":\"a queue\",\"edit\":{"
+        "\"op\":\"add_after\",\"factory\":\"queue\",\"element\":\"a\","
+        "\"srcPad\":\"src_%u#1\"}}}"));
+    s.explanation->remedy = gps::engine::SetProperty{"a", "sync", "false"};
+    GPS_CHECK(gps::wire::ToJson(s).ends_with(
+        "\"edit\":{\"op\":\"set_property\",\"element\":\"a\","
+        "\"property\":\"sync\",\"value\":\"false\"}}}"));
+    s.explanation->remedy = {};
+    GPS_CHECK(gps::wire::ToJson(s).ends_with("\"edit\":null}}"));
   }
 
   {  // gps-mcp: a document as it is shown
@@ -101,9 +128,10 @@ int main() {
                     "\"templates\":[{\"id\":\"cam#1\",\"template\":\"cam\","
                     "\"parameters\":{\"a\":\"b\"}}]}"));
     GPS_CHECK_EQ(
-        gps::wire::ToJson(gps::wire::Probe{{End::kInterrupted, "", "", 5}, {}}),
+        gps::wire::ToJson(
+            gps::wire::Probe{{End::kInterrupted, "", "", 5}, {}, {}}),
         std::string("{\"status\":\"interrupted\",\"message\":\"\",\"ms\":5,"
-                    "\"elements\":[]}"));
+                    "\"elements\":[],\"explanation\":null}"));
     GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(gps::wire::Validation{{}, {"k"}}),
         "\"complete\":false,\"left\":[\"k\"]}"));

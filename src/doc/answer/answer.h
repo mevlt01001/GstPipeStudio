@@ -10,6 +10,7 @@
 
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "model/plan/plan.h"
 
 namespace gps::doc {
@@ -24,6 +25,8 @@ std::string Said(const engine::RunResult& result);
 // A row an element: what the last second was like. Only the columns that some
 // element knows a number for.
 std::string Said(const Trend& trend);
+// What sets the pace, then what helps.
+std::string Said(const engine::Explanation& explanation);
 
 }  // namespace gps::doc
 

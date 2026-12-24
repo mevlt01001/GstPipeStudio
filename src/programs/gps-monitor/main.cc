@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -19,6 +20,7 @@
 #include "doc/planning/planning.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
@@ -44,13 +46,15 @@ const char* const kHelp =
     R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>] [--json]
 
 Plays a pipeline and measures every element while it plays: how long it takes,
-what waits, what is dropped. Ctrl+C ends it.
+what waits, what is dropped. After a few seconds it says what sets the pace and
+what would help. Ctrl+C ends it.
 
 --timeout-ms <N>   Ends it after this long
 --json             The answer for a program, in a terminal too
 
 In a terminal the answer is a table; a program that reads it gets one line of
-JSON on stdout for each measurement, and one for how it ended. The log of what
+JSON on stdout for each measurement, and one for how it ended, with what set the
+pace in "explanation". The log of what
 happens meanwhile is on stderr; in a terminal it is left out, and 2> log.txt
 keeps it.
 Exit: 0 ended or stopped, 1 failed, 2 wrong arguments or a bad file.
@@ -68,16 +72,18 @@ int Usage(os::JsonOut& out, const std::string& message) {
 
 // Its samples come on the run's thread, one after another.
 struct Print : engine::RunObserver {
-  Print(os::JsonOut& out, std::string title)
-      : out(out), title(std::move(title)) {}
+  Print(os::JsonOut& out, std::string title, const model::Plan& plan)
+      : out(out), title(std::move(title)), explainer(plan) {}
   os::JsonOut& out;
   const std::string title;
   doc::Trend trend;
+  engine::Explainer explainer;
   double drawn_ms = -kDrawEveryMs;
   std::string table;
 
   void Log(const std::string& line) override { out.Log(line); }
   void Sample(const engine::MetricsSample& s) override {
+    explainer.Add(s);
     if (!out.ForPerson()) {
       out.Line(wire::ToJson(s));
       return;
@@ -86,6 +92,7 @@ struct Print : engine::RunObserver {
     if (s.elapsed_ms - drawn_ms < kDrawEveryMs) return;
     drawn_ms = s.elapsed_ms;
     table = "\n\n" + doc::Said(trend) + "\n\n";
+    if (const auto why = explainer.Now()) table += doc::Said(*why) + "\n\n";
     out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it." +
              table);
   }
@@ -136,12 +143,14 @@ int main(int argc, char** argv) {
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
-  engine::RunHandle handle =
-      engine.Run(std::get<model::Plan>(planned), {}, options,
-                 std::make_shared<Print>(out, path));
+  const model::Plan& plan = std::get<model::Plan>(planned);
+  const auto print = std::make_shared<Print>(out, path, plan);
+  engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.Line(out.ForPerson() ? doc::Said(result) : wire::ToJson(result));
+  out.Line(out.ForPerson() ? doc::Said(result)
+                           : wire::ToJson(wire::RunSummary{
+                                 result, print->explainer.Now()}));
   using End = engine::RunResult::End;
   return result.end == End::kError || result.end == End::kRefused ? 1 : 0;
 }

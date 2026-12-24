@@ -47,7 +47,8 @@ struct ElementMetrics {
   // slow elements, and a sink that waits for the clock when no queue is
   // between. What the camera and the network took before is not in it.
   double age_ms = -1;
-  double queue_ms = -1;  // the time a queue holds now
+  double queue_ms = -1;    // the time a queue holds now
+  double queue_full = -1;  // that, of what the queue may hold: 0 to 1
   double processing_ms =
       -1;  // from an input to the next output, the mean of the finished cycles;
            // unknown for a queue, which does no work
@@ -59,6 +60,9 @@ struct ElementMetrics {
   std::int64_t lost_buffers = -1;  // queues: thrown away here, because the
                                    // queue was full (leaky)
   std::uint64_t input_buffers = 0, output_buffers = 0;
+  // The threads that bring its buffers in and take them out, a number for each.
+  // Elements with the same number take turns; 0: not known.
+  int in_thread = 0, out_thread = 0;
 };
 struct MetricsSample {
   double elapsed_ms = 0;                 // since the run began
