@@ -85,8 +85,13 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
     }
   };
 
-  const bool in_place = std::ranges::any_of(
-      r.diagnostics, [&r](const auto& d) { return d.message == r.message; });
+  // A place in the pipeline says it already.
+  const bool in_place =
+      std::ranges::any_of(
+          r.diagnostics,
+          [&r](const auto& d) { return d.message == r.message; }) ||
+      std::ranges::any_of(
+          r.refused, [&r](const auto& l) { return l.reason == r.message; });
   if (r.status == Status::kError && r.absent.empty() && !in_place) {
     add({r.error_element, Sentence(r.message, r.error_element), ""});
   }

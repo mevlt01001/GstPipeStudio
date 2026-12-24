@@ -78,7 +78,9 @@ class Document : public QWidget {
   // work, or "".
   doc::Standing StandingFor(const commands::State& state,
                             const std::string& work) const;
-  void Opened();  // a document is here: show it, check it at once
+  // A document is here: show it, check it at once. asked: the user waits to
+  // hear what is wrong with it.
+  void Opened(bool asked = false);
 
   // The caps a src pad gives, for what can follow it (doc.view).
   std::optional<std::string> OfferOf(const std::string& box,

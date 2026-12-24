@@ -24,7 +24,8 @@ namespace gps::ui {
 class FileFlow {
  public:
   struct Hooks {
-    std::function<void()> opened;   // another document is here
+    // Another document is here; made: out of what the user gave, not a file.
+    std::function<void(bool made)> opened;
     std::function<void()> saved;    // a file or a template was written
     std::function<void(int)> busy;  // +1, then -1: work off the GUI thread
     std::function<void(const std::string&)> say;  // a short word of success

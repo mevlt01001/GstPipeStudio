@@ -62,7 +62,7 @@ void FileFlow::Replace(const std::string& path, Opening open) {
   if (!AskDiscard()) return;
   session_.New();  // what was there is let go: Open does not go over it
   if (auto why = (session_.*open)(path)) prompt_.ShowError(*why);
-  hooks_.opened();
+  hooks_.opened(/*made=*/false);
 }
 
 bool FileFlow::Import() {
@@ -107,7 +107,7 @@ void FileFlow::Take(const model::Graph& graph) {
     g = graph;
     return std::nullopt;
   });
-  hooks_.opened();
+  hooks_.opened(/*made=*/true);
 }
 
 void FileFlow::Begin(const std::string& launch) {

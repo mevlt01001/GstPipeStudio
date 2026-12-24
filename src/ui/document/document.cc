@@ -79,9 +79,9 @@ Document::Document(Shared shared)
       log_(new LogPane),
       files_(session_, library_, prompt_, background_,
              {.opened =
-                  [this] {
+                  [this](bool made) {
                     edits_.arrangement().Clear();  // of another document
-                    Opened();
+                    Opened(made);
                     emit FileChanged();
                   },
               .saved =
@@ -382,12 +382,13 @@ doc::Standing Document::StandingFor(const commands::State& state,
   return doc::StandingOf(facts);
 }
 
-void Document::Opened() {
+void Document::Opened(bool asked) {
   problems_->Show({}, "Not checked yet: press Check.");
-  edits_.WithFactories(doc::FactoriesOf(session_, session_.graph()), [this] {
+  const auto needed = doc::FactoriesOf(session_, session_.graph());
+  edits_.WithFactories(needed, [this, asked] {
     ShowDocument();
     canvas_->Open();
-    runs_.CheckNow(false);
+    runs_.CheckNow(asked);
   });
 }
 

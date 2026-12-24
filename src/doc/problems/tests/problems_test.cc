@@ -69,6 +69,12 @@ int main() {
                "linked.");
   GPS_CHECK(!p[0].remedy);
 
+  Validation at_once = RefusedLink(words, {"videoconvert"});
+  at_once.report.status = Status::kError;  // the other links had settled
+  at_once.report.message = words;
+  p = ProblemsOf(at_once);
+  GPS_CHECK(p.size() == 1 && p[0].element == "scale" && p[0].remedy);
+
   std::puts("-- formats that did not meet once it played: said at the link");
   Validation unmet;
   unmet.report.status = Status::kError;
