@@ -1,7 +1,7 @@
 // support.h – a problem report the user sends as a GitHub issue.
-// Secret: what a report holds and in what order, what never leaves the computer
-// (the home folder, the user's and the host's name), how long a line may be,
-// and how a report fits in an issue's link (the oldest log lines go first).
+// Secret: what a report holds and in what order, how the user's and the host's
+// name are kept out of it, how long a line may be, and how a report fits in an
+// issue's link (the oldest log lines go first).
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_SUPPORT_SUPPORT_H_
 #define GPS_DOC_SUPPORT_SUPPORT_H_
