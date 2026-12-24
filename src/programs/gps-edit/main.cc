@@ -10,9 +10,10 @@
 //       what a link shows; the pad as in the .conf: src, src_%u#0
 //   gps-edit after <pipeline.conf> <element> <src pad>
 //       the factories that can follow it
-//   gps-edit layout <pipeline.conf> [<sizes JSON | ->]
-//       where its boxes go; {"<box>":{"width","height"}}, and "x","y" of one
-//       that stays
+//   gps-edit layout <pipeline.conf> [<sizes JSON | ->] [--width <pixels>]
+//       where its boxes go, in rows no wider than that, and which way the links
+//       run; {"<box>":{"width","height"}}, "pads":{"<pad>":<from the top>}, and
+//       "x","y" of one that stays
 //   gps-edit part <pipeline.conf> <box>...
 //       them and the links between them as a .conf text, for add_part
 //   gps-edit versions <pipeline.conf>
@@ -33,7 +34,9 @@
 // wires the modules and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
+#include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <iostream>
 #include <iterator>
 #include <map>
@@ -67,6 +70,7 @@
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
+#include "routing/routing.h"
 #include "wire/wire.h"
 
 namespace {
@@ -93,7 +97,8 @@ Its picture
   link <pipeline.conf> <element> <pad>    What the link from a src pad shows
   flows <pipeline.conf>                   Checks it: what each link carries
   after <pipeline.conf> <element> <pad>   The elements that can come next
-  layout <pipeline.conf> [<sizes | ->]    Where the boxes go
+  layout <pipeline.conf> [<sizes | ->] [--width <pixels>]
+                                          Where the boxes go, and the links
   part <pipeline.conf> <box>...           Some of it, to add to another
 
 Templates: pipelines used as one box in others
@@ -123,7 +128,7 @@ const char* const kUsage =
     "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
     "| flows <pipeline.conf> "
     "| after <pipeline.conf> <element> <src pad> "
-    "| layout <pipeline.conf> [<sizes JSON | ->] "
+    "| layout <pipeline.conf> [<sizes JSON | ->] [--width <pixels>] "
     "| part <pipeline.conf> <box>... "
     "| versions <pipeline.conf> | restore <pipeline.conf> <saved> "
     "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
@@ -248,8 +253,7 @@ int Flows(os::JsonOut& out, doc::Session& session) {
   return 0;
 }
 
-// view, box, link, after, part and layout: what the document shows, on an open
-// session.
+// view, box, link, after and part: what the document shows, on an open session.
 int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
            const doc::Session& session, gps::engine::Engine& engine) {
   doc::Library library(engine);
@@ -300,7 +304,7 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
       w.String(f);
     }
     w.End();
-  } else if (args[0] == "part") {
+  } else {  // part
     const std::set<std::string> boxes(args.begin() + 2, args.end());
     const gps::model::Graph part = doc::PartOf(session.graph(), boxes);
     for (const std::string& box : boxes) {
@@ -311,45 +315,73 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
       }
     }
     w.Key("text").String(doc::WriteConf(part));
-  } else {  // layout
-    std::map<std::string, doc::BoxSize> sizes;
-    std::map<std::string, gps::layoutengine::Placed> kept;
-    if (args.size() == 3) {
-      const auto given = gps::json::Parse(Input(args[2]));
-      if (!given || given->type != gps::json::Value::Type::kObject) {
-        return Usage(out,
-                     "the sizes are a JSON object: {\"<box>\":"
-                     "{\"width\":..,\"height\":..}}");
-      }
-      for (const auto& [box, size] : given->members) {
-        const gps::json::Value* width = size.Find("width");
-        const gps::json::Value* height = size.Find("height");
-        if (width && height) sizes[box] = {width->number, height->number};
-        const gps::json::Value* x = size.Find("x");
-        const gps::json::Value* y = size.Find("y");
-        if (x && y) kept[box] = {x->number, y->number};
-      }
-    }
-    w.Key("boxes").BeginArray();
-    for (const auto& [box, at] : doc::Placement(session.graph(), sizes, kept)) {
-      const auto it = sizes.find(box);
-      const doc::BoxSize size =
-          it == sizes.end() ? doc::kUnmeasured : it->second;
-      w.BeginObject()
-          .Key("id")
-          .String(box)
-          .Key("x")
-          .Number(at.x)
-          .Key("y")
-          .Number(at.y)
-          .Key("width")
-          .Number(size.width)
-          .Key("height")
-          .Number(size.height)
-          .End();
-    }
-    w.End();
   }
+  out.Line(w.End().str());
+  return 0;
+}
+
+// Where the boxes go and which way the links run. args: the sizes, --width and
+// its number, both, or none.
+int LaidOut(os::JsonOut& out, std::vector<std::string> args,
+            const doc::Session& session) {
+  double width = 0;
+  if (const auto flag = std::ranges::find(args, "--width");
+      flag != args.end()) {
+    char* end = nullptr;
+    if (flag + 1 != args.end()) width = std::strtod(flag[1].c_str(), &end);
+    if (!end || *end || width <= 0) {
+      return Usage(out, "--width needs a number of pixels");
+    }
+    args.erase(flag, flag + 2);
+  }
+  if (args.size() > 1) return Usage(out, kUsage);
+  std::map<std::string, doc::BoxSize> sizes;
+  std::map<std::string, gps::layoutengine::Placed> kept;
+  if (!args.empty()) {
+    const auto given = gps::json::Parse(Input(args[0]));
+    if (!given || given->type != gps::json::Value::Type::kObject) {
+      return Usage(out,
+                   "the sizes are a JSON object: {\"<box>\":"
+                   "{\"width\":..,\"height\":..}}");
+    }
+    for (const auto& [box, size] : given->members) {
+      const gps::json::Value* wide = size.Find("width");
+      const gps::json::Value* high = size.Find("height");
+      if (wide && high) sizes[box] = {wide->number, high->number, {}};
+      if (const gps::json::Value* pads = size.Find("pads")) {
+        for (const auto& [pad, down] : pads->members) {
+          sizes[box].pads[pad] = down.number;
+        }
+      }
+      const gps::json::Value* x = size.Find("x");
+      const gps::json::Value* y = size.Find("y");
+      if (x && y) kept[box] = {x->number, y->number};
+    }
+  }
+  const auto places = doc::Placement(session.graph(), sizes, kept, width);
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
+  w.Key("boxes").BeginArray();
+  for (const auto& [box, at] : places) {
+    const doc::BoxSize size = doc::SizeOf(sizes, box);
+    w.BeginObject().Key("id").String(box);
+    w.Key("x").Number(at.x).Key("y").Number(at.y);
+    w.Key("width").Number(size.width).Key("height").Number(size.height).End();
+  }
+  w.End().Key("links").BeginArray();
+  const auto ways = doc::WaysOf(session.graph(), sizes, places);
+  for (std::size_t i = 0; i < ways.size(); ++i) {
+    const auto& l = session.graph().links()[i];
+    w.BeginObject().Key("src").String(l.src.element);
+    w.Key("srcPad").String(gps::model::PadText(l.src));
+    w.Key("sink").String(l.sink.element).Key("sinkPad").String(l.sink.name);
+    w.Key("way").BeginArray();
+    for (const gps::routing::Point& p : ways[i]) {
+      w.BeginArray().Number(p.x).Number(p.y).End();
+    }
+    w.End().End();
+  }
+  w.End();
   out.Line(w.End().str());
   return 0;
 }
@@ -415,7 +447,7 @@ int main(int argc, char** argv) {
       ((command == "box" || command == "restore") && args.size() == 3) ||
       ((command == "link" || command == "after") && args.size() == 4) ||
       (command == "part" && args.size() >= 3) ||
-      (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
+      (command == "layout" && args.size() >= 2 && args.size() <= 5) ||
       (command == "recover" && args.size() == 3);
   if (!fits) return Usage(out, kUsage);
   const std::string path =
@@ -450,8 +482,11 @@ int main(int argc, char** argv) {
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
   }
   if (command == "flows") return Flows(out, session);
+  if (command == "layout") {
+    return LaidOut(out, {args.begin() + 2, args.end()}, session);
+  }
   if (command == "view" || command == "box" || command == "link" ||
-      command == "after" || command == "layout" || command == "part") {
+      command == "after" || command == "part") {
     return Viewed(out, args, session, engine);
   }
   gps::json::Writer w;
