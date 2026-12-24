@@ -11,7 +11,6 @@
 #include <gst/base/gstbasetransform.h>
 #include <gst/gst.h>
 
-#include "gst/base/gst.h"
 #include "gst/value/value.h"
 
 namespace gps::gst {
