@@ -103,9 +103,12 @@ Standing StandingOf(const Facts& facts) {
     case Verdict::kNone:
       break;
   }
-  return {Tone::kQuiet, "Not checked",
-          facts.held ? "New on this computer: look it over, then press Check."
-                     : "Not checked yet: press Check."};
+  if (facts.held) {
+    return {.word = "Not checked",
+            .sentence = "New on this computer: look it over, then press Check.",
+            .check_first = true};
+  }
+  return {Tone::kQuiet, "Not checked", "Not checked yet: press Check."};
 }
 
 Standing StandingOf(const ElementFacts& facts) {

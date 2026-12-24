@@ -129,6 +129,7 @@ TopBar::TopBar(QMenuBar* menus, const Actions& actions, QWidget* parent)
       redo_(Button(actions.redo, "BarIcon")),
       search_(new Field(actions.search)),
       word_(new QToolButton),
+      check_(Button(actions.check, "Check")),
       run_(Button(actions.run, "Run")),
       stop_(Button(actions.stop, "Stop")) {
   setObjectName("TopBar");
@@ -164,7 +165,7 @@ TopBar::TopBar(QMenuBar* menus, const Actions& actions, QWidget* parent)
   word_->setFocusPolicy(Qt::NoFocus);
   connect(word_, &QToolButton::clicked, this, [this] { emit WordPressed(); });
   row_->addWidget(word_);
-  row_->addWidget(Button(actions.check, "Check"));
+  row_->addWidget(check_);
   run_->setIcon(qtui::IconOf(qtui::Icon::kRun, qtui::Ink::kOnRun));
   stop_->setIcon(qtui::IconOf(qtui::Icon::kStop, qtui::Ink::kError));
   for (QToolButton* b : {run_, stop_}) {
@@ -223,8 +224,11 @@ void TopBar::ShowStanding(const doc::Standing& standing, bool running) {
   const auto look = LookOf(standing.tone);
   word_->setIcon(look ? qtui::IconOf(look->icon, look->ink) : QIcon());
   word_->setProperty("tone", ToneName(standing.tone));
-  word_->style()->unpolish(word_);  // the sheet looks at the tone again
-  word_->style()->polish(word_);
+  check_->setObjectName(standing.check_first ? "Primary" : "Check");
+  for (QToolButton* drawn : {word_, check_}) {  // the sheet looks at it again
+    drawn->style()->unpolish(drawn);
+    drawn->style()->polish(drawn);
+  }
   run_->setVisible(!running);
   stop_->setVisible(running);
   Fit();

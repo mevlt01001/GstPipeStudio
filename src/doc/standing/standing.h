@@ -22,6 +22,7 @@ struct Standing {
   std::string word;      // "Checked", "2 problems"; "": nothing to say
   std::string sentence;  // one line, whatever its length
   bool can_cancel = false;
+  bool check_first = false;  // pressing Check is what comes next
 };
 
 struct Facts {
