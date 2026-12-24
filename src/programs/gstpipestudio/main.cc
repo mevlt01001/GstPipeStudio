@@ -99,28 +99,27 @@ int main(int argc, char** argv) {
                                       ? engine.Version()
                                       : gps::model::VersionInfo{});
   };
-  gps::ui::Window window(engine,
-                         {places.TemplateLibraries(),
-                          {places.package_kit, places.plugins},
-                          {places.plugins, places.element_sdk},
-                          places.backups,
-                          places.projects,
-                          places.trash,
-                          places.home + "/workspace/GstPipeStudio",
-                          places.window,
-                          {{places.home, places.agent_plugin},
-                           os::Exists(places.mcp) ? places.mcp : ""},
-                          {places.examples, places.licenses,
-                           [home = places.home] {
-                             return doc::ReportFrom(
-                                 os::ReadMachine(), os::Version(),
+  gps::ui::Window window(
+      engine,
+      {places.TemplateLibraries(),
+       {places.package_kit, places.plugins},
+       {places.plugins, places.element_sdk},
+       places.backups,
+       places.projects,
+       places.trash,
+       places.home + "/workspace/GstPipeStudio",
+       places.window,
+       {{places.home, places.agent_plugin},
+        os::Exists(places.mcp) ? places.mcp : ""},
+       {places.examples, places.licenses,
+        [home = places.home] {
+          return doc::ReportFrom(os::ReadMachine(), os::Version(),
                                  gst::LibraryVersion(), home);
-                           }},
-                          places.mcp_audit,
-                          places.home,
-                          doc::KnownFiles(places.known, {places.examples,
-                                                         places.templates})},
-                         check);
+        }},
+       places.mcp_audit,
+       places.home,
+       doc::KnownFiles(places.known, {places.examples, places.templates})},
+      check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,
                    [&settings](gps::qtui::Scheme chosen) {

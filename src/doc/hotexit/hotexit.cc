@@ -22,8 +22,7 @@ std::optional<std::chrono::milliseconds> HotExit::DueIn(os::Moment now) const {
                   std::chrono::ceil<std::chrono::milliseconds>(*due_ - now));
 }
 
-std::optional<std::string> HotExit::Write(const Session& session,
-                                           bool held) {
+std::optional<std::string> HotExit::Write(const Session& session, bool held) {
   due_.reset();
   if (!session.modified()) {
     Drop();

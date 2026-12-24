@@ -565,9 +565,10 @@ void NothingIsHeard() {
   std::puts("-- a device is opened, and given nothing");
   if (!Installed("alsasink")) return;
   const gps::os::TempFolder folder("gps-standin");
-  const std::string heard = folder.path() + "/heard",
-                    text = "audiotestsrc num-buffers=20 ! alsasink device=\"file:" +
-                           heard + ",raw\"";
+  const std::string
+      heard = folder.path() + "/heard",
+      text = "audiotestsrc num-buffers=20 ! alsasink device=\"file:" + heard +
+             ",raw\"";
   GPS_CHECK_EQ(Play(text).end, "eos");
   GPS_CHECK(gps::os::ReadFile(heard).value_or("").empty());
   GPS_CHECK_EQ(Play(text, false).end, "eos");  // a run
@@ -575,7 +576,8 @@ void NothingIsHeard() {
   // What a run would stop at is still found.
   GPS_CHECK(Play("audiotestsrc ! alsasink device=nosuchcard").end != "eos");
   GPS_CHECK(Play("audiotestsrc num-buffers=5 ! audio/x-raw,rate=8001 ! "
-                 "alsasink device=null").end == "eos");
+                 "alsasink device=null")
+                .end == "eos");
 }
 
 }  // namespace

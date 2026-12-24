@@ -33,8 +33,8 @@ class FileFlow {
   struct Hooks {
     std::function<void(From)> opened;  // another document is here
     std::function<void()> refused;     // an import came to nothing
-    std::function<void()> saved;    // a file or a template was written
-    std::function<void(int)> busy;  // +1, then -1: work off the GUI thread
+    std::function<void()> saved;       // a file or a template was written
+    std::function<void(int)> busy;     // +1, then -1: work off the GUI thread
     std::function<void(const std::string&)> say;  // a short word of success
     std::function<void()> changed_on_disk;  // not saved: that is asked first
   };
@@ -68,7 +68,7 @@ class FileFlow {
   void Read(const std::string& launch, std::int64_t probe_ms,
             const std::function<void()>& before,
             const std::function<void(const std::string&)>& refused);
-  bool OpenLink(const std::string& link);  // as Import
+  bool OpenLink(const std::string& link);           // as Import
   void Take(const model::Graph& graph, From from);  // it is the document now
 
   doc::Session& session_;
