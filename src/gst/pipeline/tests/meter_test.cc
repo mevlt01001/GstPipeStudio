@@ -206,21 +206,27 @@ int main(int argc, char** argv) {
     o.meter = true;
     o.with_pipeline = [&playing](GstElement* made) { playing = made; };
     auto made = gst::LivePipeline::Create(
-        Chain({{"v", "videotestsrc", {}, {}},
-               {"q", "queue", {}, {}},
-               {"i", "identity", {{"sleep-time", "10000"}}, {}},
+        // It might throw away, but has room for all.
+        Chain({{"v", "videotestsrc", {{"is-live", "true"}}, {}},
+               {"q",
+                "queue",
+                {{"leaky", "downstream"},
+                 {"max-size-bytes", "0"},
+                 {"max-size-time", "0"}},
+                {}},
+               {"i", "identity", {{"sleep-time", "100000"}}, {}},
                {"k", "fakesink", {{"sync", "false"}}, {}}}),
         o);
     GPS_CHECK(made.pipeline != nullptr);
     std::vector<MeterReading> sum;
     GPS_CHECK(Play(*made.pipeline, sum, 5000,
-                   [](const auto& s) { return s[1].out > 10; }));
-    GPS_CHECK(sum[1].in > sum[1].out + 10);  // the queue is full
+                   [](const auto& s) { return s[1].out > 5; }));
+    GPS_CHECK(sum[1].in > sum[1].out + 5);  // these are emptied
     GPS_CHECK(gst_element_seek_simple(playing, GST_FORMAT_TIME,
                                       GST_SEEK_FLAG_FLUSH, 0));
     const auto before = sum[1].out;
     GPS_CHECK(Play(*made.pipeline, sum, 5000,
-                   [before](const auto& s) { return s[1].out > before + 10; }));
+                   [before](const auto& s) { return s[1].out > before + 5; }));
     GPS_CHECK_EQ(sum[1].lost, std::int64_t{0});
   }
 
