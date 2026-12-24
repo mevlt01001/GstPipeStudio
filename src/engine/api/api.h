@@ -42,8 +42,11 @@ struct RunResult {
 // is unknown.
 struct ElementMetrics {
   std::string element;
-  double age_ms = -1;  // live pipelines: how late an outgoing buffer is against
-                       // the clock, the mean
+  // With a live source: how long ago an outgoing picture arrived here, the
+  // mean. It grows with everything that held the picture on the way: queues,
+  // slow elements, and a sink that waits for the clock when no queue is
+  // between. What the camera and the network took before is not in it.
+  double age_ms = -1;
   double queue_ms = -1;  // the time a queue holds now
   double processing_ms =
       -1;  // from an input to the next output, the mean of the finished cycles

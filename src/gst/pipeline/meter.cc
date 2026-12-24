@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include <gst/base/gstbasesrc.h>
 #include <gst/gst.h>
 
 #include "model/meter/meter.h"
@@ -46,8 +45,7 @@ struct Meter::Impl {
   };
 
   GstElement* pipeline;
-  std::atomic<bool> live{
-      false};             // turns true once, perhaps while data already flows
+  bool live = false;      // Read()'s own; turns true once
   std::list<Node> nodes;  // a list: probes point into it
   std::mutex probes_mutex;
   std::list<Probe> probes;
@@ -76,10 +74,35 @@ struct Meter::Impl {
         OnData, &p, nullptr);
   }
 
+  // Whether what comes out of the pad comes from a live source: the question
+  // goes upstream to it, through every bin. A source that is not connected yet
+  // (rtspsrc) says no at first.
+  static bool IsLive(GstPad* src) {
+    GstQuery* question = gst_query_new_latency();
+    gboolean live = FALSE;
+    if (gst_pad_query(src, question)) {
+      gst_query_parse_latency(question, &live, nullptr, nullptr);
+    }
+    gst_query_unref(question);
+    return live == TRUE;
+  }
+  // Asked of every src pad: a source the host program owns is not watched, and
+  // a sink that does not wait for the clock says no for its source.
+  bool AnyLive() {
+    std::vector<GstPad*> pads;
+    {
+      std::lock_guard<std::mutex> lock(probes_mutex);
+      for (const Probe& p : probes) {
+        if (p.is_src) pads.push_back(p.pad);  // the probe keeps it
+      }
+    }
+    return std::any_of(pads.begin(), pads.end(), IsLive);
+  }
+
   // How late the buffer is: the pipeline's running time minus the buffer's; -1
   // when it cannot be told.
-  std::int64_t AgeUs(Probe& p, GstBuffer* buffer) {
-    if (!live || !GST_BUFFER_PTS_IS_VALID(buffer)) return -1;
+  std::int64_t AgeUs(Probe& p, GstBuffer* buffer) const {
+    if (!GST_BUFFER_PTS_IS_VALID(buffer)) return -1;
     GstClockTime running = GST_CLOCK_TIME_NONE;
     {
       std::lock_guard<std::mutex> lock(p.segment_mutex);
@@ -151,9 +174,6 @@ void Meter::Watch(const std::string& name, GstElement* element) {
   Impl::Node& node = impl_->nodes.emplace_back();
   node.name = name;
   node.element = GST_ELEMENT(gst_object_ref(element));
-  if (GST_IS_BASE_SRC(element) && gst_base_src_is_live(GST_BASE_SRC(element))) {
-    impl_->live = true;
-  }
   std::vector<GstPad*> pads;
   GST_OBJECT_LOCK(element);
   for (GList* l = element->pads; l; l = l->next) {
@@ -169,8 +189,6 @@ void Meter::Watch(const std::string& name, GstElement* element) {
 void Meter::WatchPad(const std::string& name, GstPad* pad) {
   if (Impl::Node* node = impl_->Find(name)) impl_->Attach(*node, pad);
 }
-
-void Meter::Live() { impl_->live = true; }
 
 void Meter::Qos(const std::string& name, GstMessage* message) {
   Impl::Node* node = impl_->Find(name);
@@ -194,6 +212,7 @@ void Meter::Qos(const std::string& name, GstMessage* message) {
 
 std::vector<model::MeterReading> Meter::Read() {
   std::vector<model::MeterReading> all;
+  impl_->live = impl_->live || impl_->AnyLive();
   for (Impl::Node& n : impl_->nodes) {
     model::MeterReading& r = all.emplace_back();
     r.element = n.name;
@@ -201,8 +220,12 @@ std::vector<model::MeterReading> Meter::Read() {
     r.out = n.out.exchange(0);
     r.cycles = n.cycles.exchange(0);
     r.processing_total_us = n.processing_total_us.exchange(0);
-    r.age_count = n.age_count.exchange(0);
-    r.age_total_us = n.age_total_us.exchange(0);
+    const std::uint64_t ages = n.age_count.exchange(0);
+    const std::int64_t age_total_us = n.age_total_us.exchange(0);
+    if (impl_->live) {  // what a file gives has no age
+      r.age_count = ages;
+      r.age_total_us = age_total_us;
+    }
     if (const std::int64_t since = n.pending_since_us; since && n.has_src_pad) {
       r.pending_ms =
           std::max<std::int64_t>(0, g_get_monotonic_time() - since) / 1000.0;

@@ -8,9 +8,12 @@
 #include <utility>
 #include <vector>
 
+#include <gst/base/gstbasesink.h>
 #include <gst/gst.h>
 
+#include "gst/pipeline/bin_host.h"
 #include "gst/pipeline/pipeline.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "testing/check.h"
 
@@ -59,7 +62,7 @@ bool Play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
       const MeterReading& n = now[i];
       s.element = n.element;
       s.in += n.in, s.out += n.out, s.cycles += n.cycles,
-          s.age_count += n.age_count;
+          s.age_count += n.age_count, s.age_total_us += n.age_total_us;
       s.qos_processed += n.qos_processed, s.qos_dropped += n.qos_dropped;
       s.pending_ms = n.pending_ms, s.queue_ms = n.queue_ms;
     }
@@ -100,6 +103,67 @@ int main(int argc, char** argv) {
     GPS_CHECK(
         Play(*p, sum, 3000, [](const auto& s) { return s[0].age_count > 0; }));
     GPS_CHECK(sum[1].queue_ms >= 0 && sum[0].queue_ms < 0);
+  }
+
+  // The live source is inside a bin, as a camera's is in rtspsrc. What holds a
+  // picture on the way makes it older by just that much.
+  std::puts("-- a live source inside an element, and a known delay behind it");
+  {
+    gst::BinDefinition camera;
+    camera.name = "gpsmetertestcamera";
+    camera.type = "GpsMeterTestCamera";
+    camera.long_name = camera.description = "A camera";
+    camera.plan.elements = {{"v", "videotestsrc", {{"is-live", "true"}}, {}}};
+    const std::string pad = model::OpenName("v", "src");
+    camera.pads = {{pad, true, "video/x-raw"}};
+    GPS_CHECK(!gst::PluginLoad(nullptr).Define(camera));
+    Plan plan =
+        Chain({{"c", "gpsmetertestcamera", {}, {}},
+               {"q", "queue", {{"min-threshold-time", "200000000"}}, {}},
+               {"i", "identity", {{"sleep-time", "20000"}}, {}},
+               {"k", "fakesink", {}, {}}});
+    plan.links[0].src.template_name = pad;
+    auto p = Make(plan);
+    std::vector<MeterReading> sum;
+    GPS_CHECK(
+        Play(*p, sum, 5000, [](const auto& s) { return s[2].age_count > 30; }));
+    const auto age_ms = [&sum](size_t i) {
+      return static_cast<double>(sum[i].age_total_us) / 1000 /
+             static_cast<double>(sum[i].age_count);
+    };
+    const double source = age_ms(0), queue = age_ms(1) - source,
+                 slow = age_ms(2) - age_ms(1);
+    std::printf("   source %.1f ms, queue +%.1f ms, slow +%.1f ms\n", source,
+                queue, slow);
+    GPS_CHECK(source >= 0 && source < 30);
+    // The newest picture's own 33 ms count as held.
+    GPS_CHECK(queue > 160 && queue < 230);
+    GPS_CHECK(slow > 19 && slow < 40);
+  }
+
+  std::puts("-- an element that begins to hold pictures: the sink hears of it");
+  {
+    GstElement* playing = nullptr;
+    Plan plan = Chain({{"v", "videotestsrc", {{"is-live", "true"}}, {}},
+                       {"mix", "compositor", {}, {}},
+                       {"k", "fakesink", {{"sync", "true"}}, {}}});
+    plan.links[0].sink.name = "sink_%u";
+    plan.params = {{"held", "mix", "latency"}};
+    gst::Options o;
+    o.with_pipeline = [&playing](GstElement* made) { playing = made; };
+    auto made = gst::LivePipeline::Create(plan, o);
+    GPS_CHECK(made.pipeline != nullptr);
+    GstElement* sink = gst_bin_get_by_name(GST_BIN(playing), "k");
+    // What the sink waits, once the pipeline has said all it had to say.
+    const auto waits = [&] {
+      for (int i = 0; i < 10; ++i) made.pipeline->PollBus(50);
+      return gst_base_sink_get_latency(GST_BASE_SINK(sink));
+    };
+    made.pipeline->Play();
+    const GstClockTime before = waits();
+    GPS_CHECK(!made.pipeline->SetParam("held", "300000000"));
+    GPS_CHECK_EQ(waits(), before + 300 * GST_MSECOND);
+    gst_object_unref(sink);
   }
 
   // parsebin and funnel, not decodebin and compositor: decodebin's pick

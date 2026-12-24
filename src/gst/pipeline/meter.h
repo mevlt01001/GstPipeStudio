@@ -30,7 +30,6 @@ class Meter {
   void WatchPad(
       const std::string& name,
       _GstPad* pad);  // a pad that came later; one it has already is ignored
-  void Live();        // the pipeline is live: buffers have an age
   void Qos(const std::string& name,
            _GstMessage* message);  // a name it does not watch is ignored
   std::vector<model::MeterReading>

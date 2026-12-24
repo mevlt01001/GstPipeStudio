@@ -16,7 +16,9 @@ struct MeterReading {
   std::uint64_t in = 0, out = 0;  // buffers through its sink pads, its src pads
   std::uint64_t cycles = 0;       // an input followed by an output
   std::int64_t processing_total_us = 0;  // of those cycles
-  std::uint64_t age_count = 0;           // outgoing buffers whose age is known
+  // Outgoing buffers whose age is known: how long ago the source stamped the
+  // buffer. A live source stamps it when it arrives here.
+  std::uint64_t age_count = 0;
   std::int64_t age_total_us = 0;
   std::uint64_t qos_processed = 0,
                 qos_dropped = 0;  // buffers its QoS messages told about
