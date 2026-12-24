@@ -4,11 +4,12 @@
 // stays in its place with its name, pads and values, but of its own work
 // nothing is done: only what every sink does for the clock and the first
 // picture. What it accepts is still what is checked. What another element
-// writes on the side (a playlist, the notes of a first pass) goes to a folder
-// that is deleted. What a camera's source sends back to the camera is let
-// through: it asks for the pictures. An element that writes or sends, and says
-// so neither in its class nor by a property that names the place, is not known
-// here.
+// writes on the side (a playlist, the notes of a first pass, a copy of the raw
+// pictures) goes to a folder that is deleted, or is not written. What a
+// camera's source sends back to the camera is let through: it asks for the
+// pictures. So is the model nvinfer makes and keeps: the first check makes it.
+// An element that writes or sends, and says so neither in its class nor by a
+// property, is not known here: an add-on does in its own code what it wants.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_GST_STANDIN_STANDIN_H_
 #define GPS_GST_STANDIN_STANDIN_H_

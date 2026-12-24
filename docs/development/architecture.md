@@ -59,8 +59,10 @@ flowchart LR
 A check is not a guess from pad descriptions. It builds the pipeline, starts it until every link has agreed on a format, and
 stops it. An output that leads nowhere gets a temporary end, so an unfinished pipeline can be checked too. Video sinks draw
 into a window that is never shown (`gst.unseen`), and an element that writes a file or sends over the network takes what comes
-and lets it go (`gst.standin`): a check, and an import that plays what it imports, change nothing outside the program. What a
-run would stop at is still said: no file is named, its folder is not there. `engine.policy` holds how long each step may take.
+and lets it go (`gst.standin`): a check, and an import that plays what it imports, write none of the pipeline's files. What a
+run would stop at is still said: no file is named, its folder is not there. An add-on does in its own code what it wants, and
+`nvinfer` keeps the model it makes. The module's test asks every installed element for a property that may name a file it
+writes, and fails for one nobody has looked at. `engine.policy` holds how long each step may take.
 When nothing comes in that time, `engine.silence` names the element it stopped at, by what came through each pad.
 
 ## What is measured
