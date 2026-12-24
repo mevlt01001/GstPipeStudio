@@ -2,9 +2,9 @@
 // stdout, its help, its version, and its stop signals.
 // Secret: file descriptors, signals, terminals, what a shell takes for one
 // word, where the program is, what it was called and which version it is. A
-// plugin that prints to stdout cannot
-// break the answer; SIGINT and SIGTERM become a stop request, and the process
-// ends on its own a set time later even if GStreamer hangs.
+// plugin that prints to stdout cannot break the answer; SIGINT and SIGTERM
+// become a stop request, and the process ends on its own a set time later even
+// if GStreamer hangs.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_OS_CLI_CLI_H_
 #define GPS_OS_CLI_CLI_H_
