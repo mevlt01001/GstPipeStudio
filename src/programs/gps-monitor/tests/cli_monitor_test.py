@@ -1,6 +1,7 @@
 """gps-monitor: a line for each sample and one for how it ended; a table for a person."""
 import json
 import re
+import socket
 import sys
 from clitest import *
 
@@ -54,6 +55,16 @@ def main():
         check("It keeps up" not in out and '"silence":{"element":"t"' in out, "and never that it keeps up")
         code, seen = t.at_terminal("gps-run", stuck, stop_at="at the beginning of each.")
         check(code == 1 and seen.count(why) == 2 and "✗ Stopped after" in seen, f"gps-run tells while it waits, and at the end: {seen!r}")
+
+        # ---- a camera that takes the call and says nothing: that is told, and not that its output never came
+        with socket.create_server(("127.0.0.1", 0)) as camera:
+            silent = t.write("silent.conf", conf(
+                [("cam", "rtspsrc", {"location": f"rtsp://127.0.0.1:{camera.getsockname()[1]}/s"}), ("d", "rtph264depay", {}), ("k", "fakesink", {})],
+                [("cam", "stream_%u#0", "d", "sink"), ("d", "src", "k", "sink")]))
+            code, out, err = t.run("gps-monitor", silent, "--timeout-ms", "5700")
+        last = json.loads(out.strip().splitlines()[-1])
+        check(last["message"].startswith("Nothing came from cam in ") and last["message"].endswith("Is the camera on, and is its address right?"),
+              f"a silent camera: {last}")
 
         code, seen = t.at_terminal("gps-monitor", "--json", plan, "--timeout-ms", "600", log=t.path("log.txt"))
         check(code == 0 and all(json.loads(l) for l in seen.split("\n") if l), "--json on a terminal")

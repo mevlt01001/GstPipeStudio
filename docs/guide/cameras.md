@@ -20,11 +20,13 @@ gps-run examples/network-camera.conf address=rtsp://192.168.1.10/stream1
 
 | You see | Do this |
 |---|---|
-| *Nothing came from rtspsrc* | The camera is off, the address is wrong, or a firewall stands between. Ask with `ping`, then with VLC. |
-| *Not authorized* | The address needs a name and a password: `rtsp://user:password@…` |
+| *Failed to connect* | Nobody answers there: the camera is off, or its address or port is wrong. Ask with `ping`, then with VLC. |
+| *Nothing came from rtspsrc_0* | No answer: nothing has this address, or a firewall stands between. When VLC does show it, set `protocols=tcp` on `rtspsrc`. |
+| *Unauthorized* | The address needs a name and a password, or they are wrong: `rtsp://user:password@…` |
+| *No supported authentication protocol was found* | The camera answers, but does not know this stream: look at what comes behind the port in the address. |
 | Grey smears after a while | Packets are lost. Set `protocols=tcp` on `rtspsrc`: a little later, but whole. |
 | The picture is two seconds late | That is `latency` of `rtspsrc`: 2000 milliseconds when nobody sets it. `200` is a good value in a local network. |
-| Nothing decodes | The camera sends H.265. Use `rtph265depay`, `h265parse` and `avdec_h265`. |
+| *… gives encoding-name H265, but … takes only encoding-name H264* | The camera sends H.265. Use `rtph265depay`, `h265parse` and `avdec_h265`. |
 
 ## Record without decoding
 

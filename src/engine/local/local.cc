@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "engine/local/local.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -224,7 +225,17 @@ class LocalRun : public RunControl {
         result.end == End::kTimeout) {
       // It may have ended before the loop looked.
       pipe.CheckMissing();
-      if (auto problem = ProblemOf(pipe.snapshot(), true)) result = *problem;
+      if (auto problem = ProblemOf(pipe.snapshot(), true)) {
+        result = *problem;
+        // Nothing comes into a source: that it is silent is what is to be said.
+        const bool fed =
+            std::ranges::any_of(plan_.links, [&](const model::Plan::Link& l) {
+              return l.sink.element == result.element;
+            });
+        if (!fed && result.element == silence.element) {
+          result.message = silence.message;
+        }
+      }
     }
     if (result.message.empty() &&
         (result.end == End::kInterrupted || result.end == End::kTimeout)) {
