@@ -3,11 +3,14 @@
 #include "gst/standin/standin.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstring>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <gst/base/gstbasesink.h>
@@ -22,13 +25,13 @@ namespace {
 // ---- which elements, and where they write
 
 // Whether an element's class has the word: "Sink/File", "Sink/Network".
-bool Says(GstElement* e, const char* word) {
+bool IsKind(GstElement* e, const char* word) {
   const gchar* what = gst_element_class_get_metadata(
       GST_ELEMENT_GET_CLASS(e), GST_ELEMENT_METADATA_KLASS);
   return what != nullptr && std::strstr(what, word) != nullptr;
 }
 bool SaysItWrites(GstElement* e) {
-  return Says(e, "Sink") && (Says(e, "File") || Says(e, "Network"));
+  return IsKind(e, "Sink") && (IsKind(e, "File") || IsKind(e, "Network"));
 }
 
 bool HasText(GstElement* e, const char* property) {
@@ -50,9 +53,12 @@ struct Place {
 };
 std::optional<Place> PlaceOf(GstElement* sink) {
   if (HasText(sink, "location")) {
-    return Place{"location", Says(sink, "Network") ? "address" : "file"};
+    return Place{"location", IsKind(sink, "Network") ? "address" : "file"};
   }
   if (HasText(sink, "socket-path")) return Place{"socket-path", "file"};
+  if (!IsKind(sink, "Network") && HasText(sink, "address")) {  // cudaipcsink
+    return Place{"address", "file"};
+  }
   if (HasText(sink, "proto-lib")) {  // nvmsgbroker
     return Place{"proto-lib", "library for its server"};
   }
@@ -67,7 +73,7 @@ bool Writes(GstElement* e) {
 // A camera's source (rtspsrc, rtpsrc) has a sender inside: without its answers
 // the pictures may not come. Such a bin says that it is a source and no sink.
 bool AnswersACamera(GstElement* e) {
-  if (Says(e, "File")) return false;
+  if (IsKind(e, "File")) return false;
   for (GstObject* o = GST_OBJECT_PARENT(e); o != nullptr;
        o = GST_OBJECT_PARENT(o)) {
     if (GST_OBJECT_FLAG_IS_SET(o, GST_ELEMENT_FLAG_SOURCE) &&
@@ -78,24 +84,71 @@ bool AnswersACamera(GstElement* e) {
   return false;
 }
 
-// What an element writes on the side, by the property that says where.
+// What an element writes on the side, by the property that says so.
+enum class Says {
+  kFile,     // where the file goes
+  kFolder,   // where the files go; unset, it is the one the program runs in
+  kName,     // the file's name in that folder
+  kSwitch,   // that it writes, somewhere of its own choice
+  kOptions,  // an encoder's own options, "a=1:b=2"
+};
 struct Side {
   const char* property;
-  bool folder = false;  // unset, it is the one the program runs in
-  bool needed = false;  // a run stops when it cannot be written
-  bool read = false;    // what is there is read as well
+  Says says;
+  bool needed = false;           // a run stops when it cannot be written
+  bool read = false;             // what is there is read as well
+  const char* beside = nullptr;  // only on an element that has this one too
 };
-constexpr Side kPlaylist{"playlist-location", false,
-                         true};                   // hlssink, hlssink2
-constexpr Side kPieces{"location", false, true};  // the same
 constexpr Side kSides[] = {
-    {"mpd-root-path", true, true},                  // dashsink
-    {"smart-rec-dir-path", true},                   // nvurisrcbin
-    {"debug-payload-dir", true},                    // nvmsgconv
-    {"moov-recovery-file"},                         // qtmux, mp4mux
-    {"faststart-file"},                             // the same
-    {"fixed-output"},                               // qtmoovrecover
-    {"multipass-cache-file", false, false, true}};  // x264enc, vp9enc
+    {"location", Says::kFile, true, false, "playlist-location"},  // hlssink
+    {"playlist-location", Says::kFile, true},                     // the same
+    {"mpd-root-path", Says::kFolder, true},                       // dashsink
+    {"mpd-filename", Says::kName},                                // the same
+    {"temp-template", Says::kFile, true},  // queue2, downloadbuffer
+    {"download-dir", Says::kFolder},       // urisourcebin
+    {"moov-recovery-file", Says::kFile},   // qtmux, mp4mux
+    {"faststart-file", Says::kFile},       // the same
+    {"fixed-output", Says::kFile},         // qtmoovrecover
+    {"multipass-cache-file", Says::kFile, false, true},  // x264enc, avenc_*
+    {"option-string", Says::kOptions},                   // x264enc, x265enc
+    {"stats-file", Says::kFile},                         // avvideocompare
+    {"datafile", Says::kFile},                           // motioncells
+    {"smart-rec-dir-path", Says::kFolder},               // nvurisrcbin
+    {"smart-rec-file-prefix", Says::kName},              // the same
+    {"debug-payload-dir", Says::kFolder},                // nvmsgconv
+    {"raw-output-file-write", Says::kSwitch},            // nvinfer
+    {"dump-of-meta", Says::kSwitch}};                    // nvof
+
+// The options that name a file x264 or x265 writes, or make it write one.
+constexpr std::array<std::string_view, 12> kWritingOptions{
+    "dump-yuv",
+    "opencl",
+    "opencl-clbin",
+    "stats",
+    "pass",
+    "csv",
+    "csv-log-level",
+    "analysis-save",
+    "analysis-save-reuse-level",
+    "analysis-reuse-file",
+    "multi-pass-opt-analysis",
+    "multi-pass-opt-distortion"};
+
+std::string WithoutWriting(const std::string& options) {
+  std::string left;
+  for (std::size_t at = 0; at <= options.size();) {
+    const std::size_t end = std::min(options.find(':', at), options.size());
+    const std::string option = options.substr(at, end - at);
+    std::string name = option.substr(0, option.find('='));
+    std::ranges::replace(name, '_', '-');  // to both they are the same
+    name.erase(0, name.find_first_not_of("- "));
+    if (std::ranges::find(kWritingOptions, name) == kWritingOptions.end()) {
+      left += (left.empty() ? "" : ":") + option;
+    }
+    at = end + 1;
+  }
+  return left;
+}
 
 // ---- a sink that has started and does nothing
 
@@ -290,7 +343,7 @@ class Keeper {
     if (g_object_get_qdata(G_OBJECT(e), Mark()) != nullptr) return;
     g_object_set_qdata(G_OBJECT(e), Mark(), this);
     if (!Writes(e)) {
-      MoveSides(e);
+      for (const Side& side : kSides) HoldBack(e, side);
       return;
     }
     if (AnswersACamera(e)) return;
@@ -301,33 +354,74 @@ class Keeper {
     gst_element_foreach_sink_pad(e, &CutOff, nullptr);
   }
 
-  void MoveSides(GstElement* e) {
-    for (const Side& side : kSides) Move(e, side);
-    if (HasText(e, kPlaylist.property)) {
-      Move(e, kPlaylist);
-      Move(e, kPieces);
+  // What the element would write on the side goes to a folder of our own, or is
+  // not written; also when the property is set later (a splitmuxsink gives its
+  // muxers theirs when they are in it).
+  void HoldBack(GstElement* e, const Side& side) {
+    GObjectClass* klass = G_OBJECT_GET_CLASS(e);
+    const GParamSpec* spec = g_object_class_find_property(klass, side.property);
+    const GType type =
+        side.says == Says::kSwitch ? G_TYPE_BOOLEAN : G_TYPE_STRING;
+    if (spec == nullptr || spec->value_type != type ||
+        (side.beside != nullptr && !HasText(e, side.beside))) {
+      return;
     }
-    if (g_object_class_find_property(G_OBJECT_GET_CLASS(e),
-                                     "raw-output-file-write") != nullptr) {
-      g_object_set(e, "raw-output-file-write", FALSE, nullptr);  // nvinfer
+    Set(e, side);
+    g_signal_connect(e, (std::string("notify::") + side.property).c_str(),
+                     G_CALLBACK(&SetAgain), this);
+  }
+  static void SetAgain(GObject* e, GParamSpec* spec, gpointer self) {
+    for (const Side& side : kSides) {
+      if (std::strcmp(side.property, spec->name) == 0) {
+        static_cast<Keeper*>(self)->Set(GST_ELEMENT(e), side);
+      }
     }
   }
 
-  // Has the element write in a folder of our own.
-  void Move(GstElement* e, const Side& side) {
-    if (!HasText(e, side.property)) return;
+  // Nothing when it is held back already.
+  void Set(GstElement* e, const Side& side) {
+    if (side.says == Says::kSwitch) {
+      gboolean on = FALSE;
+      g_object_get(e, side.property, &on, nullptr);
+      if (on) g_object_set(e, side.property, FALSE, nullptr);
+      return;
+    }
     const std::string was = TextOf(e, side.property);
-    if (was.empty() && !side.folder) return;  // it writes none
+    std::string now = was;
+    switch (side.says) {
+      case Says::kFile:
+        if (!was.empty() && !IsOurs(was)) now = Moved(e, side, was);
+        break;
+      case Says::kFolder:
+        if (!IsOurs(was)) now = Moved(e, side, was);
+        break;
+      case Says::kName:
+        now = was.substr(was.find_last_of('/') + 1);
+        break;
+      default:
+        now = WithoutWriting(was);
+    }
+    if (now != was) g_object_set(e, side.property, now.c_str(), nullptr);
+  }
+
+  // Another place for it, in a folder of our own.
+  std::string Moved(GstElement* e, const Side& side, const std::string& was) {
+    const bool folder = side.says == Says::kFolder;
     if (side.needed) {
       CheckFile(e, side.property,
-                !side.folder  ? was
+                !folder       ? was
                 : was.empty() ? "./"
                               : was + "/");
     }
     std::string here = NewFolder();
-    if (!side.folder) here += was.substr(was.find_last_of('/') + 1);
+    if (!folder) here += was.substr(was.find_last_of('/') + 1);
     if (side.read && os::Exists(was)) os::CopyFile(was, here);
-    g_object_set(e, side.property, here.c_str(), nullptr);
+    return here;
+  }
+
+  bool IsOurs(const std::string& path) const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return folder_ && path.starts_with(folder_->path() + "/");
   }
 
   std::string NewFolder() {

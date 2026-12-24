@@ -237,8 +237,9 @@ struct ShipReply {
   std::vector<Param> params;
   std::vector<Port> ports;
   std::vector<BuildDiagnostic> diagnostics;
+  std::vector<std::string> readable;  // what is private in the library
 };
-// {"status","message","name","library","guide","example","params":[{..,"default"}],"ports":[{"name","direction":"sink|src",..}],"diagnostics"}
+// {"status","message","name","library","guide","example","params":[{..,"default"}],"ports":[{"name","direction":"sink|src",..}],"diagnostics","readable"}
 std::string ToJson(const ShipReply& reply);
 
 // ---- gps-mcp

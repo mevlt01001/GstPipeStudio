@@ -1,7 +1,8 @@
 // privacy.h – takes out of a pipeline what is its owner's alone.
 // Secret: what is private (who one is in an address, a stream's key, what is a
-// secret by its name, where one keeps one's files) and what stands in its
-// place.
+// secret by its name in a property, an address, a header or JSON, where one
+// keeps one's files) and what stands in its place. In doubt it is private:
+// better a harmless word too many taken out than a password shown.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_PRIVACY_PRIVACY_H_
 #define GPS_DOC_PRIVACY_PRIVACY_H_

@@ -37,7 +37,9 @@ You are.
 - Every change is one step. **Ctrl+Z** takes it back.
 - What you change is never written over: if you changed something meanwhile, it has to look again.
 - It cannot change a pipeline that runs, and it does not press Run in your window. It plays and measures in a process of its own.
-- It may write `.conf` files and your own elements, nothing else. It does not write over a file you changed, unless you tell it to.
+- It saves `.conf` files and your own elements. When it plays a pipeline that records, that writes a file too. Before it goes over a file that
+  is there, it has to say so and is told to ask you.
+- It can do with a pipeline what you could do with one. So connect only a helper you trust.
 - **View > AI Activity** lists all it did. `gps-mcp --activity` says the same in a terminal.
 - **View > Let AI Clients Work Here** switches it off.
 

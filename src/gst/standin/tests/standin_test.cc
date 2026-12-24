@@ -9,6 +9,8 @@
 
 #include <cstdio>
 #include <optional>
+#include <regex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -117,6 +119,7 @@ void FilesStay() {
   const struct {
     const char* sink;
     std::string text, file;
+    const char* needs = "fakesink";  // another element
   } cases[] = {
       {"filesink", kPicture + ("filesink location=" + in + "film"), "film"},
       {"filesink",
@@ -143,11 +146,44 @@ void FilesStay() {
        kPicture + ("vp8enc multipass-mode=first-pass multipass-cache-file=" +
                    in + "film ! fakesink"),
        "film"},
+      {"x264enc",
+       kPicture + ("x264enc option-string=keyint=9:dump_yuv=" + in +
+                   "film ! fakesink"),
+       "film"},
+      {"x264enc",
+       kPicture +
+           ("x264enc pass=pass1 option-string=stats=" + in + "film ! fakesink"),
+       "film"},
+      {"x265enc",
+       kPicture + ("x265enc option-string=--csv=" + in +
+                   "film:csv-log-level=2 ! fakesink"),
+       "film"},
+      {"x265enc",
+       kPicture +
+           ("x265enc option-string=pass=1:stats=" + in + "film ! fakesink"),
+       "film"},
+      {"x265enc",
+       kPicture +
+           ("x265enc option-string=analysis-save=" + in + "film ! fakesink"),
+       "film"},
+      {"dashsink",
+       "audiotestsrc num-buffers=90 ! avenc_aac ! mux.audio_0 dashsink "
+       "name=mux mpd-root-path=" +
+           in + "nothing mpd-filename=../film",
+       "film", "avenc_aac"},
+      // Its muxer gets the property when it is in the pipeline already.
+      {"splitmuxsink",
+       kJpeg + ("splitmuxsink async-finalize=true muxer-factory=qtmux "
+                "sink-factory=fakesink muxer-properties=\"properties,"
+                "moov-recovery-file=" +
+                in + "film\""),
+       "film"},
   };
   for (const auto& c : cases) {
-    if (!Installed(c.sink)) continue;
+    if (!Installed(c.sink) || !Installed(c.needs)) continue;
     std::printf("   %s\n", c.sink);
     GPS_CHECK(!gps::os::WriteFileAtomic(in + c.file, bytes));
+    gps::os::MakeFolder(in + "nothing");
     const Played checked = Play(c.text);
     GPS_CHECK_EQ(checked.end, "eos");
     GPS_CHECK_EQ(checked.problems.size(), size_t{0});
@@ -159,6 +195,191 @@ void FilesStay() {
       gps::os::Remove(f);
     }
   }
+}
+
+// What a queue keeps in a file, and leaves there when it is told to.
+void NothingIsLeft() {
+  std::puts("-- no file is left behind");
+  const gps::os::TempFolder folder("gps-standin");
+  const std::string text =
+      "fakesrc num-buffers=5 sizetype=fixed sizemax=99 format=bytes ! queue2 "
+      "temp-remove=false temp-template=" +
+      folder.path() + "/film-XXXXXX ! fakesink";
+  for (const bool check : {true, false}) {
+    const Played played = Play(text, check);
+    GPS_CHECK_EQ(played.end, "eos");
+    GPS_CHECK_EQ(played.problems.size(), size_t{0});
+    GPS_CHECK_EQ(gps::os::FilesIn(folder.path(), "").size(),
+                 size_t{check ? 0U : 1U});
+  }
+}
+
+// ---- every element that is installed here
+
+// Properties that say where an element writes, or that it does: a check holds
+// them back.
+bool IsHeldBack(const std::string& element, const std::string& property) {
+  static const std::set<std::string> kNames{
+      "playlist-location",    "mpd-root-path",
+      "mpd-filename",         "temp-template",
+      "download-dir",         "moov-recovery-file",
+      "faststart-file",       "fixed-output",
+      "multipass-cache-file", "option-string",
+      "stats-file",           "datafile",
+      "smart-rec-dir-path",   "smart-rec-file-prefix",
+      "debug-payload-dir",    "raw-output-file-write",
+      "dump-of-meta"};
+  return kNames.contains(property) ||
+         (property == "location" && element.starts_with("hlssink"));
+}
+
+// Properties that sound like it and were looked at, in a run or in what the
+// element says of itself: they write no file.
+bool WritesNothing(const std::string& property) {
+  static const std::set<std::string> kNames{
+      // settings, models, libraries, certificates and pictures that are read
+      "broken-input", "ca-path", "config", "config-file", "config-file-path",
+      "customlib-props", "dest-profile", "eyes-profile", "fragment-location",
+      "input-profile", "ll-config-file", "ll-lib-file", "mouth-profile",
+      "msg-broker-config", "msg-broker-proto-lib", "msg-conv-config",
+      "msg-conv-msg2p-lib", "msg2p-lib", "nose-profile", "omx-libprefix",
+      "postprocesslib-config-file", "profile", "profile-fist", "profile-palm",
+      "recovery-input", "soundfont", "ssl-ca-file", "template",
+      "vertex-location",
+      // addresses, devices and names
+      "application", "device", "drm-device", "mpd-baseurl", "path",
+      "playlist-root", "rtsp-mount-point", "source-uri", "stream", "suburi",
+      "uri", "uri-list",
+      // what goes into the stream, onto the screen or to the terminal
+      "attach-frame", "datafileextension", "debug", "dump", "dump-separator",
+      "enable-headers", "parameters-string", "sprop-parameter-sets",
+      "subtitles-template", "tags", "write-v1", "write-v2", "writing-app",
+      // a sink inside writes, and is held back itself
+      "dest-uri", "output-file",
+      // the model nvinfer makes and keeps: the first check may
+      "model-engine-file"};
+  return kNames.contains(property);
+}
+
+// Those that read what the property names, or have a sink inside that writes.
+bool ReadsFrom(const std::string& element, const std::string& kind,
+               const std::string& property) {
+  if (Contains(kind, "Source") || element.ends_with("src")) {
+    return property == "location" || property == "socket-path" ||
+           property == "address";
+  }
+  static const std::set<std::string> kNames{
+      "camerabin",        "splitmuxsink", "faceoverlay",
+      "gdkpixbufoverlay", "gloverlay",    "gldifferencematte",
+      "pushfilesrc",      "rsvgoverlay",  "splitmuxsrc"};
+  return property == "location" && kNames.contains(element);
+}
+
+bool SoundsLikeWriting(const GParamSpec* spec) {
+  static const std::regex kPlace(
+      "file|path|dir$|dir-|folder|location|template|dump|writ|sav|"
+      "cache|output|option|parameter|prefix|uri");
+  static const std::regex kPlaceSaid(
+      "\\bfiles?\\b|filename|\\bpath|folder|director|\\bdump",
+      std::regex::icase);
+  static const std::regex kSwitch("dump|write");
+  static const std::regex kSwitchSaid("\\bdump|writ.* to file",
+                                      std::regex::icase);
+  const bool toggle = spec->value_type == G_TYPE_BOOLEAN;
+  if (!toggle && spec->value_type != G_TYPE_STRING) return false;
+  const gchar* said = g_param_spec_get_blurb(const_cast<GParamSpec*>(spec));
+  return std::regex_search(spec->name, toggle ? kSwitch : kPlace) ||
+         std::regex_search(said != nullptr ? said : "",
+                           toggle ? kSwitchSaid : kPlaceSaid);
+}
+
+// Whether a check leaves nothing of the property's own doing: it names another
+// place, or says no more that it writes.
+bool HoldsBack(GstElementFactory* factory, const std::string& property) {
+  GstElement* e = gst_element_factory_create(factory, nullptr);
+  if (e == nullptr) return true;  // it cannot play here either
+  gst_object_ref_sink(e);
+  StandIns stand_ins;
+  bool held = true;
+  // Before it is looked at, and after.
+  for (const bool later : {false, true}) {
+    if (later) stand_ins.Watch(e);
+    gst_util_set_object_arg(
+        G_OBJECT(e), property.c_str(),
+        property == "option-string" ? "stats=/x/film"
+        : g_object_class_find_property(G_OBJECT_GET_CLASS(e), property.c_str())
+                    ->value_type == G_TYPE_BOOLEAN
+            ? "true"
+            : "/x/film");
+    if (!later) stand_ins.Watch(e);
+    GValue value = G_VALUE_INIT;
+    g_object_get_property(G_OBJECT(e), property.c_str(), &value);
+    gchar* text = g_strdup_value_contents(&value);
+    held = held && !Contains(text, "/x/") && std::string(text) != "TRUE";
+    g_free(text);
+    g_value_unset(&value);
+  }
+  gst_object_unref(e);
+  return held;
+}
+
+bool IsStoodInFor(GstElementFactory* factory) {
+  GstElement* e = gst_element_factory_create(factory, nullptr);
+  if (e == nullptr) return true;
+  gst_object_ref_sink(e);
+  StandIns stand_ins;
+  stand_ins.Watch(e);
+  const bool so = std::string(G_OBJECT_TYPE_NAME(e)).starts_with("GpsStandIn");
+  gst_object_unref(e);
+  return so;
+}
+
+// A new element with a property that may name a file it writes has to be looked
+// at by somebody: this fails until its name is in one of the lists above.
+void EveryPropertyWasLookedAt() {
+  std::puts("-- every property that sounds like writing was looked at");
+  int looked_at = 0;
+  GList* all = gst_registry_get_feature_list(gst_registry_get(),
+                                             GST_TYPE_ELEMENT_FACTORY);
+  for (GList* l = all; l != nullptr; l = l->next) {
+    GstPluginFeature* loaded =
+        gst_plugin_feature_load(GST_PLUGIN_FEATURE(l->data));
+    if (loaded == nullptr) continue;
+    GstElementFactory* factory = GST_ELEMENT_FACTORY(loaded);
+    const std::string element = GST_OBJECT_NAME(factory);
+    const std::string kind =
+        gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_KLASS);
+    gpointer klass =
+        g_type_class_ref(gst_element_factory_get_element_type(factory));
+    guint count = 0;
+    GParamSpec** specs =
+        g_object_class_list_properties(G_OBJECT_CLASS(klass), &count);
+    for (guint i = 0; i < count; ++i) {
+      const std::string property = specs[i]->name;
+      if ((specs[i]->flags & G_PARAM_WRITABLE) == 0 ||
+          !SoundsLikeWriting(specs[i])) {
+        continue;
+      }
+      ++looked_at;
+      const bool fine = IsHeldBack(element, property)
+                            ? HoldsBack(factory, property)
+                            : WritesNothing(property) ||
+                                  ReadsFrom(element, kind, property) ||
+                                  IsStoodInFor(factory);
+      if (fine) continue;
+      ++gps::testing::failures();
+      std::printf(
+          "FAIL %s %s \"%s\"\n   Does %s write a file by it? Then gst.standin "
+          "has to hold it back (kSides). If not, add it to WritesNothing.\n",
+          element.c_str(), property.c_str(), g_param_spec_get_blurb(specs[i]),
+          element.c_str());
+    }
+    g_free(specs);
+    g_type_class_unref(klass);
+    gst_object_unref(loaded);
+  }
+  gst_plugin_feature_list_free(all);
+  std::printf("   %d properties\n", looked_at);
 }
 
 // What sends, to a port that listens: nobody calls.
@@ -334,6 +555,8 @@ void AnyElement() {
 int main(int argc, char** argv) {
   gst_init(&argc, &argv);
   FilesStay();
+  NothingIsLeft();
+  EveryPropertyWasLookedAt();
   NothingIsSent();
   ACameraIsAnswered();
   SaysWhatARunWould();

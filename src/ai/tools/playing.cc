@@ -16,6 +16,7 @@
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
 #include "engine/policy/policy.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
@@ -97,6 +98,33 @@ wire::Probe Play(engine::Engine& engine, const model::Plan& plan, double ms,
   return {result, samples->all(), samples->why()};
 }
 
+// A file that is there and that playing the plan would write over; "" for none.
+// A recorder's many files go by a pattern: door-%05d.mp4.
+std::string GoesOver(engine::Catalog& catalog, const model::Plan& plan) {
+  for (const model::Plan::Element& e : plan.elements) {
+    const auto location = e.props.find("location");
+    if (location == e.props.end()) continue;
+    const auto factory = catalog.Factory(e.factory);
+    const auto* info = std::get_if<model::FactoryInfo>(&factory);
+    if (!info || info->entry.klass.find("Sink") == std::string::npos) continue;
+    const std::string path = os::AbsolutePath(location->second);
+    const size_t number = path.find('%');
+    if (number == std::string::npos) {
+      if (os::Exists(path) && !os::IsFolder(path)) return path;
+      continue;
+    }
+    const std::string folder = os::FolderOf(path);
+    const std::string before = path.substr(0, number);
+    const size_t letter = path.find_first_of("dux", number);
+    const std::string after =
+        letter == std::string::npos ? "" : path.substr(letter + 1);
+    for (const std::string& there : os::FilesIn(folder, after)) {
+      if (there.starts_with(before)) return there;
+    }
+  }
+  return "";
+}
+
 }  // namespace
 
 Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
@@ -107,6 +135,15 @@ Answer ProbePipelineMetrics(const Studio& studio, const json::Value& arguments,
   }
   const auto planned = studio.session.Plan();
   if (auto* why = std::get_if<std::string>(&planned)) return No(*why);
+  if (!Flag(arguments, "overwrite", false)) {
+    const std::string there =
+        GoesOver(studio.engine, std::get<model::Plan>(planned));
+    if (!there.empty()) {
+      return No(there +
+                " is there already, and playing would write over it. Ask the "
+                "user, then give overwrite, or change the sink's location");
+    }
+  }
   const double ms = std::clamp(Number(arguments, "durationMs", kProbeMs),
                                kMinProbeMs, kMaxProbeMs);
   return {wire::ToJson(

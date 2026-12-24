@@ -95,6 +95,7 @@ void ExportFlow::Ended(const ship::Outcome& outcome) {
   }
   log_.Append("Made " + outcome.package->library);
   log_.Append("Its guide " + outcome.package->guide);
+  log_.Append(ship::Warning(*outcome.package));
   hooks_.say("Exported " + outcome.package->library);
 }
 
