@@ -26,8 +26,9 @@ Graph Chain(int count) {
   const auto name = [](int i) { return "queue_" + std::to_string(i); };
   for (int i = 0; i < count; ++i) {
     g.Add(Graph::Element{name(i), "queue", "", {}, {}, {}});
-    if (i > 0)
+    if (i > 0) {
       g.Add(Graph::Link{{name(i - 1), "src"}, {name(i), "sink"}, "", {}});
+    }
   }
   return g;
 }

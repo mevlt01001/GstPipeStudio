@@ -54,10 +54,11 @@ QString Q(std::string_view text) {
 }
 
 constexpr int kRow = 25;
-constexpr int kNumberWidth = 78;  // one of numbers, at least
+constexpr int kNumberWidth = 84;  // one of numbers, at least: "Works for"
 constexpr int kNameWidth = 110;   // the names, at least,
 constexpr int kNamesMost = 240;   // and at most: longer ones are shortened
 constexpr int kNameRound = 44;    // a name's dot, and the room round both
+constexpr int kChartLeast = 260;  // the chart, at least
 constexpr int kChartsRoom = 760;  // narrower: only the table
 constexpr int kScrollBar = 10;    // beside the numbers
 constexpr double kDot = 7;
@@ -269,13 +270,13 @@ void LivePane::resizeEvent(QResizeEvent* event) {
   GiveRoom();
 }
 
-// The numbers first, the chart has what is left; but a third at least.
+// The numbers first, the chart has what is left; but enough to be read.
 void LivePane::GiveRoom() {
   int needed = table_->columnWidth(0) + kScrollBar;
   for (int i = 1; i < table_->columnCount(); ++i) {
     if (!table_->isColumnHidden(i)) needed += kNumberWidth;
   }
-  table_->setMinimumWidth(std::min(needed, width() * 2 / 3));
+  table_->setMinimumWidth(std::min(needed, width() - kChartLeast));
 }
 
 void LivePane::Fill() {

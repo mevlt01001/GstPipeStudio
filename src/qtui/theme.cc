@@ -87,10 +87,12 @@ QToolButton#WindowButton, QToolButton#WindowClose { border: 0;
 QToolButton#WindowButton:hover { background: @box; }
 QToolButton#WindowClose:hover { background: @error; }
 
-QPushButton, QToolButton#Check, QToolButton#Stop, QToolButton#BarButton {
+QPushButton, QToolButton#Check, QToolButton#Stop, QToolButton#BarButton,
+QToolButton#Second {
   border: 1px solid @outline; border-radius: 8px; background: @panel;
   color: @text; font-weight: 600; min-height: 28px; padding: 0 14px; }
-QPushButton:hover, QToolButton#Check:hover, QToolButton#BarButton:hover {
+QPushButton:hover, QToolButton#Check:hover, QToolButton#BarButton:hover,
+QToolButton#Second:hover {
   background: @box; }
 QPushButton:focus { border-color: @accent; }
 QPushButton:disabled, QToolButton#Check:disabled, QToolButton#Stop:disabled,
