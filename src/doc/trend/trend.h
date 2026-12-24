@@ -85,6 +85,9 @@ class Trend {
     bool operator==(const Timed&) const = default;
   };
   std::vector<Timed> Series(const std::string& element, Metric metric) const;
+  // The mean of the last second, as numbers that jump cannot be read; negative
+  // when nothing is known of it.
+  double Lately(const std::string& element, Metric metric) const;
   // The three lines under each box, the worst of the last sample over the
   // elements drawn in it: the time it takes (a queue: how long a buffer waits
   // in it), what is thrown away there, and the age. owners: element -> its box;

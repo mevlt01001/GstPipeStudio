@@ -1,9 +1,17 @@
-"""clitest.py – what the tests of the command line programs share: run a helper, parse its one JSON line, tiny check functions."""
+"""clitest.py – what the tests of the command line programs share: run a helper, parse its one JSON line, be the person at its
+terminal, tiny check functions."""
+import errno
+import fcntl
 import json
 import os
+import pty
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
+import termios
+import time
 
 checks = 0
 failures = 0
@@ -58,6 +66,32 @@ class Tools:
             check(False, f"{tool}: stdout is not JSON ({e}): {out[:200]!r}")
             obj = None
         return code, obj, err
+
+    def at_terminal(self, tool, *args, rows=40, columns=100, stop_at=None, log=None):
+        """Runs it on a terminal of its own. Returns (exit code, all that was written to it). stop_at: Ctrl+C once this text is
+        there. log: a file its stderr goes to."""
+        ours, its = pty.openpty()
+        fcntl.ioctl(its, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+        with open(log or os.devnull, "w") as stderr:
+            p = subprocess.Popen([os.path.join(self.bin, tool), *args], stdin=subprocess.DEVNULL, stdout=its,
+                                 stderr=stderr if log else its)
+        os.close(its)
+        seen, deadline = b"", time.time() + 60
+        while time.time() < deadline:
+            try:
+                part = os.read(ours, 65536)
+            except OSError as e:  # Linux says so when the last writer went
+                if e.errno != errno.EIO:
+                    raise
+                break
+            if not part:
+                break
+            seen += part
+            if stop_at and stop_at in seen.decode(errors="replace"):
+                p.send_signal(signal.SIGINT)
+                stop_at = None
+        os.close(ours)
+        return p.wait(timeout=10), seen.decode(errors="replace").replace("\r\n", "\n")
 
     def cleanup(self):
         import shutil

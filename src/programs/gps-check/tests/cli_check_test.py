@@ -113,6 +113,24 @@ def main():
             [("v", "videotestsrc", {"num-buffers": 5}), ("k", "filesink", {})], [("v", "src", "k", "sink")])))
         check_eq((d["status"], d["errorElement"], d["message"]), ("error", "k", "k has no file: set its location"), "no place")
 
+        # ---- a person at a terminal reads words, and no log between them; --json is for a program there
+        good = t.write("good.conf", conf([("v", "videotestsrc", {"num-buffers": 5}), ("k", "fakesink", {})],
+                                         [("v", "src", "k", "sink", "video/x-raw,format=I420,width=16,height=8")]))
+        code, seen = t.at_terminal("gps-check", good)
+        check_eq((code, seen), (0, "✓ Every link agrees on a format. Ready to run.\n\n  v → k   16×8, I420, 30 fps\n"), "in words")
+        log = t.path("log.txt")
+        code, seen = t.at_terminal("gps-check", "--json", good, log=log)
+        check_eq((code, json.loads(seen)["status"]), (0, "ok"), "--json on a terminal")
+        code, seen = t.at_terminal("gps-check", good, log=log)
+        with open(log) as f:
+            check("PLAYING" in f.read() and seen.startswith("✓"), "the log can still be kept")
+        code, d, err = t.json("gps-check", good, "--json")
+        check_eq((code, d["status"]), (0, "ok"), "--json for a program changes nothing")
+        code, seen = t.at_terminal("gps-check", t.path("none.conf"))
+        check_eq((code, seen), (0, f"✗ cannot read {t.path('none.conf')}\n"), "no such file, in words")
+        code, seen = t.at_terminal("gps-check")
+        check_eq((code, seen), (2, "gps-check <plan.conf> [--timeout-ms N] [--json]\n"), "wrong arguments, in words")
+
         # ---- --timeout-ms
         stall = t.write("stall.conf", conf(
             [("v", "videotestsrc", {"num-buffers": 30}), ("t", "tee", {}, {"src_%u": 2}), ("k1", "fakesink", {}), ("k2", "fakesink", {})],

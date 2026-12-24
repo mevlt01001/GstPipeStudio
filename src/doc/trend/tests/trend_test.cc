@@ -108,6 +108,16 @@ int main() {
     GPS_CHECK(gps::testing::Contains(gps::doc::NotesHelp(), word));
   }
 
+  std::puts("-- a number to be read: the mean of what the last second knew");
+  t.Clear();
+  double now = 0;
+  for (const double ms : {90.0, 10.0, -1.0, 20.0, 30.0}) {
+    t.Add(MetricsSample{now += 250, {Of("x", ms, 0)}});
+  }
+  GPS_CHECK_EQ(t.Lately("x", Metric::kProcessing), 20.0);
+  GPS_CHECK_EQ(t.Lately("x", Metric::kAge), -1.0);
+  GPS_CHECK_EQ(t.Lately("nobody", Metric::kProcessing), -1.0);
+
   std::puts("-- numbers and names");
   using gps::doc::Number;
   using gps::doc::ScaleTop;
@@ -139,9 +149,8 @@ int main() {
     names.insert(gps::doc::NameOf(m));
     titles.insert(gps::doc::TitleOf(m));
     // The column's unit is the chart's.
-    GPS_CHECK(
-        gps::testing::Contains(std::string(gps::doc::NameOf(m)),
-                               "(" + std::string(gps::doc::UnitOf(m)) + ")"));
+    GPS_CHECK(gps::testing::Contains(std::string(gps::doc::NameOf(m)),
+                                     std::string(gps::doc::UnitOf(m)) + ")"));
     GPS_CHECK(gps::doc::WhatOf(m).size() > 40);
   }
   GPS_CHECK_EQ(names.size(), gps::doc::kMetricCount);

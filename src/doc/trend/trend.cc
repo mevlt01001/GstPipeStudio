@@ -19,6 +19,11 @@
 #include "engine/api/api.h"
 
 namespace gps::doc {
+namespace {
+
+constexpr double kReadableMs = 1000;
+
+}  // namespace
 
 std::array<Metric, kMetricCount> AllMetrics() {
   return {Metric::kProcessing, Metric::kWaiting,   Metric::kPending,
@@ -61,15 +66,15 @@ std::string_view TitleOf(Metric metric) {
     case Metric::kDrop:
       return "Dropped";
     case Metric::kLost:
-      return "Lost in queues";
+      return "Lost";
     case Metric::kAge:
       return "Latency";
     case Metric::kQueue:
       return "Queued";
     case Metric::kInputRate:
-      return "Input rate";
+      return "In";
     case Metric::kOutputRate:
-      return "Throughput";
+      return "Out";
   }
   return "";
 }
@@ -81,7 +86,7 @@ std::string_view UnitOf(Metric metric) {
     case Metric::kLost:
     case Metric::kInputRate:
     case Metric::kOutputRate:
-      return "buffers/s";
+      return "/s";
     default:
       return "ms";
   }
@@ -198,6 +203,19 @@ std::vector<Trend::Timed> Trend::Series(const std::string& element,
   return out;
 }
 
+double Trend::Lately(const std::string& element, Metric metric) const {
+  const std::vector<Timed> all = Series(element, metric);
+  double sum = 0;
+  int count = 0;
+  for (auto it = all.rbegin();
+       it != all.rend() && all.back().ms - it->ms < kReadableMs; ++it) {
+    if (it->value < 0) continue;
+    sum += it->value;
+    ++count;
+  }
+  return count > 0 ? sum / count : -1;
+}
+
 std::map<std::string, std::vector<std::string>> Trend::Notes(
     const std::map<std::string, std::string>& owners) const {
   struct Worst {
@@ -246,8 +264,7 @@ std::string NotesHelp() {
   for (const Metric m : {Metric::kProcessing, Metric::kWaiting, Metric::kDrop,
                          Metric::kLost, Metric::kAge}) {
     if (!text.empty()) text += "\n\n";
-    text += std::string(m == Metric::kLost ? "Lost" : TitleOf(m)) + ": " +
-            std::string(WhatOf(m));
+    text += std::string(TitleOf(m)) + ": " + std::string(WhatOf(m));
   }
   return text + "\n\n— means it was not measured.";
 }

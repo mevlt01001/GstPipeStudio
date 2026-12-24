@@ -59,6 +59,7 @@ A pipeline document: read, written, edited, laid out, kept and remembered.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
+| [`doc.answer`](../../src/doc/answer) | 4 | Tells a person at a terminal what a command found out. | The signs, the words and the columns: what is said first, what is left out because it says nothing, and which of the measured numbers fit beside each other. |
 | [`doc.arrangement`](../../src/doc/arrangement) | 3 | Where the user put the boxes, while the document is open. | How long a place given by hand is kept. |
 | [`doc.backups`](../../src/doc/backups) | 1 | Hot exit's backups: the documents not saved, kept in a folder, so that quitting asks nothing and a crash loses little. | The folder's files. |
 | [`doc.conffile`](../../src/doc/conffile) | 2 | Turns .conf text into a Graph and a Graph into .conf text. | The text syntax. |
@@ -156,8 +157,8 @@ Files, folders, processes, the clock and the command line.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its one JSON line on the real stdout, its help, and its stop signals. | File descriptors, signals, where the program is and what it was called. |
-| [`os.clock`](../../src/os/clock) | 0 | How long it is since a moment, in milliseconds. | Which clock measures it (monotonic: a changed wall clock does not move it) and how its unit is spelled. |
+| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its answer on the real stdout, its help, and its stop signals. | File descriptors, signals, terminals, where the program is and what it was called. |
+| [`os.clock`](../../src/os/clock) | 0 | How long it is since a moment. | Which clock measures it (monotonic: a changed wall clock does not move it), how its unit is spelled, and how a length of time is told. |
 | [`os.files`](../../src/os/files) | 0 | Reading and writing files whole, the names and paths files are found by, and temporary folders. | How files are read, written, named and held for a while. |
 | [`os.machine`](../../src/os/machine) | 1 | What the computer is: its system, its processor, its NVIDIA driver, who uses it. | Where each is read (/etc/os-release, uname, the driver's /proc file, the password database, the host name). |
 | [`os.places`](../../src/os/places) | 1 | Where the programs' own files and the user's are. | The folders' names, the environment variables that move them, and what stands when none is set. |

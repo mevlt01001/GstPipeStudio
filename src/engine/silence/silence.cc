@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <set>
 #include <string>
 #include <string_view>
@@ -15,6 +14,7 @@
 #include "gst/pipeline/pipeline.h"
 #include "model/catalog/catalog.h"
 #include "model/plan/plan.h"
+#include "os/clock/clock.h"
 
 namespace gps::engine {
 namespace {
@@ -49,15 +49,6 @@ Question QuestionFor(const Element& e, const model::FactoryEntry* factory) {
   if (address || klass.find("Network") != klass.npos) return kNetwork;
   if (klass == "Source/Video" || klass == "Source/Audio") return kDevice;
   return kNone;
-}
-
-std::string Seconds(std::int64_t ms) {
-  if (ms < 100) return std::to_string(ms) + " ms";
-  char text[32];
-  std::snprintf(text, sizeof text, "%.1f", static_cast<double>(ms) / 1000);
-  std::string s = text;
-  if (s.ends_with(".0")) s.resize(s.size() - 2);
-  return s + " s";
 }
 
 // "a", "a and b", "a, b and c".
@@ -145,7 +136,7 @@ Silence SilenceOf(const model::Plan& plan,
                   const std::vector<gst::PadState>& pads,
                   const std::vector<model::FactoryEntry>& factories,
                   std::int64_t waited_ms) {
-  const std::string time = Seconds(waited_ms);
+  const std::string time = os::InWords(static_cast<double>(waited_ms));
   const std::vector<const Element*> order = WithTheStream(plan);
 
   Silence unfed;  // the first with an input nothing is linked to

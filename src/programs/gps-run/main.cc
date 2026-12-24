@@ -1,7 +1,7 @@
 // main.cc – gps-run: runs a .conf for real.
-//   gps-run <plan.conf> [name=value ...] [--timeout-ms N] [--gst-*]
-// One JSON line on stdout; logs on stderr. Exit: 0 eos, 1
-// error/timeout/interrupted/bad file, 2 usage, 3 refused. SIGINT and SIGTERM
+//   gps-run <plan.conf> [name=value ...] [--timeout-ms N] [--json] [--gst-*]
+// One JSON line on stdout, or words for a person; logs on stderr. Exit: 0 eos,
+// 1 error/timeout/interrupted/bad file, 2 usage, 3 refused. SIGINT and SIGTERM
 // end the run with EOS so files are finished; it is cut off after
 // engine.policy's forced end. It reads arguments, wires the modules and turns
 // their answer into an exit code; it holds no rule.
@@ -14,6 +14,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/answer/answer.h"
 #include "doc/planning/planning.h"
 #include "engine/api/api.h"
 #include "engine/local/local.h"
@@ -38,39 +39,44 @@ namespace wire = gps::wire;
 
 const char* const kHelp =
     R"(Usage: gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms <N>]
+               [--json]
 
 Plays a pipeline. Ctrl+C ends it, and the files it writes are finished.
 
 <parameter>=<value>   A value for one of its parameters
 --timeout-ms <N>      Ends it after this long
+--json                The answer for a program, in a terminal too
 
-The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+In a terminal the answer is in words; a program that reads it gets one line of
+JSON on stdout. The log of what happens meanwhile is on stderr; in a terminal
+it is left out, and 2> log.txt keeps it.
 Exit: 0 played to its end, 1 failed or stopped, 2 wrong arguments, 3 it is not
 complete.
 )";
 
 const char* const kUsage =
-    "gps-run <plan.conf> [name=value ...] [--timeout-ms N]";
-
-void LogLine(const std::string& line) {
-  std::fprintf(stderr, "%s\n", line.c_str());
-}
+    "gps-run <plan.conf> [name=value ...] [--timeout-ms N] [--json]";
 
 int Usage(os::JsonOut& out, const std::string& message) {
-  LogLine(message);
-  out.Line(wire::ToJson(wire::ErrorReply{message}));
+  out.Log(message);
+  out.Line(out.ForPerson() ? message : wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
+void Answer(os::JsonOut& out, const engine::RunResult& result) {
+  out.Line(out.ForPerson() ? doc::Said(result) : wire::ToJson(result));
+}
+
 int Failed(os::JsonOut& out, const std::string& message) {
-  LogLine(message);
-  out.Line(wire::ToJson(
-      engine::RunResult{engine::RunResult::End::kError, message, "", 0}));
+  out.Log(message);
+  Answer(out, {engine::RunResult::End::kError, message, "", 0});
   return 1;
 }
 
-struct Stderr : engine::RunObserver {
-  void Log(const std::string& line) override { LogLine(line); }
+struct Logged : engine::RunObserver {
+  explicit Logged(const os::JsonOut& out) : out(out) {}
+  const os::JsonOut& out;
+  void Log(const std::string& line) override { out.Log(line); }
   void Finished(const engine::RunResult&) override {}
 };
 
@@ -78,10 +84,10 @@ struct Stderr : engine::RunObserver {
 
 int main(int argc, char** argv) {
   if (os::Helped(argc, argv, kHelp)) return 0;
-  os::JsonOut out;
+  os::JsonOut out(&argc, argv);
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
-    LogLine("GStreamer cannot start: " + why);
+    std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
@@ -118,7 +124,8 @@ int main(int argc, char** argv) {
                                          // here, passed down
   auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* why = std::get_if<std::string>(&planned)) {
-    return Failed(out, path + ": " + *why);
+    const bool named = why->find(path) != std::string::npos;
+    return Failed(out, named ? *why : path + ": " + *why);
   }
   const model::Plan& plan = std::get<model::Plan>(planned);
   if (auto e = model::CheckValues(plan, values)) return Usage(out, e->message);
@@ -126,11 +133,23 @@ int main(int argc, char** argv) {
   // The run.
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
+  if (out.ForPerson()) {
+    out.Line("Running " + path + ". Ctrl+C ends it.");
+  }
   engine::RunHandle handle =
-      engine.Run(plan, values, options, std::make_shared<Stderr>());
-  const engine::RunResult result =
-      handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.Line(wire::ToJson(result));
+      engine.Run(plan, values, options, std::make_shared<Logged>(out));
+  bool told = !out.ForPerson();
+  const engine::RunResult result = handle.WaitUntil(
+      [&] {
+        const bool stop = os::StopRequested();
+        if (stop && !told) {
+          out.Line("Ending: what it writes is finished first.");
+        }
+        told = told || stop;
+        return stop;
+      },
+      engine::policy::kStopPollMs);
+  Answer(out, result);
   using End = engine::RunResult::End;
   return result.end == End::kEos ? 0 : result.end == End::kRefused ? 3 : 1;
 }
