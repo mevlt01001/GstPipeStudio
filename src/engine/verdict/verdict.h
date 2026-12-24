@@ -23,8 +23,7 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& snapshot, bool started);
 std::optional<RunResult> EndOf(const gst::BusEvent& event,
                                const gst::Snapshot& snapshot);
 
-std::string MissingText(
-    const model::SrcPadKey& pad);  // "the plan needs pad e.p, but ..."
+std::string MissingText(const model::SrcPadKey& pad);  // "e.p never came, ..."
 
 }  // namespace gps::engine
 

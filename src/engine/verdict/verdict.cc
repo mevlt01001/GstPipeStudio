@@ -15,8 +15,9 @@ namespace gps::engine {
 using End = RunResult::End;
 
 std::string MissingText(const model::SrcPadKey& pad) {
-  return "the plan needs pad " + model::DisplayName(pad) +
-         ", but the element never created it";
+  return model::DisplayName(pad) +
+         " never came, and a link needs it. What comes into " + pad.element +
+         " may not hold it.";
 }
 
 namespace {
@@ -45,14 +46,14 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
                        pad.element, 0};
     }
   }
-  return RunResult{
-      End::kRefused,
-      started
-          ? "a src pad appeared while running and the plan does not link it: " +
-                model::DisplayName(pad)
-          : "the plan is not complete, src pad " + model::DisplayName(pad) +
-                " has no link",
-      pad.element, 0};
+  return RunResult{End::kRefused,
+                   started
+                       ? "an output came while it ran and has no link: " +
+                             model::DisplayName(pad) +
+                             ". Link it, or put fakesink there."
+                       : model::DisplayName(pad) +
+                             " has no link. Link it, or put fakesink there.",
+                   pad.element, 0};
 }
 
 std::optional<RunResult> EndOf(const gst::BusEvent& event,

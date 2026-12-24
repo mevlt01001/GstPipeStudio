@@ -1,6 +1,8 @@
 // module_test.cc – packages as a host program uses them: through sdk/runtime
 // alone. argv[1]: their folder.
 // SPDX-License-Identifier: MIT
+#include <dlfcn.h>
+
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -220,7 +222,8 @@ int main(int, char** argv) {
     GPS_CHECK_EQ(
         error,
         std::string(
-            "the plan needs pad t.src_%u#0, but the element never created it"));
+            "t.src_%u#0 never came, and a link needs it. What comes into t may "
+            "not hold it."));
   }
 
   // Plugins in the folder beside the module.
@@ -281,6 +284,25 @@ int main(int, char** argv) {
     waiter.join();
     const std::string last = p->getParam("sleep").value_or("?");
     GPS_CHECK(last == "100" || last == "200");
+  }
+  // A host that is not written in C++ calls the C functions itself: what it
+  // forgets is refused, nothing falls over.
+  if (void* lib = dlopen((folder + "/libgpspkgrun.so").c_str(), RTLD_NOW)) {
+    const auto get = reinterpret_cast<GpsPipelineGetModuleV1Fn>(
+        dlsym(lib, GPS_PIPELINE_MODULE_SYMBOL));
+    const GpsPipelineModuleV1* face = get ? get() : nullptr;
+    GPS_CHECK(face != nullptr);
+    if (face) {
+      GpsRuntimeMetrics m{};
+      GPS_CHECK_EQ(face->get_metrics(nullptr, &m), 0);
+      char why[128] = "";
+      GpsPipelineHandle* h = face->create(why, sizeof why);
+      GPS_CHECK(h != nullptr);
+      GPS_CHECK_EQ(face->get_metrics(h, nullptr), 0);
+      GPS_CHECK_EQ(face->get_metrics(h, &m), 1);
+      GPS_CHECK(m.elements != nullptr && m.elapsed_ms == 0);  // not started
+      face->destroy(h);
+    }
   }
   return gps::testing::Finish("module_test");
 }

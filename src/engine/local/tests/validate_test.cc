@@ -230,7 +230,7 @@ void Problems() {
             r.ms < 3000);
   GPS_CHECK(!r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "dm.audio_%u#0");
-  GPS_CHECK(Contains(r.message, "the plan needs pad dm.audio_%u#0"));
+  GPS_CHECK(Contains(r.message, "dm.audio_%u#0 never came"));
   Plan n;
   n.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink")};
