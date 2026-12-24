@@ -30,6 +30,7 @@ struct Places {  // full paths
                           // window; found by HOME alone: an AI client starts
                           // gps-mcp with few variables
   std::string backups;    // hot exit's: the documents not saved
+  std::string known;      // the file that lists the pipelines started here
   std::string projects;   // the file that lists the user's projects
   std::string trash;      // what is removed goes here: the desktop's trash
   std::string settings;   // the window's choices (an INI file): the theme

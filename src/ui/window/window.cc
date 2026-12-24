@@ -15,9 +15,11 @@
 #include <vector>
 
 #include <QAction>
+#include <QApplication>
 #include <QCloseEvent>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
 #include <QPoint>
@@ -87,6 +89,13 @@ constexpr std::size_t kRecent = 8;      // files of File > Open Recent
 constexpr std::size_t kActivity = 200;  // things AI clients did, listed
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
+
+// What is being typed counts, though Enter was not pressed: a shortcut or a
+// button of the top bar does not take the keyboard from it.
+void FinishTyping() {
+  auto* line = qobject_cast<QLineEdit*>(QApplication::focusWidget());
+  if (line != nullptr && line->isModified()) emit line->editingFinished();
+}
 
 }  // namespace
 
@@ -301,6 +310,17 @@ Dock& Window::dock() const {
 }
 
 void Window::closeEvent(QCloseEvent* event) {
+  // What a run writes is finished first: the window closes when it has ended.
+  // Closed again meanwhile, the run is cut off.
+  for (Document* d : Documents()) {
+    if (!d->running()) continue;
+    connect(d, &Document::RunEnded, this, &QWidget::close,
+            static_cast<Qt::ConnectionType>(Qt::QueuedConnection |
+                                            Qt::UniqueConnection));
+    d->Do(Command::kStop);
+    event->ignore();
+  }
+  if (!event->isAccepted()) return;
   for (ElementStudio* studio : Studios()) {
     if (studio->unwritten()) tabs_->setCurrentWidget(studio);
     if (!studio->AskLeave()) {
@@ -309,11 +329,8 @@ void Window::closeEvent(QCloseEvent* event) {
     }
   }
   for (Document* d : Documents()) {
-    if (backups_) {  // asks nothing
-      d->KeepBackup();
-      continue;
-    }
-    tabs_->setCurrentWidget(d);  // the one asked about is shown
+    if (backups_ && d->KeepBackup()) continue;  // asks nothing
+    tabs_->setCurrentWidget(d);                 // the one asked about is shown
     if (!d->AskDiscard()) {
       event->ignore();
       return;
@@ -417,6 +434,7 @@ void Window::Connect() {
 }
 
 void Window::Do(Command command) {
+  FinishTyping();
   RefreshNow();  // a key may come before the menus were refreshed
   if (!action(command)->isEnabled()) return;
   Say("");  // what was said was of what was done before
@@ -530,9 +548,9 @@ void Window::RefreshNow() {
   for (ElementStudio* each : Studios()) each->SetBuilding(s.building);
   menus_->Refresh(s);
   const bool can_edit = CanEdit();
-  d.canvas().setEnabled(can_edit || s.validating || s.running);
+  Let(d.canvas(), can_edit || s.validating || s.running);
   d.canvas().Flow(s.running);
-  finder_->list().setEnabled(can_edit && ready_.ready);
+  Let(finder_->list(), can_edit && ready_.ready);
   d.inspector().SetCanEdit(can_edit);
 
   for (Document* tab : Documents()) {
@@ -547,6 +565,21 @@ void Window::RefreshNow() {
   setWindowTitle(tabs_->tabText(tabs_->currentIndex()).replace("&&", "&") +
                  " — GstPipeStudio");
   ShowStanding();
+}
+
+void Window::Let(QWidget& part, bool on) {
+  if (part.isEnabled() == on) return;
+  QWidget* before = QApplication::focusWidget();
+  part.setEnabled(on);
+  if (!on && before != nullptr &&
+      (before == &part || part.isAncestorOf(before))) {
+    had_keyboard_ = before;
+    got_keyboard_ = QApplication::focusWidget();  // Qt gave it to the next
+  } else if (on && had_keyboard_ != nullptr &&
+             (had_keyboard_ == &part || part.isAncestorOf(had_keyboard_))) {
+    if (before == got_keyboard_) had_keyboard_->setFocus();
+    had_keyboard_ = nullptr;
+  }
 }
 
 void Window::ShowStanding() {
@@ -568,8 +601,9 @@ void Window::ShowStanding() {
 Document* Window::AddDocument() {
   auto* d = new Document({library_, folders_.template_libraries, *prompt_,
                           folders_.packaging, [this] { return ready_.ready; },
-                          backups_ ? &*backups_ : nullptr, folders_.projects,
-                          [this] { return finder_->own(); }, folders_.home});
+                          backups_ ? &*backups_ : nullptr, folders_.known,
+                          folders_.projects, [this] { return finder_->own(); },
+                          folders_.home});
   int number = 1;  // the first no other unnamed one has
   const std::vector<Document*> open = Documents();
   while (std::ranges::any_of(open, [number](const Document* each) {
@@ -645,7 +679,16 @@ void Window::Import(const std::optional<std::string>& pasted) {
   Document& d = Target();
   const bool begun =
       pasted ? d.files().ImportText(*pasted) : d.files().Import();
-  if (!begun && fresh) Close(&d);  // the tab made for it goes
+  if (!fresh) return;
+  // The tab made for it goes when nothing comes.
+  if (!begun) {
+    Close(&d);
+  } else if (!d.idle()) {
+    connect(
+        &d, &Document::NothingCame, this, [this, &d] { Close(&d); },
+        static_cast<Qt::ConnectionType>(Qt::QueuedConnection |
+                                        Qt::SingleShotConnection));
+  }
 }
 
 void Window::Close(Document* document) {

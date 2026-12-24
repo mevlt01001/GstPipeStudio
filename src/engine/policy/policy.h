@@ -16,11 +16,19 @@
 
 namespace gps::engine::policy {
 
-constexpr std::int64_t kEosWaitMs = 1500;  // after a stop request EOS gets this
-                                           // long to come back
+// A run asked to stop finishes what it writes: a recording without its end
+// cannot be opened.
+constexpr std::int64_t kEosWaitMs =
+    2500;  // it is cut off once nothing has arrived in its sinks for this long,
+           // or its sources go on
+constexpr std::int64_t kFinishMostMs = 120'000;  // and after this at the latest
+constexpr std::int64_t kFinishSayMs = 1000;  // it says so often that it goes on
 constexpr std::int64_t kStopForceKillMs =
-    6000;  // a program asked to stop ends by then even if GStreamer hangs:
-           // kEosWaitMs, then what a heavy pipeline takes to come down
+    7000;  // a program asked to stop that says nothing for this long ends even
+           // if GStreamer hangs: kEosWaitMs, then what a heavy pipeline takes
+           // to come down
+constexpr std::int64_t kSilentStartMs =
+    300;  // an element that would not start has this long to say why
 constexpr std::int64_t kStopPollMs =
     20;  // how often a program looks whether it was asked to stop
 constexpr std::int64_t kMaxTimeoutMs = 86'400'000;
@@ -37,6 +45,9 @@ constexpr std::int64_t kTellSilenceMs =
 
 // A run time limit a user may give: 1 ms to one day.
 bool TimeoutInRange(std::int64_t ms);
+// Whether a run asked to stop stopped_ms ago is let go on: something arrived in
+// its sinks arrived_ms ago, and its sources have ended.
+bool MayFinish(double stopped_ms, double arrived_ms, bool sources_ended);
 // The --timeout-ms text read as such a limit, or why it is not one.
 std::variant<std::int64_t, std::string> TimeoutFromText(
     const std::string& text);

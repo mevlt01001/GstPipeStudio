@@ -102,7 +102,9 @@ class SupervisedRun : public RunControl {
   SupervisedRun(const SupervisedRun&) = delete;
   SupervisedRun& operator=(const SupervisedRun&) = delete;
   ~SupervisedRun() override { Wait(); }
-  void Stop() override { stop_ = true; }
+  void Stop() override {
+    if (stop_.exchange(true)) cut_off_ = true;
+  }
   bool WaitFor(std::int64_t ms) override {
     return ended_.wait_for(std::chrono::milliseconds(ms)) ==
            std::future_status::ready;
@@ -123,8 +125,12 @@ class SupervisedRun : public RunControl {
     auto& worker = std::get<std::unique_ptr<Worker>>(started);
     const Answer a = worker->Ask(
         q, [&](const std::string& l) { observer.Log(l); },
-        [this] { return stop_.load(); }, watchdog_ms,
-        [&](const MetricsSample& s) { observer.Sample(s); });
+        [this] {
+          return cut_off_ ? supervised::Asked::kCutOff
+                 : stop_  ? supervised::Asked::kEnd
+                          : supervised::Asked::kGoOn;
+        },
+        watchdog_ms, [&](const MetricsSample& s) { observer.Sample(s); });
     if (a.frame && a.frame->kind() == wire::Frame::Kind::kResult &&
         a.frame->Read(r)) {
       return r;
@@ -136,6 +142,7 @@ class SupervisedRun : public RunControl {
   }
 
   std::atomic<bool> stop_{false};
+  std::atomic<bool> cut_off_{false};  // asked to stop a second time
   std::shared_future<RunResult>
       ended_;  // last: its thread starts once the members above are made
 };
@@ -268,7 +275,11 @@ Report SupervisorEngine::Validate(const model::Plan& plan,
   q.plan = plan;
   q.timeout_ms = options.timeout_ms;
   const Answer a = worker->Ask(
-      q, options.log, [&] { return cancel.cancelled(); },
+      q, options.log,
+      [&] {
+        return cancel.cancelled() ? supervised::Asked::kEnd
+                                  : supervised::Asked::kGoOn;
+      },
       policy::ValidateLimitMs(q.timeout_ms) + supervised::kWatchdogGraceMs);
   std::lock_guard<std::mutex> lock(impl_->validate_mutex);
   auto r = AnswerOf<Report>(a);

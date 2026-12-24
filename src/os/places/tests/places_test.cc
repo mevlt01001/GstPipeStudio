@@ -58,6 +58,7 @@ int main() {
   GPS_CHECK_EQ(p.plugins, S("/data/GstPipeStudio/gstpipestudio/plugins"));
   GPS_CHECK_EQ(p.mcp_audit, S("/state/GstPipeStudio/gstpipestudio/mcp"));
   GPS_CHECK_EQ(p.backups, S("/state/GstPipeStudio/gstpipestudio/backups"));
+  GPS_CHECK_EQ(p.known, S("/state/GstPipeStudio/gstpipestudio/known"));
   setenv("XDG_CONFIG_HOME", "/config", 1);
   GPS_CHECK_EQ(places().settings,
                S("/config/GstPipeStudio/gstpipestudio/settings.ini"));

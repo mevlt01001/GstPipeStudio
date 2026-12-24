@@ -17,11 +17,14 @@
 #include <QMainWindow>
 #include <QObject>
 #include <QPoint>
+#include <QPointer>
 #include <QTimer>
+#include <QWidget>
 
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
+#include "doc/known/known.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
@@ -72,6 +75,7 @@ class Window : public QMainWindow {
     Help::From help = {};
     std::string ai_activity = "";  // where what AI clients did is written
     std::string home = "";         // ui.document's
+    doc::KnownFiles known = doc::KnownFiles("");  // checked when opened
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -154,6 +158,8 @@ class Window : public QMainWindow {
   void Busy(int change);
   void ShowAi(const std::string& who, const std::string& what);
   void Say(const std::string& text);  // in the strip, for a while
+  // A part that is off for a moment has the keyboard again after it.
+  void Let(QWidget& part, bool on);
   // What is in front can be changed now (Delete's rule, but for the
   // selection).
   bool CanEdit() const;
@@ -169,6 +175,8 @@ class Window : public QMainWindow {
   bool asking_ready_ = false;
   int busy_ = 0;
   std::vector<std::string> recent_;  // the last one first
+  QPointer<QWidget> had_keyboard_;   // in a part that is off now
+  QPointer<QWidget> got_keyboard_;   // instead of it
 
   Menus* menus_;
   Tabs* tabs_;  // of Documents and ElementStudios

@@ -51,6 +51,12 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(asked, 1);
   bar.ShowStanding({Tone::kGood, "Checked", ""}, false);
 
+  std::puts("-- Check stands out when it is what comes next");
+  bar.ShowStanding({Tone::kQuiet, "Not checked", "", false, true}, false);
+  GPS_CHECK(named("Primary") && named("Primary")->text() == "Check");
+  bar.ShowStanding({Tone::kGood, "Checked", ""}, false);
+  GPS_CHECK(named("Check") && !named("Primary"));
+
   std::puts("-- the buttons are the actions");
   QAbstractButton* button = named("Run");
   run.setEnabled(false);

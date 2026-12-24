@@ -22,13 +22,16 @@ struct Standing {
   std::string word;      // "Checked", "2 problems"; "": nothing to say
   std::string sentence;  // one line, whatever its length
   bool can_cancel = false;
+  bool check_first = false;  // pressing Check is what comes next
 };
 
 struct Facts {
   commands::State state;
   std::vector<Problem> problems;  // of the last check, or run
-  bool slow_start = false;        // the check waits for an element to start
-  double running_ms = 0;          // how long the run plays
+  bool held = false;  // from somewhere else: not checked before it is asked
+  bool slow_start = false;  // the check waits for an element to start
+  double running_ms = 0;    // how long the run plays
+  bool stopping = false;    // it was asked to stop
   std::optional<engine::RunResult> ended;  // the last run, of this pipeline
   std::string work;  // what else is at work: "Exporting"; "": nothing
 };

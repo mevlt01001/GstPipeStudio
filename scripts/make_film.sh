@@ -163,6 +163,9 @@ cut() {
     ffmpeg -loglevel error -y -i "$1/window-$theme.png" -c:v libwebp \
       -lossless 1 -compression_level 6 "$media/window-$theme.webp"
   done
+  # For the software centres, which want this kind.
+  ffmpeg -loglevel error -y -i "$1/window-light.png" -pred mixed \
+    "$media/window.png"
   ls -l "$media"
 }
 

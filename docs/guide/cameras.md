@@ -37,6 +37,7 @@ gps-run examples/network-camera-record.conf address=rtsp://192.168.1.10/stream1 
 `splitmuxsink` begins a new file every ten minutes (`max-size-time`, in nanoseconds), so that a power cut takes one file and not the day.
 
 End a recording with Stop or Ctrl+C, not by killing the program: an MP4 gets its table of contents at the end and does not open without it.
+With a slow encoder this can take a while: what it still holds is written first. Stop or Ctrl+C a second time cuts it off.
 
 ## Show and record at once
 

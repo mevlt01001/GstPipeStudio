@@ -21,6 +21,7 @@
 
 #include "commands/commands.h"
 #include "doc/environment/environment.h"
+#include "doc/known/known.h"
 #include "doc/support/support.h"
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
@@ -116,7 +117,9 @@ int main(int argc, char** argv) {
                                  gst::LibraryVersion(), home);
                            }},
                           places.mcp_audit,
-                          places.home},
+                          places.home,
+                          doc::KnownFiles(places.known, {places.examples,
+                                                         places.templates})},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,

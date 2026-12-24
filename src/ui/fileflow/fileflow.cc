@@ -51,27 +51,31 @@ bool FileFlow::AskDiscard() {
 }
 
 void FileFlow::Open(const std::string& path) {
-  Replace(path, &doc::Session::Open);
+  Replace(path, &doc::Session::Open, From::kFile);
 }
 
 void FileFlow::OpenCopy(const std::string& path) {
-  Replace(path, &doc::Session::OpenCopy);
+  Replace(path, &doc::Session::OpenCopy, From::kCopy);
 }
 
-void FileFlow::Replace(const std::string& path, Opening open) {
+void FileFlow::Replace(const std::string& path, Opening open, From from) {
   if (!AskDiscard()) return;
   session_.New();  // what was there is let go: Open does not go over it
   if (auto why = (session_.*open)(path)) prompt_.ShowError(*why);
-  hooks_.opened(/*made=*/false);
+  hooks_.opened(from);
 }
 
 bool FileFlow::Import() {
   const std::string copied = QGuiApplication::clipboard()->text().toStdString();
-  const auto text =
-      prompt_.AskLines("New from gst-launch",
-                       "Paste a gst-launch-1.0 command, or a link to a "
-                       "pipeline. It is drawn, and checked at once.",
-                       Takes(copied) ? copied : "");
+  return Ask(Takes(copied) ? copied : "", "");
+}
+
+bool FileFlow::Ask(const std::string& suggested, const std::string& why) {
+  const auto text = prompt_.AskLines(
+      "New from gst-launch",
+      why.empty() ? "Paste a gst-launch-1.0 command, or a link to a pipeline."
+                  : why,
+      suggested);
   return text && ImportText(*text);
 }
 
@@ -82,40 +86,45 @@ bool FileFlow::Takes(const std::string& text) {
 bool FileFlow::ImportText(const std::string& text) {
   if (doc::IsLink(text)) return OpenLink(text);
   if (doc::NormalizeLaunch(text).empty()) {
-    prompt_.ShowError("There is no pipeline in it");
-    return false;
+    return Ask(text, "There is no pipeline in it.");
   }
   if (!AskDiscard()) return false;
-  Read(text, engine::policy::kStudioProbeMs, [this] { session_.New(); });
+  Read(
+      text, engine::policy::kStudioProbeMs, [this] { session_.New(); },
+      [this, text](const std::string& why) {
+        if (!Ask(text, "It cannot be read: " + why)) hooks_.refused();
+      });
   return true;
 }
 
 bool FileFlow::OpenLink(const std::string& link) {
   const auto shown = doc::FromLink(link);
   if (const auto* why = std::get_if<std::string>(&shown)) {
-    prompt_.ShowError(*why);
-    return false;
+    return Ask(link, *why);
   }
   if (!AskDiscard()) return false;
   session_.New();
-  Take(std::get<model::Graph>(shown));
+  Take(std::get<model::Graph>(shown), From::kLink);
   return true;
 }
 
-void FileFlow::Take(const model::Graph& graph) {
+void FileFlow::Take(const model::Graph& graph, From from) {
   session_.Edit([&](model::Graph& g) -> std::optional<std::string> {
     g = graph;
     return std::nullopt;
   });
-  hooks_.opened(/*made=*/true);
+  hooks_.opened(from);
 }
 
 void FileFlow::Begin(const std::string& launch) {
-  Read(launch, 0, [] {});
+  Read(
+      launch, 0, [] {},
+      [this](const std::string& why) { prompt_.ShowError(why); });
 }
 
 void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
-                    const std::function<void()>& before) {
+                    const std::function<void()>& before,
+                    const std::function<void(const std::string&)>& refused) {
   auto imported =
       std::make_shared<std::variant<model::Imported, std::string>>();
   hooks_.busy(+1);
@@ -123,14 +132,15 @@ void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
       [this, imported, launch, probe_ms] {
         *imported = engine_.Import(launch, probe_ms);
       },
-      [this, imported, before] {
+      [this, imported, before, refused] {
         hooks_.busy(-1);
         if (const auto* why = std::get_if<std::string>(&*imported)) {
-          prompt_.ShowError("Cannot import it: " + *why);
+          refused(*why);
           return;
         }
         before();
-        Take(doc::GraphOf(std::get<model::Imported>(*imported)));
+        Take(doc::GraphOf(std::get<model::Imported>(*imported)),
+             From::kCommand);
       });
 }
 

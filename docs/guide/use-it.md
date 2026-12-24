@@ -69,7 +69,7 @@ camera->start(&why);
 ```
 
 Your program does not link GStreamer or Qt. Pictures and data get in and out through free pads: `pushFrame` gives a buffer to one, `setFrameCallback`
-is called for each that leaves.
+is called for each that leaves. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
 
 ## Which one
 

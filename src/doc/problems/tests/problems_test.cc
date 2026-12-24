@@ -156,6 +156,9 @@ int main() {
   using End = gps::engine::RunResult::End;
   GPS_CHECK(!gps::doc::ProblemOf({End::kEos, "", "", 5}));
   GPS_CHECK(!gps::doc::ProblemOf({End::kInterrupted, "", "", 5}));
+  const auto cut =
+      gps::doc::ProblemOf({End::kInterrupted, "cut off", "out", 5});
+  GPS_CHECK(cut && !cut->is_error && cut->element == "out");
   const auto ended = gps::doc::ProblemOf({End::kError, "no camera", "cam", 5});
   GPS_CHECK(ended && ended->Line() == "cam: No camera.");
   return gps::testing::Finish("problems_test");

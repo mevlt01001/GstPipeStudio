@@ -292,6 +292,22 @@ bool Inspector::Show(const doc::Shown& shown) {
     ShowValues(e->values, e->outside);
     return true;
   }
+  if (const auto* u = std::get_if<doc::UnknownView>(&shown)) {
+    std::vector<std::string> told;
+    for (const auto& [name, value] : u->values) {
+      told.push_back(name);
+      told.push_back(value);
+    }
+    if (Begin(u->name, u->factory + ", not installed here",
+              {qtui::Icon::kWarning, qtui::Ink::kWarning}, told)) {
+      for (const auto& [name, value] : u->values) AddTold(name, value);
+      AddWords(
+          "It can be changed once its element is installed. Help > What Is "
+          "Missing Here? tells how.");
+    }
+    ShowValues({}, {});
+    return true;
+  }
   if (const auto* r = std::get_if<doc::ReferenceView>(&shown)) {
     if (Begin(r->id, "the template " + r->template_name,
               LookOf(model::Kind::kTemplate), r->parameters)) {

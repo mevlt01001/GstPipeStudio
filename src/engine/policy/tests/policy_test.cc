@@ -47,6 +47,12 @@ int main() {
   GPS_CHECK(policy::TimeoutInRange(1));
   GPS_CHECK(policy::TimeoutInRange(policy::kMaxTimeoutMs));
   GPS_CHECK(!policy::TimeoutInRange(policy::kMaxTimeoutMs + 1));
+  // Stopped: as long as something still arrives; not when the sources go on.
+  GPS_CHECK(policy::MayFinish(100, 100, false));
+  GPS_CHECK(policy::MayFinish(60'000, 2000, true));
+  GPS_CHECK(!policy::MayFinish(60'000, 2000, false));
+  GPS_CHECK(!policy::MayFinish(3000, 3000, true));
+  GPS_CHECK(!policy::MayFinish(policy::kFinishMostMs + 1, 10, true));
   GPS_CHECK(!policy::Verdict(false, false));
   GPS_CHECK(*policy::Verdict(true, true) == RunResult::End::kError);
   GPS_CHECK(*policy::Verdict(false, true) == RunResult::End::kRefused);

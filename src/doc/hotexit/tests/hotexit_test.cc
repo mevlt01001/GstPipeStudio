@@ -52,7 +52,8 @@ int main() {
   GPS_CHECK(!hot.Write(session));
   auto list = backups.List();
   GPS_CHECK(list.size() == 1 && list[0].path.empty());
-  GPS_CHECK(gps::testing::Contains(list[0].text, "b"));
+  GPS_CHECK(gps::testing::Contains(list[0].text, "b") && !list[0].held);
+  GPS_CHECK(!hot.Write(session, true) && backups.List()[0].held);
 
   std::puts("-- saved: the backup goes");
   GPS_CHECK(!session.Save(tmp.path() + "/a.conf", false));

@@ -50,8 +50,12 @@ bool Ended() { return gps::os::StopRequested() || gps::os::InputEnded(); }
 struct Forward : engine::RunObserver {
   explicit Forward(Out& out) : out(out) {}
   Out& out;
-  void Log(const std::string& line) override { out.Line(wire::LogLine(line)); }
+  void Log(const std::string& line) override {
+    os::StillEnding();
+    out.Line(wire::LogLine(line));
+  }
   void Sample(const engine::MetricsSample& s) override {
+    os::StillEnding();
     out.Line(wire::SampleLine(s));
   }
   void Finished(const engine::RunResult&) override {}

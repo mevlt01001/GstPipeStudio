@@ -30,7 +30,8 @@ class HotExit {
   std::optional<std::chrono::milliseconds> DueIn(os::Moment now) const;
   // Now: the work not saved written, or the backup gone when there is none;
   // nothing is due after it. Why it could not be written, or nullopt.
-  std::optional<std::string> Write(const Session& session);
+  // held: the document was not checked yet (Backup's).
+  std::optional<std::string> Write(const Session& session, bool held = false);
   void Drop();  // the document goes, its work saved or let go: so does this
   void ContinueFrom(const std::string& id);  // reopened from that backup
 

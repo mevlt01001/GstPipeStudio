@@ -50,6 +50,7 @@
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
+#include "doc/known/known.h"
 #include "doc/panechoice/panechoice.h"
 #include "doc/projectfile/projectfile.h"
 #include "doc/sharelink/sharelink.h"
@@ -102,6 +103,7 @@ namespace {
 
 // Answers written ahead; a question with none left fails the test.
 struct Written : gps::qtui::Prompt {
+  static constexpr const char* kCancel = "<cancel>";  // no answer
   std::deque<SaveAnswer> saves;
   std::deque<std::string> paths, names, lines;
   std::deque<gps::qtui::PackageAnswer> packages;
@@ -109,8 +111,8 @@ struct Written : gps::qtui::Prompt {
   std::deque<std::string> choices;          // the answers
   std::vector<std::string> offered, shown;  // the choices asked, files shown
   std::vector<std::string> errors;
-  std::string proposed;    // the last package name proposed
-  std::string suggestion;  // for the lines last asked for
+  std::string proposed;         // the last package name proposed
+  std::string why, suggestion;  // for the lines last asked for
 
   SaveAnswer AskSave(const std::string&) override {
     GPS_CHECK(!saves.empty());
@@ -124,8 +126,10 @@ struct Written : gps::qtui::Prompt {
                                      const std::string&) override {
     return Next(names);
   }
-  std::optional<std::string> AskLines(const std::string&, const std::string&,
+  std::optional<std::string> AskLines(const std::string&,
+                                      const std::string& text,
                                       const std::string& suggested) override {
+    why = text;
     suggestion = suggested;
     return Next(lines);
   }
@@ -170,6 +174,7 @@ struct Written : gps::qtui::Prompt {
     if (from.empty()) return std::nullopt;
     std::string a = from.front();
     from.pop_front();
+    if (a == kCancel) return std::nullopt;
     return a;
   }
 };
@@ -178,7 +183,11 @@ struct Written : gps::qtui::Prompt {
 struct Playing : engine::RunControl {
   std::shared_ptr<engine::RunObserver> observer;
   std::atomic<bool> ended{false};
+  bool finishes = false;  // asked to stop it goes on until End()
   void Stop() override {
+    if (!finishes) End();
+  }
+  void End() {
     if (ended.exchange(true)) return;
     engine::RunResult r;
     r.end = engine::RunResult::End::kInterrupted;
@@ -1007,8 +1016,213 @@ void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
   Shoot(w, "window-goes-well");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(Settled(w));
+  GPS_CHECK(w.action(Command::kRun)->isEnabled());  // checked after it ended
   engine.on_validate = validate;
   engine.on_run = run;
+}
+
+// What was begun is not lost: a value without its Enter, a line that cannot be
+// read, the keyboard's place, work whose backup cannot be written.
+void NothingLost(gps::testing::FakeEngine& engine, Window::Folders folders,
+                 const std::function<gps::doc::Readiness()>& check,
+                 Written& prompt) {
+  std::puts("-- what is typed counts, though Enter was not pressed");
+  folders.backups = folders.packaging.kit + "/a file/backups";  // cannot be
+  GPS_CHECK(!gps::os::WriteFileAtomic(folders.packaging.kit + "/a file", ""));
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.activateWindow();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  auto* search = Elements(w).findChild<QLineEdit*>();
+  search->setFocus();
+  QTest::keyClicks(search, "fakesink");
+  QTest::keyClick(search, Qt::Key_Return);
+  GPS_CHECK(Settled(w) && Doc(w).elements().size() == 1);
+  GPS_CHECK(QApplication::focusWidget() == search);  // the next one is typed
+  Click(w, Selection("fakesink_0"));
+  GPS_CHECK(Settled(w));
+  auto* sync = Properties(w).findChild<QLineEdit*>("sync");
+  sync->setFocus();
+  sync->selectAll();
+  QTest::keyClicks(sync, "false");
+  prompt.paths.push_back(folders.packaging.kit + "/typed.conf");
+  w.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(w) && !w.session().modified());
+  GPS_CHECK(Contains(*gps::os::ReadFile(folders.packaging.kit + "/typed.conf"),
+                     "prop.sync=false"));
+
+  std::puts("-- a line that cannot be read is shown again, with the reason");
+  const auto import = engine.on_import;
+  engine.on_import = [&](const std::string& text)
+      -> std::variant<model::Imported, std::string> {
+    if (Contains(text, "fakesnk")) return "no element \"fakesnk\"";
+    model::Imported imported;
+    imported.plan.elements = {{"s", "fakesink", {}, {}}};
+    return imported;
+  };
+  prompt.lines = {"videotestsrc ! fakesnk", "videotestsrc ! fakesink"};
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Contains(prompt.why, "fakesnk") &&
+            prompt.suggestion == "videotestsrc ! fakesnk");
+  GPS_CHECK(w.tabs().count() == 2 && Doc(w).elements().size() == 1);
+  prompt.lines = {"videotestsrc ! fakesnk", Written::kCancel};
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK(QTest::qWaitFor([&] { return prompt.lines.empty(); }));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 2);  // the tab made for it is gone
+  engine.on_import = import;
+
+  std::puts("-- an edit while it is checked: another check, no word of a stop");
+  const auto validate = engine.on_validate;
+  std::atomic<bool> waits{true};
+  std::atomic<int> began{0};
+  engine.on_validate = [&](const model::Plan&,
+                           const engine::CancelToken& stop) {
+    ++began;
+    while (waits && !stop.cancelled()) QThread::msleep(2);
+    engine::Report r;
+    r.complete = true;
+    return r;
+  };
+  const auto stopped = [&w] {
+    for (const auto* l : w.document().problems().findChildren<QLabel*>()) {
+      if (l->text().contains("was stopped")) return true;
+    }
+    return false;
+  };
+  Edits(w).AddFactory("videotestsrc");  // what is played begins with a source
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).elements().size() == 2; }));
+  Edits(w).AddAfter("fakesink", "videotestsrc_1", "src", false);
+  GPS_CHECK(QTest::qWaitFor([&] { return began > 0; }));
+  const int first = began;
+  Edits(w).AddAfter("queue", "videotestsrc_1", "src", true);
+  Edits(w).SetProperty("pattern", "ball");
+  GPS_CHECK(QTest::qWaitFor([&] { return began > first; }));
+  GPS_CHECK(!stopped());
+
+  std::puts("-- its tab closed while it is checked: nobody waits for that");
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  const auto before = std::chrono::steady_clock::now();
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(std::chrono::steady_clock::now() - before <
+            std::chrono::seconds(2));
+  waits = false;
+  engine.on_validate = validate;
+  GPS_CHECK(Settled(w));
+
+  std::puts("-- closed while it runs: what it writes is finished first");
+  const auto run = engine.on_run;
+  Playing* playing = nullptr;
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+                      std::shared_ptr<engine::RunObserver> observer) {
+    auto control = std::make_unique<Playing>();
+    control->observer = std::move(observer);
+    control->finishes = true;
+    playing = control.get();
+    return engine::RunHandle(std::move(control));
+  };
+  {
+    folders.backups = "";
+    Window other(engine, folders, check, &prompt);
+    other.show();
+    other.Start();
+    GPS_CHECK(Settled(other));
+    Edits(other).AddFactory("videotestsrc");
+    Edits(other).AddAfter("fakesink", "videotestsrc_0", "src", false);
+    GPS_CHECK(Settled(other));
+    other.action(Command::kRun)->trigger();
+    GPS_CHECK(QTest::qWaitFor([&] { return other.document().running(); }));
+    GPS_CHECK(!other.close() && other.isVisible());
+    GPS_CHECK(QTest::qWaitFor(
+        [&] { return other.dock().Sentence().contains("finished first"); }));
+    prompt.saves.push_back(SaveAnswer::kDontSave);
+    playing->End();
+    GPS_CHECK(QTest::qWaitFor([&] { return !other.isVisible(); }));
+  }
+  engine.on_run = run;
+
+  std::puts("-- no backup can be written: quitting asks");
+  Edits(w).AddFactory("fakesink");
+  GPS_CHECK(Settled(w));
+  prompt.saves.push_back(SaveAnswer::kCancel);
+  GPS_CHECK(!w.close());
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  GPS_CHECK(w.close() && prompt.saves.empty());
+}
+
+// A file or a link from somewhere else starts nothing before Check is pressed.
+void FromElsewhere(gps::testing::FakeEngine& engine, Window::Folders folders,
+                   const std::function<gps::doc::Readiness()>& check,
+                   Written& prompt, const std::string& folder) {
+  std::puts("-- a file that is new here is shown, and not checked");
+  folders.known = gps::doc::KnownFiles(folder + "/state/known");
+  folders.backups = folder + "/elsewhere";
+  const std::string file = folder + "/from-elsewhere.conf";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      file,
+      "[gstpipestudio]\nversion=1\n\n[element:cam]\nfactory=videotestsrc\n"
+      "\n[element:out]\nfactory=fakesink\n"
+      "\n[link:0]\nsrc=cam\nsrcpad=src\nsink=out\nsinkpad=sink\n"));
+  const auto validate = engine.on_validate;
+  int checks = 0;
+  engine.on_validate = [&](const model::Plan&, const engine::CancelToken&) {
+    ++checks;
+    engine::Report r;
+    r.complete = true;
+    return r;
+  };
+  {
+    Window w(engine, folders, check, &prompt);
+    w.show();
+    w.Start();
+    GPS_CHECK(Settled(w));
+    w.Open(file);
+    GPS_CHECK(Settled(w));
+    GPS_CHECK(Doc(w).elements().size() == 2 && checks == 0);
+    GPS_CHECK(!w.action(Command::kRun)->isEnabled());
+    GPS_CHECK(w.dock().Sentence().contains("New on this computer"));
+    Shoot(w, "window-from-elsewhere");
+    Edits(w).AddFactory("fakesink");  // to look at, to change: still nothing
+    GPS_CHECK(Settled(w) && checks == 0);
+    w.action(Command::kValidate)->trigger();
+    GPS_CHECK(Settled(w));
+    GPS_CHECK_EQ(checks, 1);
+
+    std::puts("-- a link someone gave: the same, also after quitting");
+    checks = 0;
+    prompt.lines.push_back(gps::doc::LinkTo(Doc(w)).url);
+    w.action(Command::kImport)->trigger();
+    GPS_CHECK(Settled(w));
+    GPS_CHECK(w.tabs().count() == 2 && Doc(w).elements().size() == 3);
+    GPS_CHECK_EQ(checks, 0);
+    GPS_CHECK(w.close());
+  }
+  Window again(engine, folders, check, &prompt);
+  again.show();
+  again.Start();
+  GPS_CHECK(Settled(again));
+  GPS_CHECK_EQ(again.tabs().count(), 2);
+  GPS_CHECK_EQ(checks, 1);  // the file's: it was asked for once
+  GPS_CHECK(again.session().path().empty() &&
+            again.dock().Sentence().contains("New on this computer"));
+  for (const SaveAnswer answer :
+       {SaveAnswer::kDontSave, SaveAnswer::kDontSave}) {
+    prompt.saves.push_back(answer);
+    again.action(Command::kCloseTab)->trigger();
+    GPS_CHECK(Settled(again));
+  }
+
+  std::puts("-- one made here is known from the start");
+  Edits(again).AddFactory("fakesink");
+  GPS_CHECK(Settled(again));
+  prompt.paths.push_back(folder + "/made-here.conf");
+  again.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(again));
+  GPS_CHECK(folders.known.Has(folder + "/made-here.conf"));
+  GPS_CHECK(folders.known.Has(file) && again.close());
+  engine.on_validate = validate;
 }
 
 // The command palette adds an element and runs a command; View > Theme
@@ -1215,6 +1429,11 @@ int main(int argc, char** argv) {
   ByHand(w, prompt);
 
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
+
+  NothingLost(engine, {{library}, {folder.path() + "/lost", ""}, elements, ""},
+              check, prompt);
+  FromElsewhere(engine, {{library}, {}, elements, ""}, check, prompt,
+                folder.path());
 
   std::puts("-- View > AI Activity: what the helpers did");
   w.action(Command::kActivity)->trigger();

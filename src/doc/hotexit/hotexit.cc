@@ -22,15 +22,16 @@ std::optional<std::chrono::milliseconds> HotExit::DueIn(os::Moment now) const {
                   std::chrono::ceil<std::chrono::milliseconds>(*due_ - now));
 }
 
-std::optional<std::string> HotExit::Write(const Session& session) {
+std::optional<std::string> HotExit::Write(const Session& session,
+                                           bool held) {
   due_.reset();
   if (!session.modified()) {
     Drop();
     return std::nullopt;
   }
   if (id_.empty()) id_ = backups_.NewId();
-  return backups_.Write(
-      {id_, session.path(), WriteConf(session.graph()), session.FileText()});
+  return backups_.Write({id_, session.path(), WriteConf(session.graph()),
+                         session.FileText(), held});
 }
 
 void HotExit::Drop() {

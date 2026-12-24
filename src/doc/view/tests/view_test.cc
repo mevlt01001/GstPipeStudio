@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -70,8 +71,9 @@ int main() {
   GPS_CHECK(rv && rv->template_name == "cam" &&
             rv->parameters == std::vector<std::string>{"look"} &&
             rv->values.at("look") == "smpte");
-  GPS_CHECK(std::holds_alternative<std::monostate>(
-      doc::BoxShows(s, library, "lost")));
+  const doc::Shown lost = doc::BoxShows(s, library, "lost");
+  const auto* uv = std::get_if<doc::UnknownView>(&lost);
+  GPS_CHECK(uv && uv->name == "lost" && !uv->factory.empty());
   GPS_CHECK(std::holds_alternative<std::monostate>(
       doc::BoxShows(s, library, "none")));
 

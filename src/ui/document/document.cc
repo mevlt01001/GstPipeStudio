@@ -62,6 +62,7 @@ Document::Document(Shared shared)
       prompt_(shared.prompt),
       session_(library_, std::move(shared.template_libraries),
                std::move(shared.projects)),
+      known_(shared.known),
       own_(std::move(shared.own)),
       serial_([] {
         static int last = 0;
@@ -77,26 +78,32 @@ Document::Document(Shared shared)
       problems_(new ProblemsPane),
       live_(new LivePane),
       log_(new LogPane),
-      files_(session_, library_, prompt_, background_,
-             {.opened =
-                  [this](bool made) {
-                    edits_.arrangement().Clear();  // of another document
-                    Opened(made);
-                    emit FileChanged();
-                  },
-              .saved =
-                  [this] {
-                    emit FileChanged();       // Save As: another folder
-                    emit TemplatesChanged();  // or a template was written
-                    emit StateChanged();
-                  },
-              .busy = [this](int change) { Busy(change); },
-              .say = [this](const std::string& text) { emit Said(text); },
-              .changed_on_disk =
-                  [this] {
-                    disk_->Look();
-                    emit Said("Not saved: another program changed the file.");
-                  }}),
+      files_(
+          session_, library_, prompt_, background_,
+          {.opened =
+               [this](FileFlow::From from) {
+                 edits_.arrangement().Clear();  // of another document
+                 const std::string& path = session_.path();
+                 runs_.Hold(from == FileFlow::From::kLink ||
+                            (!path.empty() && !IsEmpty() && !known_.Has(path)));
+                 Opened(from == FileFlow::From::kCommand);
+                 emit FileChanged();
+               },
+           .refused = [this] { emit NothingCame(); },
+           .saved =
+               [this] {
+                 Know();
+                 emit FileChanged();       // Save As: another folder
+                 emit TemplatesChanged();  // or a template was written
+                 emit StateChanged();
+               },
+           .busy = [this](int change) { Busy(change); },
+           .say = [this](const std::string& text) { emit Said(text); },
+           .changed_on_disk =
+               [this] {
+                 disk_->Look();
+                 emit Said("Not saved: another program changed the file.");
+               }}),
       edits_(session_, library_, prompt_, background_, *canvas_,
              {.busy = [this](int change) { Busy(change); },
               .say = [this](const std::string& text) { emit Said(text); },
@@ -243,6 +250,7 @@ void Document::Connect() {
   connect(live_, &LivePane::ElementClicked, this,
           [this](const std::string& element) { GoTo(element); });
   connect(live_, &LivePane::WayWanted, this, [this] { MendAndRun(); });
+  connect(&runs_, &RunFlow::RunEnded, this, &Document::RunEnded);
   connect(&runs_, &RunFlow::RunEnded, this, [this] {
     if (const auto remedy = std::exchange(mending_, std::nullopt)) {
       edits_.Mend(*remedy, [this] { Do(Command::kRun); });
@@ -323,7 +331,8 @@ void Document::Do(Command command) {
       stage_->ListOutside();
       break;
     case Command::kValidate:
-      runs_.CheckNow(true);
+      runs_.Ask();
+      Know();
       break;
     case Command::kRun:
       if (const auto why = runs_.Run()) emit Said(*why);
@@ -354,8 +363,7 @@ void Document::Do(Command command) {
 }
 
 void Document::Fill(commands::State& s) const {
-  const model::Graph& g = session_.graph();
-  s.empty = g.elements().empty() && g.templates().empty();
+  s.empty = IsEmpty();
   s.can_undo = edits_.CanUndo();
   s.can_redo = edits_.CanRedo();
   s.has_selection =
@@ -382,13 +390,13 @@ doc::Standing Document::StandingFor(const commands::State& state,
   return doc::StandingOf(facts);
 }
 
-void Document::Opened(bool asked) {
-  problems_->Show({}, "Not checked yet: press Check.");
+void Document::Opened(bool look) {
+  if (!runs_.held()) problems_->Show({}, "Not checked yet: press Check.");
   const auto needed = doc::FactoriesOf(session_, session_.graph());
-  edits_.WithFactories(needed, [this, asked] {
+  edits_.WithFactories(needed, [this, look] {
     ShowDocument();
     canvas_->Open();
-    runs_.CheckNow(asked);
+    runs_.CheckNow(look);
   });
 }
 
@@ -399,6 +407,7 @@ void Document::Restore(const doc::Backup& backup) {
   }
   if (hot_exit_) hot_exit_->ContinueFrom(backup.id);
   edits_.arrangement().Clear();
+  runs_.Hold(backup.held);
   Opened();
   emit FileChanged();
   emit StateChanged();
@@ -420,8 +429,7 @@ void Document::BackTo(const std::string& version, const std::string& when) {
 }
 
 void Document::Become(const model::Graph& graph) {
-  const bool empty = session_.graph().elements().empty() &&
-                     session_.graph().templates().empty();
+  const bool empty = IsEmpty();
   session_.Edit([&](model::Graph& g) -> doc::Why {
     g = graph;
     return std::nullopt;
@@ -448,8 +456,10 @@ void Document::Replaced(std::function<void()> then) {
                        });
 }
 
-void Document::KeepBackup() {
-  if (hot_exit_) WriteBackup();
+bool Document::KeepBackup() { return hot_exit_ && WriteBackup(); }
+
+void Document::Know() {
+  if (!runs_.held()) known_.Add(session_.path());
 }
 
 void Document::DropBackup() {
@@ -458,11 +468,11 @@ void Document::DropBackup() {
   hot_exit_->Drop();
 }
 
-void Document::WriteBackup() {
+bool Document::WriteBackup() {
   backup_timer_.stop();
-  if (auto why = hot_exit_->Write(session_)) {
-    emit Said("Not backed up: " + *why);
-  }
+  const auto why = hot_exit_->Write(session_, runs_.held());
+  if (why) emit Said("Not backed up: " + *why);
+  return !why;
 }
 
 std::optional<std::string> Document::OfferOf(const std::string& box,
@@ -495,10 +505,13 @@ std::string Document::name() const {
   return number_ > 1 ? "Untitled " + std::to_string(number_) : "Untitled";
 }
 
-bool Document::untouched() const {
+bool Document::IsEmpty() const {
   const model::Graph& g = session_.graph();
-  return session_.path().empty() && !session_.modified() &&
-         g.elements().empty() && g.templates().empty();
+  return g.elements().empty() && g.templates().empty();
+}
+
+bool Document::untouched() const {
+  return session_.path().empty() && !session_.modified() && IsEmpty();
 }
 
 bool Document::idle() const { return busy_ == 0 && runs_.idle(); }

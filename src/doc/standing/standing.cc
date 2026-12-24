@@ -56,6 +56,11 @@ Standing StandingOf(const Facts& facts) {
     if (!facts.work.empty()) return {Tone::kQuiet, "", facts.work + "…"};
     return {Tone::kWarning, "", "GStreamer is not ready."};
   }
+  if (s.running && facts.stopping) {
+    return {Tone::kQuiet, "Stopping…",
+            "Stopping: what it writes is finished first. Press Stop again to "
+            "cut it off."};
+  }
   if (s.running) {
     return {Tone::kLive, "Running " + ClockOf(facts.running_ms),
             "Playing. Stop it to change the pipeline."};
@@ -97,6 +102,11 @@ Standing StandingOf(const Facts& facts) {
     case Verdict::kProblem:
     case Verdict::kNone:
       break;
+  }
+  if (facts.held) {
+    return {.word = "Not checked",
+            .sentence = "New on this computer: look it over, then press Check.",
+            .check_first = true};
   }
   return {Tone::kQuiet, "Not checked", "Not checked yet: press Check."};
 }

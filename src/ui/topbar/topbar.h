@@ -64,6 +64,7 @@ class TopBar : public QWidget {
   QToolButton* redo_;
   Field* search_;
   QToolButton* word_;
+  QToolButton* check_;
   QToolButton* run_;
   QToolButton* stop_;
   QToolButton* maximize_ = nullptr;

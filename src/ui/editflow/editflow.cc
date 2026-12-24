@@ -300,6 +300,7 @@ doc::Why EditFlow::Put(const Change& change) {
           Command::kDelete,
           {.has_selection = true, .running = hooks_.running()});
       !why.empty()) {
+    hooks_.selected();  // a field shows what was typed: not so
     return why;
   }
   doc::Why why = session_.Edit([&](model::Graph& g) {

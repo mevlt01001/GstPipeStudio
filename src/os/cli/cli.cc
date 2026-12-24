@@ -21,16 +21,39 @@
 namespace gps::os {
 namespace {
 
-volatile sig_atomic_t g_stop = 0;
+volatile sig_atomic_t g_stop = 0, g_interrupted = 0;
 std::int64_t g_force_end_ms = 0;
+std::string g_last_words;  // written once, before the timer runs
+int g_answer = -1;
 
-void OnStop(int) {
+void ArmForceEnd(std::int64_t ms) {
+  itimerval cut{};
+  cut.it_value.tv_sec = ms / 1000;
+  cut.it_value.tv_usec = (ms % 1000) * 1000;
+  setitimer(ITIMER_REAL, &cut, nullptr);
+}
+
+void OnStop(int signal_number) {
+  if (signal_number == SIGINT && g_interrupted) {
+    signal(SIGINT, SIG_DFL);  // Ctrl+C again: it ends when this returns
+    raise(SIGINT);
+    return;
+  }
+  if (signal_number == SIGINT) g_interrupted = 1;
   if (g_stop) return;
   g_stop = 1;
-  itimerval cut{};
-  cut.it_value.tv_sec = g_force_end_ms / 1000;
-  cut.it_value.tv_usec = (g_force_end_ms % 1000) * 1000;
-  setitimer(ITIMER_REAL, &cut, nullptr);
+  ArmForceEnd(g_force_end_ms);
+}
+
+void OnForcedEnd(int) {
+  constexpr std::string_view kWhy =
+      "It did not end by itself, so it was ended by force.\n";
+  if (write(STDERR_FILENO, kWhy.data(), kWhy.size()) < 0) _exit(1);
+  if (g_answer >= 0 &&
+      write(g_answer, g_last_words.data(), g_last_words.size()) < 0) {
+    _exit(1);
+  }
+  _exit(1);
 }
 
 // This program's file; argv[0] may be a name in PATH or a link.
@@ -123,6 +146,23 @@ void CatchStopSignals(std::int64_t force_end_ms) {
   action.sa_handler = OnStop;
   sigaction(SIGINT, &action, nullptr);
   sigaction(SIGTERM, &action, nullptr);
+  action.sa_handler = OnForcedEnd;
+  sigaction(SIGALRM, &action, nullptr);
+}
+
+void ForceEndIn(std::int64_t after_ms) { ArmForceEnd(after_ms); }
+
+void StillEnding() {
+  itimerval left{};
+  getitimer(ITIMER_REAL, &left);
+  const std::int64_t ms =
+      left.it_value.tv_sec * 1000 + left.it_value.tv_usec / 1000;
+  if (ms > 0 && ms < g_force_end_ms) ArmForceEnd(g_force_end_ms);
+}
+
+void ForceEndSays(const JsonOut& out, const std::string& line) {
+  g_last_words = line + "\n";
+  g_answer = out.saved_;
 }
 
 bool StopRequested() { return g_stop != 0; }

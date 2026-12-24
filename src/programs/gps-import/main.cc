@@ -14,6 +14,7 @@
 #include "doc/conffile/conffile.h"
 #include "doc/importing/importing.h"
 #include "doc/sharelink/sharelink.h"
+#include "doc/versions/versions.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
@@ -42,7 +43,8 @@ const char* const kHelp =
 Writes a gst-launch-1.0 command's pipeline as a file of the studio. The
 description may also be a link to a pipeline (gps-edit share).
 
---output <pipeline.conf>   The file to write
+--output <pipeline.conf>   The file to write; one that is there is kept among its
+                           earlier versions
 --probe-ms <N>             Plays it this long first, to find the pads that come
                            only when it plays (decodebin)
 
@@ -107,7 +109,10 @@ int main(int argc, char** argv) {
   wire::ImportReply reply;
   reply.status = "ok";
   const auto written = [&](const model::Graph& document) {
-    if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document))) {
+    const std::string text = doc::WriteConf(document);
+    // What it goes over stays among the file's earlier versions.
+    if (auto bad = doc::KeepVersion(path, text)) return Failed(out, *bad);
+    if (auto bad = os::WriteFileAtomic(path, text)) {
       return Failed(out, *bad);
     }
     reply.elements = static_cast<int>(document.elements().size());

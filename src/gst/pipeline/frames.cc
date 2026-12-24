@@ -21,6 +21,10 @@ namespace {
 const char* const kIn = "appsrc";
 const char* const kOut = "fakesink";
 
+// Frames given faster than they are read take no more memory than this, for
+// each port.
+constexpr guint64 kMostWaiting = guint64{256} * 1024 * 1024;
+
 // A host program may look the ends up by these names.
 std::string EndName(const HostPort& port) {
   return std::string(port.is_src ? "gps_fakesink_" : "gps_appsrc_") + port.name;
@@ -135,6 +139,13 @@ std::optional<std::string> Frames::Push(const std::string& name,
   if (!frame.caps.empty() && frame.caps != port.caps &&
       !port.SetCaps(frame.caps)) {
     return "the frame's caps are not one exact format: " + frame.caps;
+  }
+  guint64 waiting = 0;
+  g_object_get(port.end, "current-level-bytes", &waiting, nullptr);
+  if (waiting + frame.size > kMostWaiting && waiting > 0) {
+    return "the pipeline does not keep up: " +
+           std::to_string(waiting / (1024 * 1024)) +
+           " MB of frames wait to be read; give this one again later";
   }
   GstBuffer* buffer = gst_buffer_new_allocate(nullptr, frame.size, nullptr);
   if (!buffer) return "no memory for the frame";

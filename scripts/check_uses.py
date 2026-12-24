@@ -41,6 +41,7 @@ INTERACTIVE = {
     "commands": "which command can be given now: a running pipeline, the last validation",
     "doc.arrangement": "where the boxes were put by hand: kept while the document is open, never saved",
     "doc.hotexit": "when a backup is written: a second after the last change",
+    "doc.known": "whether a file may be checked when it is opened; in a terminal the check is what was asked for",
     "doc.lookup": "the boxes that fit what is being typed over the canvas; a file is searched with grep",
     "doc.pace": "how fast each box works, in words short enough for the box",
     "doc.panechoice": "which pane below the canvas is open",

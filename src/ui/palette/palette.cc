@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include <QApplication>
 #include <QEvent>
 #include <QFrame>
 #include <QKeyEvent>
@@ -85,6 +86,7 @@ QLineEdit& CommandPalette::SearchField() const { return search_->Line(); }
 
 void CommandPalette::Open(std::vector<PaletteEntry> entries,
                           const QString& asks) {
+  if (isHidden()) before_ = QApplication::focusWidget();
   search_->Line().setPlaceholderText(asks);
   entries_ = std::move(entries);
   search_->Line().clear();
@@ -101,7 +103,7 @@ bool CommandPalette::eventFilter(QObject* watched, QEvent* event) {
   if (watched == &search_->Line() && event->type() == QEvent::KeyPress) {
     switch (static_cast<QKeyEvent*>(event)->key()) {
       case Qt::Key_Escape:
-        hide();
+        Leave();
         return true;
       case Qt::Key_Down:
         Step(+1);
@@ -177,13 +179,18 @@ void CommandPalette::Step(int by) {
   }
 }
 
+void CommandPalette::Leave() {
+  hide();
+  if (before_ != nullptr) before_->setFocus();
+}
+
 void CommandPalette::Run(int row) {
   const QListWidgetItem* item = list_->item(row);
   if (item == nullptr || !item->flags().testFlag(Qt::ItemIsEnabled)) return;
   const PaletteEntry& e =
       entries_[static_cast<std::size_t>(item->data(Qt::UserRole).toInt())];
   const std::function<void()> run = e.run;  // the entries may go with it
-  hide();
+  Leave();
   if (run) run();
 }
 

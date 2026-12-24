@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "engine/policy/policy.h"
 #include "model/caps/caps.h"
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
@@ -183,6 +184,32 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
     GPS_CHECK(took < 2000);
     GPS_CHECK(FileSize(out) > 0 && FileSize(out) % kFrame == 0);
     GPS_CHECK(!observer->lines.empty());
+  }
+
+  // finished: what was on its way when a run is stopped still gets into the
+  // file, however long that takes; stopped again, it is cut off and says so
+  for (const bool again : {false, true}) {
+    Plan slow = Recorder(out, "-1", true);
+    slow.elements.push_back(El("q", "queue"));
+    slow.elements.push_back(El("slow", "identity", {{"sleep-time", "80000"}}));
+    slow.links = {Ln("src", "src", "q", "sink", kCaps + ",framerate=100/1"),
+                  Ln("q", "src", "slow", "sink"),
+                  Ln("slow", "src", "out", "sink")};
+    auto observer = std::make_shared<Collect>();
+    auto handle = e.Run(slow, {}, {}, observer);
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    const gps::os::Moment begin = gps::os::Now();
+    handle.Stop();
+    if (again) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(300));
+      handle.Stop();
+    }
+    r = handle.Wait();
+    const double took = gps::os::MsSince(begin);
+    GPS_CHECK_EQ(std::string(Name(r.end)), std::string("interrupted"));
+    GPS_CHECK_EQ(Contains(r.message, "cut off before its end"), again);
+    GPS_CHECK(again ? took < 1500 : took > engine::policy::kEosWaitMs);
+    GPS_CHECK(again || FileSize(out) > 30 * kFrame);
   }
 
   // run_timeout
@@ -540,6 +567,15 @@ inline void RefreshCases(engine::Engine& e, const std::string& tmp) {
   GPS_CHECK(e.Validate(p, {}, engine::CancelToken{}).status ==
             engine::Report::Status::kOk);
   GPS_CHECK(Run(e, p).end == End::kEos);
+
+  // An element that does not start, and says nothing: it is named.
+  p.elements[1].props["at-start"] = "refuses";
+  const auto run = Run(e, p);
+  GPS_CHECK(run.end == End::kError && run.element == "x" &&
+            Contains(run.message, "does not say why"));
+  const auto checked = e.Validate(p, {}, engine::CancelToken{});
+  GPS_CHECK_EQ(checked.message, run.message);
+  GPS_CHECK_EQ(checked.error_element, std::string("x"));
 }
 
 // Everything; the caller finishes with gps::testing::finish.

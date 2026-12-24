@@ -81,8 +81,12 @@ struct Print : engine::RunObserver {
   double drawn_ms = -kDrawEveryMs;
   std::string table;
 
-  void Log(const std::string& line) override { out.Log(line); }
+  void Log(const std::string& line) override {
+    os::StillEnding();
+    out.Log(line);
+  }
   void Sample(const engine::MetricsSample& s) override {
+    os::StillEnding();
     explainer.Add(s);
     if (!out.ForPerson()) {
       out.Line(wire::ToJson(s));
@@ -143,6 +147,13 @@ int main(int argc, char** argv) {
   if (auto* bad = std::get_if<std::string>(&planned)) return Usage(out, *bad);
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
+  const engine::RunResult hangs = engine::Hangs();
+  os::ForceEndSays(out, out.ForPerson()
+                            ? doc::Said(hangs)
+                            : wire::ToJson(wire::RunSummary{hangs, {}}));
+  if (options.timeout_ms > 0) {  // also while an element blocks at its start
+    os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
+  }
   engine::LocalEngine engine;
   const model::Plan& plan = std::get<model::Plan>(planned);
   const auto print = std::make_shared<Print>(out, path, plan);

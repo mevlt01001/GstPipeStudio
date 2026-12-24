@@ -163,7 +163,7 @@ std::string Said(const engine::RunResult& result) {
           "Stopped after " + time +
           (result.end == End::kTimeout ? ", when its time was up." : ".");
       if (result.message.empty()) return kGood + stopped;
-      return kBad + stopped + " " + result.message;
+      return kBad + stopped + " " + Problem(result.element, result.message);
     }
     case End::kError:
     case End::kRefused:

@@ -23,6 +23,11 @@ int main() {
   GPS_CHECK_EQ(StandingOf(f).word, "");  // empty
   f.state.empty = false;
   GPS_CHECK_EQ(StandingOf(f).sentence, "Not checked yet: press Check.");
+  GPS_CHECK(!StandingOf(f).check_first);
+  f.held = true;  // from somewhere else
+  GPS_CHECK(Contains(StandingOf(f).sentence, "New on this computer"));
+  GPS_CHECK(StandingOf(f).check_first);
+  f.held = false;
 
   std::puts("-- a check: at work, slow, and its answers");
   f.state.validating = true;
@@ -55,6 +60,9 @@ int main() {
   f.running_ms = 42900;
   s = StandingOf(f);
   GPS_CHECK(s.tone == Tone::kLive && s.word == "Running 0:42");
+  f.stopping = true;
+  GPS_CHECK_EQ(StandingOf(f).word, "Stopping…");
+  f.stopping = false;
   f.state.running = false;
   f.ended = {gps::engine::RunResult::End::kInterrupted, "", "", 65000};
   GPS_CHECK(Contains(StandingOf(f).sentence, "Stopped after 1:05"));

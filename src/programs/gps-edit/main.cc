@@ -339,6 +339,10 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
       w.Key("kind").String("element").Key("name").String(e->name);
       w.Key("factory").Raw(gps::wire::ToJson(e->info));
       Values(w, e->values);
+    } else if (const auto* u = std::get_if<doc::UnknownView>(&shown)) {
+      w.Key("kind").String("not installed").Key("name").String(u->name);
+      w.Key("factory_name").String(u->factory);
+      Values(w, u->values);
     } else if (const auto* r = std::get_if<doc::ReferenceView>(&shown)) {
       w.Key("kind").String("reference").Key("id").String(r->id);
       w.Key("template").String(r->template_name).Key("parameters").BeginArray();
@@ -346,7 +350,7 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
       w.End();
       Values(w, r->values);
     } else {
-      return Failed(out, "no box " + args[2] + ", or its factory is not known");
+      return Failed(out, "no box " + args[2]);
     }
   } else if (args[0] == "link") {
     const auto key = gps::model::SrcFromText(args[2], args[3]);

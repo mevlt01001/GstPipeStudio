@@ -22,6 +22,7 @@
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/hotexit/hotexit.h"
+#include "doc/known/known.h"
 #include "doc/library/library.h"
 #include "doc/panechoice/panechoice.h"
 #include "doc/remedy/remedy.h"
@@ -60,7 +61,8 @@ class Document : public QWidget {
     ExportFlow::Folders packaging;
     std::function<bool()> engine_ready;
     doc::Backups* backups = nullptr;  // hot exit's; none: it is off
-    std::string projects;             // doc::Session's list of them
+    const doc::KnownFiles& known;
+    std::string projects;  // doc::Session's list of them
     std::function<doc::Own()> own = [] { return doc::Own(); };
     std::string home = "";  // the user's folder: private when a pipeline is
                             // given to others
@@ -78,9 +80,9 @@ class Document : public QWidget {
   // work, or "".
   doc::Standing StandingFor(const commands::State& state,
                             const std::string& work) const;
-  // A document is here: show it, check it at once. asked: the user waits to
-  // hear what is wrong with it.
-  void Opened(bool asked = false);
+  // A document is here: show it, check it at once unless it is held. look:
+  // the user waits to hear what is wrong with it.
+  void Opened(bool look = false);
 
   // The caps a src pad gives, for what can follow it (doc.view).
   std::optional<std::string> OfferOf(const std::string& box,
@@ -103,7 +105,7 @@ class Document : public QWidget {
   // Hot exit: work not saved, back from its backup; the window quits (its
   // backup written now); the tab closes (its backup goes).
   void Restore(const doc::Backup& backup);
-  void KeepBackup();
+  bool KeepBackup();  // false: it could not be written
   void DropBackup();
   void End();     // its export stopped, its run ended: before it goes
   void Cancel();  // the strip's Cancel: a check, an export
@@ -142,9 +144,11 @@ class Document : public QWidget {
   void TemplatesChanged();  // one may have been saved
   void OpenWanted(const std::string& path);  // a reference's template
   void FollowWanted(const std::string& box, const std::string& pad);
-  void OwnWanted();                       // an element of one's own
-  void FileWanted();                      // a pipeline to open instead
-  void Pasted(const std::string& text);   // a pipeline: a command or a link
+  void OwnWanted();                      // an element of one's own
+  void FileWanted();                     // a pipeline to open instead
+  void Pasted(const std::string& text);  // a pipeline: a command or a link
+  void RunEnded();
+  void NothingCame();                     // the import begun here was given up
   void MenuWanted(const QPoint& global);  // of the canvas's selection
 
  private:
@@ -156,16 +160,19 @@ class Document : public QWidget {
   void Changed();  // after an edit, an undo or a redo
   void ShowDocument();
   void ShowSelection();
+  bool IsEmpty() const;
   void Choose(const std::function<void(doc::PaneChoice&)>& what);
   void GoTo(const std::string& element);  // of the plan: a box, or in one
   void OpenTemplate(const std::string& box);
   void MendAndRun();  // what helps the run, then another one
   void Busy(int change);
-  void WriteBackup();
+  bool WriteBackup();  // false: it could not be
+  void Know();         // the file may be started here from now on
 
   doc::Library& library_;
   qtui::Prompt& prompt_;
   doc::Session session_;
+  const doc::KnownFiles& known_;
   std::function<doc::Own()> own_;  // the factories the user made
   int number_ = 1;
   int serial_;
