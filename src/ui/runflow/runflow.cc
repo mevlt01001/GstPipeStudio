@@ -27,6 +27,7 @@
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
 #include "model/capswords/capswords.h"
+#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
@@ -43,6 +44,7 @@ namespace {
 
 constexpr int kAfterBusyMs = 50;  // a due check looks again
 constexpr int kSlowMs = 3000;     // a check that takes this says why
+constexpr double kReadMs = 900;   // between numbers that are shown
 constexpr int kTickMs = 1000;     // how long it has played, told again
 
 bool Empty(const model::Graph& g) {
@@ -137,6 +139,7 @@ void RunFlow::Forget() {
   explainer_.reset();
   Tell(std::nullopt);
   trend_.Clear();
+  shown_ms_.reset();
   views_.live.Clear();
   views_.canvas.ShowPaces({});
 }
@@ -270,6 +273,15 @@ std::optional<std::string> RunFlow::Run() {
   views_.log.Clear();
   Forget();
   owners_ = session_.Owners();
+  for (const auto& e : std::get<model::Plan>(plan).elements) {
+    const auto asked = engine_.Factory(e.factory);  // known: it was shown
+    const auto* info = std::get_if<model::FactoryInfo>(&asked);
+    if (info && info->entry.is_source) {
+      trend_.Without(e.name, doc::Metric::kInputRate);
+    } else if (info && info->entry.is_sink) {
+      trend_.Without(e.name, doc::Metric::kOutputRate);
+    }
+  }
   engine::RunOptions options;
   options.measure = true;  // a run is watched
   explainer_.emplace(std::get<model::Plan>(plan));
@@ -293,14 +305,21 @@ void RunFlow::EndNow() {
 
 void RunFlow::Sampled(const engine::MetricsSample& sample) {
   trend_.Add(sample);
+  if (explainer_) explainer_->Add(sample);
+  // Numbers that change more often cannot be read.
+  if (shown_ms_ && sample.elapsed_ms - *shown_ms_ < kReadMs) return;
+  shown_ms_ = sample.elapsed_ms;
+  ShowNumbers();
+}
+
+void RunFlow::ShowNumbers() {
   views_.live.Show(trend_);
   views_.canvas.ShowPaces(doc::PacesOf(trend_, owners_));
-  if (!explainer_) return;  // the document is another one now
-  explainer_->Add(sample);
-  Tell(explainer_->Now());
+  if (explainer_) Tell(explainer_->Now());  // else: another document now
 }
 
 void RunFlow::Finished(const engine::RunResult& result) {
+  if (!trend_.empty()) ShowNumbers();  // the last there are
   views_.log.Finished(result);
   tick_.stop();
   ended_ = result;

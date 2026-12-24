@@ -138,6 +138,7 @@ Inspector::Inspector(QWidget* parent)
   auto* head = new QHBoxLayout;
   head->setContentsMargins(kSide + kBadge + 10, 8, 10, 8);
   head->setSpacing(6);
+  head->addStrut(kHeadHeight - 16);
   head->addLayout(names, 1);
   head->addWidget(open_);
   head->addWidget(close);

@@ -1,5 +1,5 @@
 // main.cc – gstpipestudio: the studio's window, one pipeline at work.
-//   gstpipestudio [<pipeline.conf> | --example] [--gst-* ...] [Qt's options]
+//   gstpipestudio [<pipeline.conf> ... | --example] [--gst-* ...] [Qt's options]
 // The window opens even when GStreamer cannot start: it says why, and Retry
 // tries again. Exit: 0, 2 usage. It reads arguments and wires the modules; it
 // holds no rule.
@@ -39,8 +39,9 @@ namespace gst = gps::gst;
 namespace os = gps::os;
 
 const char* const kUsage =
-    "Usage: gstpipestudio [<pipeline.conf>]\n\n"
+    "Usage: gstpipestudio [<pipeline.conf> ...]\n\n"
     "The window: build a GStreamer pipeline, see what does not fit, play it.\n"
+    "Each file opens in a tab.\n\n"
     "  --example    Choose one of the pipelines that come with it\n"
     "  -h, --help   This text\n"
     "  --version    Which version this is\n";
@@ -60,7 +61,7 @@ int main(int argc, char** argv) {
   const QApplication app(argc, argv);  // then Qt's
   if (ours) qunsetenv(kTheme);
   QApplication::setWindowIcon(QIcon::fromTheme("gstpipestudio"));
-  std::string path;
+  std::vector<std::string> paths;
   bool example = false;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -68,12 +69,12 @@ int main(int argc, char** argv) {
       example = true;
       continue;
     }
-    if (!path.empty() || a.starts_with("-")) {
+    if (a.starts_with("-")) {
       std::fprintf(stderr, "%s: %s\n%s", argv[0], ("cannot use " + a).c_str(),
                    kUsage);
       return 2;
     }
-    path = a;
+    paths.push_back(a);
   }
 
   const os::Places places = os::places();
@@ -140,7 +141,7 @@ int main(int argc, char** argv) {
                    [&settings](bool on) { settings.setValue("ai", on); });
   window.show();
   window.Start();
-  if (!path.empty()) window.Open(os::AbsolutePath(path));
+  for (const std::string& path : paths) window.Open(os::AbsolutePath(path));
   if (example) window.action(gps::commands::Command::kExample)->trigger();
   return QApplication::exec();
 }
