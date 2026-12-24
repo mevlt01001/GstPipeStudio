@@ -77,6 +77,24 @@ std::string Cut(const std::string& text, int characters) {
   return text.substr(0, end);
 }
 
+// Lines of at most so many characters, broken at a space where there is one.
+std::vector<std::string> Wrapped(const std::string& text, int characters) {
+  std::vector<std::string> out;
+  std::istringstream all(text);
+  for (std::string line; std::getline(all, line);) {
+    for (std::string part; (part = Cut(line, characters)) != line;) {
+      const size_t space =
+          line[part.size()] == ' ' ? part.size() : part.rfind(' ');
+      const bool at_space = space != std::string::npos && space > 0;
+      if (at_space) part.resize(space);
+      line.erase(0, part.size() + (at_space ? 1 : 0));
+      out.push_back(part);
+    }
+    out.push_back(line);
+  }
+  return out;
+}
+
 }  // namespace
 
 JsonOut::JsonOut() {
@@ -111,27 +129,37 @@ void JsonOut::Line(const std::string& text) {
   Write(text + "\n");
 }
 
-void JsonOut::Draw(const std::string& lines) {
-  winsize room{};
-  ioctl(saved_, TIOCGWINSZ, &room);
-  const int rows = room.ws_row > 0 ? room.ws_row : 24;
-  const int columns = room.ws_col > 0 ? room.ws_col : 80;
-
-  std::vector<std::string> shown;
-  std::istringstream all(lines);
-  for (std::string line; std::getline(all, line);) {
-    shown.push_back(Cut(line, columns));
-  }
+void JsonOut::Draw(const std::string& title, const std::string& table,
+                   const std::string& words) {
+  winsize window{};
+  ioctl(saved_, TIOCGWINSZ, &window);
+  const int columns = window.ws_col > 0 ? window.ws_col : 80;
   // The cursor waits in the row below them.
-  if (const int most = rows - 1; static_cast<int>(shown.size()) > most) {
-    const size_t rest = shown.size() - static_cast<size_t>(most) + 1;
-    shown.resize(static_cast<size_t>(most) - 1);
-    shown.push_back(
-        Cut("… " + std::to_string(rest) + " more: make the window higher",
-            columns));
+  const size_t most = window.ws_row > 1 ? window.ws_row - 1 : 23;
+
+  std::vector<std::string> shown = Wrapped(title, columns);
+  shown.emplace_back();
+  std::vector<std::string> below = Wrapped(words, columns);
+  if (!below.empty()) below.emplace_back();
+  std::vector<std::string> rows;
+  std::istringstream all(table);
+  for (std::string row; std::getline(all, row);) rows.push_back(row);
+  const size_t taken = shown.size() + 1 + below.size();
+  const size_t room = most > taken ? most - taken : 1;
+  if (rows.size() > room) {
+    const size_t rest = rows.size() - room + 1;
+    rows.resize(room - 1);
+    rows.push_back("… " + std::to_string(rest) +
+                   " more: make the window higher");
   }
+  for (const std::string& row : rows) shown.push_back(Cut(row, columns));
+  shown.emplace_back();
+  shown.insert(shown.end(), below.begin(), below.end());
+  shown.resize(std::min(shown.size(), most));
+
   std::string text = drawn_ > 0 ? "\x1b[" + std::to_string(drawn_) + "A\r" : "";
-  for (const std::string& line : shown) text += line + "\x1b[K\n";
+  // Cleared before it is written: behind a full line the last character goes.
+  for (const std::string& line : shown) text += "\x1b[K" + line + "\n";
   Write(text + "\x1b[J");  // and nothing below them
   drawn_ = static_cast<int>(shown.size());
 }
