@@ -28,7 +28,8 @@ class JsonOut {
   void Line(const std::string& text);  // and a newline, written whole
   // On a terminal, in place of what it drew last: a title, a table, then words
   // about it. The sentences are wrapped to the room there is; the table gives
-  // way, its rows cut, and those left out for which there is none.
+  // way: its last rows and its last columns are left out, never a part of one,
+  // and a line says how many. Two spaces in every row divide two columns.
   void Draw(const std::string& title, const std::string& table,
             const std::string& words);
   // A line of the log, on stderr; left out when it would come between what a

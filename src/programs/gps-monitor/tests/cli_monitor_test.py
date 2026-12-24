@@ -42,7 +42,9 @@ def main():
         last = [re.sub(r"\x1b\[\d+A\r", "", l) for l in drawn[-1]]
         check(all(len(l) <= 50 for l in last) and len(last) == 13, f"in the room there is: {last}")
         check("slow cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through." in " ".join(last), f"wrapped: {last}")
-        check(any("more: make the window higher" in l for l in last), f"the table gives way: {last}")
+        check(any(re.fullmatch(r"… \d more rows, \d more columns?: enlarge the window", l) for l in last), f"the table gives way: {last}")
+        heads = re.split(r"\s{2,}", next(l for l in last if l.strip().startswith("In")).strip())
+        check(heads == title[:len(heads)] and len(heads) < len(title), f"whole columns only: {heads}")
         code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "900", rows=4, columns=20)
         check(code == 0 and "\x1b[3A\r" in seen, f"a tiny window: {seen!r}")
         # ---- branches without a queue: not one picture, so nobody says that it keeps up, but what a check says

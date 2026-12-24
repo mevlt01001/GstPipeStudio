@@ -95,6 +95,49 @@ std::vector<std::string> Wrapped(const std::string& text, int characters) {
   return out;
 }
 
+// How much of a table's width can be shown without a column cut in two, and how
+// many columns are not. The first, the names, is cut when there is no room.
+struct Shown {
+  int characters = 0;
+  size_t left_out = 0;
+};
+Shown WholeColumns(const std::vector<std::string>& rows, int characters) {
+  std::vector<bool> used;  // whether a row has something at this place
+  for (const std::string& row : rows) {
+    size_t at = 0;
+    for (const char c : row) {
+      if ((c & 0xC0) == 0x80) continue;  // the character before goes on
+      if (used.size() <= at) used.resize(at + 1);
+      if (c != ' ') used[at] = true;
+      ++at;
+    }
+  }
+  used.resize(used.size() + 2);
+  std::vector<int> ends;  // of the columns
+  size_t fit = 0;
+  for (size_t at = 0; at + 2 < used.size(); ++at) {
+    if (!used[at] || used[at + 1] || used[at + 2]) continue;
+    ends.push_back(static_cast<int>(at) + 1);
+    if (ends.back() <= characters) ++fit;
+  }
+  if (fit == 0) return {characters, ends.empty() ? 0 : ends.size() - 1};
+  return {ends[fit - 1], ends.size() - fit};
+}
+
+// "… 3 more rows, 1 more column: enlarge the window"; "" when all is there.
+std::string LeftOut(size_t rows, size_t columns) {
+  if (rows == 0 && columns == 0) return "";
+  const auto more = [](size_t n, const std::string& what) {
+    return n == 0 ? ""
+                  : std::to_string(n) + " more " + what + (n == 1 ? "" : "s");
+  };
+  return "… " + more(rows, "row") + (rows > 0 && columns > 0 ? ", " : "") +
+         more(columns, "column") + ": " +
+         (columns == 0 ? "make the window higher"
+          : rows == 0  ? "make the window wider"
+                       : "enlarge the window");
+}
+
 }  // namespace
 
 JsonOut::JsonOut() {
@@ -146,13 +189,18 @@ void JsonOut::Draw(const std::string& title, const std::string& table,
   for (std::string row; std::getline(all, row);) rows.push_back(row);
   const size_t taken = shown.size() + 1 + below.size();
   const size_t room = most > taken ? most - taken : 1;
-  if (rows.size() > room) {
-    const size_t rest = rows.size() - room + 1;
-    rows.resize(room - 1);
-    rows.push_back("… " + std::to_string(rest) +
-                   " more: make the window higher");
+  const Shown whole = WholeColumns(rows, columns);
+  size_t kept = rows.size();
+  std::vector<std::string> rest = Wrapped(LeftOut(0, whole.left_out), columns);
+  while (kept > 0 && kept + rest.size() > room) {
+    --kept;
+    rest = Wrapped(LeftOut(rows.size() - kept, whole.left_out), columns);
   }
-  for (const std::string& row : rows) shown.push_back(Cut(row, columns));
+  rows.resize(kept);
+  for (const std::string& row : rows) {
+    shown.push_back(Cut(row, whole.characters));
+  }
+  shown.insert(shown.end(), rest.begin(), rest.end());
   shown.emplace_back();
   shown.insert(shown.end(), below.begin(), below.end());
   shown.resize(std::min(shown.size(), most));
