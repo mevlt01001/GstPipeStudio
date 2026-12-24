@@ -126,6 +126,10 @@ int main(int argc, char** argv) {
     GPS_CHECK(l.sink_pad_props.empty());  // nobody wrote on a pad
   }
 
+  p = Parsed("videotestsrc ! input-selector ! fakesink");
+  GPS_CHECK_EQ(LinkText(p.plan.links[1]),
+               std::string("input_selector_1.src -> fakesink_2.sink"));
+
   std::puts(
       "-- what was written is kept: against a misleading default, and on the "
       "mixer's pads");
