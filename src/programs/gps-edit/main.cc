@@ -1,10 +1,11 @@
 // main.cc – gps-edit: a pipeline document made, changed and shown from the
 // command line, with the same edit operations as the MCP's edit_pipeline.
 // One JSON line on stdout (launch, and picture without a file: the thing
-// itself); logs on stderr. Exit: 0 done, 1 not done (the file is as it was),
-// 2 usage or GStreamer cannot start. Each call opens the file, does one thing
-// and writes it: the file is the state. It reads arguments, wires the modules
-// and turns their answer into an exit code; it holds no rule.
+// itself); logs on stderr. Exit: 0 done, 1 not done (the file is as it was, but
+// for what fix could mend), 2 usage or GStreamer cannot start. Each call opens
+// the file, does one thing and writes it: the file is the state. It reads
+// arguments, wires the modules and turns their answer into an exit code; it
+// holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <array>
@@ -30,10 +31,10 @@
 #include "doc/examples/examples.h"
 #include "doc/launchsyntax/launchsyntax.h"
 #include "doc/library/library.h"
+#include "doc/mending/mending.h"
 #include "doc/picture/picture.h"
 #include "doc/privacy/privacy.h"
 #include "doc/problems/problems.h"
-#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/sharelink/sharelink.h"
 #include "doc/templates/templates.h"
@@ -159,7 +160,8 @@ Example
 
 The answer is one line of JSON on stdout, or the drawing itself when no file is
 given for it; what happens meanwhile is on stderr.
-Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments.
+Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments. fix
+keeps what helped, and ends with 1 when something is still wrong.
 )";
 }
 
@@ -288,46 +290,23 @@ int Flows(os::JsonOut& out, doc::Session& session) {
   return 0;
 }
 
-// The edit for the first problem that has one, unless it was made already.
-std::optional<doc::Remedy> NextRemedy(const std::vector<doc::Problem>& problems,
-                                      const gps::model::Graph& graph,
-                                      const std::vector<std::string>& made) {
-  for (const doc::Problem& p : problems) {
-    if (p.remedy && doc::Fits(*p.remedy, graph) &&
-        std::ranges::find(made, doc::WordOf(*p.remedy)) == made.end()) {
-      return p.remedy;
-    }
-  }
-  return std::nullopt;
-}
-
-// Checked, mended and checked again, until nothing is known to help.
+// What could be mended is saved, also when something is still wrong then.
 int Fix(os::JsonOut& out, doc::Session& session, gps::engine::Engine& engine) {
   const gps::engine::CancelToken never;
   doc::Library library(engine);
-  std::vector<std::string> made;
-  std::vector<doc::Problem> left;
-  while (true) {
-    const auto checked = session.Validate(never);
-    if (const auto* why = std::get_if<std::string>(&checked)) {
-      return Failed(out, *why);
-    }
-    left = doc::ProblemsOf(std::get<doc::Validation>(checked));
-    const auto remedy = NextRemedy(left, session.graph(), made);
-    if (!remedy) break;
-    const doc::Why not_done = session.Edit([&](gps::model::Graph& g) {
-      doc::Editor editor(g, library, session.templates());
-      return doc::Do(editor, *remedy);
-    });
-    if (not_done) return Failed(out, *not_done);
-    made.push_back(doc::WordOf(*remedy));
+  const auto done = doc::Mend(session, library, never);
+  if (const auto* why = std::get_if<std::string>(&done)) {
+    return Failed(out, *why);
   }
+  const auto& [made, left] = std::get<doc::Mended>(done);
   if (!made.empty()) {
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
   }
+  const auto wrong = std::ranges::find_if(left, &doc::Problem::is_error);
   gps::json::Writer w;
-  w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
-  w.Key("made").BeginArray();
+  w.BeginObject().Key("ok").Boolean(wrong == left.end());
+  if (wrong != left.end()) w.Key("error").String(wrong->Line());
+  w.Key("path").String(session.path()).Key("made").BeginArray();
   for (const std::string& m : made) w.String(m);
   w.End().Key("left").BeginArray();
   for (const doc::Problem& p : left) {
@@ -336,7 +315,7 @@ int Fix(os::JsonOut& out, doc::Session& session, gps::engine::Engine& engine) {
   }
   w.End();
   out.Line(w.End().str());
-  return 0;
+  return wrong == left.end() ? 0 : 1;
 }
 
 // view, box, link, after and part: what the document shows, on an open session.

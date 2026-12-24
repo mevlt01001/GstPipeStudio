@@ -19,7 +19,7 @@ foreach(module
         engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/local engine/supervisor
         doc/conffile doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops doc/remedy
         doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/sharelink doc/support doc/trend doc/answer doc/backups doc/versions doc/pace
-        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/standing doc/panechoice
+        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/mending doc/standing doc/panechoice
         wire
         ai/bridge ai/transport ai/audit ai/clients
         ship/manifest ship/module ship/package

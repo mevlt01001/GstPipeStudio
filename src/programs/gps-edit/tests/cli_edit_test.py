@@ -222,6 +222,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check(text.count("factory=videoconvert") == 1 and run("fix", lacking)[1]["made"] == [], "once")
     check(open(lacking).read() == text, "a second time changes nothing")
 
+    print("-- fix: caps the source can make and the element behind does not take, and the other way round")
+    def linked(factory, caps, sink, *put):
+        lacking = os.path.join(tmp, f"{factory}-{sink}-{len(put)}-{len(caps)}.conf")
+        run("new", lacking)
+        run("edit", lacking, json.dumps([
+            {"op": "add_element", "factory": factory, "id": "s", "props": {"num-buffers": 5}},
+            *({"op": "add_after", "element": "s", "factory": f, "id": "s"} for f in put),
+            {"op": "add_element", "factory": sink, "id": "t"}, {"op": "add_after", "element": "t", "factory": "fakesink"},
+            {"op": "connect", "src": "s", "sink": "t", "caps": caps}]))
+        code, fixed = run("fix", lacking)
+        shown = run("show", lacking)[1]["graph"]["links"]
+        return code, fixed, [(l["srcElement"].split("_")[0], l["sinkElement"].split("_")[0], l["caps"]) for l in shown]
+    for factory, caps, sink, convert in (("videotestsrc", "video/x-raw,format=I420", "alphacolor", "videoconvert"),
+                                         ("videotestsrc", "video/x-raw,format=RGB", "theoraenc", "videoconvert"),
+                                         ("audiotestsrc", "audio/x-raw,format=S16LE", "vorbisenc", "audioconvert")):
+        code, fixed, links = linked(factory, caps, sink)
+        check(code == 0 and fixed["ok"] and len(fixed["made"]) == 1 and fixed["left"] == [], f"{sink}: {fixed}")
+        check((factory, convert) in [l[:2] for l in links if l[2]] and (convert, sink, "") in links, f"{sink}: {links}")
+    code, fixed, links = linked("videotestsrc", "video/x-raw,format=I420", "theoraenc", "alphacolor")
+    check(code == 0 and len(fixed["made"]) == 1 and ("alphacolor", "videoconvert", "") in links, f"before: {fixed} {links}")
+
+    print("-- fix: what does not help goes again, and it ends")
+    code, fixed, links = linked("videotestsrc", "video/x-raw,format=NONE", "theoraenc")
+    check(code == 1 and not fixed["ok"] and fixed["made"] == [] and "asks for NONE" in fixed["error"], f"in vain: {code} {fixed}")
+    check(len(links) == 2, f"as it was: {links}")
+
     print("-- the examples: each says what it does, and can be opened")
     code, answer = run("examples")
     check(code == 0 and len(answer["examples"]) >= 10, f"examples: {code} {answer}")

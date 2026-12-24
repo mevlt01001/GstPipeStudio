@@ -78,6 +78,7 @@ A pipeline document: read, written, edited, laid out, kept and remembered.
 | [`doc.launchtext`](../../src/doc/launchtext) | 0 | A gst-launch command as a person pastes it: recognised, and cleaned into a pipeline description. | What surrounds the description (continued lines, VAR=value, the command's name and flags, what follows a \| or >), and what a shell and gst-launch-1.0 make of its quotes and backslashes before GStreamer's parser sees them. |
 | [`doc.library`](../../src/doc/library) | 3 | The factory catalog, asked once. | What is kept (every answer of the catalog but a plugin file's) and when it is forgotten (Refresh). |
 | [`doc.lookup`](../../src/doc/lookup) | 2 | The boxes of a document that fit what is typed. | What of a box is looked through: its name, its factory or its template, and every value that was set in it. |
+| [`doc.mending`](../../src/doc/mending) | 7 | Puts into a document what its links lack. | How it is known that an element put in has helped, and that what was put into a link in vain goes again. |
 | [`doc.pace`](../../src/doc/pace) | 4 | How each box of a running pipeline keeps up. | What is told of a box that several elements are drawn in (the one that works longest), and which share of the time between two pictures an element needs. |
 | [`doc.panechoice`](../../src/doc/panechoice) | 0 | Which pane below the work is open. | What opens and closes by itself (what was asked for shows its answer), and that it gives way again to what the user had chosen. |
 | [`doc.picture`](../../src/doc/picture) | 3 | A pipeline drawn as an SVG text. | What a picture shows of a pipeline (the window's boxes, without what is there to be pressed and with the properties that were set), how text stays in its box without a font to measure it by, and how light and dark go into one text. |
@@ -231,7 +232,7 @@ They read arguments and wire the modules; they hold no rule.
 |---|--:|---|---|
 | [`gps-check`](../../src/programs/gps-check) | 7 | Checks a .conf: its elements, links and formats. | – |
 | [`gps-doctor`](../../src/programs/gps-doctor) | 6 | Whether the studio can run here, and a problem report to send. | – |
-| [`gps-edit`](../../src/programs/gps-edit) | 7 | A pipeline document made, changed and shown from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
+| [`gps-edit`](../../src/programs/gps-edit) | 8 | A pipeline document made, changed and shown from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
 | [`gps-element`](../../src/programs/gps-element) | 8 | Makes and changes custom GStreamer elements. | – |
 | [`gps-engine-worker`](../../src/programs/gps-engine-worker) | 7 | The engine in a child process of engine.supervisor. | – |
 | [`gps-import`](../../src/programs/gps-import) | 7 | Writes a gst-launch description, or the pipeline in a link, as a .conf. | – |

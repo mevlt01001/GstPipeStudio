@@ -100,6 +100,7 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
   for (const engine::LinkRefusal& link : r.refused) {
     Problem p = Refused(link);
     p.remedy = RemedyAt(r, link.src);
+    p.pad = model::PadText(link.src);
     add(std::move(p));
     told.insert(link.src.element);
     told.insert(link.sink.element);
@@ -114,7 +115,7 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
   for (const engine::Diagnostic& d : r.diagnostics) {
     if (d.pad.empty() || !told.contains(d.element)) {
       add({d.element, Sentence(d.message, d.element), "", d.is_error,
-           RemedyOf(d), CommandFor(d.message, r.absent)});
+           RemedyOf(d), CommandFor(d.message, r.absent), d.pad});
     }
   }
   if (r.status != Status::kOk && ErrorsIn(found) == 0) {
