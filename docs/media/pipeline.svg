@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" width="1018" height="386" viewBox="-38 -24 1018 386">
+<title>v4l2src → tee → queue → videoconvert → autovideosink; tee → queue → videoconvert → x264enc → mp4mux → filesink</title>
+<style>
+text{font:12px system-ui,'Segoe UI',Ubuntu,'Noto Sans','DejaVu Sans',Helvetica,Arial,sans-serif}.name{font-size:13px;font-weight:600}.small,.words{font-size:11px}
+.end{text-anchor:end}.words{text-anchor:middle;paint-order:stroke;stroke-width:4px;stroke-linejoin:round}
+.link{fill:none;stroke-width:2;stroke-linejoin:round}.pad{stroke-width:2}
+text{fill:#181a1f}.muted,.words{fill:#575c66}.paper{fill:#f4f5f7}.words{stroke:#f4f5f7}.box,.pad{fill:#ffffff}.box,.rule{stroke:#dee1e6}.reference{fill:#e3e3fa}.pad{stroke:#3232cc}.link{stroke:#868b94}.nvidia{fill:#76b900}
+@media(prefers-color-scheme:dark){text{fill:#e7e9ec}.muted,.words{fill:#9aa0a8}.paper{fill:#111214}.words{stroke:#111214}.box,.pad{fill:#17191c}.box,.rule{stroke:#2a2e33}.reference{fill:#25264a}.pad{stroke:#8c8cff}.link{stroke:#6b717a}.nvidia{fill:#76b900}}
+</style>
+<rect class="paper" x="-38" y="-24" width="1018" height="386" rx="12"/>
+<path class="link" d="M110 100H198"/>
+<path class="link" d="M308 100H352V50H396"/>
+<path class="link" d="M308 100H352V150H396"/>
+<path class="link" d="M506 50H594"/>
+<path class="link" d="M506 150H594"/>
+<path class="link" d="M727 50H815"/>
+<path class="link" d="M727 150H815"/>
+<path class="link" d="M935 150H949V219H-14V301H0"/>
+<path class="link" d="M116 301H204"/>
+<g transform="translate(0 50)">
+<rect class="box" width="110" height="60" rx="8"/>
+<text class="name" x="10" y="17">v4l2src_0</text>
+<text class="muted" x="10" y="32">v4l2src</text>
+<path class="rule" d="M0 40H110"/>
+<circle class="pad" cx="110" cy="50" r="4"/>
+<text class="end" x="100" y="54">src</text>
+</g>
+<g transform="translate(198 50)">
+<rect class="box" width="110" height="60" rx="8"/>
+<text class="name" x="10" y="17">tee_1</text>
+<text class="muted" x="10" y="32">tee</text>
+<path class="rule" d="M0 40H110"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+<circle class="pad" cx="110" cy="50" r="4"/>
+<text class="end" x="100" y="54">src_%u</text>
+</g>
+<g transform="translate(396 0)">
+<rect class="box" width="110" height="60" rx="8"/>
+<text class="name" x="10" y="17">queue_2</text>
+<text class="muted" x="10" y="32">queue</text>
+<path class="rule" d="M0 40H110"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+<circle class="pad" cx="110" cy="50" r="4"/>
+<text class="end" x="100" y="54">src</text>
+</g>
+<g transform="translate(396 100)">
+<rect class="box" width="110" height="60" rx="8"/>
+<text class="name" x="10" y="17">queue_3</text>
+<text class="muted" x="10" y="32">queue</text>
+<path class="rule" d="M0 40H110"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+<circle class="pad" cx="110" cy="50" r="4"/>
+<text class="end" x="100" y="54">src</text>
+</g>
+<g transform="translate(594 0)">
+<rect class="box" width="133" height="60" rx="8"/>
+<text class="name" x="10" y="17">videoconvert_4</text>
+<text class="muted" x="10" y="32">videoconvert</text>
+<path class="rule" d="M0 40H133"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+<circle class="pad" cx="133" cy="50" r="4"/>
+<text class="end" x="123" y="54">src</text>
+</g>
+<g transform="translate(815 0)">
+<rect class="box" width="141" height="60" rx="8"/>
+<text class="name" x="10" y="17">autovideosink_5</text>
+<text class="muted" x="10" y="32">autovideosink</text>
+<path class="rule" d="M0 40H141"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+</g>
+<g transform="translate(594 100)">
+<rect class="box" width="133" height="60" rx="8"/>
+<text class="name" x="10" y="17">videoconvert_6</text>
+<text class="muted" x="10" y="32">videoconvert</text>
+<path class="rule" d="M0 40H133"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+<circle class="pad" cx="133" cy="50" r="4"/>
+<text class="end" x="123" y="54">src</text>
+</g>
+<g transform="translate(815 100)">
+<rect class="box" width="120" height="87" rx="8"/>
+<text class="name" x="10" y="17">x264enc_8</text>
+<text class="muted" x="10" y="32">x264enc</text>
+<path class="rule" d="M0 40H120"/>
+<path class="rule" d="M0 60H120"/>
+<text class="small" x="10" y="77"><tspan class="muted">tune=</tspan>zerolatency</text>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+<circle class="pad" cx="120" cy="50" r="4"/>
+<text class="end" x="110" y="54">src</text>
+</g>
+<g transform="translate(0 251)">
+<rect class="box" width="116" height="60" rx="8"/>
+<text class="name" x="10" y="17">mp4mux_9</text>
+<text class="muted" x="10" y="32">mp4mux</text>
+<path class="rule" d="M0 40H116"/>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">video_%u</text>
+<circle class="pad" cx="116" cy="50" r="4"/>
+<text class="end" x="106" y="54">src</text>
+</g>
+<g transform="translate(204 251)">
+<rect class="box" width="149" height="87" rx="8"/>
+<text class="name" x="10" y="17">filesink_10</text>
+<text class="muted" x="10" y="32">filesink</text>
+<path class="rule" d="M0 40H149"/>
+<path class="rule" d="M0 60H149"/>
+<text class="small" x="10" y="77"><tspan class="muted">location=</tspan>webcam.mp4</text>
+<circle class="pad" cx="0" cy="50" r="4"/>
+<text x="10" y="54">sink</text>
+</g>
+<text class="words" x="771" y="144">I420</text>
+</svg>

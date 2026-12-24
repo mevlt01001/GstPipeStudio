@@ -1,0 +1,60 @@
+# The commands
+
+Everything the window does can be done in a terminal, on a computer without a screen, or in a script.
+
+| Command | What for |
+|---|---|
+| `gps-run` | Play a pipeline |
+| `gps-check` | Say whether it would play, and why not |
+| `gps-monitor` | Play it and measure every element |
+| `gps-edit` | Make and change one, step by step; draw it |
+| `gps-import` | Take one from a `gst-launch` command |
+| `gps-ship` | Make a library of it for a C++ program |
+| `gps-inspect` | Ask what elements there are, their pads and properties |
+| `gps-element` | Make elements of your own |
+| `gps-project` | Keep the pipelines of one job together |
+| `gps-doctor` | See whether this computer has what it takes |
+| `gps-mcp` | Serve an AI helper |
+| `gstpipestudio` | The window |
+
+Each explains itself with `--help`.
+
+## In scripts
+
+When its output is read by a program and not by a person, a command writes one line of JSON; `gps-monitor` writes one for each measurement.
+What happens meanwhile goes to stderr. The exit code is 0 when it was done and 2 when the arguments were wrong. `gps-check` also ends with 0
+when it *found* problems, because it did its job; read `status`:
+
+```sh
+gps-check pipeline.conf | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["status"] != "ok")'
+```
+
+## Examples
+
+What takes a camera's address?
+
+```sh
+gps-inspect list --text rtsp --role source
+gps-inspect element rtspsrc
+```
+
+Build a pipeline without the window:
+
+```sh
+gps-edit new cam.conf
+gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
+                         {"op":"add_after","element":"s","factory":"autovideosink"}]'
+gps-run cam.conf --timeout-ms 5000
+```
+
+Run one for ever as a service (`/etc/systemd/system/door.service`):
+
+```ini
+[Service]
+ExecStart=/usr/bin/gps-run /srv/door.conf address=rtsp://192.168.1.10/stream1
+Restart=always
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target
+```
