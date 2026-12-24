@@ -388,6 +388,37 @@ void SlowStart() {
   GPS_CHECK(Contains(r.message, "the model is broken"));
 }
 
+// A check that waited in vain says for whom.
+void WhoWasSilent() {
+  std::puts(
+      "-- a source that sends nothing; an element that keeps all it gets");
+  Plan p;  // the server waits for someone to connect
+  p.elements = {El("s", "tcpserversrc", {{"port", "0"}}), El("q", "queue"),
+                El("k", "fakesink")};
+  p.links = {Ln("s", "src", "q", "sink"), Ln("q", "src", "k", "sink")};
+  auto r = Validate(p, 1000);
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "s");
+  GPS_CHECK_EQ(r.message,
+               "Nothing came from s in 1 s. Does the other side send, and are "
+               "the address and the port right?");
+  p.elements = {El("v", "videotestsrc"), El("d", "valve", {{"drop", "true"}}),
+                El("k", "fakesink")};
+  p.links = {Ln("v", "src", "d", "sink"), Ln("d", "src", "k", "sink")};
+  r = Validate(p, 1000);
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "d");
+  GPS_CHECK_EQ(r.message,
+               "d took pictures in but let none out in 1 s. Look at its "
+               "properties.");
+  std::puts("-- a part whose input is still free");
+  p.elements = {El("q", "queue"), El("k", "fakesink")};
+  p.links = {Ln("q", "src", "k", "sink")};
+  r = Validate(p, 500);
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "q");
+  GPS_CHECK_EQ(r.message,
+               "Nothing can come into q: its input has no link. Link a source "
+               "to it.");
+}
+
 void TimingAndLive() {
   std::puts(
       "-- tee straight into two sinks times out; a queue per branch settles");
@@ -400,7 +431,11 @@ void TimingAndLive() {
   auto r = Validate(p, 1500);
   GPS_CHECK(r.status == Status::kTimeout && r.ms >= 1500 && r.ms < 4500 &&
             !r.pads.empty());
-  GPS_CHECK(Contains(r.message, "1500"));
+  GPS_CHECK_EQ(r.message,
+               "A queue is missing: the branches after t wait for each other. "
+               "Put a queue at the beginning of each.");
+  GPS_CHECK(r.error_element == "t" && !r.diagnostics.empty() &&
+            r.diagnostics[0].element == "t");
   p.elements.insert(p.elements.end(), {El("q1", "queue"), El("q2", "queue")});
   p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "q1", "sink"),
              Ln("t", "src_%u#1", "q2", "sink"), Ln("q1", "src", "k1", "sink"),
@@ -546,6 +581,7 @@ int main(int argc, char** argv) {
   RefusedLinks();
   FormatsThatDoNotMeet();
   TimingAndLive();
+  WhoWasSilent();
   SlowStart();
   std::system(("rm -rf " + g_dir).c_str());
   return gps::testing::Finish("validate_test");

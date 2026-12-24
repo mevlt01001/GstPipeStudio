@@ -61,10 +61,11 @@ stops it. An output that leads nowhere gets a temporary end, so an unfinished pi
 into a window that is never shown (`gst.unseen`), and an element that writes a file or sends over the network takes what comes
 and lets it go (`gst.standin`): a check, and an import that plays what it imports, change nothing outside the program. What a
 run would stop at is still said: no file is named, its folder is not there. `engine.policy` holds how long each step may take.
+When nothing comes in that time, `engine.silence` names the element it stopped at, by what came through each pad.
 
 ## What is measured
 
-`gst.pipeline` counts what passes each pad with probes, about 0.1 microseconds a visit. `engine.metrics` makes the numbers of
+`gst.pipeline` counts what passes each pad with probes, 0.1 to 0.2 microseconds a visit. `engine.metrics` makes the numbers of
 those counts, and a number nobody can know is left out rather than guessed.
 
 ## Processes

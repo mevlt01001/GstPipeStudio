@@ -49,6 +49,7 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 | [`engine.local`](../../src/engine/local) | 6 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
 | [`engine.metrics`](../../src/engine/metrics) | 3 | What a run's samples say, and how often they come. | The definition of every measured number. |
 | [`engine.policy`](../../src/engine/policy) | 3 | How long things may take, when a validation has seen enough, and what a run that met a problem ends as. | The numbers and the verdicts. |
+| [`engine.silence`](../../src/engine/silence) | 5 | Names the element a check waited for in vain. | How it is found from what came through each pad, and what to ask about each kind of source that says nothing. |
 | [`engine.supervisor`](../../src/engine/supervisor) | 4 | The engine in child processes: what the engine does, where a crash or a hang cannot reach the caller. | Worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL escalation. |
 | [`engine.verdict`](../../src/engine/verdict) | 5 | What a live pipeline's state means as a run's result. | Which of the things gst.pipeline reports ends a run, as what, and in which words. |
 

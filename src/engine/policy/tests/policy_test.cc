@@ -112,8 +112,8 @@ int main() {
   GPS_CHECK(policy::settled(live) ==
             S::kNo);  // not live: only ASYNC_DONE or EOS ends it
 
-  GPS_CHECK(policy::UnqueuedMultiSinkFanout(Fanout(false)));
-  GPS_CHECK(!policy::UnqueuedMultiSinkFanout(Fanout(true)));
+  GPS_CHECK(policy::UnqueuedFanout(Fanout(false)));
+  GPS_CHECK(!policy::UnqueuedFanout(Fanout(true)));
 
   Report r;
   GPS_CHECK(!policy::Complete(r));  // no pads reported

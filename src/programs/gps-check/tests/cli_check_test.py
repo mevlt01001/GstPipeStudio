@@ -122,7 +122,7 @@ def main():
         took = (time.time() - begin) * 1000
         check_eq((code, d["status"]), (0, "timeout"), "timeout result")
         check(1000 <= d["ms"] < 3500 and took < 5000, f"timeout took {d['ms']} ms ({took:.0f} ms wall)")
-        check("1000" in d["message"], "timeout message names the limit")
+        check_eq((d["errorElement"], d["message"].split(":")[0]), ("t", "A queue is missing"), "a timeout names what is stuck")
         begin = time.time()
         code, d, err = t.json("gps-check", "--timeout-ms", "700", stall)  # option first
         check_eq((code, d["status"]), (0, "timeout"), "option before file")

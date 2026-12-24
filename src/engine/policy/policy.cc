@@ -77,7 +77,7 @@ Settled settled(const Settling& s) {
   return Settled::kNo;
 }
 
-bool UnqueuedMultiSinkFanout(const model::Plan& plan) {
+std::optional<std::string> UnqueuedFanout(const model::Plan& plan) {
   auto links_from = [&](const std::string& element) {
     std::vector<const model::Plan::Link*> out;
     for (const model::Plan::Link& l : plan.links) {
@@ -106,9 +106,9 @@ bool UnqueuedMultiSinkFanout(const model::Plan& plan) {
       }
       if (reaches) ++unqueued_sinks;
     }
-    if (unqueued_sinks >= 2) return true;
+    if (unqueued_sinks >= 2) return e.name;
   }
-  return false;
+  return std::nullopt;
 }
 
 bool Complete(const Report& r) {

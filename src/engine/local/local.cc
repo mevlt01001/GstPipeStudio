@@ -20,6 +20,7 @@
 #include "engine/api/api.h"
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
+#include "engine/silence/silence.h"
 #include "engine/verdict/verdict.h"
 #include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
@@ -255,7 +256,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   const os::Moment started = os::Now();
   const std::int64_t wait_ms =
       policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
-  const bool fanout = policy::UnqueuedMultiSinkFanout(plan);
+  const bool fanout = policy::UnqueuedFanout(plan).has_value();
   std::optional<double> unknown_at;
   double progress_at = 0;
   int negotiated = 0;
@@ -306,12 +307,9 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       event = pipe.PollBus(0);
     }
     if (!event && late) {
-      r.status = Status::kTimeout;
-      r.message =
-          "timed out: no buffer arrived within " +
-          std::to_string(timeout_ms > 0 ? timeout_ms
-                                        : policy::kDefaultValidateTimeoutMs) +
-          " ms";
+      const Silence silence =
+          SilenceOf(plan, pipe.pads(), gst::Factories(), wait_ms);
+      SetProblem(r, Status::kTimeout, silence.message, silence.element);
       return;
     }
     if (!event) continue;
@@ -356,6 +354,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
   } else {
     gst::Options gopts;
     gopts.free_pads = gst::FreePadMode::kTemporaryEnd;
+    gopts.meter = true;  // to tell who was silent
     gst::Unseen unseen;  // checked, not watched; both outlive the pipeline
     gst::StandIns stand_ins;
     gopts.with_pipeline = [&](_GstElement* pipeline) {

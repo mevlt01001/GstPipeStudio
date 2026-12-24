@@ -122,6 +122,8 @@ struct PadState {
   model::PadPresence presence = model::PadPresence::kAlways;
   bool is_src = false, linked = false, temporary_end = false,
        unknown_data = false;
+  std::int64_t passed = -1;  // buffers since the start; negative: not counted
+                             // (Options::meter)
   std::string caps, allowed;
   std::vector<model::CapsStructure> allowed_structures;
 };

@@ -12,6 +12,7 @@ A check starts the pipeline for a moment, shows nothing and touches no file. It 
 | *… is not installed* | The element is in a package this computer does not have. | The message names the package; **Copy the command** gives the line for the terminal. |
 | *… cannot be linked*, *not negotiated* | The two sides have no format in common: one gives RGB, the other takes only I420. | `videoconvert` between them for pictures, `audioconvert ! audioresample` for sound, `videoscale` for sizes. Drop it on the link. |
 | *Nothing came from …* | A source is silent: a camera that is off, a file that ends at once, a port nobody sends to. | Look at the source, not at the elements behind it. |
+| *… took pictures in but let none out* | An element keeps everything it gets: a closed `valve`, a model that never answers. | Look at its properties, then at the log. |
 | *Could not open …* | A file or device is not there, or you may not read it. | Check the path. A camera needs you in the group `video`. |
 | *… has no link* | An output leads nowhere, so GStreamer would stop. | Press its **+**, or put `fakesink` there when you do not need it. |
 | *a queue is missing* | Two branches of a `tee` wait for each other. | A `queue` at the beginning of each branch. |

@@ -87,7 +87,7 @@ struct Settling {
   bool ends_have_caps = false, all_linked_pads_have_caps = false,
        all_planned_links_connected = false;
   bool refused = false;  // a link was refused
-  bool fanout = false;   // UnqueuedMultiSinkFanout(plan)
+  bool fanout = false;   // UnqueuedFanout(plan) names one
 };
 
 enum class Settled { kNo, kUnknownDataGrace, kLiveCaps, kLiveIdle };
@@ -96,10 +96,10 @@ enum class Settled { kNo, kUnknownDataGrace, kLiveCaps, kLiveIdle };
 // Pad problems are decided before.
 Settled settled(const Settling& s);
 
-// One element feeds two or more sinks without a queue on the way: GStreamer
-// cannot preroll that (tee ! sink, sink). "queue" is core plumbing, named like
-// the temporary end's elements.
-bool UnqueuedMultiSinkFanout(const model::Plan& plan);
+// The element that feeds two or more sinks without a queue on the way, if any:
+// GStreamer cannot preroll that (tee ! sink, sink). "queue" is core plumbing,
+// named like the temporary end's elements.
+std::optional<std::string> UnqueuedFanout(const model::Plan& plan);
 
 // The plan could run as it is: validated ok, pads reported, nothing missing or
 // refused, no src pad left open.

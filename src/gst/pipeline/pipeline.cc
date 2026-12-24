@@ -581,6 +581,7 @@ struct LivePipeline::Impl {
         r.linked = info.linked;
         r.temporary_end = info.end >= 0;
         r.unknown_data = info.unknown_data;
+        if (meter) r.passed = meter->Passed(info.pad);
         GstPad* read_from = info.end >= 0
                                 ? gst_element_get_static_pad(
                                       ends[info.end].fakesink, kEndSinkPad)
@@ -607,6 +608,7 @@ struct LivePipeline::Impl {
             model::SinkKeyOf(r.element, r.pad, r.template_name, r.presence)
                 .name;
         r.linked = gst_pad_is_linked(pad);
+        if (meter) r.passed = meter->Passed(pad);
         GstCaps* caps = gst_pad_get_current_caps(pad);
         r.caps = CapsText(caps);
         if (caps) gst_caps_unref(caps);

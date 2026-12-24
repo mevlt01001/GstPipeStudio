@@ -93,6 +93,7 @@ struct Meter::Impl {
     bool is_src;
     gulong id = 0;
     std::atomic<std::uint64_t> last{0};  // buffers in what came last
+    std::atomic<std::int64_t> passed{0};
     std::mutex segment_mutex;
     GstSegment segment;
   };
@@ -209,6 +210,7 @@ struct Meter::Impl {
       first = gst_pad_probe_info_get_buffer(info);
     }
     if (first == nullptr) return GST_PAD_PROBE_OK;
+    p.passed += static_cast<std::int64_t>(count);
     if (p.is_src) {
       p.owner->Out(p, first, count, GST_PAD_PROBE_INFO_DATA(info));
     } else {
@@ -332,6 +334,14 @@ void Meter::Watch(const std::string& name, GstElement* element) {
 
 void Meter::WatchPad(const std::string& name, GstPad* pad) {
   if (Impl::Node* node = impl_->Find(name)) impl_->Attach(*node, pad);
+}
+
+std::int64_t Meter::Passed(GstPad* pad) const {
+  std::lock_guard<std::mutex> lock(impl_->probes_mutex);
+  for (const Impl::Probe& p : impl_->probes) {
+    if (p.pad == pad) return p.passed;
+  }
+  return 0;
 }
 
 void Meter::Qos(const std::string& name, GstMessage* message) {

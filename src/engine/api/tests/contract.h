@@ -334,6 +334,7 @@ inline void ValidateCases(engine::Engine& e) {
       Live(), {300, {}},
       never);  // a live source that never delivers: the timeout ends it
   GPS_CHECK(r.status == Status::kTimeout && r.ms < 1500);
+  GPS_CHECK(!r.error_element.empty() && Contains(r.message, " in 0.3 s"));
 
   engine::CancelToken cancel;
   std::thread asker([&] {
