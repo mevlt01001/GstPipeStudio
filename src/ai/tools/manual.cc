@@ -96,7 +96,7 @@ A template is a pipeline with a pad or more left open, used as one element in ot
   not `linked`, at `left` (elements no source leads to) and at `missing` (pads that never came).
 - `pads` tells of a link that works only its src pad and the `caps` that flowed, and everything of a pad that is open.
 - Where two formats do not meet, a diagnostic says it in words, with the `element` and `pad` whose link it is, and `between`: the installed
-  factories that make the one into the other. Put the first there with `add_after`, and validate again.
+  factories that make the one into the other. Put the first there with `add_after`, and validate again; `beforeCaps` true: give the operation the same.
 - `refused` links are those GStreamer would not make; other `diagnostics` are its own messages, errors with `isError` true.
 - A property's value is not checked when it is set: a wrong one shows here.
 - Give each branch behind a `tee` a `queue`.

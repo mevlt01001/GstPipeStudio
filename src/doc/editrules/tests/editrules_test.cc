@@ -322,9 +322,14 @@ void Behind() {
   GPS_CHECK(g.links()[1].caps.empty() && g.links()[3].caps == "video/x-raw");
   GPS_CHECK(g.links()[3].sink_pad_props.empty() &&
             g.links()[1].sink_pad_props.at("xpos") == "3");
+  GPS_CHECK(std::holds_alternative<Editor::Added>(  // the caps asked for it
+      e.AddAfter("identity", {}, "queue_0", "src", true)));
+  GPS_CHECK(g.links()[3].caps == "video/x-raw" &&
+            g.links()[3].src.element == "identity_2" &&
+            g.links()[4].caps.empty());
   Ok(behind("tee", "v2", ""));  // no pad named: its only link
-  GPS_CHECK_EQ(Asked(g, "tee_2"), 1);
-  Refused(behind("fakesink", "v1", "src"), "fakesink_3 has no src pad");
+  GPS_CHECK_EQ(Asked(g, "tee_3"), 1);
+  Refused(behind("fakesink", "v1", "src"), "fakesink_4 has no src pad");
   Refused(behind("videotestsrc", "compositor", ""), "has no sink pad");
   Refused(behind("nosuch", "v1", ""), "nosuch");
   Refused(behind("queue", "none", ""), "no element named none");

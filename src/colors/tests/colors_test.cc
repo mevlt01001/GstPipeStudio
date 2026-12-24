@@ -44,7 +44,7 @@ void Check(const char* name, const Scheme& scheme) {
                   std::string::npos);
     return ++roles;
   });
-  GPS_CHECK_EQ(roles, 30);
+  GPS_CHECK_EQ(roles, 34);
 
   std::puts("-- text can be read where it stands");
   for (const char* paper : {scheme.background, scheme.panel, scheme.raised,

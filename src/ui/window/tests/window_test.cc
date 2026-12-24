@@ -396,7 +396,7 @@ void HelpMenu(engine::Engine& engine, Window::Folders folders,
   GPS_CHECK(w.session().path().empty() && !w.session().modified());
   GPS_CHECK(!w.session().graph().elements().empty());
   GPS_CHECK(*gps::os::ReadFile(example) == text);  // as it was
-  w.log().Append("a line of the log");
+  w.document().log().Append("a line of the log");
   GPS_CHECK(Contains(said(Command::kReport), "a line of the log"));
   key(Qt::Key_Escape);
   const std::string keys = said(Command::kShortcuts);
@@ -882,6 +882,82 @@ void LongValidation(Window& w, gps::testing::FakeEngine& engine) {
   GPS_CHECK(QTest::qWaitFor([&] { return !says("hecking"); }));
 }
 
+// What is wrong can be mended where it is said: at the problem, and above the
+// numbers of a run, which then begins again.
+void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
+             const std::function<gps::doc::Readiness()>& check,
+             Written& prompt) {
+  std::puts("-- a problem's button puts in what the link lacks");
+  const auto validate = engine.on_validate;
+  const auto run = engine.on_run;
+  engine.on_validate = [](const model::Plan& plan, const engine::CancelToken&) {
+    engine::Report r;
+    r.complete = plan.links.size() != 1;
+    if (r.complete) return r;
+    r.status = engine::Report::Status::kError;
+    r.message = plan.elements[0].name + " gives I420, but the sink takes RGB.";
+    r.diagnostics = {
+        {plan.elements[0].name, "src", r.message, true, {"queue"}}};
+    return r;
+  };
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  Edits(w).AddFactory("videotestsrc");
+  Edits(w).AddAfter("fakesink", "videotestsrc_0", "src", false);
+  GPS_CHECK(Settled(w));
+  const auto press = [&w](const QString& text) {
+    for (auto* b : w.document().findChildren<QPushButton*>()) {
+      if (b->isVisible() && b->text() == text) {
+        b->click();
+        return true;
+      }
+    }
+    return false;
+  };
+  w.action(Command::kValidate)->trigger();  // asked for: its answer is shown
+  GPS_CHECK(Settled(w));
+  Shoot(w, "window-way-out");
+  GPS_CHECK(press("Put queue behind videotestsrc_0"));
+  GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).links().size() == 2; }));
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.document().problems().shown().empty());
+
+  std::puts("-- a run's button mends what holds it up, and runs it again");
+  int runs = 0;
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+                      std::shared_ptr<engine::RunObserver> observer) {
+    engine::ElementMetrics src;
+    src.element = "videotestsrc_0";
+    src.output_buffers = 10;
+    engine::ElementMetrics sink;
+    sink.element = "fakesink_1";
+    sink.input_buffers = 10;
+    if (runs++ == 0) sink.qos_dropped = 5;
+    sink.qos_processed = 5;
+    for (const double at : {1000, 2000, 3000}) {
+      observer->Sample(engine::MetricsSample{at, {src, sink}});
+    }
+    auto control = std::make_unique<Playing>();
+    control->observer = std::move(observer);
+    return engine::RunHandle(std::move(control));
+  };
+  w.action(Command::kRun)->trigger();
+  const QString way = "Set sync to false and Run Again";
+  GPS_CHECK(QTest::qWaitFor([&] { return press(way); }));
+  GPS_CHECK(QTest::qWaitFor([&] { return runs == 2; }));
+  GPS_CHECK_EQ(Doc(w).Find("fakesink_1")->props.at("sync"), "false");
+  GPS_CHECK(QTest::qWaitFor([&] { return w.document().running(); }));
+  QApplication::processEvents();
+  GPS_CHECK(!press(way));
+  Shoot(w, "window-goes-well");
+  w.action(Command::kStop)->trigger();
+  GPS_CHECK(Settled(w));
+  engine.on_validate = validate;
+  engine.on_run = run;
+}
+
 // The command palette adds an element and runs a command; View > Theme
 // changes the scheme at once and tells the program.
 void PaletteAndTheme(Window& w) {
@@ -943,7 +1019,7 @@ int main(int argc, char** argv) {
 
   gps::testing::FakeEngine engine;
   engine.Knows("videotestsrc", "<src", {"pattern"});
-  engine.Knows("fakesink", "sink");
+  engine.Knows("fakesink", "sink", {"sync"});
   engine.Knows("queue", "sink|<src");
   int validations = 0;
   engine.on_validate = [&](const model::Plan&, const engine::CancelToken&) {
@@ -1078,6 +1154,8 @@ int main(int argc, char** argv) {
   Newcomer(w, engine, prompt);
   LongValidation(w, engine);
   ByHand(w, prompt);
+
+  WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
 
   std::puts("-- import: into a tab of its own, nothing asked");
   engine.on_import = [](const std::string& text)

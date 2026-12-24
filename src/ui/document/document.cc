@@ -224,8 +224,18 @@ void Document::Connect() {
           [this](const std::string& box) { OpenTemplate(box); });
   connect(problems_, &ProblemsPane::ElementClicked, this,
           [this](const std::string& element) { GoTo(element); });
+  connect(problems_, &ProblemsPane::RemedyWanted, this,
+          [this](const doc::Remedy& remedy) { edits_.Mend(remedy, [] {}); });
+  connect(problems_, &ProblemsPane::Said, this,
+          [this](const std::string& text) { emit Said(text); });
   connect(live_, &LivePane::ElementClicked, this,
           [this](const std::string& element) { GoTo(element); });
+  connect(live_, &LivePane::WayWanted, this, [this] { MendAndRun(); });
+  connect(&runs_, &RunFlow::RunEnded, this, [this] {
+    if (const auto remedy = std::exchange(mending_, std::nullopt)) {
+      edits_.Mend(*remedy, [this] { Do(Command::kRun); });
+    }
+  });
 }
 
 void Document::ConnectInspector() {
@@ -479,6 +489,17 @@ bool Document::untouched() const {
 }
 
 bool Document::idle() const { return busy_ == 0 && runs_.idle(); }
+
+void Document::MendAndRun() {
+  const auto remedy = runs_.remedy();
+  if (!remedy) return;
+  if (runs_.running()) {
+    mending_ = remedy;
+    runs_.Stop();
+  } else {
+    edits_.Mend(*remedy, [this] { Do(Command::kRun); });
+  }
+}
 
 void Document::Changed() {
   ShowDocument();

@@ -47,6 +47,13 @@ gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
 gps-run cam.conf --timeout-ms 5000
 ```
 
+Take a command from the web, and put in what its links lack:
+
+```sh
+gps-import --output found.conf "videotestsrc ! video/x-raw,format=I420 ! alphacolor ! autovideosink"
+gps-edit fix found.conf
+```
+
 Run one for ever as a service (`/etc/systemd/system/door.service`):
 
 ```ini

@@ -23,6 +23,7 @@
 #include "doc/backups/backups.h"
 #include "doc/hotexit/hotexit.h"
 #include "doc/library/library.h"
+#include "doc/remedy/remedy.h"
 #include "doc/panechoice/panechoice.h"
 #include "doc/session/session.h"
 #include "doc/standing/standing.h"
@@ -152,6 +153,7 @@ class Document : public QWidget {
   void Choose(const std::function<void(doc::PaneChoice&)>& what);
   void GoTo(const std::string& element);  // of the plan: a box, or in one
   void OpenTemplate(const std::string& box);
+  void MendAndRun();  // what helps the run, then another one
   void Busy(int change);
   void WriteBackup();
 
@@ -162,6 +164,7 @@ class Document : public QWidget {
   int number_ = 1;
   int serial_;
   int busy_ = 0;
+  std::optional<doc::Remedy> mending_;  // when the run that is stopped ends
   std::optional<doc::HotExit> hot_exit_;  // none: hot exit is off
   QTimer backup_timer_;                   // when its Write is due
   doc::PaneChoice pane_;

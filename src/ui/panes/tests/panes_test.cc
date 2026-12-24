@@ -2,8 +2,8 @@
 // run ended, the live numbers with the one drawn over time.
 // SPDX-License-Identifier: MIT
 #include <cstdio>
+#include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <QApplication>
@@ -19,6 +19,7 @@
 
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
@@ -142,13 +143,26 @@ int main(int argc, char** argv) {
   emit table->cellDoubleClicked(1, 1);
   GPS_CHECK(gone_to == std::vector<std::string>{"find-people"});
 
-  std::puts("-- what holds it up is said above the numbers");
-  live.ShowFinding({"find-people is the slowest.", "Make the picture smaller.",
-                    "find-people"});
-  auto* box = live.findChild<QFrame*>("Finding");
+  std::puts("-- how it goes is said above the numbers, with what helps");
+  using gps::engine::Explanation;
+  int wanted = 0;
+  QObject::connect(&live, &LivePane::WayWanted, [&] { ++wanted; });
+  live.Explain(Explanation{Explanation::Kind::kTrouble, "find-people",
+                           "find-people cannot keep up.",
+                           "Give it a thread of its own.",
+                           {}},
+               "Put queue behind camera and Run Again");
+  auto* box = live.findChild<QFrame*>("Trouble");
   GPS_CHECK(box != nullptr && box->isVisible());
+  auto* way = box->findChild<QPushButton*>();
+  GPS_CHECK(way->isVisible());
+  way->click();
+  GPS_CHECK_EQ(wanted, 1);
   Shoot(live, "panes-live");
-  live.ShowFinding({});
+  live.Explain(
+      Explanation{Explanation::Kind::kFine, "", "It keeps up.", "", {}}, "");
+  GPS_CHECK(box->objectName() == "Goes" && !way->isVisible());
+  live.Explain(std::nullopt, "");
   GPS_CHECK(!box->isVisible());
   live.Clear();
   GPS_CHECK_EQ(live.rows(), 0);

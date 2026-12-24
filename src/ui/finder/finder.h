@@ -49,7 +49,7 @@ class Finder : public QObject {
   CommandPalette& palette() const { return *palette_; }
   const std::set<std::string>& own() const { return own_; }  // as last read
   // Every one GStreamer has, as last read.
-  const std::vector<model::FactoryEntry>& factories() const {
+  const std::vector<model::FactoryEntry>& Factories() const {
     return factories_;
   }
   // Read again. ready: GStreamer can be asked; the templates are there anyway.

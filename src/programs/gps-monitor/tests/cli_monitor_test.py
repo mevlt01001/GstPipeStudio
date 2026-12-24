@@ -25,9 +25,9 @@ def main():
         tables = re.split(r"\x1b\[\d+A\r", seen)  # each over the one before
         check(4 <= len(tables) <= 6 and seen.count("Ctrl+C ends it.") == len(tables) - 1, f"about one a second: {len(tables)}")
         lines = tables[-1].replace("\x1b[K", "").split("\n")
-        title, rows = lines[2].split(), {l.split()[0]: l.split()[1:] for l in lines[4:8]}
+        title, rows = re.split(r"\s{2,}", lines[2].strip()), {l.split()[0]: l.split()[1:] for l in lines[4:8]}
         check_eq(list(rows), ["v", "q", "slow", "k"], "a row an element")
-        check_eq(len(title), 6, "in, out, works, waits, lost, age")
+        check_eq(title, ["In", "Out", "Works for", "Waits for", "Lost", "Late by"], "the numbers' names")
         check(len({len(l) for l in lines[2:8]}) == 1 and len(lines[2]) <= 80, f"columns below each other: {lines[2:8]}")
         check(70 < float(rows["slow"][2]) < 100 and rows["q"][2] == "—", f"who is slow: {rows}")
         check(float(rows["q"][4]) > 10 and rows["slow"][4] == "—", f"where pictures are lost: {rows}")

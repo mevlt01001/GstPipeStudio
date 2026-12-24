@@ -14,6 +14,7 @@
 #include <QWidget>
 
 #include "doc/problems/problems.h"
+#include "doc/remedy/remedy.h"
 
 class QLabel;
 class QScrollArea;
@@ -38,7 +39,8 @@ class ProblemsPane : public QWidget {
     // Ways out: a word for each, and what it does.
     std::vector<std::pair<std::string, std::function<void()>>> ways = {};
   };
-  // otherwise: what is said when there are none.
+  // otherwise: what is said when there are none. A problem's remedy and its
+  // command become ways out.
   void List(std::vector<Entry> entries, const std::string& otherwise);
   void Show(const std::vector<doc::Problem>& problems,
             const std::string& otherwise = "No problems.");
@@ -47,6 +49,8 @@ class ProblemsPane : public QWidget {
  signals:
   void Clicked(int index);                          // an entry with a where
   void ElementClicked(const std::string& element);  // the same, by name
+  void RemedyWanted(const doc::Remedy& remedy);
+  void Said(const std::string& text);  // for the bar below
 
  private:
   std::vector<Entry> entries_;

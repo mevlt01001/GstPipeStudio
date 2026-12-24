@@ -20,11 +20,13 @@
 
 #include "doc/pace/pace.h"
 #include "doc/problems/problems.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
 #include "doc/validationschedule/validationschedule.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "qtui/background.h"
 
 namespace gps::ui {
@@ -64,8 +66,8 @@ class RunFlow : public QObject {
   void Stop();                       // its end comes as usual
   void EndNow();                     // stopped and waited for: closing
 
-  // What holds the run up; {}: nothing does.
-  void Tell(const doc::Finding& finding);
+  // What would help the run along, of this document's own elements.
+  std::optional<doc::Remedy> remedy() const;
 
   bool validating() const { return schedule_.running(); }
   bool running() const { return run_.has_value(); }
@@ -87,6 +89,7 @@ class RunFlow : public QObject {
   void ShowProblems(std::vector<doc::Problem> problems,
                     const std::string& otherwise);
   void Sampled(const engine::MetricsSample& sample);
+  void Tell(const std::optional<engine::Explanation>& explanation);
   void Finished(const engine::RunResult& result);
   void MarkBoxes();  // the slowest, those with a problem
 
@@ -101,8 +104,10 @@ class RunFlow : public QObject {
   QTimer slow_timer_;
   bool slow_ = false;   // the check that runs has taken kSlowMs
   bool asked_ = false;  // for the check that is due or runs
+  bool fresh_ = false;  // that check plays even what was played before
   std::vector<doc::Problem> problems_;
-  doc::Finding finding_;
+  std::optional<engine::Explainer> explainer_;  // of the last run
+  std::optional<engine::Explanation> explanation_;
   std::optional<engine::RunResult> ended_;      // the last run, if it is this
                                                 // document's as it is now
   std::shared_ptr<engine::CancelToken> token_;  // of the check that runs

@@ -1,5 +1,5 @@
 // livepane.h – what a run does, in numbers, while it plays and after.
-// Secret: how they are laid out: what holds the run up on top, then a row for
+// Secret: how they are laid out: how it goes and why on top, then a row for
 // each element and a column for each number; the column chosen is drawn over
 // time beside them, the row chosen is the line picked out. What the numbers
 // are and mean is doc.trend's.
@@ -7,14 +7,15 @@
 #ifndef GPS_UI_PANES_LIVEPANE_H_
 #define GPS_UI_PANES_LIVEPANE_H_
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include <QObject>
 #include <QWidget>
 
-#include "doc/pace/pace.h"
 #include "doc/trend/trend.h"
+#include "engine/explain/explain.h"
 
 class QEvent;
 class QLabel;
@@ -37,8 +38,10 @@ class LivePane : public QWidget {
 
   void Clear();  // another run, or another pipeline: no numbers
   void Show(const doc::Trend& trend);
-  // What holds the run up, above the numbers, its row lit; {}: nothing does.
-  void ShowFinding(const doc::Finding& finding);
+  // How it goes and why, above the numbers, the element's row lit; nullopt:
+  // too early to say. way: what the button that helps says; "" for none.
+  void Explain(const std::optional<engine::Explanation>& explanation,
+               const std::string& way);
 
   int rows() const;
   void Watch(doc::Metric metric);  // the number drawn over time
@@ -47,6 +50,7 @@ class LivePane : public QWidget {
 
  signals:
   void ElementClicked(const std::string& element);  // a double click on a row
+  void WayWanted();  // the button that helps was pressed
 
  protected:
   void changeEvent(QEvent* event) override;  // the colours: again
@@ -54,13 +58,14 @@ class LivePane : public QWidget {
   void resizeEvent(QResizeEvent* event) override;
 
  private:
-  class Box;  // what holds it up
+  class Box;  // how it goes
 
   void Fill();  // while it is looked at
   void FillTable();
 
   doc::Trend trend_;
-  doc::Finding finding_;
+  std::optional<engine::Explanation> explanation_;
+  std::string way_;
   std::vector<doc::Metric> columns_;  // of the table, after the name
   doc::Metric watched_ = doc::Metric::kProcessing;
   std::string highlighted_;

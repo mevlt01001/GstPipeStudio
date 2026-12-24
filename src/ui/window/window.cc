@@ -39,6 +39,7 @@
 #include "doc/standing/standing.h"
 #include "doc/support/support.h"
 #include "engine/api/api.h"
+#include "model/catalog/catalog.h"
 #include "forge/store/store.h"
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
@@ -147,7 +148,7 @@ Window::Window(engine::Engine& engine, Folders folders,
       {.pipeline = [this](doc::SupportInfo& info) { Describe(info); },
        .lacking =
            [this] {
-             return doc::Lacking(finder_->factories(),
+             return doc::Lacking(finder_->Factories(),
                                  os::CanBuild({"gstreamer-1.0"}));
            },
        .gstreamer = [this] { return ready_.text; }},
@@ -725,7 +726,7 @@ void Window::Describe(doc::SupportInfo& info) const {
   for (std::string line; std::getline(log, line);) info.log.push_back(line);
   if (ready_.ready) {
     info.nvidia_elements = static_cast<int>(
-        std::ranges::count_if(finder_->factories(), &model::FactoryEntry::nvidia));
+        std::ranges::count_if(finder_->Factories(), &model::FactoryEntry::nvidia));
   }
 }
 

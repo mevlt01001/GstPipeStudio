@@ -19,11 +19,13 @@
 
 #include "doc/pace/pace.h"
 #include "doc/problems/problems.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
 #include "doc/view/view.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "model/capswords/capswords.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
@@ -119,6 +121,7 @@ void RunFlow::Edited() {
 
 void RunFlow::CheckNow(bool asked) {
   asked_ = asked;
+  fresh_ = true;
   ended_.reset();  // a run's problem is not this check's
   schedule_.DueNow();
   Schedule();
@@ -131,16 +134,26 @@ void RunFlow::Cancel() {
 
 void RunFlow::Forget() {
   ended_.reset();
-  Tell({});
+  explainer_.reset();
+  Tell(std::nullopt);
   trend_.Clear();
   views_.live.Clear();
   views_.canvas.ShowPaces({});
 }
 
-void RunFlow::Tell(const doc::Finding& finding) {
-  finding_ = finding;
-  views_.live.ShowFinding(finding);
+void RunFlow::Tell(const std::optional<engine::Explanation>& explanation) {
+  if (explanation == explanation_) return;
+  explanation_ = explanation;
+  const auto help = remedy();
+  views_.live.Explain(explanation,
+                      help ? doc::WordOf(*help) + " and Run Again" : "");
   MarkBoxes();
+}
+
+std::optional<doc::Remedy> RunFlow::remedy() const {
+  auto help = explanation_ ? doc::RemedyOf(*explanation_) : std::nullopt;
+  if (help && !doc::Fits(*help, session_.graph())) help.reset();
+  return help;
 }
 
 void RunFlow::MarkBoxes() {
@@ -151,7 +164,9 @@ void RunFlow::MarkBoxes() {
     const auto owner = owners.find(element);
     marks[owner == owners.end() ? element : owner->second] = as;
   };
-  mark(finding_.element, Mark::kSlowest);
+  if (explanation_ && explanation_->kind != engine::Explanation::Kind::kFine) {
+    mark(explanation_->element, Mark::kSlowest);
+  }
   for (const doc::Problem& problem : problems_) {
     if (problem.is_error) mark(problem.element, Mark::kProblem);
   }
@@ -168,6 +183,9 @@ void RunFlow::Fill(doc::Facts& facts) const {
 void RunFlow::ShowProblems(std::vector<doc::Problem> problems,
                            const std::string& otherwise) {
   problems_ = std::move(problems);
+  for (doc::Problem& p : problems_) {
+    if (p.remedy && !doc::Fits(*p.remedy, session_.graph())) p.remedy.reset();
+  }
   views_.problems.Show(problems_, otherwise);
   MarkBoxes();
 }
@@ -207,7 +225,7 @@ void RunFlow::Check() {
     done("Nothing here yet: add an element to begin.");
     return;
   }
-  auto started = session_.StartValidation();
+  auto started = session_.StartValidation(fresh_);
   if (const auto* why = std::get_if<std::string>(&started)) {
     ShowProblems({{"", *why, ""}}, "");
     done(std::nullopt);
@@ -228,7 +246,9 @@ void RunFlow::Check() {
       [this, id, job, token, report] {
         if (token_ == token) token_.reset();
         if (!token->cancelled()) {
+          schedule_.Took(report->ms);
           if (const auto kept = session_.FinishValidation(*job, *report)) {
+            fresh_ = false;
             ShowProblems(doc::ProblemsOf(*kept),
                          "No problems: every link agrees on a format.");
             views_.canvas.ShowWords(WordsOnLinks(session_));
@@ -252,6 +272,7 @@ std::optional<std::string> RunFlow::Run() {
   owners_ = session_.Owners();
   engine::RunOptions options;
   options.measure = true;  // a run is watched
+  explainer_.emplace(std::get<model::Plan>(plan));
   run_.emplace(engine_.Run(std::get<model::Plan>(plan), {}, options,
                            std::make_shared<Observer>(this)));
   playing_.start();
@@ -274,6 +295,9 @@ void RunFlow::Sampled(const engine::MetricsSample& sample) {
   trend_.Add(sample);
   views_.live.Show(trend_);
   views_.canvas.ShowPaces(doc::PacesOf(trend_, owners_));
+  if (!explainer_) return;  // the document is another one now
+  explainer_->Add(sample);
+  Tell(explainer_->Now());
 }
 
 void RunFlow::Finished(const engine::RunResult& result) {

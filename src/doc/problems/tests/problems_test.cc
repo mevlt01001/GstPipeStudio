@@ -9,6 +9,7 @@
 
 #include "doc/session/session.h"
 #include "engine/api/api.h"
+#include "os/packages/packages.h"
 #include "testing/check.h"
 
 using gps::doc::Problem;
@@ -31,7 +32,8 @@ PadReport Pad(const std::string& element, bool is_src, bool linked) {
 
 // A picture into a sound element, as gps-check reports it: refused, told again
 // as a diagnostic and in the message, and the time runs out for the sink.
-Validation RefusedLink(const std::string& reason) {
+Validation RefusedLink(const std::string& reason,
+                       const std::vector<std::string>& between = {}) {
   Validation v;
   v.report.status = Status::kTimeout;
   v.report.message =
@@ -39,8 +41,8 @@ Validation RefusedLink(const std::string& reason) {
       "-> volume.sink: " +
       reason;
   v.report.refused = {{{"scale", "src", -1}, {"volume", "sink"}, reason}};
-  v.report.diagnostics = {
-      {"scale", "src", "scale.src -> volume.sink: " + reason, true}};
+  v.report.diagnostics = {{"scale", "src", "scale.src -> volume.sink: " + reason,
+                           true, between}};
   v.report.pads = {Pad("scale", true, false), Pad("volume", false, false)};
   return v;
 }
@@ -48,27 +50,51 @@ Validation RefusedLink(const std::string& reason) {
 }  // namespace
 
 int main() {
-  std::puts("-- a refused link is one problem, in words");
-  const std::string caps =
-      "caps do not match: [video/x-raw, width=(int)640] and [audio/x-raw, "
-      "format=(string){ F32LE, S16LE }]";
-  std::vector<Problem> p = ProblemsOf(RefusedLink(caps));
+  std::puts("-- a refused link is one problem, in the engine's words");
+  const std::string words =
+      "scale gives I420, but volume takes only RGB. Put videoconvert between "
+      "them.";
+  std::vector<Problem> p = ProblemsOf(RefusedLink(words, {"videoconvert"}));
   GPS_CHECK_EQ(p.size(), 1U);
   GPS_CHECK_EQ(p[0].element, "scale");
-  GPS_CHECK_EQ(p[0].text,
-               "Cannot be linked to volume. It gives raw video, volume takes "
-               "raw audio.");
-  GPS_CHECK_EQ(p[0].more, caps);
+  GPS_CHECK_EQ(p[0].text, words);
+  GPS_CHECK(p[0].remedy && WordOf(*p[0].remedy) ==
+                               "Put videoconvert behind scale");
   GPS_CHECK_EQ(gps::doc::ErrorsIn(p), 1);
   p = ProblemsOf(RefusedLink("the sink pad is already linked"));
   GPS_CHECK_EQ(p.size(), 1U);
   GPS_CHECK_EQ(p[0].Line(),
                "scale: Cannot be linked to volume. The sink pad is already "
                "linked.");
-  p = ProblemsOf(
-      RefusedLink("caps do not match: [video/x-raw, format=(string)RGB] and "
-                  "[video/x-raw, format=(string)I420]"));
-  GPS_CHECK(p.size() == 1 && Contains(p[0].text, "Both carry raw video"));
+  GPS_CHECK(!p[0].remedy);
+
+  std::puts("-- formats that did not meet once it played: said at the link");
+  Validation unmet;
+  unmet.report.status = Status::kError;
+  unmet.report.message = words;
+  unmet.report.diagnostics = {{"scale", "src", words, true, {"videoconvert"}}};
+  p = ProblemsOf(unmet);
+  GPS_CHECK(p.size() == 1 && p[0].element == "scale" && p[0].text == words &&
+            p[0].remedy);
+
+  std::puts("-- what is not installed: each at its place, one command");
+  const gps::os::Absent no_x264{
+      "x264enc", "gstreamer1.0-plugins-ugly", "",
+      "x264enc is not installed.",
+      "sudo apt install gstreamer1.0-plugins-ugly"};
+  const gps::os::Absent typo{"fakesnk", "", "fakesink",
+                             "There is no fakesnk.", ""};
+  Validation absent;
+  absent.report.status = Status::kError;
+  absent.report.message = gps::os::Say({no_x264, typo});
+  absent.report.absent = {no_x264, typo};
+  absent.report.diagnostics = {
+      {"encoder", "", gps::os::Say({no_x264}), true},
+      {"end", "", gps::os::Say({typo}), true}};
+  p = ProblemsOf(absent);
+  GPS_CHECK(p.size() == 2 && p[0].element == "encoder" &&
+            p[1].element == "end" && p[1].command.empty());
+  GPS_CHECK_EQ(p[0].command, "sudo apt install gstreamer1.0-plugins-ugly");
 
   std::puts("-- an element's error, not what it leaves without input");
   Validation v;

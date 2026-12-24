@@ -400,21 +400,22 @@ std::variant<Editor::Added, std::string> Editor::Add(const std::string& factory,
 
 std::variant<Editor::Added, std::string> Editor::AddAfter(
     const std::string& factory, const Values& properties,
-    const std::string& element, const std::string& pad) {
+    const std::string& element, const std::string& pad, bool before_caps) {
   if (!NodeOf(element)) return NoElement(element);
   auto added = Add(factory, properties);
   if (!std::holds_alternative<Added>(added)) return added;
   const std::string name = std::get<Added>(added).names[0];
   const auto named = model::SrcFromText(element, pad);
   if (named && Linked(graph_, *named)) {
-    if (auto why = PutBetween(name, *named)) return *why;
+    if (auto why = PutBetween(name, *named, before_caps)) return *why;
     return added;
   }
   const Why why = Connect({element, pad, name, ""}, "");
   if (!why) return added;
   const auto only = LinkedSrc(graph_, element, "");
   if (!pad.empty() || !std::holds_alternative<SrcPadKey>(only)) return *why;
-  if (auto between = PutBetween(name, std::get<SrcPadKey>(only))) {
+  if (auto between =
+          PutBetween(name, std::get<SrcPadKey>(only), before_caps)) {
     return *between;
   }
   return added;
@@ -422,7 +423,8 @@ std::variant<Editor::Added, std::string> Editor::AddAfter(
 
 // The link out keeps the old one's place in the document: Request sink pads are
 // made in that order, and a muxer's pictures stay in theirs.
-Why Editor::PutBetween(const std::string& name, const SrcPadKey& behind) {
+Why Editor::PutBetween(const std::string& name, const SrcPadKey& behind,
+                       bool before_caps) {
   const Graph::Link was = *LinkFrom(graph_, behind);
   const auto sink =
       FreeSink(name, "", PadsOf(behind.element, true, behind.template_name));
@@ -435,10 +437,11 @@ Why Editor::PutBetween(const std::string& name, const SrcPadKey& behind) {
   for (Graph::Link& l : graph_.links()) {
     if (l.src != behind) continue;
     l.src = key;
-    l.caps.clear();
+    l.caps = before_caps ? was.caps : "";
     break;
   }
-  graph_.Add(Graph::Link{behind, std::get<SinkPadKey>(sink), was.caps, {}});
+  graph_.Add(Graph::Link{
+      behind, std::get<SinkPadKey>(sink), before_caps ? "" : was.caps, {}});
   return std::nullopt;
 }
 

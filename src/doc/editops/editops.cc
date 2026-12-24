@@ -113,7 +113,8 @@ Why AddAfter(Editing& e, const json::Value& op) {
   }
   return Named(e, op,
                e.editor.AddAfter(Text(op, "factory"), properties,
-                                 e.Element(op, "element"), Text(op, "srcPad")));
+                                 e.Element(op, "element"), Text(op, "srcPad"),
+                                 Flag(op, "beforeCaps", false)));
 }
 Why Duplicate(Editing& e, const json::Value& op) {
   std::set<std::string> boxes;
@@ -246,6 +247,9 @@ const std::vector<Operation>& Operations() {
         kElement,
         {"srcPad", Type::kText,
          "the src pad it goes behind; not needed when it has only one"},
+        {"beforeCaps", Type::kFlag,
+         "true: caps on the link go behind it, as it is to make what they ask "
+         "for; otherwise they stay before it"},
         {"id", Type::kText, "what later operations of this call name it by"},
         {"props", Type::kObject, "its properties, {name: value}"}},
        AddAfter},

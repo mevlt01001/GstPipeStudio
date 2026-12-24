@@ -212,7 +212,7 @@ int main() {
           "\"element\":\"dm\",\"pad\":\"audio_%"
           "u#0\","
           "\"message\":\"dm.audio_%u#0\",\"isError\":false,\"between\":"
-          "[\"queue\"]}],\"complete\":"
+          "[\"queue\"],\"beforeCaps\":false}],\"complete\":"
           "false}"));
   {  // the short form: a link that works is one line, an open pad says what it
      // could be

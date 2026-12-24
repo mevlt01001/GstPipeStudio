@@ -59,13 +59,15 @@ class Editor {
   std::variant<Added, std::string> Add(const std::string& factory,
                                        const Values& properties);
   // A new one behind an element's src pad, linked. Behind a pad that is linked
-  // it goes in between: the caps stay on the link into it, the sink pad's
+  // it goes in between: the caps stay on the link into it (before_caps: they go
+  // on the one out of it, which gives what they ask for), the sink pad's
   // properties on the one out of it. pad "": a free one, or the only linked
   // one.
   std::variant<Added, std::string> AddAfter(const std::string& factory,
                                             const Values& properties,
                                             const std::string& element,
-                                            const std::string& pad);
+                                            const std::string& pad,
+                                            bool before_caps = false);
   std::variant<Added, std::string> AddTemplate(
       const std::string& name, const Values& parameters);  // a reference to it
   // Others with the same properties, or parameters, and the links between them;
@@ -119,7 +121,8 @@ class Editor {
   std::variant<model::SinkPadKey, std::string> FreeSink(
       const std::string& element, const std::string& pad, const Pads& others);
 
-  Why PutBetween(const std::string& name, const model::SrcPadKey& behind);
+  Why PutBetween(const std::string& name, const model::SrcPadKey& behind,
+                 bool before_caps);
 
   model::Graph& graph_;
   engine::Catalog& catalog_;

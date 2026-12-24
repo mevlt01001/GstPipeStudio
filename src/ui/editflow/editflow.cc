@@ -20,6 +20,7 @@
 #include "doc/conffile/conffile.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/view/view.h"
 #include "layoutengine/layoutengine.h"
@@ -199,6 +200,21 @@ void EditFlow::AddAfter(const std::string& factory, const std::string& box,
     Edit([&](doc::Editor& e) { return Problem(e.Add(factory, {})); });
     hooks_.say("Added, but not linked: " + *why);
   });
+}
+
+void EditFlow::Mend(const doc::Remedy& remedy, std::function<void()> done) {
+  const auto* put = std::get_if<doc::PutBehind>(&remedy);
+  WithFactories(
+      put ? std::vector<std::string>{put->factory} : std::vector<std::string>{},
+      [this, remedy, done = std::move(done)] {
+        if (const doc::Why why = Put([&remedy](doc::Editor& e) {
+              return doc::Do(e, remedy);
+            })) {
+          hooks_.say(*why);
+        } else {
+          done();
+        }
+      });
 }
 
 void EditFlow::Drop(const qtui::Dragged& what, const Selection& on,

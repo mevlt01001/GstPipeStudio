@@ -3,8 +3,11 @@
 #include "ui/panes/livepane.h"
 
 #include <cstddef>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <QAbstractItemView>
@@ -13,26 +16,29 @@
 #include <QEvent>
 #include <QFont>
 #include <QFrame>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
 #include <QLabel>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPixmap>
+#include <QPushButton>
 #include <QRectF>
 #include <QResizeEvent>
 #include <QShowEvent>
 #include <QString>
 #include <QStringList>
+#include <QStyle>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <Qt>
 
-#include "doc/pace/pace.h"
 #include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
+#include "engine/explain/explain.h"
 #include "qtui/icons.h"
 #include "qtui/splitter.h"
 #include "qtui/theme.h"
@@ -69,24 +75,41 @@ QIcon Dot(const QColor& color) {
 
 class LivePane::Box : public QFrame {
  public:
-  Box() : text_(new QLabel), advice_(new QLabel) {
-    setObjectName("Finding");
-    text_->setObjectName("SideTitle");
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(kTextLeft, 10, 16, 11);
-    layout->setSpacing(1);
-    for (QLabel* l : {text_, advice_}) {
+  explicit Box(std::function<void()> help)
+      : what_(new QLabel), help_(new QLabel), way_(new QPushButton) {
+    what_->setObjectName("SideTitle");
+    auto* text = new QVBoxLayout;
+    text->setSpacing(1);
+    for (QLabel* l : {what_, help_}) {
       l->setTextFormat(Qt::PlainText);
       l->setWordWrap(true);
       l->setTextInteractionFlags(Qt::TextSelectableByMouse);
-      layout->addWidget(l);
+      text->addWidget(l);
     }
+    auto* layout = new QHBoxLayout(this);
+    layout->setContentsMargins(kTextLeft, 10, 14, 11);
+    layout->setSpacing(14);
+    layout->addLayout(text, 1);
+    layout->addWidget(way_, 0, Qt::AlignVCenter);
+    connect(way_, &QPushButton::clicked, this, std::move(help));
   }
-  void Tell(const doc::Finding& finding) {
-    text_->setText(Q(finding.text));
-    advice_->setText(Q(finding.advice));
-    advice_->setVisible(!finding.advice.empty());
-    setVisible(!finding.text.empty());
+  void Tell(const std::optional<engine::Explanation>& e,
+            const std::string& way) {
+    using Kind = engine::Explanation::Kind;
+    setVisible(e.has_value());
+    if (!e) return;
+    const bool trouble = e->kind == Kind::kTrouble;
+    tone_ = trouble                    ? doc::Tone::kWarning
+            : e->kind == Kind::kFine   ? doc::Tone::kGood
+                                       : doc::Tone::kLive;
+    setObjectName(trouble ? "Trouble" : "Goes");
+    style()->unpolish(this);
+    style()->polish(this);
+    what_->setText(Q(e->what));
+    help_->setText(Q(e->help));
+    help_->setVisible(!e->help.empty());
+    way_->setText(Q(way));
+    way_->setVisible(!way.empty());
   }
 
  protected:
@@ -94,20 +117,22 @@ class LivePane::Box : public QFrame {
     QFrame::paintEvent(event);
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    if (const auto look = LookOf(doc::Tone::kWarning)) {
+    if (const auto look = LookOf(tone_)) {
       DrawIcon(p, look->icon, QRectF(14, 10, 20, 20), qtui::ColorOf(look->ink));
     }
   }
 
  private:
   static constexpr int kTextLeft = 44;
-  QLabel* text_;
-  QLabel* advice_;
+  doc::Tone tone_ = doc::Tone::kGood;
+  QLabel* what_;
+  QLabel* help_;
+  QPushButton* way_;
 };
 
 LivePane::LivePane(QWidget* parent)
     : QWidget(parent),
-      box_(new Box),
+      box_(new Box([this] { emit WayWanted(); })),
       none_(new QLabel("Press Run: how fast each element works, and which one "
                        "holds the others up, is told here.")),
       table_(new QTableWidget),
@@ -178,7 +203,7 @@ LivePane::~LivePane() = default;
 void LivePane::Clear() {
   highlighted_.clear();
   Show(doc::Trend());
-  ShowFinding({});
+  Explain(std::nullopt, "");
 }
 
 void LivePane::Show(const doc::Trend& trend) {
@@ -187,10 +212,12 @@ void LivePane::Show(const doc::Trend& trend) {
   if (!behind_) Fill();
 }
 
-void LivePane::ShowFinding(const doc::Finding& finding) {
-  if (finding == finding_) return;
-  finding_ = finding;
-  box_->Tell(finding);
+void LivePane::Explain(const std::optional<engine::Explanation>& explanation,
+                       const std::string& way) {
+  if (explanation == explanation_ && way == way_) return;
+  explanation_ = explanation;
+  way_ = way;
+  box_->Tell(explanation, way);
   FillTable();
 }
 
@@ -262,7 +289,7 @@ void LivePane::FillTable() {
   for (int r = 0; r < table_->rowCount(); ++r) {
     const doc::Row& row = rows[static_cast<std::size_t>(r)];
     const bool found =
-        !finding_.text.empty() && row.element == finding_.element;
+        explanation_ && row.element == explanation_->element;
     const QBrush under = found ? QBrush(c.warning_soft) : QBrush();
     QTableWidgetItem* name = cell(r, 0);
     if (name->text() != Q(row.element)) {

@@ -180,6 +180,9 @@ struct Diagnostic {
   // Where two formats did not meet, at the link of this src pad: the installed
   // factories that make them, put between; the usual one first.
   std::vector<std::string> between{};
+  // It is the caps written on the link that ask: what is put there goes before
+  // them.
+  bool before_caps = false;
 };
 
 struct Report {

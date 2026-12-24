@@ -201,6 +201,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check(code == 0 and len(run("versions", inside)[1]["versions"]) == 1, "a version kept")
     check("[conf p.conf]" in open(os.path.join(project, "proj.gpsproj")).read(), "the project knows it")
 
+    print("-- fix: what its links lack is put in, and nothing else")
+    lacking = os.path.join(tmp, "lacking.conf")
+    run("new", lacking)
+    run("edit", lacking, json.dumps([
+        {"op": "add_element", "factory": "videotestsrc", "id": "s", "props": {"num-buffers": 5}},
+        {"op": "add_after", "element": "s", "factory": "videoscale", "id": "z"},
+        {"op": "add_element", "factory": "fakesink", "id": "k"},
+        {"op": "set_link_caps", "src": "s", "caps": "video/x-raw,format=I420"},
+        {"op": "connect", "src": "z", "sink": "k", "caps": "video/x-raw,format=GRAY8"}]))
+    code, fixed = run("fix", lacking)
+    check(code == 0 and fixed["made"] == ["Put videoconvert behind videoscale_1"] and fixed["left"] == [], f"fix: {fixed}")
+    text = open(lacking).read()
+    check(text.count("factory=videoconvert") == 1 and run("fix", lacking)[1]["made"] == [], "once")
+    check(open(lacking).read() == text, "a second time changes nothing")
+
     print("-- the examples: each says what it does, and can be opened")
     code, answer = run("examples")
     check(code == 0 and len(answer["examples"]) >= 10, f"examples: {code} {answer}")

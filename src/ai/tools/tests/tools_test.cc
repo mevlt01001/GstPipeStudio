@@ -264,7 +264,7 @@ void Protocol() {
                              ->Find("items")
                              ->Find("properties")
                              ->members;
-    GPS_CHECK_EQ(fields.size(), size_t{19});
+    GPS_CHECK_EQ(fields.size(), size_t{20});
     for (const auto& [field, schema] : fields) {
       GPS_CHECK(!schema.Find("description")->text.empty());
       GPS_CHECK(field != "x" && field != "alias");

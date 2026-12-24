@@ -30,6 +30,7 @@
 #include <Qt>
 
 #include "doc/problems/problems.h"
+#include "doc/remedy/remedy.h"
 #include "doc/standing/standing.h"
 #include "qtui/icons.h"
 #include "ui/look/look.h"
@@ -164,7 +165,19 @@ void ProblemsPane::Show(const std::vector<doc::Problem>& problems,
   std::vector<Entry> entries;
   entries.reserve(problems.size());
   for (const doc::Problem& p : problems) {
-    entries.push_back({p.is_error, p.element, p.text, p.more});
+    Entry entry{p.is_error, p.element, p.text, p.more};
+    if (p.remedy) {
+      entry.ways.emplace_back(doc::WordOf(*p.remedy), [this, r = *p.remedy] {
+        emit RemedyWanted(r);
+      });
+    }
+    if (!p.command.empty()) {
+      entry.ways.emplace_back("Copy the Command", [this, command = p.command] {
+        QApplication::clipboard()->setText(Q(command));
+        emit Said("Copied: " + command + ". Paste it into a terminal");
+      });
+    }
+    entries.push_back(std::move(entry));
   }
   List(std::move(entries), otherwise);
 }

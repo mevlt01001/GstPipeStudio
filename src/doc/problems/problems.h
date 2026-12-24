@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
 
@@ -20,6 +21,8 @@ struct Problem {
   std::string text;      // what is wrong or what to do, one or two sentences
   std::string more;      // the engine's own words, when they say more; or ""
   bool is_error = true;  // false: only not finished
+  std::optional<Remedy> remedy{};  // an edit that should help
+  std::string command{};  // what a person types to get what is not installed
   bool operator==(const Problem&) const = default;
 
   std::string Line() const;  // "scale: cannot be linked to …", in one line

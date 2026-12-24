@@ -200,6 +200,7 @@ void Fields(V& v, engine::Diagnostic& d) {
   v("message", d.message);
   v("isError", d.is_error);
   v("between", d.between);
+  v("beforeCaps", d.before_caps);
 }
 template <class V, class Pads>
 void Fields(V& v, Report& r, Pads& pads) {

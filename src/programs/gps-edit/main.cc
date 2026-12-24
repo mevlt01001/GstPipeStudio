@@ -32,6 +32,8 @@
 #include "doc/library/library.h"
 #include "doc/picture/picture.h"
 #include "doc/privacy/privacy.h"
+#include "doc/problems/problems.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
 #include "doc/timeline/timeline.h"
@@ -94,6 +96,8 @@ constexpr std::array kCommands{
     Command{kChange, "new", "<pipeline.conf>", 1, 1, "An empty one"},
     Command{kChange, "edit", "<pipeline.conf> <operations | ->", 2, 2,
             "A JSON list of them, - from stdin"},
+    Command{kChange, "fix", "<pipeline.conf>", 1, 1,
+            "Checks it, puts in what its links lack"},
     Command{kChange, "operations", "", 0, 0, "What an edit can do, its fields"},
     Command{kChange, "examples", "", 0, 0,
             "The pipelines that come with it: copy one"},
@@ -275,6 +279,57 @@ int Flows(os::JsonOut& out, doc::Session& session) {
       w.String(line);
     }
     w.End().End();
+  }
+  w.End();
+  out.Line(w.End().str());
+  return 0;
+}
+
+// The edit for the first problem that has one, unless it was made already.
+std::optional<doc::Remedy> NextRemedy(const std::vector<doc::Problem>& problems,
+                                      const gps::model::Graph& graph,
+                                      const std::vector<std::string>& made) {
+  for (const doc::Problem& p : problems) {
+    if (p.remedy && doc::Fits(*p.remedy, graph) &&
+        std::ranges::find(made, doc::WordOf(*p.remedy)) == made.end()) {
+      return p.remedy;
+    }
+  }
+  return std::nullopt;
+}
+
+// Checked, mended and checked again, until nothing is known to help.
+int Fix(os::JsonOut& out, doc::Session& session, gps::engine::Engine& engine) {
+  const gps::engine::CancelToken never;
+  doc::Library library(engine);
+  std::vector<std::string> made;
+  std::vector<doc::Problem> left;
+  while (true) {
+    const auto checked = session.Validate(never);
+    if (const auto* why = std::get_if<std::string>(&checked)) {
+      return Failed(out, *why);
+    }
+    left = doc::ProblemsOf(std::get<doc::Validation>(checked));
+    const auto remedy = NextRemedy(left, session.graph(), made);
+    if (!remedy) break;
+    const doc::Why not_done = session.Edit([&](gps::model::Graph& g) {
+      doc::Editor editor(g, library, session.templates());
+      return doc::Do(editor, *remedy);
+    });
+    if (not_done) return Failed(out, *not_done);
+    made.push_back(doc::WordOf(*remedy));
+  }
+  if (!made.empty()) {
+    if (auto bad = session.Save("", false)) return Failed(out, *bad);
+  }
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("path").String(session.path());
+  w.Key("made").BeginArray();
+  for (const std::string& m : made) w.String(m);
+  w.End().Key("left").BeginArray();
+  for (const doc::Problem& p : left) {
+    w.BeginObject().Key("element").String(p.element).Key("text").String(p.text);
+    w.Key("isError").Boolean(p.is_error).Key("command").String(p.command).End();
   }
   w.End();
   out.Line(w.End().str());
@@ -580,6 +635,7 @@ int main(int argc, char** argv) {
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
   }
   if (command == "flows") return Flows(out, session);
+  if (command == "fix") return Fix(out, session, engine);
   if (command == "picture") {
     return Picture(out, session.graph(), args.size() == 3 ? args[2] : "",
                    scheme, places.home);

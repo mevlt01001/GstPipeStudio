@@ -65,7 +65,8 @@ std::vector<std::string> Installed(const std::vector<std::string>& factories) {
 
 struct Why {
   std::string reason;
-  std::vector<std::string> between;
+  std::vector<std::string> between = {};
+  bool before_caps = false;
 };
 
 // Why GStreamer refused a link, from the pads' own caps; GStreamer only answers
@@ -73,7 +74,7 @@ struct Why {
 Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
                const GstCaps* filter,
                const std::function<std::string(GstPad*)>& owner) {
-  if (gst_pad_is_linked(sink)) return {"the sink pad is already linked", {}};
+  if (gst_pad_is_linked(sink)) return {"the sink pad is already linked"};
   GstCaps* a = gst_pad_query_caps(src, nullptr);
   GstCaps* b = gst_pad_query_caps(sink, nullptr);
   model::Mismatch m;
@@ -91,9 +92,9 @@ Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
   }
   gst_caps_unref(a);
   gst_caps_unref(b);
-  if (m.given.empty()) return {"GStreamer refused the link", {}};
+  if (m.given.empty()) return {"GStreamer refused the link"};
   m.between = Installed(m.between);
-  return {model::Sentence(m, giver, taker), m.between};
+  return {model::Sentence(m, giver, taker), m.between, taker.empty()};
 }
 
 // The element's pads of one direction now; each is a reference of the caller's.
@@ -634,10 +635,10 @@ struct LivePipeline::Impl {
       Fail(info.key.element, label + ": the target element does not exist");
       return Link::kFailed;
     }
-    auto refuse = [&](const std::string& reason, bool at_sink = false,
-                      const std::vector<std::string>& between = {}) {
-      refused.push_back({info.key, l.sink, reason, at_sink, between});
-      Say("refused: " + label + ": " + reason);
+    auto refuse = [&](const Why& why, bool at_sink = false) {
+      refused.push_back({info.key, l.sink, why.reason, at_sink, why.between,
+                         why.before_caps});
+      Say("refused: " + label + ": " + why.reason);
       return Link::kRefused;
     };
 
@@ -655,8 +656,8 @@ struct LivePipeline::Impl {
               : gst_element_get_static_pad(sink_element, l.sink.name.c_str());
     }
     if (!sink_pad) {
-      return refuse(requested ? "unable to request the sink pad"
-                              : "the sink pad does not exist",
+      return refuse({requested ? "unable to request the sink pad"
+                               : "the sink pad does not exist"},
                     true);
     }
 
@@ -679,13 +680,13 @@ struct LivePipeline::Impl {
         l.caps.empty() ? nullptr : gst_caps_from_string(l.caps.c_str());
     Link result = Link::kDone;
     if (!l.caps.empty() && !filter) {
-      result = refuse("the caps text cannot be read: " + Cut(l.caps));
+      result = refuse({"the caps text cannot be read: " + Cut(l.caps)});
     } else if (!gst_element_link_pads_filtered(
                    ByName(info.key.element), GST_PAD_NAME(info.pad),
                    sink_element, GST_PAD_NAME(sink_pad), filter)) {
-      const Why why = WhyRefused(info.key.element, info.pad, sink_pad, filter,
-                                 [this](GstPad* pad) { return OwnerOf(pad); });
-      result = refuse(why.reason, false, why.between);
+      result =
+          refuse(WhyRefused(info.key.element, info.pad, sink_pad, filter,
+                            [this](GstPad* pad) { return OwnerOf(pad); }));
     }
     if (result == Link::kRefused && requested) {
       gst_element_release_request_pad(sink_element, sink_pad);
@@ -787,14 +788,14 @@ struct LivePipeline::Impl {
     if (!src) return std::nullopt;
     model::Mismatch m = model::MismatchOf(bad->given, bad->asked);
     m.between = Installed(m.between);
+    const std::string taker = OwnerOf(bad->sink.get());
     std::optional<Disagreement> out;
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (const PadInfo& info : pads) {
       if (info.pad != src) continue;
-      out = Disagreement{
-          info.key,
-          model::Sentence(m, info.key.element, OwnerOf(bad->sink.get())),
-          m.between};
+      out = Disagreement{info.key,
+                         model::Sentence(m, info.key.element, taker), m.between,
+                         taker.empty()};
     }
     gst_object_unref(src);
     return out;

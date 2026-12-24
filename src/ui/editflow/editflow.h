@@ -21,6 +21,7 @@
 #include "doc/arrangement/arrangement.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "model/graph/graph.h"
 #include "qtui/background.h"
@@ -58,6 +59,8 @@ class EditFlow {
   // pad "": the one that can. or_alone: added also when it cannot be linked.
   void AddAfter(const std::string& factory, const std::string& box,
                 const std::string& pad, bool or_alone);
+  // done: when it is; not, when it cannot be.
+  void Mend(const doc::Remedy& remedy, std::function<void()> done);
   void Drop(const qtui::Dragged& what, const Selection& on, QPointF at);
   void Connect(const doc::Ends& ends);
   void Move(const Boxes& boxes, double dx, double dy);

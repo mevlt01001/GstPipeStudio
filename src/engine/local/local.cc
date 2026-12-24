@@ -338,7 +338,8 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
         if (const auto& d = event->disagreement) {
           SetProblem(r, Status::kError, d->message);
           r.diagnostics.push_back({d->src.element, model::PadText(d->src),
-                                   d->message, true, d->between});
+                                   d->message, true, d->between,
+                                   d->before_caps});
           return;
         }
         SetProblem(r, Status::kError, event->text, event->element);
@@ -409,7 +410,8 @@ Report LocalEngine::Validate(const model::Plan& plan,
             f.at_sink
                 ? Diagnostic{f.sink.element, f.sink.name, RefusalText(f), true}
                 : Diagnostic{f.src.element, model::PadText(f.src),
-                             RefusalText(f), true, f.between});
+                             RefusalText(f), true, f.between,
+                             f.before_caps});
       }
       for (const model::SrcPadKey& m : snap.missing_pads) {
         r.diagnostics.push_back(

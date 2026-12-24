@@ -209,7 +209,9 @@ QToolButton#StripButton { border: 1px solid @outline; border-radius: 6px;
   padding: 3px 10px; color: @text; }
 QToolButton#StripButton:hover { background: @box; }
 
-QFrame#Finding { background: @warning_soft; border: 1px solid @warning;
+QFrame#Trouble { background: @warning_soft; border: 1px solid @warning;
+  border-radius: 10px; }
+QFrame#Goes { background: @raised; border: 1px solid @line;
   border-radius: 10px; }
 QFrame#Problem { border: 0; border-radius: 8px; }
 QFrame#Problem:hover, QFrame#Problem:focus { background: @box; }

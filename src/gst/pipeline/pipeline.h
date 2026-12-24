@@ -80,6 +80,7 @@ struct LinkRefusal {
   bool at_sink = false;  // the sink pad could not be had at all; otherwise
                          // GStreamer refused the pair
   std::vector<std::string> between{};  // see Disagreement
+  bool before_caps = false;
 };
 
 struct Snapshot {
@@ -98,6 +99,7 @@ struct Disagreement {
       message;  // "scale gives I420, but the link behind it asks for RGB"
   std::vector<std::string> between;  // installed factories that turn one into
                                      // the other, the usual one first
+  bool before_caps = false;  // the caps on the link ask, not an element
 };
 
 struct BusEvent {

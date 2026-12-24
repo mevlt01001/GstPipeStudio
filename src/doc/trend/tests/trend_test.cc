@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
 #include "doc/trend/trend.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <limits>
