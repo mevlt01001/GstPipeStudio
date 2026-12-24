@@ -62,8 +62,12 @@ endif()
 
 add_test(NAME architecture.uses COMMAND python3 ${GPS_REPO_ROOT}/scripts/check_uses.py)
 add_test(NAME architecture.uses_test COMMAND python3 ${GPS_REPO_ROOT}/scripts/tests/check_uses_test.py)
-set_tests_properties(architecture.uses architecture.uses_test PROPERTIES LABELS architecture)
+add_test(NAME architecture.guide COMMAND python3 ${GPS_REPO_ROOT}/scripts/module_guide.py --check)
+set_tests_properties(architecture.uses architecture.uses_test architecture.guide PROPERTIES LABELS architecture)
 add_test(NAME examples COMMAND python3 ${GPS_REPO_ROOT}/tests/examples/examples_test.py
          ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_SRC_ROOT}/testing/make_fixtures.sh ${GPS_REPO_ROOT}/examples)
 set_tests_properties(examples PROPERTIES LABELS examples TIMEOUT 180
                      ENVIRONMENT "PYTHONPATH=${GPS_SRC_ROOT}/testing;GPS_USER_DIR=${CMAKE_BINARY_DIR}/nobody")
+add_test(NAME guide COMMAND python3 ${GPS_REPO_ROOT}/tests/guide/guide_test.py
+         ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_REPO_ROOT}/docs/guide ${GPS_REPO_ROOT}/examples)
+set_tests_properties(guide PROPERTIES LABELS guide TIMEOUT 180)
