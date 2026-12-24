@@ -23,6 +23,9 @@
   </description>
   <launchable type="desktop-id">gstpipestudio.desktop</launchable>
   <icon type="stock">gstpipestudio</icon>
+  <categories>
+    <category>Development</category>
+  </categories>
   <keywords>
     <keyword>GStreamer</keyword>
     <keyword>DeepStream</keyword>

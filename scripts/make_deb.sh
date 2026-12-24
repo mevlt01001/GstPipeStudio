@@ -31,6 +31,8 @@ mapfile -t FILES < <(find "$STAGE/usr/lib" -type f \( -name '*.so*' -o -perm -u+
 LIBS="$(cd "$WORK" && dpkg-shlibdeps -O --ignore-missing-info -l"$PRIVATE/lib" "${FILES[@]}" 2>/dev/null |
         sed 's/^shlibs:Depends=//')"
 [ -n "$LIBS" ] || { echo "make_deb.sh: dpkg-shlibdeps named no library" >&2; exit 1; }
+# Qt built without this one's headers opens it by itself: the desktop's file dialog comes over it.
+[[ "$LIBS" == *libdbus-1-3* ]] || LIBS="libdbus-1-3, $LIBS"
 
 mkdir -p "$STAGE/DEBIAN"
 cat > "$STAGE/DEBIAN/control" <<CONTROL
