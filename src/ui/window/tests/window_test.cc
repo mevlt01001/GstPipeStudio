@@ -981,7 +981,7 @@ void WaysOut(gps::testing::FakeEngine& engine, const Window::Folders& folders,
   w.action(Command::kValidate)->trigger();  // asked for: its answer is shown
   GPS_CHECK(Settled(w));
   Shoot(w, "window-way-out");
-  GPS_CHECK(press("Put queue behind videotestsrc_0"));
+  GPS_CHECK(press("Put queue there"));
   GPS_CHECK(QTest::qWaitFor([&] { return Doc(w).links().size() == 2; }));
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.document().problems().shown().empty());
