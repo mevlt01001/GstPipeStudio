@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <QApplication>
@@ -155,11 +156,24 @@ int main(int argc, char** argv) {
   metrics.Show(trend);
   GPS_CHECK_EQ(metrics.rows(), 2);
   auto* table = metrics.findChild<QTableWidget*>();
-  GPS_CHECK_EQ(table->item(0, 7)->text().toStdString(), "28");  // output/s
-  GPS_CHECK_EQ(table->item(0, 8)->text().toStdString(), "—");   // no QoS
-  GPS_CHECK_EQ(table->item(1, 8)->text().toStdString(), "0");
-  GPS_CHECK(table->isColumnHidden(4));   // age: no element knows it
-  GPS_CHECK(!table->isColumnHidden(1));  // processing
+  const auto column = [table](std::string_view name) {
+    for (int c = 0; c < table->columnCount(); ++c) {
+      if (table->horizontalHeaderItem(c)->text().toStdString() == name) {
+        return c;
+      }
+    }
+    return -1;
+  };
+  const auto cell = [&](int row, std::string_view name) {
+    return table->item(row, column(name))->text().toStdString();
+  };
+  GPS_CHECK_EQ(cell(0, NameOf(gps::doc::Metric::kOutputRate)), "28");
+  GPS_CHECK_EQ(cell(0, "QoS processed"), "—");
+  GPS_CHECK_EQ(cell(1, "QoS processed"), "0");
+  // No element knows its age; processing is known.
+  GPS_CHECK(table->isColumnHidden(column(NameOf(gps::doc::Metric::kAge))));
+  GPS_CHECK(
+      !table->isColumnHidden(column(NameOf(gps::doc::Metric::kProcessing))));
   std::puts("-- metrics: a chart a number watched, a chip an element");
   GPS_CHECK(metrics.Watched().size() == 2U);  // throughput, processing
   GPS_CHECK_EQ(metrics.findChildren<QToolButton*>("ElementChip").size(), 2);

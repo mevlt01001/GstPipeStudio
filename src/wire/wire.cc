@@ -105,10 +105,12 @@ void Fields(V& v, engine::ElementMetrics& m) {
   v.Optional("queueMs", m.queue_ms);
   v.Optional("processingMs", m.processing_ms);
   v.Optional("pendingMs", m.pending_ms);
+  v.Optional("waitingMs", m.waiting_ms);
   v("processingCycles", m.processing_cycles);
   v.Optional("dropRatePercent", m.drop_rate_percent);
   v("qosProcessed", m.qos_processed);
   v("qosDropped", m.qos_dropped);
+  v.Optional("lostBuffers", m.lost_buffers);
   v("inputBuffers", m.input_buffers);
   v("outputBuffers", m.output_buffers);
 }
@@ -604,12 +606,13 @@ class Writer {
   void Flag(const char* key, bool member, const char* yes, const char* no) {
     w.Key(key).String(member ? yes : no);
   }
-  void Optional(const char* key, double member) {
+  template <class T>
+  void Optional(const char* key, const T& member) {
     w.Key(key);
     if (member < 0) {
       w.Null();
     } else {
-      w.Number(member);
+      value(member);
     }
   }
   void Constant(const char* key, const char* text) { w.Key(key).String(text); }
@@ -683,7 +686,8 @@ class Reader {
   void Flag(const char* key, bool& member, const char* yes, const char*) {
     if (const json::Value* v = object_.Find(key)) member = v->text == yes;
   }
-  void Optional(const char* key, double& member) {
+  template <class T>
+  void Optional(const char* key, T& member) {
     (*this)(key, member);
   }  // null is no number: the default stays
   void Constant(const char*, const char*) {}

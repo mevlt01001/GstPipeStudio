@@ -22,14 +22,16 @@ namespace gps::doc {
 
 enum class Metric {
   kProcessing,
+  kWaiting,
   kPending,
   kDrop,
+  kLost,
   kAge,
   kQueue,
   kInputRate,
   kOutputRate
 };
-inline constexpr std::size_t kMetricCount = 7;
+inline constexpr std::size_t kMetricCount = 9;
 std::array<Metric, kMetricCount> AllMetrics();
 std::string_view NameOf(Metric metric);   // "Processing (ms)": a column
 std::string_view TitleOf(Metric metric);  // "Processing": a chart
@@ -37,7 +39,7 @@ std::string_view UnitOf(Metric metric);   // "ms"
 // What the number tells, in a sentence for someone new to GStreamer.
 std::string_view WhatOf(Metric metric);
 // The numbers worth watching on a chart, the most telling first; the rest
-// (pending, input rate) only in the table.
+// (pending, queued, input rate) only in the table.
 std::vector<Metric> ChartMetrics();
 // Three figures at most, never in the locale's way: "28.0", "1.25",
 // "0.042", "1250"; "0" for zero; "—" when it is unknown (negative).
@@ -49,9 +51,14 @@ double ScaleTop(double highest);
 // One element's numbers in one sample; a negative one is unknown.
 struct Point {
   double ms = 0;  // the sample's time since the run began
-  std::array<double, kMetricCount> values{-1, -1, -1, -1, -1, -1, -1};
+  std::array<double, kMetricCount> values = Unknown();
   double of(Metric metric) const {
     return values[static_cast<std::size_t>(metric)];
+  }
+  static constexpr std::array<double, kMetricCount> Unknown() {
+    std::array<double, kMetricCount> all{};
+    all.fill(-1);
+    return all;
   }
 };
 struct Row {
@@ -78,9 +85,10 @@ class Trend {
     bool operator==(const Timed&) const = default;
   };
   std::vector<Timed> Series(const std::string& element, Metric metric) const;
-  // The lines under each box: the worst processing, drop and age of the last
-  // sample over the elements drawn in it. owners: element -> its box; one not
-  // there is its own box.
+  // The three lines under each box, the worst of the last sample over the
+  // elements drawn in it: the time it takes (a queue: how long a buffer waits
+  // in it), what is thrown away there, and the age. owners: element -> its box;
+  // one not there is its own box.
   std::map<std::string, std::vector<std::string>> Notes(
       const std::map<std::string, std::string>& owners) const;
 

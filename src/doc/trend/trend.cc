@@ -21,19 +21,23 @@
 namespace gps::doc {
 
 std::array<Metric, kMetricCount> AllMetrics() {
-  return {Metric::kProcessing, Metric::kPending, Metric::kDrop,
-          Metric::kAge,        Metric::kQueue,   Metric::kInputRate,
-          Metric::kOutputRate};
+  return {Metric::kProcessing, Metric::kWaiting,   Metric::kPending,
+          Metric::kDrop,       Metric::kLost,      Metric::kAge,
+          Metric::kQueue,      Metric::kInputRate, Metric::kOutputRate};
 }
 
 std::string_view NameOf(Metric metric) {
   switch (metric) {
     case Metric::kProcessing:
       return "Processing (ms)";
+    case Metric::kWaiting:
+      return "Waiting (ms)";
     case Metric::kPending:
       return "Pending (ms)";
     case Metric::kDrop:
       return "Dropped (%)";
+    case Metric::kLost:
+      return "Lost (buffers/s)";
     case Metric::kAge:
       return "Latency (ms)";
     case Metric::kQueue:
@@ -50,10 +54,14 @@ std::string_view TitleOf(Metric metric) {
   switch (metric) {
     case Metric::kProcessing:
       return "Processing";
+    case Metric::kWaiting:
+      return "Waiting";
     case Metric::kPending:
       return "Pending";
     case Metric::kDrop:
       return "Dropped";
+    case Metric::kLost:
+      return "Lost in queues";
     case Metric::kAge:
       return "Latency";
     case Metric::kQueue:
@@ -70,6 +78,7 @@ std::string_view UnitOf(Metric metric) {
   switch (metric) {
     case Metric::kDrop:
       return "%";
+    case Metric::kLost:
     case Metric::kInputRate:
     case Metric::kOutputRate:
       return "buffers/s";
@@ -83,16 +92,24 @@ std::string_view WhatOf(Metric metric) {
     case Metric::kProcessing:
       return "How long the element works on a buffer: from a buffer coming in "
              "to the next one going out. A rising line is the element falling "
-             "behind.";
+             "behind. A queue does no work: look at Waiting.";
+    case Metric::kWaiting:
+      return "Queues only: how long a buffer stays in the queue. A long wait "
+             "means that what comes after the queue is slow, not the queue.";
     case Metric::kPending:
       return "How long the buffer in the element now has waited to go out.";
     case Metric::kDrop:
       return "Of the buffers the element was told about by QoS, how many it "
              "threw away because they came too late. Above zero means lost "
              "frames.";
+    case Metric::kLost:
+      return "Queues only: how many buffers the queue throws away each second "
+             "because it is full, which its leaky property allows. Above zero "
+             "means that what comes after the queue is too slow.";
     case Metric::kAge:
-      return "Live sources only: how late the buffers leaving the element are "
-             "against the clock. What a viewer sees as delay.";
+      return "Live sources only: how long ago the buffers leaving the element "
+             "arrived from the source. The delay a viewer sees, without what "
+             "the camera and the network took before.";
     case Metric::kQueue:
       return "Queues only: how much time of data the queue holds. Growing "
              "means what comes after it is too slow.";
@@ -106,8 +123,8 @@ std::string_view WhatOf(Metric metric) {
 }
 
 std::vector<Metric> ChartMetrics() {
-  return {Metric::kOutputRate, Metric::kProcessing, Metric::kAge, Metric::kDrop,
-          Metric::kQueue};
+  return {Metric::kOutputRate, Metric::kProcessing, Metric::kWaiting,
+          Metric::kAge,        Metric::kDrop,       Metric::kLost};
 }
 
 std::string Number(double value) {
@@ -148,18 +165,21 @@ void Trend::Add(const engine::MetricsSample& sample) {
   for (const engine::ElementMetrics& m : sample.elements) {
     Row row{m.element, {}, m.qos_processed, m.qos_dropped};
     row.point.ms = sample.elapsed_ms;
-    row.point.values = {m.processing_ms,
-                        m.pending_ms,
-                        m.drop_rate_percent,
-                        m.age_ms,
-                        m.queue_ms,
-                        -1,
-                        -1};
+    const auto set = [&row](Metric metric, double value) {
+      row.point.values[static_cast<std::size_t>(metric)] = value;
+    };
+    set(Metric::kProcessing, m.processing_ms);
+    set(Metric::kWaiting, m.waiting_ms);
+    set(Metric::kPending, m.pending_ms);
+    set(Metric::kDrop, m.drop_rate_percent);
+    set(Metric::kAge, m.age_ms);
+    set(Metric::kQueue, m.queue_ms);
     if (seconds > 0) {
-      row.point.values[static_cast<std::size_t>(Metric::kInputRate)] =
-          static_cast<double>(m.input_buffers) / seconds;
-      row.point.values[static_cast<std::size_t>(Metric::kOutputRate)] =
-          static_cast<double>(m.output_buffers) / seconds;
+      set(Metric::kInputRate, static_cast<double>(m.input_buffers) / seconds);
+      set(Metric::kOutputRate, static_cast<double>(m.output_buffers) / seconds);
+      if (m.lost_buffers >= 0) {
+        set(Metric::kLost, static_cast<double>(m.lost_buffers) / seconds);
+      }
     }
     std::deque<Point>& kept = kept_[m.element];
     if (kept.empty()) order_.push_back(m.element);
@@ -206,8 +226,16 @@ std::map<std::string, std::vector<std::string>> Trend::Notes(
       const double v = w.point.of(m);
       return name + "  " + Number(v) + (v < 0 ? "" : unit);
     };
-    notes[entry.first] = {line("Processing", Metric::kProcessing, " ms"),
-                          line("Dropped", Metric::kDrop, " %"),
+    const auto known = [&w](Metric m) { return w.point.of(m) >= 0; };
+    const bool queue = known(Metric::kLost) && !known(Metric::kProcessing);
+    // What a queue in a template's box lost is told before late frames.
+    const bool lost = w.point.of(Metric::kLost) > 0 ||
+                      (known(Metric::kLost) && !known(Metric::kDrop));
+    notes[entry.first] = {queue
+                              ? line("Waiting", Metric::kWaiting, " ms")
+                              : line("Processing", Metric::kProcessing, " ms"),
+                          lost ? line("Lost", Metric::kLost, " /s")
+                               : line("Dropped", Metric::kDrop, " %"),
                           line("Latency", Metric::kAge, " ms")};
   }
   return notes;
@@ -215,9 +243,11 @@ std::map<std::string, std::vector<std::string>> Trend::Notes(
 
 std::string NotesHelp() {
   std::string text;
-  for (const Metric m : {Metric::kProcessing, Metric::kDrop, Metric::kAge}) {
+  for (const Metric m : {Metric::kProcessing, Metric::kWaiting, Metric::kDrop,
+                         Metric::kLost, Metric::kAge}) {
     if (!text.empty()) text += "\n\n";
-    text += std::string(TitleOf(m)) + ": " + std::string(WhatOf(m));
+    text += std::string(m == Metric::kLost ? "Lost" : TitleOf(m)) + ": " +
+            std::string(WhatOf(m));
   }
   return text + "\n\n— means it was not measured.";
 }

@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 #include "model/meter/meter.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <utility>
@@ -64,6 +66,8 @@ bool Play(gst::LivePipeline& p, std::vector<MeterReading>& sum, int ms,
       s.in += n.in, s.out += n.out, s.cycles += n.cycles,
           s.age_count += n.age_count, s.age_total_us += n.age_total_us;
       s.qos_processed += n.qos_processed, s.qos_dropped += n.qos_dropped;
+      s.waited_count += n.waited_count, s.waited_total_us += n.waited_total_us;
+      s.lost = n.lost < 0 ? n.lost : std::max<std::int64_t>(s.lost, 0) + n.lost;
       s.pending_ms = n.pending_ms, s.queue_ms = n.queue_ms;
     }
     if (eos || enough(sum)) return true;
@@ -139,6 +143,98 @@ int main(int argc, char** argv) {
     // The newest picture's own 33 ms count as held.
     GPS_CHECK(queue > 160 && queue < 230);
     GPS_CHECK(slow > 19 && slow < 40);
+  }
+
+  // 30 pictures a second into a queue that keeps two, and 10 out of it: it
+  // throws the rest away, the oldest or the newest.
+  std::puts("-- a queue that is full loses pictures, and says how many");
+  for (const char* leaky : {"downstream", "upstream"}) {
+    auto p = Make(Chain(
+        {{"v",
+          "videotestsrc",
+          {{"is-live", "true"}, {"num-buffers", "60"}},
+          {}},
+         {"q", "queue", {{"leaky", leaky}, {"max-size-buffers", "2"}}, {}},
+         {"i", "identity", {{"sleep-time", "100000"}}, {}},
+         {"k", "fakesink", {{"sync", "false"}}, {}}}));
+    std::vector<MeterReading> sum;
+    GPS_CHECK(Play(*p, sum, 10000, Never));
+    const MeterReading &q = sum[1], &slow = sum[2];
+    const double waited = static_cast<double>(q.waited_total_us) / 1000 /
+                          static_cast<double>(q.waited_count);
+    std::printf("   leaky=%s: in %d, out %d, lost %d, waited %.1f ms\n", leaky,
+                static_cast<int>(q.in), static_cast<int>(q.out),
+                static_cast<int>(q.lost), waited);
+    GPS_CHECK_EQ(q.in, 60u);
+    GPS_CHECK(q.out < 30);
+    GPS_CHECK_EQ(q.lost, static_cast<std::int64_t>(q.in - q.out));
+    GPS_CHECK_EQ(q.waited_count, q.out);
+    // The oldest of two pictures 33 ms apart, or two places of 100 ms each.
+    GPS_CHECK(waited > 20 && waited < 260);
+    GPS_CHECK(q.cycles == 0 && q.pending_ms < 0);  // the slow one is behind it
+    GPS_CHECK(slow.cycles == slow.in && slow.lost < 0 && sum[0].lost < 0);
+  }
+
+  std::puts("-- a queue that is full and not leaky makes them wait: none lost");
+  for (const char* queue : {"queue", "queue2", "multiqueue"}) {
+    Plan plan = Chain({{"v", "videotestsrc", {{"num-buffers", "20"}}, {}},
+                       {"q", queue, {{"max-size-buffers", "2"}}, {}},
+                       {"i", "identity", {{"sleep-time", "20000"}}, {}},
+                       {"k", "fakesink", {{"sync", "false"}}, {}}});
+    if (plan.elements[1].factory == "multiqueue") {
+      plan.links[0].sink.name = "sink_%u";
+      plan.links[1].src = {"q", "src_%u", 0};
+    }
+    auto p = Make(plan);
+    std::vector<MeterReading> sum;
+    bool lost = false;
+    GPS_CHECK(Play(*p, sum, 10000, [&lost](const auto& s) {
+      lost = lost || s[1].lost > 0;  // at no moment, not only at the end
+      return false;
+    }));
+    std::printf("   %s: waited %.1f ms\n", queue,
+                static_cast<double>(sum[1].waited_total_us) / 1000 /
+                    static_cast<double>(sum[1].waited_count));
+    GPS_CHECK(!lost && sum[1].lost == 0 && sum[1].out == 20 &&
+              sum[1].waited_count == 20);
+  }
+
+  std::puts("-- what a flush empties is not lost");
+  {
+    GstElement* playing = nullptr;
+    gst::Options o;
+    o.meter = true;
+    o.with_pipeline = [&playing](GstElement* made) { playing = made; };
+    auto made = gst::LivePipeline::Create(
+        Chain({{"v", "videotestsrc", {}, {}},
+               {"q", "queue", {}, {}},
+               {"i", "identity", {{"sleep-time", "10000"}}, {}},
+               {"k", "fakesink", {{"sync", "false"}}, {}}}),
+        o);
+    GPS_CHECK(made.pipeline != nullptr);
+    std::vector<MeterReading> sum;
+    GPS_CHECK(Play(*made.pipeline, sum, 5000,
+                   [](const auto& s) { return s[1].out > 10; }));
+    GPS_CHECK(sum[1].in > sum[1].out + 10);  // the queue is full
+    GPS_CHECK(gst_element_seek_simple(playing, GST_FORMAT_TIME,
+                                      GST_SEEK_FLAG_FLUSH, 0));
+    const auto before = sum[1].out;
+    GPS_CHECK(Play(*made.pipeline, sum, 5000,
+                   [before](const auto& s) { return s[1].out > before + 10; }));
+    GPS_CHECK_EQ(sum[1].lost, std::int64_t{0});
+  }
+
+  std::puts("-- buffers that travel together are counted one by one");
+  {
+    auto p = Make(Chain({{"v", "videotestsrc", {{"num-buffers", "2"}}, {}},
+                         {"r", "rtpvrawpay", {}, {}},
+                         {"q", "queue", {}, {}},
+                         {"k", "fakesink", {}, {}}}));
+    std::vector<MeterReading> sum;
+    GPS_CHECK(Play(*p, sum, 5000, Never));
+    std::printf("   %d packets\n", static_cast<int>(sum[1].out));
+    GPS_CHECK(sum[1].out > 100 && sum[2].in == sum[1].out &&
+              sum[3].in == sum[1].out && sum[2].lost == 0);
   }
 
   std::puts("-- an element that begins to hold pictures: the sink hears of it");

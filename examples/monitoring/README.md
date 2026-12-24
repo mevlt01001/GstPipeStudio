@@ -2,14 +2,31 @@
 
 Open any `.conf` in GstPipeStudio, wait for validation, open **View → Live metrics**, and press **Start monitoring**. The table and canvas show every element; the graph compares all elements by default. Select one element for a focused graph. Stop monitoring before editing the graph.
 
-`01-live-baseline.conf` is a live source, converter, queue and sink. `02-slow-stage.conf` adds an intentionally slow `identity` after a queue, making queue occupancy and source age visible. `03-qos-drops.conf` enables QoS on a synchronized sink after that slow stage; its reported drops demonstrate Drop Rate. These examples need only the standard GStreamer test plugins; no camera or GPU is required.
+- `01-live-baseline.conf`: a live source, a converter, a queue and a sink.
+- `02-slow-stage.conf`: an `identity` that takes too long, behind a queue. The queue fills, the pictures wait in it and get older.
+- `03-qos-drops.conf`: the same slow element before a sink that throws away what comes too late.
+- `04-full-queue.conf`: the same slow element behind a queue that may throw pictures away (`leaky`). Nothing gets old, but
+  more than half of the pictures are lost.
 
-For a short command-line check:
+They need only GStreamer's test elements: no camera and no GPU.
+
+On the command line:
 
 ```bash
-gps-monitor examples/monitoring/01-live-baseline.conf --timeout-ms 3000
-gps-monitor examples/monitoring/02-slow-stage.conf --timeout-ms 3000
-gps-monitor examples/monitoring/03-qos-drops.conf --timeout-ms 3000
+gps-monitor examples/monitoring/04-full-queue.conf --timeout-ms 5000
 ```
 
-Each JSON line marked `type: sample` contains one 250 ms interval. `processingMs` averages completed first-sink-input → first-src-output cycles; `pendingMs` is the open cycle's wait so far. The rule applies to all elements without factory-specific branches; a terminal sink with no src has no completed cycle. Source-only elements have no completed processing cycle; their Age value is available when live timing is valid. `dropRatePercent` is the interval ratio of QoS-reported `GST_FORMAT_BUFFERS` processed/dropped units. A missing report is unknown, not zero; reports do not prove the exact internal point where processing stopped. `ageMs` requires a live pipeline with valid PTS and segment and is pipeline running time minus output running time. `queueMs` is buffered media duration. Input and output rates are separate because transformations can change buffer counts. Telemetry never enters the saved graph.
+In a terminal you see a table; a program that reads the output gets JSON lines (`--json` gives them in a terminal too). Each
+line with `"type":"sample"` holds what passed in the last 250 ms, one entry an element. `null` means that the number is not
+known, which is not the same as zero.
+
+| Key | What it tells |
+|---|---|
+| `inputBuffers`, `outputBuffers` | How many buffers came in and went out. They may differ: an element may join or split them. |
+| `processingMs` | How long the element worked: from a buffer coming in to the next one going out. Unknown for a source, a sink and a queue. |
+| `pendingMs` | How long the buffer that is in the element has waited to go out. |
+| `waitingMs` | Queues only: how long a buffer stayed in the queue. A long wait means that what comes after the queue is slow. |
+| `queueMs` | Queues only: how much time of data the queue holds. |
+| `lostBuffers` | Queues only: how many buffers the queue threw away because it was full. |
+| `dropRatePercent`, `qosProcessed`, `qosDropped` | What the element itself reported as thrown away because it came too late (GStreamer's QoS messages). |
+| `ageMs` | Live sources only: how long ago the buffers going out arrived from the source. What a camera and the network took before is not in it. |

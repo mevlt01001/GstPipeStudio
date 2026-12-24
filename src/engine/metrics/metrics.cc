@@ -30,11 +30,13 @@ MetricsSample SampleOf(const std::vector<model::MeterReading>& readings,
     m.queue_ms = r.queue_ms;
     m.processing_ms = MeanMs(r.processing_total_us, r.cycles);
     m.pending_ms = r.pending_ms;
+    m.waiting_ms = MeanMs(r.waited_total_us, r.waited_count);
     m.processing_cycles = r.cycles;
     const double told = static_cast<double>(r.qos_processed) + r.qos_dropped;
     m.drop_rate_percent = told > 0 ? 100.0 * r.qos_dropped / told : kUnknown;
     m.qos_processed = r.qos_processed;
     m.qos_dropped = r.qos_dropped;
+    m.lost_buffers = r.lost;
     m.input_buffers = r.in;
     m.output_buffers = r.out;
   }

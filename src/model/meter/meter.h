@@ -14,8 +14,12 @@ namespace gps::model {
 struct MeterReading {
   std::string element;
   std::uint64_t in = 0, out = 0;  // buffers through its sink pads, its src pads
-  std::uint64_t cycles = 0;       // an input followed by an output
+  std::uint64_t cycles = 0;  // an input followed by an output; not of a queue,
+                             // which only keeps what it is given
   std::int64_t processing_total_us = 0;  // of those cycles
+  std::uint64_t waited_count = 0;        // buffers that left a queue
+  std::int64_t waited_total_us = 0;      // how long they were in it
+  std::int64_t lost = -1;  // buffers a queue threw away; negative: no queue
   // Outgoing buffers whose age is known: how long ago the source stamped the
   // buffer. A live source stamps it when it arrives here.
   std::uint64_t age_count = 0;
@@ -23,7 +27,7 @@ struct MeterReading {
   std::uint64_t qos_processed = 0,
                 qos_dropped = 0;  // buffers its QoS messages told about
   double pending_ms =
-      -1;                // an input waiting for its output now; negative: none
+      -1;  // an input waiting for its output now; negative: none, or a queue
   double queue_ms = -1;  // what a queue holds now; negative: not a queue
 };
 

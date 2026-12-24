@@ -48,6 +48,10 @@ class Samples : public engine::RunObserver {
                          &engine::ElementMetrics::qos_dropped}) {
         sum_[i].*count += last_[i].*count;
       }
+      if (last_[i].lost_buffers >= 0) {  // a queue's
+        sum_[i].lost_buffers = std::max<std::int64_t>(sum_[i].lost_buffers, 0) +
+                               last_[i].lost_buffers;
+      }
     }
   }
   void Finished(const engine::RunResult&) override {}
@@ -60,6 +64,7 @@ class Samples : public engine::RunObserver {
       whole.output_buffers = e.output_buffers;
       whole.qos_processed = e.qos_processed;
       whole.qos_dropped = e.qos_dropped;
+      whole.lost_buffers = e.lost_buffers;
       e = whole;
     }
     return sum_;

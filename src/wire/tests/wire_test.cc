@@ -60,6 +60,7 @@ int main() {
     gps::engine::ElementMetrics m;
     m.element = "q";
     m.queue_ms = 1.5;
+    m.lost_buffers = 3;
     m.input_buffers = 7;
     const gps::engine::MetricsSample s{250, {m}};
     GPS_CHECK_EQ(
@@ -67,8 +68,9 @@ int main() {
         std::string(
             "{\"type\":\"sample\",\"elapsedMs\":250,\"elements\":[{\"element\":"
             "\"q\",\"ageMs\":null,\"queueMs\":1.5,\"processingMs\":null,"
-            "\"pendingMs\":null,\"processingCycles\":0,\"dropRatePercent\":"
-            "null,\"qosProcessed\":0,\"qosDropped\":0,"
+            "\"pendingMs\":null,\"waitingMs\":null,\"processingCycles\":0,"
+            "\"dropRatePercent\":null,\"qosProcessed\":0,\"qosDropped\":0,"
+            "\"lostBuffers\":3,"
             "\"inputBuffers\":7,\"outputBuffers\":0}]}"));
     const auto frame = gps::wire::Frame::Of(gps::wire::SampleLine(s));
     gps::engine::MetricsSample back;

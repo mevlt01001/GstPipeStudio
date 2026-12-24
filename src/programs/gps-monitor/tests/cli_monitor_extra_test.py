@@ -7,8 +7,8 @@ import subprocess
 import sys
 import tempfile
 
-KEYS = ["element", "ageMs", "queueMs", "processingMs", "pendingMs", "processingCycles", "dropRatePercent",
-        "qosProcessed", "qosDropped", "inputBuffers", "outputBuffers"]
+KEYS = ["element", "ageMs", "queueMs", "processingMs", "pendingMs", "waitingMs", "processingCycles", "dropRatePercent",
+        "qosProcessed", "qosDropped", "lostBuffers", "inputBuffers", "outputBuffers"]
 failures = 0
 
 

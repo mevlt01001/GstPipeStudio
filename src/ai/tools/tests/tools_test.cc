@@ -66,6 +66,7 @@ struct Run : engine::RunControl {  // plays until it is stopped
     s.elements[0].element = "v_0";
     s.elements[0].output_buffers = 8;
     s.elements[0].processing_ms = 2;
+    s.elements[0].lost_buffers = 4;
     observer->Sample(s);
     s.elements[0].output_buffers = 1;  // after the last whole interval
     s.elements[0].processing_ms = -1;
@@ -467,6 +468,7 @@ void Document() {
             R"({"status":"interrupted","message":"","ms":7,"elements":[{"element":"v_0","ageMs":null)",
             0) == 0 &&
         Contains(said, "\"processingMs\":2") &&
+        Contains(said, "\"lostBuffers\":8") &&
         Contains(said, "\"outputBuffers\":9"));
     return gps::os::MsSince(began);
   };
