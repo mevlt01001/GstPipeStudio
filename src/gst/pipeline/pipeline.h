@@ -174,7 +174,7 @@ class LivePipeline {
   // These are false when GStreamer refused at once; the bus tells why, unless
   // the element said nothing.
   bool Play();
-  bool Pause();
+  bool Pause();  // false too when a source does not take the end it was sent
   bool Start();  // PAUSED, then PLAYING; a validation's start (see IsLive)
   // After a refusal nobody explained: each is asked again, alone, and the one
   // that refuses is named; "" none. Then there is only Stop().
@@ -183,8 +183,8 @@ class LivePipeline {
   std::optional<BusEvent> PollBus(
       int timeout_ms);  // nullopt when nothing came in time
   // Its sources send no more, what is under way is finished: ending() tells,
-  // then the bus. false: nothing has come out of a source yet (the host's own
-  // ports have ended already, that is no harm).
+  // then the bus. false: it is paused, or nothing has come out of a source yet
+  // (the host's own ports have ended already, that is no harm); ask again.
   bool SendEos();
   Ending ending() const;      // how far that has come
   void CheckMissing();        // planned pads still absent now count as missing

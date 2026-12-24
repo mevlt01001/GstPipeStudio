@@ -3,7 +3,8 @@
 #include "gst/pipeline/pipeline.h"
 
 #include <algorithm>
-#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <functional>
@@ -208,9 +209,21 @@ void AddEnding(const GValue* item, gpointer data) {
   gst_structure_free(counted);
 }
 
-}  // namespace
+// The pipeline's one EOS: whether it gets through now, and how many sources
+// have yet to take it. A source takes it between two pushes and keeps its state
+// locked until then: one that a sink holds up in a push waits for that sink to
+// play.
+struct PendingEos {
+  std::mutex mutex;
+  std::condition_variable taken;
+  bool open = false;  // the pipeline plays, or is about to
+  bool sent = false;
+  int sources = 0;
+};
+constexpr std::chrono::milliseconds kEosTakenMs{
+    3000};  // a pause waits so long for them at most
 
-using Flag = std::shared_ptr<std::atomic<bool>>;
+}  // namespace
 
 struct LivePipeline::Impl {
   struct PadInfo {
@@ -237,7 +250,7 @@ struct LivePipeline::Impl {
   bool owns_pipeline = true;
   GstBus* bus = nullptr;
   bool stopped = false;
-  Flag sending_eos = std::make_shared<std::atomic<bool>>(false);
+  std::shared_ptr<PendingEos> pending_eos = std::make_shared<PendingEos>();
   bool live = false;
   std::unique_ptr<Meter> meter;    // only with Options::meter
   std::unique_ptr<Frames> frames;  // the host ports
@@ -885,13 +898,20 @@ struct LivePipeline::Impl {
     return out;
   }
 
+  // Whether a source has yet to take an EOS.
+  bool OpenToEos(bool open) const {
+    std::lock_guard<std::mutex> lock(pending_eos->mutex);
+    pending_eos->open = open;
+    return pending_eos->sources > 0;
+  }
+
   void Stop() {
     {
       std::lock_guard<std::recursive_mutex> lock(mutex);
       if (stopped) return;
       stopped = true;
     }
-    if (*sending_eos) {  // it may wait for a source that a sink holds up
+    if (OpenToEos(false)) {  // a sink may hold that source up
       GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
       gst_iterator_foreach(all, EndSink, nullptr);
       gst_iterator_free(all);
@@ -962,11 +982,24 @@ LivePipeline::~LivePipeline() = default;
 
 bool LivePipeline::Play() {
   impl_->Say("PLAYING");
+  impl_->OpenToEos(true);
   return gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) !=
          GST_STATE_CHANGE_FAILURE;
 }
 
 bool LivePipeline::Pause() {
+  {
+    // The sinks pause first: a source that had not taken its EOS by then never
+    // would, and the pause would wait for it.
+    PendingEos& eos = *impl_->pending_eos;
+    std::unique_lock<std::mutex> lock(eos.mutex);
+    if (!eos.taken.wait_for(lock, kEosTakenMs,
+                            [&] { return eos.sources == 0; })) {
+      impl_->Say("not pausing: a source has yet to take its EOS");
+      return false;
+    }
+    eos.open = false;
+  }
   impl_->Say("PAUSED");
   return gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED) !=
          GST_STATE_CHANGE_FAILURE;
@@ -981,6 +1014,7 @@ bool LivePipeline::Start() {
     return false;
   }
   impl_->Say(impl_->live ? "PLAYING (live)" : "PLAYING");
+  impl_->OpenToEos(true);
   if (gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
     impl_->Say("PLAYING was refused, waiting for the bus message");
@@ -1058,6 +1092,13 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
 bool LivePipeline::SendEos() {
   impl_->frames
       ->End();  // in any state: an end is only one more thing in their queue
+  PendingEos& eos = *impl_->pending_eos;
+  std::lock_guard<std::mutex> lock(eos.mutex);
+  if (eos.sent) return true;  // a second one can make GStreamer abort
+  if (!eos.open) {
+    impl_->Say("not sending EOS: the pipeline is not playing");
+    return false;
+  }
   if (gst_element_get_state(impl_->pipeline, nullptr, nullptr, 0) ==
       GST_STATE_CHANGE_ASYNC) {
     // No picture has come out yet. A slow encoder may hold many: they are
@@ -1072,16 +1113,29 @@ bool LivePipeline::SendEos() {
     }
   }
   impl_->Say("sending EOS");
-  // On another thread: a source that is held up takes it when it goes on.
-  *impl_->sending_eos = true;
-  gst_element_call_async(
-      impl_->pipeline,
-      [](GstElement* pipeline, gpointer sending) {
-        gst_element_send_event(pipeline, gst_event_new_eos());
-        **static_cast<Flag*>(sending) = false;
-      },
-      new Flag(impl_->sending_eos),
-      [](gpointer sending) { delete static_cast<Flag*>(sending); });
+  eos.sent = true;
+  // To each source itself, and on a thread of its own. An event sent to the
+  // pipeline keeps the pipeline's state locked until every source has taken it,
+  // and a source that waits for the pipeline to play never does.
+  for (const auto& [name, element] : impl_->nodes) {
+    if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) continue;
+    ++eos.sources;
+    gst_element_call_async(
+        element,
+        [](GstElement* source, gpointer data) {
+          gst_element_send_event(source, gst_event_new_eos());
+          PendingEos& eos = **static_cast<std::shared_ptr<PendingEos>*>(data);
+          {
+            std::lock_guard<std::mutex> done(eos.mutex);
+            --eos.sources;
+          }
+          eos.taken.notify_all();
+        },
+        new std::shared_ptr<PendingEos>(impl_->pending_eos),
+        [](gpointer data) {
+          delete static_cast<std::shared_ptr<PendingEos>*>(data);
+        });
+  }
   return true;
 }
 

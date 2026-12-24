@@ -40,10 +40,9 @@ Plan::Link Ln(const std::string& src, const std::string& src_pad,
           std::move(pad_props)};
 }
 
-// Plays until EOS or an error, at most `ms`; returns "eos", "error: <message>"
-// or "timeout".
-std::string PlayToEnd(gst::LivePipeline& p, int ms = 10000) {
-  p.Play();
+// Until EOS or an error, at most `ms`; returns "eos", "error: <message>" or
+// "timeout".
+std::string WaitForEnd(gst::LivePipeline& p, int ms) {
   for (int waited = 0; waited < ms; waited += 50) {
     if (auto e = p.PollBus(50)) {
       if (e->kind == gst::BusEvent::Kind::kEos) return "eos";
@@ -51,6 +50,17 @@ std::string PlayToEnd(gst::LivePipeline& p, int ms = 10000) {
     }
   }
   return "timeout";
+}
+
+std::string PlayToEnd(gst::LivePipeline& p, int ms = 10000) {
+  p.Play();
+  return WaitForEnd(p, ms);
+}
+
+// Asks for the end until the pipeline takes it; as PlayToEnd.
+std::string End(gst::LivePipeline& p) {
+  while (!p.SendEos()) p.PollBus(1);
+  return WaitForEnd(p, 3000);
 }
 
 std::unique_ptr<gst::LivePipeline> Make(const Plan& plan,
@@ -301,6 +311,62 @@ int main(int argc, char** argv) {
         eos = e && e->kind == gst::BusEvent::Kind::kEos;
       }
       GPS_CHECK(eos);
+    }
+  }
+
+  // eos_while_starting: one input waits in its sink for the other, which gives
+  // its first picture later; the end reaches both
+  {
+    Plan p;
+    p.elements = {El("fast", "videotestsrc"), El("k1", "fakesink"),
+                  El("slow", "videotestsrc"),
+                  El("wait", "identity", {{"sleep-time", "500000"}}),
+                  El("k2", "fakesink")};
+    p.links = {Ln("fast", "src", "k1", "sink"),
+               Ln("slow", "src", "wait", "sink"),
+               Ln("wait", "src", "k2", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe);
+    if (pipe) {
+      pipe->Play();
+      GPS_CHECK_EQ(End(*pipe), std::string("eos"));
+    }
+  }
+
+  // eos_and_pause: a paused pipeline takes no end; one asked for right before a
+  // pause comes when it plays again
+  {
+    Plan p;  // the sink keeps every picture until its time has come
+    p.elements = {El("v", "videotestsrc"),
+                  El("k", "fakesink", {{"sync", "true"}})};
+    p.links = {Ln("v", "src", "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe);
+    if (pipe) {
+      pipe->Play();
+      for (int i = 0; i < 10; ++i) pipe->PollBus(25);
+      GPS_CHECK(pipe->Pause());
+      GPS_CHECK(!pipe->SendEos());
+      pipe->Play();
+      GPS_CHECK(pipe->SendEos());
+      GPS_CHECK(pipe->Pause());
+      pipe->Play();
+      GPS_CHECK_EQ(End(*pipe), std::string("eos"));
+    }
+  }
+
+  // eos_twice: who asks again changes nothing
+  {
+    Plan p;
+    p.elements = {El("v", "videotestsrc"), El("k", "fakesink")};
+    p.links = {Ln("v", "src", "k", "sink")};
+    for (int i = 0; i < 100; ++i) {
+      auto pipe = Make(p);
+      GPS_CHECK(pipe);
+      if (!pipe) break;
+      pipe->Play();
+      while (!pipe->SendEos()) pipe->PollBus(1);
+      GPS_CHECK_EQ(End(*pipe), std::string("eos"));
     }
   }
 

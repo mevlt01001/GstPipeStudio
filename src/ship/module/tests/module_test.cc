@@ -44,6 +44,16 @@ bool Give(Pipeline& p, const std::string& text, std::uint64_t pts = 0,
                      text.size(), pts, "application/x-test", error);
 }
 
+// It ends once it goes on.
+void EndWhilePaused(Pipeline& p) {
+  GPS_CHECK(p.start() && p.pause());
+  GPS_CHECK(p.sendEos());
+  GPS_CHECK(!p.waitForEos(200));
+  GPS_CHECK(p.start());
+  GPS_CHECK(p.waitForEos(5000));
+  p.stop();
+}
+
 }  // namespace
 
 int main(int, char** argv) {
@@ -126,6 +136,7 @@ int main(int, char** argv) {
                               // all the same
     GPS_CHECK(p->waitForEos(5000, &error));
     p->stop();
+    EndWhilePaused(*p);
     GPS_CHECK(p->start());
     std::string told;
     bool ended = true;
