@@ -32,7 +32,7 @@ camera → decoder → nvstreammux → nvinfer → nvtracker → nvdsosd → win
 | `nvmultistreamtiler` | puts all cameras into one picture |
 | `nvvideoconvert` | another format or size, and the way between the card's memory and the computer's |
 
-## Three things to know
+## Four things to know
 
 **The first check takes long.** `nvinfer` turns the model into one for your card (TensorRT) the first time: minutes, not seconds. A check
 gives it ten. Afterwards it is kept beside the model.
@@ -42,6 +42,9 @@ picture does not enter `nvinfer`. Put `nvvideoconvert` where one becomes the oth
 
 **The model sets the pace.** When it is too slow, `interval=1` on `nvinfer` looks at every second picture only, and the tracker fills the gaps.
 [Find what is slow](slow.md) shows whether that is where the time goes.
+
+**Leave `src-crop` of `nvvideoconvert` alone unless you cut.** Set to `0:0:0:0`, its own default, it loses the place of everything
+`nvinfer` found (DeepStream 6.4): labels stay, boxes do not.
 
 ## Do something with what was found
 

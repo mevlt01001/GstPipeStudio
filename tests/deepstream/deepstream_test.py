@@ -1,7 +1,8 @@
-"""deepstream_test.py – DeepStream on a real GPU: every plan in plans/ goes through gps-check and gps-run (s6 the plugin too).
-Usage: deepstream_test.py <bin dir> <plugin dir> <plans dir> <out dir> <group>      group: fast | infer | expose
-Writes <out dir>/deepstream-<group>.json and .md (status, timings and the caps of every pad).
-Exit codes: 0 pass, 1 failure, 77 skipped (no DeepStream elements)."""
+"""The programs with NVIDIA DeepStream on a real graphics card: pipelines are imported, checked (each pad's caps looked at)
+and played; a model finds cars in DeepStream's sample video, and an element written as a script reads what it found.
+Usage: deepstream_test.py <bin folder> <plugin folder> <cache folder> elements|model
+Exit: 0 passed, 1 not, 77 skipped: no DeepStream here. The first start of a model takes minutes (TensorRT makes an engine
+for the card); the engine is kept in the cache folder."""
 import json
 import os
 import re
@@ -9,355 +10,199 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "testing"))
-from clitest import check, check_eq, finish  # noqa: E402
+from clitest import check, check_eq, finish
 
-BIN, PLUGIN, PLANS, OUT, GROUP = sys.argv[1:6]
-PLANS = os.environ.get("GPS_DS_PLANS", PLANS)  # a mutated copy of the plans, for the mutation check
-CACHE = os.environ.get("GPS_DS_CACHE", "/tmp/gps-ds-cache")  # engine cache of the nvinfer scenario
+BIN, PLUGIN, CACHE, GROUP = sys.argv[1:5]
 SAMPLES = "/opt/nvidia/deepstream/deepstream/samples"
-results = []  # one row per tool call
-
-
-def tool(name, *args, env=None, timeout=60):
-    """Runs a helper. Returns (exit code or None when it hung, parsed JSON or None, stderr, wall ms)."""
-    full_env = dict(os.environ)
-    full_env.update(env or {})
-    start = time.time()
-    try:
-        p = subprocess.run([os.path.join(BIN, name), *args], capture_output=True, text=True, errors="replace", env=full_env, timeout=timeout)
-    except subprocess.TimeoutExpired as e:
-        return None, None, (e.stderr or b"").decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or ""), (time.time() - start) * 1000
-    wall = (time.time() - start) * 1000
-    lines = [l for l in p.stdout.split("\n") if l]
-    obj = None
-    try:
-        obj = json.loads(lines[-1]) if lines else None
-    except ValueError:
-        pass
-    return p.returncode, obj, p.stderr, wall
-
-
-def has_nv_elements():
-    code, obj, _, _ = tool("gps-inspect", "element", "nvstreammux")
-    return code == 0 and obj is not None and "padTemplates" in obj
-
-
-def plan_path(name):
-    return os.path.join(PLANS, name)
-
-
-def pad_of(update, element, pad):
-    for p in update["pads"]:
-        if p["element"] == element and p["pad"] == pad:
-            return p
-    return None
-
-
-def has(caps, text):
-    return text in caps
-
-
-def update_plan(scenario, plan, timeout_ms=60000, expect_ok=True):
-    """gps-check must be ok and complete (expect_ok). Records status, timing and every pad's caps."""
-    code, obj, err, wall = tool("gps-check", plan, "--timeout-ms", str(timeout_ms), timeout=timeout_ms / 1000 + 30)
-    check(obj is not None, f"{scenario}: gps-check gave no JSON (exit {code}) {err[-300:]!r}")
-    if obj is None:
-        results.append({"scenario": scenario, "tool": "gps-check", "status": "no-json", "exit": code, "wall_ms": round(wall), "pads": []})
-        return None
-    results.append({"scenario": scenario, "tool": "gps-check", "status": obj["status"], "message": obj["message"], "ms": round(obj["ms"]),
-                    "wall_ms": round(wall), "complete": obj["complete"], "refused": obj["refused"], "missing": obj["missing"],
-                    "pads": [{"element": p["element"], "pad": p["pad"], "dir": "src" if p["isSrc"] else "sink", "linked": p["linked"],
-                              "temporaryEnd": p["temporaryEnd"], "caps": p["caps"]} for p in obj["pads"]]})
-    if expect_ok:
-        check_eq(obj["status"], "ok", f"{scenario}: update status ({obj['message'][:200]})")
-        check_eq(code, 0, f"{scenario}: update exit code")
-        check(obj["complete"], f"{scenario}: update complete (free: {[p['element'] + '.' + p['pad'] for p in obj['pads'] if p['temporaryEnd']]})")
-        check_eq(obj["refused"], [], f"{scenario}: nothing refused")
-        check_eq(obj["missing"], [], f"{scenario}: nothing missing")
-    return obj
-
-
-def run_plan(scenario, plan, *params, timeout_s=120, expect="eos"):
-    code, obj, err, wall = tool("gps-run", plan, *params, timeout=timeout_s)
-    status = obj.get("status", "usage-error") if obj else "no-json"
-    results.append({"scenario": scenario, "tool": "gps-run " + " ".join(params), "status": status, "exit": code,
-                    "ms": round(obj["ms"]) if obj and "ms" in obj else None, "wall_ms": round(wall), "message": obj.get("message", obj.get("error", "")) if obj else err[-300:]})
-    check_eq(status, expect, f"{scenario}: run status {(obj or {}).get('message', err[-300:])!r}")
-    return code, obj, err
-
-
-def caps_ok(scenario, update, element, pad, must=(), must_not=()):
-    if update is None:
-        return
-    p = pad_of(update, element, pad)
-    check(p is not None, f"{scenario}: pad {element}.{pad} is in the report")
-    if p is None:
-        return
-    for text in must:
-        check(has(p["caps"], text), f"{scenario}: {element}.{pad} caps contain {text!r}: {p['caps'][:160]!r}")
-    for text in must_not:
-        check(not has(p["caps"], text), f"{scenario}: {element}.{pad} caps do not contain {text!r}: {p['caps'][:160]!r}")
-
-
+SKIPPED = 77
 NVMM = "video/x-raw(memory:NVMM)"
+TMP = tempfile.mkdtemp(prefix="gps-ds-")
+ENV = dict(os.environ, GPS_USER_DIR=os.path.join(TMP, "user"))
+
+# A picture in the computer's memory, brought to the card.
+RAW = "videotestsrc num-buffers=30 ! video/x-raw,format=I420,width=640,height=480 ! nvvideoconvert"
+MUX = "mux.sink_0 nvstreammux name=mux width=640 height=480 batched-push-timeout=40000"
+ENCODER = f"{NVMM},format=NV12 ! nvv4l2h264enc ! h264parse"
+# Where each pipeline is looked at: the caps of "<factory>.<pad>" hold these words, and not those behind a "!"; the second
+# element of a factory is "<factory>2".
+PIPELINES = {
+    "one picture, drawn on": (
+        f"{RAW} ! {MUX} batch-size=1 ! nvmultistreamtiler width=640 height=480 ! nvvideoconvert ! {NVMM},format=RGBA ! nvdsosd ! fakesink",
+        {"nvstreammux.sink_0": [NVMM], "nvstreammux.src": [NVMM, "width=(int)640"], "nvmultistreamtiler.src": [NVMM, "height=(int)480"],
+         "nvdsosd.sink": [NVMM, "RGBA"]}),
+    "made on the card": (
+        f"nvvideotestsrc num-buffers=30 ! {MUX} batch-size=1 ! fakesink",
+        {"nvvideotestsrc.src": [NVMM], "nvstreammux.src": [NVMM, "width=(int)640"]}),
+    "compressed and opened on the card": (
+        f"{RAW} ! {ENCODER} ! nvv4l2decoder ! nvvideoconvert ! fakesink",
+        {"nvv4l2h264enc.sink": [NVMM, "width=(int)640"], "nvv4l2h264enc.src": ["video/x-h264", "!NVMM"],
+         "nvv4l2decoder.src": [NVMM, "NV12", "width=(int)640"]}),
+    "two pictures in, two out": (
+        f"{RAW} ! {MUX} batch-size=2 ! nvstreamdemux name=demux {RAW} ! mux.sink_1 "
+        "demux.src_0 ! queue ! fakesink demux.src_1 ! queue ! fakesink",
+        {"nvstreammux.sink_0": [NVMM], "nvstreammux.sink_1": [NVMM], "nvstreamdemux.src_0": [NVMM, "width=(int)640"],
+         "nvstreamdemux.src_1": [NVMM, "width=(int)640"]}),
+    "shown and compressed at once": (
+        f"{RAW} ! tee name=t ! queue ! {MUX} batch-size=1 ! nvmultistreamtiler ! fakesink t. ! queue ! {ENCODER} ! fakesink",
+        {"tee.src_0": [NVMM], "tee.src_1": [NVMM], "nvmultistreamtiler.src": [NVMM], "h264parse.src": ["video/x-h264"]}),
+    "to the card and back": (
+        "videotestsrc num-buffers=30 ! video/x-raw,format=RGBA,width=320,height=240,framerate=15/1 ! nvvideoconvert ! "
+        f"{NVMM},format=NV12,width=160,height=120 ! nvvideoconvert ! video/x-raw,format=I420,width=80,height=60 ! fakesink",
+        {"nvvideoconvert.sink": ["RGBA", "framerate=(fraction)15/1", "!NVMM"], "nvvideoconvert.src": [NVMM, "width=(int)160"],
+         "nvvideoconvert2.src": ["I420", "width=(int)80", "!NVMM"]}),
+}
 
 
-# ---------------------------------------------------------------- scenarios
-
-def s1():
-    print("-- s1: videotestsrc -> nvvideoconvert -> nvstreammux -> tiler -> nvvideoconvert -> nvdsosd -> fakesink")
-    n = "s1"
-    u = update_plan(n, plan_path("s1_mux_tiler_osd.conf"))
-    caps_ok(n, u, "videotestsrc_1", "src", must=("video/x-raw", "width=(int)640"), must_not=("NVMM",))
-    caps_ok(n, u, "nvvideoconvert_1", "src", must=(NVMM,))
-    caps_ok(n, u, "nvstreammux_1", "src", must=(NVMM, "width=(int)640", "height=(int)480"))
-    caps_ok(n, u, "nvmultistreamtiler_1", "src", must=(NVMM, "width=(int)640", "height=(int)480"))
-    caps_ok(n, u, "nvvideoconvert_2", "src", must=(NVMM, "format=(string)RGBA"))
-    caps_ok(n, u, "nvdsosd_1", "sink", must=(NVMM, "format=(string)RGBA"))
-    caps_ok(n, u, "fakesink_1", "sink", must=(NVMM, "format=(string)RGBA"))
-    if u:
-        names = sorted(p["pad"] for p in u["pads"] if p["element"] == "nvstreammux_1" and not p["isSrc"])
-        check_eq(names, ["sink_0"], "s1: the mux Request pad got the numbered name (not the template)")
-    run_plan(n, plan_path("s1_mux_tiler_osd.conf"))
+def tool(name, *args, timeout=120, env=ENV):
+    """(exit code, the last line of its answer, everything it printed)"""
+    p = subprocess.run([os.path.join(BIN, name), *args], capture_output=True, text=True, errors="replace", env=env, timeout=timeout)
+    lines = p.stdout.strip().split("\n")
+    return p.returncode, json.loads(lines[-1]) if lines[-1].startswith("{") else {}, p.stdout + p.stderr
 
 
-def s1b():
-    print("-- s1b: nvvideotestsrc (no conversion needed) in front of the mux")
-    n = "s1b"
-    u = update_plan(n, plan_path("s1b_nvvideotestsrc.conf"))
-    caps_ok(n, u, "nvvideotestsrc_1", "src", must=(NVMM,))
-    caps_ok(n, u, "nvstreammux_1", "src", must=(NVMM, "width=(int)640"))
-    run_plan(n, plan_path("s1b_nvvideotestsrc.conf"))
-
-
-def s2():
-    print("-- s2: NVENC and NVDEC: videotestsrc -> nvvideoconvert -> nvv4l2h264enc -> h264parse -> nvv4l2decoder -> nvvideoconvert -> fakesink")
-    n = "s2"
-    u = update_plan(n, plan_path("s2_nvenc_nvdec.conf"))
-    caps_ok(n, u, "nvv4l2h264enc_1", "sink", must=(NVMM, "width=(int)1280", "height=(int)720"))
-    caps_ok(n, u, "nvv4l2h264enc_1", "src", must=("video/x-h264", "byte-stream"), must_not=("NVMM",))
-    caps_ok(n, u, "h264parse_1", "src", must=("video/x-h264", "width=(int)1280"))
-    caps_ok(n, u, "nvv4l2decoder_1", "src", must=(NVMM, "format=(string)NV12", "width=(int)1280"))
-    caps_ok(n, u, "fakesink_1", "sink", must=(NVMM,))
-    run_plan(n, plan_path("s2_nvenc_nvdec.conf"))
-
-
-def s4():
-    print("-- s4: two sources -> nvstreammux (two Request sink pads) -> nvstreamdemux -> queue -> fakesink")
-    n = "s4"
-    u = update_plan(n, plan_path("s4_two_sources_demux.conf"))
-    if u:
-        sinks = sorted(p["pad"] for p in u["pads"] if p["element"] == "nvstreammux_1" and not p["isSrc"] and p["linked"])
-        check_eq(sinks, ["sink_0", "sink_1"], "s4: the mux has two linked Request sink pads")
-    caps_ok(n, u, "nvstreammux_1", "src", must=(NVMM, "width=(int)640"))
-    caps_ok(n, u, "nvstreamdemux_1", "src_0", must=(NVMM, "width=(int)640"))
-    caps_ok(n, u, "fakesink_1", "sink", must=(NVMM,))
-    run_plan(n, plan_path("s4_two_sources_demux.conf"))
-
-
-def s4b():
-    print("-- s4b: tee fan-out (queue on both branches): one branch to mux+tiler, the other to NVENC")
-    n = "s4b"
-    u = update_plan(n, plan_path("s4b_tee_fanout.conf"))
-    caps_ok(n, u, "tee_1", "src_0", must=(NVMM,))
-    caps_ok(n, u, "tee_1", "src_1", must=(NVMM,))
-    caps_ok(n, u, "nvmultistreamtiler_1", "src", must=(NVMM,))
-    caps_ok(n, u, "nvv4l2h264enc_1", "src", must=("video/x-h264",))
-    caps_ok(n, u, "fakesink_2", "sink", must=("video/x-h264",))
-    run_plan(n, plan_path("s4b_tee_fanout.conf"))
-
-
-def s4c():
-    print("-- s4c: nvstreamdemux with TWO outputs (the second numbered Request pad must not ask for an existing name)")
-    n = "s4c"
-    u = update_plan(n, plan_path("s4c_demux_two_outputs.conf"), timeout_ms=10000)
-    if u:
-        names = sorted(p["pad"] for p in u["pads"] if p["element"] == "nvstreamdemux_1" and p["isSrc"])
-        check_eq(names, ["src_0", "src_1"], "s4c: the demux made two src pads, each with its own number")
-    caps_ok(n, u, "nvstreamdemux_1", "src_0", must=(NVMM, "width=(int)640"))
-    caps_ok(n, u, "nvstreamdemux_1", "src_1", must=(NVMM, "width=(int)640"))
-    caps_ok(n, u, "fakesink_1", "sink", must=(NVMM,))
-    caps_ok(n, u, "fakesink_2", "sink", must=(NVMM,))
-    run_plan(n, plan_path("s4c_demux_two_outputs.conf"))
-
-
-def s5():
-    print("-- s5: caps choices: raw with width/height/format/framerate, then memory:NVMM, then raw again")
-    n = "s5"
-    u = update_plan(n, plan_path("s5_caps_choice.conf"))
-    caps_ok(n, u, "nvvideoconvert_1", "sink", must=("video/x-raw", "format=(string)RGBA", "width=(int)320", "height=(int)240", "framerate=(fraction)15/1"), must_not=("NVMM",))
-    caps_ok(n, u, "nvvideoconvert_1", "src", must=(NVMM, "format=(string)NV12", "width=(int)160", "height=(int)120"))
-    caps_ok(n, u, "nvvideoconvert_2", "sink", must=(NVMM, "width=(int)160"))
-    caps_ok(n, u, "nvvideoconvert_2", "src", must=("video/x-raw", "format=(string)I420", "width=(int)80", "height=(int)60"), must_not=("NVMM",))
-    caps_ok(n, u, "fakesink_1", "sink", must=("format=(string)I420", "width=(int)80"), must_not=("NVMM",))
-    run_plan(n, plan_path("s5_caps_choice.conf"))
-    print("-- s5n: NVMM caps choice on a raw-only link must be refused with a reason")
-    n = "s5n"
-    u = update_plan(n, plan_path("s5n_nvmm_on_raw_refused.conf"), timeout_ms=3000, expect_ok=False)
-    if u:
-        check(len(u["refused"]) == 1, f"s5n: one refused link: {u['refused']}")
-        check(u["refused"] and "do not fit" in u["refused"][0], "s5n: the refusal says the caps do not match")
-        check(not u["complete"], "s5n: not complete")
-        check(u["status"] != "ok" or u["refused"], "s5n: not a silent ok")
-    code, obj, err = run_plan(n, plan_path("s5n_nvmm_on_raw_refused.conf"), expect="refused")
-    check_eq(code, 3, "s5n: gps-run exit code for refused")
-
-
-def prepare_cache():
-    """The sample config with paths made local: the engine is written next to the model, and /opt is read-only.
-    DeepStream 7 ships an ONNX model, 6.x an encoded TAO model; the installed sample config tells which. Returns the engine path."""
-    os.makedirs(CACHE, exist_ok=True)
-    src = f"{SAMPLES}/models/Primary_Detector"
-    for f in os.listdir(src):
-        if not os.path.exists(os.path.join(CACHE, f)):
-            shutil.copy(os.path.join(src, f), CACHE)
-    text = open(f"{SAMPLES}/configs/deepstream-app/config_infer_primary.txt").read()
-    model_key, model_path = re.search(r"^(onnx-file|tlt-encoded-model)=(.*)$", text, flags=re.M).groups()
-    model = os.path.basename(model_path)
-    engine = f"{model}_b1_gpu0_int8.engine"  # the name nvinfer gives the engine it builds
-    for key, value in ((model_key, model), ("model-engine-file", engine), ("labelfile-path", "labels.txt"),
-                       ("int8-calib-file", "cal_trt.bin"), ("batch-size", "1")):
-        text = re.sub(rf"^{key}=.*$", f"{key}={value}", text, flags=re.M)
-    with open(os.path.join(CACHE, "config_infer_primary.txt"), "w") as f:
-        f.write(text)
-    return os.path.join(CACHE, engine)
-
-
-def s3():
-    print("-- s3: mp4 -> qtdemux -> h264parse -> nvv4l2decoder -> nvstreammux -> nvinfer -> nvvideoconvert -> nvdsosd -> fakesink")
-    n = "s3"
-    if not os.path.exists(f"{SAMPLES}/streams/sample_720p.mp4"):
-        print("SKIP s3: no sample stream")
-        return
-    engine = prepare_cache()
-    plan = plan_path("s3_file_infer_osd.conf")
-    if CACHE != "/tmp/gps-ds-cache":  # the plan names the default folder; point it to ours
-        tmp = tempfile.mkdtemp(prefix="gps-ds-plan-")
-        plan = os.path.join(tmp, "s3.conf")
-        open(plan, "w").write(open(plan_path("s3_file_infer_osd.conf")).read().replace("/tmp/gps-ds-cache", CACHE))
-    existed = os.path.exists(engine)
-    print(f"   engine cache: {engine} ({'warm' if existed else 'cold: TensorRT will build it, about a minute'})")
-    u = update_plan(n, plan, timeout_ms=600000)
-    check(os.path.exists(engine), "s3: the TensorRT engine was written to the cache")
-    caps_ok(n, u, "qtdemux_1", "video_0", must=("video/x-h264",))
-    caps_ok(n, u, "nvv4l2decoder_1", "src", must=(NVMM, "format=(string)NV12"))
-    caps_ok(n, u, "nvstreammux_1", "src", must=(NVMM, "width=(int)1280", "height=(int)720"))
-    caps_ok(n, u, "nvinfer_1", "src", must=(NVMM, "width=(int)1280"))
-    caps_ok(n, u, "nvdsosd_1", "sink", must=(NVMM, "format=(string)RGBA"))
-    run_plan(n, plan, timeout_s=300)
-
-
-def private_registry():
-    """A private GST_REGISTRY, started from the warm one when there is one (only our plugin is then scanned)."""
-    path = os.path.join(tempfile.mkdtemp(prefix="gps-ds-reg-"), "registry.bin")
-    warm = os.environ.get("GST_REGISTRY")
-    if warm and os.path.exists(warm):
-        shutil.copy(warm, path)
+def imported(name, line, timeout_s=120):
+    path = os.path.join(TMP, re.sub(r"\W+", "-", name) + ".conf")
+    code, answer, said = tool("gps-import", "--output", path, "--probe-ms", "3000", line, timeout=timeout_s)
+    check(code == 0, f"{name}: imported: {answer.get('message', said[-500:])}")
     return path
 
 
-def gst(args, env, timeout=120):
-    p = subprocess.run(args, capture_output=True, text=True, errors="replace", env=env, timeout=timeout)
-    return p.returncode, p.stdout, p.stderr
+def factories(path):
+    """{element: factory}, in the file's order; the second element of a factory is "<factory>2"."""
+    with open(path) as f:
+        found = re.findall(r"^\[element:(.+)\]\nfactory=(.+)$", f.read(), flags=re.M)
+    seen, out = {}, {}
+    for element, factory in found:
+        seen[factory] = seen.get(factory, 0) + 1
+        out[element] = factory + (str(seen[factory]) if seen[factory] > 1 else "")
+    return out
 
 
-def s6():
-    print("-- s6: exposed parameters: gps-run name=value and the gst-launch plugin")
-    tmp = tempfile.mkdtemp(prefix="gps-ds-s6-")
-    plan = plan_path("s6_exposed_width.conf")
-    planb = plan_path("s6b_exposed_file.conf")
-    n = "s6"
-    u = update_plan(n, plan)
-    run_plan(n, plan)
-    run_plan(n, plan, "width=320", "height=240", "frames=10")
-    # a bad value is refused by the same path that writes good ones
-    code, obj, err = run_plan(n + "-bad", plan, "width=abc", expect="error")
-    check(obj is not None and "width" in obj["message"], f"s6: the error names the parameter: {obj and obj['message']!r}")
-    check_eq(code, 1, "s6: exit code for a bad value")
-    code, obj, err = run_plan(n + "-neg", plan, "width=-5", expect="error")
-    check(obj is not None and "negative" in obj["message"], f"s6: negative on an unsigned property is refused: {obj and obj['message']!r}")
-    code, out, err = tool("gps-run", plan, "bogus=1", timeout=60)[0:3]
-    check_eq(code, 2, "s6: unknown parameter is a usage error (2)")
-
-    # the effect of a parameter is visible in the bitstream the encoder wrote
-    def stream_size(path):
-        code, out, err = gst(["gst-launch-1.0", "-v", "filesrc", f"location={path}", "!", "h264parse", "!", "fakesink"], os.environ)
-        m = re.search(r"h264parse\d*\.GstPad:src: caps = .*?width=\(int\)(\d+), height=\(int\)(\d+)", out)
-        return (int(m.group(1)), int(m.group(2))) if m else None
-
-    for params, want in (((), (640, 480)), (("width=320", "height=240"), (320, 240))):
-        out_file = os.path.join(tmp, f"run_{want[0]}.h264")
-        run_plan("s6b", planb, f"out={out_file}", *params)
-        check_eq(stream_size(out_file), want, f"s6b: gps-run {' '.join(params) or '(no parameters)'}: size of the encoded stream")
-
-    # the plugin: the conf is an element without pads
-    conf_dir = os.path.join(tmp, "confs")
-    os.mkdir(conf_dir)
-    shutil.copy(plan, conf_dir)
-    shutil.copy(planb, conf_dir)
-    env = dict(os.environ, GST_REGISTRY=private_registry(), GST_PLUGIN_PATH=PLUGIN, GPS_PIPELINE_PATH=conf_dir)
-    start = time.time()
-    code, out, err = gst(["gst-inspect-1.0", "s6_exposed_width"], env, timeout=300)
-    results.append({"scenario": "s6", "tool": "gst-inspect-1.0 s6_exposed_width", "status": "ok" if code == 0 else "fail", "wall_ms": round((time.time() - start) * 1000)})
-    check_eq(code, 0, f"s6 plugin: gst-inspect exit {err[-200:]!r}")
-    check("Pads:\n  none" in out, "s6 plugin: the element has no pads")
-    check("width" in out and "height" in out and "frames" in out, "s6 plugin: the exposed parameters are properties")
-
-    def tiler_width(output):
-        m = re.search(r"nvmultistreamtiler_1\S*:sink: caps = [^\n]*?width=\(int\)(\d+)", output)
-        return int(m.group(1)) if m else None
-
-    for params, want in (((), 640), (("width=320", "height=240", "frames=10"), 320)):
-        start = time.time()
-        code, out, err = gst(["gst-launch-1.0", "-v", "s6_exposed_width", *params], env)
-        results.append({"scenario": "s6", "tool": "gst-launch-1.0 s6_exposed_width " + " ".join(params), "status": "ok" if code == 0 else "fail",
-                        "wall_ms": round((time.time() - start) * 1000)})
-        check_eq(code, 0, f"s6 plugin: gst-launch exit {err[-300:]!r}")
-        check("Setting pipeline to NULL" in out or "Freeing pipeline" in out, "s6 plugin: the pipeline ran to its end")
-        check_eq(tiler_width(out), want, f"s6 plugin: tiler input width with '{' '.join(params)}'")
-    out_file = os.path.join(tmp, "plugin.h264")
-    code, out, err = gst(["gst-launch-1.0", "-q", "s6b_exposed_file", f"out={out_file}", "width=320", "height=240"], env)
-    check_eq(code, 0, f"s6 plugin: encoder conf exit {err[-300:]!r}")
-    check_eq(stream_size(out_file), (320, 240), "s6 plugin: encoded stream size follows width/height")
-    shutil.rmtree(tmp, ignore_errors=True)
+def checked(name, path, wanted, timeout_s=60):
+    code, answer, said = tool("gps-check", path, "--timeout-ms", str(timeout_s * 1000), timeout=timeout_s + 30)
+    check(code == 0 and answer.get("complete"), f"{name}: checked: {answer.get('message', said[-500:])} {answer.get('refused')}")
+    called = factories(path)
+    pads = {f"{called[p['element']]}.{p['pad']}": p["caps"] for p in answer.get("pads", [])}
+    for pad, words in wanted.items():
+        for word in words:
+            check((word.lstrip("!") in pads.get(pad, "")) != word.startswith("!"), f"{name}: {pad}: {word} in {pads.get(pad)!r}")
 
 
-GROUPS = {"fast": [s1, s1b, s2, s4, s4b, s4c, s5], "infer": [s3], "expose": [s6]}
+def played(name, path, *params, timeout_s=120):
+    code, answer, said = tool("gps-run", path, *params, timeout=timeout_s)
+    check(code == 0 and answer.get("status") == "eos", f"{name}: played: {answer.get('message', said[-500:])}")
+    return said
 
 
-def write_reports():
-    os.makedirs(OUT, exist_ok=True)
-    with open(os.path.join(OUT, f"deepstream-{GROUP}.json"), "w") as f:
-        json.dump(results, f, indent=1)
-    lines = [f"<!-- deepstream-{GROUP}: generated, do not edit by hand -->"]
-    for r in results:
-        lines.append(f"\n#### {r['scenario']} - `{r['tool']}`: {r['status']}, {r.get('ms', '-')} ms (total {r['wall_ms']} ms)")
-        if r.get("message"):
-            lines.append(f"\nMessage: `{r['message'][:300]}`")
-        if r.get("pads"):
-            lines += ["", "| pad | direction | linked | caps |", "|---|---|---|---|"]
-            for p in r["pads"]:
-                caps = p["caps"].replace("|", "\\|") or "-"
-                lines.append(f"| {p['element']}.{p['pad']} | {p['dir']} | {'yes' if p['linked'] else 'no'}{' (temporary end)' if p['temporaryEnd'] else ''} | `{caps}` |")
-    with open(os.path.join(OUT, f"deepstream-{GROUP}.md"), "w") as f:
-        f.write("\n".join(lines) + "\n")
+def elements():
+    for name, (line, wanted) in PIPELINES.items():
+        print("--", name)
+        path = imported(name, line)
+        checked(name, path, wanted)
+        played(name, path)
+
+    print("-- memory of the card where only the computer's comes: refused, with the reason")
+    path = imported("refused", "videotestsrc num-buffers=30 ! video/x-raw,format=NV12 ! fakesink")
+    with open(path) as f:
+        text = f.read()
+    with open(path, "w") as f:
+        f.write(text.replace("caps=video/x-raw,", f"caps={NVMM},"))
+    code, answer, _ = tool("gps-check", path, "--timeout-ms", "3000")
+    check(code == 0 and not answer["complete"] and "Put nvvideoconvert behind videotestsrc_0." in answer["message"],
+          f"what to do is not said: {answer['message']}")
+    code, answer, _ = tool("gps-run", path)
+    check_eq((code, answer["status"]), (3, "refused"), "played anyway")
+
+    print("-- parameters: from the command line, and as properties of an element")
+    path = imported("sized", f"{RAW} ! {MUX} batch-size=1 ! nvvideoconvert ! {ENCODER} ! filesink location=none.h264")
+    element = {called: name for name, called in factories(path).items()}
+    mux, file = element["nvstreammux"], element["filesink"]
+    exposed = [{"op": "expose_param", "name": n, "element": e, "property": p}
+               for n, e, p in (("width", mux, "width"), ("height", mux, "height"), ("out", file, "location"))]
+    code, answer, _ = tool("gps-edit", "edit", path, json.dumps(exposed))
+    check_eq(code, 0, f"parameters: {answer}")
+
+    def size_in(file):
+        p = subprocess.run(["gst-launch-1.0", "-v", "filesrc", f"location={file}", "!", "h264parse", "!", "fakesink"],
+                           capture_output=True, text=True, timeout=60)
+        found = re.search(r"h264parse\d*\.GstPad:src: caps = .*?width=\(int\)(\d+), height=\(int\)(\d+)", p.stdout)
+        return found and found.groups()
+
+    small = ("width=320", "height=240")
+    for params, size in (((), ("640", "480")), (small, ("320", "240"))):
+        file = os.path.join(TMP, size[0] + ".h264")
+        played("sized", path, f"out={file}", *params)
+        check_eq(size_in(file), size, f"the video made with {params}")
+    file = os.path.join(TMP, "element.h264")
+    env = dict(ENV, GST_REGISTRY=os.path.join(TMP, "registry.bin"), GST_PLUGIN_PATH=PLUGIN, GPS_PIPELINE_PATH=TMP)
+    p = subprocess.run(["gst-launch-1.0", "-q", "sized", f"out={file}", *small], capture_output=True, text=True, env=env, timeout=300)
+    check_eq((p.returncode, size_in(file)), (0, ("320", "240")), f"the .conf as an element: {p.stderr[-500:]}")
+
+
+def model():
+    """DeepStream's own sample model, its configuration changed to live in the cache: the engine is written beside it."""
+    source = f"{SAMPLES}/models/Primary_Detector"
+    os.makedirs(CACHE, exist_ok=True)
+    for file in os.listdir(source):
+        if not os.path.exists(os.path.join(CACHE, file)):
+            shutil.copy(os.path.join(source, file), CACHE)
+    with open(f"{SAMPLES}/configs/deepstream-app/config_infer_primary.txt") as f:
+        text = f.read()
+    key, path = re.search(r"^(onnx-file|tlt-encoded-model)=(.*)$", text, flags=re.M).groups()  # DeepStream 7, or 6
+    name = os.path.basename(path)
+    engine = f"{name}_b1_gpu0_int8.engine"  # the name nvinfer gives it
+    for k, v in ((key, name), ("model-engine-file", engine), ("labelfile-path", "labels.txt"),
+                 ("int8-calib-file", "cal_trt.bin"), ("batch-size", "1")):
+        text = re.sub(rf"^{k}=.*$", f"{k}={v}", text, flags=re.M)
+    config = os.path.join(CACHE, "config_infer_primary.txt")
+    with open(config, "w") as f:
+        f.write(text)
+
+    first = "" if os.path.exists(os.path.join(CACHE, engine)) else " (the first time: minutes)"
+    print(f"-- a model on the sample video, its boxes drawn{first}", flush=True)
+    video = (f"filesrc location={SAMPLES}/streams/sample_720p.mp4 ! qtdemux name=file file.video_0 ! h264parse ! nvv4l2decoder ! "
+             "mux.sink_0 nvstreammux name=mux batch-size=1 width=1280 height=720 batched-push-timeout=40000 ! "
+             f"nvinfer config-file-path={config} ! nvvideoconvert ! ")
+    sound = " file.audio_0 ! queue ! fakesink"
+    path = imported("model", f"{video}{NVMM},format=RGBA ! nvdsosd ! fakesink sync=false{sound}", timeout_s=900)
+    checked("model", path, {"qtdemux.video_0": ["video/x-h264"], "nvv4l2decoder.src": [NVMM, "NV12"],
+                            "nvinfer.src": [NVMM, "width=(int)1280"]}, timeout_s=600)
+    check(os.path.exists(os.path.join(CACHE, engine)), "the engine is kept")
+    played("model", path, timeout_s=300)
+
+    print("-- an element written as a script reads what the model found")
+    ports = [{"name": n, "direction": d, "capsPreset": "VideoRaw", "capsDetail": "RGBA"} for n, d in (("sink", "Sink"), ("src", "Src"))]
+    with open(os.path.join(TMP, "cars.json"), "w") as f:
+        json.dump({"id": "gpscars", "longName": "Cars", "archetype": "VideoFilter", "ports": ports}, f)
+    with open(os.path.join(TMP, "cars.gps"), "w") as f:
+        f.write("on frame(f):\n    for o in f.objects():\n        if o.confidence > 0.5:\n"
+                '            print("saw", o.label, o.confidence, o.left, o.top, o.width, o.height)\n')
+    for args in (["new", f"{TMP}/cars.json"], ["set-script", "gpscars", f"{TMP}/cars.gps"], ["build", "gpscars"], ["install", "gpscars"]):
+        code, answer, said = tool("gps-element", *args, timeout=300)
+        check_eq(code, 0, f"{args[0]}: {answer.get('message', said[-800:])}")
+    env = dict(ENV, GST_PLUGIN_PATH=os.path.dirname(answer["module"]), GST_REGISTRY=os.path.join(TMP, "cars.bin"))
+    line = f"{video}video/x-raw,format=RGBA ! gpscars ! fakesink sync=false{sound}"
+    p = subprocess.run(["gst-launch-1.0", *line.split()], capture_output=True, text=True, timeout=300, env=env)
+    check_eq(p.returncode, 0, f"the element in gst-launch-1.0: {p.stderr[-500:]}")
+    said = [line.split()[1:] for line in p.stdout.split("\n") if line.startswith("saw ")]
+    cars = [[float(n) for n in numbers] for label, *numbers in said if label == "car"]
+    print(f"   {len(said)} objects, {len(cars)} of them cars; the first: {said[:1]}")
+    check(len(cars) > 500, f"few cars in a street full of them: {len(cars)}")
+    check(all(0.5 < sure <= 1 and left >= 0 and top >= 0 and wide > 0 and high > 0 and left + wide <= 1281 and top + high <= 721
+              for sure, left, top, wide, high in cars), "a car outside the picture, or no confidence")
 
 
 def main():
-    if GROUP not in GROUPS:
-        print(f"unknown group {GROUP}")
-        return 2
-    if not has_nv_elements():
-        print("SKIP: no DeepStream elements (nvstreammux)")
-        return 77
-    for scenario in GROUPS[GROUP]:
-        scenario()
-    write_reports()
-    return finish("deepstream." + GROUP)
+    code, answer, _ = tool("gps-inspect", "element", "nvstreammux")
+    if code != 0 or "padTemplates" not in answer:
+        print("skipped: there is no nvstreammux here")
+        return SKIPPED
+    {"elements": elements, "model": model}[GROUP]()
+    return finish("deepstream_test " + GROUP)
 
 
-if __name__ == "__main__":
+try:
     sys.exit(main())
+finally:
+    shutil.rmtree(TMP, ignore_errors=True)

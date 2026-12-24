@@ -71,3 +71,10 @@ set_tests_properties(examples PROPERTIES LABELS examples TIMEOUT 180
 add_test(NAME guide COMMAND python3 ${GPS_REPO_ROOT}/tests/guide/guide_test.py
          ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_REPO_ROOT}/docs/guide ${GPS_REPO_ROOT}/examples)
 set_tests_properties(guide PROPERTIES LABELS guide TIMEOUT 180)
+# With a graphics card (docker/dev.sh deepstream); skipped where there is no DeepStream.
+foreach(group elements model)
+    add_test(NAME deepstream.${group} COMMAND python3 ${GPS_REPO_ROOT}/tests/deepstream/deepstream_test.py
+             ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} $<TARGET_FILE_DIR:gstgpsconf> ${CMAKE_BINARY_DIR}/ds-cache ${group})
+    set_tests_properties(deepstream.${group} PROPERTIES LABELS deepstream SKIP_RETURN_CODE 77 TIMEOUT 1500 RUN_SERIAL TRUE
+                         ENVIRONMENT "PYTHONPATH=${GPS_SRC_ROOT}/testing")
+endforeach()

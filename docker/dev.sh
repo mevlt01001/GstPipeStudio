@@ -20,6 +20,6 @@ DEFAULT="cmake -S . -B $BUILD -G Ninja -DGPS_REQUIRE_QT=ON && cmake --build $BUI
 TTY=(); [[ -t 0 ]] && TTY=(-it)
 
 docker run --rm "${TTY[@]}" "${GPU[@]}" --user "$(id -u):$(id -g)" \
-    --env HOME=/tmp/home --env QT_QPA_PLATFORM=offscreen --env GPS_DS_CACHE="/workspace/$BUILD/ds-cache" \
+    --env HOME=/tmp/home --env QT_QPA_PLATFORM=offscreen \
     --volume "$DIR:/workspace" --workdir /workspace --entrypoint bash "$IMAGE" \
     -c 'mkdir -p "$HOME/.local/share" && eval "$1"' _ "${*:-$DEFAULT}"
