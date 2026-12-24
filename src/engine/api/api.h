@@ -163,6 +163,9 @@ struct PadReport {
   model::PadPresence presence = model::PadPresence::kAlways;
   bool is_src = false, linked = false, temporary_end = false,
        unknown_data = false;
+  // It came by itself beside an output that is linked, and no link names it: a
+  // camera's sound. The pipeline plays without it.
+  bool spare = false;
   std::string caps,
       allowed;  // what flowed (a free pad: at its end), what it could carry
   std::vector<model::CapsStructure> allowed_structures;

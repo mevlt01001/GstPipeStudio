@@ -147,13 +147,13 @@ void RunFlow::Forget() {
 void RunFlow::Tell(const std::optional<engine::Explanation>& explanation) {
   if (explanation == explanation_) return;
   explanation_ = explanation;
-  const auto help = remedy();
+  const auto help = Help();
   views_.live.Explain(explanation,
                       help ? doc::WordOf(*help) + " and Run Again" : "");
   MarkBoxes();
 }
 
-std::optional<doc::Remedy> RunFlow::remedy() const {
+std::optional<doc::Remedy> RunFlow::Help() const {
   auto help = explanation_ ? doc::RemedyOf(*explanation_) : std::nullopt;
   if (help && !doc::Fits(*help, session_.graph())) help.reset();
   return help;

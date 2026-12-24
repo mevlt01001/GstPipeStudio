@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/panes/livepane.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <optional>
@@ -103,9 +104,9 @@ class LivePane::Box : public QFrame {
     setVisible(e.has_value());
     if (!e) return;
     const bool trouble = e->kind == Kind::kTrouble;
-    tone_ = trouble                    ? doc::Tone::kWarning
-            : e->kind == Kind::kFine   ? doc::Tone::kGood
-                                       : doc::Tone::kLive;
+    tone_ = trouble                  ? doc::Tone::kWarning
+            : e->kind == Kind::kFine ? doc::Tone::kGood
+                                     : doc::Tone::kLive;
     setObjectName(trouble ? "Trouble" : "Goes");
     style()->unpolish(this);
     style()->polish(this);
@@ -304,8 +305,7 @@ void LivePane::FillTable() {
   };
   for (int r = 0; r < table_->rowCount(); ++r) {
     const doc::Row& row = rows[static_cast<std::size_t>(r)];
-    const bool found =
-        explanation_ && row.element == explanation_->element;
+    const bool found = explanation_ && row.element == explanation_->element;
     const QBrush under = found ? QBrush(c.warning_soft) : QBrush();
     QTableWidgetItem* name = cell(r, 0);
     if (name->text() != Q(row.element)) {
@@ -330,9 +330,9 @@ void LivePane::FillTable() {
   if (others) {
     int wide = kNameWidth;
     for (const doc::Row& row : rows) {
-      wide = std::max(wide,
-                      table_->fontMetrics().horizontalAdvance(Q(row.element)) +
-                          kNameRound);
+      wide = std::max(
+          wide,
+          table_->fontMetrics().horizontalAdvance(Q(row.element)) + kNameRound);
     }
     table_->setColumnWidth(0, std::min(wide, kNamesMost));
   }

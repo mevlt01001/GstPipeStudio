@@ -88,7 +88,8 @@ struct Snapshot {
       failure;  // the first problem a pad handler met after Create()
   std::vector<model::SrcPadKey>
       missing_pads;  // planned src pads that never appeared (see CheckMissing)
-  std::vector<model::SrcPadKey> free_src_pads;  // src pads left without a link
+  std::vector<model::SrcPadKey>
+      free_src_pads;  // src pads left without a link, but for spare ones
   std::vector<LinkRefusal> refused_links;
 };
 
@@ -99,7 +100,7 @@ struct Disagreement {
       message;  // "scale gives I420, but the link behind it asks for RGB"
   std::vector<std::string> between;  // installed factories that turn one into
                                      // the other, the usual one first
-  bool before_caps = false;  // the caps on the link ask, not an element
+  bool before_caps = false;          // the caps on the link ask, not an element
 };
 
 struct BusEvent {
@@ -126,6 +127,10 @@ struct PadState {
   model::PadPresence presence = model::PadPresence::kAlways;
   bool is_src = false, linked = false, temporary_end = false,
        unknown_data = false;
+  // It came by itself beside an output that is linked, and the plan does not
+  // name it: a camera's sound, a film's second language. GStreamer goes on
+  // without it.
+  bool spare = false;
   std::int64_t passed = -1;  // buffers since the start; negative: not counted
                              // (Options::meter)
   std::string caps, allowed;

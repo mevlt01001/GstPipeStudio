@@ -33,17 +33,15 @@ int main() {
   g.Add(Graph::Link{{"v1", "src", -1}, {"queue", "sink"}, "video/x-raw", {}});
 
   std::puts("-- two formats that do not meet: the element that makes them");
-  gps::engine::Diagnostic d{"v1", "src", "v1 gives I420, but …", true,
-                            {"identity", "tee"}, true};
+  gps::engine::Diagnostic d{
+      "v1", "src", "v1 gives I420, but …", true, {"identity", "tee"}, true};
   const std::optional<Remedy> between = RemedyOf(d);
-  GPS_CHECK(between ==
-            Remedy(PutBehind{"identity", {"v1", "src", -1}, true}));
+  GPS_CHECK(between == Remedy(PutBehind{"identity", {"v1", "src", -1}, true}));
   GPS_CHECK_EQ(WordOf(*between), "Put identity behind v1");
   GPS_CHECK(Fits(*between, g));
   Editor editor(g, engine);
   GPS_CHECK(!Do(editor, *between));
-  GPS_CHECK(g.links().size() == 2 &&
-            g.links()[0].src.element == "identity_0" &&
+  GPS_CHECK(g.links().size() == 2 && g.links()[0].src.element == "identity_0" &&
             g.links()[0].caps == "video/x-raw" && g.links()[1].caps.empty());
 
   std::puts("-- nothing is known to help, or it is not in this document");

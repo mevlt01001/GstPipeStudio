@@ -1,8 +1,7 @@
 // pace.h – how each box of a running pipeline keeps up.
-// Secret: what is told of a box that several elements are drawn in (the one that
-// works longest), and which share of the time between two pictures an element
-// needs.
-// SPDX-License-Identifier: MIT
+// Secret: what is told of a box that several elements are drawn in (the one
+// that works longest), and which share of the time between two pictures an
+// element needs. SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_PACE_PACE_H_
 #define GPS_DOC_PACE_PACE_H_
 

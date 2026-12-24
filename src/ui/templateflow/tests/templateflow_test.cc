@@ -1,6 +1,8 @@
 // templateflow_test.cc – ui.templateflow: what a template's menu does to its
 // file.
 // SPDX-License-Identifier: MIT
+#include "ui/templateflow/templateflow.h"
+
 #include <cstdio>
 #include <optional>
 #include <string>
@@ -18,7 +20,6 @@
 #include "os/files/files.h"
 #include "qtui/prompt.h"
 #include "testing/check.h"
-#include "ui/templateflow/templateflow.h"
 
 namespace {
 

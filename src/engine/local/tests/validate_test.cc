@@ -112,7 +112,14 @@ void ChainAndDemux() {
             v->template_name == "video_%u" && Starts(v->caps, "image/jpeg"));
   GPS_CHECK(Pad(r, "dm", "audio_%u#0") &&
             Starts(Pad(r, "dm", "audio_%u#0")->caps, "audio/x-raw"));
-  GPS_CHECK(Contains(g_log, "temporary end"));
+  GPS_CHECK(Contains(g_log, "temporary end") && !v->spare && !r.complete);
+
+  std::puts("-- its video is linked: it plays without its sound");
+  d.elements.push_back(El("out", "fakesink"));
+  d.links.push_back(Ln("dm", "video_%u#0", "out", "sink"));
+  r = Validate(d);
+  GPS_CHECK(r.status == Status::kOk && r.complete);
+  GPS_CHECK(Pad(r, "dm", "audio_%u#0") && Pad(r, "dm", "audio_%u#0")->spare);
 }
 
 void RequestPads() {

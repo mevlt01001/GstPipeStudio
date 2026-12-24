@@ -1,7 +1,7 @@
-// remedy.h – the one edit that gets rid of a trouble, for a button that does it.
-// Secret: which edit a check's diagnostic or a run's explanation stands for,
-// how it is said in a few words, and when the document has no place for it.
-// SPDX-License-Identifier: MIT
+// remedy.h – the one edit that gets rid of a trouble, for a button that does
+// it. Secret: which edit a check's diagnostic or a run's explanation stands
+// for, how it is said in a few words, and when the document has no place for
+// it. SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_REMEDY_REMEDY_H_
 #define GPS_DOC_REMEDY_REMEDY_H_
 

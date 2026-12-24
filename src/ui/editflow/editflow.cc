@@ -208,9 +208,8 @@ void EditFlow::Mend(const doc::Remedy& remedy, std::function<void()> done) {
   WithFactories(
       put ? std::vector<std::string>{put->factory} : std::vector<std::string>{},
       [this, remedy, done = std::move(done)] {
-        if (const doc::Why why = Put([&remedy](doc::Editor& e) {
-              return doc::Do(e, remedy);
-            })) {
+        if (const doc::Why why =
+                Put([&remedy](doc::Editor& e) { return doc::Do(e, remedy); })) {
           hooks_.say(*why);
         } else {
           done();

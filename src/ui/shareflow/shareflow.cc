@@ -101,9 +101,10 @@ void ShareFlow::CopyLink() {
   const doc::SharedLink link =
       doc::LinkTo(std::get<model::Graph>(opened), home_);
   Copy(link.url);
-  hooks_.say("Copied a link that shows the pipeline in a browser. The pipeline "
-             "is in the link itself: nothing was sent." +
-             LeftOut(link.left_out));
+  hooks_.say(
+      "Copied a link that shows the pipeline in a browser. The pipeline "
+      "is in the link itself: nothing was sent." +
+      LeftOut(link.left_out));
 }
 
 }  // namespace gps::ui

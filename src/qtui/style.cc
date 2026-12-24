@@ -20,8 +20,8 @@
 namespace gps::qtui {
 namespace {
 
-constexpr int kBox = 16;      // to tick
-constexpr double kSign = 14;  // an arrow, a tick
+constexpr int kBox = 16;          // to tick
+constexpr double kSign = 14;      // an arrow, a tick
 constexpr int kFieldHeight = 28;  // a choice, as the sheet's line to type in
 constexpr double kFieldRadius = 7;
 constexpr int kFieldSide = 6;  // its words, further from the edge than Qt's
@@ -113,10 +113,10 @@ void Style::drawComplexControl(ComplexControl control,
   const QRectF box = QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5);
   painter->save();
   painter->setRenderHint(QPainter::Antialiasing);
-  painter->setPen(!on                         ? c.line
-                  : marked                    ? c.accent
+  painter->setPen(!on                           ? c.line
+                  : marked                      ? c.accent
                   : is(QStyle::State_MouseOver) ? c.line_strong
-                                              : c.outline);
+                                                : c.outline);
   painter->setBrush(c.background);
   painter->drawRoundedRect(box, kFieldRadius, kFieldRadius);
   Sign(*painter, Icon::kDown,
@@ -128,8 +128,7 @@ void Style::drawComplexControl(ComplexControl control,
 QRect Style::subControlRect(ComplexControl control,
                             const QStyleOptionComplex* option, SubControl part,
                             const QWidget* widget) const {
-  const QRect rect =
-      QProxyStyle::subControlRect(control, option, part, widget);
+  const QRect rect = QProxyStyle::subControlRect(control, option, part, widget);
   const bool words = control == CC_ComboBox && part == SC_ComboBoxEditField;
   return words ? rect.adjusted(kFieldSide, 0, 0, 0) : rect;
 }

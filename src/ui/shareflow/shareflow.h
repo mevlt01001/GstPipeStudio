@@ -20,7 +20,7 @@ namespace gps::ui {
 class ShareFlow {
  public:
   struct Hooks {
-    std::function<QImage()> drawn;  // the canvas, all of it
+    std::function<QImage()> drawn;      // the canvas, all of it
     std::function<std::string()> name;  // the document's
     std::function<void(const std::string&)> say;
   };

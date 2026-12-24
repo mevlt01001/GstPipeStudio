@@ -38,8 +38,8 @@ QMenu* TemplateFlow::ShowMenu(const std::string& name, const QPoint& at) {
   if (!file) return nullptr;
   auto* menu = new QMenu(window_);
   menu->setAttribute(Qt::WA_DeleteOnClose);
-  const auto add = [&](const char* text, void (TemplateFlow::*does)(
-                                             const std::string&)) {
+  const auto add = [&](const char* text,
+                       void (TemplateFlow::*does)(const std::string&)) {
     connect(menu->addAction(text), &QAction::triggered, this,
             [this, does, name] { (this->*does)(name); });
   };
@@ -55,7 +55,8 @@ QMenu* TemplateFlow::ShowMenu(const std::string& name, const QPoint& at) {
 }
 
 std::optional<std::string> TemplateFlow::FileOf(const std::string& name) {
-  for (const auto& file : doc::TemplateFiles(hooks_.folder(), kept_.libraries)) {
+  for (const auto& file :
+       doc::TemplateFiles(hooks_.folder(), kept_.libraries)) {
     if (file.name == name) return file.path;
   }
   prompt_.ShowError("The template " + name + " is not there any more.");

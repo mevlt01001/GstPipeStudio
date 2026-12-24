@@ -55,9 +55,9 @@ int main() {
   for (Command c : {Command::kSave, Command::kUndo, Command::kDelete}) {
     GPS_CHECK(Off(c, s, "Stop the run to edit"));
   }
-  for (Command c : {Command::kCopy, Command::kSelectAll, Command::kArrange,
-                    Command::kSavePicture, Command::kCopyLaunch,
-                    Command::kCopyLink}) {
+  for (Command c :
+       {Command::kCopy, Command::kSelectAll, Command::kArrange,
+        Command::kSavePicture, Command::kCopyLaunch, Command::kCopyLink}) {
     GPS_CHECK(WhyOff(c, s).empty());  // they change nothing
   }
   GPS_CHECK(Off(Command::kCloseTab, s, "Stop the run to close it"));

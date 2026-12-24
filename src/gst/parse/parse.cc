@@ -469,7 +469,8 @@ model::Imported FromText(const doc::Described& described,
     if (!l.caps.empty()) l.caps = NormalCaps(l.caps);
   }
   out.not_installed = std::move(not_installed);
-  out.warnings.insert(out.warnings.begin(), os::Say(NotInstalled(out.not_installed)));
+  out.warnings.insert(out.warnings.begin(),
+                      os::Say(NotInstalled(out.not_installed)));
   return out;
 }
 

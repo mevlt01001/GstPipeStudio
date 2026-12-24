@@ -167,9 +167,8 @@ void ProblemsPane::Show(const std::vector<doc::Problem>& problems,
   for (const doc::Problem& p : problems) {
     Entry entry{p.is_error, p.element, p.text, p.more};
     if (p.remedy) {
-      entry.ways.emplace_back(doc::WordOf(*p.remedy), [this, r = *p.remedy] {
-        emit RemedyWanted(r);
-      });
+      entry.ways.emplace_back(doc::WordOf(*p.remedy),
+                              [this, r = *p.remedy] { emit RemedyWanted(r); });
     }
     if (!p.command.empty()) {
       entry.ways.emplace_back("Copy the Command", [this, command = p.command] {

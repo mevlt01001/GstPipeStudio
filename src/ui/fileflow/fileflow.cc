@@ -62,9 +62,9 @@ void FileFlow::Replace(const std::string& path, Opening open) {
 }
 
 bool FileFlow::Import() {
-  const auto text = prompt_.AskLines(
-      "New from gst-launch",
-      "A gst-launch-1.0 command, or a link to a pipeline:");
+  const auto text =
+      prompt_.AskLines("New from gst-launch",
+                       "A gst-launch-1.0 command, or a link to a pipeline:");
   if (!text) return false;
   if (doc::IsLink(*text)) return OpenLink(*text);
   if (doc::NormalizeLaunch(*text).empty()) {

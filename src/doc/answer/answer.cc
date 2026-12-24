@@ -112,7 +112,7 @@ std::string Links(const engine::Report& r, const model::Plan& plan) {
     if (pad.linked && link != plan.links.end()) {
       add(pad, link->sink.element);
     } else if (pad.temporary_end) {
-      add(pad, "(free)");
+      add(pad, pad.spare ? "(not used)" : "(free)");
     }
   }
   std::size_t width = 0;

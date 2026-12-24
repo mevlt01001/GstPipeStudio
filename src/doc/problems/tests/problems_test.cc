@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
 #include "os/packages/packages.h"
@@ -41,8 +42,8 @@ Validation RefusedLink(const std::string& reason,
       "-> volume.sink: " +
       reason;
   v.report.refused = {{{"scale", "src", -1}, {"volume", "sink"}, reason}};
-  v.report.diagnostics = {{"scale", "src", "scale.src -> volume.sink: " + reason,
-                           true, between}};
+  v.report.diagnostics = {
+      {"scale", "src", "scale.src -> volume.sink: " + reason, true, between}};
   v.report.pads = {Pad("scale", true, false), Pad("volume", false, false)};
   return v;
 }
@@ -58,8 +59,8 @@ int main() {
   GPS_CHECK_EQ(p.size(), 1U);
   GPS_CHECK_EQ(p[0].element, "scale");
   GPS_CHECK_EQ(p[0].text, words);
-  GPS_CHECK(p[0].remedy && WordOf(*p[0].remedy) ==
-                               "Put videoconvert behind scale");
+  GPS_CHECK(p[0].remedy &&
+            WordOf(*p[0].remedy) == "Put videoconvert behind scale");
   GPS_CHECK_EQ(gps::doc::ErrorsIn(p), 1);
   p = ProblemsOf(RefusedLink("the sink pad is already linked"));
   GPS_CHECK_EQ(p.size(), 1U);
@@ -78,19 +79,17 @@ int main() {
             p[0].remedy);
 
   std::puts("-- what is not installed: each at its place, one command");
-  const gps::os::Absent no_x264{
-      "x264enc", "gstreamer1.0-plugins-ugly", "",
-      "x264enc is not installed.",
-      "sudo apt install gstreamer1.0-plugins-ugly"};
-  const gps::os::Absent typo{"fakesnk", "", "fakesink",
-                             "There is no fakesnk.", ""};
+  const gps::os::Absent no_x264{"x264enc", "gstreamer1.0-plugins-ugly", "",
+                                "x264enc is not installed.",
+                                "sudo apt install gstreamer1.0-plugins-ugly"};
+  const gps::os::Absent typo{"fakesnk", "", "fakesink", "There is no fakesnk.",
+                             ""};
   Validation absent;
   absent.report.status = Status::kError;
   absent.report.message = gps::os::Say({no_x264, typo});
   absent.report.absent = {no_x264, typo};
-  absent.report.diagnostics = {
-      {"encoder", "", gps::os::Say({no_x264}), true},
-      {"end", "", gps::os::Say({typo}), true}};
+  absent.report.diagnostics = {{"encoder", "", gps::os::Say({no_x264}), true},
+                               {"end", "", gps::os::Say({typo}), true}};
   p = ProblemsOf(absent);
   GPS_CHECK(p.size() == 2 && p[0].element == "encoder" &&
             p[1].element == "end" && p[1].command.empty());

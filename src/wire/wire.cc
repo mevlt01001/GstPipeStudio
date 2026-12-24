@@ -189,6 +189,7 @@ void Fields(V& v, engine::PadReport& p) {
   v("linked", p.linked);
   v("temporaryEnd", p.temporary_end);
   v("unknownData", p.unknown_data);
+  v("spare", p.spare);
   v("caps", p.caps);
   v("allowed", p.allowed);
   v("allowedStructures", p.allowed_structures);
@@ -587,6 +588,7 @@ void Fields(V& v, BriefPad& b) {
     v("linked", p.linked);
     v("temporaryEnd", p.temporary_end);
     v("unknownData", p.unknown_data);
+    v("spare", p.spare);
     v("allowed", Brief(p.allowed));
   }
   v("caps", Brief(p.caps));

@@ -99,7 +99,7 @@ Passed PassedOf(const std::string& element,
       if (pad.passed > 0 && !p.in) p.in = &pad;
     } else if (pad.passed > 0) {
       p.out = true;
-    } else if ((pad.linked || pad.temporary_end) && !p.silent) {
+    } else if ((pad.linked || pad.temporary_end) && !pad.spare && !p.silent) {
       p.silent = &pad;
     }
   }
@@ -111,6 +111,29 @@ std::string Data(const std::string& caps) {
     return "pictures";
   }
   return caps.starts_with("audio/") ? "sound" : "data";
+}
+
+// An encoder that looks far ahead gives its first picture after dozens. Behind
+// a tee nothing more comes by then: the other branch is full, and waits for it.
+bool LooksAhead(const Element& e) {
+  return (e.factory == "x264enc" || e.factory == "x265enc") &&
+         !e.props.contains("tune");
+}
+
+// The element before it whose stream goes more than one way, "": none does.
+std::string ForkBefore(const model::Plan& plan, std::string element) {
+  for (std::size_t steps = 0; steps < plan.links.size(); ++steps) {
+    const auto in = std::ranges::find(
+        plan.links, element,
+        [](const model::Plan::Link& l) { return l.sink.element; });
+    if (in == plan.links.end()) return "";
+    element = in->src.element;
+    if (std::ranges::count(plan.links, element,
+                           [](const auto& l) { return l.src.element; }) > 1) {
+      return element;
+    }
+  }
+  return "";
 }
 
 // Sources of the same kind share a sentence and its question.
@@ -174,6 +197,14 @@ Silence SilenceOf(const model::Plan& plan,
       return {e->name, "A queue is missing: the branches after " + e->name +
                            " wait for each other. Put a queue at the "
                            "beginning of each."};
+    }
+    if (const std::string fork = ForkBefore(plan, e->name);
+        !fork.empty() && LooksAhead(*e)) {
+      return {e->name, e->name +
+                           " wants dozens of pictures before it gives the "
+                           "first, and the other branch of " +
+                           fork +
+                           " cannot wait for it. Set its tune to zerolatency."};
     }
     const std::string data = Data(passed.in->caps);
     if (passed.out) {

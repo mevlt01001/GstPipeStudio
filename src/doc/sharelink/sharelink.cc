@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 #include "doc/sharelink/sharelink.h"
 
-#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -41,8 +40,8 @@ constexpr std::string_view kBefore =
     "format=(string)NV12, width=(int)1280, height=(int)720, "
     "framerate=(fraction)30/1\n\n[link:1]\nsrc=queue_1\nsrcpad=src\n"
     "sink=autovideosink_2\nsinkpad=sink\n";
-constexpr std::size_t kPlain = 128;            // the most bytes as they are
-constexpr std::size_t kShortest = 4;           // the same as before, at least
+constexpr std::size_t kPlain = 128;   // the most bytes as they are
+constexpr std::size_t kShortest = 4;  // the same as before, at least
 constexpr std::size_t kLongest = 127 + kShortest;
 constexpr std::size_t kFarthest = 0xFFFF;
 constexpr int kTries = 64;  // earlier places looked at for the longest
@@ -124,8 +123,8 @@ std::optional<std::string> Unpacked(std::string_view packed) {
   while (!packed.empty()) {
     const std::size_t what = Byte(packed[0]);
     packed.remove_prefix(1);
-    const std::size_t length = what < kPlain ? what + 1
-                                             : what - kPlain + kShortest;
+    const std::size_t length =
+        what < kPlain ? what + 1 : what - kPlain + kShortest;
     if (what < kPlain) {
       if (packed.size() < length) return std::nullopt;
       all += packed.substr(0, length);
@@ -206,10 +205,9 @@ bool IsLink(const std::string& text) {
 std::variant<model::Graph, std::string> FromLink(const std::string& link) {
   const std::string_view alone = Alone(link);
   const std::size_t mark = alone.find(kMark);
-  const std::string packed =
-      mark == std::string_view::npos
-          ? ""
-          : Bytes(alone.substr(mark + kMark.size()));
+  const std::string packed = mark == std::string_view::npos
+                                 ? ""
+                                 : Bytes(alone.substr(mark + kMark.size()));
   if (!packed.empty() && packed[0] > kWay) {
     return "This link was made by a newer GstPipeStudio: update yours to open "
            "it";

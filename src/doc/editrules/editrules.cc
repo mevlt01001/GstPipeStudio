@@ -414,8 +414,7 @@ std::variant<Editor::Added, std::string> Editor::AddAfter(
   if (!why) return added;
   const auto only = LinkedSrc(graph_, element, "");
   if (!pad.empty() || !std::holds_alternative<SrcPadKey>(only)) return *why;
-  if (auto between =
-          PutBetween(name, std::get<SrcPadKey>(only), before_caps)) {
+  if (auto between = PutBetween(name, std::get<SrcPadKey>(only), before_caps)) {
     return *between;
   }
   return added;

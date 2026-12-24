@@ -213,6 +213,7 @@ PadReport ReportOf(const gst::PadState& p) {
   r.linked = p.linked;
   r.temporary_end = p.temporary_end;
   r.unknown_data = p.unknown_data;
+  r.spare = p.spare;
   r.caps = p.caps;
   r.allowed = p.allowed;
   r.allowed_structures = p.allowed_structures;
@@ -410,8 +411,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
             f.at_sink
                 ? Diagnostic{f.sink.element, f.sink.name, RefusalText(f), true}
                 : Diagnostic{f.src.element, model::PadText(f.src),
-                             RefusalText(f), true, f.between,
-                             f.before_caps});
+                             RefusalText(f), true, f.between, f.before_caps});
       }
       for (const model::SrcPadKey& m : snap.missing_pads) {
         r.diagnostics.push_back(

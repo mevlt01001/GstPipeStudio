@@ -31,10 +31,16 @@ int main(int argc, char** argv) {
   GPS_CHECK(note && note->text().contains("Settings"));
 
   std::puts("-- what was done, as a sentence, with who did it");
-  done = {{.at = 1700000060, .who = "claude-code", .told = "added queue_1",
-           .ok = true, .in_window = true},
-          {.at = 1700000000, .who = "", .told = "could not build the element",
-           .ok = false, .in_window = false}};
+  done = {{.at = 1700000060,
+           .who = "claude-code",
+           .told = "added queue_1",
+           .ok = true,
+           .in_window = true},
+          {.at = 1700000000,
+           .who = "",
+           .told = "could not build the element",
+           .ok = false,
+           .in_window = false}};
   pane.Look();
   GPS_CHECK(pane.list().isVisible() && pane.list().count() == 2);
   GPS_CHECK(pane.list().item(0)->text() == "Added queue_1");

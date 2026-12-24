@@ -67,7 +67,7 @@ class RunFlow : public QObject {
   void EndNow();                     // stopped and waited for: closing
 
   // What would help the run along, of this document's own elements.
-  std::optional<doc::Remedy> remedy() const;
+  std::optional<doc::Remedy> Help() const;
 
   bool validating() const { return schedule_.running(); }
   bool running() const { return run_.has_value(); }

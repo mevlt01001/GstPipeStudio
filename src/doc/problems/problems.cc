@@ -38,10 +38,10 @@ Problem Refused(const engine::LinkRefusal& link) {
   const std::string& from = link.src.element;
   // The engine's own sentence tells of both sides when the formats are why.
   if (link.reason.starts_with(from + " ")) return {from, link.reason, ""};
-  return {from,
-          "Cannot be linked to " + link.sink.element + ". " +
-              Sentence(link.reason),
-          ""};
+  return {
+      from,
+      "Cannot be linked to " + link.sink.element + ". " + Sentence(link.reason),
+      ""};
 }
 
 // The edit for what is wrong at this link.
@@ -112,8 +112,8 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
     }
   }
   if (r.status != Status::kOk && ErrorsIn(found) == 0) {
-    found.insert(found.begin(), {r.error_element,
-                                 Sentence(r.message, r.error_element), ""});
+    found.insert(found.begin(),
+                 {r.error_element, Sentence(r.message, r.error_element), ""});
   }
 
   if (found.empty()) {
@@ -144,7 +144,10 @@ std::optional<Problem> ProblemOf(const engine::RunResult& ended) {
   return Problem{ended.element,
                  ended.message.empty() ? "The run ended, and nothing says why."
                                        : Sentence(ended.message, ended.element),
-                 "", true, std::nullopt, os::InstallCommand(ended.absent)};
+                 "",
+                 true,
+                 std::nullopt,
+                 os::InstallCommand(ended.absent)};
 }
 
 int ErrorsIn(const std::vector<Problem>& problems) {

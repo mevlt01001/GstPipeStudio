@@ -25,6 +25,7 @@
 #include "doc/editrules/editrules.h"
 #include "doc/hotexit/hotexit.h"
 #include "doc/panechoice/panechoice.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/standing/standing.h"
 #include "doc/view/view.h"
@@ -496,7 +497,7 @@ bool Document::untouched() const {
 bool Document::idle() const { return busy_ == 0 && runs_.idle(); }
 
 void Document::MendAndRun() {
-  const auto remedy = runs_.remedy();
+  const auto remedy = runs_.Help();
   if (!remedy) return;
   if (runs_.running()) {
     mending_ = remedy;

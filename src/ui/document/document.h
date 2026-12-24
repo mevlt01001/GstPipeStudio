@@ -23,8 +23,8 @@
 #include "doc/backups/backups.h"
 #include "doc/hotexit/hotexit.h"
 #include "doc/library/library.h"
-#include "doc/remedy/remedy.h"
 #include "doc/panechoice/panechoice.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/standing/standing.h"
 #include "doc/view/view.h"
@@ -167,7 +167,7 @@ class Document : public QWidget {
   int number_ = 1;
   int serial_;
   int busy_ = 0;
-  std::optional<doc::Remedy> mending_;  // when the run that is stopped ends
+  std::optional<doc::Remedy> mending_;    // when the run that is stopped ends
   std::optional<doc::HotExit> hot_exit_;  // none: hot exit is off
   QTimer backup_timer_;                   // when its Write is due
   doc::PaneChoice pane_;

@@ -40,10 +40,10 @@
 #include "doc/standing/standing.h"
 #include "doc/support/support.h"
 #include "engine/api/api.h"
-#include "model/catalog/catalog.h"
 #include "forge/store/store.h"
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
+#include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "os/files/files.h"
 #include "os/toolchain/toolchain.h"
@@ -81,9 +81,9 @@ namespace {
 using commands::Command;
 
 constexpr int kSideWidth = 248;
-constexpr int kCenterWidth = 480;   // a pipeline's tab, at least
-constexpr int kAiName = 40;         // letters of a client's name
-constexpr std::size_t kRecent = 8;  // files of File > Open Recent
+constexpr int kCenterWidth = 480;       // a pipeline's tab, at least
+constexpr int kAiName = 40;             // letters of a client's name
+constexpr std::size_t kRecent = 8;      // files of File > Open Recent
 constexpr std::size_t kActivity = 200;  // things AI clients did, listed
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
@@ -151,16 +151,16 @@ Window::Window(engine::Engine& engine, Folders folders,
            .say = [this](const std::string& text) { Say(text); },
            .own = [this] { return custom_.Editable(); },
            .edit = [this](const std::string& id) { OpenStudio(id); }})) {
-  help_ = new Help(
-      folders_.help,
-      {.pipeline = [this](doc::SupportInfo& info) { Describe(info); },
-       .lacking =
-           [this] {
-             return doc::Lacking(finder_->Factories(),
-                                 os::CanBuild({"gstreamer-1.0"}));
-           },
-       .gstreamer = [this] { return ready_.text; }},
-      *menus_->bar(), this);
+  help_ =
+      new Help(folders_.help,
+               {.pipeline = [this](doc::SupportInfo& info) { Describe(info); },
+                .lacking =
+                    [this] {
+                      return doc::Lacking(finder_->Factories(),
+                                          os::CanBuild({"gstreamer-1.0"}));
+                    },
+                .gstreamer = [this] { return ready_.text; }},
+               *menus_->bar(), this);
   connect(help_, &Help::ExampleWanted, this,
           [this](const std::string& path) { Target().files().OpenCopy(path); });
   auto* templates = new TemplateFlow(
@@ -751,8 +751,8 @@ void Window::Describe(doc::SupportInfo& info) const {
   std::istringstream log(document().log().text());
   for (std::string line; std::getline(log, line);) info.log.push_back(line);
   if (ready_.ready) {
-    info.nvidia_elements = static_cast<int>(
-        std::ranges::count_if(finder_->Factories(), &model::FactoryEntry::nvidia));
+    info.nvidia_elements = static_cast<int>(std::ranges::count_if(
+        finder_->Factories(), &model::FactoryEntry::nvidia));
   }
 }
 

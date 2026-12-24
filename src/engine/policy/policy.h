@@ -103,7 +103,7 @@ Settled settled(const Settling& s);
 std::optional<std::string> UnqueuedFanout(const model::Plan& plan);
 
 // The plan could run as it is: validated ok, pads reported, nothing missing or
-// refused, no src pad left open.
+// refused, no src pad left open but a spare one.
 bool Complete(const Report& report);
 
 }  // namespace gps::engine::policy

@@ -152,7 +152,8 @@ struct LivePipeline::Impl {
     std::string template_name;
     model::PadPresence presence = model::PadPresence::kSometimes;
     bool linked = false, unknown_data = false;
-    int end = -1;  // index into ends
+    bool spare = false;  // as in PadState
+    int end = -1;        // index into ends
   };
   struct End {
     GstElement *bin = nullptr, *typefind = nullptr,
@@ -387,6 +388,8 @@ struct LivePipeline::Impl {
         info.key = l.src;
       }
     }
+    info.spare = !wanted && presence == model::PadPresence::kSometimes &&
+                 LinksLateOutputOf(element_name);
     arrived.insert(info.key);
     pads.push_back(info);
     PadInfo& stored = pads.back();
@@ -412,8 +415,18 @@ struct LivePipeline::Impl {
       Ghost(element_name, stored.pad);
       return;
     }
+    if (stored.spare) {
+      Say("not used: " + model::DisplayName(info.key));
+      return;
+    }
     free_pads.push_back(info.key);
     Say("free src pad: " + model::DisplayName(info.key));
+  }
+
+  bool LinksLateOutputOf(const std::string& element) const {
+    return std::ranges::any_of(plan.links, [&](const model::Plan::Link& l) {
+      return l.src.element == element && l.src.ordinal >= 0;
+    });
   }
 
   // queue ! typefind ! fakesink in a bin of its own, behind a free src pad: it
@@ -511,7 +524,7 @@ struct LivePipeline::Impl {
 
   bool EndsHaveCaps() const {
     for (const PadInfo& p : pads) {
-      if (p.end < 0 || p.unknown_data) continue;
+      if (p.end < 0 || p.unknown_data || p.spare) continue;
       GstPad* sink =
           gst_element_get_static_pad(ends[p.end].fakesink, kEndSinkPad);
       const bool has = HasCaps(sink);
@@ -588,6 +601,7 @@ struct LivePipeline::Impl {
         r.is_src = true;
         r.linked = info.linked;
         r.temporary_end = info.end >= 0;
+        r.spare = info.spare;
         r.unknown_data = info.unknown_data;
         if (meter) r.passed = meter->Passed(info.pad);
         GstPad* read_from = info.end >= 0
@@ -596,6 +610,7 @@ struct LivePipeline::Impl {
                                 : info.pad;
         GstCaps* caps = gst_pad_get_current_caps(
             read_from);  // a free pad has no caps of its own, its end has
+        if (!caps && info.spare) caps = gst_pad_get_current_caps(info.pad);
         r.caps = CapsText(caps);
         if (caps) gst_caps_unref(caps);
         if (read_from != info.pad) gst_object_unref(read_from);
@@ -684,9 +699,8 @@ struct LivePipeline::Impl {
     } else if (!gst_element_link_pads_filtered(
                    ByName(info.key.element), GST_PAD_NAME(info.pad),
                    sink_element, GST_PAD_NAME(sink_pad), filter)) {
-      result =
-          refuse(WhyRefused(info.key.element, info.pad, sink_pad, filter,
-                            [this](GstPad* pad) { return OwnerOf(pad); }));
+      result = refuse(WhyRefused(info.key.element, info.pad, sink_pad, filter,
+                                 [this](GstPad* pad) { return OwnerOf(pad); }));
     }
     if (result == Link::kRefused && requested) {
       gst_element_release_request_pad(sink_element, sink_pad);
@@ -793,9 +807,8 @@ struct LivePipeline::Impl {
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (const PadInfo& info : pads) {
       if (info.pad != src) continue;
-      out = Disagreement{info.key,
-                         model::Sentence(m, info.key.element, taker), m.between,
-                         taker.empty()};
+      out = Disagreement{info.key, model::Sentence(m, info.key.element, taker),
+                         m.between, taker.empty()};
     }
     gst_object_unref(src);
     return out;

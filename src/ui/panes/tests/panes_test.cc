@@ -147,7 +147,8 @@ int main(int argc, char** argv) {
   using gps::engine::Explanation;
   int wanted = 0;
   QObject::connect(&live, &LivePane::WayWanted, [&] { ++wanted; });
-  live.Explain(Explanation{Explanation::Kind::kTrouble, "find-people",
+  live.Explain(Explanation{Explanation::Kind::kTrouble,
+                           "find-people",
                            "find-people cannot keep up.",
                            "Give it a thread of its own.",
                            {}},

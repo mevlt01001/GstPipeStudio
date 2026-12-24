@@ -68,12 +68,11 @@ void DrawDashes(QPainter& p, const routing::Way& way, double thick,
       const double begin = std::max(at * zoom, 0.0);
       const double end = std::min((at + kDash) * zoom, length);
       if (end <= begin) continue;
-      dashes.push_back(QRectF(from + (one * begin), from + (one * end))
-                           .normalized()
-                           .adjusted(-half * std::abs(one.y()),
-                                     -half * std::abs(one.x()),
-                                     half * std::abs(one.y()),
-                                     half * std::abs(one.x())));
+      dashes.push_back(
+          QRectF(from + (one * begin), from + (one * end))
+              .normalized()
+              .adjusted(-half * std::abs(one.y()), -half * std::abs(one.x()),
+                        half * std::abs(one.y()), half * std::abs(one.x())));
     }
     at -= length / zoom + kDash + kGap;  // one may go on round the corner
   }
@@ -100,8 +99,7 @@ void DrawLink(QPainter& p, const routing::Way& way, const LinkFace& face) {
   QPolygonF line;
   for (const routing::Point& at : way) line << PointOf(at);
   p.setRenderHint(QPainter::Antialiasing);
-  p.setPen(
-      QPen(color, thick, Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
+  p.setPen(QPen(color, thick, Qt::SolidLine, Qt::FlatCap, Qt::RoundJoin));
   p.setBrush(Qt::NoBrush);
   p.drawPolyline(line);
 }

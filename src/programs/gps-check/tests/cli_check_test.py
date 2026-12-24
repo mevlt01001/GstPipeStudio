@@ -10,7 +10,7 @@ from clitest import *
 
 PAD = {"element": is_str, "pad": is_str, "identity": is_str, "template": is_str,
        "presence": lambda v: v in ("always", "sometimes", "request"), "isSrc": is_bool, "linked": is_bool,
-       "temporaryEnd": is_bool, "unknownData": is_bool, "caps": is_str, "allowed": is_str,
+       "temporaryEnd": is_bool, "unknownData": is_bool, "spare": is_bool, "caps": is_str, "allowed": is_str,
        "allowedStructures": lambda v: isinstance(v, list)}
 RESULT = {"status": lambda v: v in ("ok", "error", "timeout", "pad-missing"), "message": is_str, "errorElement": is_str,
           "ms": is_num, "pads": lambda v: isinstance(v, list), "missing": lambda v: isinstance(v, list) and all(is_str(x) for x in v),

@@ -26,7 +26,8 @@ Graph Chain(int count) {
   const auto name = [](int i) { return "queue_" + std::to_string(i); };
   for (int i = 0; i < count; ++i) {
     g.Add(Graph::Element{name(i), "queue", "", {}, {}, {}});
-    if (i > 0) g.Add(Graph::Link{{name(i - 1), "src"}, {name(i), "sink"}, "", {}});
+    if (i > 0)
+      g.Add(Graph::Link{{name(i - 1), "src"}, {name(i), "sink"}, "", {}});
   }
   return g;
 }
@@ -46,7 +47,8 @@ std::string Kept(const Graph& graph) {
 void ThereAndBack(const Graph& graph) {
   const std::string link = LinkTo(graph).url;
   GPS_CHECK(IsLink(link));
-  GPS_CHECK(link.find_first_of(" \n=", link.find('#') + 3) == std::string::npos);
+  GPS_CHECK(link.find_first_of(" \n=", link.find('#') + 3) ==
+            std::string::npos);
   const auto back = FromLink("  <" + link + ">\n");
   const auto* why = std::get_if<std::string>(&back);
   GPS_CHECK_EQ(why ? *why : WriteConf(std::get<Graph>(back)), Kept(graph));
@@ -66,7 +68,7 @@ int main() {
   ThereAndBack(Chain(24));
   ThereAndBack(With("ğü \"x\"\n\\"));
   ThereAndBack(With(std::string(1000, 'a')));  // the same again and again
-  std::string all;                              // nothing the same
+  std::string all;                             // nothing the same
   for (int i = 0; i < 700; ++i) {
     all += static_cast<char>(33 + (i * i + 7 * i) % 90);
   }
@@ -78,8 +80,8 @@ int main() {
   std::puts("-- what is private stays here, and it is said");
   const auto cam = LinkTo(With("rtsp://ana:secret@10.0.0.4/live"));
   GPS_CHECK_EQ(cam.left_out.size(), std::size_t{1});
-  GPS_CHECK(!gps::testing::Contains(WriteConf(std::get<Graph>(FromLink(cam.url))),
-                                    "secret"));
+  GPS_CHECK(!gps::testing::Contains(
+      WriteConf(std::get<Graph>(FromLink(cam.url))), "secret"));
 
   std::puts("-- a link that was sent once");
   const std::string sent =

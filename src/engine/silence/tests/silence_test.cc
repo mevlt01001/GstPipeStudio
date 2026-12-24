@@ -151,7 +151,7 @@ int main() {
   GPS_CHECK(w.Ask(40).element.empty() &&
             gps::testing::Contains(w.Ask(40).message, "in 40 ms"));
 
-  std::puts("-- branches that wait for each other; an input without a link");
+  std::puts("-- branches that wait for each other");
   Case t;
   t.plan.elements = {El("s", "udpsrc"), El("t", "work"), El("x", "work"),
                      El("y", "work")};
@@ -163,6 +163,27 @@ int main() {
   Says(t.Ask(), "t",
        "A queue is missing: the branches after t wait for each other. Put a "
        "queue at the beginning of each.");
+
+  std::puts("-- an encoder that looks far ahead, behind a tee");
+  Case e;
+  e.plan.elements = {El("s", "udpsrc"), El("t", "work"), El("q", "queue"),
+                     El("x", "work"),   El("c", "work"), El("enc", "x264enc")};
+  e.Link("s", "t"), e.Link("t", "q"), e.Link("q", "x");
+  e.Link("t", "c"), e.Link("c", "enc");
+  e.Pad("s", "src", true, 9);
+  e.Pad("t", "src_0", true, 9), e.Pad("t", "src_1", true, 9);
+  e.Pad("q", "src", true, 9), e.Pad("c", "src", true, 9);
+  e.Pad("enc", "sink", false, 9, "video/x-raw");
+  e.Pad("enc", "src", true, 0);
+  Says(e.Ask(), "enc",
+       "enc wants dozens of pictures before it gives the first, and the other "
+       "branch of t cannot wait for it. Set its tune to zerolatency.");
+  e.plan.elements.back().props["tune"] = "zerolatency";
+  Says(e.Ask(), "enc",
+       "enc took pictures in but let none out in 10 s. Look at its "
+       "properties.");
+
+  std::puts("-- an input without a link");
   Case u;
   u.plan.elements = {El("q", "work"), El("k", "work")};
   u.Link("q", "k");
