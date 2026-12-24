@@ -87,7 +87,21 @@ def main():
         # A shell without quotes hands on every word by itself.
         for args in (["--output", "a.conf", "videotestsrc", "!", "fakesink"], ["videotestsrc", "!", "--output", "a.conf", "fakesink"]):
             code, d = tool("gps-import", *args)
-            check(code == 2 and d["error"].endswith(': gps-import --output a.conf "videotestsrc ! fakesink"'), f"{args}: {code} {d}")
+            check(code == 2 and d["error"].endswith(": gps-import --output a.conf 'videotestsrc ! fakesink'"), f"{args}: {code} {d}")
+        # The command it offers is typed into the same shell, and gives what was meant.
+        def typed(command):
+            p = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=60, cwd=tmp,
+                               env={**os.environ, "PATH": bin_dir + ":" + os.environ["PATH"]})
+            return p.returncode, json.loads(p.stdout)
+        for value, meant in (('"Hello big world"', "Hello big world"), (r'''"It's \"so\" big"''', '''It's "so" big'''),
+                             ("'a ! b | c'", "a ! b | c"), ("plain", "plain")):
+            code, d = typed(f"gps-import --output 'my file.conf' --probe-ms 5 videotestsrc ! 'video/x-raw, width=64' ! filesink location={value}")
+            offered = d["error"].partition("arrives: ")[2]
+            check(code == 2 and offered.startswith("gps-import --output 'my file.conf' --probe-ms 5 "), f"offered: {code} {d}")
+            code, d = typed(offered)
+            conf = open(os.path.join(tmp, "my file.conf")).read() if code == 0 else ""
+            check((d.get("elements"), d.get("links"), d.get("warnings")) == (2, 1, []) and f"\nprop.location={meant}\n" in conf and
+                  "width=(int)64" in conf, f"{offered}: {code} {d}\n{conf}")
         for ms in ("-1", "10001", "x", ""):
             code, d = tool("gps-import", "--output", out, "--probe-ms", ms, "videotestsrc ! fakesink")
             check(code == 2 and d == {"error": "--probe-ms must be 0–10000"}, f"probe {ms!r}: {code} {d}")

@@ -200,6 +200,18 @@ std::string ProgramFolder() {
   return program.substr(0, program.find_last_of('/'));
 }
 
+std::string InShell(const std::string& word) {
+  constexpr std::string_view kPlain =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-./"
+      ":=,+@%";
+  if (!word.empty() && word.find_first_not_of(kPlain) == std::string::npos) {
+    return word;
+  }
+  std::string quoted = "'";
+  for (const char c : word) quoted += c == '\'' ? "'\\''" : std::string(1, c);
+  return quoted + "'";
+}
+
 std::string Version() { return GPS_VERSION; }
 
 bool Answered(int argc, char** argv, std::string help,

@@ -31,6 +31,11 @@ int main() {
   GPS_CHECK(!gps::os::Answered(2, not_asked, "", "") &&
             !gps::os::Answered(1, asked, "", ""));
 
+  GPS_CHECK_EQ(gps::os::InShell("/srv/door-1.conf"), "/srv/door-1.conf");
+  GPS_CHECK_EQ(gps::os::InShell("a ! b"), "'a ! b'");
+  GPS_CHECK_EQ(gps::os::InShell("it's"), R"('it'\''s')");
+  GPS_CHECK_EQ(gps::os::InShell(""), "''");
+
   gps::os::CatchStopSignals(60'000);
   GPS_CHECK(!gps::os::StopRequested());
   raise(SIGTERM);
