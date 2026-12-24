@@ -16,6 +16,7 @@
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
 #include "model/graph/graph.h"
+#include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/files/files.h"
@@ -59,7 +60,11 @@ int main() {
   const doc::Shown e = doc::BoxShows(s, library, "src");
   const auto* ev = std::get_if<doc::ElementView>(&e);
   GPS_CHECK(ev && ev->info.entry.factory == "videotestsrc" &&
-            ev->values.at("pattern") == "ball");
+            ev->values.at("pattern") == "ball" &&
+            ev->kind == gps::model::Kind::kSource);
+  const auto kinds = doc::KindsOf(s, library, {"videotestsrc"});  // the user's
+  GPS_CHECK(kinds.at("src") == gps::model::Kind::kOwn &&
+            !kinds.contains("lost"));
   const doc::Shown r = doc::BoxShows(s, library, "cam#1");
   const auto* rv = std::get_if<doc::ReferenceView>(&r);
   GPS_CHECK(rv && rv->template_name == "cam" &&

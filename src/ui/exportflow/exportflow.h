@@ -1,8 +1,8 @@
 // exportflow.h – the open document made into a shared library, from the window.
 // Secret: what is asked before (qtui::Prompt::AskPackage), how ship.package
 // runs off the GUI thread and is stopped, and where what it says is shown: the
-// compiler's lines in the Log, the outcome there and in the status bar, a
-// failure as an error.
+// compiler's lines in the log, the outcome there and in the strip, a failure as
+// an error.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_EXPORTFLOW_EXPORTFLOW_H_
 #define GPS_UI_EXPORTFLOW_EXPORTFLOW_H_
@@ -18,8 +18,6 @@
 #include "qtui/prompt.h"
 #include "ship/package/package.h"
 
-class QTabWidget;
-
 namespace gps::ui {
 
 class LogPane;
@@ -34,10 +32,9 @@ class ExportFlow {
     std::function<void(int)> busy;  // +1 while it packages, -1 after
     std::function<void(const std::string&)> say;
   };
-  // The Log is a tab of panes.
   ExportFlow(const doc::Session& session, engine::Catalog& catalog,
-             qtui::Prompt& prompt, qtui::Background& background,
-             QTabWidget& panes, LogPane& log, Folders folders, Hooks hooks);
+             qtui::Prompt& prompt, qtui::Background& background, LogPane& log,
+             Folders folders, Hooks hooks);
   ExportFlow(const ExportFlow&) = delete;
   ExportFlow& operator=(const ExportFlow&) = delete;
   ~ExportFlow() = default;
@@ -53,7 +50,6 @@ class ExportFlow {
   engine::Catalog& catalog_;
   qtui::Prompt& prompt_;
   qtui::Background& background_;
-  QTabWidget& panes_;
   LogPane& log_;
   Folders folders_;
   Hooks hooks_;

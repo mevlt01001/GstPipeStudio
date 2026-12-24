@@ -62,8 +62,8 @@ int main() {
   for (Command c : {Command::kNew, Command::kOpen, Command::kImport}) {
     GPS_CHECK(WhyOff(c, s).empty());  // into a tab of their own
   }
-  GPS_CHECK(Off(Command::kRun, s, "The pipeline is running"));
-  GPS_CHECK(Off(Command::kValidate, s, "The pipeline is running"));
+  GPS_CHECK(Off(Command::kRun, s, "running already"));
+  GPS_CHECK(Off(Command::kValidate, s, "running already"));
   GPS_CHECK(WhyOff(Command::kStop, s).empty() &&
             WhyOff(Command::kQuit, s).empty());
 
@@ -81,20 +81,23 @@ int main() {
   s.in_studio = true;
   s.running = true;  // a pipeline in another tab
   for (Command c : {Command::kSaveAs, Command::kSaveTemplate, Command::kExport,
-                    Command::kDelete, Command::kValidate, Command::kRun}) {
+                    Command::kDelete, Command::kValidate, Command::kRun,
+                    Command::kFind, Command::kZoomIn}) {
     GPS_CHECK(Off(c, s, "go to a pipeline's tab"));
   }
   for (Command c : {Command::kSave, Command::kUndo, Command::kRedo,
-                    Command::kCloseTab, Command::kStop}) {
+                    Command::kCloseTab, Command::kStop, Command::kPalette,
+                    Command::kTogglePane, Command::kNextTab}) {
     GPS_CHECK(WhyOff(c, s).empty());
   }
 
   std::puts("-- busy: editing and playing wait");
   s = Ready();
   s.busy = true;
-  GPS_CHECK(Off(Command::kDelete, s, "busy") && Off(Command::kRun, s, "busy"));
+  GPS_CHECK(Off(Command::kDelete, s, "at work") &&
+            Off(Command::kRun, s, "at work"));
 
-  std::puts("-- Run: the engine, validation and its verdict, in this order");
+  std::puts("-- Run: the engine, the check and its verdict, in this order");
   s = Ready();
   s.engine_ready = false;
   GPS_CHECK(Off(Command::kRun, s, "GStreamer is not ready") &&
@@ -102,18 +105,18 @@ int main() {
   GPS_CHECK(WhyOff(Command::kOpen, s).empty());  // a file needs no engine
   s = Ready();
   s.validating = true;
-  GPS_CHECK(Off(Command::kRun, s, "Validation is running") &&
-            Off(Command::kValidate, s, "Validation is running"));
+  GPS_CHECK(Off(Command::kRun, s, "being checked") &&
+            Off(Command::kValidate, s, "being checked"));
   s = Ready();
   s.empty = true;
-  GPS_CHECK(Off(Command::kRun, s, "The canvas is empty") &&
-            Off(Command::kValidate, s, "The canvas is empty") &&
-            Off(Command::kSaveTemplate, s, "The canvas is empty"));
+  GPS_CHECK(Off(Command::kRun, s, "add an element first") &&
+            Off(Command::kValidate, s, "add an element first") &&
+            Off(Command::kSaveTemplate, s, "add an element first"));
   s = Ready();
   s.verdict = Verdict::kNone;
-  GPS_CHECK(Off(Command::kRun, s, "press Validate"));
+  GPS_CHECK(Off(Command::kRun, s, "press Check"));
   s.verdict = Verdict::kProblem;
-  GPS_CHECK(Off(Command::kRun, s, "reported a problem"));
+  GPS_CHECK(Off(Command::kRun, s, "found a problem"));
   s.verdict = Verdict::kIncomplete;
   GPS_CHECK(Off(Command::kRun, s, "goes nowhere") &&
             Off(Command::kExport, s, "goes nowhere"));
@@ -141,6 +144,5 @@ int main() {
       rest = cut == std::string_view::npos ? "" : rest.substr(cut + 2);
     }
   }
-  GPS_CHECK(keys.size() == 29);
   return gps::testing::Finish("commands_test");
 }

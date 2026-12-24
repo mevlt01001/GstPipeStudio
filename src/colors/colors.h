@@ -14,6 +14,7 @@ struct Roles {
   Color raised;      // a field, a pop-up
   Color box;         // the notes under a box
   Color line;
+  Color outline;  // the edge of a box, a field, a button
   Color line_strong;
   Color text;
   Color muted;
@@ -27,12 +28,15 @@ struct Roles {
   Color live;  // playing: the status, a rate, a flowing link
   Color error;
   Color warning;
+  Color warning_soft;  // under words that warn
   Color grid;
   Color element_header;
   Color template_header;
   Color link;  // a link while nothing runs
   Color selection;
   Color nvidia;  // the mark of an NVIDIA element
+  Color sink;    // where a pipeline ends
+  Color codec;   // what opens or compresses
   // A script's and C++'s words, in an editor.
   Color code_keyword;
   Color code_text;
@@ -50,6 +54,7 @@ struct Roles {
         .raised = convert(raised),
         .box = convert(box),
         .line = convert(line),
+        .outline = convert(outline),
         .line_strong = convert(line_strong),
         .text = convert(text),
         .muted = convert(muted),
@@ -63,12 +68,15 @@ struct Roles {
         .live = convert(live),
         .error = convert(error),
         .warning = convert(warning),
+        .warning_soft = convert(warning_soft),
         .grid = convert(grid),
         .element_header = convert(element_header),
         .template_header = convert(template_header),
         .link = convert(link),
         .selection = convert(selection),
         .nvidia = convert(nvidia),
+        .sink = convert(sink),
+        .codec = convert(codec),
         .code_keyword = convert(code_keyword),
         .code_text = convert(code_text),
         .code_number = convert(code_number),

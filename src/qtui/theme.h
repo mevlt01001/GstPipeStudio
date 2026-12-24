@@ -36,8 +36,13 @@ std::optional<Scheme> SchemeNamed(std::string_view name);
 // reads on each, in both schemes.
 QColor FamilyColor(std::string_view family);
 QColor SeriesColor(int index);  // a chart's lines (six, then again)
-QFont UiFont(int point_size = 10);
-QFont MonospaceFont(int point_size = 9);
+// Sizes of text in points: 13, 12.5, 11.5 and 11 pixels on a usual screen.
+inline constexpr double kTextSize = 9.75;
+inline constexpr double kNameSize = 9.4;
+inline constexpr double kWordsSize = 8.65;
+inline constexpr double kSmallSize = 8.25;
+QFont UiFont(double points = kTextSize);
+QFont MonospaceFont(double points = 9);
 
 // The style, the palette and the font of every window from now on; once the
 // QApplication exists. Every widget hears of it: IsSchemeChange.

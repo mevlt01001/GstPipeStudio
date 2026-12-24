@@ -1,6 +1,6 @@
 // main.cc – gps-inspect: what the installed elements are and what fits them.
-//   gps-inspect version | list [--text <words>] [--role <r>] [--pads <p>]
-//   [--domain <d>] | element <factory> | plugin-file <module> |
+//   gps-inspect version | list [--everyday] [--text <words>] [--role <r>]
+//   [--pads <p>] [--domain <d>] | element <factory> | plugin-file <module> |
 //   compatible [--caps <caps>] | caps <caps>
 // One JSON line on stdout. Exit 0 for every answer, errors included; 1 when
 // `version` finds GStreamer unable to start; 2 for usage. plugin-file loads the
@@ -23,6 +23,7 @@
 #include "gst/base/init.h"
 #include "gst/registry/registry.h"
 #include "model/catalog/catalog.h"
+#include "model/everyday/everyday.h"
 #include "model/factoryfilter/factoryfilter.h"
 #include "os/cli/cli.h"
 #include "os/places/places.h"
@@ -57,14 +58,24 @@ struct Command {
 bool NoOperands(const Arguments& args) { return args.size() == 1; }
 bool OneOperand(const Arguments& args) { return args.size() == 2; }
 
-// list's options, each at most once; nothing when one is wrong.
-std::optional<model::FactoryFilter> FilterOf(const Arguments& args) {
+struct ListOptions {
   model::FactoryFilter filter;
+  bool everyday = false;
+};
+
+// list's options, each at most once; nothing when one is wrong.
+std::optional<ListOptions> OptionsOf(const Arguments& args) {
+  ListOptions options;
+  model::FactoryFilter& filter = options.filter;
   std::set<std::string> seen;
   for (std::size_t i = 1; i < args.size(); i += 2) {
-    if (i + 1 >= args.size() || !seen.insert(args[i]).second) {
-      return std::nullopt;
+    if (!seen.insert(args[i]).second) return std::nullopt;
+    if (args[i] == "--everyday") {
+      options.everyday = true;
+      --i;  // it has no value
+      continue;
     }
+    if (i + 1 >= args.size()) return std::nullopt;
     const std::string& value = args[i + 1];
     if (args[i] == "--text") {
       filter.text = value;
@@ -78,7 +89,22 @@ std::optional<model::FactoryFilter> FilterOf(const Arguments& args) {
       return std::nullopt;
     }
   }
-  return filter;
+  return options;
+}
+
+std::string List(engine::Catalog& catalog, const Arguments& args) {
+  const ListOptions options = OptionsOf(args).value_or(ListOptions{});
+  const std::vector<model::FactoryEntry> found =
+      model::Filtered(options.filter, catalog.Factories());
+  if (!options.everyday) return wire::ToJson(wire::FactoryList{found});
+  wire::EverydayList list;
+  for (const model::InstalledGroup& group : model::EverydayAmong(found)) {
+    for (const model::FactoryEntry* f : group.factories) {
+      list.elements.push_back(
+          {*f, std::string(group.title), model::WhatItDoes(*f)});
+    }
+  }
+  return wire::ToJson(list);
 }
 
 const Command kCommands[]{
@@ -87,14 +113,10 @@ const Command kCommands[]{
        return wire::ToJson(c.Version());
      }},
     {"list",
-     " [--text <words>] [--role source|filter|sink]"
+     " [--everyday] [--text <words>] [--role source|filter|sink]"
      " [--pads always|sometimes|request]"
      " [--domain video|audio|network|deepstream]",
-     [](const Arguments& a) { return FilterOf(a).has_value(); },
-     [](engine::Catalog& c, const Arguments& a) {
-       return wire::ToJson(
-           wire::FactoryList{model::Filtered(*FilterOf(a), c.Factories())});
-     }},
+     [](const Arguments& a) { return OptionsOf(a).has_value(); }, List},
     {"element", " <factory>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
        const auto info = c.Factory(a[1]);
@@ -130,13 +152,17 @@ Tells what elements there are, your own included.
   list [--text <words>] [--role source|filter|sink]
        [--pads always|sometimes|request]
        [--domain video|audio|network|deepstream]
+       With words, the best come first.
+  list --everyday ...         Only those one meets every day, by what one wants
+                              to do, each with a few plain words
   element <factory>           Its pads and properties
   compatible [--caps <caps>]  The elements that take these caps
   caps <caps>                 Caps, read and written out
   plugin-file <module.so>     The elements in a plugin's file
   version                     GStreamer's
 
-Example
+Examples
+  gps-inspect list --everyday
   gps-inspect list --text webcam --role source
 
 The answer is one line of JSON on stdout.

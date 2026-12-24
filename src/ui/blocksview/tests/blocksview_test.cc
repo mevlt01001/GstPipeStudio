@@ -29,6 +29,7 @@
 #include "forge/script/script.h"
 #include "forge/spec/spec.h"
 #include "json/json.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/blocksview/blockpalette.h"
@@ -114,7 +115,7 @@ int main(int argc, char** argv) {
   QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
                     rect->topLeft().toPoint() + QPoint(5, 5));
   GPS_CHECK_EQ(line, 4);
-  view.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) + "/blocks.png");
+  gps::testing::Shoot(view, "blocks");
 
   std::puts("-- a click in a white field writes there; what is no value stays");
   QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
@@ -195,8 +196,7 @@ int main(int argc, char** argv) {
       if (!words->isVisible() || !words->wordWrap()) continue;
       GPS_CHECK(words->height() >= words->heightForWidth(words->width()));
     }
-    palette.grab().save(QString(qEnvironmentVariable("GPS_SHOTS")) +
-                        "/palette-" + family + ".png");
+    gps::testing::Shoot(palette, QString("palette-") + family);
   }
   view.Choose(0);
   view.Add(Entry(spec, "number = 0"));

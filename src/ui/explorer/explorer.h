@@ -17,6 +17,7 @@
 #include <QTimer>
 #include <QWidget>
 
+#include "qtui/icons.h"
 #include "qtui/prompt.h"
 
 class QEvent;
@@ -56,7 +57,6 @@ class Explorer : public QWidget {
   QListWidget& list() const { return *list_; }
 
  protected:
-  void changeEvent(QEvent* event) override;  // the colours: again
   bool eventFilter(QObject* watched, QEvent* event) override;  // Delete
 
  signals:
@@ -67,7 +67,7 @@ class Explorer : public QWidget {
   void ListProjects();
   void ListFolder();
   void Add(const std::string& path, const QString& name, const QString& what,
-           bool accent);
+           qtui::Icon icon);
   void Activate(const QListWidgetItem* item);
   void Remove(const QListWidgetItem* item);
   void ShowMenu(const QPoint& at);

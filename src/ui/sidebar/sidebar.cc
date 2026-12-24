@@ -12,7 +12,16 @@
 #include <QWidget>
 #include <Qt>
 
+#include "qtui/icons.h"
+
 namespace gps::ui {
+namespace {
+
+constexpr int kRail = 48;
+constexpr int kSign = 18;
+constexpr int kNarrowest = 180;
+
+}  // namespace
 
 SideBar::SideBar(QWidget* parent)
     : QWidget(parent),
@@ -22,29 +31,39 @@ SideBar::SideBar(QWidget* parent)
       panels_(new QStackedWidget) {
   setObjectName("Side");
   setAttribute(Qt::WA_StyledBackground);
-  setMinimumWidth(160);
+  setMinimumWidth(kNarrowest);
   auto* layout = new QVBoxLayout(this);
-  layout->setContentsMargins(8, 10, 8, 8);
-  title_->setObjectName("PaneTitle");
+  layout->setContentsMargins(0, 11, 0, 0);
+  layout->setSpacing(9);
+  title_->setObjectName("SideTitle");
+  title_->setContentsMargins(14, 0, 14, 0);
   layout->addWidget(title_);
   layout->addWidget(panels_, 1);
   rail_->setObjectName("Rail");
   rail_->setAttribute(Qt::WA_StyledBackground);
-  rail_->setFixedWidth(48);
-  buttons_->setContentsMargins(7, 8, 7, 8);
+  rail_->setFixedWidth(kRail);
+  buttons_->setContentsMargins(6, 8, 6, 8);
+  buttons_->setSpacing(6);
   buttons_->addStretch();
 }
 
 SideBar::~SideBar() = default;
 
-void SideBar::Add(const QString& glyph, const QString& title,
-                  const QString& tip, QWidget* panel) {
-  const int index = static_cast<int>(pages_.size());
+QToolButton* SideBar::Button(qtui::Icon icon, const QString& tip) {
   auto* button = new QToolButton;
   button->setObjectName("RailButton");
-  button->setText(glyph);
+  button->setIcon(qtui::IconOf(icon, qtui::Ink::kMuted));
+  button->setIconSize({kSign, kSign});
   button->setToolTip(tip);
   button->setAccessibleName(tip);
+  button->setCursor(Qt::PointingHandCursor);
+  return button;
+}
+
+void SideBar::Add(qtui::Icon icon, const QString& title, const QString& tip,
+                  QWidget* panel) {
+  const int index = static_cast<int>(pages_.size());
+  QToolButton* button = Button(icon, tip);
   button->setCheckable(true);
   connect(button, &QToolButton::clicked, this,
           [this, index] { Choose(index == shown_ ? -1 : index); });
@@ -52,6 +71,12 @@ void SideBar::Add(const QString& glyph, const QString& title,
   panels_->addWidget(panel);
   pages_.push_back({button, panel, title});
   if (index == 0) Choose(0);
+}
+
+QToolButton* SideBar::AddBelow(qtui::Icon icon, const QString& tip) {
+  QToolButton* button = Button(icon, tip);
+  buttons_->addWidget(button);
+  return button;
 }
 
 void SideBar::Show(const QWidget* panel) {

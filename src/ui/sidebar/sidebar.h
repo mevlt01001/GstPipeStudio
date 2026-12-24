@@ -1,6 +1,7 @@
 // sidebar.h – the rail and the panel it shows: one at a time, or none.
-// Secret: how the panels take turns: a click on another's button shows it, a
-// click on the shown one's hides it.
+// Secret: how the panels take turns (a click on another's button shows it, a
+// click on the shown one's hides it), and that what is no panel, as the
+// settings, stands at the rail's foot.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_SIDEBAR_SIDEBAR_H_
 #define GPS_UI_SIDEBAR_SIDEBAR_H_
@@ -10,6 +11,8 @@
 #include <QObject>
 #include <QString>
 #include <QWidget>
+
+#include "qtui/icons.h"
 
 class QLabel;
 class QStackedWidget;
@@ -28,9 +31,12 @@ class SideBar : public QWidget {  // the panel; its place is the window's
   ~SideBar() override;
 
   QWidget* rail() const { return rail_; }  // the buttons, beside the panel
-  // glyph: the button's; title: over the panel. The first added is shown.
-  void Add(const QString& glyph, const QString& title, const QString& tip,
+  // title: over the panel. The first added is shown. A panel goes from side to
+  // side: its margins are its own.
+  void Add(qtui::Icon icon, const QString& title, const QString& tip,
            QWidget* panel);
+  // At the foot, the first added on top: a press on it is the caller's.
+  QToolButton* AddBelow(qtui::Icon icon, const QString& tip);
   void Show(const QWidget* panel);
   bool Shows(const QWidget* panel) const;
   // No panel has a say now (a tab that needs none): they are not shown, the
@@ -46,6 +52,7 @@ class SideBar : public QWidget {  // the panel; its place is the window's
     QWidget* panel;
     QString title;
   };
+  QToolButton* Button(qtui::Icon icon, const QString& tip);
   void Choose(int index);  // -1: none
 
   QWidget* rail_;

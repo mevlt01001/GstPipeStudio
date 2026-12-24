@@ -1,5 +1,6 @@
-gps_module(qtui SOURCES theme.cc background.cc prompt.cc splitter.cc frame.cc dragged.cc rows.cc words.cc filewatch.cc MOC filewatch.h DEPS colors LIBS Qt6::Widgets)
+gps_module(qtui SOURCES theme.cc icons.cc style.cc searchfield.cc background.cc prompt.cc splitter.cc frame.cc dragged.cc rows.cc words.cc filewatch.cc motion.cc MOC filewatch.h DEPS colors LIBS Qt6::Widgets Qt6::DBus)
 gps_test(qtui theme_test tests/theme_test.cc ENV QT_QPA_PLATFORM=offscreen)
+gps_test(qtui icons_test tests/icons_test.cc ENV QT_QPA_PLATFORM=offscreen)
 gps_test(qtui background_test tests/background_test.cc)
 gps_test(qtui splitter_test tests/splitter_test.cc ENV QT_QPA_PLATFORM=offscreen)
 gps_test(qtui filewatch_test tests/filewatch_test.cc LIBS Qt6::Test)

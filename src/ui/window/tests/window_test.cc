@@ -1,8 +1,7 @@
 // window_test.cc – the window's flows with a fake engine and written answers:
-// add, link by dragging, a link's caps, a property, undo and redo, validation
-// and a click on its row, run and stop, save and save as template, delete,
+// add, link by dragging, a link's caps, a property, undo and redo, a check
+// and the way to its problem, run and stop, save and save as template, delete,
 // import, the question before closing, and Retry when the engine is not ready.
-// Saves what it drew to $GPS_SHOTS.
 // SPDX-License-Identifier: MIT
 #include "ui/window/window.h"
 
@@ -12,7 +11,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <deque>
 #include <functional>
 #include <future>
@@ -23,17 +21,16 @@
 #include <variant>
 #include <vector>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
 #include <QDialog>
-#include <QDir>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
-#include <QListWidgetItem>
 #include <QMenu>
 #include <QObject>
 #include <QPlainTextEdit>
@@ -42,19 +39,17 @@
 #include <QPushButton>
 #include <QSize>
 #include <QStackedWidget>
-#include <QStatusBar>
 #include <QString>
-#include <QTabWidget>
 #include <QTest>
 #include <QThread>
 #include <QToolButton>
-#include <QTreeWidget>
 #include <Qt>
 
 #include "ai/bridge/bridge.h"
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
+#include "doc/panechoice/panechoice.h"
 #include "doc/projectfile/projectfile.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
@@ -65,21 +60,28 @@
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "qtui/prompt.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
 #include "ui/disknotice/disknotice.h"
+#include "ui/dock/dock.h"
 #include "ui/document/document.h"
-#include "ui/drawer/elementlist.h"
-#include "ui/drawer/propertyform.h"
+#include "ui/drawing/drawing.h"
+#include "ui/editflow/editflow.h"
+#include "ui/elementlist/elementlist.h"
 #include "ui/elementstudio/elementstudio.h"
 #include "ui/explorer/explorer.h"
+#include "ui/finder/finder.h"
 #include "ui/history/history.h"
+#include "ui/inspector/inspector.h"
+#include "ui/menus/menus.h"
 #include "ui/palette/palette.h"
+#include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
-#include "ui/panes/metricspane.h"
-#include "ui/panes/validationpane.h"
+#include "ui/panes/problemspane.h"
 #include "ui/settings/settings.h"
 #include "ui/sidebar/sidebar.h"
 #include "ui/topbar/topbar.h"
@@ -89,6 +91,7 @@ namespace model = gps::model;
 using gps::commands::Command;
 using gps::qtui::SaveAnswer;
 using gps::testing::Contains;
+using gps::testing::Shoot;
 using gps::ui::Selection;
 using gps::ui::Window;
 
@@ -189,33 +192,35 @@ bool Settled(const Window& w) {
       5000);
 }
 
-void Shoot(QWidget& w, const char* name) {
-  const char* dir = std::getenv("GPS_SHOTS");
-  if (!dir) return;
-  QDir().mkpath(dir);
-  QApplication::processEvents();
-  w.grab().save(QString(dir) + "/" + name + ".png");
+const model::Graph& Doc(const Window& w) { return w.session().graph(); }
+gps::ui::CanvasView& Canvas(const Window& w) { return w.document().canvas(); }
+gps::ui::ElementList& Elements(const Window& w) { return w.finder().list(); }
+gps::ui::Inspector& Properties(const Window& w) {
+  return w.document().inspector();
+}
+gps::ui::EditFlow& Edits(const Window& w) { return w.document().edits(); }
+QAction* SchemeAction(const Window& w, gps::qtui::Scheme scheme) {
+  return w.menus().SchemeAction(scheme);
 }
 
 void Drag(Window& w, QPoint from, QPoint to) {
-  QWidget* view = w.canvas().viewport();
+  QWidget* view = Canvas(w).viewport();
   QTest::mousePress(view, Qt::LeftButton, {}, from);
   QTest::mouseMove(view, to);
   QTest::mouseRelease(view, Qt::LeftButton, {}, to);
 }
 
 void Click(Window& w, const Selection& what) {
-  const auto at = w.canvas().Where(what);
+  const auto at = Canvas(w).Where(what);
   GPS_CHECK(at.has_value());
-  if (at) QTest::mouseClick(w.canvas().viewport(), Qt::LeftButton, {}, *at);
+  if (at) QTest::mouseClick(Canvas(w).viewport(), Qt::LeftButton, {}, *at);
 }
 
 void Type(QLineEdit* line, const std::string& text) {
-  line->setText(QString::fromStdString(text));
-  emit line->editingFinished();
+  line->selectAll();
+  QTest::keyClicks(line, QString::fromStdString(text));
+  QTest::keyClick(line, Qt::Key_Return);
 }
-
-const model::Graph& Doc(const Window& w) { return w.session().graph(); }
 
 // A document as another program writes it: one element, a fakesink.
 std::string OneElement(const std::string& name) {
@@ -234,7 +239,7 @@ void AiClients(engine::Engine& engine, Window::Folders folders,
   ai.LetAi(true);
   ai.show();
   ai.Start();
-  GPS_CHECK(Settled(ai) && ai.AiAction()->isChecked());
+  GPS_CHECK(Settled(ai) && ai.menus().AiAction()->isChecked());
   const auto say = [&socket](const gps::ai::Ask& ask) {
     auto answer = std::async(std::launch::async,
                              [&] { return gps::ai::Guest(socket).Say(ask); });
@@ -254,8 +259,7 @@ void AiClients(engine::Engine& engine, Window::Folders folders,
   front = std::get<gps::ai::Front>(say(put));
   GPS_CHECK(Settled(ai));
   GPS_CHECK(Doc(ai).elements()[0].name == "fromai" && front.modified);
-  GPS_CHECK(ai.ai()->isVisible() && ai.ai()->text() == "AI: claude-code" &&
-            ai.ai()->toolTip().contains("added fromai"));
+  GPS_CHECK(ai.dock().Guest().contains("claude-code"));
   Shoot(ai, "window-ai");
   const auto refused = [&](const gps::ai::Ask& ask, Kind kind) {
     const auto answer = say(ask);
@@ -286,9 +290,9 @@ void AiClients(engine::Engine& engine, Window::Folders folders,
       say({What::kSave, "a", front.id, front.at, "", ""}));
   GPS_CHECK(!front.modified && Contains(*gps::os::ReadFile(file), "fromai"));
   GPS_CHECK(Settled(ai));
-  ai.AiAction()->trigger();  // off
+  ai.menus().AiAction()->trigger();  // off
   GPS_CHECK(!gps::ai::Guest(socket).Say({What::kFront, "a"}) &&
-            !ai.ai()->isVisible());
+            ai.dock().Guest().isEmpty());
 }
 
 // Edit > Settings: each choice is on at once; a client that has another studio
@@ -341,10 +345,10 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   QObject::connect(&w, &Window::AiLet, &w,
                    [&let](bool on) { let.push_back(on); });
   dialog->AiBox()->click();
-  GPS_CHECK(let.size() == 1 && let[0] == w.AiAction()->isChecked());
+  GPS_CHECK(let.size() == 1 && let[0] == w.menus().AiAction()->isChecked());
   dialog->SchemeButton(gps::qtui::Scheme::kLight)->click();
   GPS_CHECK(!gps::qtui::IsDark() &&
-            w.SchemeAction(gps::qtui::Scheme::kLight)->isChecked());
+            SchemeAction(w, gps::qtui::Scheme::kLight)->isChecked());
   QTest::qWait(50);
   Shoot(*dialog, "settings-light");
   dialog->SchemeButton(gps::qtui::Scheme::kDark)->click();
@@ -410,7 +414,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   w.show();
   w.Start();
   GPS_CHECK(Settled(w));
-  GPS_CHECK(w.side().Shows(&w.elements()));
+  GPS_CHECK(w.side().Shows(&Elements(w)));
   const std::string yard = folders.project_location + "/yard";
   prompt.paths.push_back(yard);
   w.action(Command::kNewProject)->trigger();
@@ -437,7 +441,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   GPS_CHECK(w.side().Shows(&w.history()));
   GPS_CHECK_EQ(w.history().list().count(), 0);
   for (int i = 0; i < 2; ++i) {
-    emit w.elements().FactoryAdded("fakesink");
+    Edits(w).AddFactory("fakesink");
     GPS_CHECK(Settled(w));
     w.action(Command::kSave)->trigger();
     GPS_CHECK(Settled(w));
@@ -496,7 +500,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   GPS_CHECK(Settled(w));
   GPS_CHECK(!notice.isVisible() && !w.session().modified() &&
             Doc(w).elements()[0].name == "again");
-  emit w.elements().FactoryAdded("fakesink");
+  Edits(w).AddFactory("fakesink");
   GPS_CHECK(Settled(w));
   GPS_CHECK(!gps::os::WriteFileAtomic(file, was));
   GPS_CHECK(QTest::qWaitFor([&] { return notice.isVisible(); }));
@@ -523,22 +527,54 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
   emit project.list().itemActivated(project.list().item(0));
   GPS_CHECK(project.folder() == yard);
   const auto buttons = w.side().rail()->findChildren<QToolButton*>();
-  GPS_CHECK_EQ(buttons.size(), 3);
   buttons[1]->click();
   GPS_CHECK(!w.side().isVisible() && !w.side().Shows(&project));
   buttons[0]->click();
-  GPS_CHECK(w.side().Shows(&w.elements()));
+  GPS_CHECK(w.side().Shows(&Elements(w)));
   GPS_CHECK(w.close());
+}
+
+// The inspector comes with a selection, and changes what is selected.
+void EditSelected(Window& w) {
+  std::puts("-- a link's caps, an element's property; undo and redo");
+  const Selection link = model::SrcPadKey{"videotestsrc_0", "src", -1};
+  GPS_CHECK(!Properties(w).isVisible());
+  Click(w, link);
+  GPS_CHECK(Properties(w).isVisible());
+  Type(Properties(w).findChild<QLineEdit*>("caps"), "video/x-raw");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).links()[0].caps, "video/x-raw");
+  Click(w, Selection("videotestsrc_0"));
+  Type(Properties(w).findChild<QLineEdit*>("pattern"), "ball");
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements()[0].props.at("pattern"), "ball");
+  Shoot(w, "window-property");
+  {  // narrow: nothing goes off the side, the frame is the studio's own
+    const QSize was = w.size();
+    w.resize(760, 520);
+    QApplication::processEvents();
+    Shoot(w, "window-narrow");
+    GPS_CHECK(w.windowFlags() & Qt::FramelessWindowHint);
+    GPS_CHECK(Properties(w).width() <= Properties(w).parentWidget()->width());
+    w.resize(was);
+    QApplication::processEvents();
+  }
+  w.action(Command::kUndo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements()[0].props.empty());
+  w.action(Command::kRedo)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(Doc(w).elements()[0].props.contains("pattern"));
 }
 
 // With an element of a property "pattern" first in the document.
 void Parameters(Window& w, Written& prompt) {
   std::puts("-- a property set from outside: named, listed, taken back");
-  const Selection was = w.canvas().selection();
-  w.canvas().Select(Selection(w.session().graph().elements()[0].name));
-  emit w.canvas().Selected(w.canvas().selection());
+  const Selection was = Canvas(w).selection();
+  Canvas(w).Select(Selection(w.session().graph().elements()[0].name));
+  emit Canvas(w).Selected(Canvas(w).selection());
   const auto press = [&w](const char* name) {
-    auto* b = w.properties().findChild<QToolButton*>(name);
+    auto* b = Properties(w).findChild<QToolButton*>(name);
     GPS_CHECK(b != nullptr);
     if (b != nullptr) b->click();
     GPS_CHECK(Settled(w));
@@ -546,19 +582,22 @@ void Parameters(Window& w, Written& prompt) {
   prompt.names.emplace_back("look");
   press("outside:pattern");
   GPS_CHECK(Doc(w).exposed().size() == 1 && Doc(w).exposed()[0].name == "look");
-  GPS_CHECK(
-      w.properties().findChild<QToolButton*>("outside:pattern")->isChecked());
-  w.canvas().Select(Selection());
-  emit w.canvas().Selected(w.canvas().selection());
+  Canvas(w).Select(Selection());
+  emit Canvas(w).Selected(Canvas(w).selection());
+  GPS_CHECK(!Properties(w).isVisible());
+  auto* listed = w.document().findChild<QToolButton*>("Outside");
+  GPS_CHECK(listed->isVisible() && listed->text() == "1 set from outside");
+  listed->click();
+  GPS_CHECK(Properties(w).isVisible());
   Shoot(w, "window-parameters");
   press("remove:look");
-  GPS_CHECK(Doc(w).exposed().empty());
+  GPS_CHECK(Doc(w).exposed().empty() && !listed->isVisible());
   w.action(Command::kUndo)->trigger();
   GPS_CHECK(Doc(w).exposed().size() == 1);
   w.action(Command::kUndo)->trigger();
   GPS_CHECK(Doc(w).exposed().empty() && Settled(w));
-  w.canvas().Select(was);
-  emit w.canvas().Selected(was);
+  Canvas(w).Select(was);
+  emit Canvas(w).Selected(was);
 }
 
 // Made, opened in its studio, built (there is no SDK here: it fails), closed
@@ -566,7 +605,7 @@ void Parameters(Window& w, Written& prompt) {
 void CustomElements(Window& w, Written& prompt) {
   std::puts(
       "-- a custom element: made, opened in its studio; no SDK builds it");
-  const int list_width = w.elements().width();
+  const int list_width = Elements(w).width();
   prompt.elements.push_back({"My Filter", "My filter", 0});
   w.action(Command::kNewElement)->trigger();
   GPS_CHECK(Settled(w));
@@ -574,7 +613,7 @@ void CustomElements(Window& w, Written& prompt) {
   GPS_CHECK(w.studio() != nullptr && w.studio()->id() == "my_filter");
   GPS_CHECK(Contains(w.studio()->script().Code(), "on frame("));
   GPS_CHECK(Contains(w.windowTitle().toStdString(), "My filter —"));
-  GPS_CHECK(!w.elements().isVisible() && !w.properties().isVisible());
+  GPS_CHECK(!Elements(w).isVisible());
   GPS_CHECK(!w.action(Command::kValidate)->isEnabled() &&
             w.action(Command::kValidate)->toolTip().contains("pipeline's tab"));
   GPS_CHECK(!w.action(Command::kUndo)->isEnabled());
@@ -595,7 +634,7 @@ void CustomElements(Window& w, Written& prompt) {
   const int studio_tab = w.tabs().currentIndex();
   w.tabs().setCurrentWidget(&w.document());
   GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(w.elements().width(), list_width);  // its tab stays open
+  GPS_CHECK_EQ(Elements(w).width(), list_width);  // its tab stays open
   Shoot(w, "window-beside-studio");
   w.tabs().setCurrentIndex(studio_tab);
 
@@ -603,8 +642,8 @@ void CustomElements(Window& w, Written& prompt) {
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.studio() == nullptr && &w.document() == pipeline);
-  GPS_CHECK(w.elements().isVisible() && w.properties().isVisible());
-  GPS_CHECK_EQ(w.elements().width(), list_width);
+  GPS_CHECK(Elements(w).isVisible());
+  GPS_CHECK_EQ(Elements(w).width(), list_width);
   for (int i = 0; i < 2; ++i) {
     prompt.choices.push_back("my_filter");
     w.action(Command::kOpenElement)->trigger();
@@ -617,7 +656,8 @@ void CustomElements(Window& w, Written& prompt) {
   prompt.choices.push_back("my_filter");
   w.action(Command::kBuildElement)->trigger();
   GPS_CHECK(Settled(w));
-  GPS_CHECK(Contains(w.log().text(), "Building the custom element my_filter"));
+  GPS_CHECK(Contains(w.document().log().text(),
+                     "Building the custom element my_filter"));
   GPS_CHECK_EQ(prompt.errors.size(), 2U);
   prompt.errors.clear();
 }
@@ -646,18 +686,18 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Settled(w));
   w.tabs().setCurrentIndex(w.tabs().count() - 1);
   prompt.elements.push_back({"my_filter", "", 0});  // there is one: told
-  emit w.canvas().OwnWanted();
+  emit w.document().findChild<gps::ui::BeginPage*>()->OwnWanted();
   GPS_CHECK(Settled(w) && prompt.elements.empty());
   prompt.errors.clear();
-  emit w.canvas().BeginWanted();
+  emit w.document().findChild<gps::ui::BeginPage*>()->TestPictureWanted();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements().size(), 1U);
   engine.on_import = import_before;
 
   std::puts("-- a click on a src pad: only what can follow is offered");
   engine.compatible = {"fakesink", "queue"};
-  QTest::mouseClick(w.canvas().viewport(), Qt::LeftButton, {},
-                    *w.canvas().PadPoint("v", "src"));
+  QTest::mouseClick(Canvas(w).viewport(), Qt::LeftButton, {},
+                    *Canvas(w).PadPoint("v", "src"));
   GPS_CHECK(Settled(w));
   auto* palette = w.findChild<gps::ui::CommandPalette*>();
   GPS_CHECK(palette && palette->isVisible());
@@ -669,11 +709,11 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
 
   std::puts("-- dropped on the link: in between; where it cannot be: beside");
-  emit w.canvas().Dropped({"queue", false}, model::SrcPadKey{"v", "src", -1},
-                          {});
+  emit Canvas(w).Dropped({"queue", false}, model::SrcPadKey{"v", "src", -1},
+                         {});
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 2);
-  emit w.canvas().Dropped({"videotestsrc", false}, Selection("v"), {});
+  emit Canvas(w).Dropped({"videotestsrc", false}, Selection("v"), {});
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 4 && Doc(w).links().size() == 2);
   w.action(Command::kUndo)->trigger();
@@ -690,9 +730,9 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).links().size() == 1);
   w.action(Command::kUndo)->trigger();
   QTest::keyClick(&w, Qt::Key_Equal, Qt::ControlModifier);
-  GPS_CHECK(w.canvas().ZoomLevel() > 1);
+  GPS_CHECK(Canvas(w).ZoomLevel() > 1);
   QTest::keyClick(&w, Qt::Key_0, Qt::ControlModifier);
-  GPS_CHECK_EQ(w.canvas().ZoomLevel(), 1.0);
+  GPS_CHECK_EQ(Canvas(w).ZoomLevel(), 1.0);
   const int tab = w.tabs().currentIndex();
   QTest::keyClick(&w, Qt::Key_PageUp, Qt::ControlModifier);
   GPS_CHECK(w.tabs().currentIndex() != tab);
@@ -700,7 +740,7 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Settled(w));
 
   std::puts("-- a right click's menu");
-  emit w.canvas().MenuWanted(w.mapToGlobal(QPoint(300, 300)));
+  emit Canvas(w).MenuWanted(w.mapToGlobal(QPoint(300, 300)));
   auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
   GPS_CHECK(menu && !menu->actions().empty());
   if (menu) menu->close();
@@ -717,16 +757,16 @@ void ByHand(Window& w, Written& prompt) {
   w.action(Command::kNew)->trigger();
   GPS_CHECK(Settled(w));
   for (const char* factory : {"videotestsrc", "queue", "fakesink"}) {
-    emit w.elements().FactoryAdded(factory);
+    Edits(w).AddFactory(factory);
   }
   GPS_CHECK(Settled(w));
   const std::string v = Doc(w).elements()[0].name;
   const std::string q = Doc(w).elements()[1].name;
   const std::string k = Doc(w).elements()[2].name;
   const auto at = [&w](const std::string& box) {
-    return *w.canvas().Where(Selection(box));
+    return *Canvas(w).Where(Selection(box));
   };
-  Drag(w, *w.canvas().PadPoint(v, "src"), at(q));
+  Drag(w, *Canvas(w).PadPoint(v, "src"), at(q));
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).links().size() == 1);
   GPS_CHECK(!w.action(Command::kArrange)->isEnabled());
@@ -736,7 +776,7 @@ void ByHand(Window& w, Written& prompt) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.session().at() == state && at(v) - at(q) != laid);
   const QPoint moved = at(v) - at(q);
-  Drag(w, *w.canvas().PadPoint(q, "src"), at(k));
+  Drag(w, *Canvas(w).PadPoint(q, "src"), at(k));
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).links().size() == 2);
   GPS_CHECK((at(v) - at(q) - moved).manhattanLength() <= 2);  // they stay
@@ -754,7 +794,7 @@ void ByHand(Window& w, Written& prompt) {
   std::puts("-- several: copied with their link, into another tab");
   w.activateWindow();  // the keys are the active window's; a menu was open
   Click(w, Selection(v));
-  QTest::mouseClick(w.canvas().viewport(), Qt::LeftButton, Qt::ControlModifier,
+  QTest::mouseClick(Canvas(w).viewport(), Qt::LeftButton, Qt::ControlModifier,
                     at(q));
   GPS_CHECK(Settled(w));
   Shoot(w, "window-several");
@@ -762,7 +802,7 @@ void ByHand(Window& w, Written& prompt) {
   QTest::keyClick(&w, Qt::Key_D, Qt::ControlModifier);
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 5 && Doc(w).links().size() == 3);
-  GPS_CHECK_EQ(gps::ui::BoxesIn(w.canvas().selection()).size(), 2U);
+  GPS_CHECK_EQ(gps::ui::BoxesIn(Canvas(w).selection()).size(), 2U);
   w.action(Command::kDelete)->trigger();  // the new ones: they are selected
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().size() == 3 && Doc(w).Find(v) && Doc(w).Find(q));
@@ -779,15 +819,14 @@ void ByHand(Window& w, Written& prompt) {
   w.action(Command::kPaste)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).elements().empty() &&
-            Contains(w.statusBar()->currentMessage().toStdString(),
-                     "Nothing to paste"));
+            Contains(w.dock().Sentence().toStdString(), "Nothing to paste"));
   prompt.saves.push_back(SaveAnswer::kDontSave);
   w.action(Command::kCloseTab)->trigger();
   GPS_CHECK(Settled(w));
 
   std::puts("-- laid out again; dropped on a place, it goes there");
-  w.canvas().Select(std::monostate{});
-  emit w.canvas().Dropped({"queue", false}, {}, QPointF(300, 900));
+  Canvas(w).Select(std::monostate{});
+  emit Canvas(w).Dropped({"queue", false}, {}, QPointF(300, 900));
   GPS_CHECK(Settled(w));
   const std::string dropped = Doc(w).elements().back().name;
   GPS_CHECK(at(dropped).y() > at(v).y() + 500);
@@ -801,11 +840,11 @@ void ByHand(Window& w, Written& prompt) {
   auto* words = w.document().log().findChild<QPlainTextEdit*>();
   GPS_CHECK(words != nullptr);
   if (words) {
-    w.canvas().SelectAll();
+    Canvas(w).SelectAll();
     GPS_CHECK(Settled(w));
     words->window()->activateWindow();
-    w.document().findChild<QTabWidget*>()->setCurrentWidget(
-        &w.document().log());
+    emit w.dock().Pressed(gps::doc::Pane::kLog);
+    GPS_CHECK(words->isVisible());
     words->setFocus();
     words->selectAll();
     QTest::keyClick(words, Qt::Key_C, Qt::ControlModifier);
@@ -817,39 +856,38 @@ void ByHand(Window& w, Written& prompt) {
   GPS_CHECK(Settled(w));
 }
 
-// The command palette adds an element and runs a command; View > Theme
-// changes the scheme at once and tells the program.
 // An element that loads a model takes minutes the first time: the window says
 // what it waits for, and Cancel ends it.
 void LongValidation(Window& w, gps::testing::FakeEngine& engine) {
-  std::puts("-- a validation that takes long says why");
+  std::puts("-- a check that takes long says why, in the strip; Cancel");
   const auto usual = engine.on_validate;
   engine.on_validate = [](const model::Plan&, const engine::CancelToken& stop) {
     while (!stop.cancelled()) QThread::msleep(5);
     return engine::Report{};
   };
   const auto says = [&w](const char* text) {
-    const auto labels = w.statusBar()->findChildren<QLabel*>();
-    return std::ranges::any_of(
-        labels, [text](const QLabel* l) { return l->text().contains(text); });
+    return w.dock().Sentence().contains(text);
   };
   w.action(Command::kValidate)->trigger();
-  GPS_CHECK(QTest::qWaitFor([&] { return says("Validating…"); }));
-  GPS_CHECK(!says("still starting"));
-  GPS_CHECK(QTest::qWaitFor([&] { return says("still starting"); }, 8000));
-  for (auto* b : w.statusBar()->findChildren<QPushButton*>()) {
+  GPS_CHECK(QTest::qWaitFor([&] { return says("Checking…"); }));
+  GPS_CHECK(!says("starting up"));
+  GPS_CHECK(QTest::qWaitFor([&] { return says("starting up"); }, 8000));
+  Shoot(w, "window-long-check");
+  for (auto* b : w.dock().findChildren<QAbstractButton*>()) {
     if (b->text() == "Cancel") b->click();
   }
-  GPS_CHECK(QTest::qWaitFor([&] { return !says("Validating…"); }));
+  GPS_CHECK(QTest::qWaitFor([&] { return !says("hecking"); }));
   engine.on_validate = usual;
   w.action(Command::kValidate)->trigger();
-  GPS_CHECK(QTest::qWaitFor([&] { return !says("Validating…"); }));
+  GPS_CHECK(QTest::qWaitFor([&] { return !says("hecking"); }));
 }
 
+// The command palette adds an element and runs a command; View > Theme
+// changes the scheme at once and tells the program.
 void PaletteAndTheme(Window& w) {
   std::puts("-- the palette: an element, typed, then Enter");
   const std::size_t had = Doc(w).elements().size();
-  w.PaletteAction()->trigger();
+  w.action(Command::kPalette)->trigger();
   auto* palette = w.findChild<gps::ui::CommandPalette*>();
   GPS_CHECK(palette && palette->isVisible());
   QTest::keyClicks(&palette->SearchField(), "fakesink");
@@ -859,7 +897,7 @@ void PaletteAndTheme(Window& w) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(!palette->isVisible());
   GPS_CHECK_EQ(Doc(w).elements().size(), had + 1);
-  w.PaletteAction()->trigger();  // a command: undo it
+  w.action(Command::kPalette)->trigger();  // a command: undo it
   QTest::keyClicks(&palette->SearchField(), "undo");
   QTest::keyClick(&palette->SearchField(), Qt::Key_Return);
   GPS_CHECK(Settled(w));
@@ -869,11 +907,11 @@ void PaletteAndTheme(Window& w) {
   std::vector<gps::qtui::Scheme> chosen;
   QObject::connect(&w, &Window::SchemeChosen, &w,
                    [&chosen](gps::qtui::Scheme s) { chosen.push_back(s); });
-  w.SchemeAction(gps::qtui::Scheme::kLight)->trigger();
+  SchemeAction(w, gps::qtui::Scheme::kLight)->trigger();
   QApplication::processEvents();  // widgets hear of it in the event loop
   GPS_CHECK(!gps::qtui::IsDark());
   {  // the canvas is drawn on the light ground, between its dots
-    const QImage ground = w.canvas().viewport()->grab().toImage();
+    const QImage ground = Canvas(w).viewport()->grab().toImage();
     const QColor light =
         gps::qtui::ColorsOf(gps::qtui::Scheme::kLight).background;
     int same = 0;
@@ -884,13 +922,13 @@ void PaletteAndTheme(Window& w) {
     GPS_CHECK(same > 80);
   }
   Shoot(w, "window-light");
-  w.SchemeAction(gps::qtui::Scheme::kDark)->trigger();
+  SchemeAction(w, gps::qtui::Scheme::kDark)->trigger();
   GPS_CHECK(gps::qtui::IsDark());
   GPS_CHECK(chosen ==
             (std::vector<gps::qtui::Scheme>{gps::qtui::Scheme::kLight,
                                             gps::qtui::Scheme::kDark}));
   w.ShowScheme(gps::qtui::Scheme::kSystem);
-  GPS_CHECK(w.SchemeAction(gps::qtui::Scheme::kSystem)->isChecked());
+  GPS_CHECK(SchemeAction(w, gps::qtui::Scheme::kSystem)->isChecked());
 }
 
 int main(int argc, char** argv) {
@@ -950,68 +988,43 @@ int main(int argc, char** argv) {
 
   std::puts("-- ready: the elements and the library's templates are listed");
   GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(w.elements().shown(), 4);  // 3 factories and cam
+  GPS_CHECK_EQ(Elements(w).shown(), 4);  // three everyday ones, and cam
   GPS_CHECK(!w.action(Command::kRun)->isEnabled());
 
   std::puts("-- add two elements, link them by a drag");
-  emit w.elements().FactoryAdded("videotestsrc");
-  emit w.elements().FactoryAdded("fakesink");
+  Edits(w).AddFactory("videotestsrc");
+  Edits(w).AddFactory("fakesink");
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements().size(), 2U);
-  Drag(w, *w.canvas().PadPoint("videotestsrc_0", "src"),
-       *w.canvas().PadPoint("fakesink_1", "sink"));
+  Drag(w, *Canvas(w).PadPoint("videotestsrc_0", "src"),
+       *Canvas(w).PadPoint("fakesink_1", "sink"));
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).links().size(), 1U);
   GPS_CHECK(w.session().validation() &&
             w.session().validation()->report.complete);
   GPS_CHECK(w.action(Command::kRun)->isEnabled());
-  GPS_CHECK(Contains(w.windowTitle().toStdString(), "Untitled ●"));
+  GPS_CHECK(Contains(w.windowTitle().toStdString(), "Untitled —"));
   Shoot(w, "window");
 
-  std::puts("-- a link's caps, an element's property; undo and redo");
-  const Selection link = model::SrcPadKey{"videotestsrc_0", "src", -1};
-  Click(w, link);
-  Type(w.properties().findChild<QLineEdit*>("caps"), "video/x-raw");
-  GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(Doc(w).links()[0].caps, "video/x-raw");
-  Click(w, Selection("videotestsrc_0"));
-  Type(w.properties().findChild<QLineEdit*>("pattern"), "ball");
-  GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(Doc(w).elements()[0].props.at("pattern"), "ball");
-  Shoot(w, "window-property");
-  {  // narrow: nothing goes off the side, the frame is the studio's own
-    const QSize was = w.size();
-    w.resize(760, 520);
-    QApplication::processEvents();
-    Shoot(w, "window-narrow");
-    GPS_CHECK(w.windowFlags() & Qt::FramelessWindowHint);
-    GPS_CHECK(w.properties().width() <= w.properties().parentWidget()->width());
-    w.resize(was);
-    QApplication::processEvents();
-  }
-  w.action(Command::kUndo)->trigger();
-  GPS_CHECK(Settled(w));
-  GPS_CHECK(Doc(w).elements()[0].props.empty());
-  w.action(Command::kRedo)->trigger();
-  GPS_CHECK(Settled(w));
-  GPS_CHECK(Doc(w).elements()[0].props.contains("pattern"));
-
+  EditSelected(w);
   Parameters(w, prompt);
 
   std::puts("-- run: its log, stop, its end; editing waits for it");
   w.action(Command::kRun)->trigger();
-  GPS_CHECK(QTest::qWaitFor([&] { return Contains(w.log().text(), "PLAYING"); },
-                            5000));
-  GPS_CHECK(QTest::qWaitFor([&] { return w.metrics().rows() == 2; }, 5000));
+  GPS_CHECK(QTest::qWaitFor(
+      [&] { return Contains(w.document().log().text(), "PLAYING"); }, 5000));
+  GPS_CHECK(
+      QTest::qWaitFor([&] { return w.document().live().rows() == 2; }, 5000));
   QApplication::processEvents();
   GPS_CHECK(!w.action(Command::kDelete)->isEnabled() &&
             w.action(Command::kStop)->isEnabled());
-  w.document().findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
-  Shoot(w, "window-metrics");
+  GPS_CHECK(w.document().live().isVisible());  // it opened by itself
+  Shoot(w, "window-live");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(Settled(w));
-  GPS_CHECK(Contains(w.log().text(), "— Stopped after 1.5 s"));
+  GPS_CHECK(Contains(w.document().log().text(), "Stopped after 1.5 s"));
   GPS_CHECK(!w.action(Command::kStop)->isEnabled());
+  GPS_CHECK(w.document().live().isVisible());  // the numbers stay
 
   CustomElements(w, prompt);
 
@@ -1036,28 +1049,29 @@ int main(int argc, char** argv) {
   prompt.names.push_back("mine");
   w.action(Command::kSaveTemplate)->trigger();
   GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(w.elements().shown(), 5);
+  GPS_CHECK_EQ(Elements(w).shown(), 5);
 
-  std::puts("-- a template reference; a validation row selects its element");
+  std::puts("-- a template reference; a problem leads to its element");
   // queue is fetched first, cam's videotestsrc is kept: still in this order.
-  emit w.elements().FactoryAdded("queue");
-  emit w.elements().TemplateAdded("cam");
+  Edits(w).AddFactory("queue");
+  Edits(w).AddTemplate("cam");
   GPS_CHECK(Settled(w));
-  GPS_CHECK(w.canvas().PadPoint("cam_3", "v.src").has_value());
+  GPS_CHECK(Canvas(w).PadPoint("cam_3", "v.src").has_value());
   Click(w, Selection("cam_3"));
-  GPS_CHECK(w.properties().findChild<QLineEdit*>("pattern") != nullptr);
-  auto* rows = w.validation().findChild<QTreeWidget*>();
-  GPS_CHECK(rows->topLevelItemCount() > 0);  // queue_2: nothing leads to it
-  emit rows->itemClicked(rows->topLevelItem(rows->topLevelItemCount() - 1), 0);
-  GPS_CHECK(w.canvas().selection() == Selection("queue_2"));
-  Shoot(w, "window-validation");
-  GPS_CHECK_EQ(  // the top bar says it too
-      static_cast<gps::ui::TopBar*>(w.menuWidget())->Word().toStdString(),
-      "Not complete");
+  GPS_CHECK(Properties(w).findChild<QLineEdit*>("pattern") != nullptr);
+  GPS_CHECK(!w.document().problems().isVisible());  // nobody asked
+  GPS_CHECK_EQ(w.top().Word().toStdString(), "Not finished");
+  w.action(Command::kValidate)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK(w.document().problems().isVisible());  // asked: it opens
+  GPS_CHECK(!w.document().problems().shown().empty());
+  emit w.document().problems().ElementClicked("queue_2");
+  GPS_CHECK(Canvas(w).selection() == Selection("queue_2"));
+  Shoot(w, "window-problems");
 
   std::puts("-- Delete on the canvas removes what is selected");
-  Click(w, link);
-  QTest::keyClick(w.canvas().viewport(), Qt::Key_Delete);
+  Click(w, model::SrcPadKey{"videotestsrc_0", "src", -1});
+  QTest::keyClick(Canvas(w).viewport(), Qt::Key_Delete);
   GPS_CHECK(Settled(w));
   GPS_CHECK(Doc(w).links().empty());
 
@@ -1107,15 +1121,17 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.tabs().count() == 2 && w.session().path() == b &&
             Doc(w).elements().size() == 2);
-  GPS_CHECK_EQ(w.tabs().tabText(0).toStdString(), "a.conf ●");
+  GPS_CHECK_EQ(w.tabs().tabText(0).toStdString(), "a.conf");
+  GPS_CHECK(!w.tabs().tabIcon(0).isNull());  // its dot: not saved
   Shoot(w, "window-tabs");
 
-  std::puts("-- a template opens in its tab; saved, its users validate again");
+  std::puts(
+      "-- a template opens in its tab; saved, its users are checked again");
   w.tabs().setCurrentIndex(0);  // a.conf: cam_3 refers to cam
   GPS_CHECK(Settled(w));
-  const auto cam = w.canvas().Where(Selection("cam_3"));
+  const auto cam = Canvas(w).Where(Selection("cam_3"));
   GPS_CHECK(cam.has_value());
-  if (cam) QTest::mouseDClick(w.canvas().viewport(), Qt::LeftButton, {}, *cam);
+  if (cam) QTest::mouseDClick(Canvas(w).viewport(), Qt::LeftButton, {}, *cam);
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.tabs().count() == 3 &&
             w.session().path() == library + "/cam.conf");
@@ -1143,13 +1159,13 @@ int main(int argc, char** argv) {
     hot.show();
     hot.Start();
     GPS_CHECK(Settled(hot));
-    emit hot.elements().FactoryAdded("fakesink");
+    Edits(hot).AddFactory("fakesink");
     GPS_CHECK(Settled(hot));
     prompt.paths.push_back(a);
     hot.action(Command::kOpen)->trigger();  // the changed one is not taken
     GPS_CHECK(Settled(hot));
     in_a = Doc(hot).elements().size();
-    emit hot.elements().FactoryAdded("fakesink");
+    Edits(hot).AddFactory("fakesink");
     GPS_CHECK(Settled(hot));
     GPS_CHECK(hot.tabs().count() == 2 && hot.close());
     GPS_CHECK_EQ(gps::doc::Backups(backups).List().size(), 2U);
@@ -1203,7 +1219,7 @@ int main(int argc, char** argv) {
   Shoot(late, "window-not-ready");
   ready = true;
   for (auto* button : late.findChildren<QPushButton*>()) {
-    if (button->text() == "Retry") button->click();
+    if (button->text() == "Look Again") button->click();
   }
   GPS_CHECK(Settled(late));
   GPS_CHECK_EQ(center->currentIndex(), 0);

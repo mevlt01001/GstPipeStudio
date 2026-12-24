@@ -13,6 +13,7 @@
 #include <QToolButton>
 
 #include "forge/spec/spec.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 
@@ -59,7 +60,7 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(now.properties[1].name, std::string("amount"));
   GPS_CHECK(!forge::Problem(now).has_value());
   form.ShowError("There is no name level.");
-  form.grab().save(qEnvironmentVariable("GPS_SHOTS") + "/definition.png");
+  gps::testing::Shoot(form, "definition");
 
   std::puts("-- removed; Apply says so");
   ButtonOf(form, "×")->click();

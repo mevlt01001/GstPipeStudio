@@ -19,11 +19,14 @@ constexpr std::array kAll = {
     Command::kOpenElement, Command::kBuildElement, Command::kQuit,
     Command::kUndo,        Command::kRedo,         Command::kCut,
     Command::kCopy,        Command::kPaste,        Command::kDuplicate,
-    Command::kDelete,      Command::kSelectAll,    Command::kArrange,
-    Command::kValidate,    Command::kRun,          Command::kStop,
-    Command::kSettings,    Command::kGuide,        Command::kExample,
-    Command::kShortcuts,   Command::kMissing,      Command::kReport,
-    Command::kLicenses,    Command::kAbout,
+    Command::kDelete,      Command::kSelectAll,    Command::kFind,
+    Command::kArrange,     Command::kSetOutside,   Command::kValidate,
+    Command::kRun,         Command::kStop,         Command::kSettings,
+    Command::kPalette,     Command::kTogglePane,   Command::kZoomIn,
+    Command::kZoomOut,     Command::kActualSize,   Command::kFit,
+    Command::kNextTab,     Command::kPreviousTab,  Command::kGuide,
+    Command::kExample,     Command::kShortcuts,    Command::kMissing,
+    Command::kReport,      Command::kLicenses,     Command::kAbout,
 };
 
 // The first reason that is not "".
@@ -43,15 +46,15 @@ std::string_view Engine(const State& s) {
 // The document may not change: a run plays it, or a background job is on it.
 std::string_view Edit(const State& s) {
   if (s.running) return "Stop the run to edit";
-  return If(s.busy, "Wait: the studio is busy");
+  return If(s.busy, "Wait a moment: the studio is at work");
 }
 
-// Validate and Run play the document.
+// Check and Run play the document.
 std::string Play(const State& s) {
-  return FirstOf({Engine(s), If(s.running, "The pipeline is running"),
-                  If(s.busy, "Wait: the studio is busy"),
-                  If(s.validating, "Validation is running"),
-                  If(s.empty, "The canvas is empty")});
+  return FirstOf({Engine(s), If(s.running, "It is running already"),
+                  If(s.busy, "Wait a moment: the studio is at work"),
+                  If(s.validating, "It is being checked"),
+                  If(s.empty, "Nothing here yet: add an element first")});
 }
 
 // What is done to a pipeline needs one in front.
@@ -63,11 +66,11 @@ std::string_view Studio(const State& s) {
 std::string_view VerdictWhy(Verdict v) {
   switch (v) {
     case Verdict::kNone:
-      return "The pipeline is not validated yet — press Validate";
+      return "Not checked yet: press Check first";
     case Verdict::kProblem:
-      return "The last validation reported a problem (see the Validation tab)";
+      return "The check found a problem: see Problems below";
     case Verdict::kIncomplete:
-      return "Not complete: an output goes nowhere. Click the + beside it to "
+      return "Not finished: an output goes nowhere. Click the + beside it to "
              "choose what comes next";
     case Verdict::kReady:
       return "";
@@ -106,7 +109,7 @@ CommandText TextOf(Command command) {
               "Draws the pipeline of a gst-launch-1.0 command"};
     case Command::kExport:
       return {"&Export Shared Library…", "Ctrl+E",
-              "Makes the pipeline a library that a C++ program loads"};
+              "Makes the pipeline a library that other programs load"};
     case Command::kCloseTab:
       return {"&Close Tab", "Ctrl+W"};
     case Command::kNewElement:
@@ -139,14 +142,36 @@ CommandText TextOf(Command command) {
       return {"Se&ttings…", "Ctrl+,",
               "The theme, and the AI clients that may work here"};
     case Command::kArrange:
-      return {"A&rrange the Pipeline", "Ctrl+Shift+L",
+      return {"&Arrange the Boxes", "Ctrl+Shift+L",
               "Puts every box back in its place, from sources to sinks"};
+    case Command::kFind:
+      return {"&Find in the Pipeline…", "Ctrl+F",
+              "Lights the elements whose name or values have what you type"};
+    case Command::kSetOutside:
+      return {"Set from &Outside…", "",
+              "What can be set when the pipeline is run or used as a template"};
+    case Command::kPalette:
+      return {"&Search Commands and Elements…", "Ctrl+K"};
+    case Command::kTogglePane:
+      return {"Open or Close the &Pane Below", "Ctrl+J"};
+    case Command::kZoomIn:
+      return {"Zoom &In", "Ctrl+=; Ctrl++"};
+    case Command::kZoomOut:
+      return {"Zoom &Out", "Ctrl+-"};
+    case Command::kActualSize:
+      return {"&Actual Size", "Ctrl+0"};
+    case Command::kFit:
+      return {"&Fit the Pipeline", "Ctrl+9"};
+    case Command::kNextTab:
+      return {"&Next Tab", "Ctrl+Tab; Ctrl+PgDown"};
+    case Command::kPreviousTab:
+      return {"P&revious Tab", "Ctrl+Shift+Tab; Ctrl+PgUp"};
     case Command::kDelete:
       return {"De&lete", "Del"};
     case Command::kValidate:
-      return {"&Validate", "Ctrl+R; F5",
-              "Checks that every part is there and fits the next, without "
-              "showing anything"};
+      return {"&Check", "Ctrl+R; F5",
+              "Looks whether every element is there and fits the next. Nothing "
+              "is shown or played"};
     case Command::kRun:
       return {"&Run", "Ctrl+Return", "Plays the pipeline"};
     case Command::kStop:
@@ -181,6 +206,10 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kOpenProject:
     case Command::kOpenElement:
     case Command::kSettings:
+    case Command::kPalette:
+    case Command::kTogglePane:
+    case Command::kNextTab:
+    case Command::kPreviousTab:
     case Command::kGuide:
     case Command::kExample:
     case Command::kShortcuts:
@@ -190,6 +219,10 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kAbout:
       return "";
     case Command::kHistory:
+    case Command::kSetOutside:
+    case Command::kZoomIn:
+    case Command::kZoomOut:
+    case Command::kActualSize:
       return std::string(Studio(s));
     case Command::kSave:  // also with nothing changed: it writes
       return s.in_studio ? "" : std::string(Edit(s));
@@ -202,9 +235,10 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kCloseTab:
       if (s.in_studio) return "";
       return FirstOf({If(s.running, "Stop the run to close it"),
-                      If(s.busy, "Wait: the studio is busy")});
+                      If(s.busy, "Wait a moment: the studio is at work")});
     case Command::kSaveTemplate:
-      return FirstOf({Studio(s), Edit(s), If(s.empty, "The canvas is empty")});
+      return FirstOf({Studio(s), Edit(s),
+                      If(s.empty, "Nothing here yet: add an element first")});
     case Command::kImport:  // into a tab of its own
       return std::string(Engine(s));
     case Command::kQuit:
@@ -224,7 +258,10 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kPaste:
       return FirstOf({Studio(s), Edit(s)});
     case Command::kSelectAll:
-      return FirstOf({Studio(s), If(s.empty, "The canvas is empty")});
+    case Command::kFind:
+    case Command::kFit:
+      return FirstOf(
+          {Studio(s), If(s.empty, "Nothing here yet: add an element first")});
     case Command::kArrange:  // no change of the document
       return FirstOf({Studio(s), If(!s.by_hand, "No box was moved by hand")});
     case Command::kDelete:

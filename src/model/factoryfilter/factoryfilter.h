@@ -1,9 +1,9 @@
 // factoryfilter.h – which factories a typed text and three choices leave.
 // Secret: what makes a factory a source, a filter or a sink, which of its pads
 // a choice asks for, which domain it is of (its class's words; DeepStream:
-// NVIDIA's own), how a typed text is matched (every word, anywhere in its name,
-// long name or class), and the words a command line and a menu use for each
-// choice.
+// NVIDIA's own), what a typed text looks through (its name, the plain words
+// model.everyday has for it, its long name, its class), and the words a command
+// line and a menu use for each choice.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_MODEL_FACTORYFILTER_FACTORYFILTER_H_
 #define GPS_MODEL_FACTORYFILTER_FACTORYFILTER_H_
@@ -27,9 +27,10 @@ struct FactoryFilter {
   PadsChoice pads = PadsChoice::kAny;
   DomainChoice domain = DomainChoice::kAny;
   bool Any() const;  // narrows at all
+  bool operator==(const FactoryFilter&) const = default;
 };
 
-bool Matches(const FactoryFilter& filter, const FactoryEntry& factory);
+// With a text the best first (search), else in their order.
 std::vector<FactoryEntry> Filtered(const FactoryFilter& filter,
                                    const std::vector<FactoryEntry>& factories);
 

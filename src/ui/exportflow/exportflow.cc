@@ -10,7 +10,6 @@
 #include <variant>
 
 #include <QMetaObject>
-#include <QTabWidget>
 #include <Qt>
 
 #include "doc/session/session.h"
@@ -26,13 +25,11 @@ namespace gps::ui {
 
 ExportFlow::ExportFlow(const doc::Session& session, engine::Catalog& catalog,
                        qtui::Prompt& prompt, qtui::Background& background,
-                       QTabWidget& panes, LogPane& log, Folders folders,
-                       Hooks hooks)
+                       LogPane& log, Folders folders, Hooks hooks)
     : session_(session),
       catalog_(catalog),
       prompt_(prompt),
       background_(background),
-      panes_(panes),
       log_(log),
       folders_(std::move(folders)),
       hooks_(std::move(hooks)) {}
@@ -58,7 +55,6 @@ void ExportFlow::Export() {
   auto stop = stop_ = std::make_shared<std::atomic<bool>>(false);
   log_.Clear();
   log_.Append("Exporting " + answer->name + " to " + answer->folder);
-  panes_.setCurrentWidget(&log_);
   exporting_ = true;
   hooks_.busy(+1);
   LogPane* log = &log_;
@@ -98,7 +94,7 @@ void ExportFlow::Ended(const ship::Outcome& outcome) {
     return;
   }
   log_.Append("Made " + outcome.package->library);
-  log_.Append("Guide " + outcome.package->guide);
+  log_.Append("Its guide " + outcome.package->guide);
   hooks_.say("Exported " + outcome.package->library);
 }
 

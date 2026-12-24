@@ -12,7 +12,6 @@
 #include <QString>
 #include <QWidget>
 
-class QEvent;
 class QLabel;
 class QListWidget;
 class QPushButton;
@@ -33,9 +32,6 @@ class HistoryPane : public QWidget {
 
   void Show(const std::string& file);  // read again; "": it is in no file
   QListWidget& list() const { return *list_; }
-
- protected:
-  void changeEvent(QEvent* event) override;  // the colours: again
 
  signals:
   // Back to this one (doc::Version::path); when: as it is shown.

@@ -4,14 +4,15 @@
 
 #include <algorithm>
 #include <cctype>
-#include <iterator>
+#include <map>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "model/catalog/catalog.h"
+#include "model/everyday/everyday.h"
+#include "search/search.h"
 
 namespace gps::model {
 namespace {
@@ -92,26 +93,36 @@ bool FactoryFilter::Any() const {
          pads != PadsChoice::kAny || domain != DomainChoice::kAny;
 }
 
-bool Matches(const FactoryFilter& filter, const FactoryEntry& factory) {
-  if (!RoleFits(filter.role, factory) || !PadsFit(filter.pads, factory) ||
-      !DomainFits(filter.domain, factory)) {
-    return false;
-  }
-  const std::string hay =
-      Lower(factory.factory + " " + factory.long_name + " " + factory.klass);
-  std::istringstream words(Lower(filter.text));
-  std::string word;
-  while (words >> word) {
-    if (!Has(hay, word)) return false;
-  }
-  return true;
-}
-
 std::vector<FactoryEntry> Filtered(const FactoryFilter& filter,
                                    const std::vector<FactoryEntry>& factories) {
+  const search::Typed typed(filter.text);
+  std::map<std::string, int> ranks;
+  std::vector<std::string> names;
+  std::map<std::string, const FactoryEntry*> fit;
+  for (const FactoryEntry& f : factories) {
+    if (!RoleFits(filter.role, f) || !PadsFit(filter.pads, f) ||
+        !DomainFits(filter.domain, f)) {
+      continue;
+    }
+    const Everyday* e = EverydayOf(f.factory);
+    const std::string words =
+        e ? std::string(e->words) + " " + std::string(e->search) : "";
+    const auto rank = typed.Rank(
+        {f.factory, words, f.long_name + " " + f.klass, e != nullptr});
+    if (!rank) continue;
+    names.push_back(f.factory);
+    ranks[f.factory] = *rank;
+    fit[f.factory] = &f;
+  }
+  if (!typed.empty()) {
+    EverydayFirst(names);
+    std::ranges::stable_sort(names, {}, [&ranks](const std::string& name) {
+      return ranks.at(name);
+    });
+  }
   std::vector<FactoryEntry> out;
-  std::copy_if(factories.begin(), factories.end(), std::back_inserter(out),
-               [&filter](const FactoryEntry& f) { return Matches(filter, f); });
+  out.reserve(names.size());
+  for (const std::string& name : names) out.push_back(*fit.at(name));
   return out;
 }
 

@@ -10,6 +10,7 @@
 #include <QKeySequence>
 #include <QPlainTextEdit>
 #include <QString>
+#include <QTextDocument>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -19,21 +20,24 @@
 namespace gps::ui {
 namespace {
 
+QString Q(const std::string& text) { return QString::fromStdString(text); }
+
+constexpr int kMargin = 10;
 constexpr int kMaxLines = 5000;  // a long run keeps its last ones
 
 std::string EndText(engine::RunResult::End end) {
   using End = engine::RunResult::End;
   switch (end) {
     case End::kEos:
-      return "Ended: end of stream";
+      return "Played to its end";
     case End::kInterrupted:
       return "Stopped";
     case End::kTimeout:
-      return "Timed out";
+      return "Its time was over";
     case End::kError:
-      return "Failed";
+      return "Ended by a problem";
     case End::kRefused:
-      return "Refused";
+      return "It could not begin";
   }
   return "";
 }
@@ -61,6 +65,8 @@ LogPane::LogPane(QWidget* parent) : QWidget(parent), text_(new LogText) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   text_->setReadOnly(true);
+  text_->setPlaceholderText("What a run or a build says comes here.");
+  text_->document()->setDocumentMargin(kMargin);
   text_->setMaximumBlockCount(kMaxLines);
   text_->setFont(qtui::MonospaceFont());
   layout->addWidget(text_);
@@ -71,7 +77,7 @@ LogPane::~LogPane() = default;
 void LogPane::Clear() { text_->clear(); }
 
 void LogPane::Append(const std::string& line) {
-  text_->appendPlainText(QString::fromStdString(line));
+  text_->appendPlainText(Q(line));
 }
 
 void LogPane::Finished(const engine::RunResult& result) {

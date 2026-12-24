@@ -55,6 +55,14 @@ std::string ToJson(const engine::Report& report);
 struct FactoryList {
   std::vector<model::FactoryEntry> elements;
 };
+struct EverydayList {  // of model.everyday, in its order
+  struct Element {
+    model::FactoryEntry entry;
+    std::string group;  // "Where it begins"
+    std::string words;  // "A camera on this computer"
+  };
+  std::vector<Element> elements;
+};
 struct CompatibleFactories {
   std::vector<std::string> factories;
 };
@@ -62,6 +70,8 @@ std::string ToJson(const model::VersionInfo&
                        v);  // {"gstreamer":{..},"nvidia":{..},"plugins":{..}}
 std::string ToJson(
     const FactoryList& list);  // {"elements":[{"factory",..,"nvidia"}]}
+// The same rows, each with "group" and "words".
+std::string ToJson(const EverydayList& list);
 std::string ToJson(const model::FactoryInfo&
                        info);  // the entry's keys flat, then description,
                                // author, padTemplates, properties

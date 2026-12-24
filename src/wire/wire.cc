@@ -241,6 +241,16 @@ void Fields(V& v, FactoryList& l) {
   v("elements", l.elements);
 }
 template <class V>
+void Fields(V& v, EverydayList::Element& e) {
+  Fields(v, e.entry);  // flat, as in a list
+  v("group", e.group);
+  v("words", e.words);
+}
+template <class V>
+void Fields(V& v, EverydayList& l) {
+  v("elements", l.elements);
+}
+template <class V>
 void Fields(V& v, model::EnumValue& e) {
   v("nick", e.nick);
   v("name", e.name);
@@ -864,6 +874,7 @@ std::string ToJson(const engine::MetricsSample& sample) {
 std::string ToJson(const engine::Report& report) { return Written(report); }
 std::string ToJson(const model::VersionInfo& v) { return Written(v); }
 std::string ToJson(const FactoryList& list) { return Written(list); }
+std::string ToJson(const EverydayList& list) { return Written(list); }
 std::string ToJson(const model::FactoryInfo& info) { return Written(info); }
 std::string ToJson(const CompatibleFactories& c) { return Written(c); }
 std::string ToJson(const model::PadTemplateInfo& pad) { return Written(pad); }
