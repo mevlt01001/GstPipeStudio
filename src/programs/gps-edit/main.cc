@@ -443,9 +443,22 @@ int Share(os::JsonOut& out, const doc::Session& session,
   return 0;
 }
 
+// The elements of the user's own that a plan has: GStreamer's own programs do
+// not look where they are.
+std::string OwnIn(const gps::model::Plan& plan, const std::string& plugins) {
+  std::set<std::string> own;
+  const auto installed = gps::forge::Store(plugins).InstalledModules();
+  for (const auto& e : plan.elements) {
+    if (installed.contains(e.factory)) own.insert(e.factory);
+  }
+  std::string names;
+  for (const std::string& name : own) names += ", " + name;
+  return names.empty() ? names : names.substr(2);
+}
+
 // The command alone on stdout; what it cannot say on stderr.
 int Launch(os::JsonOut& out, const doc::Session& session,
-           const std::string& home) {
+           const os::Places& places) {
   const auto plan = session.Plan();
   if (const auto* why = std::get_if<std::string>(&plan)) {
     return Failed(out, *why);
@@ -459,9 +472,19 @@ int Launch(os::JsonOut& out, const doc::Session& session,
     std::fprintf(stderr, "Not in the command: %s\n", what.c_str());
   }
   for (const std::string& what :
-       doc::WithoutPrivate(session.graph(), home).taken_out) {
+       doc::WithoutPrivate(session.graph(), places.home).taken_out) {
     std::fprintf(stderr, "Take out before you show it to others: %s\n",
                  what.c_str());
+  }
+  if (const std::string own =
+          OwnIn(std::get<gps::model::Plan>(plan), places.plugins);
+      !own.empty()) {
+    std::fprintf(
+        stderr,
+        "Your own elements in it: %s. GStreamer finds them once you have typed "
+        "this in the same terminal:\n  export GST_PLUGIN_PATH=%s:"
+        "$GST_PLUGIN_PATH\n",
+        own.c_str(), os::InShell(gps::forge::Binaries(places.plugins)).c_str());
   }
   out.Line(launch.text);
   return 0;
@@ -556,9 +579,8 @@ std::string InWords(const std::vector<doc::Example>& examples,
     }
   }
   return text +
-         "\n\nTo play one: gps-run <file> <parameter>=<value>\nWhat more there "
-         "is "
-         "to say about it stands at the top of its file.";
+         "\n\nTo play one: gps-run <file> <parameter>=<value>\n"
+         "What more there is to say about it stands at the top of its file.";
 }
 
 int Examples(os::JsonOut& out, const std::string& folder) {
@@ -691,7 +713,7 @@ int main(int argc, char** argv) {
     return Picture(out, session.graph(), args.size() == 3 ? args[2] : "",
                    scheme, places.home);
   }
-  if (command == "launch") return Launch(out, session, places.home);
+  if (command == "launch") return Launch(out, session, places);
   if (command == "share") return Share(out, session, places.home);
   if (command == "layout") {
     return LaidOut(out, {args.begin() + 2, args.end()}, session);

@@ -116,6 +116,18 @@ def main():
         check(code == 0, f"gps-ship: {d.get('message')}")
         check(os.path.isfile(os.path.join(folder, "out/plugins/libgstgpsown.so")), "gps-ship takes it along")
 
+        print("-- as a gst-launch command: with the line that makes GStreamer find it")
+        p = subprocess.run([os.path.join(BIN, "gps-edit"), "launch", conf], capture_output=True, text=True, timeout=60, env=env)
+        line = next((l for l in p.stderr.splitlines() if l.startswith("  export ")), "")
+        check(p.returncode == 0 and "Your own elements in it: gpsown. " in p.stderr and line, f"launch: {p.stdout} {p.stderr}")
+        for before, works in (("", False), (line, True)):
+            typed = subprocess.run(["bash", "-c", before + "\n" + p.stdout], capture_output=True, text=True, timeout=60, env=env)
+            check((typed.returncode == 0) == works, f"typed behind {before!r}: {typed.returncode} {typed.stderr[-300:]}")
+        plain = os.path.join(folder, "plain.conf")
+        run("gps-import", "--output", plain, "videotestsrc num-buffers=3 ! fakesink")
+        p = subprocess.run([os.path.join(BIN, "gps-edit"), "launch", plain], capture_output=True, text=True, timeout=60, env=env)
+        check(p.returncode == 0 and "export" not in p.stderr, f"none of one's own: {p.stderr}")
+
         print("-- --help and --version, by the name it was called")
         for program in ("check", "doctor", "edit", "element", "import", "inspect", "mcp", "monitor", "project", "run", "ship"):
             link = os.path.join(folder, f"gps-{program}-mine")

@@ -108,8 +108,20 @@ gps-import --output red.conf "videotestsrc ! videoconvert ! my_red amount=100 ! 
 gps-run red.conf
 ```
 
+## In other programs
+
+The programs of GstPipeStudio find your elements by themselves. GStreamer's own do not, and neither does a pipeline that is used as
+[an element of its own](use-it.md#as-an-element-of-its-own) there. Tell them where to look:
+
+```sh
+export GST_PLUGIN_PATH=~/.local/share/GstPipeStudio/gstpipestudio/plugins/.bin:$GST_PLUGIN_PATH
+gst-launch-1.0 videotestsrc ! videoconvert ! my_red amount=100 ! videoconvert ! autovideosink
+```
+
+That holds for the terminal it was typed in. In that folder each element is one file, `libgstmy_red.so` for `my_red`: an ordinary GStreamer
+plugin. Another computer needs only this file, in `~/.local/share/gstreamer-1.0/plugins`, where GStreamer looks by itself.
+
 ## More
 
 - [Everything the language knows](language.md): values kept from picture to picture, functions, lists, single pixels, detected objects.
-- Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each with its source. They are ordinary GStreamer plugins:
-  another computer needs only the `.so` file.
+- Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each in a folder of its own with its source.

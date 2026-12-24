@@ -64,7 +64,8 @@ pipeline.set_state(Gst.State.PLAYING)
 GLib.MainLoop().run()
 ```
 
-GstPipeStudio has to be installed where it runs; the window is not used.
+GstPipeStudio has to be installed where it runs; the window is not used. When [an element of your own](own-element.md#in-other-programs) is in
+the pipeline, GStreamer has to be told where that is.
 
 ## As a library
 

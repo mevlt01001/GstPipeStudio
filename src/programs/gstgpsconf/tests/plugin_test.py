@@ -138,6 +138,10 @@ def main():
         env.write("broken", conf([("x", "no_such_factory_xyz", {})], []))
         code, out, err = env.run("gst-launch-1.0", "-q", "broken")
         check(code != 0 and "no_such_factory_xyz" in err, f"broken conf: {err[-300:]}")
+        # ... and when it is linked before: it has no pads then, and GStreamer says only that they cannot be linked
+        env.write("lacking", conf([("x", "no_such_factory_xyz", {}), ("c", "videoconvert", {})], [("x", "src", "c", "sink")]))
+        code, out, err = env.run("gst-launch-1.0", "-q", "videotestsrc", "num-buffers=1", "!", "lacking", "!", "fakesink")
+        check(code != 0 and "lacking: There is no element no_such_factory_xyz" in err, f"a part that lacks an element: {err[-300:]}")
         env.write("badvalue", conf([("a", "audiotestsrc", {"volume": 5}), ("k", "fakesink", {})], [("a", "src", "k", "sink")]))
         code, out, err = env.run("gst-launch-1.0", "-q", "badvalue")
         check(code != 0 and "a.volume: '5' is not valid, " in err, f"invalid value in conf: {err[-300:]}")
