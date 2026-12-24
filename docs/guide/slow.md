@@ -20,7 +20,7 @@ In a terminal: `gps-monitor examples/find-the-slow-one.conf`.
 | **Works** | How long the element works on one picture. At 30 pictures a second there are 33 ms for each. |
 | **Passes** | How many come out each second. |
 | **Waiting** (a queue) | How long a picture waits there. A full queue means that what comes behind it is too slow. |
-| **Age** | How old a picture is when it leaves the element, counted from when it was made. At the last element this is the delay you see. |
+| **Age** | How old a picture is when it leaves the element, counted from when it came in from the camera. At the last element this is the delay you see, without what the camera and the network took before. |
 | **Lost** | How many were thrown away because they came too late or a queue was full. |
 
 A dash means that this element does not say.
