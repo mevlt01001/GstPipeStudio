@@ -79,6 +79,9 @@ fi
 
 KEPT="${XDG_DATA_HOME:-$HOME/.local/share}/gstpipestudio-docker/$VARIANT"
 mkdir -p "$KEPT"
-docker run --rm --init --cidfile "$CID_FILE" --user "$(id -u):$(id -g)" "${GPU[@]}" "${SCREEN[@]}" \
+# A program answers a person in words and another program in JSON: it has to see which one asks.
+TERMINAL=(--interactive)
+if [[ -t 0 && -t 1 ]]; then TERMINAL+=(--tty); fi
+docker run --rm --init --cidfile "$CID_FILE" --user "$(id -u):$(id -g)" "${TERMINAL[@]}" "${GPU[@]}" "${SCREEN[@]}" \
     --env HOME=/home/you --mount "type=bind,source=$KEPT,target=/home/you" \
     --mount "type=bind,source=$PWD,target=/work" --workdir /work --entrypoint "$PROGRAM" "$IMAGE" "$@"
