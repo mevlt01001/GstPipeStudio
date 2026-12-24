@@ -50,6 +50,14 @@ int main() {
   GPS_CHECK_EQ(t.rows()[0].point.of(Metric::kInputRate), 20.0);
   GPS_CHECK_EQ(t.Series("a", Metric::kProcessing).size(), 2U);
 
+  std::puts("-- the first sample may be long: the elements took time to start");
+  Trend slow;
+  slow.Add(MetricsSample{2000, {Of("a", 2, 1)}});
+  for (int i = 1; i <= 4; ++i) {
+    slow.Add(MetricsSample{2000.0 + 250 * i, {Of("a", 2, 5)}});
+    GPS_CHECK_EQ(slow.rows()[0].point.of(Metric::kInputRate), 20.0);
+  }
+
   std::puts("-- only the last kKept samples are kept");
   for (int i = 0; i < 200; ++i) {
     t.Add(MetricsSample{1000.0 + 250 * i, {Of("a", i, 1)}});

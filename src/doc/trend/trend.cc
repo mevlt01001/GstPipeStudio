@@ -20,6 +20,8 @@ namespace gps::doc {
 namespace {
 
 constexpr double kReadableMs = 1000;
+// One picture in 45 ms is not 22 a second.
+constexpr double kShortestMs = 100;
 
 }  // namespace
 
@@ -138,8 +140,7 @@ void Trend::Add(const engine::MetricsSample& sample) {
   const double seconds = (sample.elapsed_ms - last_elapsed_ms_) / 1000;
   last_elapsed_ms_ = sample.elapsed_ms;
   // What was left when the run ended: too short a time to tell a rate by.
-  if (seconds < last_seconds_ / 2) return;
-  last_seconds_ = seconds;
+  if (seconds * 1000 < kShortestMs) return;
   rows_.clear();
   for (const engine::ElementMetrics& m : sample.elements) {
     Row row{m.element, {}, m.qos_processed, m.qos_dropped};

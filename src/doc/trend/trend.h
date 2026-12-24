@@ -75,8 +75,8 @@ class Trend {
   void Without(const std::string& element, Metric metric) {
     without_.emplace(element, metric);
   }
-  // A sample over less than half the time of the one before is left out: the
-  // rest that comes when the run ends.
+  // A sample over too short a time to tell a rate by is left out: the rest that
+  // comes when the run ends.
   void Add(const engine::MetricsSample& sample);
   bool empty() const { return order_.empty(); }
 
@@ -96,7 +96,6 @@ class Trend {
 
  private:
   double last_elapsed_ms_ = 0;
-  double last_seconds_ = 0;  // how long the last sample shown took
   std::set<std::pair<std::string, Metric>> without_;
   std::vector<Row> rows_;
   std::vector<std::string> order_;

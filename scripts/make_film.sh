@@ -140,6 +140,8 @@ film() {
 # The slow element of an example, found while it plays.
 pictures() {  # <light|dark>
   window "$1" "$size" "$root/examples/find-the-slow-one.conf"
+  xdotool key F5  # it is new here: nothing starts before Check
+  sleep 2
   xdotool key ctrl+Return
   sleep 8
   xdotool mousemove 760 560
@@ -172,5 +174,5 @@ cut() {
 case "${1:-}" in
   shoot) shoot "$2" "$3" ;;
   cut) cut "$2" ;;
-  *) sed -n '3,14s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '3,13s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac
