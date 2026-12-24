@@ -96,9 +96,14 @@ std::string Reply(engine::Engine& engine, const wire::Request& q, Out& out) {
   return wire::ErrorLine("unknown request");
 }
 
+const char* const kHelp =
+    "Usage: gps-engine-worker\n\n"
+    "Runs GStreamer for the other programs, which start it themselves.\n";
+
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   Out out;
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   std::string why;

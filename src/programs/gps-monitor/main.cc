@@ -73,7 +73,7 @@ struct Print : engine::RunObserver {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   os::JsonOut out;
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {

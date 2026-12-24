@@ -152,7 +152,7 @@ Files, folders, processes, the clock and the command line.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its one JSON line on the real stdout, its help, and its stop signals. | File descriptors, signals, where the program is and what it was called. |
+| [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its one JSON line on the real stdout, its help, its version, and its stop signals. | File descriptors, signals, where the program is, what it was called and which version it is. |
 | [`os.clock`](../../src/os/clock) | 0 | How long it is since a moment, in milliseconds. | Which clock measures it (monotonic: a changed wall clock does not move it) and how its unit is spelled. |
 | [`os.files`](../../src/os/files) | 0 | Reading and writing files whole, the names and paths files are found by, and temporary folders. | How files are read, written, named and held for a while. |
 | [`os.machine`](../../src/os/machine) | 1 | What the computer is: its system, its processor, its NVIDIA driver, who uses it. | Where each is read (/etc/os-release, uname, the driver's /proc file, the password database, the host name). |

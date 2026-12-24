@@ -36,6 +36,7 @@
 #include "forge/store/store.h"
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
+#include "gst/base/init.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
@@ -256,7 +257,7 @@ Reply answer(const Words& arguments) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gps::gst::LibraryVersion())) return 0;
   os::JsonOut out;
   const Reply reply = answer(Words(argv + 1, argv + argc));
   out.Line(reply.json);

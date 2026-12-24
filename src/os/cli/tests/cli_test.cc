@@ -27,9 +27,9 @@ int main() {
   char* asked[] = {name, help};
   char* not_asked[] = {name, other};
   // On stdout: "Usage: cli_test-mine", the name it was called by.
-  GPS_CHECK(gps::os::Helped(2, asked, "Usage: cli_test\n"));
-  GPS_CHECK(!gps::os::Helped(2, not_asked, "") &&
-            !gps::os::Helped(1, asked, ""));
+  GPS_CHECK(gps::os::Answered(2, asked, "Usage: cli_test\n", ""));
+  GPS_CHECK(!gps::os::Answered(2, not_asked, "", "") &&
+            !gps::os::Answered(1, asked, "", ""));
 
   gps::os::CatchStopSignals(60'000);
   GPS_CHECK(!gps::os::StopRequested());

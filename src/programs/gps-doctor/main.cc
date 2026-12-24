@@ -91,7 +91,7 @@ int Check(os::JsonOut& out) {
       .Key("text")
       .String(found.readiness.text)
       .Key("app")
-      .String(GPS_VERSION)
+      .String(os::Version())
       .Key("system")
       .String(m.system)
       .Key("arch")
@@ -151,7 +151,7 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
   }
   const Found found = Ask();
   const os::Machine m = os::ReadMachine();
-  info.app = GPS_VERSION;
+  info.app = os::Version();
   info.system = m.system;
   info.arch = m.arch;
   info.driver = m.driver;
@@ -180,7 +180,7 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gps::gst::LibraryVersion())) return 0;
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() == 1 && args[0] == "check") return Check(out);

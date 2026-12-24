@@ -397,7 +397,7 @@ std::optional<doc::Backup> Find(const doc::Backups& backups,
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gps::gst::LibraryVersion())) return 0;
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   const std::string command = args.empty() ? "" : args[0];

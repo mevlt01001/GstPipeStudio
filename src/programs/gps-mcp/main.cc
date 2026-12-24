@@ -203,7 +203,7 @@ int Serve(const std::string& audit_folder, bool headless) {
   forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
   ai::Desk desk(session, headless ? "" : places.window);
   ai::Server server({session, engine, workshop, places.package_kit, &desk}, log,
-                    GPS_VERSION);
+                    os::Version());
   ai::Serve(
       0, [&](const std::string& line) { out.Line(line); },
       [&](const ai::Request& request, const std::function<bool()>& stop) {
@@ -216,7 +216,7 @@ int Serve(const std::string& audit_folder, bool headless) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kUsage)) return 0;
+  if (os::Answered(argc, argv, kUsage, gst::LibraryVersion())) return 0;
   const auto options =
       OptionsIn(std::vector<std::string>(argv + 1, argv + argc));
   if (!options) {

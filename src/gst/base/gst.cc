@@ -20,6 +20,13 @@ bool Init(int* argc, char*** argv, std::string* error) {
   return false;
 }
 
+std::string LibraryVersion() {
+  guint major = 0, minor = 0, micro = 0, nano = 0;
+  gst_version(&major, &minor, &micro, &nano);
+  return std::to_string(major) + "." + std::to_string(minor) + "." +
+         std::to_string(micro);
+}
+
 void ScanPlugins(const std::string& folder) {
   gst_registry_scan_path(gst_registry_get(), folder.c_str());
 }

@@ -20,6 +20,7 @@
 #include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/catalog/catalog.h"
+#include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
 #include "qtui/theme.h"
@@ -33,19 +34,15 @@ namespace os = gps::os;
 
 const char* const kUsage =
     "Usage: gstpipestudio [<pipeline.conf>]\n\n"
-    "Designs, validates and runs GStreamer pipelines.\n"
-    "  -h, --help   This text\n";
+    "The window: build a GStreamer pipeline, see what does not fit, play it.\n"
+    "  -h, --help   This text\n"
+    "  --version    Which version this is\n";
 
 }  // namespace
 
 int main(int argc, char** argv) {
-  for (int i = 1; i < argc; ++i) {  // before Qt, which needs a screen
-    const std::string a = argv[i];
-    if (a == "-h" || a == "--help") {
-      std::fputs(kUsage, stdout);
-      return 0;
-    }
-  }
+  // Before Qt, which needs a screen.
+  if (os::Answered(argc, argv, kUsage, gst::LibraryVersion())) return 0;
   std::string init_error;
   gst::Init(&argc, &argv, &init_error);  // its --gst-* options go first
   const QApplication app(argc, argv);    // then Qt's
