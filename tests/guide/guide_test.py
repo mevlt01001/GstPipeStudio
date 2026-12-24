@@ -228,9 +228,13 @@ def run_page(page):
       definition = json.loads((place / 'plugin.json').read_text())
       definition.update(json.loads('{' + block + '}'))
       (place / 'plugin.json').write_text(json.dumps(definition))
-    if kind == 'python' and 'import gi' in block and has_gi():
-      (place / 'page.py').write_text(block)
-      todo = ['python3 page.py']
+    if kind == 'python' and 'import gi' in block:
+      if has_gi():
+        (place / 'page.py').write_text(block)
+        todo = ['python3 page.py']
+      else:
+        print(f'not run: the Python lines of {page.name}: Python does not '
+              'know GStreamer here (python3-gi, gir1.2-gstreamer-1.0)')
     for command in todo:
       begins = [b for b in NOT_RUN if command.startswith(b)]
       used.update(begins)
