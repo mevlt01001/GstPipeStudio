@@ -181,7 +181,9 @@ const std::vector<Tool>& Tools() {
        "and its files are finished; `interrupted`, it still played when the "
        "time was up, and its files are cut off there.",
        {{"durationMs", Type::kNumber,
-         "at most how long, 200 to 60000; 3000 when not given"}},
+         "at most how long, 200 to 60000; 3000 when not given"},
+        {"overwrite", Type::kFlag,
+         "true: also when a sink writes over a file that is there"}},
        {"played and measured", "play and measure", "it"},
        ProbePipelineMetrics,
        Use::kWorks},

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "cppliteral/cppliteral.h"
+#include "doc/privacy/privacy.h"
 #include "engine/api/api.h"
 #include "identifier/identifier.h"
 #include "model/catalog/catalog.h"
@@ -203,10 +204,12 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   }
 
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
-  Package result{places.folder + "/" + library,
-                 places.folder + "/INTEGRATION.md",
-                 places.folder + "/example_host.cpp", manifest};
-  if (auto why = os::WriteFileAtomic(result.guide, GuideText(manifest))) {
+  const doc::Shareable shown = ShownOf(order.plan);
+  Package result{
+      places.folder + "/" + library, places.folder + "/INTEGRATION.md",
+      places.folder + "/example_host.cpp", manifest, shown.taken_out};
+  if (auto why =
+          os::WriteFileAtomic(result.guide, GuideText(manifest, shown))) {
     return failed(*why);
   }
   if (auto why =
@@ -220,6 +223,19 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   }
   out.package = std::move(result);
   return out;
+}
+
+std::string Warning(const Package& package) {
+  if (package.readable.empty()) return "";
+  std::string what;
+  for (const std::string& one : package.readable) {
+    what += (what.empty() ? "" : ", ") + one;
+  }
+  return "Anyone who gets " + FileName(package.library) +
+         " can read in it: " + what +
+         ".\nTo keep that out, save the pipeline without it, make the property "
+         "a parameter if it is none yet, and let the program give the whole "
+         "value before it starts: setParam(\"address\", \"...\").";
 }
 
 wire::ShipReply ReplyTo(const Outcome& outcome) {
@@ -243,6 +259,7 @@ wire::ShipReply ReplyTo(const Outcome& outcome) {
   for (const Port& p : m.ports) {
     reply.ports.push_back({p.name, p.element, p.pad, p.caps, p.is_src});
   }
+  reply.readable = outcome.package->readable;
   return reply;
 }
 
@@ -251,7 +268,7 @@ std::variant<Guide, std::string> GuideOf(engine::Catalog& catalog,
   if (auto why = Problem(order)) return *why;
   const auto described = Describe(catalog, order);
   if (auto* why = std::get_if<std::string>(&described)) return *why;
-  return Guide{GuideText(std::get<Manifest>(described))};
+  return Guide{GuideText(std::get<Manifest>(described), ShownOf(order.plan))};
 }
 
 }  // namespace gps::ship

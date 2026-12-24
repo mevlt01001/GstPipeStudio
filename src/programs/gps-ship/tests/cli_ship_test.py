@@ -17,7 +17,7 @@ from clitest import check, check_eq, conf, finish
 bin = os.path.abspath(sys.argv[1])
 tmp = tempfile.mkdtemp(prefix="gps-ship-test-")
 USAGE = "gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description <text>] [--plugins <folder>]"
-KEYS = ["status", "message", "name", "library", "guide", "example", "params", "ports", "diagnostics"]
+KEYS = ["status", "message", "name", "library", "guide", "example", "params", "ports", "diagnostics", "readable"]
 FILES = ["INTEGRATION.md", "example_host.cpp", "include/gps_runtime/abi.h", "include/gps_runtime/pipeline.hpp", "src/pipeline.cpp"]
 ENV = {k: v for k, v in os.environ.items() if k not in ("GST_PLUGIN_PATH", "GST_PLUGIN_PATH_1_0", "GPS_PACKAGE_KIT_DIR", "GPS_TEMPLATE_PATH")}
 ENV["GST_REGISTRY"] = os.path.join(tmp, "registry.bin")

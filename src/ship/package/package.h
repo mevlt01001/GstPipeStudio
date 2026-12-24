@@ -42,7 +42,12 @@ struct Places {        // absolute folders
 struct Package {
   std::string library, guide, example;  // files
   Manifest manifest;
+  // What is private and can be read in the library, "the password in cam's
+  // location" (doc.privacy). It is not in the guide.
+  std::vector<std::string> readable;
 };
+// Says that to who made the package, and how to keep it out; "": there is none.
+std::string Warning(const Package& package);
 
 struct Outcome {
   std::optional<Package> package;

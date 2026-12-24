@@ -4,6 +4,8 @@
 set -euo pipefail
 
 QT_VERSION=6.8.3
+# Of this version's source, as download.qt.io tells it: <the file's address>.sha256
+QT_SHA256=56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80
 QT_HOME="${QT_HOME:-$HOME/Qt}"
 QT_PREFIX="$QT_HOME/$QT_VERSION"
 QT_DONE="$QT_PREFIX/.built"   # written last, only when the build and the install worked: no file, no (complete) Qt
@@ -30,8 +32,10 @@ if [ ! -f "$QT_DONE" ]; then
     SRC_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/gstpipestudio/qt-src"
     rm -rf "$SRC_DIR" "$QT_PREFIX"   # an unfinished earlier build and install
     mkdir -p "$SRC_DIR/build"
-    curl -fL "https://download.qt.io/archive/qt/6.8/$QT_VERSION/submodules/qtbase-everywhere-src-$QT_VERSION.tar.xz" \
-        | tar -xJ -C "$SRC_DIR"
+    curl -fL --proto '=https' --proto-redir '=https' -o "$SRC_DIR/qtbase.tar.xz" \
+        "https://download.qt.io/archive/qt/6.8/$QT_VERSION/submodules/qtbase-everywhere-src-$QT_VERSION.tar.xz"
+    echo "$QT_SHA256  $SRC_DIR/qtbase.tar.xz" | sha256sum --check --quiet
+    tar -xJ -C "$SRC_DIR" -f "$SRC_DIR/qtbase.tar.xz"
     cd "$SRC_DIR/build"
     # -no-sbom: Qt's list of its own parts is not needed
     # -no-icu: otherwise Qt links the ICU of the machine when it finds one, and then Qt differs from system to system (and the

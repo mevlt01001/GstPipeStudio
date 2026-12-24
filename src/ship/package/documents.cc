@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "doc/privacy/privacy.h"
+#include "model/graph/graph.h"
+#include "model/plan/plan.h"
 #include "ship/manifest/manifest.h"
 
 namespace gps::ship {
@@ -28,6 +31,17 @@ std::string Row(const std::vector<std::string>& cells) {
 }
 
 }  // namespace
+
+doc::Shareable ShownOf(const model::Plan& plan) {
+  model::Graph graph;
+  for (const model::Plan::Element& e : plan.elements) {
+    graph.Add(model::Graph::Element{e.name, e.factory, "", e.props, {}, {}});
+  }
+  for (const model::Plan::Link& l : plan.links) {
+    graph.Add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
+  }
+  return doc::WithoutPrivate(graph);
+}
 
 std::string ExampleText(const std::string& name) {
   return "#include \"gps_runtime/pipeline.hpp\"\n\n"
@@ -56,7 +70,7 @@ std::string ExampleText(const std::string& name) {
          "}\n";
 }
 
-std::string GuideText(const Manifest& m) {
+std::string GuideText(const Manifest& m, const doc::Shareable& shown) {
   const std::string lib = "lib" + m.name + ".so";
   std::string doc = "# " + m.name +
                     " — Compiled Pipeline Integration Guide\n\n"
@@ -76,9 +90,22 @@ std::string GuideText(const Manifest& m) {
     doc += Row({"Name", "Target Element", "Property", "Type", "Default"}) +
            Row({"---", "---", "---", "---", "---"});
   }
+  std::string cut;  // the parameters whose default is not shown whole
   for (const Param& p : m.params) {
+    std::string value = p.default_value;
+    if (const model::Graph::Element* e = shown.graph.Find(p.element)) {
+      const auto written = e->props.find(p.property);
+      if (written != e->props.end() && written->second != value) {
+        value = written->second;
+        cut += (cut.empty() ? "" : ", ") + Code(p.name);
+      }
+    }
     doc += Row({Code(p.name), Code(p.element), Code(p.property), NameOf(p.type),
-                Code(p.default_value)});
+                Code(value)});
+  }
+  if (!cut.empty()) {
+    doc += "\nThe default is shown without what is private in it: " + cut +
+           ". Give your own with `setParam` before `start`.\n";
   }
 
   doc += "\n## Boundary Ports\n\n";

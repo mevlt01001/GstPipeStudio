@@ -38,6 +38,7 @@ using gps::ship::Package;
 using gps::ship::Param;
 using gps::ship::Places;
 using gps::ship::Port;
+using gps::ship::Warning;
 using gps::testing::Contains;
 
 namespace {
@@ -390,10 +391,29 @@ int main() {
   Manifest odd;
   odd.name = "odd";
   odd.params = {{"a", "e", "p", "x|y\nz", Param::Type::kString}};
-  GPS_CHECK(Contains(GuideText(odd), "`x\\|y z` |\n") &&
-            Contains(GuideText(odd), "_None (self-contained pipeline)_"));
-  GPS_CHECK(Contains(GuideText(Manifest{}), "_None_\n") &&
-            !Contains(GuideText(Manifest{}), "3. Wire"));
+  GPS_CHECK(Contains(GuideText(odd, {}), "`x\\|y z` |\n") &&
+            Contains(GuideText(odd, {}), "_None (self-contained pipeline)_"));
+  GPS_CHECK(Contains(GuideText(Manifest{}, {}), "_None_\n") &&
+            !Contains(GuideText(Manifest{}, {}), "3. Wire"));
+
+  std::puts("-- a password: not in the guide, and one is told of it");
+  GPS_CHECK(o.package->readable.empty() && Warning(*o.package).empty());
+  GPS_CHECK(!Contains(guide, "private"));
+  catalog.known["src"].properties.push_back(property("location", "string"));
+  const Order without = order;
+  order.plan.elements[0].props["location"] = "rtsp://admin:hunter2@10.0.0.5/a";
+  order.plan.params.push_back({"address", "s", "location"});
+  const Outcome secret = pack();
+  GPS_CHECK(secret.package && secret.package->readable.size() == 1);
+  if (secret.package) {
+    const std::string told =
+        os::ReadFile(secret.package->guide).value_or("hunter2");
+    GPS_CHECK(!Contains(told, "hunter2") && Contains(told, "10.0.0.5/a"));
+    GPS_CHECK(Contains(told, "without what is private in it: `address`"));
+    GPS_CHECK(Contains(Warning(*secret.package), "libdemo.so can read in it"));
+    GPS_CHECK(!Contains(Warning(*secret.package), "hunter2"));
+  }
+  order = without;
 
   // again into the same folder: what is not the package's stays; the library
   // comes last

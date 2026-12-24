@@ -109,12 +109,18 @@ Reply answer(const std::vector<std::string>& arguments) {
   const ship::Places places{own.package_kit, os::AbsolutePath(words[2])};
   os::CatchStopSignals(kForceEndMs);
   engine::SupervisorEngine engine(engine_options);
-  return Said(ship::package(
+  const ship::Outcome outcome = ship::package(
       engine, order, places,
       [](const std::string& line) {
         std::fprintf(stderr, "%s\n", line.c_str());
       },
-      os::StopRequested));
+      os::StopRequested);
+  if (const std::string warning =
+          outcome.package ? ship::Warning(*outcome.package) : "";
+      !warning.empty()) {
+    std::fprintf(stderr, "%s\n", warning.c_str());
+  }
+  return Said(outcome);
 }
 
 }  // namespace

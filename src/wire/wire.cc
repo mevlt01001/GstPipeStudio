@@ -515,6 +515,7 @@ void Fields(V& v, ShipReply& r) {
   v("params", r.params);
   v("ports", r.ports);
   v("diagnostics", r.diagnostics);
+  v("readable", r.readable);
 }
 
 // A document's link names its ends apart: what a person gives to change it.

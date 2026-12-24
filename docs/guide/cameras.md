@@ -52,3 +52,6 @@ in the window, click the link and set **format** to `I420`.
 
 A `.conf` holds the address as you wrote it. **Copy a Link to It**, **Save as Picture** and problem reports take the password out; the file
 and **Copy as gst-launch** do not, so that they still play. To keep it out of the file, make the address a parameter and give it when you run.
+
+A library made with **Export Shared Library** or `gps-ship` has to play too: a password in the pipeline can be read in it by anyone who gets
+it, and you are told so when it is made. Take the password out of the `.conf` first, and let your program give the address.
