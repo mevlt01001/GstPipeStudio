@@ -564,9 +564,14 @@ void FormatsThatDoNotMeet() {
        convert);
   GPS_CHECK(!r.diagnostics[0].before_caps);
   r = tinted("", "video/x-raw,format=I420");
+  // Which of its formats it names first is another in GStreamer 1.24.
+  const std::string gives =
+      r.message.substr(0, r.message.find(" or 3 others"));
+  GPS_CHECK(gives.starts_with("tint gives "));
   says(r, "tint", "src",
-       "tint gives ABGR, BGRA or 3 others, but the link behind it asks for "
-       "I420. Put videoconvert behind tint.",
+       gives +
+           " or 3 others, but the link behind it asks for I420. Put "
+           "videoconvert behind tint.",
        convert);
   GPS_CHECK(r.diagnostics[0].before_caps);
   // With the right element there, all is well.

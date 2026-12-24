@@ -10,7 +10,7 @@ A C++20 compiler (GCC 11 or newer), CMake 3.16, Python 3 and GStreamer 1.20 with
 
 ```sh
 sudo apt install build-essential cmake pkg-config python3 libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-tools
+    gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-tools
 cmake -S . -B build
 cmake --build build -j4
 ctest --test-dir build -j4 --output-on-failure

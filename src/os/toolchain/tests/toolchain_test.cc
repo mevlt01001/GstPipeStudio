@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: MIT
 #include "os/toolchain/toolchain.h"
 
-#include <signal.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -29,6 +28,14 @@ namespace {
 void Script(const std::string& path, const std::string& body) {
   std::ofstream(path) << "#!/bin/sh\n" << body;
   chmod(path.c_str(), 0755);
+}
+
+// Also when nobody has asked how it ended: in a container without an init its
+// number stays.
+bool Ended(pid_t pid) {
+  const std::string state =
+      os::ReadFile("/proc/" + std::to_string(pid) + "/stat").value_or("");
+  return state.empty() || Contains(state, ") Z");
 }
 
 }  // namespace
@@ -132,9 +139,7 @@ int main() {
     int count = 0;
     for (pid_t pid; all >> pid; ++count) {
       bool gone = false;
-      for (int i = 0; i < 50 && !(gone = kill(pid, 0) != 0); ++i) {
-        usleep(20'000);
-      }
+      for (int i = 0; i < 50 && !(gone = Ended(pid)); ++i) usleep(20'000);
       GPS_CHECK(gone);
     }
     GPS_CHECK_EQ(count, 2);
