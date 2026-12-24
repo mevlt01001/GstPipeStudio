@@ -94,6 +94,17 @@ int main() {
   GPS_CHECK((Names(f, all) == std::vector<std::string>{"udpsrc"}));
   GPS_CHECK(f.Any());
 
+  std::puts("-- text: what one wants, everyday ones first and in their order");
+  const std::vector<FactoryEntry> cameras{
+      Of("camerabin", "Generic/Bin/Camera"), Of("filesink", "Sink/File"),
+      Of("rtspsrc", "Source/Network"), Of("v4l2src", "Source/Video")};
+  f = {};
+  f.text = "camera";
+  GPS_CHECK((Names(f, cameras) ==
+             std::vector<std::string>{"v4l2src", "rtspsrc", "camerabin"}));
+  f.text = "save";
+  GPS_CHECK((Names(f, cameras) == std::vector<std::string>{"filesink"}));
+
   std::puts("-- the words a command line uses");
   GPS_CHECK(gps::model::RoleNamed("Sink") == RoleChoice::kSink);
   GPS_CHECK(gps::model::PadsNamed("request") == PadsChoice::kRequest);

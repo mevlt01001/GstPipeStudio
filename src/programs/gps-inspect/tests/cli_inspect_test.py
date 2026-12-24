@@ -67,6 +67,19 @@ def main():
         names = [e["factory"] for e in els]
         check_eq(names, sorted(names), "list sorted by name")
 
+        # ---- list --everyday: in a pipeline's order, each with plain words; the text looks through them too
+        code, d, err = t.json("gps-inspect", "list", "--everyday")
+        check_eq(code, 0, "everyday exit")
+        for e in d["elements"]:
+            has_types(e, {**ENTRY, "group": is_str, "words": is_str}, "everyday entry")
+        every = [e["factory"] for e in d["elements"]]
+        check(20 < len(every) < 120 and set(every) <= set(names), f"everyday: {len(every)} installed ones")
+        check(every.index("videotestsrc") < every.index("videoconvert") < every.index("filesink"), "everyday order")
+        code, d, err = t.json("gps-inspect", "list", "--text", "webcam", "--everyday")
+        check_eq([e["factory"] for e in d["elements"]], [f for f in ("v4l2src", "jpegdec", "v4l2sink") if f in every], "everyday webcam")
+        code, d, err = t.json("gps-inspect", "list", "--everyday", "--everyday")
+        check_eq(code, 2, "an option twice")
+
         # ---- version: the GUI's first question (UI_RULES 4); the counts must be the ones of list
         code, v, err = t.json("gps-inspect", "version")
         check_eq(code, 0, "version exit")
