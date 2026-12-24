@@ -11,8 +11,11 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <deque>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -23,8 +26,15 @@ namespace {
 
 volatile sig_atomic_t g_stop = 0, g_interrupted = 0;
 std::int64_t g_force_end_ms = 0;
-std::string g_last_words;  // written once, before the timer runs
-int g_answer = -1;
+// What a forced end says. It is not changed once it is there, and stays while
+// the next is made: the signal may come just then.
+struct LastWords {
+  std::string line;
+  int fd, exit_code;
+};
+std::atomic<const LastWords*> g_last_words{nullptr};
+static_assert(std::atomic<const LastWords*>::is_always_lock_free,
+              "read in a signal handler");
 
 void ArmForceEnd(std::int64_t ms) {
   itimerval cut{};
@@ -49,11 +59,10 @@ void OnForcedEnd(int) {
   constexpr std::string_view kWhy =
       "It did not end by itself, so it was ended by force.\n";
   if (write(STDERR_FILENO, kWhy.data(), kWhy.size()) < 0) _exit(1);
-  if (g_answer >= 0 &&
-      write(g_answer, g_last_words.data(), g_last_words.size()) < 0) {
-    _exit(1);
-  }
-  _exit(1);
+  const LastWords* last = g_last_words;
+  if (last == nullptr) _exit(1);
+  const auto written = write(last->fd, last->line.data(), last->line.size());
+  _exit(written < 0 ? 1 : last->exit_code);
 }
 
 // This program's file; argv[0] may be a name in PATH or a link.
@@ -236,9 +245,19 @@ void StillEnding() {
   if (ms > 0 && ms < g_force_end_ms) ArmForceEnd(g_force_end_ms);
 }
 
-void ForceEndSays(const JsonOut& out, const std::string& line) {
-  g_last_words = line + "\n";
-  g_answer = out.saved_;
+void ForceEndSays(const JsonOut& out, const std::string& line, int exit_code) {
+  static std::mutex mutex;
+  static auto* said = new std::deque<LastWords>;  // for a signal at exit
+  const std::lock_guard<std::mutex> lock(mutex);
+  said->push_back({line + "\n", out.saved_, exit_code});
+  g_last_words = &said->back();
+  if (said->size() > 2) said->pop_front();
+}
+
+void AnswerFound(const JsonOut& out, const std::string& line, int exit_code,
+                 std::int64_t most_ms) {
+  ForceEndSays(out, line, exit_code);
+  if (!StopRequested()) ForceEndIn(most_ms);
 }
 
 bool StopRequested() { return g_stop != 0; }

@@ -102,6 +102,9 @@ class RunObserver {
   virtual void Log(const std::string& line) = 0;
   virtual void Sample(const MetricsSample&) {
   }  // with RunOptions::measure; the last one comes before finished
+  // The result is known, the pipeline still has to come down: an element that
+  // hangs may never let it, and Finished() is not called then.
+  virtual void Ending(const RunResult&) {}
   virtual void Finished(const RunResult& result) = 0;
 };
 
@@ -156,11 +159,16 @@ class RunHandle {
 // ---- validation: the plan played once with a temporary end on every free src
 // pad, every pad and its caps reported.
 
+struct Report;
+
 struct ValidateOptions {
   std::int64_t timeout_ms = 0;  // for all of it; 0: engine.policy's limits, one
                                 // for the start and one for the first buffers
   std::function<void(const std::string&)>
       log;  // called on the validating thread; may be empty
+  std::function<void(const Report&)>
+      found{};  // the answer, on the same thread, before the pipeline comes
+                // down: an element that hangs may never let it. May be empty
 };
 
 // Asked from another thread (or, with `also`, from a signal flag); a validation

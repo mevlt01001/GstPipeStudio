@@ -70,6 +70,17 @@ int Usage(os::JsonOut& out, const std::string& message) {
   return 2;
 }
 
+std::string Summary(const os::JsonOut& out, const engine::RunResult& result,
+                    const std::optional<engine::Explanation>& why) {
+  return out.ForPerson() ? doc::Said(result)
+                         : wire::ToJson(wire::RunSummary{result, why});
+}
+
+int ExitCode(const engine::RunResult& result) {
+  using End = engine::RunResult::End;
+  return result.end == End::kError || result.end == End::kRefused ? 1 : 0;
+}
+
 // Its samples come on the run's thread, one after another.
 struct Print : engine::RunObserver {
   Print(os::JsonOut& out, std::string title, const model::Plan& plan)
@@ -100,6 +111,10 @@ struct Print : engine::RunObserver {
     words = why ? doc::Said(*why) : "";
     out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it.", table,
              words);
+  }
+  void Ending(const engine::RunResult& result) override {
+    os::AnswerFound(out, Summary(out, result, explainer.Now()),
+                    ExitCode(result), engine::policy::kStopForceKillMs);
   }
   // The table stays: the last whole second, without the end's own pause.
   void Finished(const engine::RunResult&) override {
@@ -148,10 +163,7 @@ int main(int argc, char** argv) {
   if (auto* bad = std::get_if<std::string>(&planned)) return Usage(out, *bad);
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
-  const engine::RunResult hangs = engine::Hangs();
-  os::ForceEndSays(out, out.ForPerson()
-                            ? doc::Said(hangs)
-                            : wire::ToJson(wire::RunSummary{hangs, {}}));
+  os::ForceEndSays(out, Summary(out, engine::Hangs(), {}));
   if (options.timeout_ms > 0) {  // also while an element blocks at its start
     os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
   }
@@ -161,9 +173,6 @@ int main(int argc, char** argv) {
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.Line(out.ForPerson() ? doc::Said(result)
-                           : wire::ToJson(wire::RunSummary{
-                                 result, print->explainer.Now()}));
-  using End = engine::RunResult::End;
-  return result.end == End::kError || result.end == End::kRefused ? 1 : 0;
+  out.Line(Summary(out, result, print->explainer.Now()));
+  return ExitCode(result);
 }

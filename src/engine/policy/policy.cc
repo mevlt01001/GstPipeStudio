@@ -55,6 +55,10 @@ std::optional<RunResult::End> Verdict(bool pad_missing, bool pad_free) {
   return std::nullopt;
 }
 
+std::int64_t ImportLimitMs(std::int64_t probe_ms) {
+  return probe_ms + kImportBesidesMs;
+}
+
 std::int64_t ValidateLimitMs(std::int64_t timeout_ms) {
   return timeout_ms > 0 ? timeout_ms
                         : kValidateStartLimitMs + kDefaultValidateTimeoutMs;

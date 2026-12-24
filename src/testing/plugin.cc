@@ -3,7 +3,8 @@
 // nobody has (GPS_TEST_UNRESOLVED), one that crashes when it is loaded
 // (GPS_TEST_CRASH), and one with a second factory (GPS_TEST_TWO). GPS_TEST_NAME
 // names the plugin and its factory. at-start=refuses: it does not start, and
-// says nothing; at-start=blocks: its start does not come back.
+// says nothing; at-start=blocks: its start does not come back; at-start=stays:
+// it starts, and its stop does not come back.
 // SPDX-License-Identifier: MIT
 #include <cstdlib>
 
@@ -34,6 +35,9 @@ GstStateChangeReturn ChangeState(GstElement* element, GstStateChange change) {
   if (change == GST_STATE_CHANGE_READY_TO_PAUSED) {
     if (g_strcmp0(at_start, "refuses") == 0) return GST_STATE_CHANGE_FAILURE;
     while (g_strcmp0(at_start, "blocks") == 0) g_usleep(G_USEC_PER_SEC);
+  }
+  if (change == GST_STATE_CHANGE_PAUSED_TO_READY) {
+    while (g_strcmp0(at_start, "stays") == 0) g_usleep(G_USEC_PER_SEC);
   }
   return GST_ELEMENT_CLASS(pass_parent_class)->change_state(element, change);
 }

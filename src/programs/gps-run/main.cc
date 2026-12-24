@@ -81,6 +81,11 @@ void Failed(os::JsonOut& out, const std::string& message) {
   Answer(out, {engine::RunResult::End::kError, message, "", 0});
 }
 
+int ExitCode(const engine::RunResult& result) {
+  using End = engine::RunResult::End;
+  return result.end == End::kEos ? 0 : result.end == End::kRefused ? 3 : 1;
+}
+
 struct Logged : engine::RunObserver {
   explicit Logged(os::JsonOut& out) : out(out) {}
   os::JsonOut& out;
@@ -94,6 +99,10 @@ struct Logged : engine::RunObserver {
     if (told || !out.ForPerson() || sample.silence.message.empty()) return;
     told = true;
     out.Line(sample.silence.message);
+  }
+  void Ending(const engine::RunResult& result) override {
+    os::AnswerFound(out, Words(out, result), ExitCode(result),
+                    engine::policy::kStopForceKillMs);
   }
   void Finished(const engine::RunResult&) override {}
 };
@@ -177,6 +186,5 @@ int main(int argc, char** argv) {
       },
       engine::policy::kStopPollMs);
   Answer(out, result);
-  using End = engine::RunResult::End;
-  return result.end == End::kEos ? 0 : result.end == End::kRefused ? 3 : 1;
+  return ExitCode(result);
 }

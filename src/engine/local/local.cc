@@ -255,6 +255,9 @@ class LocalRun : public RunControl {
       result.message = silence.message;
       result.element = silence.element;
     }
+    result.ms = os::MsSince(begin);
+    lines_.DrainTo(*observer_);
+    observer_->Ending(result);
     pipe.Stop();
     return result;
   }
@@ -451,6 +454,18 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   }
 }
 
+// What was found, made ready to be told.
+void Conclude(const model::Plan& plan, os::Moment begin, Report& r) {
+  if (!r.absent.empty()) {
+    Mark(plan, r);
+  } else if (r.status != Report::Status::kOk && !r.error_element.empty()) {
+    r.diagnostics.insert(r.diagnostics.begin(),
+                         {r.error_element, {}, r.message, true});
+  }
+  r.complete = policy::Complete(r);
+  r.ms = os::MsSince(begin);
+}
+
 }  // namespace
 
 Report LocalEngine::Validate(const model::Plan& plan,
@@ -526,18 +541,16 @@ Report LocalEngine::Validate(const model::Plan& plan,
       for (const gst::PadState& p : pipe.pads()) {
         r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it
       }
+      Conclude(plan, begin, r);
+      lines.Drain(say);
+      if (options.found) options.found(r);
       pipe.Stop();
+      lines.Drain(say);
+      return r;
     }
   }
   lines.Drain(say);
-  if (!r.absent.empty()) {
-    Mark(plan, r);
-  } else if (r.status != Status::kOk && !r.error_element.empty()) {
-    r.diagnostics.insert(r.diagnostics.begin(),
-                         {r.error_element, {}, r.message, true});
-  }
-  r.complete = policy::Complete(r);
-  r.ms = os::MsSince(begin);
+  Conclude(plan, begin, r);
   return r;
 }
 

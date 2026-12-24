@@ -319,7 +319,7 @@ std::variant<model::Imported, std::string> SupervisorEngine::Import(
   wire::Request q = Request(wire::Request::Op::kImport, launch_text);
   q.timeout_ms = probe_ms;
   return AskFresh<model::Imported>(impl_->options.worker_path, impl_->env, q,
-                                   probe_ms + supervised::kQueryTimeoutMs);
+                                   policy::ImportLimitMs(probe_ms));
 }
 
 }  // namespace gps::engine

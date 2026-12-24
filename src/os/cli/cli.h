@@ -37,7 +37,8 @@ class JsonOut {
   void Log(const std::string& line) const;
 
  private:
-  friend void ForceEndSays(const JsonOut& out, const std::string& line);
+  friend void ForceEndSays(const JsonOut& out, const std::string& line,
+                           int exit_code);
   void Write(const std::string& text) const;
   int saved_ = 1;
   bool for_person_ = false;
@@ -64,14 +65,22 @@ bool Answered(int argc, char** argv, std::string help,
 // process ends by force, with 1 and the words of ForceEndSays(). A second
 // Ctrl+C ends it at once.
 void CatchStopSignals(std::int64_t force_end_ms);
-// Without a signal: by force in after_ms, unless it has ended by then.
+// Without a signal: by force in after_ms, unless it has ended by then; 0: not
+// any more.
 void ForceEndIn(std::int64_t after_ms);
 // It still ends as it was asked to: what is left until the forced end is at
 // least force_end_ms again. From any thread; nothing while no end was asked
 // for.
 void StillEnding();
-// What a forced end leaves on stdout, for whoever reads the answer: one line.
-void ForceEndSays(const JsonOut& out, const std::string& line);
+// What a forced end leaves on stdout, for whoever reads the answer: one line;
+// and the code it ends with.
+void ForceEndSays(const JsonOut& out, const std::string& line,
+                  int exit_code = 1);
+// The answer is known and only the way out is left, on which GStreamer may
+// hang: the process has most_ms for it, then it ends by force with this answer.
+// One that was asked to stop keeps the time it has.
+void AnswerFound(const JsonOut& out, const std::string& line, int exit_code,
+                 std::int64_t most_ms);
 bool StopRequested();
 // True when stdin's other end was closed: the process that feeds this one went
 // away.

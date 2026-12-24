@@ -327,8 +327,9 @@ std::string ErrorLine(
                               // request it cannot read
 // {"result":..}: Report, RunResult (with its element), VersionInfo,
 // FactoryList, FactoryInfo, CompatibleFactories, ParsedCaps, Imported
+// last: whoever says it ends with it, and takes no further request.
 template <class T>
-std::string ResultLine(const T& result);
+std::string ResultLine(const T& result, bool last = false);
 
 // One line from a worker.
 class Frame {
@@ -337,6 +338,7 @@ class Frame {
   static std::optional<Frame> Of(
       const std::string& line);  // nullopt: not a frame
   Kind kind() const { return kind_; }
+  bool IsLast() const { return last_; }  // see ResultLine
   const std::string& text() const {
     return text_;
   }  // the log line or the error
@@ -346,6 +348,7 @@ class Frame {
 
  private:
   Kind kind_ = Kind::kError;
+  bool last_ = false;
   std::string text_;
   std::shared_ptr<const json::Value> value_;
 };

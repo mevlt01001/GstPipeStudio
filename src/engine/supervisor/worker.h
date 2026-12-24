@@ -30,17 +30,16 @@ constexpr std::int64_t kKillAfterTermMs =
 constexpr std::int64_t kWatchdogGraceMs =
     2000;  // a validation's watchdog: its limit and this
 constexpr std::int64_t kQueryTimeoutMs =
-    30000;  // the registry's questions, plugin files included; an import
-            // besides its probe
+    30000;  // the registry's questions, plugin files included
 
 enum class Asked { kGoOn, kEnd, kCutOff };  // of a worker, while it works
 
 struct Answer {
   std::optional<wire::Frame>
       frame;  // the result or error line; empty when the worker gave none
-  std::string failure;  // why there is no frame
-  bool stopped =
-      false;  // SIGTERM was sent: this worker is ending, never ask it again
+  std::string failure;   // why there is no frame
+  bool stopped = false;  // SIGTERM was sent, or it said its last words: this
+                         // worker is ending, never ask it again
 };
 
 class Worker {

@@ -129,13 +129,16 @@ int main(int argc, char** argv) {
   engine::LocalEngine engine;
   const engine::CancelToken cancel(os::StopRequested);
   const model::Plan& plan = std::get<model::Plan>(planned);
-  if (options.timeout_ms > 0) {  // an element may hang as it starts
-    engine::Report hangs;
-    hangs.status = engine::Report::Status::kTimeout;
-    hangs.message = engine::Hangs().message;
-    os::ForceEndSays(out, Words(out, hangs, plan));
-    os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
-  }
+  engine::Report hangs;  // an element may, as it starts and as it ends
+  hangs.status = engine::Report::Status::kTimeout;
+  hangs.message = engine::Hangs().message;
+  os::ForceEndSays(out, Words(out, hangs, plan));
+  os::ForceEndIn(engine::policy::ValidateLimitMs(options.timeout_ms) +
+                 engine::policy::kStopForceKillMs);
+  options.found = [&](const engine::Report& r) {
+    os::AnswerFound(out, Words(out, r, plan), 0,
+                    engine::policy::kStopForceKillMs);
+  };
   Answer(out, engine.Validate(plan, options, cancel), plan);
   return 0;
 }

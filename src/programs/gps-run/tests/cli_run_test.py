@@ -134,6 +134,17 @@ def main():
                                              [("src", "src", "x", "sink"), ("x", "src", "k", "sink")]))
         env = dict(os.environ, GST_PLUGIN_PATH=sys.argv[3], GST_REGISTRY_1_0=t.path("registry.bin"))
         t.run("gps-inspect", "version", env=env, timeout=120)  # looks through every plugin once: seconds, where there are many
+        # one that never lets go: what was found is told all the same, by each of the three
+        stays = t.write("stays.conf", conf([("src", "videotestsrc", {"num-buffers": 3}), ("x", "gpstestsound", {"at-start": "stays"}), ("k", "fakesink", {})],
+                                           [("src", "src", "x", "sink"), ("x", "src", "k", "sink")]))
+        begin = time.time()
+        staying = {tool: subprocess.Popen([os.path.join(t.bin, tool), stays], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+                   for tool in ("gps-check", "gps-run", "gps-monitor")}
+        for tool, p in staying.items():
+            stdout, stderr = p.communicate(timeout=40)
+            d = json.loads(stdout.strip().split("\n")[-1])
+            check_eq((p.returncode, d["status"]), (0, "ok" if tool == "gps-check" else "eos"), f"{tool}: an element that never stops")
+            check("by force" in stderr and time.time() - begin < 30, f"{tool}: {time.time() - begin:.1f} s {stderr[-200:]}")
         gps_run = [os.path.join(t.bin, "gps-run"), blocks]
         timed = subprocess.Popen(gps_run + ["--timeout-ms", "300"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         # ---- Ctrl+C twice ends it at once

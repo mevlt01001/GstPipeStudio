@@ -120,6 +120,16 @@ int main(int argc, char** argv) {
               measured.samples[0].elements[0].age_ms == -1);
   }
 
+  std::puts("-- a worker that said its last words is not asked again");
+  {
+    engine::SupervisorEngine l({Script(
+        tmp.path(), "last.sh",
+        "read line\necho '{\"result\":{\"status\":\"ok\"},\"last\":true}'\n"
+        "read line\necho '{\"error\":\"asked again\"}'\n")});
+    GPS_CHECK(l.Validate(Open(), {}, never).status == Status::kOk);
+    GPS_CHECK_EQ(l.Validate(Open(), {}, never).message, "");
+  }
+
   std::puts("-- a worker that ignores SIGTERM is killed");
   {
     engine::SupervisorEngine h({Script(
@@ -273,6 +283,14 @@ int main(int argc, char** argv) {
     GPS_CHECK(old.status == Status::kTimeout);
     GPS_CHECK(p.Validate(plan, {}, never).status == Status::kOk);
     GPS_CHECK(contract::Lists(p, "gpstestsound"));
+    // One that never stops: what was found is told, and the next check has a
+    // worker that is not held up.
+    model::Plan stays = plan;
+    stays.elements[1].props = {{"at-start", "stays"}};
+    const os::Moment asked = os::Now();
+    GPS_CHECK(p.Validate(stays, {}, never).status == Status::kOk);
+    GPS_CHECK(os::MsSince(asked) < 2.0 * engine::policy::kStopForceKillMs);
+    GPS_CHECK(p.Validate(plan, {}, never).status == Status::kOk);
     Collect seen;
     GPS_CHECK(RunOn(p, plan, seen).end == End::kEos);
     GPS_CHECK(std::holds_alternative<model::Imported>(

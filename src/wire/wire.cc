@@ -965,7 +965,7 @@ std::string ErrorLine(const std::string& why) {
 }
 
 template <class T>
-std::string ResultLine(const T& result) {
+std::string ResultLine(const T& result, bool last) {
   Writer writer;
   writer.w.BeginObject().Key("result");
   if constexpr (std::is_same_v<T, RunResult>) {
@@ -973,6 +973,7 @@ std::string ResultLine(const T& result) {
   } else {
     writer.value(result);
   }
+  if (last) writer.w.Key("last").Boolean(true);
   writer.w.End();
   return writer.w.str();
 }
@@ -992,6 +993,7 @@ std::optional<Frame> Frame::Of(const std::string& line) {
   } else if (const json::Value* result = v->Find("result");
              result && result->type == json::Value::Type::kObject) {
     f.kind_ = Kind::kResult;
+    f.last_ = v->Find("last") != nullptr;
     f.value_ = std::make_shared<const json::Value>(*result);
   } else if (const json::Value* sample = v->Find("sample");
              sample && sample->type == json::Value::Type::kObject) {
@@ -1016,8 +1018,8 @@ bool Frame::Read(T& out) const {
   return true;
 }
 
-#define GPS_RESULT(T)                           \
-  template std::string ResultLine<T>(const T&); \
+#define GPS_RESULT(T)                                 \
+  template std::string ResultLine<T>(const T&, bool); \
   template bool Frame::Read<T>(T&) const;
 GPS_RESULT(engine::Report)
 GPS_RESULT(engine::RunResult)

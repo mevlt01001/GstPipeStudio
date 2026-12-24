@@ -140,6 +140,7 @@ Answer Worker::Ask(const wire::Request& request,
         MetricsSample s;
         if (sample && frame->Read(s)) sample(s);
       } else if (frame) {
+        a.stopped = a.stopped || frame->IsLast();
         a.frame = std::move(frame);
       } else {
         say(*line);

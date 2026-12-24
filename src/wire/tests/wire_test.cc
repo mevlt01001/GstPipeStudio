@@ -299,6 +299,9 @@ int main() {
   engine::RunResult rr;
   GPS_CHECK(frame && frame->Read(rr) && rr.end == End::kError &&
             rr.element == "src" && rr.message == "m" && rr.ms == 4);
+  GPS_CHECK(frame && !frame->IsLast());
+  frame = wire::Frame::Of(wire::ResultLine(r, true));
+  GPS_CHECK(frame && frame->IsLast());
   frame = wire::Frame::Of(wire::LogLine("PLAYING"));
   GPS_CHECK(frame && frame->kind() == wire::Frame::Kind::kLog &&
             frame->text() == "PLAYING" && !frame->Read(rr));

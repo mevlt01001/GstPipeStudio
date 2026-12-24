@@ -64,6 +64,7 @@ abstract C_0018002792955903834558 {
 ..
 +operator=(const engine::RunObserver &) = deleted : engine::RunObserver &
 ..
++Ending(const engine::RunResult &) : void
 {abstract} +Finished(const engine::RunResult & result) = 0 : void
 {abstract} +Log(const std::string & line) = 0 : void
 +Sample(const engine::MetricsSample &) : void
@@ -101,6 +102,7 @@ __
 class "engine::ValidateOptions" as C_0002513534532223702921
 class C_0002513534532223702921 {
 __
++found : std::function<void (const Report &)>
 +log : std::function<void (const std::string &)>
 +timeout_ms : std::int64_t
 }
@@ -213,6 +215,7 @@ C_0018002792955903834558 ..> C_0006030612541680684986
 C_0008003477826628786486 ..> C_0006030612541680684986
 C_0011764215084859727250 ..> C_0006030612541680684986
 C_0011764215084859727250 o-- C_0008003477826628786486 : -control_
+C_0002513534532223702921 --> C_0001398735235587151967 : +found
 C_0001398735235587151967 o-- C_0016870293496196571196 : +status
 C_0001398735235587151967 o-- C_0014120836780385304711 : +pads
 C_0001398735235587151967 o-- C_0015113277354225932323 : +refused

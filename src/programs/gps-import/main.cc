@@ -17,6 +17,7 @@
 #include "doc/launchtext/launchtext.h"
 #include "doc/sharelink/sharelink.h"
 #include "doc/versions/versions.h"
+#include "engine/api/api.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
@@ -85,11 +86,15 @@ int Usage(os::JsonOut& out, const std::string& message) {
   return 2;
 }
 
-int Failed(os::JsonOut& out, const std::string& message) {
+std::string Refusal(const std::string& message) {
   wire::ImportReply reply;
   reply.status = "error";
   reply.message = message;
-  out.Line(wire::ToJson(reply));
+  return wire::ToJson(reply);
+}
+
+int Failed(os::JsonOut& out, const std::string& message) {
+  out.Line(Refusal(message));
   return 1;
 }
 
@@ -146,6 +151,8 @@ int main(int argc, char** argv) {
     reply.reader = "link";
     return written(std::get<model::Graph>(shown));
   }
+  os::ForceEndSays(out, Refusal(engine::Hangs().message));
+  os::ForceEndIn(engine::policy::ImportLimitMs(probe_ms));
   engine::LocalEngine engine;
   const auto r = engine.Import(description, probe_ms);
   if (auto* bad = std::get_if<std::string>(&r)) return Failed(out, *bad);

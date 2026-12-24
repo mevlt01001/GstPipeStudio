@@ -32,6 +32,12 @@ class Out {
     std::lock_guard<std::mutex> lock(mutex_);
     out_.Line(text);
   }
+  // The result is known; an element that hangs must not keep it here.
+  template <class T>
+  void Found(const T& result) {
+    os::AnswerFound(out_, wire::ResultLine(result, /*last=*/true), 1,
+                    engine::policy::kStopForceKillMs);
+  }
 
  private:
   os::JsonOut out_;
@@ -58,6 +64,7 @@ struct Forward : engine::RunObserver {
     os::StillEnding();
     out.Line(wire::SampleLine(s));
   }
+  void Ending(const engine::RunResult& result) override { out.Found(result); }
   void Finished(const engine::RunResult&) override {}
 };
 
@@ -90,6 +97,7 @@ std::string Reply(engine::Engine& engine, const wire::Request& q, Out& out) {
       engine::ValidateOptions options{q.timeout_ms, [&](const std::string& l) {
                                         out.Line(wire::LogLine(l));
                                       }};
+      options.found = [&](const engine::Report& r) { out.Found(r); };
       return wire::ResultLine(engine.Validate(q.plan, options, cancel));
     }
     case Op::kRun:
@@ -120,8 +128,11 @@ int main(int argc, char** argv) {
   for (std::string line;
        !os::StopRequested() && std::getline(std::cin, line);) {
     const auto request = wire::RequestOf(line);
-    out.Line(request ? Reply(engine, *request, out)
-                     : wire::ErrorLine("not a request: " + line.substr(0, 80)));
+    const std::string reply =
+        request ? Reply(engine, *request, out)
+                : wire::ErrorLine("not a request: " + line.substr(0, 80));
+    if (!os::StopRequested()) os::ForceEndIn(0);  // nothing hung
+    out.Line(reply);
   }
   return 0;
 }
