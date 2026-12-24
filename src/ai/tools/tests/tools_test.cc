@@ -17,6 +17,7 @@
 #include <thread>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "ai/audit/audit.h"
 #include "ai/bridge/bridge.h"
@@ -1027,10 +1028,41 @@ void Live() {
   GPS_CHECK(log && Contains(*log, "\"window\"") && Contains(*log, "headless"));
 }
 
+// What the user reads later: only what was done, with its name.
+void Told() {
+  std::puts("-- what was done, in words");
+  Client c;
+  c.Tool("search_elements", R"({"query":"tee"})");  // only looks
+  c.Edit(R"([{"op":"add_element","factory":"videotestsrc"}])");
+  c.NoEdit(R"([{"op":"add_element","factory":"nothing"}])");
+  const std::string file = c.folder.path() + "/door.conf";
+  c.Tool("save_pipeline", R"({"path":")" + file + "\"}");
+  c.No("open_pipeline", R"({"path":"/not/there/yard.conf"})");
+  c.Tool("save_template", R"({"name":"three"})");
+  c.No("build_custom_plugin", R"({"id":"grey"})");
+  const auto done = c.log.Last(10);
+  const std::vector<std::pair<std::string, bool>> expected{
+      {"could not build the element grey: ", false},
+      {"saved the template three", true},
+      {"could not open yard.conf: ", false},
+      {"saved door.conf", true},
+      {"could not change the pipeline: ", false},
+      {"added videotestsrc_0", true}};
+  GPS_CHECK_EQ(done.size(), expected.size());
+  for (size_t i = 0; i < done.size() && i < expected.size(); ++i) {
+    const bool right = done[i].told.starts_with(expected[i].first) &&
+                       done[i].ok == expected[i].second && !done[i].in_window;
+    if (!right) std::printf("   told: %s\n", done[i].told.c_str());
+    GPS_CHECK(right);
+  }
+  for (const auto& one : done) GPS_CHECK(!Contains(one.told, "{"));
+}
+
 }  // namespace
 
 int main() {
   Protocol();
+  Told();
   Arguments();
   Document();
   elements();

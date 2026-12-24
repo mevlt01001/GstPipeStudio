@@ -78,6 +78,43 @@ void Copy(gps::engine::Engine& engine, const std::string& file) {
       Says(copy.OpenCopy(os::FolderOf(file) + "/none.conf"), "cannot read"));
 }
 
+void PlayedOnce(engine::Engine& engine) {
+  std::puts("-- what was played and worked is not played again");
+  Session u(engine, {});
+  GPS_CHECK(!u.Edit([](Graph& g) -> Why {
+    g.Add(Graph::Element{"v", "videotestsrc", "", {}, {}, {}});
+    g.Add(Graph::Element{"k", "fakesink", "", {}, {}, {}});
+    g.Add(Graph::Link{{"v", "src", -1}, {"k", "sink"}, "", {}});
+    return std::nullopt;
+  }));
+  const auto check = [&](bool fresh) {  // whether the engine was asked
+    const auto one = std::get<doc::ValidationJob>(u.StartValidation(fresh));
+    const auto kept =
+        u.FinishValidation(one, doc::Play(engine, one, engine::CancelToken{}));
+    GPS_CHECK(kept && kept->report.status == engine::Report::Status::kOk);
+    return !one.known;
+  };
+  GPS_CHECK(check(false) && !check(false));
+  GPS_CHECK(!AddElement(u, "aside", "fakesink"));  // nothing leads to it
+  GPS_CHECK(!check(false) && !u.validation()->report.complete &&
+            u.validation()->left.size() == 1);
+  u.Undo();
+  GPS_CHECK(!check(false) && u.validation()->report.complete);
+  const auto set = [&](const char* value) {
+    GPS_CHECK(!u.Edit([&](Graph& g) -> Why {
+      g.elements()[0].props = {{"pattern", value}};
+      return std::nullopt;
+    }));
+  };
+  set("ball");
+  GPS_CHECK(check(false));  // another pipeline
+  u.Undo();
+  GPS_CHECK(!check(false));
+  GPS_CHECK(check(true) && !check(false));
+  u.Redo();
+  GPS_CHECK(check(false));  // a fresh one forgets the others
+}
+
 }  // namespace
 
 int main() {
@@ -403,5 +440,6 @@ int main() {
             !u.CanUndo() && u.graph().elements().empty());
   GPS_CHECK(
       !u.FinishValidation(job, doc::Play(engine, job, engine::CancelToken{})));
+  PlayedOnce(engine);
   return testing::Finish("session_test");
 }

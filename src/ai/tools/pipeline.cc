@@ -12,6 +12,7 @@
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
 #include "doc/session/session.h"
+#include "doc/timeline/timeline.h"
 #include "engine/api/api.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
@@ -86,6 +87,7 @@ Answer GetPipelineState(const Studio& studio, const json::Value&, const Stop&) {
 Answer EditPipeline(const Studio& studio, const json::Value& arguments,
                     const Stop& stop) {
   doc::Edited edited;
+  const model::Graph before = studio.session.graph();
   const Why why = studio.session.Edit([&](model::Graph& graph) -> Why {
     auto done = doc::Apply(graph, studio.engine, studio.session.templates(),
                            *arguments.Find("operations"), stop);
@@ -97,7 +99,9 @@ Answer EditPipeline(const Studio& studio, const json::Value& arguments,
   json::Writer w;
   w.BeginObject().Key("ok").Boolean(true);
   doc::Write(w, edited);
-  return {w.Key("graph").Raw(wire::ToJson(studio.session.graph())).End().str()};
+  const model::Graph& after = studio.session.graph();
+  return {w.Key("graph").Raw(wire::ToJson(after)).End().str(), true,
+          doc::Difference(before, after)};
 }
 
 Answer ValidatePipeline(const Studio& studio, const json::Value&,
@@ -108,7 +112,13 @@ Answer ValidatePipeline(const Studio& studio, const json::Value&,
   }
   const auto answer = studio.session.Validate(engine::CancelToken(stop));
   if (auto* why = std::get_if<std::string>(&answer)) return No(*why);
-  return {ValidationJson(std::get<doc::Validation>(answer))};
+  const auto& found = std::get<doc::Validation>(answer);
+  const engine::Report& report = found.report;
+  return {ValidationJson(found), true,
+          "checked the pipeline: " +
+              (report.status != engine::Report::Status::kOk ? report.message
+               : report.complete ? std::string("it works")
+                                 : std::string("so far it works"))};
 }
 
 Answer OpenPipeline(const Studio& studio, const json::Value& arguments,
@@ -140,9 +150,10 @@ Answer SavePipeline(const Studio& studio, const json::Value& arguments,
                      : studio.session.Save(path, overwrite)) {
     return No(*why);
   }
+  const std::string& file = studio.session.path();
   json::Writer w;
-  return {
-      w.BeginObject().Key("path").String(studio.session.path()).End().str()};
+  return {w.BeginObject().Key("path").String(file).End().str(), true,
+          "saved " + file.substr(file.rfind('/') + 1)};
 }
 
 }  // namespace gps::ai

@@ -6,7 +6,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <set>
 #include <sstream>
 #include <string>
@@ -40,9 +42,17 @@ int main() {
   const std::string where = folder.path() + "/not/there/yet",
                     file = where + "/mcp_audit.jsonl";
   ai::AuditLog log(where);
-  ai::Entry e{"someone",       "1.0",       "headless",      "tools/call",
-              "edit_pipeline", "{\"a\":1}", "{\"b\":\"ç\"}", 1.5,
-              false,           "why"};
+  ai::Entry e{"someone",
+              "1.0",
+              "headless",
+              "tools/call",
+              "edit_pipeline",
+              "{\"a\":1}",
+              "{\"b\":\"ç\"}",
+              1.5,
+              false,
+              "why",
+              "could not change it: why"};
   GPS_CHECK(!log.Record(e) && !log.Record(e));
   auto all = Entries(file);
   GPS_CHECK(all.size() == 2 && all[0].Find("seq")->number == 1 &&
@@ -52,7 +62,7 @@ int main() {
   GPS_CHECK_EQ(keys,
                std::string("seq timestamp pid clientName clientVersion mode "
                            "method toolOrResource requestJson responseJson "
-                           "durationMs ok errorSummary "));
+                           "durationMs ok errorSummary told "));
   GPS_CHECK(all[0].Find("responseJson")->text == e.response &&
             all[0].Find("pid")->number == getpid() &&
             !all[0].Find("ok")->boolean);
@@ -80,6 +90,23 @@ int main() {
   GPS_CHECK(all.size() == 4 && all[2].Find("seq")->number == 43 &&
             all[3].Find("seq")->number == 44);
 
+  std::puts("-- what was done: the newest first, without what only looked");
+  e.told = "";
+  GPS_CHECK(!log.Record(e));
+  e.told = "built the element\x1b\ngrey";
+  e.ok = true;
+  e.mode = "window";
+  const std::int64_t now = std::time(nullptr);
+  GPS_CHECK(!log.Record(e));
+  const auto done = log.Last(3);
+  GPS_CHECK(done.size() == 3 && done[0].told == "built the element  grey" &&
+            done[0].ok && done[0].in_window && done[0].who == "someone" &&
+            done[0].at >= now && done[0].at <= now + 5);
+  GPS_CHECK(done.size() == 3 && done[1].told == "could not change it: why" &&
+            !done[1].ok && !done[1].in_window);
+  GPS_CHECK(log.Last(1).size() == 1 && log.Last(100).size() == 4);
+  GPS_CHECK(ai::AuditLog("/not/there").Last(5).empty());
+
   std::puts("-- several programs at once");
   e.response = std::string(5000, 'y');
   for (int child = 0; child < 4; ++child) {
@@ -94,8 +121,8 @@ int main() {
   std::set<double> numbers;
   all = Entries(file);
   for (const auto& v : all) numbers.insert(v.Find("seq")->number);
-  GPS_CHECK(all.size() == 104 && numbers.size() == 104 &&
-            *numbers.rbegin() == 144);
+  GPS_CHECK(all.size() == 106 && numbers.size() == 106 &&
+            *numbers.rbegin() == 146);
 
   ai::AuditLog nowhere("/proc/none");
   GPS_CHECK(testing::Contains(nowhere.Record(e).value_or(""),

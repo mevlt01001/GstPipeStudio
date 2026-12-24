@@ -3,6 +3,7 @@
 #include "doc/session/session.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <optional>
@@ -40,6 +41,7 @@ model::Plan PlayedOf(const model::Plan& whole, engine::Engine& engine) {
 }
 
 constexpr std::string_view kConf = ".conf";
+constexpr size_t kKnownPlans = 8;  // undo goes back to a few of them
 
 // A relative path would be from this process's folder, which whoever names the
 // file does not know.
@@ -67,10 +69,11 @@ engine::Report Play(engine::Engine& engine, const ValidationJob& job,
     report.message =
         "there is nothing to play: no element is a source, where pictures or "
         "sound come from (videotestsrc is one)";
+  } else if (job.known) {
+    report = *job.known;
   } else {
     report = engine.Validate(job.played, {}, cancel);
   }
-  if (!job.left.empty()) report.complete = false;  // they were not played
   return report;
 }
 
@@ -318,11 +321,15 @@ std::variant<model::Plan, std::string> Session::PlayedPlan() const {
   return PlayedOf(std::get<model::Plan>(planned), engine_);
 }
 
-std::variant<ValidationJob, std::string> Session::StartValidation() const {
+std::variant<ValidationJob, std::string> Session::StartValidation(
+    bool fresh) const {
   const auto planned = Plan();
   if (const auto* why = std::get_if<std::string>(&planned)) return *why;
   const model::Plan& whole = std::get<model::Plan>(planned);
-  ValidationJob job{history_.at(), PlayedOf(whole, engine_), {}};
+  ValidationJob job{history_.at(), PlayedOf(whole, engine_), {}, fresh, {}};
+  const auto it = std::ranges::find(
+      played_, job.played, &std::pair<model::Plan, engine::Report>::first);
+  if (!fresh && it != played_.end()) job.known = it->second;
   for (const auto& e : whole.elements) {
     if (!job.played.Find(e.name)) job.left.push_back(e.name);
   }
@@ -331,7 +338,14 @@ std::variant<ValidationJob, std::string> Session::StartValidation() const {
 
 std::optional<Validation> Session::FinishValidation(const ValidationJob& job,
                                                     engine::Report report) {
+  if (job.fresh) played_.clear();  // the world may be another one now
+  if (!job.known && report.status == engine::Report::Status::kOk &&
+      !job.played.elements.empty()) {
+    if (played_.size() == kKnownPlans) played_.erase(played_.begin());
+    played_.emplace_back(job.played, report);
+  }
   if (job.at != history_.at()) return std::nullopt;  // of another document
+  if (!job.left.empty()) report.complete = false;    // they were not played
   validation_ = Validation{std::move(report), job.left};
   Show();
   return validation_;
@@ -339,7 +353,7 @@ std::optional<Validation> Session::FinishValidation(const ValidationJob& job,
 
 std::variant<Validation, std::string> Session::Validate(
     const engine::CancelToken& cancel) {
-  auto started = StartValidation();
+  auto started = StartValidation(/*fresh=*/true);
   if (auto* why = std::get_if<std::string>(&started)) return *why;
   const ValidationJob& job = std::get<ValidationJob>(started);
   engine::Report report = Play(engine_, job, cancel);

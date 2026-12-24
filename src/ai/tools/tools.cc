@@ -136,7 +136,7 @@ const std::vector<Tool>& Tools() {
          "another guide in place of it: element-sdk, before you make a custom "
          "element; runtime-sdk, before you export a .so",
          false, false, GuideTopics()}},
-       false,
+       {},
        GetStudioManual},
       {"get_pipeline_state",
        "The document (`where` it is: the studio's window, or your own): its "
@@ -144,7 +144,7 @@ const std::vector<Tool>& Tools() {
        "`modified` since, and its last `validation` (null "
        "when it changed after that).",
        {},
-       false,
+       {},
        GetPipelineState,
        Use::kLooks},
       {"edit_pipeline",
@@ -152,7 +152,7 @@ const std::vector<Tool>& Tools() {
        "none. The answer's `created` lists the new "
        "elements' names. Call validate_pipeline afterwards.",
        {{"operations", Type::kList, "what to do, in order", kRequired}},
-       true,
+       {"changed", "change", "the pipeline"},
        EditPipeline,
        Use::kWorks},
       {"validate_pipeline",
@@ -163,7 +163,7 @@ const std::vector<Tool>& Tools() {
        "caps that flowed), `missing` pads, `refused` links, and `left`: the "
        "elements no source leads to.",
        {},
-       true,
+       {"checked", "check", "the pipeline"},
        ValidatePipeline,
        Use::kWorks},
       {"probe_pipeline_metrics",
@@ -182,14 +182,14 @@ const std::vector<Tool>& Tools() {
        "time was up, and its files are cut off there.",
        {{"durationMs", Type::kNumber,
          "at most how long, 200 to 60000; 3000 when not given"}},
-       true,
+       {"played and measured", "play and measure", "the pipeline"},
        ProbePipelineMetrics,
        Use::kWorks},
       {"open_pipeline",
        "Opens a .conf file in place of the document, which must have no "
        "changes that are not saved.",
        {{"path", Type::kText, "the file, a full path", kRequired}},
-       true,
+       {"opened", "open", "{/path}"},
        OpenPipeline,
        Use::kLooks},
       {"save_pipeline",
@@ -199,7 +199,7 @@ const std::vector<Tool>& Tools() {
         {"overwrite", Type::kFlag,
          "true: also over another file that is there, or over what another "
          "program changed in its own since it was read"}},
-       true,
+       {"saved", "save", "the pipeline"},
        SavePipeline,
        Use::kWorks},
       {"inspect_media",
@@ -209,7 +209,7 @@ const std::vector<Tool>& Tools() {
        "`status` `eos`: read to its end; `interrupted`: it is longer than was "
        "read.",
        {{"path", Type::kText, "the file, a full path", kRequired}},
-       false,
+       {},
        InspectMedia},
       {"search_elements",
        "Finds GStreamer elements among those installed here.",
@@ -227,25 +227,25 @@ const std::vector<Tool>& Tools() {
          "memory:NVMM"},
         {"limit", Type::kNumber,
          "how many to list, 1 to 200; 50 when not given"}},
-       false,
+       {},
        SearchElements},
       {"inspect_element",
        "An element's pads (name, direction, presence, caps) and properties "
        "(kind, default, min, max, values).",
        {{"factory", Type::kText, "the factory's name", kRequired}},
-       false,
+       {},
        InspectElement},
       {"list_templates",
        "The saved pipelines that can be put into this one: each one's "
        "`elements` and `parameters`. Look here before you build.",
        {},
-       false,
+       {},
        ListTemplates},
       {"inspect_template",
        "A template's open `pads` (what it can be linked by), its `parameters` "
        "and its `graph`.",
        {{"template", Type::kText, "its name", kRequired}},
-       false,
+       {},
        InspectTemplate},
       {"save_template",
        "Saves the document as a template, to be put into other pipelines with "
@@ -254,14 +254,14 @@ const std::vector<Tool>& Tools() {
        "saved by it.",
        {{"name", Type::kText, "the template's name", kRequired},
         {"overwrite", Type::kFlag, "true: also in place of one that is there"}},
-       true,
+       {"saved", "save", "the template {/name}"},
        SaveTemplate,
        Use::kWorks},
       {"list_custom_plugins",
        "The custom elements made here: each one's `state` (needs-build, built, "
        "outdated, failed), whether it is `installed`, its files.",
        {},
-       false,
+       {},
        ListCustomPlugins},
       {"scaffold_custom_plugin",
        "Makes a custom GStreamer element in C++ from its definition, for what "
@@ -272,18 +272,18 @@ const std::vector<Tool>& Tools() {
          "the definition: {\"id\", \"longName\", \"ports\": […], "
          "\"properties\": […]}",
          kRequired}},
-       true,
+       {"made", "make", "the element {/spec/id}"},
        ScaffoldCustomPlugin},
       {"get_custom_plugin_code",
        "The C++ source of a custom element.",
        {{"id", Type::kText, "the element's id", kRequired}},
-       false,
+       {},
        GetCustomPluginCode},
       {"update_custom_plugin_code",
        "Writes the C++ source of a custom element; build it then.",
        {{"id", Type::kText, "the element's id", kRequired},
         {"source", Type::kText, "the whole file", kRequired}},
-       true,
+       {"wrote", "write", "the C++ of the element {/id}"},
        UpdateCustomPluginCode},
       {"get_custom_plugin_parts",
        "The C++ file of a custom element as its parts: each frozen one (the "
@@ -291,7 +291,7 @@ const std::vector<Tool>& Tools() {
        "`helpers`), what it is for, its text; `changed` names frozen parts "
        "changed by hand.",
        {{"id", Type::kText, "the element's id", kRequired}},
-       false,
+       {},
        GetCustomPluginParts},
       {"set_custom_plugin_hole",
        "Writes one hole of a custom element's C++ file (`includes`, `work`, "
@@ -299,14 +299,14 @@ const std::vector<Tool>& Tools() {
        {{"id", Type::kText, "the element's id", kRequired},
         {"hole", Type::kText, "includes, work or helpers", kRequired},
         {"text", Type::kText, "the hole's lines", kRequired}},
-       true,
+       {"wrote", "write", "a part of the element {/id}"},
        SetCustomPluginHole},
       {"get_custom_plugin_script",
        "The script of a custom element's work, in the studio's element "
        "language, and its `problems`; `language` is `cpp` when the work is "
        "written in C++.",
        {{"id", Type::kText, "the element's id", kRequired}},
-       false,
+       {},
        GetCustomPluginScript},
       {"set_custom_plugin_script",
        "Writes a custom element's work from a script in the element language: "
@@ -314,14 +314,14 @@ const std::vector<Tool>& Tools() {
        "is written and `problems` say where (line, column) and why.",
        {{"id", Type::kText, "the element's id", kRequired},
         {"script", Type::kText, "the whole script", kRequired}},
-       true,
+       {"wrote", "write", "the script of the element {/id}"},
        SetCustomPluginScript},
       {"get_custom_plugin_blocks",
        "A custom element's work as blocks (the script as JSON), and the "
        "`palette`: every block its kind can use, with its words, its script "
        "and the line it must stand under.",
        {{"id", Type::kText, "the element's id", kRequired}},
-       false,
+       {},
        GetCustomPluginBlocks},
       {"set_custom_plugin_blocks",
        "Writes a custom element's work from blocks: the `blocks` of "
@@ -329,21 +329,21 @@ const std::vector<Tool>& Tools() {
        "and the script as C++.",
        {{"id", Type::kText, "the element's id", kRequired},
         {"blocks", Type::kJson, "{\"hooks\": […]}", kRequired}},
-       true,
+       {"wrote", "write", "the blocks of the element {/id}"},
        SetCustomPluginBlocks},
       {"analyze_custom_plugin",
        "The compiler checks a custom element's C++ without building it, in "
        "seconds. Each diagnostic names its `part` and, under a script, the "
        "script's line (`scriptLine`).",
        {{"id", Type::kText, "the element's id", kRequired}},
-       false,
+       {},
        AnalyzeCustomPlugin},
       {"build_custom_plugin",
        "Compiles a custom element and installs it: `add_element` then knows "
        "its id as a factory. When it fails, `diagnostics` "
        "lists what the compiler said. It may take a minute.",
        {{"id", Type::kText, "the element's id", kRequired}},
-       true,
+       {"built", "build", "the element {/id}"},
        BuildCustomPlugin},
       {"try_custom_plugin",
        "Plays an installed custom element on a moving test picture and says "
@@ -351,7 +351,7 @@ const std::vector<Tool>& Tools() {
        "green and blue before and after. For a video filter, transform or "
        "source.",
        {{"id", Type::kText, "the element's id", kRequired}},
-       false,
+       {},
        TryCustomPlugin},
       {"export_pipeline_so",
        "Compiles the document into a shared library (.so) that a C++ program "
@@ -363,7 +363,7 @@ const std::vector<Tool>& Tools() {
          kRequired},
         {"version", Type::kText, "0.1.0 when not given"},
         {"description", Type::kText, "one sentence"}},
-       true,
+       {"exported", "export", "the library {/moduleName}"},
        ExportPipelineSo,
        Use::kWorks},
       {"generate_host_integration_prompt",
@@ -372,7 +372,7 @@ const std::vector<Tool>& Tools() {
        {{"moduleName", Type::kText, "the library's name", kRequired},
         {"targetAudience", Type::kText, "who reads it"},
         {"extraNotes", Type::kText, "what else they must know"}},
-       false,
+       {},
        GenerateHostIntegrationPrompt,
        Use::kWorks},
   };
@@ -392,7 +392,7 @@ std::string ToolList() {
         .String(t.help)
         .Key("inputSchema");
     Schema(w, t.arguments);
-    if (!t.changes) {
+    if (t.deed.None()) {
       w.Key("annotations")
           .BeginObject()
           .Key("readOnlyHint")

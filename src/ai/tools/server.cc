@@ -62,6 +62,40 @@ Answer Do(const Tool& tool, const Studio& studio, const json::Value& arguments,
       false};
 }
 
+// What a deed is about, with what the tool was asked for put in.
+std::string About(std::string what, const json::Value& arguments) {
+  for (size_t at = what.find("{/"); at != std::string::npos;
+       at = what.find("{/")) {
+    const size_t end = what.find('}', at);
+    const std::string key = what.substr(at + 1, end - at - 1);
+    const json::Value* given = json::At(arguments, key);
+    std::string text = given ? TextOf(*given) : "";
+    if (key == "/path") text = text.substr(text.rfind('/') + 1);
+    what.replace(at, end + 1 - at, text);
+  }
+  return what;
+}
+
+// The reason in an answer that is one: its first line, or the message of a
+// reply in JSON.
+std::string Reason(const std::string& text) {
+  const auto reply = json::Parse(text);
+  const json::Value* message = reply ? reply->Find("message") : nullptr;
+  const std::string& why = message ? message->text : text;
+  return why.substr(0, why.find('\n'));
+}
+
+std::string Told(const Tool& tool, const json::Value& arguments,
+                 const Answer& answer) {
+  const Deed& deed = tool.deed;
+  if (deed.None() || !answer.told.empty()) return answer.told;
+  const std::string what = About(deed.what, arguments);
+  if (answer.ok) return deed.done + " " + what;
+  const std::string why = Reason(answer.text);
+  return "could not " + deed.verb + " " + what + (why.empty() ? "" : ": ") +
+         why;
+}
+
 Answer Call(const Studio& studio, const std::string& name,
             const json::Value& params, const Stop& stop) {
   for (const Tool& t : Tools()) {
@@ -77,6 +111,7 @@ Answer Call(const Studio& studio, const std::string& name,
       return {name + ": " + *why, false};
     }
     Answer answer = Do(t, studio, arguments, stop);
+    answer.told = Told(t, arguments, answer);
     if (!answer.ok) answer.text = name + ": " + answer.text;
     return answer;
   }
@@ -143,7 +178,8 @@ Server::Outcome Server::outcome(const Request& request, const Stop& stop) {
   if (method == "tools/call") {
     const std::string name = Text(params, "name");
     const Answer answer = Call(studio_, name, params, stop);
-    return {result(ToolResult(answer)), name, answer.ok ? "" : answer.text};
+    return {result(ToolResult(answer)), name, answer.ok ? "" : answer.text,
+            answer.told};
   }
   if (method == "resources/read") {
     const std::string uri = Text(params, "uri");
@@ -171,9 +207,10 @@ Reply Server::answer(const Request& request,
       method == "resources/read" || method == "prompts/get") {
     const char* mode =
         studio_.desk && studio_.desk->live() ? "window" : "headless";
-    const auto why = log_.Record(
-        {clientName_, clientVersion_, mode, method, o.target, request.line,
-         ContentOf(o.reply), os::MsSince(began), o.error.empty(), o.error});
+    const auto why =
+        log_.Record({clientName_, clientVersion_, mode, method, o.target,
+                     request.line, ContentOf(o.reply), os::MsSince(began),
+                     o.error.empty(), o.error, o.told});
     if (why && !logFailed_) {
       std::fprintf(stderr, "the audit log is not kept: %s\n", why->c_str());
     }

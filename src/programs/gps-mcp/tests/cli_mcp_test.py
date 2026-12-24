@@ -48,6 +48,14 @@ def main():
         check([e["seq"] for e in entries] == [1, 2, 3, 4] and stat.S_IMODE(os.stat(path).st_mode) == 0o600, "its numbers, its mode")
         check(os.listdir(audit) == ["mcp_audit.jsonl"] and not os.path.exists(os.path.join(folder, "user")), "and nowhere else")
 
+        check([e["told"] for e in entries] == ["", "", "added fakesink_1, videotestsrc_0", "checked the pipeline: it works"], f"in words: {[e['told'] for e in entries]}")
+        p = subprocess.run([os.path.join(bin, "gps-mcp"), "--activity", "--audit-dir", audit], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+        lines = p.stdout.splitlines()
+        check(p.returncode == 0 and len(lines) == 2 and lines[0].endswith("cli_mcp_test   checked the pipeline: it works") and
+              lines[1].endswith("added fakesink_1, videotestsrc_0"), f"--activity: {p.stdout}")
+        p = subprocess.run([os.path.join(bin, "gps-mcp"), "--activity", "--audit-dir", folder + "/none"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+        check(p.returncode == 0 and p.stdout == "No AI client has done anything here yet.\n" and not os.path.exists(folder + "/none"), "nothing done yet")
+
         # without --audit-dir: in the user's folder, which is not there yet; =value; the variable
         for options, env, where in (([], {}, "user/state/mcp"), (["--audit-dir=" + folder + "/two"], {}, "two"), ([], {"GPS_MCP_AUDIT_DIR": folder + "/three"}, "three")):
             subprocess.run([os.path.join(bin, "gps-mcp"), *options], input='{"id":1,"method":"initialize"}\n', text=True, capture_output=True, timeout=30,

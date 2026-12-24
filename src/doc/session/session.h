@@ -35,10 +35,13 @@ struct ValidationJob {
   std::int64_t at = 0;            // the document state it is of
   model::Plan played;             // what a source leads to; what Run plays
   std::vector<std::string> left;  // the elements no source leads to
+  bool fresh = false;             // played whatever is known of it
+  std::optional<engine::Report> known;  // it was played before, and worked
 };
 
 // The engine's half: plays job.played (with nothing to play, says so and does
-// not ask the engine). Uses only engine and job: any thread may call it.
+// not ask the engine; nor for what is known). Uses only engine and job: any
+// thread may call it.
 engine::Report Play(engine::Engine& engine, const ValidationJob& job,
                     const engine::CancelToken& cancel);
 
@@ -136,10 +139,14 @@ class Session {
   // A validation in two halves, both on the GUI thread, Play() between them:
   // StartValidation, then FinishValidation with Play's report. Finish keeps it
   // when the document is still the one it was of, and returns what it kept.
-  std::variant<ValidationJob, std::string> StartValidation() const;
+  // A change that leaves what is played as it was, or an undo back to it, need
+  // not play it again (a model takes seconds to load), unless fresh: the user
+  // asked, or an element is another one now.
+  std::variant<ValidationJob, std::string> StartValidation(
+      bool fresh = false) const;
   std::optional<Validation> FinishValidation(const ValidationJob& job,
                                              engine::Report report);
-  // All three, here (MCP). A cancelled one is not kept.
+  // All three, here and fresh (MCP). A cancelled one is not kept.
   std::variant<Validation, std::string> Validate(
       const engine::CancelToken& cancel);
 
@@ -169,6 +176,8 @@ class Session {
   bool file_complete_ = false;            // what the file says of it
   int next_ = 0;  // the highest Header::next seen: an undone name never returns
   std::optional<Validation> validation_;
+  // What was played last and worked, the newest at the end.
+  std::vector<std::pair<model::Plan, engine::Report>> played_;
 };
 
 }  // namespace gps::doc
