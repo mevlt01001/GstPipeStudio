@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 #include "gst/standin/standin.h"
 
+#include <stdlib.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -560,15 +561,22 @@ void TheSecondPassFindsTheFirst() {
   GPS_CHECK_EQ(Play(pass + "2" + notes + " ! fakesink").end, "eos");
 }
 
-// ALSA's own "file" device writes down what it is given.
+// Devices of ALSA that need no hardware: one writes down what it is given, one
+// throws it away. Both name the rates they take: GStreamer 1.24 asks a device
+// that takes any, as ALSA's own "null" and "file" do, for each number there is.
 void NothingIsHeard() {
   std::puts("-- a device is opened, and given nothing");
   if (!Installed("alsasink")) return;
   const gps::os::TempFolder folder("gps-standin");
-  const std::string
-      heard = folder.path() + "/heard",
-      text = "audiotestsrc num-buffers=20 ! alsasink device=\"file:" + heard +
-             ",raw\"";
+  const std::string heard = folder.path() + "/heard",
+                    devices = folder.path() + "/devices",
+                    silent = "{ type rate slave { pcm \"null\" rate 48000 } }",
+                    text = "audiotestsrc num-buffers=20 ! alsasink device=tape";
+  GPS_CHECK(!gps::os::WriteFileAtomic(
+      devices, "</usr/share/alsa/alsa.conf>\npcm.nobody " + silent +
+                   "\npcm.tape { type file format raw file \"" + heard +
+                   "\" slave.pcm " + silent + " }\n"));
+  setenv("ALSA_CONFIG_PATH", devices.c_str(), 1);
   GPS_CHECK_EQ(Play(text).end, "eos");
   GPS_CHECK(gps::os::ReadFile(heard).value_or("").empty());
   GPS_CHECK_EQ(Play(text, false).end, "eos");  // a run
@@ -576,7 +584,7 @@ void NothingIsHeard() {
   // What a run would stop at is still found.
   GPS_CHECK(Play("audiotestsrc ! alsasink device=nosuchcard").end != "eos");
   GPS_CHECK(Play("audiotestsrc num-buffers=5 ! audio/x-raw,rate=8001 ! "
-                 "alsasink device=null")
+                 "alsasink device=nobody")
                 .end == "eos");
 }
 

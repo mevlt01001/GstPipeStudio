@@ -10,6 +10,10 @@
 
 namespace gps::testing {
 
+// A test that hangs is killed: what it said until then has to be out already.
+inline const bool kSaysAtOnce =
+    std::setvbuf(stdout, nullptr, _IOLBF, BUFSIZ) == 0;
+
 inline int& failures() {
   static int count = 0;
   return count;
