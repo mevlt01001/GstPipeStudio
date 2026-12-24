@@ -11,7 +11,6 @@
 #include <deque>
 #include <limits>
 #include <map>
-#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -26,6 +25,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "nvidia/badge/badge.h"
+#include "routing/routing.h"
 
 namespace gps::doc {
 namespace {
@@ -47,7 +47,7 @@ constexpr double kNarrowest = 90;    // what a box has for its text
 constexpr double kWidest = 230;
 constexpr double kWordsWidest = 110;
 constexpr double kOverLink = 6;        // a link's words
-constexpr double kOut = 14;            // a link's way out of a box, round it
+constexpr double kRowWidth = 1000;     // a longer pipeline goes on below
 constexpr std::size_t kMostLines = 5;  // of properties
 
 struct Property {
@@ -189,92 +189,20 @@ const Box* Find(const std::vector<Box>& boxes, const std::string& id) {
   return nullptr;
 }
 
-// ---- which way a link runs
-
-struct Point {
-  double x = 0;
-  double y = 0;
-};
-using Way = std::vector<Point>;
-
-// Where a link meets its box.
-std::optional<Point> PadOf(const Box& box, const std::string& name,
-                           bool is_src) {
-  const std::vector<Pad>& pads = is_src ? box.srcs : box.sinks;
-  for (std::size_t i = 0; i < pads.size(); ++i) {
-    if (pads[i].name != name) continue;
-    return Point{box.at.x + (is_src ? box.width : 0),
-                 box.at.y + MiddleOfRow(i)};
-  }
-  return std::nullopt;
-}
-
-// Across, down or up, across; a sink behind its src is gone round, between the
-// two boxes or below both.
-Way WayOf(const Box& a, const Box& b, Point from, Point to) {
-  if (from.y == to.y && from.x < to.x) return {from, to};
-  if (to.x - from.x >= 2 * kOut) {
-    const double middle = std::round((from.x + to.x) / 2);
-    return {from, {middle, from.y}, {middle, to.y}, to};
-  }
-  const double a_foot = a.at.y + a.height;
-  const double b_foot = b.at.y + b.height;
-  const double lane = a_foot < b.at.y   ? std::round((a_foot + b.at.y) / 2)
-                      : b_foot < a.at.y ? std::round((b_foot + a.at.y) / 2)
-                                        : std::max(a_foot, b_foot) + kOut;
-  return {from,
-          {from.x + kOut, from.y},
-          {from.x + kOut, lane},
-          {to.x - kOut, lane},
-          {to.x - kOut, to.y},
-          to};
-}
-
-// Each link's way, in the graph's order; none for one without its boxes.
-std::vector<Way> WaysOf(const model::Graph& graph,
-                        const std::vector<Box>& boxes) {
-  std::vector<Way> ways;
-  for (const model::Graph::Link& l : graph.links()) {
-    Way& way = ways.emplace_back();
-    const Box* a = Find(boxes, l.src.element);
-    const Box* b = Find(boxes, l.sink.element);
-    if (!a || !b) continue;
-    const auto from = PadOf(*a, l.src.template_name, true);
-    const auto to = PadOf(*b, l.sink.name, false);
-    if (from && to) way = WayOf(*a, *b, *from, *to);
-  }
-  return ways;
-}
-
-// The middle of a way's longest level piece.
-Point MiddleOf(const Way& way) {
-  Point middle = way.front();
-  double longest = -1;
-  for (std::size_t i = 1; i < way.size(); ++i) {
-    const double length = std::abs(way[i].x - way[i - 1].x);
-    if (length <= longest) continue;
-    longest = length;
-    middle = {(way[i].x + way[i - 1].x) / 2, way[i].y};
-  }
-  return middle;
-}
-
-// ----
-
 struct Words {
   std::vector<std::string> lines;
   double width = 0;
-  Point at;  // the foot of the last one, its middle
+  routing::Point at;  // the foot of the last one, its middle
 };
 
 // What a link carries, over it and off the boxes it joins.
-Words WordsOver(const Way& way, const std::string& caps) {
+Words WordsOver(const routing::Way& way, const std::string& caps) {
   Words words;
   for (const std::string& line : model::WordsOf(caps).brief) {
     words.lines.push_back(Fitted(Drawable(line), kWordsWidest, kSmall));
     words.width = std::max(words.width, WidthOf(words.lines.back(), kSmall));
   }
-  words.at = MiddleOf(way);
+  words.at = routing::MiddleOf(way);
   words.at.y -= kOverLink;
   const double half = words.width / 2 + kDot + 2;
   const double left = way.front().x + half;
@@ -379,7 +307,7 @@ std::string Path(std::string_view names, const std::string& d) {
   return "<path" + Class(names) + " d=\"" + d + "\"/>\n";
 }
 
-std::string Draw(const Way& way) {
+std::string Draw(const routing::Way& way) {
   std::string d = "M" + Num(way[0].x) + " " + Num(way[0].y);
   for (std::size_t i = 1; i < way.size(); ++i) {
     d += way[i].y == way[i - 1].y ? "H" + Num(way[i].x) : "V" + Num(way[i].y);
@@ -520,9 +448,15 @@ std::string PictureOf(const model::Graph& graph,
   std::map<std::string, BoxSize> sizes;
   for (Box& b : boxes) {
     Measure(b);
-    sizes[b.id] = {b.width, b.height};
+    BoxSize& size = sizes[b.id] = {b.width, b.height};
+    for (const auto* pads : {&b.sinks, &b.srcs}) {
+      for (std::size_t i = 0; i < pads->size(); ++i) {
+        size.pads[(*pads)[i].name] = MiddleOfRow(i);
+      }
+    }
   }
-  const auto places = Placement(graph, sizes);
+  auto places = Placement(graph, sizes, {}, kRowWidth);
+  for (auto& [id, at] : places) at = {std::round(at.x), std::round(at.y)};
   double left = std::numeric_limits<double>::infinity();
   double top = left;
   double right = -left;
@@ -536,13 +470,12 @@ std::string PictureOf(const model::Graph& graph,
   std::string drawn_boxes;
   for (Box& b : boxes) {
     b.at = places.at(b.id);
-    b.at = {std::round(b.at.x), std::round(b.at.y)};
     cover(b.at.x, b.at.y);
     cover(b.at.x + b.width, b.at.y + b.height);
     drawn_boxes += Draw(b);
   }
 
-  const std::vector<Way> ways = WaysOf(graph, boxes);
+  const std::vector<routing::Way> ways = WaysOf(graph, sizes, places);
   std::string drawn_links;
   std::string drawn_words;
   for (std::size_t i = 0; i < ways.size(); ++i) {
