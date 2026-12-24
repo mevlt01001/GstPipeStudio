@@ -61,7 +61,7 @@ int main(int argc, char** argv) {
   Refused("videotestsrc", "num-buffers", "99999999999", "");
   Refused("videotestsrc", "is-live", "maybe", "cannot be read as");
   Refused("videotestsrc", "no-such-property", "1", "no such property");
-  Refused("videotestsrc", "name", "other", "GstObject");
+  Refused("videotestsrc", "name", "other", "for itself");
   Refused("queue", "current-level-buffers", "3", "read-only");
 
   Accepted("audiotestsrc", "volume", "0.5");

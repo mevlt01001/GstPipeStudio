@@ -141,9 +141,9 @@ def main():
         code, d, err = t.json("gps-check", good, "--json")
         check_eq((code, d["status"]), (0, "ok"), "--json for a program changes nothing")
         code, seen = t.at_terminal("gps-check", t.path("none.conf"))
-        check_eq((code, seen), (0, f"✗ cannot read {t.path('none.conf')}\n"), "no such file, in words")
+        check_eq((code, seen), (2, f"✗ cannot read {t.path('none.conf')}\n"), "no such file, in words")
         code, seen = t.at_terminal("gps-check")
-        check_eq((code, seen), (2, "gps-check <plan.conf> [--timeout-ms N] [--json]\n"), "wrong arguments, in words")
+        check_eq((code, seen), (2, "gps-check <pipeline.conf> [--timeout-ms N] [--json]\n"), "wrong arguments, in words")
 
         # ---- no source in it: a part, said at once and not as a mistake
         part = t.write("part.conf", conf([("small", "videoscale", {}), ("colour", "videobalance", {"saturation": 0})],
@@ -201,7 +201,7 @@ def main():
                 if tool == "gps-check":
                     check("asked to stop" in d["message"], f"{tool}: message says why: {d['message']}")
 
-        # ---- malformed and missing files: still a result, exit 0
+        # ---- a malformed file: still a result, exit 0
         for name, text in (("malformed.conf", "this is not a conf file\n"),
                            ("noheader.conf", "[element:a]\nfactory=videotestsrc\n"),
                            ("unclosed.conf", "[gstpipestudio\nversion=1\n"),
@@ -214,8 +214,9 @@ def main():
             check(name in d["message"], f"{name}: message names the file: {d['message']}")
             check_eq(d["pads"], [], f"{name}: no pads")
         code, d, err = t.json("gps-check", t.path("does-not-exist.conf"))
-        check_eq((code, d["status"]), (0, "error"), "missing file")
+        check_eq((code, d["status"]), (2, "error"), "missing file")
         check("does-not-exist.conf" in d["message"], "missing file message")
+        has_types(d, RESULT, "missing file")
 
         # ---- usage errors: exit 2
         for args in ([], ["a.conf", "b.conf"], [plan, "--timeout-ms"], [plan, "--timeout-ms", "abc"], [plan, "--timeout-ms", "0"],

@@ -18,8 +18,15 @@ target=rtspsrc_0.location
 gps-run network-camera.conf address=rtsp://192.168.1.10/stream1
 ```
 
-It ends with exit code 0 when the pipeline came to its end and 1 when it failed, and says why in one line of JSON. Ctrl+C ends it properly:
-files that are being written are finished first.
+Ctrl+C ends it properly: files that are being written are finished first. It says how it ended, to you in words and to a program in one line of
+JSON, and its exit code says it too:
+
+| Exit code | The pipeline |
+|---|---|
+| 0 | came to its end |
+| 1 | failed, or was stopped: by Ctrl+C, or when the time given with `--timeout-ms` was up |
+| 2 | was not played: the command is not right, or a parameter has another name |
+| 3 | is not complete: an output leads nowhere |
 
 ## As an element of its own
 

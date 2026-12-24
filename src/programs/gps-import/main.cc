@@ -60,7 +60,15 @@ Exit: 0 written, 1 not, 2 wrong arguments.
 )";
 
 const char* const kUsage =
-    "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>";
+    "gps-import --output <pipeline.conf> [--probe-ms N] "
+    "\"<pipeline description>\"";
+
+// A shell hands on "a ! b" without its quotes as three words.
+std::string Unquoted(const std::string& path, const std::string& words) {
+  return "Put the pipeline in quotes, so that all of it arrives: gps-import "
+         "--output " +
+         (path.empty() ? "pipeline.conf" : path) + " \"" + words + "\"";
+}
 
 int Usage(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
@@ -89,6 +97,7 @@ int main(int argc, char** argv) {
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
   std::string path, description;
+  bool one_word = true;
   std::int64_t probe_ms = 0;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
@@ -98,12 +107,14 @@ int main(int argc, char** argv) {
       const auto ms = engine::policy::ProbeFromText(argv[++i]);
       if (auto* bad = std::get_if<std::string>(&ms)) return Usage(out, *bad);
       probe_ms = std::get<std::int64_t>(ms);
-    } else if (description.empty() && arg.rfind("--", 0) != 0) {
-      description = arg;
+    } else if (arg.rfind("--", 0) != 0) {
+      one_word = description.empty();
+      description += (one_word ? "" : " ") + arg;
     } else {
       return Usage(out, kUsage);
     }
   }
+  if (!one_word) return Usage(out, Unquoted(path, description));
   if (path.empty() || description.empty()) return Usage(out, kUsage);
 
   wire::ImportReply reply;

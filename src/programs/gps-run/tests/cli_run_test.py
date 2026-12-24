@@ -57,7 +57,8 @@ def main():
         # ---- unknown parameter: usage error, exit 2
         code, d, err = t.json("gps-run", plan, "nope=1")
         check_eq(code, 2, "unknown parameter exit")
-        check(is_str(d.get("error")) and "nope" in d["error"], "unknown parameter text")
+        check(is_str(d.get("error")) and d["error"].startswith("unknown parameter: nope. This pipeline has these: "),
+              f"unknown parameter text: {d}")
 
         # ---- refused: free src pad, exit 3
         free = t.write("free.conf", conf([("v", "videotestsrc", {"num-buffers": 3}), ("c", "videoconvert", {})], [("v", "src", "c", "sink")]))

@@ -77,7 +77,7 @@ std::optional<std::string> why(GObject* object, const std::string& property,
     return "it can only be set when the element is created";
   }
   if (spec->owner_type == GST_TYPE_OBJECT) {
-    return "it is a GstObject property that a plan cannot change";
+    return "GStreamer keeps it for itself, a pipeline cannot change it";
   }
 
   const GType kind = G_TYPE_FUNDAMENTAL(spec->value_type);

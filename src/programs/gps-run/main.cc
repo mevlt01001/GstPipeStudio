@@ -1,5 +1,6 @@
 // main.cc – gps-run: runs a .conf for real.
-//   gps-run <plan.conf> [name=value ...] [--timeout-ms N] [--json] [--gst-*]
+//   gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms N] [--json]
+//           [--gst-*]
 // One JSON line on stdout, or words for a person; logs on stderr. Exit: 0 eos,
 // 1 error/timeout/interrupted/bad file, 2 usage, 3 refused. SIGINT and SIGTERM
 // end the run with EOS so files are finished; it is cut off after
@@ -55,7 +56,8 @@ complete.
 )";
 
 const char* const kUsage =
-    "gps-run <plan.conf> [name=value ...] [--timeout-ms N] [--json]";
+    "gps-run <pipeline.conf> [<parameter>=<value> ...] [--timeout-ms N] "
+    "[--json]";
 
 int Usage(os::JsonOut& out, const std::string& message) {
   out.Log(message);

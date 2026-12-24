@@ -82,6 +82,11 @@ int main() {
   // Values: only the names are checked here.
   GPS_CHECK(!CheckValues(Chain(), {{"frames", "abc"}}));
   const auto unknown = CheckValues(Chain(), {{"nope", "1"}});
-  GPS_CHECK(unknown && Contains(unknown->message, "unknown parameter: nope"));
+  GPS_CHECK_EQ(unknown ? unknown->message : "",
+               "unknown parameter: nope. This pipeline has these: frames");
+  p = Chain();
+  p.params.clear();
+  const auto none = CheckValues(p, {{"nope", "1"}});
+  GPS_CHECK(none && Contains(none->message, "This pipeline has none"));
   return gps::testing::Finish("plan_test");
 }
