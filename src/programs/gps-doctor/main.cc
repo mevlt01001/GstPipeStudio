@@ -3,7 +3,8 @@
 //   gps-doctor check
 //   gps-doctor report [--title <text>] [--action <text>]
 //                     [--validation <text>] [--log <file>]
-// One JSON line. check: exit 0 ready, 1 not. report: the issue's title, body
+// One JSON line. check: exit 0 ready, 1 not; what most people need and is not
+// here. report: the issue's title, body
 // and link, nothing private in them; it opens nothing. 2: usage. It reads
 // arguments and the computer, wires the modules and holds no rule.
 // SPDX-License-Identifier: MIT
@@ -25,6 +26,7 @@
 #include "os/files/files.h"
 #include "os/machine/machine.h"
 #include "os/places/places.h"
+#include "os/toolchain/toolchain.h"
 #include "wire/wire.h"
 
 namespace {
@@ -36,7 +38,8 @@ const char* const kHelp = R"(Usage: gps-doctor check
        gps-doctor report [--title <text>] [--action <text>]
                          [--validation <text>] [--log <file>]
 
-check    Whether the studio can run on this computer, and if not, why
+check    Whether the studio can run on this computer, and if not, why; which
+         usual parts are not installed, and the one command that installs them
 report   A problem report to send, without your name, folders or computer's
          name; nothing is sent
 
@@ -57,6 +60,7 @@ int Usage(os::JsonOut& out) {
 struct Found {
   doc::Readiness readiness;
   gps::model::VersionInfo version;
+  std::vector<doc::Lack> lacking;
 };
 
 Found Ask() {
@@ -66,7 +70,11 @@ Found Ask() {
   gps::engine::SupervisorEngine engine(
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   Found found;
-  if (init_error.empty()) found.version = engine.Version();
+  if (init_error.empty()) {
+    found.version = engine.Version();
+    found.lacking =
+        doc::Lacking(engine.Factories(), os::CanBuild({"gstreamer-1.0"}));
+  }
   found.readiness = doc::Check(init_error, found.version);
   return found;
 }
@@ -97,7 +105,21 @@ int Check(os::JsonOut& out) {
               std::to_string(doc::kMinGst.minor))
       .Key("nvidia_elements")
       .Integer(found.version.nvidia.elements)
-      .End();
+      .Key("missing")
+      .BeginArray();
+  for (const doc::Lack& lack : found.lacking) {
+    w.BeginObject()
+        .Key("purpose")
+        .String(lack.purpose)
+        .Key("element")
+        .String(lack.part.element)
+        .Key("text")
+        .String(lack.part.text)
+        .Key("command")
+        .String(lack.part.command)
+        .End();
+  }
+  w.End().Key("install").String(doc::InstallCommand(found.lacking)).End();
   out.Line(w.str());
   return found.readiness.ready ? 0 : 1;
 }

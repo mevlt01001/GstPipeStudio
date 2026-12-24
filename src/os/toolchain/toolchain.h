@@ -40,6 +40,8 @@ struct BuildResult {
 
 // What a user without them installs, as a shell line.
 extern const char* const kInstallTools;
+// Whether the programs that Build starts are here, and these packages.
+bool CanBuild(const std::vector<std::string>& packages);
 
 // Blocks until it is built, failed or stopped. line hears each line as it
 // comes; stop is asked all the while, and true ends the build with everything

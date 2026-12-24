@@ -27,8 +27,8 @@ struct Value;
 
 namespace gps::wire {
 
-// What is not installed comes in every answer that can meet it, as
-// "notInstalled":[{"element","package","similar","text","command"}] and
+// What is not installed comes in every answer that can meet it, and only then,
+// as "notInstalled":[{"element","package","similar","text","command"}] and
 // "install", one command for all of them.
 
 struct ErrorReply {

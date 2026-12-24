@@ -112,7 +112,7 @@ int main() {
                "gstreamer1.0-plugins-ugly is here, but not all of it: sudo apt "
                "install --reinstall gstreamer1.0-plugins-ugly");
   // NVIDIA did, in its images. One command puts all of it back.
-  const Names nvidia{"asfdemux", "nvstreammux", "rtspsrc"};
+  const Names nvidia{"asfdemux", "nvmsgconv", "rtspsrc"};
   const auto left_out =
       os::NotInstalled({"x264enc", "vp8dec", "avdec_h264"}, nvidia);
   GPS_CHECK_EQ(left_out.front().text,
@@ -121,16 +121,6 @@ int main() {
   GPS_CHECK_EQ(os::InstallCommand(left_out),
                "sudo apt install gstreamer1.0-libav && sudo bash "
                "/opt/nvidia/deepstream/deepstream/user_additional_install.sh");
-
-  // What most people need.
-  GPS_CHECK_EQ(os::UsualMissing({}).size(), 8U);
-  std::vector<os::Absent> missing;
-  for (const os::Usual& u : os::UsualMissing(kInstalled)) {
-    missing.push_back(u.absent);
-  }
-  GPS_CHECK_EQ(missing.size(), 5U);
-  GPS_CHECK_EQ(os::InstallCommand(missing),
-               "sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav "
-               "gstreamer1.0-x gstreamer1.0-gl gstreamer1.0-alsa");
+  GPS_CHECK(testing::Contains(About("nvinfer", nvidia).text, "--gpus all"));
   return testing::Finish("packages_test");
 }

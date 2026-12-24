@@ -18,14 +18,12 @@ using End = gps::engine::RunResult::End;
 int main() {
   GPS_CHECK_EQ(
       gps::wire::ToJson(gps::engine::RunResult{End::kEos, "", "", 12.5}),
-      std::string("{\"status\":\"eos\",\"message\":\"\",\"ms\":12.5,"
-                  "\"notInstalled\":[],\"install\":\"\"}"));
+      std::string("{\"status\":\"eos\",\"message\":\"\",\"ms\":12.5}"));
   GPS_CHECK_EQ(
       gps::wire::ToJson(
           gps::engine::RunResult{End::kRefused, "a \"b\"", "a", 1}),
       std::string(
-          "{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1,"
-          "\"notInstalled\":[],\"install\":\"\"}"));
+          "{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1}"));
   GPS_CHECK_EQ(gps::wire::ToJson(gps::wire::ErrorReply{"bad"}),
                std::string("{\"error\":\"bad\"}"));
   {  // what is not installed: a run's answer, written and read back
@@ -54,8 +52,7 @@ int main() {
             gps::wire::ImportReply{"ok", "", "pipeline0", 2, 1, {"w"}}),
         std::string(
             "{\"status\":\"ok\",\"message\":\"\",\"nativeName\":\"pipeline0\","
-            "\"elements\":2,\"links\":1,\"warnings\":[\"w\"],"
-            "\"notInstalled\":[],\"install\":\"\"}"));
+            "\"elements\":2,\"links\":1,\"warnings\":[\"w\"]}"));
     gps::model::Imported in, back;
     in.native_name = "pipeline0";
     in.plan.elements = {
@@ -123,7 +120,7 @@ int main() {
     GPS_CHECK_EQ(
         gps::wire::ToJson(gps::wire::Probe{{End::kInterrupted, "", "", 5}, {}}),
         std::string("{\"status\":\"interrupted\",\"message\":\"\",\"ms\":5,"
-                    "\"notInstalled\":[],\"install\":\"\",\"elements\":[]}"));
+                    "\"elements\":[]}"));
     GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(gps::wire::Validation{{}, {"k"}}),
         "\"complete\":false,\"left\":[\"k\"]}"));
@@ -169,7 +166,7 @@ int main() {
           "\"type\":\"gint\",\"kind\":\"range\",\"values\":[\"1\",\"8\"]}]"
           "}]}],\"missing\":[\"dm.audio_%u#0\"],"
           "\"refused\":[\"v.src -> k.sink: caps do not "
-          "match\"],\"notInstalled\":[],\"install\":\"\",\"diagnostics\":[{"
+          "match\"],\"diagnostics\":[{"
           "\"element\":\"dm\",\"pad\":\"audio_%"
           "u#0\","
           "\"message\":\"dm.audio_%u#0\",\"isError\":false}],\"complete\":"

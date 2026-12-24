@@ -1,8 +1,8 @@
 // packages.h – how to get a GStreamer element that is not installed.
 // Secret: which of Ubuntu's packages brings it, what needs a graphics card or
 // comes from somewhere else, what NVIDIA's images leave out, when a name is
-// only a slip of the pen, which elements most people need, and the words for
-// each. It asks the computer nothing: the caller tells what is there.
+// only a slip of the pen, and the words for each. It asks the computer nothing:
+// the caller tells what is there.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_OS_PACKAGES_PACKAGES_H_
 #define GPS_OS_PACKAGES_PACKAGES_H_
@@ -32,16 +32,6 @@ std::string Say(const std::vector<Absent>& absent);
 
 // That command, "sudo apt install <package> …"; "" when none of them has one.
 std::string InstallCommand(const std::vector<Absent>& absent);
-
-// Something most people need sooner or later, and one element that shows
-// whether it is here.
-struct Usual {
-  std::string brings;  // "H.264 encoding (x264enc)"
-  Absent absent;
-};
-
-// Those that are not here.
-std::vector<Usual> UsualMissing(const std::vector<std::string>& installed);
 
 }  // namespace gps::os
 

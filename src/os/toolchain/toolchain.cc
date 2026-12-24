@@ -242,6 +242,22 @@ std::vector<std::string> ConfigureCommand(const CMakeBuild& what,
   return configure;
 }
 
+// The first of the programs that is not here, or "".
+std::string MissingProgram() {
+  for (const char* name : {"cmake", "pkg-config", "c++"}) {
+    if (FindProgram(name).empty()) return name;
+  }
+  return "";
+}
+
+std::vector<std::string> PackagesCommand(
+    const std::vector<std::string>& packages) {
+  std::vector<std::string> command{FindProgram("pkg-config"), "--exists",
+                                   "--print-errors"};
+  command.insert(command.end(), packages.begin(), packages.end());
+  return command;
+}
+
 // A compile_commands.json "command": its words, as a shell would split them.
 std::vector<std::string> Words(const std::string& command) {
   std::vector<std::string> words;
@@ -349,23 +365,24 @@ BuildResult CheckSyntax(const CMakeBuild& what, const std::string& file,
   return checking.result;
 }
 
+bool CanBuild(const std::vector<std::string>& packages) {
+  if (!MissingProgram().empty()) return false;
+  const auto asked = Process::Start({PackagesCommand(packages), {}});
+  const auto* process = std::get_if<std::unique_ptr<Process>>(&asked);
+  return process && (*process)->WaitExit(-1) && (*process)->ExitCode() == 0;
+}
+
 BuildResult Build(const CMakeBuild& what,
                   const std::function<void(const std::string&)>& line,
                   const std::function<bool()>& stop) {
   Building building(line, stop);
-  const std::string cmake = FindProgram("cmake"),
-                    pkg_config = FindProgram("pkg-config");
-  for (const auto& [name, path] :
-       {std::pair<std::string, std::string>{"cmake", cmake},
-        {"pkg-config", pkg_config},
-        {"c++", FindProgram("c++")}}) {
-    if (!path.empty()) continue;
+  if (const std::string name = MissingProgram(); !name.empty()) {
     building.Say(name + " was not found");
     building.result.end = End::kMissingTool;
     return building.result;
   }
-  std::vector<std::string> packages{pkg_config, "--exists", "--print-errors"};
-  packages.insert(packages.end(), what.packages.begin(), what.packages.end());
+  const std::string cmake = FindProgram("cmake");
+  const std::vector<std::string> packages = PackagesCommand(what.packages);
   const std::vector<std::string> configure = ConfigureCommand(what, cmake);
   std::vector<Step> steps{{packages, End::kMissingPackages},
                           {configure, End::kConfigureFailed},

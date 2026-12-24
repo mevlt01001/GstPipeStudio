@@ -91,17 +91,17 @@ void Fields(V& v, os::Absent& a) {
   v("text", a.text);
   v("command", a.command);
 }
-// What is not installed, and one command for all of it.
+// What is not installed, and one command for all of it; nothing when all is.
 template <class V>
 void Absent(V& v, std::vector<os::Absent>& absent) {
-  v("notInstalled", absent);
-  v.Constant("install", os::InstallCommand(absent));
+  v.Unless(absent.empty(), "notInstalled", absent);
+  if (!absent.empty()) v.Constant("install", os::InstallCommand(absent));
 }
 
 template <class V>
 void Fields(V& v, ErrorReply& r) {
   v("error", r.error);
-  if (!r.absent.empty()) Absent(v, r.absent);
+  Absent(v, r.absent);
 }
 template <class V>
 void Fields(V& v, RunResult& r) {
@@ -632,6 +632,10 @@ class Writer {
       w.Number(member);
     }
   }
+  template <class T>
+  void Unless(bool left_out, const char* key, const T& member) {
+    if (!left_out) (*this)(key, member);
+  }
   void Constant(const char* key, const std::string& text) {
     w.Key(key).String(text);
   }
@@ -708,6 +712,10 @@ class Reader {
   void Optional(const char* key, double& member) {
     (*this)(key, member);
   }  // null is no number: the default stays
+  template <class T>
+  void Unless(bool, const char* key, T& member) {
+    (*this)(key, member);  // not there: the default stays
+  }
   void Constant(const char*, const std::string&) {}
 
   static void Get(const json::Value& v, std::string& s) {

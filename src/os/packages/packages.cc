@@ -85,6 +85,9 @@ constexpr Family kDeepStream = {
     "nv*", "",
     "It is part of NVIDIA DeepStream "
     "(https://developer.nvidia.com/deepstream-sdk)."};
+constexpr char kNoCard[] =
+    " It is part of NVIDIA DeepStream, which is here but finds no NVIDIA "
+    "graphics card. In Docker, start the container with --gpus all.";
 
 bool Has(const Family& family, const std::string& element) {
   std::istringstream names(family.elements);
@@ -96,6 +99,11 @@ bool Has(const Family& family, const std::string& element) {
     }
   }
   return false;
+}
+
+// One of its elements that needs no graphics card is here.
+bool DeepStreamIsHere(const Names& installed) {
+  return std::ranges::count(installed, "nvmsgconv") > 0;
 }
 
 // Some of what the package brings is installed.
@@ -184,7 +192,7 @@ Absent About(const std::string& element, const Names& installed) {
     } else if (!release.empty()) {
       a.text += " Ubuntu " + release + " has it in " + package +
                 ", but the version on this computer does not.";
-    } else if (std::ranges::count(installed, "nvstreammux") > 0) {
+    } else if (DeepStreamIsHere(installed)) {
       a.command = kNvidiaPutsBack;
       a.text +=
           " NVIDIA's DeepStream images leave it out, and bring a script that "
@@ -209,7 +217,9 @@ Absent About(const std::string& element, const Names& installed) {
   }
   a.similar = Meant(element, installed);
   if (a.similar.empty() && Has(kDeepStream, element)) {
-    a.text += std::string(" ") + kDeepStream.about;
+    a.text += DeepStreamIsHere(installed)
+                  ? kNoCard
+                  : std::string(" ") + kDeepStream.about;
     return a;
   }
   if (a.similar.empty()) {
@@ -241,11 +251,18 @@ std::vector<Absent> NotInstalled(const Names& elements,
 }
 
 std::string InstallCommand(const std::vector<Absent>& absent) {
+  const std::string again = std::string(kApt) + "--reinstall";
   Names packages, commands;
+  const auto add = [](Names& all, const std::string& one) {
+    if (std::ranges::count(all, one) == 0) all.push_back(one);
+  };
   for (const Absent& a : absent) {
-    Names& all = a.package.empty() ? commands : packages;
-    const std::string& one = a.package.empty() ? a.command : a.package;
-    if (!one.empty() && std::ranges::count(all, one) == 0) all.push_back(one);
+    if (a.command.starts_with(kApt) && !a.command.starts_with(again)) {
+      std::istringstream words(a.command.substr(std::string_view(kApt).size()));
+      for (std::string word; words >> word;) add(packages, word);
+    } else if (!a.command.empty()) {
+      add(commands, a.command);
+    }
   }
   std::string text;
   for (const std::string& package : packages) {
@@ -267,28 +284,6 @@ std::string Say(const std::vector<Absent>& absent) {
   }
   text.back() = ':';  // "Ubuntu has it in <package>: <command>"
   return text + " " + command;
-}
-
-std::vector<Usual> UsualMissing(const Names& installed) {
-  constexpr struct {
-    const char *element, *brings;
-  } kUsual[] = {
-      {"videoconvert", "test pictures, converters, sound"},
-      {"rtspsrc", "cameras, network streams, MP4, Matroska and VP8"},
-      {"h265parse", "H.265, HLS, SRT and WebRTC"},
-      {"x264enc", "the H.264 encoder"},
-      {"avdec_h264", "the decoders and encoders of FFmpeg"},
-      {"ximagesink", "video in a window, and text over it"},
-      {"glimagesink", "drawing with the graphics card"},
-      {"alsasink", "sound cards"},
-  };
-  std::vector<Usual> missing;
-  for (const auto& [element, brings] : kUsual) {
-    for (Absent& a : NotInstalled({element}, installed)) {
-      missing.push_back({brings, std::move(a)});
-    }
-  }
-  return missing;
 }
 
 }  // namespace gps::os

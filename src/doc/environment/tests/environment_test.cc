@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "model/catalog/catalog.h"
 #include "testing/check.h"
@@ -47,5 +48,27 @@ int main() {
   nvidia.nvidia.present = true;
   nvidia.nvidia.elements = 57;
   GPS_CHECK_EQ(Check("", nvidia).text, "GStreamer 2.0.0 · NVIDIA elements: 57");
+
+  std::puts("-- what most people need: told with one command for all of it");
+  std::vector<gps::model::FactoryEntry> installed;
+  for (const char* name : {"videoconvert", "rtspsrc", "h265parse", "avdec_h264",
+                           "ximagesink", "glimagesink"}) {
+    installed.push_back({});
+    installed.back().factory = name;
+  }
+  const auto lacking = gps::doc::Lacking(installed, false);
+  GPS_CHECK_EQ(lacking.size(), 3U);
+  GPS_CHECK_EQ(lacking[0].part.element, "x264enc");
+  GPS_CHECK_EQ(lacking[0].part.package, "gstreamer1.0-plugins-ugly");
+  GPS_CHECK_EQ(gps::doc::InstallCommand(lacking),
+               "sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-alsa "
+               "build-essential cmake ninja-build pkg-config "
+               "libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev");
+  installed.push_back({});
+  installed.back().factory = "x264enc";
+  installed.push_back({});
+  installed.back().factory = "alsasink";
+  GPS_CHECK(gps::doc::Lacking(installed, true).empty());
+  GPS_CHECK_EQ(gps::doc::InstallCommand({}), "");
   return gps::testing::Finish("environment_test");
 }
