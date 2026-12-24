@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <functional>
@@ -28,6 +29,7 @@ namespace engine = gps::engine;
 namespace model = gps::model;
 namespace os = gps::os;
 namespace testing = gps::testing;
+using gps::forge::Archetype;
 using gps::forge::Entry;
 using gps::forge::Installation;
 using gps::forge::Name;
@@ -139,6 +141,14 @@ int main() {
                std::string("The factory ID tee is already in use."));
   GPS_CHECK(
       Contains(WhyNot(shop.Create(Spec{})), "Use a lowercase factory ID"));
+  // begun by its kind: a script to go on from, where there is one
+  Workshop begun(catalog, {tmp.path() + "/begun", sdk});
+  GPS_CHECK_EQ(WhyNot(begun.Begin("tint", "Tint", Archetype::kVideoFilter)),
+               std::string());
+  GPS_CHECK(Contains(begun.Script("tint").script, "on frame(f):"));
+  GPS_CHECK_EQ(WhyNot(begun.Begin("mix", "Mix", Archetype::kGeneralElement)),
+               std::string());
+  GPS_CHECK(!WhyNot(begun.Begin("tint", "Tint", Archetype::kSink)).empty());
   GPS_CHECK_EQ(WhyNot(shop.Create(spec("el"))), std::string());
 
   // build: each way it ends, and what is remembered of it

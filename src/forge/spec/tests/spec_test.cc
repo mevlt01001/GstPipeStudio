@@ -395,6 +395,15 @@ int main() {
   }
   GPS_CHECK_EQ(SourceFile("a"), std::string("a.cpp"));
   GPS_CHECK_EQ(ModuleFile("a"), std::string("libgsta.so"));
+  std::puts("-- the kinds, as a person types them");
+  GPS_CHECK(
+      gps::forge::Kinds() ==
+      std::vector<std::string>({"video-filter", "audio-filter", "transform",
+                                "source", "sink", "general-element"}));
+  GPS_CHECK(gps::forge::KindOf("video-filter") == Archetype::kVideoFilter);
+  GPS_CHECK(gps::forge::KindOf("general-element") ==
+            Archetype::kGeneralElement);
+  GPS_CHECK(!gps::forge::KindOf("auto") && !gps::forge::KindOf(""));
   std::puts("-- a starter of each archetype follows every rule");
   for (const Archetype a :
        {Archetype::kVideoFilter, Archetype::kAudioFilter, Archetype::kTransform,

@@ -40,7 +40,7 @@ Mistakes are marked while you write, in words, and often with the correction to 
 ## 3. Try it
 
 **Build and try** compiles it and plays it on a moving test picture. You see before and after beside each other, and what changed:
-"This changed 100 % of the picture. On average red went from 122 to 0 (0 is none, 255 is full)."
+"53% of the picture changed. On average red went from 122 to 0 (0 is none, 255 is full)."
 
 **Use it in a pipeline** puts it between a source and a window. From now on it is in the element list like any other.
 
@@ -55,9 +55,31 @@ on frame(f):
         p.r = clamp(p.r + amount, 0, 255)
 ```
 
+## In a terminal
+
+`gps-element` does all of this too. A new element has a name and a kind; `gps-element --help` lists the kinds. What it does stands in a file,
+here `red.txt` with the four lines above:
+
+```sh
+gps-element new my_red --kind video-filter
+gps-element set-script my_red red.txt
+gps-element build my_red
+gps-element install my_red
+gps-element try my_red .
+```
+
+The last one writes the picture before and after into this folder and says what changed.
+
+Its pads and properties stand in `plugin.json`, in the element's folder. To change them, copy that file, change the copy, and hand it over
+with `gps-element update my_red plugin.json`. The property `amount` looks like this there:
+
+```json
+"properties": [{"name": "amount", "type": "Int", "default": "40", "min": "0", "max": "255"}]
+```
+
 ## More
 
 - [Everything the language knows](language.md): values kept from picture to picture, functions, lists, single pixels, detected objects.
-- In a terminal: `gps-element`. All of this works there too.
+- [In a terminal](#in-a-terminal): all of this works there too.
 - Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each with its source. They are ordinary GStreamer plugins:
   another computer needs only the `.so` file.

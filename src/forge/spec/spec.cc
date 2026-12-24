@@ -13,6 +13,7 @@
 #include <regex>
 #include <set>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <type_traits>
 #include <variant>
@@ -491,6 +492,27 @@ std::optional<std::string> Problem(const Spec& spec) {
   }
   if (auto why = PropertiesProblem(spec)) return why;
   return DependenciesProblem(spec);
+}
+
+std::vector<std::string> Kinds() {
+  std::vector<std::string> kinds;
+  for (const std::string& name : Names<Archetype>()) {
+    if (name == NameOf(Archetype::kAuto)) continue;  // no kind of its own
+    std::string& word = kinds.emplace_back();
+    for (const char c : name) {
+      const bool capital = c >= 'A' && c <= 'Z';
+      if (capital && !word.empty()) word += '-';
+      word += static_cast<char>(capital ? c - 'A' + 'a' : c);
+    }
+  }
+  return kinds;
+}
+
+std::optional<Archetype> KindOf(std::string_view word) {
+  const std::vector<std::string> kinds = Kinds();
+  const auto at = std::find(kinds.begin(), kinds.end(), word);
+  if (at == kinds.end()) return std::nullopt;
+  return static_cast<Archetype>(at - kinds.begin() + 1);  // after kAuto
 }
 
 Spec Starter(const std::string& id, const std::string& long_name,

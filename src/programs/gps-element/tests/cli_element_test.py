@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-USAGE = ("gps-element [--plugins <folder>] new <definition.json> | update <id> <definition.json> | list"
+USAGE = ("gps-element [--plugins <folder>] new <id> --kind <kind> | new <definition.json> | update <id> <definition.json> | list"
          " | build <id> | install <id> | import <folder or .so> | remove <id>"
          " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
          " | script <id> | set-script <id> <file> | analyze <id>"
@@ -273,6 +273,19 @@ def main():
         refused("cannot read /nonexistent.json", "new", "/nonexistent.json")
         check(os.listdir(root) == ["my_el"], f"nothing is left behind: {os.listdir(root)}")
 
+        # new, by its kind alone: with work that compiles, and a definition to go on from
+        for kind, language in (("video-filter", "script"), ("sink", "script"), ("general-element", "cpp")):
+            id = "by_" + kind.replace("-", "_")
+            code, d = tool("new", id, "--kind", kind)
+            check(code == 0 and d["id"] == id, f"new --kind {kind}: {code} {d}")
+            code, d = tool("script", id)
+            check(d["language"] == language and not d["problems"], f"its script: {d}")
+            shutil.rmtree(os.path.join(root, id))
+        code, d = tool("new", "x", "--kind", "filter")
+        check(code == 2 and "video-filter" in d["error"], f"a kind there is none of: {code} {d}")
+        refused("factory ID", "new", "My red", "--kind", "video-filter")
+        refused("--kind", "new", "my_red")
+
         # update: the author's code stays, the definition's part is new
         with open(source) as f:
             mine = f.read().replace("(void)frame;", "/* mine */ (void)frame;")
@@ -382,7 +395,7 @@ def main():
         refused("This plugin has no editable specification.", "update", "bin_el", written("bin.json", definition("bin_el")))
 
         # usage
-        for args in ([], ["list", "extra"], ["--plugins", root], ["--plugins", root, "what"], ["--plugins", root, "new"], ["--plugins", root, "update", "my_el"],
+        for args in ([], ["list", "extra"], ["--plugins", root], ["--plugins", root, "what"], ["--plugins", root, "new"], ["--plugins", root, "update", "my_el"], ["list", "--kind", "sink"], ["new", "--kind", "sink"],
                      ["--plugins", root, "list", "extra"], ["--plugins", root, "build"], ["--plugins", root, "install"], ["--plugins", root, "import", "a", "b"], ["--plugins", root, "--what", "list"], ["list", "--plugins"], ["--plugins", "", "list"]):
             check(run(*args) == (2, {"error": USAGE}), f"usage: {args}")
 

@@ -63,6 +63,11 @@ class Workshop {
   // A string answer says why not; nothing has then changed, but where said
   // otherwise.
   std::variant<Entry, std::string> Create(const Spec& spec);
+  // A new one of this kind (forge::Starter), with a first script in it where a
+  // script can say what the kind does.
+  std::variant<Entry, std::string> Begin(const std::string& id,
+                                         const std::string& long_name,
+                                         Archetype kind);
   std::variant<Entry, std::string> Update(const std::string& id,
                                           const Spec& spec);
   std::variant<Source, std::string> source(const std::string& id) const;

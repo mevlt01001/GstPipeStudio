@@ -118,7 +118,7 @@ def check_commands(page, text):
         check((examples.parent / word).is_file(),
               f'{page.name}: there is no {word}')
     if name in ('gps-edit', 'gps-element', 'gps-project', 'gps-inspect',
-                'gps-doctor') and len(words) > 1:
+                'gps-doctor') and words[1:] not in ([], ['--help']):
       command = words[1]
       check(re.search(rf'(^|\s){re.escape(command)}(\s|$)', helps[name]),
             f'{page.name}: {name} has no command {command}')

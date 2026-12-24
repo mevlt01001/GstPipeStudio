@@ -219,6 +219,18 @@ std::variant<Entry, std::string> Workshop::Create(const Spec& spec) {
   return entry(spec.id);
 }
 
+std::variant<Entry, std::string> Workshop::Begin(const std::string& id,
+                                                 const std::string& long_name,
+                                                 Archetype kind) {
+  const Spec spec = Starter(id, long_name, kind);
+  auto made = Create(spec);
+  const std::string script = StarterScript(spec);
+  if (std::holds_alternative<std::string>(made) || script.empty()) return made;
+  const wire::ElementScript written = SetScript(id, script);
+  if (written.status != "ok") return written.message;
+  return made;
+}
+
 std::variant<Entry, std::string> Workshop::Update(const std::string& id,
                                                   const Spec& spec) {
   const auto now = entry(id);

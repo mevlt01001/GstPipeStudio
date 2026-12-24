@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -106,6 +107,10 @@ template <class E>
 const std::string& NameOf(E option) {
   return Names<E>()[static_cast<size_t>(option)];
 }
+
+// The kinds a new element can be, as a person types them ("video-filter").
+std::vector<std::string> Kinds();
+std::optional<Archetype> KindOf(std::string_view word);
 
 // A new element's definition: its ports by archetype (a filter sink and src of
 // its media in the formats a script can change, a source a src, a sink a sink,

@@ -1,6 +1,7 @@
 // main.cc – gps-element: makes and changes custom GStreamer elements.
 //   gps-element [--plugins <folder>] <command> …
-//     new <definition.json> | update <id> <definition.json> | list
+//     new <id> --kind <kind> | new <definition.json>
+//     update <id> <definition.json> | list
 //     build <id> | install <id> | import <folder or .so> | remove <id>
 //     parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>
 //     script <id> | set-script <id> <file> | analyze <id>
@@ -55,9 +56,8 @@ const char* const kHelp =
 Makes GStreamer elements of your own.
 
 The element
+  new <id> --kind <kind>         Begins one; <id> is its name in a pipeline
   list
-  new <definition.json>          Its name, pads and properties
-  update <id> <definition.json>
   build <id>                     Compiles it
   install <id>                   Pipelines can use it from now on
   try <id> [<folder>]            Plays it on a moving test picture; the pictures
@@ -79,6 +79,19 @@ To look at
   check <id>                     Whether a part that is not yours was changed
   restore <id>                   Puts those parts back
 
+The kinds
+  video-filter      Gets a picture and gives it on, changed
+  audio-filter      Gets sound and gives it on, changed
+  transform         Gets data of any kind and gives it on, or drops it
+  source            Fills empty pictures
+  sink              Gets pictures and gives nothing on
+  general-element   Any number of inputs and outputs, written in C++
+
+Its pads and properties
+  new <definition.json>          Begins one with these
+  update <id> <definition.json>  Changes them; what you wrote stays
+  They stand in plugin.json, in the element's folder: copy it and change it.
+
 --plugins <folder>   Where the elements are; otherwise your own folder
 
 The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
@@ -86,8 +99,8 @@ Exit: 0 done, 1 not done, 2 wrong arguments.
 )";
 
 const char* const kUsage =
-    "gps-element [--plugins <folder>] new <definition.json> | update <id> "
-    "<definition.json> | list"
+    "gps-element [--plugins <folder>] new <id> --kind <kind> | new "
+    "<definition.json> | update <id> <definition.json> | list"
     " | build <id> | install <id> | import <folder or .so> | remove <id>"
     " | parts <id> | check <id> | set-hole <id> <hole> <file> | restore <id>"
     " | script <id> | set-script <id> <file> | analyze <id>"
@@ -128,6 +141,21 @@ Reply Imported(forge::Workshop& workshop, const std::string& given) {
   return Said(os::IsFolder(path)
                   ? forge::ReplyTo(workshop.ImportFolder(path))
                   : forge::ReplyTo(workshop.ImportModule(path), ""));
+}
+
+Reply Begun(forge::Workshop& workshop, const std::string& id,
+            const std::string& word) {
+  if (const auto kind = forge::KindOf(word)) {
+    return Said(forge::ReplyTo(workshop.Begin(id, id, *kind)));
+  }
+  std::string kinds;
+  for (const std::string& k : forge::Kinds()) {
+    kinds += (kinds.empty() ? "" : ", ") + k;
+  }
+  const std::string why =
+      "There is no kind " + word + ". The kinds are: " + kinds + ".";
+  std::fprintf(stderr, "%s\n", why.c_str());
+  return {2, wire::ToJson(wire::ErrorReply{why})};
 }
 
 std::variant<forge::Spec, std::string> Definition(const std::string& path) {
@@ -224,6 +252,11 @@ Reply answer(gps::engine::Runner& engine, forge::Workshop& workshop,
   }
   const bool create = command == "new" && words.size() == 2;
   if (!create && !(command == "update" && words.size() == 3)) return Usage();
+  if (create && !os::ReadFile(words[1])) {
+    return Said(forge::Failure("cannot read " + words[1] +
+                               ". Without a definition a new element begins "
+                               "with: gps-element new <id> --kind <kind>"));
+  }
   const auto spec = Definition(words.back());
   if (auto* why = std::get_if<std::string>(&spec)) {
     return Said(forge::Failure(*why));
@@ -236,22 +269,26 @@ Reply answer(gps::engine::Runner& engine, forge::Workshop& workshop,
 Reply answer(const Words& arguments) {
   Words words;
   const os::Places places = os::places();
-  std::string root = places.plugins;
+  std::string root = places.plugins, kind;
   for (size_t i = 0; i < arguments.size(); ++i) {
     if (arguments[i] == "--plugins" && i + 1 < arguments.size()) {
       root = arguments[++i];
+    } else if (arguments[i] == "--kind" && i + 1 < arguments.size()) {
+      kind = arguments[++i];
     } else if (arguments[i].rfind("--", 0) == 0) {
       return Usage();
     } else {
       words.push_back(arguments[i]);
     }
   }
-  if (root.empty()) return Usage();
+  const bool begins = words.size() == 2 && words[0] == "new" && !kind.empty();
+  if (root.empty() || (!kind.empty() && !begins)) return Usage();
   root = os::AbsolutePath(root);  // it goes into GStreamer's plugin path, which
                                   // a relative one would spoil
   engine::SupervisorEngine engine({places.worker, {forge::Binaries(root)}});
   forge::Workshop workshop(engine, {root, places.element_sdk});
-  return answer(engine, workshop, words);
+  return begins ? Begun(workshop, words[1], kind)
+                : answer(engine, workshop, words);
 }
 
 }  // namespace
