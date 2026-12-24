@@ -5,7 +5,7 @@
 #     --check      exit 1 if the diagrams in git are not the ones the code makes now (CI)
 #
 # Reads compile_commands.json from GPS_BUILD (default build; configure it first: cmake -S . -B build).
-# Needs clang-uml: it is in the Docker image (scripts/check_lint_tools.sh). Exit code: 0 = made (and, with --check, unchanged).
+# Needs clang-uml: it is in the Docker image (scripts/setup/lint_tools.sh). Exit code: 0 = made (and, with --check, unchanged).
 set -euo pipefail
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 

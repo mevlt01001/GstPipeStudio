@@ -37,8 +37,8 @@ You are.
 - Every change is one step. **Ctrl+Z** takes it back.
 - What you change is never written over: if you changed something meanwhile, it has to look again.
 - It cannot change a pipeline that runs, and it does not press Run in your window. It plays and measures in a process of its own.
-- It may write `.conf` files and your own elements, nothing else, and it asks before it writes over a file you changed.
-- **View > AI Activity** lists all it did. The same is in the file `mcp_audit.jsonl`.
+- It may write `.conf` files and your own elements, nothing else. It does not write over a file you changed, unless you tell it to.
+- **View > AI Activity** lists all it did. `gps-mcp --activity` says the same in a terminal.
 - **View > Let AI Clients Work Here** switches it off.
 
 GstPipeStudio itself sends nothing anywhere. What your helper sends to its maker is between you and them.

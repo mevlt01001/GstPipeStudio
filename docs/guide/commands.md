@@ -14,7 +14,7 @@ Everything the window does can be done in a terminal, on a computer without a sc
 | `gps-element` | Make elements of your own |
 | `gps-project` | Keep the pipelines of one job together |
 | `gps-doctor` | See whether this computer has what it takes |
-| `gps-mcp` | Serve an AI helper |
+| `gps-mcp` | Serve an AI helper; `--activity` lists what it did |
 | `gstpipestudio` | The window |
 
 Each explains itself with `--help`.
