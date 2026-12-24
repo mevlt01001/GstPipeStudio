@@ -117,6 +117,7 @@ def main():
         blocks = t.write("blocks.conf", conf([("src", "videotestsrc", {}), ("x", "gpstestsound", {"at-start": "blocks"}), ("k", "fakesink", {})],
                                              [("src", "src", "x", "sink"), ("x", "src", "k", "sink")]))
         env = dict(os.environ, GST_PLUGIN_PATH=sys.argv[3], GST_REGISTRY_1_0=t.path("registry.bin"))
+        t.run("gps-inspect", "version", env=env, timeout=120)  # looks through every plugin once: seconds, where there are many
         gps_run = [os.path.join(t.bin, "gps-run"), blocks]
         timed = subprocess.Popen(gps_run + ["--timeout-ms", "300"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         # ---- Ctrl+C twice ends it at once
