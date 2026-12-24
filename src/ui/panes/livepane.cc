@@ -54,7 +54,7 @@ QString Q(std::string_view text) {
 }
 
 constexpr int kRow = 25;
-constexpr int kNumberWidth = 84;  // one of numbers, at least: "Works for"
+constexpr int kNumberWidth = 92;  // one of numbers, at least: "Works for"
 constexpr int kNameWidth = 110;   // the names, at least,
 constexpr int kNamesMost = 240;   // and at most: longer ones are shortened
 constexpr int kNameRound = 44;    // a name's dot, and the room round both

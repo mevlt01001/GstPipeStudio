@@ -44,7 +44,7 @@ namespace gps::ui {
 namespace {
 
 constexpr double kHit = 8;       // how near a dot a press takes it
-constexpr double kStep = 3;      // the dashes go on by this
+constexpr double kStep = 4;      // the dashes go on by this
 constexpr double kFaded = 0.25;  // how much is left of what is not looked for
 // What lies over what: the links' words over the links, the boxes over both,
 // what the hand draws over all.
