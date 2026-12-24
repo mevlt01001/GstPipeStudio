@@ -38,6 +38,7 @@ int main() {
   const std::optional<Remedy> between = RemedyOf(d);
   GPS_CHECK(between == Remedy(PutBehind{"identity", {"v1", "src", -1}, true}));
   GPS_CHECK_EQ(WordOf(*between), "Put identity behind v1");
+  GPS_CHECK_EQ(WordThere(*between), "Put identity there");
   GPS_CHECK(Fits(*between, g));
   Editor editor(g, engine);
   GPS_CHECK(!Do(editor, *between));

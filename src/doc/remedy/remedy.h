@@ -35,6 +35,9 @@ std::optional<Remedy> RemedyOf(const engine::Explanation& explanation);
 
 // "Put videoconvert behind scale", "Set sync to false".
 std::string WordOf(const Remedy& remedy);
+// The same beside a sentence that has just named the place: "Put videoconvert
+// there".
+std::string WordThere(const Remedy& remedy);
 
 // Whether it is about the document's own elements: one inside a template's
 // copy is changed in the template.

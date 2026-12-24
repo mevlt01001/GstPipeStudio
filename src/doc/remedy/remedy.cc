@@ -40,6 +40,11 @@ std::string WordOf(const Remedy& remedy) {
   return "Set " + set.property + " to " + set.value;
 }
 
+std::string WordThere(const Remedy& remedy) {
+  const auto* put = std::get_if<PutBehind>(&remedy);
+  return put != nullptr ? "Put " + put->factory + " there" : WordOf(remedy);
+}
+
 bool Fits(const Remedy& remedy, const model::Graph& graph) {
   if (const auto* put = std::get_if<PutBehind>(&remedy)) {
     return std::ranges::any_of(graph.links(), [put](const auto& link) {
