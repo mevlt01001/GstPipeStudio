@@ -19,6 +19,13 @@ def main():
         check_eq([(a["element"], a["similar"]) for a in d["notInstalled"]], [("no_such_element_xyz", ""), ("fakesnk", "fakesink")],
                  "every element that is not installed")
 
+        # A link that was sent: what it holds, as a file.
+        code, d, err = t.json("gps-import", "--output", out,
+                              "https://mevlt01001.github.io/GstPipeStudio/view/#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA")
+        check_eq((code, d["reader"], d["elements"], d["links"]), (0, "link", 2, 1), "read from a link")
+        code, d, err = t.json("gps-import", "--output", out, "https://mevlt01001.github.io/GstPipeStudio/view/#p=AbcAAK2z")
+        check(code == 1 and "not whole" in d["message"], f"a link cut short: {d}")
+
         # Invalid launch description returns non-zero with error status.
         code, d, err = t.json("gps-import", "--output", out, "videotestsrc ! ! fakesink")
         check(code != 0, "bad import exits non-zero")

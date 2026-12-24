@@ -48,6 +48,7 @@
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
 #include "ui/runflow/runflow.h"
+#include "ui/shareflow/shareflow.h"
 #include "ui/stage/stage.h"
 
 namespace gps::ui {
@@ -111,7 +112,11 @@ Document::Document(Shared shared)
       exports_(session_, library_, prompt_, background_, *log_,
                std::move(shared.packaging),
                {.busy = [this](int change) { Busy(change); },
-                .say = [this](const std::string& text) { emit Said(text); }}) {
+                .say = [this](const std::string& text) { emit Said(text); }}),
+      shares_(session_, prompt_, std::move(shared.home),
+              {.drawn = [this] { return canvas_->Picture(); },
+               .name = [this] { return name(); },
+               .say = [this](const std::string& text) { emit Said(text); }}) {
   if (shared.backups) {
     hot_exit_.emplace(*shared.backups);
     backup_timer_.setSingleShot(true);
@@ -335,7 +340,7 @@ void Document::Do(Command command) {
       canvas_->Fit();
       break;
     default:
-      edits_.Do(command);
+      if (!shares_.Do(command)) edits_.Do(command);
       break;
   }
   emit StateChanged();

@@ -13,6 +13,7 @@
 #include <utility>
 
 #include <QGraphicsView>
+#include <QImage>
 #include <QObject>
 #include <QPoint>
 #include <QPointF>
@@ -96,6 +97,8 @@ class CanvasView : public QGraphicsView {
   // Something lies over it: this wide at its right, this high at its foot. What
   // is selected is not left under it.
   void Cover(int right, int foot);
+  // All of it as it is drawn now, nothing chosen, at twice its size.
+  QImage Picture();
 
   bool empty() const { return drawing_.empty(); }
   const Drawing& drawing() const { return drawing_; }

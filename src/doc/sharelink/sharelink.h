@@ -7,14 +7,19 @@
 
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "model/graph/graph.h"
 
 namespace gps::doc {
 
-// The page that draws the pipeline, with the pipeline in it. Its template
-// references are to be opened first: whoever gets the link has no templates.
-std::string LinkTo(const model::Graph& graph);
+struct SharedLink {
+  std::string url;  // of the page that draws the pipeline, with it in it
+  std::vector<std::string> left_out;  // what is private (doc.privacy)
+};
+// Template references are to be opened first: whoever gets the link has no
+// templates. home: this user's own folder.
+SharedLink LinkTo(const model::Graph& graph, const std::string& home = "");
 
 // A link made by LinkTo, or only its end, from the "#" on.
 bool IsLink(const std::string& text);

@@ -13,6 +13,7 @@
 #include "doc/importing/importing.h"
 #include "doc/launchtext/launchtext.h"
 #include "doc/session/session.h"
+#include "doc/sharelink/sharelink.h"
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "model/graph/graph.h"
@@ -62,9 +63,10 @@ void FileFlow::Replace(const std::string& path, Opening open) {
 
 bool FileFlow::Import() {
   const auto text = prompt_.AskLines(
-      "Import gst-launch",
-      "A gst-launch-1.0 command or pipeline; lines may go on with \\");
+      "New from gst-launch",
+      "A gst-launch-1.0 command, or a link to a pipeline:");
   if (!text) return false;
+  if (doc::IsLink(*text)) return OpenLink(*text);
   if (doc::NormalizeLaunch(*text).empty()) {
     prompt_.ShowError("There is no pipeline in it");
     return false;
@@ -72,6 +74,26 @@ bool FileFlow::Import() {
   if (!AskDiscard()) return false;
   Read(*text, engine::policy::kStudioProbeMs, [this] { session_.New(); });
   return true;
+}
+
+bool FileFlow::OpenLink(const std::string& link) {
+  const auto shown = doc::FromLink(link);
+  if (const auto* why = std::get_if<std::string>(&shown)) {
+    prompt_.ShowError(*why);
+    return false;
+  }
+  if (!AskDiscard()) return false;
+  session_.New();
+  Take(std::get<model::Graph>(shown));
+  return true;
+}
+
+void FileFlow::Take(const model::Graph& graph) {
+  session_.Edit([&](model::Graph& g) -> std::optional<std::string> {
+    g = graph;
+    return std::nullopt;
+  });
+  hooks_.opened();
 }
 
 void FileFlow::Begin(const std::string& launch) {
@@ -94,13 +116,7 @@ void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
           return;
         }
         before();
-        const model::Graph graph =
-            doc::GraphOf(std::get<model::Imported>(*imported));
-        session_.Edit([&](model::Graph& g) -> std::optional<std::string> {
-          g = graph;
-          return std::nullopt;
-        });
-        hooks_.opened();
+        Take(doc::GraphOf(std::get<model::Imported>(*imported)));
       });
 }
 

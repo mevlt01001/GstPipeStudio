@@ -50,5 +50,5 @@ in the window, click the link and set **format** to `I420`.
 
 ## Passwords
 
-A `.conf` holds the address as you wrote it. **Copy a Link**, **Save as Picture**, **Copy as gst-launch** and problem reports take the
-password out; the file itself does not. To keep it out of the file, make the address a parameter and give it when you run.
+A `.conf` holds the address as you wrote it. **Copy a Link to It**, **Save as Picture** and problem reports take the password out; the file
+and **Copy as gst-launch** do not, so that they still play. To keep it out of the file, make the address a parameter and give it when you run.

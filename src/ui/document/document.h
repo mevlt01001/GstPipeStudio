@@ -36,6 +36,7 @@
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
 #include "ui/runflow/runflow.h"
+#include "ui/shareflow/shareflow.h"
 
 namespace gps::ui {
 
@@ -61,6 +62,8 @@ class Document : public QWidget {
     doc::Backups* backups = nullptr;  // hot exit's; none: it is off
     std::string projects;             // doc::Session's list of them
     std::function<doc::Own()> own = [] { return doc::Own(); };
+    std::string home = "";  // the user's folder: private when a pipeline is
+                            // given to others
   };
   explicit Document(Shared shared);
   Document(const Document&) = delete;
@@ -180,6 +183,7 @@ class Document : public QWidget {
   EditFlow edits_;
   RunFlow runs_;
   ExportFlow exports_;
+  ShareFlow shares_;
   qtui::Background background_;  // last: gone first, its work waited for
 };
 

@@ -48,6 +48,9 @@ class Prompt {
                                               const std::string& label) = 0;
   virtual std::optional<std::string> AskOpenPath() = 0;  // a .conf
   virtual std::optional<std::string> AskSavePath() = 0;  // may be there
+  // A drawing's: .svg or .png; it may be there.
+  virtual std::optional<std::string> AskPicturePath(
+      const std::string& suggested) = 0;
   virtual std::optional<std::string> AskFolder(const std::string& title) = 0;
   // A new project's folder, which is not there yet: a name, in location or
   // where the answer says.
@@ -80,6 +83,8 @@ class DialogPrompt : public Prompt {
                                       const std::string& label) override;
   std::optional<std::string> AskOpenPath() override;
   std::optional<std::string> AskSavePath() override;
+  std::optional<std::string> AskPicturePath(
+      const std::string& suggested) override;
   std::optional<std::string> AskFolder(const std::string& title) override;
   std::optional<std::string> AskProject(const std::string& location) override;
   std::optional<PackageAnswer> AskPackage(

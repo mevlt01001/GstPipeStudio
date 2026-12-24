@@ -22,7 +22,10 @@ enum class Command {
   kHistory,      // the document's earlier versions, listed
   kActivity,     // what AI clients did, listed
   kImport,
-  kExport,  // the document as a shared library (ship.package)
+  kExport,       // the document as a shared library (ship.package)
+  kSavePicture,  // the document drawn (doc.picture)
+  kCopyLaunch,   // as a gst-launch-1.0 command (doc.launchsyntax)
+  kCopyLink,     // as a web address (doc.sharelink)
   kCloseTab,
   kNewElement,    // a custom element (forge.workshop), opened in its studio
   kOpenElement,   // one of them, in its studio

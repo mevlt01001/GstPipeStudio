@@ -110,6 +110,20 @@ std::optional<std::string> DialogPrompt::AskSavePath() {
   return Path(chosen, folder_);
 }
 
+std::optional<std::string> DialogPrompt::AskPicturePath(
+    const std::string& suggested) {
+  const QString png = "Picture for messages (*.png)";
+  QString kind;
+  QString chosen = QFileDialog::getSaveFileName(
+      parent_, "Save as Picture", QDir(Q(folder_)).filePath(Q(suggested)),
+      "Drawing for web pages, sharp at every size (*.svg);;" + png, &kind);
+  const QString ending = QFileInfo(chosen).suffix();
+  if (!chosen.isEmpty() && ending != "svg" && ending != "png") {
+    chosen += kind == png ? ".png" : ".svg";
+  }
+  return Path(chosen, folder_);
+}
+
 std::optional<std::string> DialogPrompt::AskFolder(const std::string& title) {
   const QString chosen =
       QFileDialog::getExistingDirectory(parent_, Q(title), Q(folder_));

@@ -1,4 +1,5 @@
-// main.cc – gps-import: writes a gst-launch description as a .conf.
+// main.cc – gps-import: writes a gst-launch description, or the pipeline in a
+// link, as a .conf.
 //   gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>
 // One JSON line on stdout; logs on stderr. Exit: 0 written, 1 no pipeline or
 // not written, 2 usage or GStreamer cannot start. It reads arguments, wires the
@@ -12,6 +13,7 @@
 
 #include "doc/conffile/conffile.h"
 #include "doc/importing/importing.h"
+#include "doc/sharelink/sharelink.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
@@ -37,7 +39,8 @@ namespace wire = gps::wire;
 const char* const kHelp =
     R"(Usage: gps-import --output <pipeline.conf> [--probe-ms <N>] <description>
 
-Writes a gst-launch-1.0 command's pipeline as a file of the studio.
+Writes a gst-launch-1.0 command's pipeline as a file of the studio. The
+description may also be a link to a pipeline (gps-edit share).
 
 --output <pipeline.conf>   The file to write
 --probe-ms <N>             Plays it this long first, to find the pads that come
@@ -100,23 +103,30 @@ int main(int argc, char** argv) {
   }
   if (path.empty() || description.empty()) return Usage(out, kUsage);
 
+  wire::ImportReply reply;
+  reply.status = "ok";
+  const auto written = [&](const model::Graph& document) {
+    if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document))) {
+      return Failed(out, *bad);
+    }
+    reply.elements = static_cast<int>(document.elements().size());
+    reply.links = static_cast<int>(document.links().size());
+    out.Line(wire::ToJson(reply));
+    return 0;
+  };
+  if (doc::IsLink(description)) {
+    const auto shown = doc::FromLink(description);
+    if (auto* bad = std::get_if<std::string>(&shown)) return Failed(out, *bad);
+    reply.reader = "link";
+    return written(std::get<model::Graph>(shown));
+  }
   engine::LocalEngine engine;
   const auto r = engine.Import(description, probe_ms);
   if (auto* bad = std::get_if<std::string>(&r)) return Failed(out, *bad);
   const auto& imported = std::get<model::Imported>(r);
-  const model::Graph document = doc::GraphOf(imported);
-  if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document))) {
-    return Failed(out, *bad);
-  }
-
-  wire::ImportReply reply;
-  reply.status = "ok";
   reply.native_name = imported.native_name;
-  reply.elements = static_cast<int>(document.elements().size());
-  reply.links = static_cast<int>(document.links().size());
   reply.warnings = imported.warnings;
   reply.reader = imported.not_installed.empty() ? "gstreamer" : "text";
   reply.absent = gst::NotInstalled(imported.not_installed);
-  out.Line(wire::ToJson(reply));
-  return 0;
+  return written(doc::GraphOf(imported));
 }

@@ -44,7 +44,7 @@ std::string Kept(const Graph& graph) {
 }
 
 void ThereAndBack(const Graph& graph) {
-  const std::string link = LinkTo(graph);
+  const std::string link = LinkTo(graph).url;
   GPS_CHECK(IsLink(link));
   GPS_CHECK(link.find_first_of(" \n=", link.find('#') + 3) == std::string::npos);
   const auto back = FromLink("  <" + link + ">\n");
@@ -73,17 +73,23 @@ int main() {
   ThereAndBack(With(all));
 
   std::puts("-- it is short");
-  GPS_CHECK(LinkTo(Chain(24)).size() < 1000);
+  GPS_CHECK(LinkTo(Chain(24)).url.size() < 1000);
+
+  std::puts("-- what is private stays here, and it is said");
+  const auto cam = LinkTo(With("rtsp://ana:secret@10.0.0.4/live"));
+  GPS_CHECK_EQ(cam.left_out.size(), std::size_t{1});
+  GPS_CHECK(!gps::testing::Contains(WriteConf(std::get<Graph>(FromLink(cam.url))),
+                                    "secret"));
 
   std::puts("-- a link that was sent once");
   const std::string sent =
       "https://mevlt01001.github.io/GstPipeStudio/view/"
       "#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA";
-  GPS_CHECK_EQ(LinkTo(Chain(2)), sent);
+  GPS_CHECK_EQ(LinkTo(Chain(2)).url, sent);
   GPS_CHECK_EQ(WriteConf(std::get<Graph>(FromLink(sent))), Kept(Chain(2)));
 
   std::puts("-- one that is damaged, and one of a time to come");
-  const std::string whole = LinkTo(Chain(4));
+  const std::string whole = LinkTo(Chain(4)).url;
   const std::string not_whole =
       "This link is not whole: copy it again, to its last character";
   for (std::size_t size = whole.find('#') + 3; size + 1 < whole.size();

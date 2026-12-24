@@ -71,6 +71,7 @@ class Window : public QMainWindow {
     SettingsDialog::Clients clients = {};  // how one is connected
     Help::From help = {};
     std::string ai_activity = "";  // where what AI clients did is written
+    std::string home = "";         // ui.document's
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.

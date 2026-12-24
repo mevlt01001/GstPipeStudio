@@ -176,6 +176,7 @@ Qt Widgets. The window calls the modules above and holds none of their rules.
 | [`ui.panes`](../../src/ui/panes) | 9 | What a run does, in numbers, while it plays and after. What a run says, line by line, and how it ended. What is wrong, to read, to go to and to put right. | How they are laid out: how it goes and why on top, then a row for each element and a column for each number; the column chosen is drawn over time beside them, the row chosen is the line picked out. How a run's end is worded. How a problem looks, and that a press on it leads to where it is. |
 | [`ui.runflow`](../../src/ui/runflow) | 12 | The document checked and run, off the GUI thread, and shown. | That an edit is checked after doc.validationschedule's pause and ends the check that runs; how a check and a run go off the GUI thread and their answers come back; where they are shown (the problems, the log, the numbers, the canvas). |
 | [`ui.settings`](../../src/ui/settings) | 3 | The window where the user makes the choices the studio keeps. | What there is to choose, and how an AI client that has the studio, another studio or none is shown and changed. |
+| [`ui.shareflow`](../../src/ui/shareflow) | 7 | The open document given to others, from the window. | What of it goes into a picture's file or onto the clipboard, and what the user is told: what was left out because it is private. |
 | [`ui.sidebar`](../../src/ui/sidebar) | 2 | The rail and the panel it shows: one at a time, or none. | How the panels take turns (a click on another's button shows it, a click on the shown one's hides it), and that what is no panel, as the settings, stands at the rail's foot. |
 | [`ui.stage`](../../src/ui/stage) | 13 | The canvas, and what floats over it. | Where each of them is (the inspector at the right, the zoom under it, what is looked for on top, how to begin in the middle), when the inspector comes and goes, and that the canvas knows what it hides. |
 | [`ui.tabs`](../../src/ui/tabs) | 2 | What is open, a tab each. | How a tab is closed and how one is added (the + stands behind the last of them), and how one that is not saved looks. |
@@ -233,7 +234,7 @@ They read arguments and wire the modules; they hold no rule.
 | [`gps-edit`](../../src/programs/gps-edit) | 7 | A pipeline document made, changed and shown from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
 | [`gps-element`](../../src/programs/gps-element) | 8 | Makes and changes custom GStreamer elements. | – |
 | [`gps-engine-worker`](../../src/programs/gps-engine-worker) | 7 | The engine in a child process of engine.supervisor. | – |
-| [`gps-import`](../../src/programs/gps-import) | 7 | Writes a gst-launch description as a .conf. | – |
+| [`gps-import`](../../src/programs/gps-import) | 7 | Writes a gst-launch description, or the pipeline in a link, as a .conf. | – |
 | [`gps-inspect`](../../src/programs/gps-inspect) | 7 | What the installed elements are and what fits them. | – |
 | [`gps-mcp`](../../src/programs/gps-mcp) | 9 | The studio for an AI client, over the Model Context Protocol. | – |
 | [`gps-monitor`](../../src/programs/gps-monitor) | 7 | Runs a .conf and tells what flows through it. | – |

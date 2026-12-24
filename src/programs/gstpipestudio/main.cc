@@ -114,7 +114,8 @@ int main(int argc, char** argv) {
                                  os::ReadMachine(), os::Version(),
                                  gst::LibraryVersion(), home);
                            }},
-                          places.mcp_audit},
+                          places.mcp_audit,
+                          places.home},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,

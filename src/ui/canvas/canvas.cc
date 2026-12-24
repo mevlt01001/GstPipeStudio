@@ -20,6 +20,7 @@
 #include <QGraphicsView>
 #include <QHelpEvent>
 #include <QHideEvent>
+#include <QImage>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -407,6 +408,21 @@ void CanvasView::MarkTo(QPointF at) {
   Boxes boxes = marquee_->with;
   boxes.merge(drawing_.In(area));
   Choose(Of(boxes));
+}
+
+QImage CanvasView::Picture() {
+  constexpr double kMargin = 24;
+  constexpr int kScale = 2;
+  const QRectF area =
+      drawing_.Extent().adjusted(-kMargin, -kMargin, kMargin, kMargin);
+  QImage image((area.size() * kScale).toSize(), QImage::Format_RGB32);
+  image.fill(qtui::Current().background);
+  drawing_.Choose(std::monostate{}, std::monostate{});
+  QPainter painter(&image);
+  painter.setRenderHint(QPainter::Antialiasing);
+  drawing_.render(&painter, QRectF(image.rect()), area);
+  drawing_.Choose(selection_, over_);
+  return image;
 }
 
 bool CanvasView::StopDrag() {

@@ -569,7 +569,7 @@ Document* Window::AddDocument() {
   auto* d = new Document({library_, folders_.template_libraries, *prompt_,
                           folders_.packaging, [this] { return ready_.ready; },
                           backups_ ? &*backups_ : nullptr, folders_.projects,
-                          [this] { return finder_->own(); }});
+                          [this] { return finder_->own(); }, folders_.home});
   int number = 1;  // the first no other unnamed one has
   const std::vector<Document*> open = Documents();
   while (std::ranges::any_of(open, [number](const Document* each) {

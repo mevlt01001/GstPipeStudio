@@ -25,8 +25,14 @@ command itself, and the next check tells you when they turn out different.
 
 ## And back
 
-**File > Copy as gst-launch** gives the command for what is on the canvas, to paste into a terminal, a forum or a bug report. Passwords in
-camera addresses are taken out. In a terminal: `gps-edit launch webcam.conf`.
+**File > Copy as gst-launch** gives the command for what is on the canvas, to paste into a terminal. When it holds something private, a
+camera's password for example, you are told what to take out before you show it to others. In a terminal: `gps-edit launch webcam.conf`.
+
+## Show it to someone
+
+**File > Copy a Link to It** makes a web address that draws the pipeline in any browser. The pipeline is in the address itself: nothing is
+sent, and passwords are left out. Whoever has GstPipeStudio opens it with **File > New from gst-launch**, pasting the link in place of a
+command. **File > Save as Picture** draws it into a file. In a terminal: `gps-edit share webcam.conf` and `gps-edit picture webcam.conf webcam.svg`.
 
 ## Reading a command
 

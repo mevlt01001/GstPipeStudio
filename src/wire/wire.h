@@ -90,7 +90,8 @@ struct ImportReply {
   int elements = 0, links = 0;  // of the document that was written
   std::vector<std::string> warnings;
   // "gstreamer", or "text" when not all of it is installed: the pipeline is
-  // then what the description says, and nothing of it has been tried.
+  // then what the description says, and nothing of it has been tried. "link":
+  // what a link held.
   std::string reader;
   std::vector<os::Absent> absent{};
 };

@@ -35,6 +35,7 @@
 #include "doc/problems/problems.h"
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
+#include "doc/sharelink/sharelink.h"
 #include "doc/templates/templates.h"
 #include "doc/timeline/timeline.h"
 #include "doc/versions/versions.h"
@@ -113,6 +114,8 @@ constexpr std::array kCommands{
             "A drawing (--light, --dark: only that)"},
     Command{kShare, "launch", "<pipeline.conf>", 1, 1,
             "The gst-launch-1.0 command that plays it"},
+    Command{kShare, "share", "<pipeline.conf>", 1, 1,
+            "A link that shows it in a browser"},
     Command{kShare, "part", "<pipeline.conf> <box>...", 2, kAny,
             "Some of it, to add to another"},
     Command{kTemplates, "templates", "", 0, 0, "Those there are"},
@@ -428,8 +431,25 @@ int Picture(os::JsonOut& out, const gps::model::Graph& graph,
   return 0;
 }
 
+// A link with the whole pipeline in it: nothing is sent.
+int Share(os::JsonOut& out, const doc::Session& session,
+          const std::string& home) {
+  const auto opened = doc::Expand(session.graph(), session.templates());
+  if (const auto* why = std::get_if<std::string>(&opened)) {
+    return Failed(out, *why);
+  }
+  const doc::SharedLink link =
+      doc::LinkTo(std::get<gps::model::Graph>(opened), home);
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("url").String(link.url);
+  TakenOut(w, link.left_out);
+  out.Line(w.End().str());
+  return 0;
+}
+
 // The command alone on stdout; what it cannot say on stderr.
-int Launch(os::JsonOut& out, const doc::Session& session) {
+int Launch(os::JsonOut& out, const doc::Session& session,
+           const std::string& home) {
   const auto plan = session.Plan();
   if (const auto* why = std::get_if<std::string>(&plan)) {
     return Failed(out, *why);
@@ -441,6 +461,11 @@ int Launch(os::JsonOut& out, const doc::Session& session) {
   }
   for (const std::string& what : launch.left_out) {
     std::fprintf(stderr, "Not in the command: %s\n", what.c_str());
+  }
+  for (const std::string& what :
+       doc::WithoutPrivate(session.graph(), home).taken_out) {
+    std::fprintf(stderr, "Take out before you show it to others: %s\n",
+                 what.c_str());
   }
   out.Line(launch.text);
   return 0;
@@ -640,7 +665,8 @@ int main(int argc, char** argv) {
     return Picture(out, session.graph(), args.size() == 3 ? args[2] : "",
                    scheme, places.home);
   }
-  if (command == "launch") return Launch(out, session);
+  if (command == "launch") return Launch(out, session, places.home);
+  if (command == "share") return Share(out, session, places.home);
   if (command == "layout") {
     return LaidOut(out, {args.begin() + 2, args.end()}, session);
   }

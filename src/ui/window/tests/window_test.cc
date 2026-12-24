@@ -51,6 +51,7 @@
 #include "doc/environment/environment.h"
 #include "doc/panechoice/panechoice.h"
 #include "doc/projectfile/projectfile.h"
+#include "doc/sharelink/sharelink.h"
 #include "engine/api/api.h"
 #include "engine/api/tests/fake.h"
 #include "forge/trial/trial.h"
@@ -126,6 +127,9 @@ struct Written : gps::qtui::Prompt {
   }
   std::optional<std::string> AskOpenPath() override { return Next(paths); }
   std::optional<std::string> AskSavePath() override { return Next(paths); }
+  std::optional<std::string> AskPicturePath(const std::string&) override {
+    return Next(paths);
+  }
   std::optional<std::string> AskFolder(const std::string&) override {
     return Next(paths);
   }
@@ -1181,6 +1185,38 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(w.tabs().count(), 2);
   GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1 &&
             w.session().path().empty() && w.session().modified());
+  GPS_CHECK(prompt.errors.empty());
+
+  std::puts("-- given to others: a command, a link, a picture");
+  const auto copied = [] {
+    return QApplication::clipboard()->text().toStdString();
+  };
+  w.action(Command::kCopyLaunch)->trigger();
+  GPS_CHECK(copied().starts_with("gst-launch-1.0 ") &&
+            Contains(copied(), "videotestsrc ! ") &&
+            Contains(copied(), "fakesink"));
+  w.action(Command::kCopyLink)->trigger();
+  const std::string link = copied();
+  GPS_CHECK(gps::doc::IsLink(link));
+  for (const char* file : {"/shown.svg", "/shown.png"}) {
+    prompt.paths.push_back(folder.path() + file);
+    w.action(Command::kSavePicture)->trigger();
+  }
+  GPS_CHECK(Contains(*gps::os::ReadFile(folder.path() + "/shown.svg"),
+                     "videotestsrc"));
+  const QImage drawn(QString::fromStdString(folder.path() + "/shown.png"));
+  GPS_CHECK(drawn.width() > 400 && drawn.height() > 100);
+
+  std::puts("-- the link, given to someone: the same pipeline, in a tab");
+  prompt.lines.push_back(link + "\n");
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 3);
+  GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
+  prompt.saves.push_back(SaveAnswer::kDontSave);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 2);
   GPS_CHECK(prompt.errors.empty());
 
   std::puts("-- tabs: an open file's is shown, an untouched one is taken");

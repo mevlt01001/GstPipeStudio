@@ -15,6 +15,7 @@
 
 #include "doc/session/session.h"
 #include "engine/api/api.h"
+#include "model/graph/graph.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
 
@@ -53,6 +54,8 @@ class FileFlow {
   // What a line describes, off the GUI thread, into the document.
   void Read(const std::string& launch, std::int64_t probe_ms,
             const std::function<void()>& before);
+  bool OpenLink(const std::string& link);  // as Import
+  void Take(const model::Graph& graph);    // it is the document now
 
   doc::Session& session_;
   engine::Engine& engine_;

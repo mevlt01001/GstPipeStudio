@@ -142,12 +142,18 @@ with tempfile.TemporaryDirectory() as tmp:
     before = open(shown).read()
     check(run("picture", shown, shown)[0] == 2 and open(shown).read() == before, "never over the pipeline")
 
+    print("-- share: a link with the pipeline in it, without the password")
+    code, link = run("share", shown)
+    check(code == 0 and link["takenOut"] == ["the user name and password in cam's location"]
+          and link["url"].startswith("https://mevlt01001.github.io/GstPipeStudio/view/#p="), f"share: {link}")
+
     print("-- launch: the command itself on stdout, what it cannot say on stderr")
     open(shown, "a").write("[expose:door]\ntarget=cam.location\n")
     p = subprocess.run([GPS_EDIT, "launch", shown], capture_output=True, text=True, timeout=60,
                        env={**os.environ, "GPS_USER_DIR": user})
     check(p.returncode == 0 and p.stdout == "gst-launch-1.0 \\\n  rtspsrc location=rtsp://ana:1234@10.0.0.5/door ! \\\n"
-          "  filesink location='\"</svg><script>&\\\"\"'\n" and "Not in the command: " in p.stderr and "(door)" in p.stderr,
+          "  filesink location='\"</svg><script>&\\\"\"'\n" and "Not in the command: " in p.stderr and "(door)" in p.stderr
+          and "Take out before you show it to others: the user name and password in cam's location" in p.stderr,
           f"launch: {p.stdout!r} {p.stderr!r}")
     open(got := os.path.join(tmp, "nothing.conf"), "w").write("[gstpipestudio]\nversion=1\n")
     code, none = run("launch", got)

@@ -27,7 +27,8 @@ constexpr std::array kAll = {
     Command::kNextTab,     Command::kPreviousTab,  Command::kGuide,
     Command::kExample,     Command::kShortcuts,    Command::kMissing,
     Command::kReport,      Command::kLicenses,     Command::kAbout,
-    Command::kActivity,
+    Command::kActivity,    Command::kSavePicture,  Command::kCopyLaunch,
+    Command::kCopyLink,
 };
 
 // The first reason that is not "".
@@ -114,6 +115,16 @@ CommandText TextOf(Command command) {
     case Command::kExport:
       return {"&Export Shared Library…", "Ctrl+E",
               "Makes the pipeline a library that other programs load"};
+    case Command::kSavePicture:
+      return {"Save as Pi&cture…", "",
+              "Draws the pipeline into a file, for a page or a message"};
+    case Command::kCopyLaunch:
+      return {"Copy as gst-la&unch", "Ctrl+Shift+C",
+              "The gst-launch-1.0 command that plays this pipeline"};
+    case Command::kCopyLink:
+      return {"Copy a &Link to It", "",
+              "Who opens the link sees the pipeline in a browser. It is in the "
+              "link itself: nothing is sent"};
     case Command::kCloseTab:
       return {"&Close Tab", "Ctrl+W"};
     case Command::kNewElement:
@@ -265,6 +276,9 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kSelectAll:
     case Command::kFind:
     case Command::kFit:
+    case Command::kSavePicture:
+    case Command::kCopyLaunch:
+    case Command::kCopyLink:
       return FirstOf(
           {Studio(s), If(s.empty, "Nothing here yet: add an element first")});
     case Command::kArrange:  // no change of the document

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "doc/conffile/conffile.h"
+#include "doc/privacy/privacy.h"
 #include "model/graph/graph.h"
 
 namespace gps::doc {
@@ -186,9 +187,11 @@ std::string_view Alone(std::string_view text) {
 
 }  // namespace
 
-std::string LinkTo(const model::Graph& graph) {
-  return std::string(kPage) + std::string(kMark) +
-         Letters(Packed(WriteConf(graph)));
+SharedLink LinkTo(const model::Graph& graph, const std::string& home) {
+  Shareable shown = WithoutPrivate(graph, home);
+  return {std::string(kPage) + std::string(kMark) +
+              Letters(Packed(WriteConf(shown.graph))),
+          std::move(shown.taken_out)};
 }
 
 bool IsLink(const std::string& text) {
