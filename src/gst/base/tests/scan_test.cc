@@ -1,10 +1,11 @@
-// scan_test.cc – a plugin folder shown to this process.
+// scan_test.cc – a plugin folder shown to this process; an error's words.
 // SPDX-License-Identifier: MIT
 #include <cstdlib>
 #include <string>
 
 #include <gst/gst.h>
 
+#include "gst/base/gst.h"
 #include "gst/base/init.h"
 #include "os/files/files.h"
 #include "testing/check.h"
@@ -30,5 +31,17 @@ int main(int argc, char** argv) {
       folder + "/inner/libgpstestsound.so"));  // makes the folders
   gps::gst::ScanPlugins(folder);
   GPS_CHECK(known());
+
+  // The last line of the debug text says what happened; the others say where.
+  GError* no = g_error_new(GST_RESOURCE_ERROR, GST_RESOURCE_ERROR_NOT_FOUND,
+                           "Could not open it.");
+  using gps::gst::ErrorText;
+  GPS_CHECK_EQ(ErrorText(no, "x.c(12): open ():\nNo such file"),
+               "Could not open it. (No such file)");
+  GPS_CHECK_EQ(ErrorText(no, "x.c(12): open ():"), "Could not open it.");
+  GPS_CHECK_EQ(ErrorText(no, "x.c(12): open ():\n"), "Could not open it.");
+  GPS_CHECK_EQ(ErrorText(no, nullptr), "Could not open it.");
+  GPS_CHECK_EQ(ErrorText(nullptr, nullptr), "unknown problem");
+  g_error_free(no);
   return gps::testing::Finish("scan_test");
 }

@@ -296,6 +296,37 @@ int main(int argc, char** argv) {
                    [](const auto& s) { return s[3].qos_dropped > 0; }));
   }
 
+  std::puts("-- a QoS message that tells no buffers is not counted");
+  {
+    GstElement* made = nullptr;
+    gst::Options o;
+    o.meter = true;
+    o.with_pipeline = [&made](GstElement* pipeline) { made = pipeline; };
+    auto created = gst::LivePipeline::Create(
+        Chain({{"v", "videotestsrc", {{"num-buffers", "1"}}, {}},
+               {"k", "fakesink", {}, {}}}),
+        o);
+    GPS_CHECK(created.pipeline != nullptr);
+    GstElement* k = gst_bin_get_by_name(GST_BIN(made), "k");
+    const auto tell = [k](GstFormat format, guint64 processed,
+                          guint64 dropped) {
+      GstMessage* m = gst_message_new_qos(GST_OBJECT(k), TRUE, 0, 0, 0, 0);
+      gst_message_set_qos_stats(m, format, processed, dropped);
+      gst_element_post_message(k, m);
+    };
+    tell(GST_FORMAT_TIME, 5, 5);               // nanoseconds, not buffers
+    tell(GST_FORMAT_BUFFERS, G_MAXUINT64, 5);  // "not known"
+    tell(GST_FORMAT_BUFFERS, 5, G_MAXUINT64);
+    tell(GST_FORMAT_BUFFERS, 7, 2);
+    tell(GST_FORMAT_BUFFERS, 9, 2);  // since the start: two more
+    tell(GST_FORMAT_BUFFERS, 1, 1);  // it began again
+    std::vector<MeterReading> sum;
+    GPS_CHECK(Play(*created.pipeline, sum, 5000, Never));
+    GPS_CHECK_EQ(sum[1].qos_processed, 10u);
+    GPS_CHECK_EQ(sum[1].qos_dropped, 3u);
+    gst_object_unref(k);
+  }
+
   std::puts("-- not asked for: nothing is counted");
   {
     auto p = Make(Chain({{"v", "videotestsrc", {{"num-buffers", "3"}}, {}},
