@@ -79,7 +79,7 @@ struct Print : engine::RunObserver {
   doc::Trend trend;
   engine::Explainer explainer;
   double drawn_ms = -kDrawEveryMs;
-  std::string table;
+  std::string table, words;
 
   void Log(const std::string& line) override {
     os::StillEnding();
@@ -95,14 +95,15 @@ struct Print : engine::RunObserver {
     trend.Add(s);
     if (s.elapsed_ms - drawn_ms < kDrawEveryMs) return;
     drawn_ms = s.elapsed_ms;
-    table = "\n\n" + doc::Said(trend) + "\n\n";
-    if (const auto why = explainer.Now()) table += doc::Said(*why) + "\n\n";
-    out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it." +
-             table);
+    table = doc::Said(trend);
+    const auto why = explainer.Now();
+    words = why ? doc::Said(*why) : "";
+    out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it.", table,
+             words);
   }
   // The table stays: the last whole second, without the end's own pause.
   void Finished(const engine::RunResult&) override {
-    if (!table.empty()) out.Draw(title + table);
+    if (!table.empty()) out.Draw(title, table, words);
   }
 };
 

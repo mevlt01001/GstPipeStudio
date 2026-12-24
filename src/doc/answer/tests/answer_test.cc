@@ -58,6 +58,9 @@ int main() {
                "✓ What is there fits together. To run it, link what is still "
                "free." +
                    links + "\n  t.src_1 → (free)   640×480, I420");
+  r.message = "This is a part: t.src_1 is free.";
+  r.pads = {Out("camera", "src", "src", "")};
+  GPS_CHECK_EQ(doc::Said(r, plan), "✓ " + r.message);
   r.pads.clear();
 
   std::puts("-- one problem is the verdict; its element is named once");

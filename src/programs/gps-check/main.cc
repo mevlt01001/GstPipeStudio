@@ -1,8 +1,8 @@
 // main.cc – gps-check: checks a .conf: its elements, links and formats.
-//   gps-check <plan.conf> [--timeout-ms N] [--json] [--gst-*]
-// One JSON line on stdout, or words for a person; always a result (exit 0),
-// even for a file that cannot be read; logs on stderr. Exit 2: usage, or
-// GStreamer cannot start.
+//   gps-check <pipeline.conf> [--timeout-ms N] [--json] [--gst-*]
+// One JSON line on stdout, or words for a person; logs on stderr. Exit: 0
+// whatever it found, also in a file that makes no pipeline; 2 usage, a file
+// that cannot be read, or GStreamer cannot start.
 // SIGINT and SIGTERM cancel the validation (status error). It reads arguments,
 // wires the modules and prints their answer; it holds no rule.
 // SPDX-License-Identifier: MIT
@@ -50,10 +50,12 @@ the next, and what flows between them.
 In a terminal the answer is in words; a program that reads it gets one line of
 JSON on stdout. The log of what happens meanwhile is on stderr; in a terminal
 it is left out, and 2> log.txt keeps it.
-Exit: 0 checked, also when it found a problem; 2 wrong arguments.
+Exit: 0 checked, also when it found a problem; 2 wrong arguments or a file that
+cannot be read.
 )";
 
-const char* const kUsage = "gps-check <plan.conf> [--timeout-ms N] [--json]";
+const char* const kUsage =
+    "gps-check <pipeline.conf> [--timeout-ms N] [--json]";
 
 int Usage(os::JsonOut& out, const std::string& message) {
   out.Log(message);
@@ -71,15 +73,14 @@ void Answer(os::JsonOut& out, const engine::Report& report,
   out.Line(Words(out, report, plan));
 }
 
-// A file that cannot be validated is still a result: the work was done, the
-// answer is "error".
-int Failed(os::JsonOut& out, const std::string& message) {
+// There is no plan to check. The answer is a report too, for whoever reads its
+// status.
+void Failed(os::JsonOut& out, const std::string& message) {
   out.Log(message);
   engine::Report r;
   r.status = engine::Report::Status::kError;
   r.message = message;
   Answer(out, r, {});
-  return 0;
 }
 
 }  // namespace
@@ -120,7 +121,8 @@ int main(int argc, char** argv) {
   auto planned = doc::PlanOfFile(path, os::PathList(library ? library : ""));
   if (auto* bad = std::get_if<std::string>(&planned)) {
     const bool named = bad->find(path) != std::string::npos;
-    return Failed(out, named ? *bad : path + ": " + *bad);
+    Failed(out, named ? *bad : path + ": " + *bad);
+    return os::ReadFile(path) ? 0 : 2;
   }
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);

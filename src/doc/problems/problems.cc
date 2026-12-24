@@ -124,6 +124,7 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
   }
 
   if (found.empty()) {
+    if (!r.message.empty()) add({"", Sentence(r.message), "", false});
     for (const engine::PadReport& p : r.pads) {
       if (p.linked) continue;
       add({p.element,
@@ -132,9 +133,6 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
                     : "Nothing comes in here. Drag the output of another "
                       "element to it.",
            "", false});
-    }
-    if (r.pads.empty() && !r.message.empty()) {
-      add({"", Sentence(r.message), "", false});
     }
   }
   for (const std::string& element : validation.left) {

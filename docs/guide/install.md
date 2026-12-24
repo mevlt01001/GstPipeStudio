@@ -34,6 +34,18 @@ gps-doctor check
 
 It says whether pipelines can play here, and what is missing.
 
+## The examples
+
+Pipelines for cameras, files and the network come with the program. In the window: **Help > Open an Example**. For the terminal, take a copy
+of them into the folder you are in, where you can also change them:
+
+```sh
+cp -r /usr/share/gstpipestudio/examples .
+gps-check examples/four-in-one.conf
+```
+
+The commands in this guide play them from there. `gps-edit examples` says what each one does and which parameters it takes.
+
 ## Take it off again
 
 ```sh

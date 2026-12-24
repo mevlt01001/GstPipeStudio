@@ -231,8 +231,10 @@ int main(int argc, char** argv) {
     GPS_CHECK(Contains(p->SetParam("look", "nothing").value_or(""),
                        "v.pattern: 'nothing' is not valid"));
     GPS_CHECK_EQ(p->param("look").value_or("?"), std::string("snow"));
-    GPS_CHECK_EQ(p->SetParam("nope", "1").value_or(""),
-                 std::string("unknown parameter: nope"));
+    GPS_CHECK_EQ(
+        p->SetParam("nope", "1").value_or(""),
+        std::string("unknown parameter: nope. This pipeline has these: "
+                    "look, name"));
     GPS_CHECK(!p->param("nope"));
     GPS_CHECK(!p->param("name"));  // its element has no such property
 

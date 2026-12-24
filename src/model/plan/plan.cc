@@ -120,10 +120,13 @@ std::optional<PlanError> CheckInstalled(const Imported& imported) {
 std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values) {
   for (const auto& v : values) {
-    if (!plan.param(v.first)) {
-      return Error("unknown parameter: " + v.first +
-                   ", the plan exposes no such name");
+    if (plan.param(v.first)) continue;
+    std::string known;
+    for (const Plan::Param& p : plan.params) {
+      known += (known.empty() ? "" : ", ") + p.name;
     }
+    return Error("unknown parameter: " + v.first + ". This pipeline has " +
+                 (known.empty() ? "none" : "these: " + known));
   }
   return std::nullopt;
 }

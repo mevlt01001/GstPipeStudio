@@ -9,7 +9,9 @@ lists them, checks them, measures them, and marks them green.
 - DeepStream itself, from [NVIDIA](https://docs.nvidia.com/metropolis/deepstream/dev-guide/). GstPipeStudio does not contain it.
 - A model. DeepStream comes with samples in `/opt/nvidia/deepstream/deepstream/samples`.
 
-Is it there? `gps-inspect list --domain deepstream` names the elements this computer has.
+Is it there? `gps-inspect element nvinfer` shows the pads and properties of the element that runs a model, or says that it is not installed
+and where it comes from. `gps-inspect list --domain deepstream` names all of NVIDIA's elements on this computer; some of them, such as
+`nvh264enc`, are there without DeepStream.
 
 | DeepStream | Ubuntu |
 |---|---|

@@ -234,6 +234,41 @@ Silence SilenceOf(const model::Plan& plan,
               time + ". The log may say what it waits for."};
 }
 
+std::string PartOf(const model::Plan& plan,
+                   const std::vector<gst::PadState>& pads,
+                   const std::vector<model::FactoryEntry>& factories) {
+  const bool sourced = std::ranges::any_of(plan.elements, [&](const auto& e) {
+    const auto known =
+        std::ranges::find(factories, e.factory, &model::FactoryEntry::factory);
+    return known == factories.end() || known->is_source;
+  });
+  if (sourced) return "";
+
+  std::vector<std::string> in, out;
+  for (const Element& e : plan.elements) {
+    const std::size_t before = in.size();
+    // A link from an output that comes with the stream is not made yet.
+    const auto fed = [&](const std::string& pad) {
+      return std::ranges::any_of(plan.links, [&](const model::Plan::Link& l) {
+        return l.sink.element == e.name && (pad.empty() || l.sink.name == pad);
+      });
+    };
+    for (const gst::PadState& pad : pads) {
+      if (pad.element != e.name || pad.linked) continue;
+      if (!pad.is_src && fed(pad.identity)) continue;
+      (pad.is_src ? out : in).push_back(e.name + "." + pad.pad);
+    }
+    // A mixer makes an input when one is asked for.
+    if (!fed("") && in.size() == before) in.push_back(e.name);
+  }
+  return "This is a part: " + Names(in) + (in.size() > 1 ? " are" : " is") +
+         " free for what comes in" +
+         (out.empty() ? "" : ", " + Names(out) + " for what goes out") +
+         ". To play it, link a source to it, where pictures or sound come "
+         "from. As it is, it can be an element of its own (GPS_PIPELINE_PATH) "
+         "or be fed by a program (gps-ship).";
+}
+
 std::optional<std::int64_t> SilenceWatch::Waited(const MetricsSample& sample) {
   const double now = sample.elapsed_ms;
   if (began_ms_ < 0) began_ms_ = moved_ms_ = now;

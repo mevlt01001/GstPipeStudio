@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 KEYS = ["status", "message", "nativeName", "elements", "links", "warnings", "reader"]
-USAGE = "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>"
+USAGE = 'gps-import --output <pipeline.conf> [--probe-ms N] "<pipeline description>"'
 failures = 0
 
 
@@ -80,10 +80,14 @@ def main():
         check(code == 1 and d["message"].startswith("cannot write " + bad), f"unwritable: {code} {d}")
 
         # usage
-        for args in ([], ["a ! b"], ["--output", out], ["--output", out, "a", "b"], ["--output", out, "--nope", "a"],
+        for args in ([], ["a ! b"], ["--output", out], ["--output", out, "--nope", "a"],
                      ["a ! b", "--output"], ["--output", out, "a", "--probe-ms"]):
             code, d = tool("gps-import", *args)
             check(code == 2 and d == {"error": USAGE}, f"usage {args}: {code} {d}")
+        # A shell without quotes hands on every word by itself.
+        for args in (["--output", "a.conf", "videotestsrc", "!", "fakesink"], ["videotestsrc", "!", "--output", "a.conf", "fakesink"]):
+            code, d = tool("gps-import", *args)
+            check(code == 2 and d["error"].endswith(': gps-import --output a.conf "videotestsrc ! fakesink"'), f"{args}: {code} {d}")
         for ms in ("-1", "10001", "x", ""):
             code, d = tool("gps-import", "--output", out, "--probe-ms", ms, "videotestsrc ! fakesink")
             check(code == 2 and d == {"error": "--probe-ms must be 0–10000"}, f"probe {ms!r}: {code} {d}")

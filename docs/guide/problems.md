@@ -16,15 +16,21 @@ camera or a connection. From then on it is checked like your own.
 | *… gives I420, but … takes only RGB* | The two sides of a link have no format in common. | The button beside it puts in what is missing, `gps-edit fix pipeline.conf` does the same in a terminal: `videoconvert` for colours, `videoscale` for sizes, `audioconvert ! audioresample` for sound. |
 | *Nothing came from …* | A source is silent: a camera that is off, a file that ends at once, a port nobody sends to. | Look at the source, not at the elements behind it. |
 | *… took pictures in but let none out* | An element keeps everything it gets: a closed `valve`, a model that never answers. | Look at its properties, then at the log. |
-| *Could not open …* | A file or device is not there, or you may not read it. | Check the path. A camera needs you in the group `video`. |
+| *Resource not found (No such file …)* | The file is not there. | Check the path. One that does not begin with `/` is looked for in the folder you started the program in. |
+| *Cannot identify device '/dev/video0'* | There is no camera with this name. | `ls /dev/video*` lists those there are; set `device`. |
+| *Could not open … Permission denied* | It is there, but you may not use it. | For a file, its permissions. For a camera, `sudo usermod -aG video $USER`, then log in again. |
+| *… Failed to connect* | Nobody answers at this address: the camera or server is off, or the address or port is wrong. | [What a network camera says](cameras.md#a-network-camera) |
 | *… has no link* | An output leads nowhere, so GStreamer would stop. | Press its **+**, or put `fakesink` there when you do not need it. |
 | *A queue is missing* | Two branches of a `tee` wait for each other. | A `queue` at the beginning of each branch. |
 | *… wants dozens of pictures before it gives the first* | `x264enc` looks ahead to compress better, and behind a `tee` the other branch does not wait that long. | `tune=zerolatency` on the encoder. |
 
 ## Free pads
 
-A pipeline with a free pad is not wrong: it is a **part**. Saved as a file, it can be [an element of its own](use-it.md#as-an-element-of-its-own),
-and its free pads are the way in and out.
+A pipeline in which no element is a source is not wrong: it is a **part**, and the check says which of its pads are free. Saved as a file, it can
+be [an element of its own](use-it.md#as-an-element-of-its-own) or [be fed by your program](use-it.md#as-a-library), and its free pads are the way
+in and out.
+
+When a source stands beside it and no link leads from it, the check waits ten seconds and then says *Nothing can come into …*: draw the link.
 
 ## When the message does not help
 

@@ -286,13 +286,15 @@ struct LivePipeline::Impl {
 
   std::optional<BuildError> WriteParam(const std::string& name,
                                        const std::string& text) const {
+    if (const auto unknown = model::CheckValues(plan, {{name, text}})) {
+      return BuildError{"", unknown->message};
+    }
     const model::Plan::Param* p = plan.param(name);
-    if (!p) return BuildError{"", "unknown parameter: " + name};
     GstElement* element = ByName(p->element);
     if (!element) {
-      return BuildError{
-          p->element,
-          "parameter '" + name + "': the plan has no element " + p->element};
+      return BuildError{p->element, "parameter '" + name +
+                                        "': the pipeline has no element " +
+                                        p->element};
     }
     if (auto bad = SetProperty(G_OBJECT(element), p->property, text,
                                p->element + "." + p->property)) {

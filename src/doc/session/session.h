@@ -32,14 +32,14 @@ struct Validation {
 
 // The half of a validation that runs off the GUI thread takes this.
 struct ValidationJob {
-  std::int64_t at = 0;            // the document state it is of
-  model::Plan played;             // what a source leads to; what Run plays
-  std::vector<std::string> left;  // the elements no source leads to
-  bool fresh = false;             // played whatever is known of it
+  std::int64_t at = 0;  // the document state it is of
+  model::Plan played;   // what a source leads to, or all where none is
+  std::vector<std::string> left;        // the elements no source leads to
+  bool fresh = false;                   // played whatever is known of it
   std::optional<engine::Report> known;  // it was played before, and worked
 };
 
-// The engine's half: plays job.played (with nothing to play, says so and does
+// The engine's half: plays job.played (of an empty document it says so and does
 // not ask the engine; nor for what is known). Uses only engine and job: any
 // thread may call it.
 engine::Report Play(engine::Engine& engine, const ValidationJob& job,
@@ -133,8 +133,8 @@ class Session {
   // The box each element of Plan() is drawn in: itself, or the template
   // reference it came from. Empty when there is no plan.
   std::map<std::string, std::string> Owners() const;
-  // What validation and Run play: the part a source leads to. The string:
-  // there is no plan.
+  // What validation and Run play: the part a source leads to, or all of it
+  // where no element is one. The string: there is no plan.
   std::variant<model::Plan, std::string> PlayedPlan() const;
   // A validation in two halves, both on the GUI thread, Play() between them:
   // StartValidation, then FinishValidation with Play's report. Finish keeps it

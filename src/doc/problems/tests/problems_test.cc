@@ -139,12 +139,13 @@ int main() {
   GPS_CHECK(p[0].element == "cam" && Contains(p[0].text, "Click the +"));
   GPS_CHECK(p[1].element == "mix" && p[2].element == "lonely");
 
-  std::puts("-- nothing that could play");
+  std::puts("-- a part: what it is comes first, then its free pads");
   v = {};
-  v.report.message = "there is nothing to play";
+  v.report.message = "This is a part: q.sink is free.";
+  v.report.pads = {Pad("q", false, false)};
   p = ProblemsOf(v);
-  GPS_CHECK(p.size() == 1 && !p[0].is_error &&
-            p[0].text == "There is nothing to play.");
+  GPS_CHECK(p.size() == 2 && !p[0].is_error && p[0].element.empty() &&
+            p[0].text == v.report.message && p[1].element == "q");
 
   std::puts("-- all is well");
   v = {};

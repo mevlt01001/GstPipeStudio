@@ -1,27 +1,57 @@
 #!/usr/bin/env python3
 """guide_test.py – the guide in docs/guide says only what is true.
 
-Every link leads somewhere, every program and option it names is there, every
-script of the element language is accepted, and every pipeline file is read.
+Every command in it is run, page by page, as somebody would who has just
+installed the package: in a home folder of its own, with a stand-in for the
+video window. NOT_RUN lists those that cannot be, and why; of them the program
+and its options are looked up. Every link leads somewhere, every script of the
+element language is accepted, and every pipeline file plays.
 
 Usage: guide_test.py <folder of the programs> <guide> <examples>
+                     <folder of libgstgpsconf.so>
 """
 # SPDX-License-Identifier: MIT
 
+import concurrent.futures
 import json
 import os
 import pathlib
 import re
 import shlex
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 
-programs, guide, examples = (pathlib.Path(a).resolve() for a in sys.argv[1:4])
+# The beginning of a command that is not run here, and why.
+NOT_RUN = {
+    'sudo ': 'it changes the computer: tests/package installs the package, '
+             'uses it and takes it off again on a clean Ubuntu',
+    'gstpipestudio': 'it is the window, which has tests of its own',
+    'gst-launch-1.0 v4l2src ': 'it needs a camera',
+    'gps-run examples/webcam.conf': 'it needs a camera; tests/examples plays '
+                                    'it with a stand-in for one',
+    'gps-run examples/network-camera': 'it needs a camera in the network',
+}
+# They play until somebody presses Ctrl+C; that is done here after a while.
+PLAYERS = ('gps-run', 'gps-monitor', 'gst-launch-1.0', 'python3 page.py')
+PLAY_SECONDS = 4
+
+programs, guide, examples, plugin = (pathlib.Path(a).resolve()
+                                     for a in sys.argv[1:5])
 work = tempfile.TemporaryDirectory(prefix='gps-guide-')
 home = pathlib.Path(work.name)
-env = dict(os.environ, GPS_USER_DIR=str(home / 'user'), HOME=str(home))
+env = {k: v for k, v in os.environ.items()
+       if not k.startswith(('GPS_', 'XDG_'))
+       and k not in ('DISPLAY', 'WAYLAND_DISPLAY')}
+env.update(HOME=str(home), PATH=f'{programs}:{env["PATH"]}',
+           # As the package has it, where GStreamer looks by itself.
+           GST_PLUGIN_PATH=f'{plugin}:{env.get("GST_PLUGIN_PATH", "")}',
+           # What autovideosink takes in place of a window.
+           GST_PLUGIN_FEATURE_RANK='fakevideosink:MAX')
 failures = []
+used = set()
 checked = 0
 
 
@@ -79,49 +109,145 @@ helps = {}
 
 def commands(block):
   """The commands of a code block; one may go over several lines."""
-  out, open_line = [], ''
+  out, open_line, until = [], '', None
   for line in block.splitlines():
     open_line += line + '\n'
+    if until:
+      until = until if line != until else None
+    elif here := re.search(r"<<'(\w+)'$", line):
+      until = here[1]
+    if until:
+      continue
     try:
       shlex.split(open_line, comments=True)
     except ValueError:
       continue
     if not line.endswith('\\'):
-      out.append(open_line)
+      out.append(open_line.strip())
       open_line = ''
-  return out
+  return [c for c in out if c]
 
 
-def check_commands(page, text):
-  """Programs and their options, in code blocks and in the text."""
-  said = re.findall(r'`(gps-[a-z]+[^`]*)`', re.sub(r'```.*?```', '', text,
-                                                  flags=re.S))
-  for block in re.findall(r'```sh\n(.*?)```', text, flags=re.S):
-    said += commands(block)
-  for line in said:
-    words = shlex.split(line.replace('…', ''), comments=True)
-    if not words or not words[0].startswith('gps-'):
-      continue
-    words = words[:words.index('|')] if '|' in words else words
-    name = words[0]
-    if name not in helps:
-      helps[name] = run(name, '--help').stdout if (programs /
-                                                   name).is_file() else None
-    check(helps[name] is not None, f'{page.name}: there is no program {name}')
-    if not helps[name]:
-      continue
-    for word in words[1:]:
-      if word.startswith('--') and word not in ('--help', '--version'):
-        check(word.split('=')[0] in helps[name],
-              f'{page.name}: {name} has no {word}')
-      if word.startswith('examples/'):
-        check((examples.parent / word).is_file(),
-              f'{page.name}: there is no {word}')
-    if name in ('gps-edit', 'gps-element', 'gps-project', 'gps-inspect',
-                'gps-doctor') and words[1:] not in ([], ['--help']):
-      command = words[1]
-      check(re.search(rf'(^|\s){re.escape(command)}(\s|$)', helps[name]),
-            f'{page.name}: {name} has no command {command}')
+def check_named(page, command):
+  """The program and the options of a command that is not run."""
+  words = shlex.split(command.replace('…', ''), comments=True)
+  name = words[0]
+  if not name.startswith('gps-'):
+    return
+  if name not in helps:
+    helps[name] = run(name, '--help').stdout if (programs /
+                                                 name).is_file() else None
+  check(helps[name] is not None, f'{page.name}: there is no program {name}')
+  for word in words[1:] if helps[name] else []:
+    if word.startswith('--'):
+      check(word.split('=')[0] in helps[name],
+            f'{page.name}: {name} has no {word}')
+    if word.startswith('examples/'):
+      check((examples.parent / word).is_file(),
+            f'{page.name}: there is no {word}')
+
+
+def wrong(command, code, stopped, out, err):
+  """Why a command did not do what a reader expects; '': it did."""
+  if not command.startswith('gps-') or '|' in command:
+    bad = re.search(r'^(ERROR|WARNING: erroneous|\S*Error\b).*', err, flags=re.M)
+    return bad[0] if bad else '' if stopped or code == 0 else f'exit {code}'
+  try:
+    said = json.loads(out.strip().splitlines()[-1])
+  except (ValueError, IndexError):  # a drawing, a help
+    return '' if code == 0 else f'exit {code}'
+  told = said.get('error') or said.get('message') or ''
+  if ' is not installed' in told:  # so it says; DeepStream seldom is
+    print(f'not run to its end: "{command}": {told}')
+    return ''
+  if 'error' in said or said.get('ok') is False:
+    return out
+  if said.get('status') in ('interrupted', 'timeout'):
+    return said['message']
+  if said.get('status') not in (None, 'ok', 'eos'):
+    return out
+  return '' if code == 0 else f'exit {code}'
+
+
+def play(command, place, given):
+  """Runs one command in a folder; (why it is wrong or '', what it said)."""
+  command = command.replace('/usr/share/gstpipestudio/examples',
+                            str(programs.parent / 'examples'))
+  if command.startswith('export '):
+    said = subprocess.run(['bash', '-c', f'{command}\nenv -0'], env=given,
+                          cwd=place, capture_output=True, text=True, check=True)
+    given.update(v.split('=', 1) for v in said.stdout.split('\0') if v)
+    return '', ''
+  p = subprocess.Popen(['bash', '-c', command], env=given, cwd=place,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, text=True,
+                       start_new_session=True)
+  stopped = False
+  try:
+    player = command.startswith(PLAYERS)
+    out, err = p.communicate(timeout=PLAY_SECONDS if player else 100)
+  except subprocess.TimeoutExpired:
+    stopped = True
+    os.killpg(p.pid, signal.SIGINT)
+    try:
+      out, err = p.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+      os.killpg(p.pid, signal.SIGKILL)
+      p.communicate()
+      return 'it does not end', ''
+  return wrong(command, p.returncode, stopped, out, err), out
+
+
+def has_gi():
+  """Whether Python knows GStreamer here."""
+  ask = 'import gi; gi.require_version("Gst", "1.0")'
+  return subprocess.run(['python3', '-c', ask], capture_output=True,
+                        check=False).returncode == 0
+
+
+def run_page(page):
+  """What the page says to type, in its order, in a folder of its own."""
+  text = page.read_text()
+  place = home / page.stem
+  place.mkdir()
+  if page.stem != 'install':  # which says how to get them
+    shutil.copytree(examples, place / 'examples')
+  # What a reader has by then: a pipeline, and the one drawn in the window.
+  shutil.copy(examples / 'four-in-one.conf', place / 'pipeline.conf')
+  if page.stem == 'first-pipeline':
+    run('gps-import', '--output', place / 'grey.conf',
+        'videotestsrc ! videobalance saturation=0 ! videoconvert ! '
+        'autovideosink')
+  given, said = dict(env), ''
+  for kind, block, inline in re.findall(
+      r'^ *```(\w*)\n(.*?)^ *```|`((?:gps|gst)-[^`\n]*)`', text,
+      flags=re.S | re.M):
+    todo = commands(block) if kind == 'sh' else [inline] if inline else []
+    if kind == 'json' and (place / 'plugin.json').is_file():
+      # "Change the copy": what the page shows, put into it.
+      definition = json.loads((place / 'plugin.json').read_text())
+      definition.update(json.loads('{' + block + '}'))
+      (place / 'plugin.json').write_text(json.dumps(definition))
+    if kind == 'python' and 'import gi' in block:
+      if has_gi():
+        (place / 'page.py').write_text(block)
+        todo = ['python3 page.py']
+      else:
+        print(f'not run: the Python lines of {page.name}: Python does not '
+              'know GStreamer here (python3-gi, gir1.2-gstreamer-1.0)')
+    for command in todo:
+      begins = [b for b in NOT_RUN if command.startswith(b)]
+      used.update(begins)
+      # A program's name alone, or with "…", speaks of it: nothing to type.
+      if begins or ' ' not in command or '…' in command:
+        check_named(page, command)
+        continue
+      why, out = play(command, place, given)
+      check(not why, f'{page.name}: "{command}": {why}')
+      said += out
+  # What it promises to say.
+  for quote in re.findall(r'^> \*\*(.+?)\*\*$', text, flags=re.M):
+    check(quote in said, f'{page.name}: nothing says "{quote}"')
 
 
 def port(name, direction, caps):
@@ -161,7 +287,7 @@ def check_scripts(page, text):
     hook = re.search(r'^on (\w+)\(', script, flags=re.M)
     if not hook:
       continue
-    file = home / 'script.gps'
+    file = home / f'{page.stem}.gps'
     file.write_text(script)
     said = answer('gps-element', 'set-script', f'guide_{hook[1]}', file)
     problems = [p.get('message') for p in said.get('problems', [])]
@@ -174,13 +300,14 @@ def check_files(page, text):
   """Whole pipeline files are read, and written back the same."""
   for block in re.findall(r'```ini\n(\[gstpipestudio\].*?)```', text,
                           flags=re.S):
-    file = home / 'shown.conf'
+    file = home / f'{page.stem}.conf'
     file.write_text(block)
     said = answer('gps-check', file)
     check(said.get('status') == 'ok',
           f'{page.name}: the file shown does not play: {said}')
 
 
+run('gps-inspect', 'version')  # GStreamer looks through its plugins once
 make_elements()
 pages = sorted(guide.glob('*.md'))
 check(len(pages) >= 10, 'the guide has its pages')
@@ -191,9 +318,12 @@ for page in pages:
   if page.name != 'README.md':
     check(f'({page.name})' in index, f'README.md does not name {page.name}')
   check_links(page, text)
-  check_commands(page, text)
   check_scripts(page, text)
   check_files(page, text)
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+  list(pool.map(run_page, pages))
+for begin, why in NOT_RUN.items():
+  check(begin in used, f'no page has "{begin}" any more: {why}')
 
 print(f'{checked} checks of {len(pages)} pages, {len(failures)} failed')
 sys.exit(1 if failures else 0)

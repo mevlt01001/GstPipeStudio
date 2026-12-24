@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "engine/local/local.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -224,7 +225,17 @@ class LocalRun : public RunControl {
         result.end == End::kTimeout) {
       // It may have ended before the loop looked.
       pipe.CheckMissing();
-      if (auto problem = ProblemOf(pipe.snapshot(), true)) result = *problem;
+      if (auto problem = ProblemOf(pipe.snapshot(), true)) {
+        result = *problem;
+        // Nothing comes into a source: that it is silent is what is to be said.
+        const bool fed =
+            std::ranges::any_of(plan_.links, [&](const model::Plan::Link& l) {
+              return l.sink.element == result.element;
+            });
+        if (!fed && result.element == silence.element) {
+          result.message = silence.message;
+        }
+      }
     }
     if (result.message.empty() &&
         (result.end == End::kInterrupted || result.end == End::kTimeout)) {
@@ -290,6 +301,8 @@ void Mark(const model::Plan& plan, Report& r) {
 
 const char* SettledText(policy::Settled s) {
   switch (s) {
+    case policy::Settled::kPart:
+      return "no element is a source: nothing to wait for";
     case policy::Settled::kUnknownDataGrace:
       return "no ASYNC_DONE expected: an end sees unknown data, the other ends "
              "are ready";
@@ -317,6 +330,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   const std::int64_t wait_ms =
       policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
   const bool fanout = policy::UnqueuedFanout(plan).has_value();
+  const std::string part = PartOf(plan, pipe.pads(), gst::Factories());
   std::optional<double> unknown_at;
   double progress_at = 0;
   int negotiated = 0;
@@ -348,10 +362,12 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
     const policy::Settled why = policy::settled(
         {now, progress_at, pipe.IsLive(), unknown_at, ready.ends_have_caps,
          ready.all_linked_pads_have_caps, ready.all_planned_links_connected,
-         !snap.refused_links.empty(), fanout});
+         !snap.refused_links.empty(), !part.empty(), fanout});
     // With one that would not start nothing is settled, whatever the rest says.
     if (why != policy::Settled::kNo && !refused) {
       if (say) say(SettledText(why));
+      r.part = why == policy::Settled::kPart;
+      if (r.part) r.message = part;
       return;
     }
     if (!snap.refused_links.empty() &&
@@ -438,7 +454,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
       Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
-      if (r.status == Status::kOk) pipe.CheckMissing();
+      if (r.status == Status::kOk && !r.part) pipe.CheckMissing();
       // What fails when an output did not come fails for want of it.
       if ((r.status == Status::kOk || r.status == Status::kError) &&
           !pipe.snapshot().missing_pads.empty()) {

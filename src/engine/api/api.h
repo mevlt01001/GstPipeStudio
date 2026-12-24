@@ -220,6 +220,9 @@ struct Report {
   std::vector<LinkRefusal> refused;
   std::vector<os::Absent> absent;  // what the plan needs and is not installed
   std::vector<Diagnostic> diagnostics;
+  // No element of it is a source: what it works on comes from outside. Its
+  // status is kOk when that is all, and its message says which pads are free.
+  bool part = false;
   bool complete = false;  // engine.policy::complete(): nothing left open, the
                           // plan could run as it is
 };

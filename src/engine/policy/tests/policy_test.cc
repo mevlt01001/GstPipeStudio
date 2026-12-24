@@ -117,6 +117,10 @@ int main() {
   live.fanout = false;
   GPS_CHECK(policy::settled(live) ==
             S::kNo);  // not live: only ASYNC_DONE or EOS ends it
+  live.part = true;
+  GPS_CHECK(policy::settled(live) == S::kPart);
+  live.refused = true;  // that is told
+  GPS_CHECK(policy::settled(live) == S::kNo);
 
   GPS_CHECK(policy::UnqueuedFanout(Fanout(false)));
   GPS_CHECK(!policy::UnqueuedFanout(Fanout(true)));
@@ -134,6 +138,9 @@ int main() {
   r.pads[0].linked = false;
   r.pads[0].spare = true;  // a camera's sound: it plays without
   GPS_CHECK(policy::Complete(r));
+  r.part = true;
+  GPS_CHECK(!policy::Complete(r));
+  r.part = false;
   r.pads[0] = src;
   r.refused = {{{"v", "src", -1}, {"k", "sink"}, "no"}};
   GPS_CHECK(!policy::Complete(r));

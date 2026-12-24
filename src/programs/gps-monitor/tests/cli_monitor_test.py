@@ -1,6 +1,7 @@
 """gps-monitor: a line for each sample and one for how it ended; a table for a person."""
 import json
 import re
+import socket
 import sys
 from clitest import *
 
@@ -33,10 +34,17 @@ def main():
         check(float(rows["q"][4]) > 10 and rows["slow"][4] == "—", f"where pictures are lost: {rows}")
         check("\nslow cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through." in tables[-1].replace("\x1b[K", ""),
               f"and why it is slow: {tables[-1]!r}")
-        code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "900", rows=7, columns=20)
-        tables = seen.replace("\x1b[K", "").split("\x1b[6A\r")
-        check(all(len(l) <= 20 for table in tables for l in table.split("\x1b[J")[0].split("\n")), f"cut to the room: {seen!r}")
-        check("… 4 more: make the w" in tables[0], f"and says so: {tables[0]!r}")
+        # Where there is little room the sentences are wrapped, the table's rows are cut, and what is drawn next goes over all of it.
+        code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "2600", rows=14, columns=50)
+        drawn = [part.replace("\x1b[K", "").split("\n")[:-1] for part in seen.split("\x1b[J")[:-1]]
+        ups = [int(n) for n in re.findall(r"\x1b\[(\d+)A\r", seen)]
+        check_eq(ups, [len(lines) for lines in drawn[:-1]], "it goes up by what it drew")
+        last = [re.sub(r"\x1b\[\d+A\r", "", l) for l in drawn[-1]]
+        check(all(len(l) <= 50 for l in last) and len(last) == 13, f"in the room there is: {last}")
+        check("slow cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through." in " ".join(last), f"wrapped: {last}")
+        check(any("more: make the window higher" in l for l in last), f"the table gives way: {last}")
+        code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "900", rows=4, columns=20)
+        check(code == 0 and "\x1b[3A\r" in seen, f"a tiny window: {seen!r}")
         # ---- branches without a queue: not one picture, so nobody says that it keeps up, but what a check says
         stuck = t.write("stuck.conf", conf([("v", "videotestsrc", {}), ("t", "tee", {}, {"src_%u": 2}), ("a", "fakesink", {}), ("b", "fakesink", {})],
                                            [("v", "src", "t", "sink"), ("t", "src_%u#0", "a", "sink"), ("t", "src_%u#1", "b", "sink")]))
@@ -47,6 +55,16 @@ def main():
         check("It keeps up" not in out and '"silence":{"element":"t"' in out, "and never that it keeps up")
         code, seen = t.at_terminal("gps-run", stuck, stop_at="at the beginning of each.")
         check(code == 1 and seen.count(why) == 2 and "✗ Stopped after" in seen, f"gps-run tells while it waits, and at the end: {seen!r}")
+
+        # ---- a camera that takes the call and says nothing: that is told, and not that its output never came
+        with socket.create_server(("127.0.0.1", 0)) as camera:
+            silent = t.write("silent.conf", conf(
+                [("cam", "rtspsrc", {"location": f"rtsp://127.0.0.1:{camera.getsockname()[1]}/s"}), ("d", "rtph264depay", {}), ("k", "fakesink", {})],
+                [("cam", "stream_%u#0", "d", "sink"), ("d", "src", "k", "sink")]))
+            code, out, err = t.run("gps-monitor", silent, "--timeout-ms", "5700")
+        last = json.loads(out.strip().splitlines()[-1])
+        check(last["message"].startswith("Nothing came from cam in ") and last["message"].endswith("Is the camera on, and is its address right?"),
+              f"a silent camera: {last}")
 
         code, seen = t.at_terminal("gps-monitor", "--json", plan, "--timeout-ms", "600", log=t.path("log.txt"))
         check(code == 0 and all(json.loads(l) for l in seen.split("\n") if l), "--json on a terminal")

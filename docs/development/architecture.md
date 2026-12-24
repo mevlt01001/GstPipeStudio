@@ -65,6 +65,7 @@ run would stop at is still said: no file is named, its folder is not there. An a
 writes, and fails for one nobody has looked at. `engine.policy` holds how long each step may take.
 When nothing comes in that time, `engine.silence` names the element it stopped at, by what came through each pad. A run says the
 same sentence when something has given nothing for five seconds.
+In a pipeline without a source nothing is waited for: it is a part, and the answer says which of its pads are free.
 
 ## What is measured
 

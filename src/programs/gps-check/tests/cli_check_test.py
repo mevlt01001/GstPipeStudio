@@ -15,7 +15,7 @@ PAD = {"element": is_str, "pad": is_str, "identity": is_str, "template": is_str,
 RESULT = {"status": lambda v: v in ("ok", "error", "timeout", "pad-missing"), "message": is_str, "errorElement": is_str,
           "ms": is_num, "pads": lambda v: isinstance(v, list), "missing": lambda v: isinstance(v, list) and all(is_str(x) for x in v),
           "refused": lambda v: isinstance(v, list) and all(is_str(x) for x in v),
-          "diagnostics": lambda v: isinstance(v, list), "complete": is_bool}
+          "diagnostics": lambda v: isinstance(v, list), "part": is_bool, "complete": is_bool}
 
 
 def pad(d, element, identity, src=True):
@@ -141,9 +141,19 @@ def main():
         code, d, err = t.json("gps-check", good, "--json")
         check_eq((code, d["status"]), (0, "ok"), "--json for a program changes nothing")
         code, seen = t.at_terminal("gps-check", t.path("none.conf"))
-        check_eq((code, seen), (0, f"✗ cannot read {t.path('none.conf')}\n"), "no such file, in words")
+        check_eq((code, seen), (2, f"✗ cannot read {t.path('none.conf')}\n"), "no such file, in words")
         code, seen = t.at_terminal("gps-check")
-        check_eq((code, seen), (2, "gps-check <plan.conf> [--timeout-ms N] [--json]\n"), "wrong arguments, in words")
+        check_eq((code, seen), (2, "gps-check <pipeline.conf> [--timeout-ms N] [--json]\n"), "wrong arguments, in words")
+
+        # ---- no source in it: a part, said at once and not as a mistake
+        part = t.write("part.conf", conf([("small", "videoscale", {}), ("colour", "videobalance", {"saturation": 0})],
+                                         [("small", "src", "colour", "sink", "video/x-raw,width=160,height=120")]))
+        code, d, err = t.json("gps-check", part)
+        check_eq((code, d["status"], d["part"], d["complete"]), (0, "ok", True, False), "a part")
+        check(d["ms"] < 5000, f"nothing is waited for: {d['ms']} ms")
+        code, seen = t.at_terminal("gps-check", part)
+        check(code == 0 and seen.startswith("✓ This is a part: small.sink is free for what comes in, colour.src for what goes out. "), seen)
+        check(seen.count("\n") == 1, f"no table of links nothing passed: {seen}")
 
         # ---- --timeout-ms
         stall = t.write("stall.conf", conf(
@@ -191,7 +201,7 @@ def main():
                 if tool == "gps-check":
                     check("asked to stop" in d["message"], f"{tool}: message says why: {d['message']}")
 
-        # ---- malformed and missing files: still a result, exit 0
+        # ---- a malformed file: still a result, exit 0
         for name, text in (("malformed.conf", "this is not a conf file\n"),
                            ("noheader.conf", "[element:a]\nfactory=videotestsrc\n"),
                            ("unclosed.conf", "[gstpipestudio\nversion=1\n"),
@@ -204,8 +214,9 @@ def main():
             check(name in d["message"], f"{name}: message names the file: {d['message']}")
             check_eq(d["pads"], [], f"{name}: no pads")
         code, d, err = t.json("gps-check", t.path("does-not-exist.conf"))
-        check_eq((code, d["status"]), (0, "error"), "missing file")
+        check_eq((code, d["status"]), (2, "error"), "missing file")
         check("does-not-exist.conf" in d["message"], "missing file message")
+        has_types(d, RESULT, "missing file")
 
         # ---- usage errors: exit 2
         for args in ([], ["a.conf", "b.conf"], [plan, "--timeout-ms"], [plan, "--timeout-ms", "abc"], [plan, "--timeout-ms", "0"],

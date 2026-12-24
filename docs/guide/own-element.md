@@ -46,8 +46,8 @@ Mistakes are marked while you write, in words, and often with the correction to 
 
 ## 4. Knobs
 
-A **property** can be changed from outside, also while it plays. Add one under **Edit**, for example `amount` from 0 to 255, and use its
-name:
+A **property** can be changed from outside, also while it plays. At the right, beside **Definition**, press **Edit** and add one, for example
+`amount` from 0 to 255, and use its name:
 
 ```python
 on frame(f):
@@ -58,9 +58,14 @@ on frame(f):
 ## In a terminal
 
 `gps-element` does all of this too. A new element has a name and a kind; `gps-element --help` lists the kinds. What it does stands in a file,
-here `red.txt` with the four lines above:
+here `red.txt`:
 
 ```sh
+cat > red.txt <<'END'
+on frame(f):
+    for p in f.pixels():
+        p.r = 0
+END
 gps-element new my_red --kind video-filter
 gps-element set-script my_red red.txt
 gps-element build my_red
@@ -70,16 +75,28 @@ gps-element try my_red .
 
 The last one writes the picture before and after into this folder and says what changed.
 
-Its pads and properties stand in `plugin.json`, in the element's folder. To change them, copy that file, change the copy, and hand it over
-with `gps-element update my_red plugin.json`. The property `amount` looks like this there:
+Its pads and properties stand in `plugin.json`, in the element's folder. To change them, take a copy and change that:
+
+```sh
+cp ~/.local/share/GstPipeStudio/gstpipestudio/plugins/my_red/plugin.json .
+```
+
+The property `amount` looks like this there:
 
 ```json
 "properties": [{"name": "amount", "type": "Int", "default": "40", "min": "0", "max": "255"}]
 ```
 
+Then hand it over, and build it again:
+
+```sh
+gps-element update my_red plugin.json
+gps-element build my_red
+gps-element install my_red
+```
+
 ## More
 
 - [Everything the language knows](language.md): values kept from picture to picture, functions, lists, single pixels, detected objects.
-- [In a terminal](#in-a-terminal): all of this works there too.
 - Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each with its source. They are ordinary GStreamer plugins:
   another computer needs only the `.so` file.

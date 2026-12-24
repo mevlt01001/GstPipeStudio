@@ -28,11 +28,12 @@ opens and the new box sits inside it.
 Click the box. Its properties appear at the right. Set **saturation** to `0` and press Run again: the picture is grey.
 
 > Every change is checked in the background: the pipeline is started without showing anything, and what flows between the boxes is written
-> on the links, for example `320×240 I420`. When something does not fit, **Problems** below says what and where.
+> on the links, for example `320×240 BGRx 30 fps`: size, colours and speed. When something does not fit, **Problems** below says what and where.
 
 ## 4. Save it
 
-**Ctrl+S** writes a small text file, `grey.conf`. It plays without the window too:
+Press **Ctrl+S** and call it `grey.conf`. That is a small text file, and it plays without the window too. In a terminal, in the folder you
+saved it in:
 
 ```sh
 gps-run grey.conf
