@@ -3,8 +3,9 @@
 
 Every command in it is run, page by page, as somebody would who has just
 installed the package: in a home folder of its own, with a stand-in for the
-video window. NOT_RUN lists those that cannot be, and why; of them the program
-and its options are looked up. Every link leads somewhere, every script of the
+video window. NOT_RUN lists those that cannot be, and why; of them the program,
+its options and an example's parameters are looked up, as of the command a
+service file starts. Every link leads somewhere, every script of the
 element language is accepted, and every pipeline file plays.
 
 Usage: guide_test.py <folder of the programs> <guide> <examples>
@@ -129,22 +130,28 @@ def commands(block):
 
 
 def check_named(page, command):
-  """The program and the options of a command that is not run."""
+  """The program, options and parameters of a command that is not run."""
   words = shlex.split(command.replace('…', ''), comments=True)
-  name = words[0]
+  name = pathlib.Path(words[0]).name
   if not name.startswith('gps-'):
     return
   if name not in helps:
     helps[name] = run(name, '--help').stdout if (programs /
                                                  name).is_file() else None
   check(helps[name] is not None, f'{page.name}: there is no program {name}')
+  takes = None  # what the example it is about calls its parameters
   for word in words[1:] if helps[name] else []:
+    given, is_value, _ = word.partition('=')
     if word.startswith('--'):
-      check(word.split('=')[0] in helps[name],
-            f'{page.name}: {name} has no {word}')
-    if word.startswith('examples/'):
-      check((examples.parent / word).is_file(),
-            f'{page.name}: there is no {word}')
+      check(given in helps[name], f'{page.name}: {name} has no {given}')
+    elif word.startswith('examples/'):
+      file = examples.parent / word
+      check(file.is_file(), f'{page.name}: there is no {word}')
+      takes = re.findall(r'^\[expose:(.+)\]$', file.read_text(),
+                         flags=re.M) if file.is_file() else None
+    elif is_value and takes is not None:
+      check(given in takes, f'{page.name}: that example has no {given}, it '
+                            f'takes {", ".join(takes)}: "{command}"')
 
 
 def wrong(command, code, stopped, out, err):
@@ -235,6 +242,9 @@ def run_page(page):
       else:
         print(f'not run: the Python lines of {page.name}: Python does not '
               'know GStreamer here (python3-gi, gir1.2-gstreamer-1.0)')
+    if kind == 'ini':
+      for command in re.findall(r'^ExecStart=(.+)$', block, flags=re.M):
+        check_named(page, command)
     for command in todo:
       begins = [b for b in NOT_RUN if command.startswith(b)]
       used.update(begins)
