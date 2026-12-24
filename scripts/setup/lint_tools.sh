@@ -10,7 +10,7 @@ SUDO=sudo
 [ "$(id -u)" = 0 ] && SUDO=
 
 $SUDO apt-get update
-$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg software-properties-common
+$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl git gnupg software-properties-common
 
 # LLVM's own apt repository: the distributions ship older clang-tidy versions.
 $SUDO install -d /etc/apt/keyrings
