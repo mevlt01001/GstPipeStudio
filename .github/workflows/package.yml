@@ -1,0 +1,84 @@
+name: Packages
+
+# The .deb files for Ubuntu 22.04 and 24.04, on a PC and on ARM, each installed
+# and used on a clean system. Started by hand; with a version it also prepares a
+# release as a draft, which nobody sees until it is published on its page.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Prepare a draft release of the version in CMakeLists.txt'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Ubuntu ${{ matrix.ubuntu }}, ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+        arch: [x86_64, aarch64]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    # In a plain Ubuntu: the runners have newer libraries, which the package
+    # would then ask for.
+    container: ubuntu:${{ matrix.ubuntu }}
+    steps:
+      - run: apt-get update && apt-get install -y git ca-certificates
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/setup/gstreamer.sh && scripts/setup/build_tools.sh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /opt/Qt
+          key: qt-package-${{ matrix.ubuntu }}-${{ matrix.arch }}-${{ hashFiles('scripts/setup/qt.sh') }}
+      - run: QT_HOME=/opt/Qt scripts/setup/qt.sh
+      - run: git config --global --add safe.directory "$PWD"
+      - run: CMAKE_PREFIX_PATH=/opt/Qt/6.8.3 scripts/make_deb.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb-${{ matrix.ubuntu }}-${{ matrix.arch }}
+          path: |
+            build-deb/*.deb
+            build-deb/*.sha256
+          if-no-files-found: error
+
+  try:
+    name: Try ${{ matrix.ubuntu }}, ${{ matrix.arch }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+        arch: [x86_64, aarch64]
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb-${{ matrix.ubuntu }}-${{ matrix.arch }}
+          path: deb
+      - run: cd deb && sha256sum -c ./*.sha256
+      - run: tests/package/package_test.sh deb/*.deb
+
+  release:
+    if: inputs.release
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: deb-*
+          merge-multiple: true
+          path: deb
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^project(GstPipeStudio VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          gh release create "v$version" deb/* --draft --title "GstPipeStudio $version" \
+            --notes-file docs/releases/"$version".md --generate-notes --target "$GITHUB_SHA"
