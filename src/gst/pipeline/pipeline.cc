@@ -753,7 +753,7 @@ LivePipeline::CreateResult LivePipeline::Create(const model::Plan& plan,
   impl->log = std::move(log);
   impl->pipeline = gst_pipeline_new("gps-pipeline");
   impl->bus = gst_element_get_bus(impl->pipeline);
-  if (options.with_bus) options.with_bus(impl->bus);
+  if (options.with_pipeline) options.with_pipeline(impl->pipeline);
   if (auto error = impl->Build(options)) return {nullptr, error};
   return {std::unique_ptr<LivePipeline>(new LivePipeline(std::move(impl))),
           std::nullopt};

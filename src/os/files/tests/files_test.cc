@@ -179,6 +179,23 @@ int main() {
                   .value_or("")
                   .rfind("cannot make " + t.path() + "/f/g: ", 0) == 0);
   }
+  {
+    const gps::os::TempFolder t("gps-files-writable");
+    const std::string in = t.path();
+    GPS_CHECK(!gps::os::WhyNotWritable(in + "/new"));
+    GPS_CHECK(!gps::os::Exists(in + "/new"));  // only looked at
+    GPS_CHECK(!gps::os::WhyNotWritable(in + "/"));
+    GPS_CHECK_EQ(gps::os::WhyNotWritable(in + "/no/new").value_or(""),
+                 "there is no folder " + in + "/no");
+    GPS_CHECK_EQ(gps::os::WhyNotWritable(in).value_or(""),
+                 in + " is a folder: name a file in it");
+    gps::os::WriteFileAtomic(in + "/kept", "x");
+    chmod((in + "/kept").c_str(), 0400);
+    if (geteuid() != 0) {  // root may write anywhere
+      GPS_CHECK_EQ(gps::os::WhyNotWritable(in + "/kept").value_or(""),
+                   in + "/kept cannot be written");
+    }
+  }
   GPS_CHECK_EQ(gps::os::AbsolutePath("/a/./b/../c//"), std::string("/a/c"));
   GPS_CHECK_EQ(gps::os::AbsolutePath("/"), std::string("/"));
   GPS_CHECK(gps::os::AbsolutePath("x").size() > 2 &&

@@ -23,10 +23,9 @@ int main(int argc, char** argv) {
     }
     gst_bin_add_many(GST_BIN(pipeline), source, convert, end, nullptr);
     GPS_CHECK(gst_element_link_many(source, convert, end, nullptr));
-    GstBus* bus = gst_element_get_bus(pipeline);
     {
       gps::gst::Unseen unseen;
-      unseen.Watch(bus);
+      unseen.Watch(pipeline);
       gst_element_set_state(pipeline, GST_STATE_PAUSED);
       const bool showed =
           gst_element_get_state(pipeline, nullptr, nullptr, 5 * GST_SECOND) ==
@@ -37,7 +36,6 @@ int main(int argc, char** argv) {
       GPS_CHECK_EQ(unseen.Windows(), showed && draws ? 1 : 0);
       gst_element_set_state(pipeline, GST_STATE_NULL);
     }
-    gst_object_unref(bus);
     gst_object_unref(pipeline);
   }
   return gps::testing::Finish("unseen_test");

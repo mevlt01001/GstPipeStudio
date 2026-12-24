@@ -101,6 +101,18 @@ def main():
         p = pad(d, "f", "src")
         check(p and p["unknownData"] and p["temporaryEnd"], "unknown data pad")
 
+        # ---- a check writes nothing: not to the file a sink names, not to its own stdout
+        film = t.write("film.raw", "someone's film")
+        for sink, props in (("filesink", {"location": film}), ("fdsink", {}), ("fdsink", {"fd": 1})):
+            code, d, err = t.json("gps-check", t.write("sink.conf", conf(
+                [("v", "videotestsrc", {"num-buffers": 5}), ("k", sink, props)], [("v", "src", "k", "sink")])))
+            check_eq((code, d["status"], d["complete"]), (0, "ok", True), f"{sink} {props}")
+        with open(film) as f:
+            check_eq(f.read(), "someone's film", "the file is as it was")
+        code, d, err = t.json("gps-check", t.write("noplace.conf", conf(
+            [("v", "videotestsrc", {"num-buffers": 5}), ("k", "filesink", {})], [("v", "src", "k", "sink")])))
+        check_eq((d["status"], d["errorElement"], d["message"]), ("error", "k", "k has no file: set its location"), "no place")
+
         # ---- --timeout-ms
         stall = t.write("stall.conf", conf(
             [("v", "videotestsrc", {"num-buffers": 30}), ("t", "tee", {}, {"src_%u": 2}), ("k1", "fakesink", {}), ("k2", "fakesink", {})],

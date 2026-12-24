@@ -239,6 +239,51 @@ void Problems() {
             model::DisplayName(r.missing[0]) == "v.nope");
 }
 
+// What a run would stop at before its first picture; the formats are told all
+// the same.
+void Places() {
+  std::puts("-- a sink with no place to write to");
+  const auto recorder = [](std::map<std::string, std::string> props) {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("e", "jpegenc"),
+                  El("filesink_1", "filesink", std::move(props))};
+    p.links = {Ln("v", "src", "e", "sink"),
+               Ln("e", "src", "filesink_1", "sink")};
+    return p;
+  };
+  auto r = Validate(recorder({}));
+  GPS_CHECK(r.status == Status::kError && r.error_element == "filesink_1" &&
+            !r.complete);
+  GPS_CHECK_EQ(r.message, "filesink_1 has no file: set its location");
+  GPS_CHECK_EQ(r.diagnostics.size(), size_t{1});
+  GPS_CHECK(Pad(r, "e", "src") && Contains(Pad(r, "e", "src")->caps, "jpeg"));
+  r = Validate(recorder({{"location", g_dir + "/no/x.jpg"}}));
+  GPS_CHECK_EQ(r.message, "filesink_1: there is no folder " + g_dir + "/no");
+  r = Validate(recorder({{"location", g_dir + "/new.jpg"}}));
+  GPS_CHECK(r.status == Status::kOk && r.complete);
+  // Its values are checked as in a run.
+  r = Validate(recorder({{"location", g_dir + "/x"}, {"buffer-mode", "odd"}}));
+  GPS_CHECK(r.error_element == "filesink_1" &&
+            Contains(r.message, "filesink_1.buffer-mode: 'odd'"));
+
+  std::puts(
+      "-- the muxer in a sink still refuses a format, and nobody has to "
+      "listen");
+  Plan p = recorder({{"location", g_dir + "/x%d.mp4"}});
+  p.elements[1] = El("e", "pngenc");
+  p.elements[2].factory = "splitmuxsink";
+  p.links[1].sink.name = "video";
+  r = Validate(p, 3000);
+  GPS_CHECK(!r.complete && r.refused.size() == 1);
+  Plan net;
+  net.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("t", "tcpclientsink", {{"port", "1"}})};
+  net.links = {Ln("v", "src", "t", "sink")};
+  r = Validate(net);
+  GPS_CHECK(r.status == Status::kOk && r.complete);
+}
+
 void RefusedLinks() {
   std::puts(
       "-- refused: the pad stays free and gets an end; a waiting sink times "
@@ -411,6 +456,7 @@ int main(int argc, char** argv) {
   RequestPads();
   SecondSinkAndUnknownData();
   Problems();
+  Places();
   RefusedLinks();
   TimingAndLive();
   SlowStart();

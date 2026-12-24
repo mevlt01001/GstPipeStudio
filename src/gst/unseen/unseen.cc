@@ -100,9 +100,10 @@ struct Unseen::Impl {
 
 Unseen::Unseen() : impl_(std::make_unique<Impl>()) {}
 
-void Unseen::Watch(_GstBus* bus) {
-  impl_->bus = GST_BUS(gst_object_ref(bus));
-  gst_bus_set_sync_handler(bus, &Impl::Hear, impl_.get(), nullptr);
+void Unseen::Watch(_GstElement* pipeline) {
+  impl_->bus = gst_element_get_bus(pipeline);
+  if (impl_->bus == nullptr) return;  // a single element has none
+  gst_bus_set_sync_handler(impl_->bus, &Impl::Hear, impl_.get(), nullptr);
 }
 
 Unseen::~Unseen() {

@@ -1,0 +1,408 @@
+// standin.cc – see standin.h.
+// SPDX-License-Identifier: MIT
+#include "gst/standin/standin.h"
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <gst/base/gstbasesink.h>
+#include <gst/gst.h>
+
+#include "gst/base/gst.h"
+#include "os/files/files.h"
+
+namespace gps::gst {
+namespace {
+
+// ---- which elements, and where they write
+
+// Whether an element's class has the word: "Sink/File", "Sink/Network".
+bool Says(GstElement* e, const char* word) {
+  const gchar* what = gst_element_class_get_metadata(
+      GST_ELEMENT_GET_CLASS(e), GST_ELEMENT_METADATA_KLASS);
+  return what != nullptr && std::strstr(what, word) != nullptr;
+}
+bool SaysItWrites(GstElement* e) {
+  return Says(e, "Sink") && (Says(e, "File") || Says(e, "Network"));
+}
+
+bool HasText(GstElement* e, const char* property) {
+  const GParamSpec* spec =
+      g_object_class_find_property(G_OBJECT_GET_CLASS(e), property);
+  return spec != nullptr && spec->value_type == G_TYPE_STRING;
+}
+
+std::string TextOf(GstElement* e, const char* property) {
+  gchar* text = nullptr;
+  g_object_get(e, property, &text, nullptr);
+  return Take(text);
+}
+
+// The property that says where a sink writes or sends, and what that is.
+struct Place {
+  const char* property;
+  const char* what;
+};
+std::optional<Place> PlaceOf(GstElement* sink) {
+  if (HasText(sink, "location")) {
+    return Place{"location", Says(sink, "Network") ? "address" : "file"};
+  }
+  if (HasText(sink, "socket-path")) return Place{"socket-path", "file"};
+  if (HasText(sink, "proto-lib")) {  // nvmsgbroker
+    return Place{"proto-lib", "library for its server"};
+  }
+  return std::nullopt;
+}
+
+// Some that write say it only by such a property (shmsink, rtmp2sink).
+bool Writes(GstElement* e) {
+  return SaysItWrites(e) || (GST_IS_BASE_SINK(e) && PlaceOf(e));
+}
+
+// A camera's source (rtspsrc, rtpsrc) has a sender inside: without its answers
+// the pictures may not come. Such a bin says that it is a source and no sink.
+bool AnswersACamera(GstElement* e) {
+  if (Says(e, "File")) return false;
+  for (GstObject* o = GST_OBJECT_PARENT(e); o != nullptr;
+       o = GST_OBJECT_PARENT(o)) {
+    if (GST_OBJECT_FLAG_IS_SET(o, GST_ELEMENT_FLAG_SOURCE) &&
+        !GST_OBJECT_FLAG_IS_SET(o, GST_ELEMENT_FLAG_SINK)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// What an element writes on the side, by the property that says where.
+struct Side {
+  const char* property;
+  bool folder = false;  // unset, it is the one the program runs in
+  bool needed = false;  // a run stops when it cannot be written
+  bool read = false;    // what is there is read as well
+};
+constexpr Side kPlaylist{"playlist-location", false,
+                         true};                   // hlssink, hlssink2
+constexpr Side kPieces{"location", false, true};  // the same
+constexpr Side kSides[] = {
+    {"mpd-root-path", true, true},                  // dashsink
+    {"smart-rec-dir-path", true},                   // nvurisrcbin
+    {"debug-payload-dir", true},                    // nvmsgconv
+    {"moov-recovery-file"},                         // qtmux, mp4mux
+    {"faststart-file"},                             // the same
+    {"fixed-output"},                               // qtmoovrecover
+    {"multipass-cache-file", false, false, true}};  // x264enc, vp9enc
+
+// ---- a sink that has started and does nothing
+
+class Keeper;
+
+// On an element: the Keeper that has looked at it.
+GQuark Mark() {
+  static const GQuark kMark = g_quark_from_static_string("gps-standin");
+  return kMark;
+}
+
+gboolean SinkStarts(GstBaseSink* sink);  // where a run would open its file
+
+GstBaseSinkClass* PlainSink() {
+  static auto* const kPlain =
+      static_cast<GstBaseSinkClass*>(g_type_class_ref(GST_TYPE_BASE_SINK));
+  return kPlain;
+}
+
+// A muxer asks first whether it can come back to the start, to finish its
+// header: in a file it can.
+gboolean AnswerLikeAFile(GstBaseSink* sink, GstQuery* query) {
+  if (GST_QUERY_TYPE(query) != GST_QUERY_SEEKING) {
+    return PlainSink()->query(sink, query);
+  }
+  GstFormat format = GST_FORMAT_UNDEFINED;
+  gst_query_parse_seeking(query, &format, nullptr, nullptr, nullptr);
+  gst_query_set_seeking(query, format, format == GST_FORMAT_BYTES, 0, -1);
+  return TRUE;
+}
+
+// The methods a class adds to GstElement's become those of plain, an ancestor.
+template <class Class>
+void TakeBack(Class* mine, const Class* plain) {
+  const GstElementClass element = mine->parent_class;
+  *mine = *plain;
+  mine->parent_class = element;
+}
+
+void StandInClass(gpointer klass, gpointer) {
+  auto* mine = GST_ELEMENT_CLASS(klass);
+  const GType kind = GST_IS_BASE_SINK_CLASS(klass) ? GST_TYPE_BASE_SINK
+                     : GST_IS_BIN_CLASS(klass)     ? GST_TYPE_BIN
+                                                   : GST_TYPE_ELEMENT;
+  const auto* plain = GST_ELEMENT_CLASS(g_type_class_ref(kind));
+  mine->elementfactory =
+      GST_ELEMENT_CLASS(g_type_class_peek_parent(klass))->elementfactory;
+  mine->get_state = plain->get_state;
+  mine->set_state = plain->set_state;
+  mine->change_state = plain->change_state;
+  mine->state_changed = plain->state_changed;
+  mine->set_bus = plain->set_bus;
+  mine->provide_clock = plain->provide_clock;
+  mine->set_clock = plain->set_clock;
+  mine->send_event = plain->send_event;
+  mine->query = plain->query;
+  mine->post_message = plain->post_message;
+  mine->set_context = plain->set_context;
+  if (kind == GST_TYPE_BIN) {
+    TakeBack(GST_BIN_CLASS(klass), GST_BIN_CLASS(plain));
+  }
+  if (kind == GST_TYPE_BASE_SINK) {
+    auto* sink = GST_BASE_SINK_CLASS(klass);
+    const bool file =
+        sink->query != PlainSink()->query &&
+        g_object_class_find_property(G_OBJECT_CLASS(klass), "location");
+    TakeBack(sink, PlainSink());
+    sink->start = &SinkStarts;
+    if (file) sink->query = &AnswerLikeAFile;
+  }
+}
+
+// One type for each original, and like any type for the life of the process.
+GType StandInFor(GType original) {
+  static std::mutex mutex;
+  const std::lock_guard<std::mutex> lock(mutex);
+  const std::string name = std::string("GpsStandIn") + g_type_name(original);
+  if (const GType known = g_type_from_name(name.c_str())) return known;
+  GTypeQuery size;
+  g_type_query(original, &size);
+  GTypeInfo info{};
+  info.class_size = static_cast<guint16>(size.class_size);
+  info.class_init = &StandInClass;
+  info.instance_size = static_cast<guint16>(size.instance_size);
+  return g_type_register_static(original, name.c_str(), &info,
+                                static_cast<GTypeFlags>(0));
+}
+
+// The element stays the one that links, signals and the pipeline know; only
+// its class changes, to one that adds nothing to an instance.
+void LeaveOutItsWork(GstElement* e) {
+  auto* instance = reinterpret_cast<GTypeInstance*>(e);
+  GTypeClass* original = instance->g_class;
+  instance->g_class = static_cast<GTypeClass*>(
+      g_type_class_ref(StandInFor(G_TYPE_FROM_CLASS(original))));
+  g_type_class_unref(original);
+}
+
+// ---- the pads of one that is no GstBaseSink
+
+GstFlowReturn LetGo(GstPad*, GstObject*, GstBuffer* buffer) {
+  gst_buffer_unref(buffer);
+  return GST_FLOW_OK;
+}
+GstFlowReturn LetGoList(GstPad*, GstObject*, GstBufferList* buffers) {
+  gst_buffer_list_unref(buffers);
+  return GST_FLOW_OK;
+}
+gboolean LetGoEvent(GstPad*, GstObject*, GstEvent* event) {
+  gst_event_unref(event);
+  return TRUE;
+}
+
+// A bin that sends by itself (rtspclientsink) makes what is behind a pad once
+// it is connected. Here the pad gets a sink, which takes what the pad accepts.
+void GiveAnEnd(GstPad* pad, GstPad*, gpointer) {
+  GstElement* bin = gst_pad_get_parent_element(pad);
+  GstElement* filter = gst_element_factory_make("capsfilter", nullptr);
+  GstElement* end = gst_element_factory_make("fakesink", nullptr);
+  GstCaps* accepts = gst_pad_query_caps(pad, nullptr);
+  g_object_set(filter, "caps", accepts, nullptr);
+  gst_caps_unref(accepts);
+  gst_bin_add_many(GST_BIN(bin), filter, end, nullptr);
+  gst_element_link(filter, end);
+  GstPad* in = gst_element_get_static_pad(filter, "sink");
+  gst_ghost_pad_set_target(GST_GHOST_PAD(pad), in);
+  gst_object_unref(in);
+  gst_element_sync_state_with_parent(end);
+  gst_element_sync_state_with_parent(filter);
+  gst_object_unref(bin);
+}
+
+gboolean CutOff(GstElement*, GstPad* pad, gpointer) {
+  if (!GST_PAD_IS_SINK(pad)) return TRUE;
+  if (!GST_IS_GHOST_PAD(pad)) {
+    gst_pad_set_chain_function(pad, &LetGo);
+    gst_pad_set_chain_list_function(pad, &LetGoList);
+    gst_pad_set_event_function(pad, &LetGoEvent);
+  } else if (gst_pad_is_linked(pad)) {
+    GiveAnEnd(pad, nullptr, nullptr);
+  } else {
+    g_signal_connect(pad, "linked", G_CALLBACK(&GiveAnEnd), nullptr);
+  }
+  return TRUE;
+}
+
+// ---- one pipeline
+
+class Keeper {
+ public:
+  void Watch(GstElement* pipeline) {
+    pipeline_ = GST_OBJECT(pipeline);
+    Look(pipeline);
+    if (!GST_IS_BIN(pipeline)) return;
+    g_signal_connect(pipeline, "deep-element-added", G_CALLBACK(&Added), this);
+    GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
+    while (gst_iterator_foreach(all, &Each, this) == GST_ITERATOR_RESYNC) {
+      gst_iterator_resync(all);
+    }
+    gst_iterator_free(all);
+  }
+
+  // What a run would say about the place the sink writes or sends to.
+  void CheckPlace(GstElement* sink) {
+    const auto place = PlaceOf(sink);
+    if (!place) return;
+    const std::string value = TextOf(sink, place->property);
+    if (!value.empty()) {
+      CheckFile(sink, place->property, FileIn(*place, value));
+    } else if (SaysItWrites(sink) ||
+               std::strcmp(place->property, "location") != 0) {
+      Tell(sink, place->property,
+           std::string(" has no ") + place->what + ": set its " +
+               place->property);
+    }
+  }
+
+  std::vector<StandIns::Problem> Problems() const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    return problems_;
+  }
+
+ private:
+  static void Added(GstBin*, GstBin*, GstElement* e, gpointer self) {
+    static_cast<Keeper*>(self)->Look(e);
+  }
+  static void Each(const GValue* value, gpointer self) {
+    static_cast<Keeper*>(self)->Look(GST_ELEMENT(g_value_get_object(value)));
+  }
+
+  void Look(GstElement* e) {
+    if (g_object_get_qdata(G_OBJECT(e), Mark()) != nullptr) return;
+    g_object_set_qdata(G_OBJECT(e), Mark(), this);
+    if (!Writes(e)) {
+      MoveSides(e);
+      return;
+    }
+    if (AnswersACamera(e)) return;
+    LeaveOutItsWork(e);
+    if (GST_IS_BASE_SINK(e)) return;  // it says when it starts
+    CheckPlace(e);
+    g_signal_connect(e, "pad-added", G_CALLBACK(&CutOff), nullptr);
+    gst_element_foreach_sink_pad(e, &CutOff, nullptr);
+  }
+
+  void MoveSides(GstElement* e) {
+    for (const Side& side : kSides) Move(e, side);
+    if (HasText(e, kPlaylist.property)) {
+      Move(e, kPlaylist);
+      Move(e, kPieces);
+    }
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(e),
+                                     "raw-output-file-write") != nullptr) {
+      g_object_set(e, "raw-output-file-write", FALSE, nullptr);  // nvinfer
+    }
+  }
+
+  // Has the element write in a folder of our own.
+  void Move(GstElement* e, const Side& side) {
+    if (!HasText(e, side.property)) return;
+    const std::string was = TextOf(e, side.property);
+    if (was.empty() && !side.folder) return;  // it writes none
+    if (side.needed) {
+      CheckFile(e, side.property,
+                !side.folder  ? was
+                : was.empty() ? "./"
+                              : was + "/");
+    }
+    std::string here = NewFolder();
+    if (!side.folder) here += was.substr(was.find_last_of('/') + 1);
+    if (side.read && os::Exists(was)) os::CopyFile(was, here);
+    g_object_set(e, side.property, here.c_str(), nullptr);
+  }
+
+  std::string NewFolder() {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (!folder_) folder_ = std::make_unique<os::TempFolder>("gps-check");
+    const std::string made =
+        folder_->path() + "/" + std::to_string(++folders_) + "/";
+    os::MakeFolder(made);
+    return made;
+  }
+
+  // The file a sink's place names; "" when it is somewhere else.
+  static std::string FileIn(const Place& place, const std::string& value) {
+    if (value.rfind("file://", 0) == 0) {
+      return Take(g_filename_from_uri(value.c_str(), nullptr, nullptr));
+    }
+    const bool is_file = std::strcmp(place.what, "file") == 0 &&
+                         value.find("://") == std::string::npos;
+    return is_file ? value : "";
+  }
+
+  void CheckFile(GstElement* e, const char* property, const std::string& file) {
+    // A pattern (frame%05d.jpg) is no file, but the folder it is in is one.
+    if (file.empty() || os::FolderOf(file).find('%') != std::string::npos) {
+      return;
+    }
+    if (auto why = os::WhyNotWritable(file)) Tell(e, property, ": " + *why);
+  }
+
+  // Names the element a user can change: the outermost one that has the
+  // property, and before it the one of the pipeline it is in.
+  void Tell(GstElement* e, const char* property, const std::string& what) {
+    GstObject *owner = GST_OBJECT(e), *named = owner;
+    for (GstObject* o = owner; o != nullptr && o != pipeline_;
+         o = GST_OBJECT_PARENT(o)) {
+      owner = o;
+      if (HasText(GST_ELEMENT(o), property)) named = o;
+    }
+    const std::string name = GST_OBJECT_NAME(owner);
+    std::string message = name;
+    if (named != owner) message += std::string(": ") + GST_OBJECT_NAME(named);
+    message += what;
+    const std::lock_guard<std::mutex> lock(mutex_);
+    if (std::none_of(problems_.begin(), problems_.end(),
+                     [&](const auto& p) { return p.message == message; })) {
+      problems_.push_back({name, message});
+    }
+  }
+
+  GstObject* pipeline_ = nullptr;
+  mutable std::mutex mutex_;  // elements come and start on any thread
+  std::unique_ptr<os::TempFolder> folder_;  // made when something goes there
+  int folders_ = 0;
+  std::vector<StandIns::Problem> problems_;
+};
+
+gboolean SinkStarts(GstBaseSink* sink) {
+  static_cast<Keeper*>(g_object_get_qdata(G_OBJECT(sink), Mark()))
+      ->CheckPlace(GST_ELEMENT(sink));
+  return TRUE;
+}
+
+}  // namespace
+
+struct StandIns::Impl {
+  Keeper keeper;
+};
+
+StandIns::StandIns() : impl_(std::make_unique<Impl>()) {}
+StandIns::~StandIns() = default;
+
+void StandIns::Watch(_GstElement* pipeline) { impl_->keeper.Watch(pipeline); }
+
+std::vector<StandIns::Problem> StandIns::Problems() const {
+  return impl_->keeper.Problems();
+}
+
+}  // namespace gps::gst

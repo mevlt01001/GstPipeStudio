@@ -1,0 +1,51 @@
+// standin.h – keeps a pipeline that is only looked at from writing a file or
+// sending anything.
+// Secret: which elements write or send, and what is left of one meanwhile. It
+// stays in its place with its name, pads and values, but of its own work
+// nothing is done: only what every sink does for the clock and the first
+// picture. What it accepts is still what is checked. What another element
+// writes on the side (a playlist, the notes of a first pass) goes to a folder
+// that is deleted. What a camera's source sends back to the camera is let
+// through: it asks for the pictures. An element that writes or sends, and says
+// so neither in its class nor by a property that names the place, is not known
+// here.
+// SPDX-License-Identifier: MIT
+#ifndef GPS_GST_STANDIN_STANDIN_H_
+#define GPS_GST_STANDIN_STANDIN_H_
+
+#include <memory>
+#include <string>
+#include <vector>
+
+struct _GstElement;
+
+namespace gps::gst {
+
+// Lives longer than the pipeline.
+class StandIns {
+ public:
+  struct Problem {
+    std::string element;  // of the pipeline itself: it is there or in it
+    std::string message;  // "filesink_1 has no file: set its location"
+  };
+
+  StandIns();
+  ~StandIns();
+  StandIns(const StandIns&) = delete;
+  StandIns& operator=(const StandIns&) = delete;
+
+  // Once, before it plays: what is in it, at any depth, and what comes later.
+  void Watch(_GstElement* pipeline);
+
+  // Where a run would stop: no place to write to is named, its folder is not
+  // there, it cannot be written. Known once the elements have started.
+  std::vector<Problem> Problems() const;
+
+ private:
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
+};
+
+}  // namespace gps::gst
+
+#endif  // GPS_GST_STANDIN_STANDIN_H_
