@@ -8,6 +8,7 @@
 #define GPS_UI_FINDER_FINDER_H_
 
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -45,6 +46,7 @@ class Finder : public QObject {
 
   ElementList& list() const { return *list_; }  // who shows it owns it
   CommandPalette& palette() const { return *palette_; }
+  const std::set<std::string>& own() const { return own_; }  // as last read
   // Read again. ready: GStreamer can be asked; the templates are there anyway.
   void Read(bool ready);
 
@@ -63,6 +65,7 @@ class Finder : public QObject {
   Window window_;
   ElementList* list_;
   CommandPalette* palette_;
+  std::set<std::string> own_;  // the factories the user made
   model::Stock stock_;
 };
 

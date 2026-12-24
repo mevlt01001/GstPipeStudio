@@ -26,6 +26,7 @@
 #include "doc/panechoice/panechoice.h"
 #include "doc/session/session.h"
 #include "doc/standing/standing.h"
+#include "doc/view/view.h"
 #include "model/graph/graph.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
@@ -58,6 +59,7 @@ class Document : public QWidget {
     std::function<bool()> engine_ready;
     doc::Backups* backups = nullptr;  // hot exit's; none: it is off
     std::string projects;             // doc::Session's list of them
+    std::function<doc::Own()> own = [] { return doc::Own(); };
   };
   explicit Document(Shared shared);
   Document(const Document&) = delete;
@@ -135,6 +137,7 @@ class Document : public QWidget {
   void OpenWanted(const std::string& path);  // a reference's template
   void FollowWanted(const std::string& box, const std::string& pad);
   void OwnWanted();                       // an element of one's own
+  void FileWanted();                      // a pipeline to open instead
   void MenuWanted(const QPoint& global);  // of the canvas's selection
 
  private:
@@ -155,6 +158,7 @@ class Document : public QWidget {
   doc::Library& library_;
   qtui::Prompt& prompt_;
   doc::Session session_;
+  std::function<doc::Own()> own_;  // the factories the user made
   int number_ = 1;
   int serial_;
   int busy_ = 0;

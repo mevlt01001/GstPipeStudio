@@ -68,6 +68,8 @@ Finder::Finder(QWidget* window, doc::Library& library,
 }
 
 void Finder::Read(bool ready) {
+  own_.clear();
+  for (const forge::Entry& e : window_.own()) own_.insert(e.spec.id);
   std::vector<std::string> templates;
   for (const doc::TemplateFile& t :
        window_.document().session().TemplateFiles()) {
@@ -88,9 +90,7 @@ void Finder::Read(bool ready) {
 
 void Finder::Stocked(const std::vector<model::FactoryEntry>& factories,
                      const std::vector<std::string>& templates) {
-  std::set<std::string> own;
-  for (const forge::Entry& e : window_.own()) own.insert(e.spec.id);
-  stock_ = model::Stock(factories, templates, own);
+  stock_ = model::Stock(factories, templates, own_);
   list_->Show(stock_);
 }
 

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -30,7 +31,8 @@ bool Among(const std::array<std::string_view, N>& names,
 
 }  // namespace
 
-Kind KindOf(const FactoryEntry& f) {
+Kind KindOf(const FactoryEntry& f, const std::set<std::string>& own) {
+  if (own.contains(f.factory)) return Kind::kOwn;
   if (Among(kQueues, f.factory)) return Kind::kQueue;
   if (Among(kBranches, f.factory)) return Kind::kBranch;
   if (f.is_source) return Kind::kSource;

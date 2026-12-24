@@ -88,6 +88,7 @@ class RunFlow : public QObject {
                     const std::string& otherwise);
   void Sampled(const engine::MetricsSample& sample);
   void Finished(const engine::RunResult& result);
+  void MarkBoxes();  // the slowest, those with a problem
 
   doc::Session& session_;
   engine::Engine& engine_;
@@ -101,6 +102,7 @@ class RunFlow : public QObject {
   bool slow_ = false;   // the check that runs has taken kSlowMs
   bool asked_ = false;  // for the check that is due or runs
   std::vector<doc::Problem> problems_;
+  doc::Finding finding_;
   std::optional<engine::RunResult> ended_;      // the last run, if it is this
                                                 // document's as it is now
   std::shared_ptr<engine::CancelToken> token_;  // of the check that runs

@@ -13,6 +13,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "doc/session/session.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
+#include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
 
 namespace gps::doc {
@@ -30,6 +32,7 @@ using Values = std::map<std::string, std::string>;
 
 struct ElementView {
   std::string name;
+  model::Kind kind;
   model::FactoryInfo info;
   Values values;   // its properties set
   Values outside;  // property -> the document's parameter that sets it
@@ -56,8 +59,13 @@ using Shown =
 Values ParametersOf(const Session& session);
 
 Pads PadsOf(const Session& session, Library& library);
-Shown BoxShows(const Session& session, Library& library,
-               const std::string& box);
+// own: the factories the user made.
+using Own = std::set<std::string>;
+// What each element is; of one whose factory is not known, nothing.
+std::map<std::string, model::Kind> KindsOf(const Session& session,
+                                           Library& library, const Own& own);
+Shown BoxShows(const Session& session, Library& library, const std::string& box,
+               const Own& own = {});
 Shown LinkShows(const Session& session, Library& library,
                 const model::SrcPadKey& link);
 // The caps each link carried at the last validation, those it saw.

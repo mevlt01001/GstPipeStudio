@@ -5,6 +5,9 @@
 #ifndef GPS_MODEL_KIND_KIND_H_
 #define GPS_MODEL_KIND_KIND_H_
 
+#include <set>
+#include <string>
+
 #include "model/catalog/catalog.h"
 
 namespace gps::model {
@@ -18,11 +21,12 @@ enum class Kind {
   kBranch,    // takes apart, or puts together
   kAi,        // looks for something in the picture
   kSound,     // changes sound
-  kOwn,       // made by the user, by whoever knows it
-  kTemplate,  // a pipeline used as one box, likewise
+  kOwn,       // made by the user
+  kTemplate,  // a pipeline used as one box, by whoever knows it
 };
 
-Kind KindOf(const FactoryEntry& factory);
+// own: the factories the user made.
+Kind KindOf(const FactoryEntry& factory, const std::set<std::string>& own = {});
 
 }  // namespace gps::model
 

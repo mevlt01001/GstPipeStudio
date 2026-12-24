@@ -41,6 +41,7 @@ INTERACTIVE = {
     "commands": "which command can be given now: a running pipeline, the last validation",
     "doc.arrangement": "where the boxes were put by hand: kept while the document is open, never saved",
     "doc.hotexit": "when a backup is written: a second after the last change",
+    "doc.lookup": "the boxes that fit what is being typed over the canvas; a file is searched with grep",
     "doc.pace": "how fast each box works, in words short enough for the box",
     "doc.panechoice": "which pane below the canvas is open",
     "doc.problems": "the last check's report as a list to click; gps-check prints the report itself",
@@ -48,7 +49,7 @@ INTERACTIVE = {
     "doc.trend": "the metrics of a run as they come: rates, each box's worst",
     "forge.draft": "what was typed in an element's tab while other programs may write its file",
     "doc.validationschedule": "when a validation starts after an edit",
-    "model.kind": "what sort of element it is, which its icon says",
+    "sight": "which part of the pipeline a view of some size shows",
     "model.stock": "the element list's groups; gps-inspect lists and searches by the same words",
 }
 

@@ -1,7 +1,7 @@
-// canvas.h – the document drawn and edited by hand.
-// Secret: how boxes, pads and links look and are hit, and how a drag becomes a
-// link, a move or a selection. It knows what to draw, not what is right: the
-// window gives what is asked to doc::Editor, which takes it or says why not.
+// canvas.h – the view of a document's pipeline, and the hands on it.
+// Secret: what the mouse and the keys do on it (choose, move, link, drop, pan,
+// zoom), which part of the drawing is seen when it, the view or what lies over
+// the view changes, and how often a flowing link is drawn.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_CANVAS_CANVAS_H_
 #define GPS_UI_CANVAS_CANVAS_H_
@@ -9,27 +9,23 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
-#include <variant>
-#include <vector>
 
-#include <QGraphicsScene>
 #include <QGraphicsView>
 #include <QObject>
 #include <QPoint>
 #include <QPointF>
-#include <QRectF>
+#include <QSize>
 #include <QString>
 #include <QTimer>
 
+#include "doc/arrangement/arrangement.h"
 #include "doc/diagram/diagram.h"
-#include "layoutengine/layoutengine.h"
-#include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
-#include "model/padkey/padkey.h"
 #include "qtui/dragged.h"
+#include "sight/sight.h"
+#include "ui/drawing/drawing.h"
 
 class QContextMenuEvent;
 class QDragEnterEvent;
@@ -37,48 +33,26 @@ class QDragLeaveEvent;
 class QDragMoveEvent;
 class QDropEvent;
 class QEvent;
-class QGraphicsRectItem;
-class QLabel;
-class QPainter;
-class QResizeEvent;
-class QGraphicsPathItem;
+class QHideEvent;
 class QKeyEvent;
 class QMouseEvent;
+class QPainter;
+class QRectF;
+class QResizeEvent;
+class QShowEvent;
 class QWheelEvent;
 class QWidget;
 
 namespace gps::ui {
 
-// Two or more elements or references.
-using Boxes = std::set<std::string>;
-// Nothing, an element or a reference (its name), a link (its src pad), or
-// several boxes.
-using Selection =
-    std::variant<std::monostate, std::string, model::SrcPadKey, Boxes>;
-// The boxes of it: none, one or several.
-Boxes BoxesIn(const Selection& selection);
-Selection Of(const Boxes& boxes);  // the other way
-
-// Where every box goes, for the sizes they are drawn in. by_hand: the view
-// stays where it is when they change.
+// Where every box goes, for the sizes they are drawn in, in rows no wider than
+// width. by_hand: the user put them there, however wide the view is.
 struct Layout {
-  std::map<std::string, layoutengine::Placed> places;
+  doc::Places places;
   bool by_hand = false;
 };
 using Placer = std::function<Layout(
-    const model::Graph&, const std::map<std::string, doc::BoxSize>&)>;
-// The pads of each box: an element's templates, a reference's open pads
-// (doc::OpenPads). A pad a link names that is not here is drawn too.
-using Pads = doc::Pads;
-// Lines drawn under a box (a run's numbers), by box.
-using Notes = std::map<std::string, std::vector<std::string>>;
-
-// Short lines beside a link's middle, and all of it where the mouse rests.
-struct LinkNote {
-  std::vector<std::string> lines;
-  std::string help;
-};
-using LinkNotes = std::map<model::SrcPadKey, LinkNote>;
+    const model::Graph&, const std::map<std::string, doc::BoxSize>&, double)>;
 
 class CanvasView : public QGraphicsView {
   Q_OBJECT
@@ -91,27 +65,40 @@ class CanvasView : public QGraphicsView {
 
   void SetPlacer(Placer placer) { placer_ = std::move(placer); }  // before Show
   // Draws it anew; a selection that is gone is told as Selected(nothing).
-  void Show(const model::Graph& graph, const Pads& pads);
-  // Lines under the boxes until the next ShowNotes; {} takes them away. The
-  // boxes are placed anew to make room. help: said where the mouse rests on
-  // them.
-  void ShowNotes(const Notes& notes, const std::string& help = "");
-  // Until the next ShowLinkNotes. One that would lie over a box or another is
-  // not drawn; its help is still said.
-  void ShowLinkNotes(const LinkNotes& notes);
+  void Show(const model::Graph& graph, const Pads& pads, const Kinds& kinds);
   void Redraw();  // the same document: its places changed
-  void Select(const Selection& selection);  // and shows it; no Selected
+  // What a run and a check say of it, until they are told again (ui.drawing).
+  void ShowPaces(const Paces& paces);
+  void ShowMarks(const Marks& marks) { drawing_.ShowMarks(marks); }
+  void ShowWords(const LinkNotes& notes) { drawing_.ShowWords(notes); }
+  void Light(const std::optional<Boxes>& boxes) { drawing_.Light(boxes); }
+
+  void Select(const Selection& selection);  // and reveals it; no Selected
+  void Reveal(const Selection& selection);  // the view turns to it
   void SelectAll();                         // told as Selected
-  // The links flow (dashes that move) while a pipeline runs.
+  const Selection& selection() const { return selection_; }
+  // A button is down on it, or was and may be the first of two: what a
+  // selection opens waits for LetGo.
+  bool held() const { return pressed_ || let_go_.isActive(); }
+
+  // It runs: something passes along the links. They move while they are seen
+  // and the desktop lets things move.
   void Flow(bool on);
   bool Flowing() const { return flowing_; }
-  // 1 is life size; kept between 25% and 300%. Fit shows every box.
+
+  // 1 is life size. Until the user turns to a part of it, the whole pipeline
+  // is seen, however the view changes, unless it would be too small to read.
   void Zoom(double factor);
   void ZoomBy(double steps);  // a press of + or -, a notch of the wheel
   double ZoomLevel() const;
-  void Fit();
-  const Selection& selection() const { return selection_; }
+  void Fit();   // all of it, however small, and from now on again
+  void Open();  // another document: as Fit, not smaller than it can be read
+  // Something lies over it: this wide at its right, this high at its foot. What
+  // is selected is not left under it.
+  void Cover(int right, int foot);
 
+  bool empty() const { return drawing_.empty(); }
+  const Drawing& drawing() const { return drawing_; }
   // Where a pad's dot or a selection is, in the view's coordinates (the
   // window's hints, and tests).
   std::optional<QPoint> PadPoint(const std::string& box,
@@ -120,6 +107,8 @@ class CanvasView : public QGraphicsView {
 
  signals:
   void Selected(const gps::ui::Selection& selection);
+  void LetGo();
+  void Seen();  // another part of it, or in another size
   // sink_pad "": the box, not one of its pads.
   void LinkWanted(const std::string& src, const std::string& src_pad,
                   const std::string& sink, const std::string& sink_pad);
@@ -134,8 +123,6 @@ class CanvasView : public QGraphicsView {
                QPointF at);
   // A src pad was clicked, or dragged to an empty place: what comes next?
   void FollowWanted(const std::string& box, const std::string& pad);
-  void BeginWanted();  // the empty canvas's buttons: a test picture,
-  void OwnWanted();    // an element of one's own
   // A right click; what is under it is selected by then.
   void MenuWanted(const QPoint& global);
 
@@ -154,33 +141,11 @@ class CanvasView : public QGraphicsView {
   void contextMenuEvent(QContextMenuEvent* event) override;
   bool viewportEvent(QEvent* event) override;  // its tooltips
   void drawBackground(QPainter* painter, const QRectF& rect) override;
-  void resizeEvent(QResizeEvent* event) override;  // the zoom keeps its corner
+  void resizeEvent(QResizeEvent* event) override;
+  void showEvent(QShowEvent* event) override;
+  void hideEvent(QHideEvent* event) override;
 
  private:
-  struct Row {
-    std::string pad;
-    bool is_src = false;
-    QPointF dot;        // in the scene
-    bool next = false;  // a src pad no link names: a "+" stands beside it
-  };
-  struct Box {
-    std::string id;
-    QRectF rect;
-    std::vector<Row> rows;
-    QGraphicsPathItem* frame = nullptr;
-    QRectF notes = {};
-  };
-  struct Link {
-    model::SrcPadKey src;
-    QGraphicsPathItem* item = nullptr;
-  };
-  struct Drag {
-    std::string box;
-    std::string pad;
-    QPointF from;
-    QGraphicsPathItem* line = nullptr;
-  };
-
   struct Move {  // boxes dragged
     std::string grabbed;
     Boxes boxes;
@@ -192,46 +157,51 @@ class CanvasView : public QGraphicsView {
   struct Marquee {  // boxes selected by a rectangle
     QPointF from;
     Boxes with;  // selected before, and kept
-    QGraphicsRectItem* item = nullptr;
   };
+
+  void Place();                  // every box where the placer has it
+  void PlaceAnew();              // after a change of the width: if it differs
+  double WidthOfRows() const;    // for the placer
+  sight::View ViewSize() const;  // of what nothing lies over at the foot
+  sight::Sight Now() const;      // what is seen
+  void LookAt(sight::Sight sight);
+  void Settle();  // what is to be seen now
+  void ByHand();  // the user looks where he likes
 
   void MoveTo(QPointF at);
   void MarkTo(QPointF at);
   bool StopDrag();  // whatever is dragged is let go of; false: nothing was
-  void Bound(bool by_hand);  // how far the view goes
-  const Box* BoxAt(QPointF point) const;
-  const Row* PadAt(QPointF point, const Box** box) const;
-  const Link* LinkAt(QPointF point) const;
-  Selection Under(QPointF point) const;
-  void Hover(const Selection& over);  // where a dragged one would go
-  QString TipAt(QPointF point) const;
-  void DrawLinkNotes();
-  void PlaceOverlays();
-  const Box* FindBox(const std::string& id) const;
+  void Release(QPointF at);
+  void TellLetGo();
   void Choose(const Selection& selection);  // Select, and told if it changed
-  void Paint();                             // the selection's look
+  void Hover(const Selection& over);        // where a dragged one would go
+  void Pass();  // the dashes go on, where they are seen
+  void RunTimer();
 
-  QGraphicsScene scene_;
-  model::Graph graph_;  // what Show drew, to draw it again with notes
-  Pads pads_;
-  Notes notes_;
-  LinkNotes link_notes_;
-  std::vector<Box> boxes_;
-  std::vector<Link> links_;
+  Drawing drawing_;
+  model::Graph graph_;  // what Show drew, to place it again
+  Placer placer_;
+  double width_ = 0;  // the rows' when they were placed
+  bool by_hand_ = false;
+
+  bool whole_ = true;  // the user has not turned to a part of it
+  double least_ = sight::kReadable;
+  int covered_ = 0;
+  int foot_ = 0;
+
   Selection selection_;
   Selection over_;  // a dragged one is over it
-  std::string notes_help_;
-  std::optional<Drag> drag_;
+  std::optional<Drawing::Pad> link_from_;
   std::optional<Move> move_;
   std::optional<Marquee> marquee_;
   std::optional<QPoint> pan_;  // the middle button's last place
-  Placer placer_;
+  bool pressed_ = false;
+  std::string clicked_;  // the box the last press was on
+  QTimer let_go_;
+
   bool flowing_ = false;
-  double flow_ = 0;  // the dashes' offset
+  bool moves_ = true;  // the desktop lets things move
   QTimer flow_timer_;
-  QWidget* zoom_bar_;  // −, the zoom, +, fit
-  QLabel* zoom_label_;
-  QWidget* begin_;  // on the empty canvas: how to begin
 };
 
 }  // namespace gps::ui

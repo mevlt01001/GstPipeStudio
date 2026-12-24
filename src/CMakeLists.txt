@@ -9,7 +9,7 @@ gps_map_block(testing "${GPS_SRC_ROOT}/testing/check.h" "${testing_libs}")
 add_subdirectory(testing)
 
 foreach(module
-        commands layoutengine geometry routing json calls cppliteral identifier search
+        commands layoutengine geometry routing sight json calls cppliteral identifier search
         os/cli os/clock os/files os/process os/places os/machine os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store
@@ -19,7 +19,7 @@ foreach(module
         engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor
         doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
         doc/session doc/validationschedule doc/library doc/environment doc/support doc/trend doc/backups doc/versions
-        doc/pace doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view doc/problems doc/standing doc/panechoice
+        doc/pace doc/timeline doc/hotexit doc/diagram doc/arrangement doc/lookup doc/view doc/problems doc/standing doc/panechoice
         wire
         ai/bridge ai/transport ai/audit ai/clients
         ship/manifest ship/module ship/package
@@ -34,7 +34,8 @@ endforeach()
 if(Qt6_FOUND)
     foreach(module
             qtui ui/look ui/dock
-            ui/codeview ui/blocksview ui/definitionform ui/trialview ui/chart ui/panes ui/elementstudio ui/canvas ui/elementlist ui/inspector ui/stage
+            ui/codeview ui/blocksview ui/definitionform ui/trialview ui/chart ui/panes ui/elementstudio
+            ui/boxart ui/linkart ui/drawing ui/canvas ui/zoombar ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist
             ui/topbar ui/sidebar ui/history ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/window
             programs/gstpipestudio)

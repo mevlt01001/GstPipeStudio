@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: MIT
 #include "ui/canvas/canvas.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,24 +20,27 @@
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
-#include <QGraphicsItem>
-#include <QGraphicsScene>
+#include <QEvent>
 #include <QMimeData>
+#include <QObject>
+#include <QPaintEvent>
 #include <QPoint>
-#include <QString>
+#include <QRect>
 #include <QTest>
-#include <QToolButton>
 #include <Qt>
 
 #include "doc/diagram/diagram.h"
 #include "layoutengine/layoutengine.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
+#include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
 #include "qtui/dragged.h"
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/boxart/boxart.h"
+#include "ui/drawing/drawing.h"
 
 namespace model = gps::model;
 using gps::testing::Shoot;
@@ -78,6 +80,39 @@ const Pads kPads = {
     {"q", {Pad("sink", false), Pad("src", true)}},
     {"k", {Pad("sink", false)}},
     {"cam#1", {Pad("v.src", true)}},
+};
+
+const gps::ui::Kinds kKinds = {{"v", model::Kind::kSource},
+                               {"t", model::Kind::kBranch},
+                               {"q", model::Kind::kQueue},
+                               {"k", model::Kind::kSink}};
+
+constexpr int kDrawnMs = 60;   // what was changed is drawn by then
+constexpr int kStepsMs = 400;  // the dashes went on, a few times
+
+double HeightOf(const CanvasView& canvas, const char* box) {
+  return canvas.drawing().RectOf(Selection(box))->height();
+}
+
+// How much of the canvas is painted, in pixels, and how often.
+class Painted : public QObject {
+ public:
+  explicit Painted(CanvasView& canvas) {
+    canvas.viewport()->installEventFilter(this);
+  }
+  int area = 0;
+  int times = 0;
+
+ protected:
+  bool eventFilter(QObject* watched, QEvent* event) override {
+    if (event->type() == QEvent::Paint) {
+      ++times;
+      for (const QRect& r : static_cast<QPaintEvent*>(event)->region()) {
+        area += r.width() * r.height();
+      }
+    }
+    return QObject::eventFilter(watched, event);
+  }
 };
 
 // A link asked for, as LinkWanted's four words (a macro takes no braces).
@@ -130,22 +165,8 @@ int main(int argc, char** argv) {
                      followed.push_back(box + "." + pad);
                    });
 
-  std::puts("-- an empty canvas says how to begin");
-  int begun = 0;
-  QObject::connect(&canvas, &CanvasView::BeginWanted, [&] { ++begun; });
-  canvas.Show(Graph{}, {});
-  auto* begin = canvas.findChild<QToolButton*>("Primary");
-  GPS_CHECK(begin && begin->isVisible());
-  Shoot(canvas, "canvas-empty");
-  if (begin) begin->click();
-  GPS_CHECK_EQ(begun, 1);
-  int own = 0;
-  QObject::connect(&canvas, &CanvasView::OwnWanted, [&] { ++own; });
-  if (auto* b = canvas.findChild<QToolButton*>("LinkButton")) b->click();
-  GPS_CHECK_EQ(own, 1);
-
   std::puts("-- every element and reference is a box with its pads");
-  canvas.Show(Document(true), kPads);
+  canvas.Show(Document(true), kPads, kKinds);
   for (const auto& [box, pad] :
        std::vector<std::pair<std::string, std::string>>{{"v", "src"},
                                                         {"t", "src_%u"},
@@ -156,7 +177,6 @@ int main(int argc, char** argv) {
   }
   GPS_CHECK(canvas.PadPoint("v", "src")->x() <
             canvas.PadPoint("t", "sink")->x());
-  GPS_CHECK(begin && !begin->isVisible());
   Shoot(canvas, "canvas");
 
   std::puts("-- a press selects a box, a link, or nothing");
@@ -222,17 +242,17 @@ int main(int argc, char** argv) {
   canvas.Select(Selection("t"));
   GPS_CHECK(canvas.selection() == Selection("t"));
   const std::size_t told = selected.size();
-  canvas.Show(Document(false), kPads);
+  canvas.Show(Document(false), kPads, kKinds);
   GPS_CHECK(selected.size() == told + 1 &&
             std::holds_alternative<std::monostate>(selected.back()));
   GPS_CHECK(!canvas.PadPoint("t", "sink"));
   canvas.Select(Selection("q"));
-  canvas.Show(Document(false), kPads);
+  canvas.Show(Document(false), kPads, kKinds);
   GPS_CHECK(selected.size() == told + 1 &&
             canvas.selection() == Selection("q"));
 
   std::puts("-- a drag moves a box, or all that are selected");
-  canvas.Show(Document(true), kPads);
+  canvas.Show(Document(true), kPads, kKinds);
   canvas.Select(std::monostate{});
   gps::ui::Boxes moved;
   double dx = 0;
@@ -243,8 +263,8 @@ int main(int argc, char** argv) {
                      dx = x;
                      dy = y;
                    });
-  const QPoint t = *canvas.Where(Selection("t"));
-  const QPoint t_was = *canvas.PadPoint("t", "sink");
+  QPoint t = *canvas.Where(Selection("t"));
+  QPoint t_was = *canvas.PadPoint("t", "sink");
   Drag(canvas, t, t + QPoint(3, 0));  // a click whose hand shook
   GPS_CHECK(moved.empty() && canvas.selection() == Selection("t"));
   Drag(canvas, t, t + QPoint(30, 90));
@@ -289,12 +309,15 @@ int main(int argc, char** argv) {
   GPS_CHECK(canvas.selection() == Selection());
   canvas.SelectAll();
   GPS_CHECK_EQ(gps::ui::BoxesIn(canvas.selection()).size(), 5U);
-  canvas.Show(Document(false), kPads);  // t is gone: the others stay selected
+  canvas.Show(Document(false), kPads,
+              kKinds);  // t is gone: the others stay selected
   GPS_CHECK_EQ(gps::ui::BoxesIn(canvas.selection()).size(), 4U);
 
   std::puts("-- Escape lets go of what is dragged");
-  canvas.Show(Document(true), kPads);
+  canvas.Show(Document(true), kPads, kKinds);
   moved.clear();
+  t_was = *canvas.PadPoint("t", "sink");
+  t = *canvas.Where(Selection("t"));
   QTest::mousePress(canvas.viewport(), Qt::LeftButton, {}, t);
   QTest::mouseMove(canvas.viewport(), t + QPoint(40, 40));
   GPS_CHECK(*canvas.PadPoint("t", "sink") != t_was);  // seen on its way
@@ -310,8 +333,9 @@ int main(int argc, char** argv) {
       {"q", {400, 0}},
       {"k", {600, 0}},
       {"cam#1", {0, 200}}};
-  canvas.SetPlacer(
-      [&](const Graph&, const auto&) { return gps::ui::Layout{places, true}; });
+  canvas.SetPlacer([&](const Graph&, const auto&, double) {
+    return gps::ui::Layout{places, true};
+  });
   canvas.Redraw();
   const QPoint still = *canvas.PadPoint("v", "src");
   for (const double x : {900.0, 3000.0, -2000.0}) {
@@ -330,48 +354,83 @@ int main(int argc, char** argv) {
   GPS_CHECK(back.y() > canvas.Where(Selection("t"))->y() + 20 &&
             back.y() > canvas.Where(Selection("q"))->y() + 20);
   Shoot(canvas, "canvas-back");
-  canvas.SetPlacer([](const Graph& g, const auto& sizes) {
-    return gps::ui::Layout{gps::doc::Placement(g, sizes), false};
+  canvas.SetPlacer([](const Graph& g, const auto& sizes, double width) {
+    return gps::ui::Layout{gps::doc::Placement(g, sizes, {}, width), false};
   });
   canvas.Select(Selection("q"));
   selected.clear();
 
-  std::puts("-- notes under a box make room; {} takes them away");
-  canvas.Show(Document(true), kPads);
+  std::puts("-- while it runs a box says how fast it works, and makes room");
+  canvas.Show(Document(true), kPads, kKinds);
   const QPoint before = *canvas.PadPoint("k", "sink");
-  canvas.ShowNotes({{"v", {"Processing  1.2 ms", "Drop  0.0 %", "Age  —"}},
-                    {"cam#1", {"Max processing  3.0 ms"}}});
-  GPS_CHECK(canvas.PadPoint("v", "src") && canvas.PadPoint("cam#1", "v.src") &&
+  const double high = HeightOf(canvas, "v");
+  canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04}},
+                    {"q", {"waits 210 ms", "30 /s", -1}},
+                    {"t", {"71 ms", "14 /s", 1}}});
+  GPS_CHECK(HeightOf(canvas, "v") > high &&
+            HeightOf(canvas, "k") == HeightOf(canvas, "v") &&
             canvas.selection() == Selection("q"));
-  Shoot(canvas, "canvas-notes");
-  canvas.ShowNotes({});
-  GPS_CHECK(*canvas.PadPoint("k", "sink") == before);
+  canvas.ShowMarks(
+      {{"t", gps::ui::Mark::kSlowest}, {"k", gps::ui::Mark::kProblem}});
+  canvas.Flow(true);
+  Shoot(canvas, "canvas-running");
+  canvas.Flow(false);
+  canvas.ShowMarks({});
+  canvas.ShowPaces({});
+  GPS_CHECK(HeightOf(canvas, "v") == high &&
+            *canvas.PadPoint("k", "sink") == before);
+
+  std::puts("-- what does not change is not drawn again");
+  canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04}}});
+  QTest::qWait(kDrawnMs);
+  Painted painted(canvas);
+  canvas.ShowPaces({{"v", {"1.2 ms", "30 /s", 0.04}}});
+  QTest::qWait(kDrawnMs);
+  GPS_CHECK_EQ(painted.area, 0);
+  canvas.ShowPaces({{"v", {"1.4 ms", "30 /s", 0.05}}});
+  QTest::qWait(kDrawnMs);
+  GPS_CHECK(painted.area > 0 && painted.area < canvas.width() * 40);
+  painted.area = 0;
+  canvas.Flow(true);  // the lines, not what is between them
+  QTest::qWait(kDrawnMs);
+  painted.area = 0;
+  painted.times = 0;
+  QTest::qWait(kStepsMs);
+  GPS_CHECK(painted.times > 0 && painted.area / painted.times <
+                                     canvas.width() * canvas.height() / 9);
+  canvas.hide();
+  painted.times = 0;
+  QTest::qWait(kStepsMs);
+  GPS_CHECK_EQ(painted.times, 0);  // nobody sees it
+  canvas.show();
+  canvas.Flow(false);
+  canvas.ShowPaces({});
 
   std::puts("-- words on a link: drawn where there is room, said anyway");
-  const auto written = [&canvas](const QString& text) {
-    const auto items = canvas.scene()->items();
-    return std::ranges::count_if(items, [&text](const QGraphicsItem* i) {
-      const auto* t = qgraphicsitem_cast<const QGraphicsSimpleTextItem*>(i);
-      return t != nullptr && t->text() == text;
-    });
-  };
-  canvas.ShowLinkNotes(
-      {{{"v", "src", -1}, {{"1280×720", "NV12 · 30 fps"}, "all of it"}},
-       {{"t", "src_%u", 0}, {{"640×480"}, "more"}},
-       {{"gone", "src", -1}, {{"no link"}, ""}}});
-  GPS_CHECK(written("1280×720") == 1 && written("640×480") == 1 &&
-            written("no link") == 0);
+  const auto drawn = [&canvas] { return canvas.drawing().items().size(); };
+  const auto without = drawn();
+  canvas.ShowWords({{{"v", "src", -1}, {{"1280×720", "NV12"}, "all of it"}},
+                    {{"t", "src_%u", 0}, {{"640×480"}, "more"}},
+                    {{"gone", "src", -1}, {{"no link"}, ""}}});
+  GPS_CHECK_EQ(drawn(), without + 2);
   GPS_CHECK(*canvas.PadPoint("k", "sink") == before);  // nothing moved
-  Shoot(canvas, "canvas-link-notes");
-  canvas.Show(Document(true), kPads);
-  GPS_CHECK(written("1280×720") == 1);  // kept while the document changes
-  canvas.ShowLinkNotes({});
-  GPS_CHECK(written("1280×720") == 0);
+  GPS_CHECK_EQ(canvas.drawing().TipAt(*canvas.drawing().MiddleOf(
+                   model::SrcPadKey{"v", "src", -1})),
+               "all of it");
+  Shoot(canvas, "canvas-words");
+  canvas.Show(Document(true), kPads, kKinds);
+  GPS_CHECK_EQ(drawn(), without + 2);  // kept while the document changes
+  canvas.ShowWords({});
+  GPS_CHECK_EQ(drawn(), without);
+
+  std::puts("-- what is looked for is lit, the rest fades");
+  canvas.Light(gps::ui::Boxes{"q"});
+  Shoot(canvas, "canvas-find");
+  canvas.Light(std::nullopt);
 
   std::puts("-- links flow while running; the zoom keeps its bounds");
   canvas.Flow(true);
   GPS_CHECK(canvas.Flowing());
-  Shoot(canvas, "canvas-flowing");
   canvas.Flow(false);
   GPS_CHECK(!canvas.Flowing());
   canvas.Zoom(10);

@@ -14,8 +14,8 @@
 namespace gps::doc {
 
 struct Pace {
-  std::string works;  // "6.1 ms", "waits 210 ms"; "–": not known
-  std::string rate;   // "25 /s"; "": not known
+  std::string works = "–";  // "6.1 ms", "waits 210 ms"; "–": not known
+  std::string rate;         // "25 /s"; "": not known
   double share = -1;  // of the time between two pictures: 1 is all of it, it
                       // holds the others up; negative: not known
   bool operator==(const Pace&) const = default;

@@ -20,15 +20,18 @@
 #include "doc/view/view.h"
 #include "qtui/icons.h"
 #include "qtui/theme.h"
+#include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
+#include "ui/findbar/findbar.h"
 #include "ui/inspector/inspector.h"
+#include "ui/zoombar/zoombar.h"
 
 namespace gps::ui {
 namespace {
 
 constexpr int kEdge = 12;  // from the canvas's edges
 constexpr int kInspector = 300;
-constexpr int kUnderInspector = 44;  // the zoom's room
+constexpr int kFoot = 44;  // the zoom's room, under the inspector too
 
 }  // namespace
 
@@ -54,14 +57,21 @@ class Stage::Shadow : public QWidget {
   }
 };
 
-Stage::Stage(CanvasView* canvas, QWidget* parent)
+Stage::Stage(CanvasView* canvas, FindBar* find, QWidget* parent)
     : QWidget(parent),
       canvas_(canvas),
       shadow_(new Shadow(this)),
       inspector_(new Inspector(this)),
+      find_(find),
+      zoom_(new ZoomBar(canvas, this)),
+      begin_(new BeginPage(this)),
       outside_(new QToolButton(this)) {
   canvas_->setParent(this);
   canvas_->lower();
+  find_->setParent(this);
+  find_->hide();
+  connect(canvas_, &CanvasView::Seen, this,
+          [this] { begin_->setVisible(canvas_->empty()); });
   outside_->setObjectName("Outside");
   outside_->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
   outside_->setIcon(qtui::IconOf(qtui::Icon::kOutside, qtui::Ink::kMuted));
@@ -116,7 +126,16 @@ void Stage::Place() {
   canvas_->setGeometry(rect());
   const int wide = std::min(kInspector, width() - (2 * kEdge));
   inspector_->setGeometry(width() - wide - kEdge, kEdge, wide,
-                          height() - (2 * kEdge) - kUnderInspector);
+                          height() - (2 * kEdge) - kFoot);
+  const int covered = inspector_->isHidden() ? 0 : wide + kEdge;
+  canvas_->Cover(covered, kFoot);
+  zoom_->adjustSize();
+  zoom_->move(width() - zoom_->width() - kEdge,
+              height() - zoom_->height() - kEdge);
+  find_->adjustSize();
+  find_->move(std::max((width() - covered - find_->width()) / 2, kEdge), kEdge);
+  begin_->adjustSize();
+  begin_->move(rect().center() - begin_->rect().center());
   shadow_->setGeometry(
       inspector_->geometry().adjusted(-Shadow::kReach, -Shadow::kReach + 3,
                                       Shadow::kReach, Shadow::kReach + 3));

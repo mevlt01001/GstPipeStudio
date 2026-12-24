@@ -283,8 +283,8 @@ bool Inspector::Show(const doc::Shown& shown) {
   };
   if (const auto* e = std::get_if<doc::ElementView>(&shown)) {
     const std::vector<model::PropertyInfo> all = Editable(e->info.properties);
-    if (Begin(e->name, WhatItIs(e->info.entry),
-              LookOf(model::KindOf(e->info.entry)), NamesOf(all))) {
+    if (Begin(e->name, WhatItIs(e->info.entry), LookOf(e->kind),
+              NamesOf(all))) {
       for (const model::PropertyInfo& p : all) Add(p, change, true);
       if (all.empty()) AddWords("It has nothing to set.");
     }

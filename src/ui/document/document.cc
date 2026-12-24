@@ -34,12 +34,15 @@
 #include "model/padkey/padkey.h"
 #include "os/clock/clock.h"
 #include "qtui/dragged.h"
+#include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
 #include "ui/disknotice/disknotice.h"
 #include "ui/dock/dock.h"
+#include "ui/drawing/drawing.h"
 #include "ui/editflow/editflow.h"
 #include "ui/exportflow/exportflow.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/findbar/findbar.h"
 #include "ui/inspector/inspector.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
@@ -57,13 +60,17 @@ Document::Document(Shared shared)
       prompt_(shared.prompt),
       session_(library_, std::move(shared.template_libraries),
                std::move(shared.projects)),
+      own_(std::move(shared.own)),
       serial_([] {
         static int last = 0;
         return ++last;
       }()),
       disk_(new DiskNotice(session_, [this] { return CanChange(); })),
       canvas_(new CanvasView),
-      stage_(new Stage(canvas_)),
+      stage_(new Stage(canvas_, new FindBar(canvas_,
+                                            [this]() -> const model::Graph& {
+                                              return session_.graph();
+                                            }))),
       dock_(new Dock(stage_)),
       problems_(new ProblemsPane),
       live_(new LivePane),
@@ -116,9 +123,10 @@ Document::Document(Shared shared)
     });
   }
   canvas_->SetPlacer([this](const model::Graph& graph,
-                            const std::map<std::string, doc::BoxSize>& sizes) {
+                            const std::map<std::string, doc::BoxSize>& sizes,
+                            double width) {
     doc::Arrangement& arrangement = edits_.arrangement();
-    const doc::Places places = arrangement.Place(graph, sizes);
+    const doc::Places places = arrangement.Place(graph, sizes, width);
     return Layout{places, arrangement.ByHand()};
   });
   Lay();
@@ -178,6 +186,7 @@ void Document::Connect() {
     ShowSelection();
     emit StateChanged();
   });
+  connect(canvas_, &CanvasView::LetGo, this, [this] { ShowSelection(); });
   connect(canvas_, &CanvasView::LinkWanted, this,
           [this](const std::string& src, const std::string& src_pad,
                  const std::string& sink, const std::string& sink_pad) {
@@ -198,10 +207,17 @@ void Document::Connect() {
           });
   connect(canvas_, &CanvasView::MenuWanted, this,
           [this](const QPoint& at) { emit MenuWanted(at); });
-  connect(canvas_, &CanvasView::BeginWanted, this, [this] {
+  connect(&stage_->begin(), &BeginPage::TestPictureWanted, this, [this] {
     files_.Begin(forge::TestPicture() + " ! videoconvert ! autovideosink");
   });
-  connect(canvas_, &CanvasView::OwnWanted, this, [this] { emit OwnWanted(); });
+  connect(&stage_->begin(), &BeginPage::OwnWanted, this,
+          [this] { emit OwnWanted(); });
+  connect(&stage_->begin(), &BeginPage::OpenWanted, this,
+          [this] { emit FileWanted(); });
+  connect(&stage_->find(), &FindBar::Turned, this, [this] {
+    ShowSelection();
+    emit StateChanged();
+  });
   connect(canvas_, &CanvasView::DeleteWanted, this,
           [this] { Do(Command::kDelete); });
   connect(canvas_, &CanvasView::OpenWanted, this,
@@ -271,6 +287,9 @@ void Document::Do(Command command) {
       break;
     case Command::kExport:
       exports_.Export();
+      break;
+    case Command::kFind:
+      stage_->find().Open();
       break;
     case Command::kSelectAll:
       canvas_->SelectAll();
@@ -345,6 +364,7 @@ void Document::Opened() {
   problems_->Show({}, "Not checked yet: press Check.");
   edits_.WithFactories(doc::FactoriesOf(session_, session_.graph()), [this] {
     ShowDocument();
+    canvas_->Open();
     runs_.CheckNow(false);
   });
 }
@@ -468,16 +488,19 @@ void Document::Changed() {
 
 void Document::ShowDocument() {
   runs_.Forget();  // a run's numbers are of the document it ran
-  canvas_->Show(session_.graph(), doc::PadsOf(session_, library_));
+  canvas_->Show(session_.graph(), doc::PadsOf(session_, library_),
+                doc::KindsOf(session_, library_, own_()));
+  stage_->find().Again();
   ShowSelection();
   emit StateChanged();
 }
 
 void Document::ShowSelection() {
+  if (canvas_->held()) return;  // nothing comes under a hand that drags
   const Selection& s = canvas_->selection();
   doc::Shown shown;
   if (const auto* box = std::get_if<std::string>(&s)) {
-    shown = doc::BoxShows(session_, library_, *box);
+    shown = doc::BoxShows(session_, library_, *box, own_());
   } else if (const auto* link = std::get_if<model::SrcPadKey>(&s)) {
     shown = doc::LinkShows(session_, library_, *link);
   }

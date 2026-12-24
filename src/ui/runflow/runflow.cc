@@ -3,6 +3,7 @@
 #include "ui/runflow/runflow.h"
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -28,7 +29,9 @@
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
 #include "qtui/background.h"
+#include "ui/boxart/boxart.h"
 #include "ui/canvas/canvas.h"
+#include "ui/drawing/drawing.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/problemspane.h"
@@ -129,14 +132,30 @@ void RunFlow::Cancel() {
 void RunFlow::Forget() {
   ended_.reset();
   Tell({});
-  if (trend_.empty()) return;
   trend_.Clear();
   views_.live.Clear();
-  views_.canvas.ShowNotes({});
+  views_.canvas.ShowPaces({});
 }
 
 void RunFlow::Tell(const doc::Finding& finding) {
+  finding_ = finding;
   views_.live.ShowFinding(finding);
+  MarkBoxes();
+}
+
+void RunFlow::MarkBoxes() {
+  Marks marks;
+  const std::map<std::string, std::string> owners = session_.Owners();
+  const auto mark = [&](const std::string& element, Mark as) {
+    if (element.empty()) return;
+    const auto owner = owners.find(element);
+    marks[owner == owners.end() ? element : owner->second] = as;
+  };
+  mark(finding_.element, Mark::kSlowest);
+  for (const doc::Problem& problem : problems_) {
+    if (problem.is_error) mark(problem.element, Mark::kProblem);
+  }
+  views_.canvas.ShowMarks(marks);
 }
 
 void RunFlow::Fill(doc::Facts& facts) const {
@@ -150,6 +169,7 @@ void RunFlow::ShowProblems(std::vector<doc::Problem> problems,
                            const std::string& otherwise) {
   problems_ = std::move(problems);
   views_.problems.Show(problems_, otherwise);
+  MarkBoxes();
 }
 
 bool RunFlow::idle() const {
@@ -211,7 +231,7 @@ void RunFlow::Check() {
           if (const auto kept = session_.FinishValidation(*job, *report)) {
             ShowProblems(doc::ProblemsOf(*kept),
                          "No problems: every link agrees on a format.");
-            views_.canvas.ShowLinkNotes(WordsOnLinks(session_));
+            views_.canvas.ShowWords(WordsOnLinks(session_));
             emit Checked(std::exchange(asked_, false), !problems_.empty());
           }
         } else if (!schedule_.DueIn(os::Now())) {
@@ -253,11 +273,7 @@ void RunFlow::EndNow() {
 void RunFlow::Sampled(const engine::MetricsSample& sample) {
   trend_.Add(sample);
   views_.live.Show(trend_);
-  Notes notes;
-  for (const auto& [box, pace] : doc::PacesOf(trend_, owners_)) {
-    notes[box] = {pace.works + "  " + pace.rate};
-  }
-  views_.canvas.ShowNotes(notes, doc::PaceHelp());
+  views_.canvas.ShowPaces(doc::PacesOf(trend_, owners_));
 }
 
 void RunFlow::Finished(const engine::RunResult& result) {

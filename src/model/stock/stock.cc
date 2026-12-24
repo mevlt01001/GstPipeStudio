@@ -58,9 +58,8 @@ StockItem Stock::ItemOf(const FactoryEntry& f) const {
   std::string more = f.long_name;
   if (!f.klass.empty()) more += (more.empty() ? "" : "\n") + f.klass;
   const Everyday* e = EverydayOf(f.factory);
-  return {f.factory,     own_.contains(f.factory) ? Kind::kOwn : KindOf(f),
-          WhatItDoes(f), std::move(more),
-          f.nvidia,      e ? std::string(e->search) : "",
+  return {f.factory,       KindOf(f, own_), WhatItDoes(f),
+          std::move(more), f.nvidia,        e ? std::string(e->search) : "",
           e != nullptr};
 }
 

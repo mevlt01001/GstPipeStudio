@@ -12,8 +12,6 @@
 
 #include <QAction>
 #include <QApplication>
-#include <QGraphicsItem>
-#include <QGraphicsScene>
 #include <QTest>
 
 #include "commands/commands.h"
@@ -32,6 +30,7 @@
 #include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
 #include "ui/document/document.h"
+#include "ui/drawing/drawing.h"
 #include "ui/elementstudio/elementstudio.h"
 #include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
@@ -119,12 +118,11 @@ int main(int argc, char** argv) {
   GPS_CHECK(v && v->report.status == gps::engine::Report::Status::kOk &&
             v->report.complete);
   GPS_CHECK(w.action(Command::kRun)->isEnabled());
-  std::size_t sizes = 0;  // written beside each link
-  for (const QGraphicsItem* i : w.document().canvas().scene()->items()) {
-    const auto* t = qgraphicsitem_cast<const QGraphicsSimpleTextItem*>(i);
-    if (t != nullptr && t->text() == "320×240") ++sizes;
+  const gps::ui::Drawing& drawn = w.document().canvas().drawing();
+  for (const auto& link : w.session().graph().links()) {  // said on each link
+    GPS_CHECK(gps::testing::Contains(drawn.TipAt(*drawn.MiddleOf(link.src)),
+                                     "320×240"));
   }
-  GPS_CHECK_EQ(sizes, w.session().graph().links().size());
   Shoot(w, "smoke-open");
 
   std::puts("-- run until it logs, then stop");

@@ -63,11 +63,13 @@
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
 #include "ui/disknotice/disknotice.h"
 #include "ui/dock/dock.h"
 #include "ui/document/document.h"
+#include "ui/drawing/drawing.h"
 #include "ui/editflow/editflow.h"
 #include "ui/elementlist/elementlist.h"
 #include "ui/elementstudio/elementstudio.h"
@@ -635,10 +637,10 @@ void Newcomer(Window& w, gps::testing::FakeEngine& engine, Written& prompt) {
   GPS_CHECK(Settled(w));
   w.tabs().setCurrentIndex(w.tabs().count() - 1);
   prompt.elements.push_back({"my_filter", "", 0});  // there is one: told
-  emit Canvas(w).OwnWanted();
+  emit w.document().findChild<gps::ui::BeginPage*>()->OwnWanted();
   GPS_CHECK(Settled(w) && prompt.elements.empty());
   prompt.errors.clear();
-  emit Canvas(w).BeginWanted();
+  emit w.document().findChild<gps::ui::BeginPage*>()->TestPictureWanted();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(Doc(w).elements().size(), 1U);
   engine.on_import = import_before;

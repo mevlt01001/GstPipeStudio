@@ -50,6 +50,7 @@
 #include "ui/canvas/canvas.h"
 #include "ui/dock/dock.h"
 #include "ui/document/document.h"
+#include "ui/drawing/drawing.h"
 #include "ui/elementflow/elementflow.h"
 #include "ui/elementlist/elementlist.h"
 #include "ui/elementstudio/elementstudio.h"
@@ -517,7 +518,8 @@ void Window::ShowStanding() {
 Document* Window::AddDocument() {
   auto* d = new Document({library_, folders_.template_libraries, *prompt_,
                           folders_.packaging, [this] { return ready_.ready; },
-                          backups_ ? &*backups_ : nullptr, folders_.projects});
+                          backups_ ? &*backups_ : nullptr, folders_.projects,
+                          [this] { return finder_->own(); }});
   int number = 1;  // the first no other unnamed one has
   const std::vector<Document*> open = Documents();
   while (std::ranges::any_of(open, [number](const Document* each) {
@@ -527,6 +529,7 @@ Document* Window::AddDocument() {
   }
   d->set_number(number);
   connect(d, &Document::OwnWanted, this, [this] { Do(Command::kNewElement); });
+  connect(d, &Document::FileWanted, this, [this] { Do(Command::kOpen); });
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
   connect(d, &Document::Ticked, this, [this, d] {
     if (d == document_) ShowStanding();

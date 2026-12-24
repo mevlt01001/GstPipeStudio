@@ -19,6 +19,7 @@
 #include "engine/api/api.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
+#include "model/kind/kind.h"
 #include "model/padkey/padkey.h"
 
 namespace gps::doc {
@@ -103,12 +104,24 @@ Pads PadsOf(const Session& session, Library& library) {
   return pads;
 }
 
-Shown BoxShows(const Session& session, Library& library,
-               const std::string& box) {
+std::map<std::string, model::Kind> KindsOf(const Session& session,
+                                           Library& library, const Own& own) {
+  std::map<std::string, model::Kind> kinds;
+  for (const model::Graph::Element& e : session.graph().elements()) {
+    if (const auto info = InfoOf(library, e.factory)) {
+      kinds[e.name] = model::KindOf(info->entry, own);
+    }
+  }
+  return kinds;
+}
+
+Shown BoxShows(const Session& session, Library& library, const std::string& box,
+               const Own& own) {
   const model::Graph& g = session.graph();
   if (const model::Graph::Element* e = g.Find(box)) {
     if (auto info = InfoOf(library, e->factory)) {
-      return ElementView{box, std::move(*info), e->props,
+      const model::Kind kind = model::KindOf(info->entry, own);
+      return ElementView{box, kind, std::move(*info), e->props,
                          OutsideOf(g, box, nullptr)};
     }
     return std::monostate{};

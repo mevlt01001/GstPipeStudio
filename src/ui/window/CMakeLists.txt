@@ -1,13 +1,13 @@
 gps_module(ui.window SOURCES window.cc MOC window.h
-           DEPS ui.aiguest ui.canvas ui.dock ui.document ui.editflow ui.elementflow ui.elementlist ui.elementstudio ui.explorer ui.exportflow ui.fileflow
+           DEPS ui.aiguest ui.canvas ui.dock ui.document ui.drawing ui.editflow ui.elementflow ui.elementlist ui.elementstudio ui.explorer ui.exportflow ui.fileflow
                 ui.finder ui.history ui.inspector ui.menus ui.panes ui.settings ui.sidebar ui.tabs ui.topbar qtui commands doc.backups doc.environment
                 doc.library doc.panechoice doc.session doc.standing engine.api forge.store forge.trial forge.workshop model.padkey
            LIBS Qt6::Widgets)
 gps_test(ui.window window_test tests/window_test.cc
-         DEPS ai.bridge doc.projectfile doc.versions model.graph model.plan os.files ui.codeview ui.disknotice ui.palette LIBS Qt6::Test
+         DEPS ai.bridge doc.projectfile doc.versions model.graph model.plan os.files ui.beginpage ui.codeview ui.disknotice ui.palette LIBS Qt6::Test
          ENV QT_QPA_PLATFORM=offscreen)
 # With the real engine (its worker program) on one of the examples.
-gps_test(ui.window gui_smoke tests/gui_smoke.cc DEPS forge.store ui.blocksview ui.codeview ui.elementstudio ui.trialview model.catalog ui.panes engine.supervisor gst.base os.files LIBS Qt6::Test
+gps_test(ui.window gui_smoke tests/gui_smoke.cc DEPS forge.store ui.blocksview ui.codeview ui.drawing ui.elementstudio ui.trialview model.catalog ui.panes engine.supervisor gst.base os.files LIBS Qt6::Test
          ENV QT_QPA_PLATFORM=offscreen GPS_WORKER=${CMAKE_BINARY_DIR}/bin/gps-engine-worker GPS_KIT=${CMAKE_BINARY_DIR}/kit GPS_SDK=${CMAKE_BINARY_DIR}/sdk
              GPS_EXAMPLE=${GPS_REPO_ROOT}/examples/monitoring/01-live-baseline.conf)
 add_dependencies(gui_smoke gps-engine-worker gpspackage gps_element_sdk_plugin)  # the kit
