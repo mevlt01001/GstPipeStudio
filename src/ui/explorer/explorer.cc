@@ -28,9 +28,9 @@
 
 #include "doc/projectfile/projectfile.h"
 #include "os/files/files.h"
+#include "qtui/icons.h"
 #include "qtui/prompt.h"
 #include "qtui/rows.h"
-#include "qtui/theme.h"
 
 namespace gps::ui {
 namespace {
@@ -67,17 +67,24 @@ Explorer::Explorer(qtui::Prompt& prompt, Options options)
       second_(new QPushButton) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
-  layout->setSpacing(6);
+  layout->setSpacing(8);
   name_->setObjectName("ProjectName");
   note_->setObjectName("Muted");
   note_->setWordWrap(true);
-  layout->addWidget(name_);
-  layout->addWidget(note_);
+  auto* top = new QVBoxLayout;
+  top->setContentsMargins(14, 0, 14, 0);
+  top->setSpacing(4);
+  top->addWidget(name_);
+  top->addWidget(note_);
+  layout->addLayout(top);
   layout->addWidget(list_, 1);
-  layout->addWidget(first_);
-  layout->addWidget(second_);
+  auto* below = new QVBoxLayout;
+  below->setContentsMargins(12, 0, 12, 12);
+  below->setSpacing(8);
+  below->addWidget(first_);
+  below->addWidget(second_);
+  layout->addLayout(below);
   qtui::UseRows(*list_);
-  list_->setMouseTracking(true);
   list_->setContextMenuPolicy(Qt::CustomContextMenu);
   list_->installEventFilter(this);
   connect(list_, &QListWidget::itemActivated, this,
@@ -107,11 +114,6 @@ Explorer::Explorer(qtui::Prompt& prompt, Options options)
 }
 
 Explorer::~Explorer() = default;
-
-void Explorer::changeEvent(QEvent* event) {
-  QWidget::changeEvent(event);
-  if (qtui::IsSchemeChange(*event)) list_->viewport()->update();
-}
 
 bool Explorer::eventFilter(QObject* watched, QEvent* event) {
   if (event->type() == QEvent::KeyPress &&
@@ -152,10 +154,9 @@ void Explorer::Refresh() {
 void Explorer::ListProjects() {
   for (const std::string& project : doc::Projects(options_.projects)) {
     const std::string folder = os::FolderOf(project);
-    Add(folder, Bare(project), Q(folder), false);
+    Add(folder, Bare(project), Q(folder), qtui::Icon::kFolder);
   }
-  name_->setText("Projects");
-  name_->setToolTip("");
+  name_->hide();
   note_->setText(
       list_->count() == 0
           ? "A project is a folder that keeps the pipelines of one job "
@@ -170,12 +171,15 @@ void Explorer::ListFolder() {
   const doc::ProjectContents contents = doc::ContentsOf(folder_);
   const std::string main = doc::ProjectFile::MainConf(folder_);
   for (const std::string& path : contents.pipelines) {
-    Add(path, Bare(path), path == main ? "Main pipeline" : "Pipeline", false);
+    Add(path, Bare(path), path == main ? "Main pipeline" : "Pipeline",
+        qtui::Icon::kPipeline);
   }
   for (const std::string& path : contents.templates) {
-    Add(path, "template " + Bare(path), "This project's copy", true);
+    Add(path, Bare(path), "Template: this project's copy",
+        qtui::Icon::kTemplate);
     list_->item(list_->count() - 1)->setData(kTemplateRole, true);
   }
+  name_->show();
   name_->setText(Q(NameOf(folder_)));
   name_->setToolTip(Q(folder_));
   note_->setText("There is no pipeline in it yet.");
@@ -189,8 +193,13 @@ void Explorer::ListFolder() {
 }
 
 void Explorer::Add(const std::string& path, const QString& name,
-                   const QString& what, bool accent) {
-  auto* item = qtui::MakeRow({name, what, accent, false});
+                   const QString& what, qtui::Icon icon) {
+  auto* item =
+      qtui::MakeRow({.first = name,
+                     .second = what,
+                     .icon = icon,
+                     .ink = icon == qtui::Icon::kTemplate ? qtui::Ink::kAccent
+                                                          : qtui::Ink::kMuted});
   item->setData(kPathRole, Q(path));
   item->setToolTip(Q(path));
   list_->addItem(item);  // the list owns it

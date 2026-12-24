@@ -1,4 +1,4 @@
-gps_module(ui.panes SOURCES validationpane.cc logpane.cc metricspane.cc MOC validationpane.h logpane.h metricspane.h
-           DEPS qtui doc.session doc.trend engine.api model.padkey LIBS Qt6::Widgets)
+gps_module(ui.panes SOURCES problemspane.cc logpane.cc livepane.cc MOC problemspane.h logpane.h livepane.h
+           DEPS qtui ui.chart ui.look doc.pace doc.problems doc.standing doc.trend engine.api LIBS Qt6::Widgets)
 gps_test(ui.panes panes_test tests/panes_test.cc LIBS Qt6::Test
-         ENV QT_QPA_PLATFORM=offscreen GPS_SHOTS=${CMAKE_BINARY_DIR}/shots)
+         ENV QT_QPA_PLATFORM=offscreen)

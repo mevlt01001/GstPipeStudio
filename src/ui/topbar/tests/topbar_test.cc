@@ -5,6 +5,7 @@
 
 #include <cstdio>
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QKeySequence>
@@ -12,16 +13,15 @@
 #include <QObject>
 #include <QToolButton>
 
-#include "commands/commands.h"
+#include "doc/standing/standing.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 
 int main(int argc, char** argv) {
-  using gps::commands::State;
-  using gps::commands::Verdict;
+  using gps::doc::Tone;
   const QApplication app(argc, argv);
   gps::qtui::Apply(gps::qtui::Scheme::kDark);
-  QAction validate("&Validate");
+  QAction check("&Check");
   QAction stop("&Stop");
   QAction run("&Run");
   QAction search("Command &Palette");
@@ -29,39 +29,30 @@ int main(int argc, char** argv) {
   QAction undo("Undo");
   QAction redo("Redo");
   gps::ui::TopBar bar(new QMenuBar,
-                      {&undo, &redo, &search, &validate, &stop, &run});
+                      {&undo, &redo, &search, &check, &stop, &run});
+  bar.resize(1280, 48);
+  bar.show();
+  const auto named = [&bar](const char* name) {
+    return bar.findChild<QAbstractButton*>(name);
+  };
 
-  std::puts("-- the word");
-  State s;
-  bar.ShowState(s, 0);
-  GPS_CHECK(bar.Word().isEmpty());  // an empty canvas
-  s.empty = false;
-  bar.ShowState(s, 2);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "Not validated");
-  s.verdict = Verdict::kReady;
-  bar.ShowState(s, 1);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "✓ Valid · 1 element");
-  bar.ShowState(s, 7);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "✓ Valid · 7 elements");
-  s.verdict = Verdict::kIncomplete;
-  bar.ShowState(s, 7);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "Not complete");
-  s.verdict = Verdict::kProblem;
-  bar.ShowState(s, 7);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "Problems");
-  s.validating = true;
-  bar.ShowState(s, 7);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "Validating…");
-  s.running = true;
-  bar.ShowState(s, 7);
-  GPS_CHECK_EQ(bar.Word().toStdString(), "● Running");
+  std::puts("-- the word; Stop stands where Run does");
+  bar.ShowStanding({}, false);
+  GPS_CHECK(bar.Word().isEmpty() && !named("Word")->isVisible());
+  bar.ShowStanding({Tone::kGood, "Checked", "Ready to run."}, false);
+  GPS_CHECK_EQ(bar.Word().toStdString(), "Checked");
+  GPS_CHECK(named("Word")->isVisible());
+  GPS_CHECK(named("Run")->isVisible() && !named("Stop")->isVisible());
+  bar.ShowStanding({Tone::kLive, "Running 0:42", "Playing."}, true);
+  GPS_CHECK(!named("Run")->isVisible() && named("Stop")->isVisible());
+  int asked = 0;
+  QObject::connect(&bar, &gps::ui::TopBar::WordPressed, [&asked] { ++asked; });
+  named("Word")->click();
+  GPS_CHECK_EQ(asked, 1);
+  bar.ShowStanding({Tone::kGood, "Checked", ""}, false);
 
   std::puts("-- the buttons are the actions");
-  QToolButton* button = nullptr;
-  for (auto* b : bar.findChildren<QToolButton*>()) {
-    if (b->objectName() == "Run") button = b;
-  }
-  GPS_CHECK(button != nullptr);
+  QAbstractButton* button = named("Run");
   run.setEnabled(false);
   GPS_CHECK(!button->isEnabled());
   run.setEnabled(true);
@@ -71,17 +62,11 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(runs, 1);
   int searches = 0;
   QObject::connect(&search, &QAction::triggered, [&searches] { ++searches; });
-  for (auto* b : bar.findChildren<QToolButton*>()) {
-    if (b->objectName() == "Search") {
-      GPS_CHECK(b->text().contains("Ctrl+K"));
-      b->click();
-    }
-  }
+  named("Search")->click();
   GPS_CHECK_EQ(searches, 1);
 
   std::puts("-- narrow: Run and the window's buttons stay inside");
   bar.resize(760, 48);
-  bar.show();
   QApplication::processEvents();
   int own = 0;
   for (auto* b : bar.findChildren<QToolButton*>()) {

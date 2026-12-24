@@ -1,70 +1,53 @@
-// drawer_test.cc – the element list's search and adding; the property form's
-// editors for an element, a reference and a link, what they tell, and going
-// back to the default. Saves what it drew to $GPS_SHOTS.
+// inspector_test.cc – an editor by kind for an element, a template and a link,
+// what each tells, going back to the default, the search, what is set from
+// outside, and only looked at while it runs.
 // SPDX-License-Identifier: MIT
+#include "ui/inspector/inspector.h"
+
 #include <cstdio>
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCoreApplication>
-#include <QDir>
 #include <QEvent>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
-#include <QListWidget>
-#include <QMetaObject>
 #include <QString>
 #include <QTest>
 #include <QToolButton>
 #include <QWidget>
 #include <Qt>
 
+#include "doc/view/view.h"
 #include "model/catalog/catalog.h"
-#include "model/factoryfilter/factoryfilter.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
-#include "ui/drawer/elementlist.h"
-#include "ui/drawer/propertyform.h"
 
+namespace doc = gps::doc;
 namespace model = gps::model;
-using gps::ui::ElementList;
-using gps::ui::PropertyForm;
+using gps::testing::Shoot;
+using gps::ui::Inspector;
 
 namespace {
 
-model::FactoryEntry Entry(const std::string& name,
-                          const std::string& long_name) {
-  model::FactoryEntry e;
-  e.factory = name;
-  e.long_name = long_name;
-  e.klass = "Source/Video";
-  return e;
-}
-
 model::PropertyInfo Property(const std::string& name, const std::string& kind,
                              const std::string& default_value,
+                             const std::string& blurb = "",
                              bool writable = true) {
   model::PropertyInfo p;
   p.name = name;
   p.kind = kind;
   p.default_value = default_value;
+  p.blurb = blurb;
   p.writable = writable;
   return p;
-}
-
-void Shoot(QWidget& widget, const char* name) {
-  const char* dir = std::getenv("GPS_SHOTS");
-  if (!dir) return;
-  QDir().mkpath(dir);
-  QApplication::processEvents();  // the layout places new rows first
-  widget.grab().save(QString(dir) + "/" + name + ".png");
 }
 
 using Told = std::vector<std::pair<std::string, std::optional<std::string>>>;
@@ -73,204 +56,170 @@ using Told = std::vector<std::pair<std::string, std::optional<std::string>>>;
 
 int main(int argc, char** argv) {
   const QApplication app(argc, argv);
-  gps::qtui::Apply();
-  QWidget drawer;
-  auto* layout = new QHBoxLayout(&drawer);
-  auto* list = new ElementList;
-  auto* form = new PropertyForm;
-  layout->addWidget(list);
-  layout->addWidget(form);
-  drawer.resize(700, 420);
-  drawer.show();
-
-  std::puts("-- the list: templates, then factories; the search narrows it");
-  std::vector<std::string> factories_added;
-  std::vector<std::string> templates_added;
-  QObject::connect(list, &ElementList::FactoryAdded,
-                   [&](const std::string& f) { factories_added.push_back(f); });
-  QObject::connect(list, &ElementList::TemplateAdded,
-                   [&](const std::string& t) { templates_added.push_back(t); });
-  model::FactoryEntry src = Entry("videotestsrc", "Video test source");
-  src.is_source = true;
-  model::FactoryEntry sink = Entry("fakesink", "Fake Sink");
-  sink.is_sink = true;
-  sink.klass = "Sink";
-  model::FactoryEntry tee = Entry("tee", "Tee pipe fitting");
-  tee.klass = "Generic";
-  tee.has_request_src = true;
-  list->Show({src, sink, tee}, {"cam"});
-  GPS_CHECK_EQ(list->shown(), 4);
-  auto* search = list->findChild<QLineEdit*>();
-  QTest::keyClicks(search, "video test");
-  GPS_CHECK_EQ(list->shown(), 1);  // by its long name
-  QTest::keyClick(search, Qt::Key_Return);
-  GPS_CHECK(factories_added == std::vector<std::string>{"videotestsrc"});
-  search->clear();
-  QTest::keyClicks(search, "CAM");
-  GPS_CHECK_EQ(list->shown(), 1);
-  QTest::keyClick(search, Qt::Key_Return);
-  GPS_CHECK(templates_added == std::vector<std::string>{"cam"});
-  search->clear();
-  auto* items = list->findChild<QListWidget*>();
-  emit items->itemActivated(items->item(2));  // a double click on fakesink
-  GPS_CHECK(factories_added.back() == "fakesink");
-
-  std::puts("-- the filters: role, pads, domain; a template only by text");
-  auto* toggle = list->findChild<QToolButton*>("FilterToggle");
-  auto* panel = list->findChild<QWidget*>("FilterPanel");
-  GPS_CHECK(!panel->isVisible());
-  toggle->click();
-  GPS_CHECK(panel->isVisible());
-  list->Choose(gps::model::RoleChoice::kSink, gps::model::PadsChoice::kAny,
-               gps::model::DomainChoice::kAny);
-  GPS_CHECK_EQ(list->shown(), 1);  // fakesink; the template is hidden
-  GPS_CHECK_EQ(toggle->text().toStdString(), "Filter · 1");
-  auto* domain = list->findChild<QComboBox*>("FilterDomain");
-  domain->setCurrentIndex(static_cast<int>(gps::model::DomainChoice::kVideo));
-  GPS_CHECK_EQ(list->shown(), 0);  // no video sink here
-  GPS_CHECK(list->findChild<QLabel*>("FilterCount")->text().startsWith("0 of"));
-  list->findChild<QToolButton*>("FilterClear")->click();
-  GPS_CHECK_EQ(list->shown(), 4);
-  GPS_CHECK_EQ(toggle->text().toStdString(), "Filter");
-  list->Choose(gps::model::RoleChoice::kSource, gps::model::PadsChoice::kAny,
-               gps::model::DomainChoice::kAny);
-  Shoot(drawer, "drawer-filters");
-  list->Choose(gps::model::RoleChoice::kAny, gps::model::PadsChoice::kAny,
-               gps::model::DomainChoice::kAny);
-  toggle->click();
-
-  std::puts("-- an element: an editor by kind; read-only and object left out");
-  Told changed;
-  Told sink_pad;
-  std::vector<std::string> caps;
-  QObject::connect(
-      form, &PropertyForm::Changed,
-      [&](const std::string& p, const std::optional<std::string>& v) {
-        changed.emplace_back(p, v);
-      });
-  QObject::connect(
-      form, &PropertyForm::SinkPadChanged,
-      [&](const std::string& p, const std::optional<std::string>& v) {
-        sink_pad.emplace_back(p, v);
-      });
-  QObject::connect(form, &PropertyForm::CapsChanged,
-                   [&](const std::string& c) { caps.push_back(c); });
-  model::FactoryInfo info;
-  info.entry = Entry("videotestsrc", "Video test source");
-  model::PropertyInfo pattern = Property("pattern", "enum", "smpte");
-  for (const char* nick : {"smpte", "snow", "ball"}) {
-    pattern.enum_values.push_back({nick, nick, ""});
-  }
-  info.properties = {Property("is-live", "boolean", "false"), pattern,
-                     Property("num-buffers", "int", "-1"),
-                     Property("name-only", "string", "", false),
-                     Property("thing", "object", "")};
-  form->ShowElement("v", info, {{"num-buffers", "100"}});
-  GPS_CHECK(form->findChild<QCheckBox*>("is-live") != nullptr);
-  GPS_CHECK(form->findChild<QComboBox*>("pattern")->currentText() == "smpte");
-  GPS_CHECK(form->findChild<QLineEdit*>("num-buffers")->text() == "100");
-  GPS_CHECK(!form->findChild<QWidget*>("name-only") &&
-            !form->findChild<QWidget*>("thing"));
-  GPS_CHECK(!form->findChild<QToolButton*>("reset:is-live")->isEnabled() &&
-            form->findChild<QToolButton*>("reset:num-buffers")->isEnabled());
-  Shoot(drawer, "drawer-element");
-
-  std::puts("-- searched by name and words; only the changed; none like that");
-  auto* sift = form->findChild<QLineEdit*>("PropertySearch");
-  const auto seen = [form](const char* name) {
-    return form->findChild<QWidget*>(name)->isVisible();
+  gps::qtui::Apply(gps::qtui::Scheme::kDark);
+  Inspector form;
+  form.resize(300, 560);
+  form.show();
+  const auto line = [&form](const char* name) {
+    return form.findChild<QLineEdit*>(name);
+  };
+  const auto button = [&form](const char* name) {
+    return form.findChild<QToolButton*>(name);
   };
   const auto cleared = [] {  // the rows shown before are gone
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
   };
+
+  Told changed;
+  Told sink_pad;
+  std::vector<std::string> caps;
+  std::vector<std::string> outside;
+  QObject::connect(
+      &form, &Inspector::Changed,
+      [&](const std::string& p, const std::optional<std::string>& v) {
+        changed.emplace_back(p, v);
+      });
+  QObject::connect(
+      &form, &Inspector::SinkPadChanged,
+      [&](const std::string& p, const std::optional<std::string>& v) {
+        sink_pad.emplace_back(p, v);
+      });
+  QObject::connect(&form, &Inspector::CapsChanged,
+                   [&](const std::string& c) { caps.push_back(c); });
+  QObject::connect(&form, &Inspector::ParameterWanted,
+                   [&](const std::string& p) { outside.push_back("+" + p); });
+  QObject::connect(&form, &Inspector::ParameterUnwanted,
+                   [&](const std::string& n) { outside.push_back("-" + n); });
+
+  std::puts("-- an element: an editor by kind; what cannot be typed left out");
+  doc::ElementView v;
+  v.name = "v";
+  v.info.entry.factory = "videotestsrc";
+  v.info.entry.klass = "Source/Video";
+  model::PropertyInfo pattern = Property("pattern", "enum", "smpte");
+  for (const char* nick : {"smpte", "snow", "ball"}) {
+    pattern.enum_values.push_back({nick, nick, ""});
+  }
+  v.info.properties = {
+      Property("is-live", "boolean", "false", "Act like a camera"), pattern,
+      Property("num-buffers", "int", "-1", "How many pictures, then the end"),
+      Property("name-only", "string", "", "", false),
+      Property("thing", "object", "")};
+  v.values = {{"num-buffers", "100"}};
+  GPS_CHECK(form.Show(v));
+  GPS_CHECK(form.findChild<QCheckBox*>("is-live") != nullptr);
+  GPS_CHECK(form.findChild<QComboBox*>("pattern")->currentText() == "smpte");
+  GPS_CHECK(line("num-buffers")->text() == "100");
+  GPS_CHECK(!form.findChild<QWidget*>("name-only") &&
+            !form.findChild<QWidget*>("thing"));
+  GPS_CHECK(button("reset:is-live")->isHidden() &&
+            !button("reset:num-buffers")->isHidden());
+  Shoot(form, "inspector-element");
+
+  std::puts("-- searched by name and words; only the changed; none like that");
+  auto* sift = line("PropertySearch");
+  const auto seen = [&form](const char* name) {
+    return form.findChild<QWidget*>(name)->isVisible();
+  };
   sift->setText("BUF");
   GPS_CHECK(seen("num-buffers") && !seen("is-live") && !seen("pattern"));
-  form->ShowElement("v", info, {{"num-buffers", "100"}});  // an edit: kept
+  v.values["num-buffers"] = "5";
+  form.Show(v);  // an edit: the search is kept, and the editor
   cleared();
-  GPS_CHECK(seen("num-buffers") && !seen("is-live"));
+  GPS_CHECK(line("num-buffers")->text() == "5" && !seen("is-live"));
+  sift->setText("camera");
+  GPS_CHECK(seen("is-live") && !seen("num-buffers"));
   sift->clear();
-  auto* only = form->findChild<QToolButton*>("FilterToggle");
-  only->click();
+  GPS_CHECK(button("Changed")->text() == "1 changed");
+  button("Changed")->click();
   GPS_CHECK(seen("num-buffers") && !seen("pattern"));
-  form->ShowElement("other", info, {});  // another one: all of it
+  doc::ElementView other = v;
+  other.name = "other";
+  other.values.clear();
+  form.Show(other);  // another one: all of it
   cleared();
-  GPS_CHECK(!only->isChecked() && seen("pattern"));
+  GPS_CHECK(seen("pattern") && button("Changed")->isHidden());
 
-  std::puts("-- set from outside: asked for, shown, taken back");
-  std::vector<std::string> outside;
-  QObject::connect(form, &PropertyForm::ParameterWanted,
-                   [&](const std::string& p) { outside.push_back("+" + p); });
-  QObject::connect(form, &PropertyForm::ParameterUnwanted,
-                   [&](const std::string& n) { outside.push_back("-" + n); });
-  form->findChild<QToolButton*>("outside:is-live")->click();
-  form->ShowElement("v", info, {{"num-buffers", "100"}}, {{"pattern", "look"}});
+  std::puts("-- set from outside: asked for, shown, taken back, listed");
+  button("outside:is-live")->click();
+  v.outside = {{"pattern", "look"}};
+  form.Show(v);
   cleared();
-  GPS_CHECK(form->findChild<QToolButton*>("outside:pattern")->isChecked());
-  Shoot(drawer, "drawer-outside");
-  form->findChild<QToolButton*>("outside:pattern")->click();
-  form->ShowNothing({{"look", "v.pattern"}});
+  GPS_CHECK(!button("outside:pattern")->isHidden() &&
+            button("outside:is-live")->isHidden());
+  Shoot(form, "inspector-outside");
+  button("outside:pattern")->click();
+  form.ShowOutside({{"look", "v.pattern"}});
   cleared();
-  Shoot(drawer, "drawer-parameters");
-  form->findChild<QToolButton*>("remove:look")->click();
+  Shoot(form, "inspector-parameters");
+  button("remove:look")->click();
   GPS_CHECK(outside ==
             std::vector<std::string>({"+is-live", "-look", "-look"}));
-  form->ShowElement("v", info, {{"num-buffers", "100"}});
+  v.outside.clear();
+  form.Show(v);
   cleared();
 
   std::puts("-- what an editor tells; a reset goes back to the default");
-  form->findChild<QCheckBox*>("is-live")->click();
-  auto* combo = form->findChild<QComboBox*>("pattern");
+  form.findChild<QCheckBox*>("is-live")->click();
+  auto* combo = form.findChild<QComboBox*>("pattern");
   emit combo->activated(2);
-  auto* buffers = form->findChild<QLineEdit*>("num-buffers");
-  buffers->setText("10");
-  emit buffers->editingFinished();
+  auto* buffers = line("num-buffers");
+  emit buffers->editingFinished();  // only looked at
   buffers->clear();
-  emit buffers->editingFinished();
-  form->findChild<QToolButton*>("reset:num-buffers")->click();
+  QTest::keyClicks(buffers, "10");
+  QTest::keyClick(buffers, Qt::Key_Return);
+  button("reset:num-buffers")->click();
   GPS_CHECK(changed == Told({{"is-live", "true"},
                              {"pattern", "ball"},
                              {"num-buffers", "10"},
-                             {"num-buffers", std::nullopt},
                              {"num-buffers", std::nullopt}}));
 
-  std::puts("-- shown anew from inside an editor's signal: no harm");
-  const QMetaObject::Connection again =
-      QObject::connect(form, &PropertyForm::Changed, form,
-                       [&] { form->ShowElement("v", info, {}); });
-  form->findChild<QCheckBox*>("is-live")->click();
-  QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
-  GPS_CHECK(form->findChildren<QCheckBox*>("is-live").size() == 1);
+  std::puts("-- while it runs it is looked at, not changed");
+  form.SetCanEdit(false);
+  GPS_CHECK(!buffers->isEnabled() && !combo->isEnabled());
+  form.SetCanEdit(true);
+  GPS_CHECK(buffers->isEnabled());
+
+  std::puts("-- another one is shown from inside an editor's signal: no harm");
+  const QMetaObject::Connection again = QObject::connect(
+      &form, &Inspector::Changed, &form, [&] { form.Show(other); });
+  form.findChild<QCheckBox*>("is-live")->click();
+  cleared();
+  GPS_CHECK_EQ(form.findChildren<QCheckBox*>("is-live").size(), 1);
   QObject::disconnect(again);
 
   std::puts("-- a reference: its template's parameters");
   changed.clear();
-  form->ShowTemplate("cam#1", "cam", {"v.pattern", "k.sync"},
-                     {{"v.pattern", "snow"}});
-  auto* parameter = form->findChild<QLineEdit*>("v.pattern");
+  form.Show(doc::ReferenceView{
+      "cam#1", "cam", {"v.pattern", "k.sync"}, {{"v.pattern", "snow"}}, {}});
+  auto* parameter = line("v.pattern");
   GPS_CHECK(parameter && parameter->text() == "snow");
-  parameter->setText("ball");
-  emit parameter->editingFinished();
+  parameter->selectAll();
+  QTest::keyClicks(parameter, "ball");
+  QTest::keyClick(parameter, Qt::Key_Return);
   GPS_CHECK(changed == Told({{"v.pattern", "ball"}}));
-  Shoot(drawer, "drawer-template");
+  Shoot(form, "inspector-template");
 
   std::puts("-- a link: its caps and its sink pad's properties");
-  form->ShowLink("v.src → mix.sink_0", "video/x-raw",
-                 {Property("xpos", "int", "0")}, {{"xpos", "320"}},
-                 {{"Size", "1280×720"}, {"Format", "NV12"}});
-  auto* size = form->findChild<QLabel*>("flowed:Size");
-  GPS_CHECK(size && size->text() == "1280×720");
-  auto* caps_line = form->findChild<QLineEdit*>("caps");
-  GPS_CHECK(caps_line && caps_line->text() == "video/x-raw");
-  caps_line->setText("video/x-raw,width=640");
-  emit caps_line->editingFinished();
-  form->findChild<QToolButton*>("reset:caps")->click();
+  form.Show(doc::LinkView{"v → mix",
+                          "video/x-raw",
+                          {Property("xpos", "int", "0")},
+                          {{"xpos", "320"}},
+                          "video/x-raw,format=NV12,width=1280,height=720"});
+  cleared();
+  const auto* format = form.findChild<QLabel*>("flowed:Format");
+  GPS_CHECK(format && format->text() == "NV12");
+  auto* only = line("caps");
+  GPS_CHECK(only && only->text() == "video/x-raw");
+  only->setCursorPosition(11);
+  QTest::keyClicks(only, ",width=640");
+  QTest::keyClick(only, Qt::Key_Return);
+  button("reset:caps")->click();
   GPS_CHECK(caps == std::vector<std::string>({"video/x-raw,width=640", ""}));
-  form->findChild<QToolButton*>("reset:xpos")->click();
+  button("reset:xpos")->click();
   GPS_CHECK(sink_pad == Told({{"xpos", std::nullopt}}));
-  Shoot(drawer, "drawer-link");
+  Shoot(form, "inspector-link");
 
-  form->ShowNothing();
-  GPS_CHECK(!form->findChild<QLineEdit*>("caps") ||
-            !form->findChild<QLineEdit*>("caps")->isVisible());
-  return gps::testing::Finish("drawer_test");
+  GPS_CHECK(!form.Show(std::monostate{}));
+  return gps::testing::Finish("inspector_test");
 }

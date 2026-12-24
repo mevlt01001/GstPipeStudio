@@ -1,7 +1,8 @@
 // gui_smoke.cc – the window with the real engine: an example is opened,
-// validated, run until its first log line and sample, and stopped (the examples
-// are live and never end). Saves what it drew to $GPS_SHOTS.
+// checked, run until its first log line and sample, and stopped (the examples
+// are live and never end).
 // SPDX-License-Identifier: MIT
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -11,11 +12,8 @@
 
 #include <QAction>
 #include <QApplication>
-#include <QDir>
 #include <QGraphicsItem>
 #include <QGraphicsScene>
-#include <QString>
-#include <QTabWidget>
 #include <QTest>
 
 #include "commands/commands.h"
@@ -27,18 +25,22 @@
 #include "model/catalog/catalog.h"
 #include "os/files/files.h"
 #include "qtui/prompt.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/blocksview/blocksview.h"
+#include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
+#include "ui/document/document.h"
 #include "ui/elementstudio/elementstudio.h"
+#include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
-#include "ui/panes/metricspane.h"
 #include "ui/trialview/trialview.h"
 #include "ui/window/window.h"
 
 using gps::commands::Command;
 using gps::testing::Contains;
+using gps::testing::Shoot;
 using gps::ui::Window;
 
 namespace {
@@ -87,14 +89,6 @@ struct NoQuestions : gps::qtui::Prompt {
   std::string folder;
 };
 
-void Shoot(Window& w, const char* name) {
-  const char* dir = std::getenv("GPS_SHOTS");
-  if (!dir) return;
-  QDir().mkpath(dir);
-  QApplication::processEvents();
-  w.grab().save(QString(dir) + "/" + name + ".png");
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -125,24 +119,25 @@ int main(int argc, char** argv) {
   GPS_CHECK(v && v->report.status == gps::engine::Report::Status::kOk &&
             v->report.complete);
   GPS_CHECK(w.action(Command::kRun)->isEnabled());
-  int sizes = 0;  // written beside the links
+  std::size_t sizes = 0;  // written beside each link
   for (const QGraphicsItem* i : w.document().canvas().scene()->items()) {
     const auto* t = qgraphicsitem_cast<const QGraphicsSimpleTextItem*>(i);
     if (t != nullptr && t->text() == "320×240") ++sizes;
   }
-  GPS_CHECK_EQ(sizes, 2);
+  GPS_CHECK_EQ(sizes, w.session().graph().links().size());
   Shoot(w, "smoke-open");
 
   std::puts("-- run until it logs, then stop");
   w.action(Command::kRun)->trigger();
-  GPS_CHECK(QTest::qWaitFor([&] { return !w.log().text().empty(); }, 30000));
-  GPS_CHECK(QTest::qWaitFor([&] { return w.metrics().rows() > 0; }, 30000));
-  w.document().findChild<QTabWidget*>()->setCurrentWidget(&w.metrics());
-  Shoot(w, "smoke-metrics");
+  GPS_CHECK(QTest::qWaitFor([&] { return !w.document().log().text().empty(); },
+                            30000));
+  GPS_CHECK(
+      QTest::qWaitFor([&] { return w.document().live().rows() > 0; }, 30000));
+  Shoot(w, "smoke-live");
   w.action(Command::kStop)->trigger();
   GPS_CHECK(settled());
-  std::printf("%s\n", w.log().text().c_str());
-  GPS_CHECK(Contains(w.log().text(), "— Stopped after"));
+  std::printf("%s\n", w.document().log().text().c_str());
+  GPS_CHECK(Contains(w.document().log().text(), "Stopped after"));
   Shoot(w, "smoke-run");
 
   std::puts("-- export: the example as a shared library");
@@ -150,10 +145,10 @@ int main(int argc, char** argv) {
   w.action(Command::kExport)->trigger();
   GPS_CHECK(QTest::qWaitFor([&] { return w.idle(); }, 180000));
   const std::string library = out.path() + "/libpipeline_01_live_baseline.so";
-  std::printf("%s\n", w.log().text().c_str());
+  std::printf("%s\n", w.document().log().text().c_str());
   GPS_CHECK(gps::os::Exists(library) &&
             gps::os::Exists(out.path() + "/INTEGRATION.md"));
-  GPS_CHECK(Contains(w.log().text(), "Made " + library));
+  GPS_CHECK(Contains(w.document().log().text(), "Made " + library));
   Shoot(w, "smoke-export");
 
   std::puts("-- a custom element: made of blocks, installed, in the catalog");
@@ -202,7 +197,7 @@ int main(int argc, char** argv) {
     GPS_CHECK(w.action(Command::kRun)->isEnabled());
     w.action(Command::kRun)->trigger();
     GPS_CHECK(settled());
-    std::printf("%s\n", w.log().text().c_str());
+    std::printf("%s\n", w.document().log().text().c_str());
     w.action(Command::kCloseTab)->trigger();
     return gps::os::ReadFile(raw).value_or("");
   };

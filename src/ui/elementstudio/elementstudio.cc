@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <memory>
@@ -20,17 +21,13 @@
 #include <QCursor>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QList>
 #include <QListWidget>
 #include <QListWidgetItem>
 #include <QPointer>
 #include <QScrollArea>
 #include <QSignalBlocker>
-#include <QSplitter>
 #include <QStackedWidget>
 #include <QString>
-#include <QTabBar>
-#include <QTabWidget>
 #include <QTextDocument>
 #include <QTimer>
 #include <QToolButton>
@@ -40,6 +37,8 @@
 #include <QWidget>
 #include <Qt>
 
+#include "doc/panechoice/panechoice.h"
+#include "doc/standing/standing.h"
 #include "forge/blocks/blocks.h"
 #include "forge/parts/parts.h"
 #include "forge/script/script.h"
@@ -55,19 +54,23 @@
 #include "ui/blocksview/blocksview.h"
 #include "ui/codeview/codeview.h"
 #include "ui/definitionform/definitionform.h"
+#include "ui/dock/dock.h"
 #include "ui/elementstudio/partsview.h"
 #include "ui/elementstudio/wayview.h"
 #include "ui/panes/logpane.h"
+#include "ui/panes/problemspane.h"
 #include "ui/trialview/trialview.h"
 #include "wire/wire.h"
 
 namespace gps::ui {
+
+using doc::Pane;
+
 namespace {
 
-constexpr int kReadMs = 300;        // after the last key
-constexpr int kCheckMs = 1500;      // the compiler, after the last change
-constexpr int kResultHeight = 260;  // the pictures, once there are some
-constexpr int kFileMs = 150;        // another editor writes in more than one go
+constexpr int kReadMs = 300;    // after the last key
+constexpr int kCheckMs = 1500;  // the compiler, after the last change
+constexpr int kFileMs = 150;    // another editor writes in more than one go
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
@@ -123,7 +126,6 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
     : shared_(shared),
       id_(std::move(id)),
       draft_(shared.workshop, id_),
-      state_(new QLabel),
       check_(Button("Check C++", "BarButton")),
       build_(Button("Build and try", "Primary")),
       palette_(new BlockPalette),
@@ -143,26 +145,24 @@ ElementStudio::ElementStudio(Shared shared, std::string id)
       way_(new WayView),
       definition_(new QLabel),
       form_(new DefinitionForm),
-      bottom_(new QTabWidget),
-      problems_(new QListWidget),
+      problems_(new ProblemsPane),
       output_(new LogPane),
-      result_(new TrialView),
-      whole_(new qtui::Splitter(Qt::Vertical)) {
+      result_(new TrialView) {
   auto* upper = new qtui::Splitter(Qt::Horizontal);
+  dock_ = new Dock(upper);
   upper->addWidget(Left());
   upper->addWidget(Middle());
   upper->addWidget(Right());
   upper->setStretchFactor(1, 1);
   upper->setSizes({410, 610, 260});
-  whole_->addWidget(upper);
-  whole_->addWidget(Bottom());
-  whole_->setStretchFactor(0, 1);
-  whole_->setSizes({560, 130});
+  dock_->Add(Pane::kProblems, "Problems", "What is wrong with it", problems_);
+  dock_->Add(Pane::kLive, "Result", "What it did to a test picture", result_);
+  dock_->Add(Pane::kLog, "Log", "What the compiler said", output_);
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   layout->setSpacing(0);
   layout->addWidget(Bar());
-  layout->addWidget(whole_, 1);
+  layout->addWidget(dock_, 1);
   for (QTimer* t : {&read_timer_, &holes_timer_, &check_timer_, &file_timer_}) {
     t->setSingleShot(true);
   }
@@ -200,8 +200,6 @@ QWidget* ElementStudio::Bar() {
     layout->addWidget(b);
     views_[view] = b;
   }
-  layout->addSpacing(12);
-  layout->addWidget(state_);
   layout->addStretch();
   auto* mine = Button("Open in my editor", "BarButton");
   mine->setToolTip(
@@ -328,16 +326,6 @@ QWidget* ElementStudio::Right() {
   return right_;
 }
 
-QWidget* ElementStudio::Bottom() {
-  bottom_->setDocumentMode(true);
-  bottom_->tabBar()->setDrawBase(false);
-  problems_->setWordWrap(true);
-  bottom_->addTab(problems_, "Problems");
-  bottom_->addTab(output_, "Build output");
-  bottom_->addTab(result_, "Result");
-  return bottom_;
-}
-
 void ElementStudio::Connect() {
   connect(blocks_, &BlocksView::Changed, this,
           [this](const std::string& script) {
@@ -399,17 +387,20 @@ void ElementStudio::Connect() {
                 item->data(Qt::UserRole).toString().toStdString();
             (view_ == View::kCpp ? file_ : cards_)->Open(part);
           });
-  connect(problems_, &QListWidget::itemClicked, this,
-          [this](const QListWidgetItem* item) {
-            const auto i = static_cast<std::size_t>(problems_->row(item));
-            if (i < listed_.size()) Go(Problem(listed_[i]));
-          });
+  connect(problems_, &ProblemsPane::Clicked, this, [this](int index) {
+    Go(Problem(listed_[static_cast<std::size_t>(index)]));
+  });
+  connect(dock_, &Dock::Pressed, this, [this](Pane pane) {
+    ChoosePane([pane](doc::PaneChoice& p) { p.Press(pane); });
+  });
+  connect(dock_, &Dock::Toggled, this, [this] { TogglePane(); });
+  connect(dock_, &Dock::CancelWanted, this, [this] { emit CancelWanted(); });
   connect(start_, &QToolButton::clicked, this, [this] { BeginScript(); });
   connect(form_, &DefinitionForm::Applied, this, [this] { Apply(); });
   connect(form_, &DefinitionForm::Left, this,
           [this] { right_->setCurrentIndex(0); });
   connect(check_, &QToolButton::clicked, this, [this] {
-    bottom_->setCurrentWidget(problems_);
+    asked_ = true;
     Check();
   });
   connect(build_, &QToolButton::clicked, this, [this] { Build(); });
@@ -659,8 +650,7 @@ void ElementStudio::Go(const Problem& p) {
 }
 
 void ElementStudio::Refused(const std::string& why) {
-  state_->setText(Q(why));
-  state_->setToolTip(Q(why));
+  dock_->Say(Q(why));
   QToolTip::showText(QCursor::pos(), Q(why), this);  // where the eye is
 }
 
@@ -722,47 +712,28 @@ void ElementStudio::Repair() {
 }
 
 void ElementStudio::ShowProblems() {
-  problems_->clear();
+  std::vector<ProblemsPane::Entry> entries;
   std::vector<CodeView::Mark> in_script;
   std::map<std::string, std::vector<CodeView::Mark>> in_parts;
   std::set<int> bad;
   const auto add = [&](const Problem& p) {
-    const std::string where =
-        p.line > 0 ? "Line " + std::to_string(p.line) + ":  "
-        : !p.part.empty()
-            ? p.part + ", line " + std::to_string(p.part_line) + ":  "
-            : "";
-    auto* item = new QListWidgetItem(problems_);
-    auto* row = new QWidget;
-    auto* layout = new QHBoxLayout(row);
-    layout->setContentsMargins(6, 3, 6, 3);
-    auto* words = new QLabel(Q((p.error ? "✕  " : "!  ") + where + p.message));
-    words->setTextFormat(Qt::PlainText);
-    layout->addWidget(words);
-    for (const auto& [label, act] : p.ways) {
-      auto* way = Button("", "LinkButton");
-      way->setText(Q(label));
-      connect(way, &QToolButton::clicked, this, [this, act = act] {
-        QTimer::singleShot(0, this, act);  // this row goes
-      });
-      layout->addWidget(way);
-    }
+    ProblemsPane::Entry entry{
+        p.error,
+        p.line > 0        ? "Line " + std::to_string(p.line)
+        : !p.part.empty() ? p.part + ", line " + std::to_string(p.part_line)
+                          : "",
+        p.message, "", p.ways};
     // A sure fix is a word to put there; more than a word is advice.
     if (p.column > 0 && !p.fix.empty() &&
         p.fix.find(' ') == std::string::npos) {
-      auto* fix = Button("", "LinkButton");
-      fix->setText(Q("Change to " + p.fix));
-      connect(fix, &QToolButton::clicked, this, [this, p] {
+      entry.ways.emplace_back("Change to " + p.fix, [this, p] {
         script_->ReplaceWord(p.line, p.column, p.fix);
-        QTimer::singleShot(0, this, [this] { ReadScript(); });  // this row goes
+        ReadScript();
       });
-      layout->addWidget(fix);
-    } else if (!p.fix.empty()) {
-      layout->addWidget(Hint(Q(p.fix)));
+    } else {
+      entry.more = p.fix;
     }
-    layout->addStretch();
-    item->setSizeHint({0, std::max(30, row->sizeHint().height())});
-    problems_->setItemWidget(item, row);
+    entries.push_back(std::move(entry));
     if (p.line > 0) {
       in_script.push_back({p.line, p.column, p.error, p.message});
       if (p.error) bad.insert(p.line);
@@ -776,6 +747,7 @@ void ElementStudio::ShowProblems() {
     listed_.insert(listed_.end(), some->begin(), some->end());
   }
   for (const Problem& p : listed_) add(p);
+  problems_->List(std::move(entries), "No problems.");
   script_->SetMarks(in_script);
   blocks_->SetBad(bad);
   cards_->SetMarks(in_parts);
@@ -789,22 +761,32 @@ int ElementStudio::errors() const {
                     [](const Problem& p) { return p.error; }));
 }
 
+doc::Standing ElementStudio::Standing() const {
+  doc::ElementFacts facts;
+  facts.errors = errors();
+  facts.warnings = static_cast<int>(listed_.size()) - facts.errors;
+  const auto first =
+      std::ranges::find(listed_, facts.errors > 0, &Problem::error);
+  if (first != listed_.end()) facts.first = first->message;
+  facts.unchecked = compiler_said_;
+  facts.building = building_;
+  facts.checking = checking_ != nullptr;
+  return doc::StandingOf(facts);
+}
+
+void ElementStudio::ChoosePane(
+    const std::function<void(doc::PaneChoice&)>& what) {
+  what(pane_);
+  dock_->Open(pane_.Open());
+}
+
+void ElementStudio::TogglePane() {
+  ChoosePane([](doc::PaneChoice& p) { p.Toggle(); });
+}
+
 void ElementStudio::ShowState() {
-  const auto all = listed_.size();
-  QString text =
-      all == 0 ? QString("✓ No problems")
-               : QString("%1 problem%2").arg(all).arg(all == 1 ? "" : "s");
-  if (building_) {
-    text += "  ·  building…";
-  } else if (checking_) {
-    text += "  ·  checking the C++…";
-  } else if (!compiler_said_.empty()) {
-    text += "  ·  the C++ is not checked";
-  }
-  state_->setText(text);
-  state_->setToolTip(Q(compiler_said_));
-  bottom_->setTabText(
-      0, all == 0 ? QString("Problems") : QString("Problems (%1)").arg(all));
+  dock_->SetCount(Pane::kProblems, errors());
+  dock_->ShowStanding(Standing());
   const bool no_picture = forge::WhyNoTrial(spec_).has_value();
   build_->setText(no_picture ? "Build" : "Build and try");
   build_->setEnabled(!building_ && !unwritten());
@@ -945,10 +927,11 @@ void ElementStudio::Check() {
 void ElementStudio::Build() {
   Write();
   if (unwritten()) {  // the file has another work than what is seen here
-    bottom_->setCurrentWidget(problems_);
+    ChoosePane([](doc::PaneChoice& p) { p.Checked(true, true); });
     return;
   }
-  bottom_->setCurrentWidget(output_);
+  asked_ = true;
+  ChoosePane([](doc::PaneChoice& p) { p.BuildBegan(); });
   emit BuildWanted();
 }
 
@@ -974,17 +957,14 @@ void ElementStudio::Built(const forge::BuildReport& report) {
   compiler_said_ =
       !report.ok && report.diagnostics.empty() ? report.message : "";
   ShowProblems();
+  if (std::exchange(asked_, false)) {
+    ChoosePane([this](doc::PaneChoice& p) { p.Checked(true, errors() > 0); });
+  }
 }
 
 void ElementStudio::Tried(const forge::Trial& trial) {
   result_->Show(trial);
-  bottom_->setCurrentWidget(result_);
-  QList<int> sizes = whole_->sizes();  // room for the pictures
-  const int more = kResultHeight - sizes[1];
-  if (more <= 0) return;
-  sizes[0] -= more;
-  sizes[1] += more;
-  whole_->setSizes(sizes);
+  ChoosePane([](doc::PaneChoice& p) { p.Tried(); });
 }
 
 // ---- as a tab

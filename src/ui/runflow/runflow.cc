@@ -8,14 +8,18 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
+#include <QElapsedTimer>
 #include <QMetaObject>
 #include <QObject>
 #include <QString>
-#include <QTabWidget>
 #include <Qt>
 
+#include "doc/pace/pace.h"
+#include "doc/problems/problems.h"
 #include "doc/session/session.h"
+#include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
 #include "doc/view/view.h"
 #include "engine/api/api.h"
@@ -25,15 +29,16 @@
 #include "os/clock/clock.h"
 #include "qtui/background.h"
 #include "ui/canvas/canvas.h"
+#include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
-#include "ui/panes/metricspane.h"
-#include "ui/panes/validationpane.h"
+#include "ui/panes/problemspane.h"
 
 namespace gps::ui {
 namespace {
 
-constexpr int kAfterBusyMs = 50;  // a due validation looks again
-constexpr int kLongMs = 3000;     // a validation that takes this says why
+constexpr int kAfterBusyMs = 50;  // a due check looks again
+constexpr int kSlowMs = 3000;     // a check that takes this says why
+constexpr int kTickMs = 1000;     // how long it has played, told again
 
 bool Empty(const model::Graph& g) {
   return g.elements().empty() && g.templates().empty();
@@ -92,22 +97,26 @@ RunFlow::RunFlow(doc::Session& session, engine::Engine& engine,
       engine_ready_(std::move(engine_ready)),
       busy_(std::move(busy)) {
   timer_.setSingleShot(true);
-  connect(&timer_, &QTimer::timeout, this, [this] { Validate(); });
-  long_timer_.setSingleShot(true);
-  connect(&long_timer_, &QTimer::timeout, this, [this] {
-    long_ = true;
+  connect(&timer_, &QTimer::timeout, this, [this] { Check(); });
+  slow_timer_.setSingleShot(true);
+  connect(&slow_timer_, &QTimer::timeout, this, [this] {
+    slow_ = true;
     emit Changed();
   });
+  connect(&tick_, &QTimer::timeout, this, [this] { emit Ticked(); });
 }
 
 RunFlow::~RunFlow() { EndNow(); }
 
 void RunFlow::Edited() {
+  asked_ = false;
   schedule_.Edited(os::Now());
   Schedule();
 }
 
-void RunFlow::ValidateNow() {
+void RunFlow::CheckNow(bool asked) {
+  asked_ = asked;
+  ended_.reset();  // a run's problem is not this check's
   schedule_.DueNow();
   Schedule();
 }
@@ -118,9 +127,29 @@ void RunFlow::Cancel() {
 }
 
 void RunFlow::Forget() {
+  ended_.reset();
+  Tell({});
   if (trend_.empty()) return;
   trend_.Clear();
+  views_.live.Clear();
   views_.canvas.ShowNotes({});
+}
+
+void RunFlow::Tell(const doc::Finding& finding) {
+  views_.live.ShowFinding(finding);
+}
+
+void RunFlow::Fill(doc::Facts& facts) const {
+  facts.problems = problems_;
+  facts.slow_start = slow_ && validating();
+  facts.running_ms = running() ? static_cast<double>(playing_.elapsed()) : 0;
+  facts.ended = ended_;
+}
+
+void RunFlow::ShowProblems(std::vector<doc::Problem> problems,
+                           const std::string& otherwise) {
+  problems_ = std::move(problems);
+  views_.problems.Show(problems_, otherwise);
 }
 
 bool RunFlow::idle() const {
@@ -139,14 +168,14 @@ void RunFlow::Schedule() {
   emit Changed();
 }
 
-void RunFlow::Validate() {
+void RunFlow::Check() {
   if (busy_()) {
     timer_.start(kAfterBusyMs);
     return;
   }
   const int id = schedule_.Started();
   const auto done = [&](const std::optional<std::string>& text) {
-    if (text) views_.validation.ShowText(*text);
+    if (text) ShowProblems({}, *text);
     schedule_.Finished(id);
     emit Changed();
   };
@@ -155,12 +184,14 @@ void RunFlow::Validate() {
     return;
   }
   if (Empty(session_.graph())) {
-    done("The canvas is empty");
+    done("Nothing here yet: add an element to begin.");
     return;
   }
   auto started = session_.StartValidation();
   if (const auto* why = std::get_if<std::string>(&started)) {
-    done(*why);
+    ShowProblems({{"", *why, ""}}, "");
+    done(std::nullopt);
+    emit Checked(std::exchange(asked_, false), true);
     return;
   }
   const auto job = std::make_shared<doc::ValidationJob>(
@@ -168,8 +199,8 @@ void RunFlow::Validate() {
   auto token = std::make_shared<engine::CancelToken>();
   auto report = std::make_shared<engine::Report>();
   token_ = token;
-  long_ = false;
-  long_timer_.start(kLongMs);
+  slow_ = false;
+  slow_timer_.start(kSlowMs);
   background_.Run(
       [this, job, token, report] {
         *report = doc::Play(engine_, *job, *token);
@@ -178,13 +209,14 @@ void RunFlow::Validate() {
         if (token_ == token) token_.reset();
         if (!token->cancelled()) {
           if (const auto kept = session_.FinishValidation(*job, *report)) {
-            views_.validation.Show(*kept);
+            ShowProblems(doc::ProblemsOf(*kept),
+                         "No problems: every link agrees on a format.");
             views_.canvas.ShowLinkNotes(WordsOnLinks(session_));
-            emit Validated();
-            views_.panes.setCurrentWidget(&views_.validation);  // an answer
+            emit Checked(std::exchange(asked_, false), !problems_.empty());
           }
         } else if (!schedule_.DueIn(os::Now())) {
-          views_.validation.ShowText("Validation cancelled — press Validate");
+          ShowProblems({},
+                       "The check was stopped. Press Check to do it again.");
         }
         schedule_.Finished(id);
         Schedule();
@@ -196,15 +228,15 @@ std::optional<std::string> RunFlow::Run() {
   const auto plan = session_.PlayedPlan();
   if (const auto* why = std::get_if<std::string>(&plan)) return *why;
   views_.log.Clear();
-  views_.panes.setCurrentWidget(&views_.log);
-  trend_.Clear();
+  Forget();
   owners_ = session_.Owners();
-  views_.metrics.Clear();
-  views_.canvas.ShowNotes({});
   engine::RunOptions options;
   options.measure = true;  // a run is watched
   run_.emplace(engine_.Run(std::get<model::Plan>(plan), {}, options,
                            std::make_shared<Observer>(this)));
+  playing_.start();
+  tick_.start(kTickMs);
+  emit RunBegan();
   emit Changed();
   return std::nullopt;
 }
@@ -214,17 +246,26 @@ void RunFlow::Stop() {
 }
 
 void RunFlow::EndNow() {
+  tick_.stop();
   run_.reset();  // stops the run and waits for it: its observer posts here
 }
 
 void RunFlow::Sampled(const engine::MetricsSample& sample) {
   trend_.Add(sample);
-  views_.metrics.Show(trend_);
-  views_.canvas.ShowNotes(trend_.Notes(owners_), doc::NotesHelp());
+  views_.live.Show(trend_);
+  Notes notes;
+  for (const auto& [box, pace] : doc::PacesOf(trend_, owners_)) {
+    notes[box] = {pace.works + "  " + pace.rate};
+  }
+  views_.canvas.ShowNotes(notes, doc::PaceHelp());
 }
 
 void RunFlow::Finished(const engine::RunResult& result) {
   views_.log.Finished(result);
+  tick_.stop();
+  ended_ = result;
+  const auto problem = doc::ProblemOf(result);
+  if (problem) ShowProblems({*problem}, "");
   if (run_) {
     // Its end is here; letting it go still waits for the engine, off the GUI.
     auto ended =
@@ -233,6 +274,7 @@ void RunFlow::Finished(const engine::RunResult& result) {
     background_.Run([ended] { ended->reset(); }, [] {});
   }
   emit RunEnded();
+  if (problem) emit Checked(true, true);  // the run was asked for
   emit Changed();
 }
 

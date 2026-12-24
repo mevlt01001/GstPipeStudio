@@ -1,63 +1,77 @@
-// metricspane.h – a run's numbers: charts of the numbers chosen, over the
-// elements chosen, and the last sample as a table.
-// Secret: which numbers and elements are drawn and how (a chart a number, side
-// by side; a line an element, in its own colour), what a hover shows, and which
-// columns the table leaves out. What the numbers mean and how they are written
-// are doc.trend's.
+// livepane.h – what a run does, in numbers, while it plays and after.
+// Secret: how they are laid out: what holds the run up on top, then a row for
+// each element and a column for each number; the column chosen is drawn over
+// time beside them, the row chosen is the line picked out. What the numbers
+// are and mean is doc.trend's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_UI_PANES_METRICSPANE_H_
-#define GPS_UI_PANES_METRICSPANE_H_
+#ifndef GPS_UI_PANES_LIVEPANE_H_
+#define GPS_UI_PANES_LIVEPANE_H_
 
-#include <set>
 #include <string>
 #include <vector>
 
 #include <QObject>
 #include <QWidget>
 
+#include "doc/pace/pace.h"
 #include "doc/trend/trend.h"
 
-class QHBoxLayout;
+class QEvent;
+class QLabel;
+class QResizeEvent;
+class QShowEvent;
 class QTableWidget;
-class QToolButton;
 
 namespace gps::ui {
 
-class MetricsPane : public QWidget {
+class Chart;
+
+class LivePane : public QWidget {
   Q_OBJECT
 
  public:
-  explicit MetricsPane(QWidget* parent = nullptr);
-  MetricsPane(const MetricsPane&) = delete;
-  MetricsPane& operator=(const MetricsPane&) = delete;
-  ~MetricsPane() override;
+  explicit LivePane(QWidget* parent = nullptr);
+  LivePane(const LivePane&) = delete;
+  LivePane& operator=(const LivePane&) = delete;
+  ~LivePane() override;
 
-  void Clear();  // a run starts
+  void Clear();  // another run, or another pipeline: no numbers
   void Show(const doc::Trend& trend);
+  // What holds the run up, above the numbers, its row lit; {}: nothing does.
+  void ShowFinding(const doc::Finding& finding);
+
   int rows() const;
-  // A chart for the number, or none; throughput and processing at first.
-  void Watch(doc::Metric metric, bool on);
-  std::vector<doc::Metric> Watched() const;
-  // An element's line on every chart, or none; all are drawn at first.
-  void Draw(const std::string& element, bool on);
-  // A line drawn over the others, the rest faded; "" for none.
-  void Highlight(const std::string& element);
+  void Watch(doc::Metric metric);  // the number drawn over time
+  doc::Metric Watched() const;
+  void Highlight(const std::string& element);  // its line; "" for none
+
+ signals:
+  void ElementClicked(const std::string& element);  // a double click on a row
+
+ protected:
+  void changeEvent(QEvent* event) override;  // the colours: again
+  void showEvent(QShowEvent* event) override;
+  void resizeEvent(QResizeEvent* event) override;
 
  private:
-  void Redraw();     // the charts, for the numbers and elements chosen
-  void FillTable();  // the last sample; a column nothing knows is left out
-  void AddElement(const std::string& element);  // its chip
+  class Box;  // what holds it up
+
+  void Fill();  // while it is looked at
+  void FillTable();
 
   doc::Trend trend_;
-  std::vector<doc::Metric> watched_;
-  std::set<std::string> hidden_;  // elements not drawn
+  doc::Finding finding_;
+  std::vector<doc::Metric> columns_;  // of the table, after the name
+  doc::Metric watched_ = doc::Metric::kProcessing;
   std::string highlighted_;
-  std::vector<QToolButton*> metric_chips_;
-  QHBoxLayout* element_chips_;
-  QHBoxLayout* charts_;
+  bool behind_ = false;  // it was not looked at when the numbers came
+  Box* box_;
+  QLabel* none_;
   QTableWidget* table_;
+  Chart* chart_;
+  QWidget* numbers_;  // the table and the chart
 };
 
 }  // namespace gps::ui
 
-#endif  // GPS_UI_PANES_METRICSPANE_H_
+#endif  // GPS_UI_PANES_LIVEPANE_H_

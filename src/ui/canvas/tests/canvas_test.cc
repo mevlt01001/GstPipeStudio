@@ -1,6 +1,6 @@
 // canvas_test.cc – the boxes and pads of a document, a press that selects a
 // box, a link or nothing, a drag that asks for a link to a pad or a box,
-// Delete, and a selection that is gone. Saves what it drew to $GPS_SHOTS.
+// Delete, and a selection that is gone.
 // SPDX-License-Identifier: MIT
 #include "ui/canvas/canvas.h"
 
@@ -18,7 +18,6 @@
 
 #include <QApplication>
 #include <QContextMenuEvent>
-#include <QDir>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -37,10 +36,12 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "qtui/dragged.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 
 namespace model = gps::model;
+using gps::testing::Shoot;
 using gps::ui::CanvasView;
 using gps::ui::Pads;
 using gps::ui::Selection;
@@ -78,13 +79,6 @@ const Pads kPads = {
     {"k", {Pad("sink", false)}},
     {"cam#1", {Pad("v.src", true)}},
 };
-
-void Shoot(CanvasView& canvas, const char* name) {
-  const char* dir = std::getenv("GPS_SHOTS");
-  if (!dir) return;
-  QDir().mkpath(dir);
-  canvas.grab().save(QString(dir) + "/" + name + ".png");
-}
 
 // A link asked for, as LinkWanted's four words (a macro takes no braces).
 std::vector<std::string> Ends(const char* src, const char* src_pad,

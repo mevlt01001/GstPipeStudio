@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QEvent>
 #include <QLabel>
@@ -31,6 +32,7 @@
 #include "os/files/files.h"
 #include "qtui/background.h"
 #include "qtui/prompt.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 #include "ui/blocksview/blocksview.h"
@@ -42,6 +44,7 @@
 
 namespace forge = gps::forge;
 using gps::testing::Contains;
+using gps::testing::Shoot;
 using gps::ui::ElementStudio;
 using View = ElementStudio::View;
 
@@ -97,13 +100,8 @@ bool Settled(const ElementStudio& studio) {
   return idle;
 }
 
-void Shoot(QWidget& w, const char* name) {
-  QApplication::processEvents();
-  w.grab().save(qEnvironmentVariable("GPS_SHOTS") + "/" + name + ".png");
-}
-
-QToolButton* ButtonOf(const QWidget& in, const QString& text) {
-  for (auto* b : in.findChildren<QToolButton*>()) {
+QAbstractButton* ButtonOf(const QWidget& in, const QString& text) {
+  for (auto* b : in.findChildren<QAbstractButton*>()) {
     if (b->text() == text) return b;
   }
   return nullptr;
@@ -196,11 +194,12 @@ int main(int argc, char** argv) {
   GPS_CHECK(
       Contains(std::get<forge::Source>(source).text, "#include <array>\n"));
   GPS_CHECK(includes->Code().starts_with("#include <array>\n"));
-  QApplication::processEvents();
   for (const char* part : {"class", "work"}) {  // all of it is seen
     const auto* code = studio.file().CodeOf(part);
-    GPS_CHECK_EQ(code->height(), code->sizeHint().height());
-    GPS_CHECK_EQ(code->verticalScrollBar()->maximum(), 0);
+    GPS_CHECK(QTest::qWaitFor([code] {  // laid out, in its time
+      return code->height() == code->sizeHint().height() &&
+             code->verticalScrollBar()->maximum() == 0;
+    }));
   }
   Shoot(studio, "studio-cpp");
   studio.ShowView(View::kParts);

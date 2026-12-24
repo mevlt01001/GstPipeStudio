@@ -1,193 +1,155 @@
-// panes_test.cc – the validation pane's head and rows, a row click, the log
-// pane's lines and end, the metrics pane's table and chart. Saves what it drew
-// to $GPS_SHOTS.
+// panes_test.cc – the problems with the way to each, the log's lines and how a
+// run ended, the live numbers with the one drawn over time.
 // SPDX-License-Identifier: MIT
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 #include <vector>
 
 #include <QApplication>
-#include <QDir>
+#include <QFrame>
+#include <QHeaderView>
 #include <QLabel>
-#include <QMouseEvent>
-#include <QPointF>
+#include <QPushButton>
 #include <QString>
 #include <QTableWidget>
-#include <QToolButton>
-#include <QTreeWidget>
-#include <QVBoxLayout>
+#include <QTest>
 #include <QWidget>
+#include <Qt>
 
-#include "doc/session/session.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/panes/livepane.h"
 #include "ui/panes/logpane.h"
-#include "ui/panes/metricspane.h"
-#include "ui/panes/validationpane.h"
+#include "ui/panes/problemspane.h"
 
 namespace engine = gps::engine;
+using gps::doc::Metric;
 using gps::testing::Contains;
+using gps::testing::Shoot;
+using gps::ui::LivePane;
 using gps::ui::LogPane;
-using gps::ui::MetricsPane;
-using gps::ui::ValidationPane;
-
-namespace {
-
-void Shoot(QWidget& widget, const char* name) {
-  const char* dir = std::getenv("GPS_SHOTS");
-  if (!dir) return;
-  QDir().mkpath(dir);
-  QApplication::processEvents();
-  widget.grab().save(QString(dir) + "/" + name + ".png");
-}
-
-std::string Head(const ValidationPane& pane) {
-  return pane.findChild<QLabel*>()->text().toStdString();
-}
-
-}  // namespace
+using gps::ui::ProblemsPane;
 
 int main(int argc, char** argv) {
   const QApplication app(argc, argv);
-  gps::qtui::Apply();
-  QWidget window;
-  auto* layout = new QVBoxLayout(&window);
-  auto* validation = new ValidationPane;
-  auto* log = new LogPane;
-  layout->addWidget(validation);
-  layout->addWidget(log);
-  window.resize(800, 420);
-  window.show();
+  gps::qtui::Apply(gps::qtui::Scheme::kDark);
 
-  std::puts("-- nothing yet");
-  GPS_CHECK_EQ(Head(*validation), "Not validated yet");
-  GPS_CHECK_EQ(validation->rows(), 0);
+  std::puts("-- no problem: it says so, in the caller's words");
+  ProblemsPane problems;
+  problems.resize(800, 220);
+  problems.show();
+  problems.Show({}, "Not checked yet: press Check.");
+  GPS_CHECK(problems.shown().empty());
+  GPS_CHECK(problems.findChildren<QFrame*>("Problem").empty());
 
-  std::puts("-- ok and complete: no rows");
-  gps::doc::Validation v;
-  v.report.complete = true;
-  v.report.ms = 42;
-  validation->Show(v);
-  GPS_CHECK_EQ(Head(*validation), "OK · complete · 42 ms");
-  GPS_CHECK_EQ(validation->rows(), 0);
-
-  std::puts("-- every kind of problem is a row");
-  v.report.complete = false;
-  v.report.ms = 0;
-  v.report.diagnostics = {{"dec", "", "no decoder for this stream", true},
-                          {"q", "", "dropping buffers", false}};
-  v.report.refused = {
-      {{"conv", "src", -1}, {"mix", "sink_%u"}, "not-negotiated"}};
-  v.report.missing = {{"demux", "video_%u", 0}};
-  engine::PadReport free;
-  free.element = "tee";
-  free.pad = "src_1";
-  free.is_src = true;
-  engine::PadReport done = free;
-  done.pad = "src_0";
-  done.linked = true;
-  v.report.pads = {free, done};
-  v.left = {"far"};
-  validation->Show(v);
-  GPS_CHECK_EQ(Head(*validation), "OK · not complete");
-  GPS_CHECK_EQ(validation->rows(), 6);
-  auto* tree = validation->findChild<QTreeWidget*>();
-  GPS_CHECK(Contains(tree->topLevelItem(2)->text(2).toStdString(),
-                     "link to mix.sink_%u refused: not-negotiated"));
-  GPS_CHECK(tree->topLevelItem(3)->text(1) == "video_%u#0");
-  GPS_CHECK(tree->topLevelItem(4)->text(2) ==
-            "its output goes nowhere: click the + beside it, or link it");
-  Shoot(window, "panes");
-
-  std::puts("-- a row click names its element");
+  std::puts("-- a problem: where, what, and a press leads there");
   std::vector<std::string> clicked;
-  QObject::connect(validation, &ValidationPane::ElementClicked,
+  QObject::connect(&problems, &ProblemsPane::ElementClicked,
                    [&](const std::string& e) { clicked.push_back(e); });
-  emit tree->itemClicked(tree->topLevelItem(5), 0);
-  GPS_CHECK(clicked == std::vector<std::string>{"far"});
+  problems.Show({{"dec", "It has no decoder for this.", "Add one.", true},
+                 {"", "Two of them are not linked.", "", false}});
+  Shoot(problems, "panes-problems");
+  const auto rows = problems.findChildren<QFrame*>("Problem");
+  GPS_CHECK_EQ(rows.size(), 2);
+  QTest::mouseClick(rows[0], Qt::LeftButton);
+  QTest::mouseClick(rows[1], Qt::LeftButton);  // it is of no element
+  GPS_CHECK(clicked == std::vector<std::string>{"dec"});
 
-  std::puts("-- an error: its element and message");
-  gps::doc::Validation failed;
-  failed.report.status = engine::Report::Status::kError;
-  failed.report.message = "could not link";
-  failed.report.error_element = "conv";
-  validation->Show(failed);
-  GPS_CHECK_EQ(Head(*validation), "Error — could not link");
-  GPS_CHECK(validation->rows() == 1 &&
-            tree->topLevelItem(0)->text(0) == "conv");
+  std::puts("-- a way out does what it says, also when its row goes with it");
+  int put_right = 0;
+  problems.List({{true,
+                  "Line 3",
+                  "What is addd?",
+                  "",
+                  {{"Change to add",
+                    [&] {
+                      ++put_right;
+                      problems.List({}, "None");
+                    }}}}},
+                "None");
+  problems.findChild<QPushButton*>()->click();
+  QTest::qWait(1);
+  GPS_CHECK_EQ(put_right, 1);
+  GPS_CHECK(problems.shown().empty());
 
   std::puts("-- the log: lines, then how the run ended");
-  log->Append("Setting pipeline to PLAYING");
+  LogPane log;
+  log.Append("Setting pipeline to PLAYING");
   engine::RunResult stopped;
   stopped.end = engine::RunResult::End::kInterrupted;
   stopped.ms = 2500;
-  log->Finished(stopped);
-  GPS_CHECK_EQ(log->text(),
-               "Setting pipeline to PLAYING\n— Stopped after 2.5 s");
+  log.Finished(stopped);
+  GPS_CHECK(Contains(log.text(), "Setting pipeline to PLAYING\n"));
+  GPS_CHECK(Contains(log.text(), "Stopped after 2.5 s"));
   engine::RunResult error;
   error.element = "sink";
   error.message = "no display";
-  log->Finished(error);
-  GPS_CHECK(Contains(log->text(), "— Failed after 0.0 s · sink: no display"));
-  Shoot(window, "panes-log");
-  log->Clear();
-  GPS_CHECK(log->text().empty());
-  std::puts("-- metrics: a row an element, the chart its trends");
-  MetricsPane metrics;
-  metrics.resize(900, 460);
-  metrics.show();
-  GPS_CHECK_EQ(metrics.rows(), 0);
+  log.Finished(error);
+  GPS_CHECK(Contains(log.text(), "sink: no display"));
+  log.Clear();
+  GPS_CHECK(log.text().empty());
+
+  std::puts("-- live: a row an element, only the numbers somebody knows");
+  LivePane live;
+  live.resize(1000, 236);
+  live.show();
+  GPS_CHECK_EQ(live.rows(), 0);
   gps::doc::Trend trend;
   for (int i = 1; i <= 40; ++i) {
     engine::ElementMetrics a;
-    a.element = "videotestsrc_0";
-    a.processing_ms = 1 + (i % 7) * 0.3;
+    a.element = "camera";
+    a.processing_ms = 1 + ((i % 7) * 0.3);
     a.output_buffers = 7;
     engine::ElementMetrics b;
-    b.element = "x264enc_1";
-    b.processing_ms = 4 + (i % 5);
+    b.element = "find-people";
+    b.processing_ms = 33 + (i % 5);
+    b.output_buffers = 7;
     b.drop_rate_percent = 0;
     trend.Add(engine::MetricsSample{250.0 * i, {a, b}});
   }
-  metrics.Show(trend);
-  GPS_CHECK_EQ(metrics.rows(), 2);
-  auto* table = metrics.findChild<QTableWidget*>();
-  GPS_CHECK_EQ(table->item(0, 7)->text().toStdString(), "28");  // output/s
-  GPS_CHECK_EQ(table->item(0, 8)->text().toStdString(), "—");   // no QoS
-  GPS_CHECK_EQ(table->item(1, 8)->text().toStdString(), "0");
-  GPS_CHECK(table->isColumnHidden(4));   // age: no element knows it
-  GPS_CHECK(!table->isColumnHidden(1));  // processing
-  std::puts("-- metrics: a chart a number watched, a chip an element");
-  GPS_CHECK(metrics.Watched().size() == 2U);  // throughput, processing
-  GPS_CHECK_EQ(metrics.findChildren<QToolButton*>("ElementChip").size(), 2);
-  for (auto* chip : metrics.findChildren<QToolButton*>("MetricChip")) {
-    GPS_CHECK(chip->toolTip().size() > 40);  // what the number tells
-    if (chip->text() == "Dropped") chip->click();
-  }
-  GPS_CHECK(metrics.Watched().size() == 3U);
-  GPS_CHECK(metrics.Watched().back() == gps::doc::Metric::kDrop);
-  metrics.Highlight("x264enc_1");
-  Shoot(metrics, "panes-metrics");
-  {  // the mouse over a chart: that time's values
-    QWidget* chart = metrics.findChild<QWidget*>("Chart");
-    GPS_CHECK(chart != nullptr);
-    const QPointF at(chart->width() / 2.0, chart->height() / 2.0);
-    QMouseEvent move(QEvent::MouseMove, at, chart->mapToGlobal(at),
-                     Qt::NoButton, Qt::NoButton, Qt::NoModifier);
-    QApplication::sendEvent(chart, &move);
-    QApplication::processEvents();
-    Shoot(metrics, "panes-metrics-hover");
-  }
-  metrics.Draw("x264enc_1", false);  // its line off every chart
-  for (auto* chip : metrics.findChildren<QToolButton*>("ElementChip")) {
-    GPS_CHECK_EQ(chip->isChecked(), chip->text() != "x264enc_1");
-  }
-  metrics.Watch(gps::doc::Metric::kDrop, false);
-  GPS_CHECK(metrics.Watched().size() == 2U);
-  metrics.Clear();
-  GPS_CHECK_EQ(metrics.rows(), 0);
+  live.Show(trend);
+  GPS_CHECK_EQ(live.rows(), 2);
+  auto* table = live.findChild<QTableWidget*>();
+  const auto column = [table](const char* title) {
+    for (int i = 0; i < table->columnCount(); ++i) {
+      if (table->horizontalHeaderItem(i)->text().startsWith(title)) return i;
+    }
+    return -1;
+  };
+  const auto cell = [&](int row, const char* title) {
+    const int at = column(title);
+    return at < 0 || table->isColumnHidden(at)
+               ? std::string("no such column")
+               : table->item(row, at)->text().toStdString();
+  };
+  GPS_CHECK_EQ(cell(0, "Out"), "28 /s");
+  GPS_CHECK_EQ(cell(1, "Works for"), "33 ms");
+  GPS_CHECK_EQ(cell(0, "Late by"), "no such column");  // nobody knows it
+
+  std::puts("-- a press on a number's name draws it over time");
+  GPS_CHECK(live.Watched() == Metric::kProcessing);
+  emit table->horizontalHeader()->sectionClicked(column("Out"));
+  GPS_CHECK(live.Watched() == Metric::kOutputRate);
+  live.Watch(Metric::kProcessing);
+  live.Highlight("find-people");
+  std::vector<std::string> gone_to;
+  QObject::connect(&live, &LivePane::ElementClicked,
+                   [&](const std::string& e) { gone_to.push_back(e); });
+  emit table->cellDoubleClicked(1, 1);
+  GPS_CHECK(gone_to == std::vector<std::string>{"find-people"});
+
+  std::puts("-- what holds it up is said above the numbers");
+  live.ShowFinding({"find-people is the slowest.", "Make the picture smaller.",
+                    "find-people"});
+  auto* box = live.findChild<QFrame*>("Finding");
+  GPS_CHECK(box != nullptr && box->isVisible());
+  Shoot(live, "panes-live");
+  live.ShowFinding({});
+  GPS_CHECK(!box->isVisible());
+  live.Clear();
+  GPS_CHECK_EQ(live.rows(), 0);
   return gps::testing::Finish("panes_test");
 }

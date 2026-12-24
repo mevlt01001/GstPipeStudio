@@ -1,13 +1,8 @@
-// metricspane.cc – see metricspane.h.
+// livepane.cc – see livepane.h.
 // SPDX-License-Identifier: MIT
-#include "ui/panes/metricspane.h"
+#include "ui/panes/livepane.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
-#include <functional>
-#include <limits>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -15,36 +10,34 @@
 #include <QAbstractItemView>
 #include <QBrush>
 #include <QColor>
-#include <QEnterEvent>
 #include <QEvent>
 #include <QFont>
-#include <QFontMetrics>
-#include <QHBoxLayout>
+#include <QFrame>
 #include <QHeaderView>
 #include <QIcon>
 #include <QLabel>
-#include <QLayoutItem>
-#include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
-#include <QPainterPath>
-#include <QPalette>
-#include <QPen>
 #include <QPixmap>
-#include <QPointF>
 #include <QRectF>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QString>
 #include <QStringList>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <Qt>
 
+#include "doc/pace/pace.h"
+#include "doc/standing/standing.h"
 #include "doc/trend/trend.h"
+#include "qtui/icons.h"
 #include "qtui/splitter.h"
 #include "qtui/theme.h"
+#include "ui/chart/chart.h"
+#include "ui/look/look.h"
 
 namespace gps::ui {
 namespace {
@@ -53,479 +46,250 @@ QString Q(std::string_view text) {
   return QString::fromUtf8(text.data(), static_cast<qsizetype>(text.size()));
 }
 
-constexpr double kWindowMs = 30000;  // the newest 30 s, as doc.trend keeps
-
-bool Known(double v) { return v >= 0 && std::isfinite(v); }
-
-// "−3.2 s" before now.
-QString Ago(double ms) {
-  if (ms < 50) return "now";
-  return "−" + Q(doc::Number(ms / 1000)) + " s";
-}
-
-// "<b>Throughput</b> · buffers/s" and what it tells, for a hover.
-QString Peek(doc::Metric m) {
-  return "<b>" + Q(doc::TitleOf(m)) + "</b> · " + Q(doc::UnitOf(m)) + "<br>" +
-         Q(doc::WhatOf(m));
-}
-
-// One number over time: a line an element, the newest on the right.
-class Chart : public QWidget {
- public:
-  struct Line {
-    std::string element;
-    int color = 0;
-    std::vector<doc::Trend::Timed> points;
-  };
-
-  explicit Chart(doc::Metric metric) : metric_(metric) {
-    setObjectName("Chart");
-    setMinimumSize(220, 150);
-    setMouseTracking(true);
-    setToolTip(Peek(metric));
-  }
-
-  doc::Metric metric() const { return metric_; }
-  std::vector<Line> lines;
-  std::string highlighted;
-  bool sampled = false;  // the run has said anything at all
-
- protected:
-  void paintEvent(QPaintEvent* /*event*/) override {
-    const qtui::Colors& c = qtui::Current();
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(c.line);
-    p.setBrush(c.panel);
-    p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
-    QFont title = qtui::UiFont(9);
-    title.setBold(true);
-    p.setFont(title);
-    p.setPen(c.text);
-    const QString name = Q(doc::TitleOf(metric_));
-    p.drawText(QPointF(10, 18), name);
-    p.setFont(qtui::UiFont(9));
-    p.setPen(c.muted);
-    p.drawText(QPointF(16 + QFontMetrics(title).horizontalAdvance(name), 18),
-               Q(doc::UnitOf(metric_)));
-    area_ = QRectF(rect()).adjusted(52, 30, -14, -24);
-    if (!Domain()) {
-      p.drawText(area_, Qt::AlignCenter,
-                 sampled ? "Nothing known of this number for these elements"
-                         : "No samples yet: press Run");
-      return;
-    }
-    Grid(p, c);
-    for (const Line& line : lines) DrawLine(p, line);
-    Hover(p, c);
-  }
-
-  void mouseMoveEvent(QMouseEvent* event) override {
-    hover_x_ = event->position().x();
-    update();
-  }
-  void leaveEvent(QEvent* /*event*/) override {
-    hover_x_ = -1;
-    update();
-  }
-
- private:
-  // The time and value the chart spans; false when there is nothing to draw.
-  bool Domain() {
-    double end = -1, first = std::numeric_limits<double>::max(), high = 0;
-    bool any = false;
-    for (const Line& line : lines) {
-      for (const auto& at : line.points) {
-        end = std::max(end, at.ms);
-        first = std::min(first, at.ms);
-        if (Known(at.value)) any = true;
-      }
-    }
-    if (!any) return false;
-    end_ = end;
-    start_ = std::max(first, end - kWindowMs);
-    span_ = std::max(end_ - start_, 1000.0);
-    for (const Line& line : lines) {
-      for (const auto& at : line.points) {
-        if (at.ms >= start_ && Known(at.value)) high = std::max(high, at.value);
-      }
-    }
-    top_ = doc::ScaleTop(high);
-    return true;
-  }
-
-  QPointF At(double ms, double value) const {
-    return {area_.right() - (end_ - ms) / span_ * area_.width(),
-            area_.bottom() - std::min(value / top_, 1.0) * area_.height()};
-  }
-
-  // Lines across at round values; ticks along at round seconds.
-  void Grid(QPainter& p, const qtui::Colors& c) const {
-    const double mantissa = top_ / std::pow(10.0, std::floor(std::log10(top_)));
-    const int across = mantissa < 1.5 || mantissa > 2.2 ? 5 : 4;
-    p.setFont(qtui::UiFont(8));
-    for (int i = 0; i <= across; ++i) {
-      const double v = top_ * i / across;
-      const double y = At(end_, v).y();
-      p.setPen(QPen(i == 0 ? c.line_strong : c.line, 1,
-                    i == 0 ? Qt::SolidLine : Qt::DotLine));
-      p.drawLine(QPointF(area_.left(), y), QPointF(area_.right(), y));
-      p.setPen(c.muted);
-      p.drawText(QRectF(0, y - 7, area_.left() - 6, 14),
-                 Qt::AlignRight | Qt::AlignVCenter, Q(doc::Number(v)));
-    }
-    double step = 1000;
-    for (double s : {1000.0, 2000.0, 5000.0, 10000.0, 15000.0}) {
-      step = s;
-      if (span_ / s <= 6) break;
-    }
-    for (double ago = 0; ago <= span_ + 1; ago += step) {
-      const double x = At(end_ - ago, 0).x();
-      p.setPen(c.line);
-      p.drawLine(QPointF(x, area_.bottom()), QPointF(x, area_.bottom() + 3));
-      p.setPen(c.muted);
-      p.drawText(QRectF(x - 30, area_.bottom() + 4, 60, 14), Qt::AlignCenter,
-                 Ago(ago));
-    }
-  }
-
-  void DrawLine(QPainter& p, const Line& line) const {
-    QColor color = qtui::SeriesColor(line.color);
-    const bool over = line.element == highlighted;
-    if (!highlighted.empty() && !over) color.setAlpha(60);
-    QPainterPath path;
-    bool open = false;
-    for (const auto& at : line.points) {
-      if (at.ms < start_ || !Known(at.value)) {
-        open = false;  // a gap: unknown then
-        continue;
-      }
-      if (open) {
-        path.lineTo(At(at.ms, at.value));
-      } else {
-        path.moveTo(At(at.ms, at.value));
-      }
-      open = true;
-    }
-    p.setPen(
-        QPen(color, over ? 3 : 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-    p.drawPath(path);
-  }
-
-  // Under the mouse: a line down at that time, and each element's value.
-  void Hover(QPainter& p, const qtui::Colors& c) const {
-    if (hover_x_ < area_.left() || hover_x_ > area_.right()) return;
-    const double ms = end_ - (area_.right() - hover_x_) / area_.width() * span_;
-    p.setPen(QPen(c.line_strong, 1, Qt::DashLine));
-    p.drawLine(QPointF(hover_x_, area_.top()),
-               QPointF(hover_x_, area_.bottom()));
-    QStringList rows;
-    std::vector<QColor> colors;
-    double shown_ms = ms;
-    for (const Line& line : lines) {
-      const doc::Trend::Timed* near = nullptr;
-      for (const auto& at : line.points) {
-        if (at.ms < start_) continue;
-        if (!near || std::abs(at.ms - ms) < std::abs(near->ms - ms)) {
-          near = &at;
-        }
-      }
-      if (!near) continue;
-      shown_ms = near->ms;
-      const QColor color = qtui::SeriesColor(line.color);
-      if (Known(near->value)) {
-        p.setPen(QPen(c.panel, 2));
-        p.setBrush(color);
-        p.drawEllipse(At(near->ms, near->value), 4, 4);
-      }
-      rows << Q(line.element) + "  " + Q(doc::Number(near->value)) +
-                  (Known(near->value) ? " " + Q(doc::UnitOf(metric_)) : "");
-      colors.push_back(color);
-    }
-    if (rows.isEmpty()) return;
-    p.setFont(qtui::UiFont(8));
-    const QFontMetrics fm = p.fontMetrics();
-    const QString when = Ago(end_ - shown_ms);
-    int wide = fm.horizontalAdvance(when);
-    for (const QString& r : rows) {
-      wide = std::max(wide, fm.horizontalAdvance(r));
-    }
-    const double w = wide + 28, h = 10 + fm.height() * (rows.size() + 1.0);
-    double x = hover_x_ + 10;
-    if (x + w > width() - 4.0) x = hover_x_ - 10 - w;  // flips at the side
-    x = std::clamp(x, 4.0, std::max(4.0, width() - 4.0 - w));  // never out
-    const QRectF box(x, area_.top() + 4, w, h);
-    p.setPen(c.line);
-    p.setBrush(c.raised);
-    p.drawRoundedRect(box, 5, 5);
-    p.setPen(c.muted);
-    p.drawText(QPointF(box.left() + 8, box.top() + 4 + fm.ascent()), when);
-    for (int i = 0; i < rows.size(); ++i) {
-      const double y = box.top() + 4 + fm.height() * (i + 1.0);
-      p.setPen(Qt::NoPen);
-      p.setBrush(colors[static_cast<std::size_t>(i)]);
-      p.drawEllipse(QPointF(box.left() + 12, y + fm.height() / 2.0), 3.5, 3.5);
-      p.setPen(c.text);
-      p.drawText(QPointF(box.left() + 20, y + fm.ascent()), rows[i]);
-    }
-  }
-
-  doc::Metric metric_;
-  QRectF area_;
-  double start_ = 0, end_ = 0, span_ = 1, top_ = 1;
-  double hover_x_ = -1;
-};
-
-// A toggle that says when the mouse is over it: an element's chip.
-class Chip : public QToolButton {
- public:
-  std::function<void(bool over)> hovered;
-
- protected:
-  void enterEvent(QEnterEvent* event) override {
-    if (hovered) hovered(true);
-    QToolButton::enterEvent(event);
-  }
-  void leaveEvent(QEvent* event) override {
-    if (hovered) hovered(false);
-    QToolButton::leaveEvent(event);
-  }
-};
+constexpr int kRow = 25;
+constexpr int kNumberWidth = 78;  // one of numbers, at least
+constexpr int kChartsRoom = 760;  // narrower: only the table
+constexpr double kDot = 7;
 
 QIcon Dot(const QColor& color) {
-  QPixmap dot(10, 10);
+  constexpr int kSide = 12;
+  constexpr int kSharp = 3;  // on any screen
+  QPixmap dot(kSide * kSharp, kSide * kSharp);
+  dot.setDevicePixelRatio(kSharp);
   dot.fill(Qt::transparent);
   QPainter p(&dot);
   p.setRenderHint(QPainter::Antialiasing);
   p.setPen(Qt::NoPen);
   p.setBrush(color);
-  p.drawEllipse(QRectF(1, 1, 8, 8));
+  p.drawEllipse(QRectF((kSide - kDot) / 2, (kSide - kDot) / 2, kDot, kDot));
   return QIcon(dot);
-}
-
-QToolButton* Toggle(QToolButton* b, const QString& text, const char* name) {
-  b->setText(text);
-  b->setObjectName(name);
-  b->setCheckable(true);
-  b->setChecked(true);
-  b->setCursor(Qt::PointingHandCursor);
-  b->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-  return b;
-}
-
-QLabel* Caption(const char* text) {
-  auto* label = new QLabel(text);
-  label->setObjectName("PaneTitle");
-  return label;
 }
 
 }  // namespace
 
-MetricsPane::MetricsPane(QWidget* parent)
+class LivePane::Box : public QFrame {
+ public:
+  Box() : text_(new QLabel), advice_(new QLabel) {
+    setObjectName("Finding");
+    text_->setObjectName("SideTitle");
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(kTextLeft, 10, 16, 11);
+    layout->setSpacing(1);
+    for (QLabel* l : {text_, advice_}) {
+      l->setTextFormat(Qt::PlainText);
+      l->setWordWrap(true);
+      l->setTextInteractionFlags(Qt::TextSelectableByMouse);
+      layout->addWidget(l);
+    }
+  }
+  void Tell(const doc::Finding& finding) {
+    text_->setText(Q(finding.text));
+    advice_->setText(Q(finding.advice));
+    advice_->setVisible(!finding.advice.empty());
+    setVisible(!finding.text.empty());
+  }
+
+ protected:
+  void paintEvent(QPaintEvent* event) override {
+    QFrame::paintEvent(event);
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    if (const auto look = LookOf(doc::Tone::kWarning)) {
+      DrawIcon(p, look->icon, QRectF(14, 10, 20, 20), qtui::ColorOf(look->ink));
+    }
+  }
+
+ private:
+  static constexpr int kTextLeft = 44;
+  QLabel* text_;
+  QLabel* advice_;
+};
+
+LivePane::LivePane(QWidget* parent)
     : QWidget(parent),
-      watched_{doc::Metric::kOutputRate, doc::Metric::kProcessing},
-      element_chips_(new QHBoxLayout),
-      charts_(new QHBoxLayout),
-      table_(new QTableWidget) {
-  auto* layout = new QVBoxLayout(this);
-  layout->setContentsMargins(8, 6, 8, 6);
-  layout->setSpacing(6);
-  auto* watch = new QHBoxLayout;
-  watch->setSpacing(4);
-  watch->addWidget(Caption("WATCH"));
-  for (doc::Metric m : doc::ChartMetrics()) {
-    auto* chip = Toggle(new QToolButton, Q(doc::TitleOf(m)), "MetricChip");
-    chip->setChecked(std::find(watched_.begin(), watched_.end(), m) !=
-                     watched_.end());
-    chip->setToolTip(Peek(m));  // what it tells, before it is chosen
-    connect(chip, &QToolButton::toggled, this,
-            [this, m](bool on) { Watch(m, on); });
-    metric_chips_.push_back(chip);
-    watch->addWidget(chip);
+      box_(new Box),
+      none_(new QLabel("Press Run: how fast each element works, and which one "
+                       "holds the others up, is told here.")),
+      table_(new QTableWidget),
+      chart_(new Chart) {
+  QStringList titles{"Element"};
+  for (const doc::Metric m : doc::AllMetrics()) {
+    columns_.push_back(m);
+    titles << Q(doc::TitleOf(m));
   }
-  watch->addSpacing(16);
-  watch->addWidget(Caption("ELEMENTS"));
-  element_chips_->setSpacing(4);
-  watch->addLayout(element_chips_);
-  watch->addStretch();
-  layout->addLayout(watch);
-
-  auto* charts = new QWidget;
-  charts->setLayout(charts_);
-  charts_->setContentsMargins(0, 0, 0, 0);
-  charts_->setSpacing(8);
-  auto* split = new qtui::Splitter(Qt::Vertical);
-  split->addWidget(charts);
-  split->addWidget(table_);
-  split->setStretchFactor(0, 3);
-  split->setStretchFactor(1, 2);
-  layout->addWidget(split, 1);
-
-  QStringList columns{"Element"};
-  for (doc::Metric m : doc::AllMetrics()) columns << Q(doc::NameOf(m));
-  columns << "QoS processed" << "QoS dropped";
-  table_->setColumnCount(static_cast<int>(columns.size()));
-  table_->setHorizontalHeaderLabels(columns);
-  int col = 1;
-  for (doc::Metric m : doc::AllMetrics()) {
-    table_->horizontalHeaderItem(col++)->setToolTip(Q(doc::WhatOf(m)));
+  table_->setColumnCount(static_cast<int>(titles.size()));
+  table_->setHorizontalHeaderLabels(titles);
+  for (std::size_t i = 0; i < columns_.size(); ++i) {
+    auto* head = table_->horizontalHeaderItem(static_cast<int>(i) + 1);
+    head->setToolTip(Q(doc::WhatOf(columns_[i])) +
+                     "\nClick to see it over time.");
+    head->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
   }
+  table_->horizontalHeaderItem(0)->setTextAlignment(Qt::AlignLeft |
+                                                    Qt::AlignVCenter);
   table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
   table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+  table_->setSelectionMode(QAbstractItemView::SingleSelection);
   table_->verticalHeader()->hide();
+  table_->verticalHeader()->setDefaultSectionSize(kRow);
   table_->setShowGrid(false);
-  table_->horizontalHeader()->setSectionResizeMode(
-      QHeaderView::ResizeToContents);
-  table_->horizontalHeader()->setStretchLastSection(true);
-  connect(table_, &QTableWidget::currentCellChanged, this,
-          [this](int row) {  // a row chosen: its line over the others
-            const QTableWidgetItem* item = table_->item(row, 0);
-            Highlight(item ? item->text().toStdString() : "");
-          });
-  Watch(watched_.front(), true);  // the charts at first
+  table_->setIconSize({12, 12});
+  QHeaderView* head = table_->horizontalHeader();
+  head->setHighlightSections(false);
+  head->setSectionsClickable(true);
+  head->setMinimumSectionSize(kNumberWidth);
+  head->setSectionResizeMode(QHeaderView::Stretch);
+  connect(head, &QHeaderView::sectionClicked, this, [this](int column) {
+    if (column > 0) Watch(columns_[static_cast<std::size_t>(column) - 1]);
+  });
+  connect(table_, &QTableWidget::itemSelectionChanged, this, [this] {
+    const auto chosen = table_->selectedItems();
+    Highlight(chosen.isEmpty()
+                  ? ""
+                  : table_->item(chosen[0]->row(), 0)->text().toStdString());
+  });
+  connect(table_, &QTableWidget::cellDoubleClicked, this, [this](int row) {
+    emit ElementClicked(table_->item(row, 0)->text().toStdString());
+  });
+
+  auto* numbers = new qtui::Splitter(Qt::Horizontal);
+  numbers->addWidget(table_);
+  numbers->addWidget(chart_);
+  numbers->setStretchFactor(0, 5);
+  numbers->setStretchFactor(1, 3);
+  numbers->setChildrenCollapsible(false);
+  numbers_ = numbers;
+  none_->setObjectName("Hint");
+  none_->setAlignment(Qt::AlignCenter);
+  none_->setWordWrap(true);
+  auto* layout = new QVBoxLayout(this);
+  layout->setContentsMargins(16, 10, 16, 6);
+  layout->setSpacing(8);
+  layout->addWidget(box_);
+  layout->addWidget(numbers_, 1);
+  layout->addWidget(none_, 1);
+  box_->hide();
+  Watch(watched_);
+  Fill();
 }
 
-MetricsPane::~MetricsPane() = default;
+LivePane::~LivePane() = default;
 
-void MetricsPane::Clear() { Show(doc::Trend()); }
+void LivePane::Clear() {
+  highlighted_.clear();
+  Show(doc::Trend());
+  ShowFinding({});
+}
 
-void MetricsPane::Show(const doc::Trend& trend) {
-  if (trend.empty()) {  // a new run: its own elements
-    while (QLayoutItem* item = element_chips_->takeAt(0)) {
-      delete item->widget();
-      delete item;
-    }
-    hidden_.clear();
-    highlighted_.clear();
-  }
+void LivePane::Show(const doc::Trend& trend) {
   trend_ = trend;
-  for (const std::string& e : trend_.elements()) AddElement(e);
+  behind_ = !isVisible();
+  if (!behind_) Fill();
+}
+
+void LivePane::ShowFinding(const doc::Finding& finding) {
+  if (finding == finding_) return;
+  finding_ = finding;
+  box_->Tell(finding);
   FillTable();
-  Redraw();
 }
 
-int MetricsPane::rows() const { return table_->rowCount(); }
+int LivePane::rows() const { return static_cast<int>(trend_.rows().size()); }
 
-void MetricsPane::Watch(doc::Metric metric, bool on) {
-  const auto it = std::find(watched_.begin(), watched_.end(), metric);
-  if (on && it == watched_.end()) watched_.push_back(metric);
-  if (!on && it != watched_.end()) watched_.erase(it);
-  // In the order of the chips, the most telling first.
-  std::vector<doc::Metric> ordered;
-  for (doc::Metric m : doc::ChartMetrics()) {
-    if (std::find(watched_.begin(), watched_.end(), m) != watched_.end()) {
-      ordered.push_back(m);
-    }
+doc::Metric LivePane::Watched() const { return watched_; }
+
+void LivePane::Watch(doc::Metric metric) {
+  watched_ = metric;
+  for (std::size_t i = 0; i < columns_.size(); ++i) {
+    QTableWidgetItem* head =
+        table_->horizontalHeaderItem(static_cast<int>(i) + 1);
+    QFont font = qtui::UiFont(qtui::kWordsSize);
+    font.setBold(columns_[i] == metric);
+    head->setFont(font);
+    head->setForeground(columns_[i] == metric ? qtui::Current().accent
+                                              : qtui::Current().muted);
   }
-  watched_ = ordered;
-  for (QToolButton* chip : metric_chips_) {
-    const bool want =
-        std::find_if(watched_.begin(), watched_.end(), [chip](doc::Metric m) {
-          return Q(doc::TitleOf(m)) == chip->text();
-        }) != watched_.end();
-    if (chip->isChecked() != want) chip->setChecked(want);
-  }
-  while (QLayoutItem* item = charts_->takeAt(0)) {
-    delete item->widget();
-    delete item;
-  }
-  for (doc::Metric m : watched_) charts_->addWidget(new Chart(m), 1);
-  if (watched_.empty()) {
-    auto* hint = new QLabel("Choose a number under WATCH to chart it");
-    hint->setAlignment(Qt::AlignCenter);
-    hint->setForegroundRole(QPalette::PlaceholderText);
-    charts_->addWidget(hint, 1);
-  }
-  Redraw();
+  chart_->Show(trend_, watched_, highlighted_);
 }
 
-std::vector<doc::Metric> MetricsPane::Watched() const { return watched_; }
-
-void MetricsPane::Draw(const std::string& element, bool on) {
-  if (on) {
-    hidden_.erase(element);
-  } else {
-    hidden_.insert(element);
-  }
-  for (auto* chip : findChildren<QToolButton*>("ElementChip")) {
-    if (chip->text().toStdString() == element && chip->isChecked() != on) {
-      chip->setChecked(on);
-    }
-  }
-  Redraw();
-}
-
-void MetricsPane::Highlight(const std::string& element) {
+void LivePane::Highlight(const std::string& element) {
+  if (element == highlighted_) return;
   highlighted_ = element;
-  Redraw();
+  chart_->Show(trend_, watched_, highlighted_);
 }
 
-void MetricsPane::AddElement(const std::string& element) {
-  for (auto* chip : findChildren<QToolButton*>("ElementChip")) {
-    if (chip->text().toStdString() == element) return;
-  }
-  const auto& all = trend_.elements();
-  const int color = static_cast<int>(
-      std::find(all.begin(), all.end(), element) - all.begin());
-  auto* chip = new Chip;
-  Toggle(chip, Q(element), "ElementChip");
-  chip->setIcon(Dot(qtui::SeriesColor(color)));
-  chip->setToolTip("Click to hide or show its line; hover to pick it out");
-  chip->hovered = [this, element](bool over) {
-    Highlight(over ? element : "");
-  };
-  connect(chip, &QToolButton::toggled, this,
-          [this, element](bool on) { Draw(element, on); });
-  element_chips_->addWidget(chip);
+void LivePane::changeEvent(QEvent* event) {
+  QWidget::changeEvent(event);
+  if (!qtui::IsSchemeChange(*event)) return;
+  Watch(watched_);
+  FillTable();
 }
 
-void MetricsPane::Redraw() {
-  const auto& all = trend_.elements();
-  for (int i = 0; i < charts_->count(); ++i) {
-    auto* chart = dynamic_cast<Chart*>(charts_->itemAt(i)->widget());
-    if (!chart) continue;
-    chart->lines.clear();
-    chart->sampled = !trend_.empty();
-    chart->highlighted = hidden_.count(highlighted_) ? "" : highlighted_;
-    for (std::size_t e = 0; e < all.size(); ++e) {
-      if (hidden_.count(all[e])) continue;
-      chart->lines.push_back({all[e], static_cast<int>(e),
-                              trend_.Series(all[e], chart->metric())});
-    }
-    chart->update();
-  }
+void LivePane::showEvent(QShowEvent* event) {
+  QWidget::showEvent(event);
+  if (behind_) Fill();
 }
 
-void MetricsPane::FillTable() {
-  const auto& rows = trend_.rows();
+void LivePane::resizeEvent(QResizeEvent* event) {
+  QWidget::resizeEvent(event);
+  chart_->setVisible(width() >= kChartsRoom);
+}
+
+void LivePane::Fill() {
+  behind_ = false;
+  none_->setVisible(trend_.empty());
+  numbers_->setVisible(!trend_.empty());
+  FillTable();
+  if (chart_->isVisible()) chart_->Show(trend_, watched_, highlighted_);
+}
+
+void LivePane::FillTable() {
+  const qtui::Colors& c = qtui::Current();
+  const std::vector<doc::Row>& rows = trend_.rows();
+  std::vector<bool> known(columns_.size(), false);
   table_->setRowCount(static_cast<int>(rows.size()));
-  const auto metrics = doc::AllMetrics();
-  std::vector<bool> known(metrics.size() + 3, false);
-  known[0] = true;
-  int row = 0;
-  for (const doc::Row& r : rows) {
-    const bool qos = Known(r.point.of(doc::Metric::kDrop));
-    QStringList cells{Q(r.element)};
-    for (std::size_t m = 0; m < metrics.size(); ++m) {
-      const double v = r.point.of(metrics[m]);
-      cells << Q(doc::Number(v));
-      if (Known(v)) known[m + 1] = true;
+  // Only what is another than before: most of it is not, four times a second.
+  const auto cell = [this](int row, int column) {
+    QTableWidgetItem* item = table_->item(row, column);
+    if (item == nullptr) {
+      item = new QTableWidgetItem;  // the table's
+      item->setTextAlignment((column == 0 ? Qt::AlignLeft : Qt::AlignRight) |
+                             Qt::AlignVCenter);
+      table_->setItem(row, column, item);
     }
-    cells << (qos ? QString::number(r.qos_processed) : "—")
-          << (qos ? QString::number(r.qos_dropped) : "—");
-    if (qos) known[metrics.size() + 1] = known[metrics.size() + 2] = true;
-    for (int col = 0; col < cells.size(); ++col) {
-      auto* item = new QTableWidgetItem(cells[col]);
-      if (col > 0) item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-      table_->setItem(row, col, item);
+    return item;
+  };
+  for (int r = 0; r < table_->rowCount(); ++r) {
+    const doc::Row& row = rows[static_cast<std::size_t>(r)];
+    const bool found =
+        !finding_.text.empty() && row.element == finding_.element;
+    const QBrush under = found ? QBrush(c.warning_soft) : QBrush();
+    QTableWidgetItem* name = cell(r, 0);
+    if (name->text() != Q(row.element)) {
+      name->setText(Q(row.element));
+      name->setIcon(Dot(qtui::SeriesColor(r)));
+      name->setToolTip(Q(row.element));
     }
-    ++row;
+    if (name->background() != under) name->setBackground(under);
+    for (std::size_t i = 0; i < columns_.size(); ++i) {
+      QTableWidgetItem* item = cell(r, static_cast<int>(i) + 1);
+      const QString text = Q(doc::Said(columns_[i], row.point.of(columns_[i])));
+      if (item->text() != text) item->setText(text);
+      if (item->background() != under) item->setBackground(under);
+      if (!text.isEmpty()) known[i] = true;
+      const bool lost = columns_[i] == doc::Metric::kDrop &&
+                        row.point.of(doc::Metric::kDrop) > 0;
+      const QBrush ink(lost ? c.warning : c.text);
+      if (item->foreground() != ink) item->setForeground(ink);
+    }
   }
   // A column no element knows says nothing: left out while it is so.
-  for (std::size_t col = 0; col < known.size(); ++col) {
-    table_->setColumnHidden(static_cast<int>(col),
-                            !rows.empty() && !known[col]);
+  for (std::size_t i = 0; i < columns_.size(); ++i) {
+    const int column = static_cast<int>(i) + 1;
+    const bool hide = !rows.empty() && !known[i];
+    if (table_->isColumnHidden(column) != hide) {
+      table_->setColumnHidden(column, hide);
+    }
   }
 }
 

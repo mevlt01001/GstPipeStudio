@@ -20,6 +20,8 @@
 #include <QTimer>
 #include <QWidget>
 
+#include "doc/panechoice/panechoice.h"
+#include "doc/standing/standing.h"
 #include "forge/draft/draft.h"
 #include "forge/spec/spec.h"
 #include "forge/trial/trial.h"
@@ -30,9 +32,7 @@
 
 class QLabel;
 class QListWidget;
-class QSplitter;
 class QStackedWidget;
-class QTabWidget;
 class QToolButton;
 
 namespace gps::ui {
@@ -41,8 +41,10 @@ class BlockPalette;
 class BlocksView;
 class CodeView;
 class DefinitionForm;
+class Dock;
 class LogPane;
 class PartsView;
+class ProblemsPane;
 class TrialView;
 class WayView;
 
@@ -80,7 +82,10 @@ class ElementStudio : public QWidget {
   void SetBuilding(bool building);
   void Built(const forge::BuildReport& report);
   void Tried(const forge::Trial& trial);  // shown: the picture before, after
+  doc::Standing Standing() const;
+  void TogglePane();  // the one under it: open or closed
 
+  Dock& dock() const { return *dock_; }
   LogPane& output() const { return *output_; }
   BlocksView& blocks() const { return *blocks_; }
   CodeView& script() const { return *script_; }
@@ -93,7 +98,8 @@ class ElementStudio : public QWidget {
  signals:
   void StateChanged();  // its name, its problems, what can be undone
   void BuildWanted();
-  void UseWanted();  // the element, in a pipeline of its own
+  void CancelWanted();  // the build
+  void UseWanted();     // the element, in a pipeline of its own
 
  private:
   struct Problem {
@@ -110,7 +116,6 @@ class ElementStudio : public QWidget {
   QWidget* Left();
   QWidget* Middle();
   QWidget* Right();
-  QWidget* Bottom();
   void Connect();
 
   void Load();  // all of it from the file
@@ -120,6 +125,7 @@ class ElementStudio : public QWidget {
   void ShowSpec();    // what the definition says
   void ShowProblems();
   void ShowState();
+  void ChoosePane(const std::function<void(doc::PaneChoice&)>& what);
   void Choose(int line);  // the script's, in every view
   void Go(const Problem& problem);
   void WriteDraft();  // what is held, and all of it read again if need be
@@ -157,7 +163,6 @@ class ElementStudio : public QWidget {
   bool check_again_ = false;
 
   std::map<View, QToolButton*> views_;
-  QLabel* state_;
   QToolButton *check_, *build_;
   BlockPalette* palette_;
   QListWidget* outline_;
@@ -173,11 +178,12 @@ class ElementStudio : public QWidget {
   WayView* way_;
   QLabel* definition_;
   DefinitionForm* form_;
-  QTabWidget* bottom_;
-  QListWidget* problems_;
+  ProblemsPane* problems_;
   LogPane* output_;
   TrialView* result_;
-  QSplitter* whole_;  // the work, and what is said of it under it
+  Dock* dock_;  // the work, and what is said of it under it
+  doc::PaneChoice pane_;
+  bool asked_ = false;  // for the check that runs, by the user
   QTimer read_timer_, holes_timer_, check_timer_, file_timer_;
   QFileSystemWatcher watcher_;
 };

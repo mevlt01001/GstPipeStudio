@@ -1,4 +1,4 @@
-gps_module(ui.drawer SOURCES elementlist.cc propertyform.cc MOC elementlist.h propertyform.h
-           DEPS qtui model.catalog model.factoryfilter LIBS Qt6::Widgets)
-gps_test(ui.drawer drawer_test tests/drawer_test.cc LIBS Qt6::Test
-         ENV QT_QPA_PLATFORM=offscreen GPS_SHOTS=${CMAKE_BINARY_DIR}/shots)
+gps_module(ui.inspector SOURCES inspector.cc field.cc MOC inspector.h field.h
+           DEPS qtui ui.look doc.view model.capswords model.catalog model.everyday model.kind LIBS Qt6::Widgets)
+gps_test(ui.inspector inspector_test tests/inspector_test.cc LIBS Qt6::Test
+         ENV QT_QPA_PLATFORM=offscreen)

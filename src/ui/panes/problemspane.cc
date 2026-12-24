@@ -1,148 +1,195 @@
-// validationpane.cc – see validationpane.h.
+// problemspane.cc – see problemspane.h.
 // SPDX-License-Identifier: MIT
-#include "ui/panes/validationpane.h"
+#include "ui/panes/problemspane.h"
 
-#include <cstdio>
+#include <cstddef>
+#include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
-#include <QColor>
-#include <QEvent>
-#include <QHeaderView>
+#include <QApplication>
+#include <QClipboard>
+#include <QContextMenuEvent>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLabel>
-#include <QPalette>
+#include <QLayoutItem>
+#include <QMenu>
+#include <QMouseEvent>
+#include <QPaintEvent>
+#include <QPainter>
+#include <QPushButton>
+#include <QRectF>
+#include <QScrollArea>
 #include <QString>
-#include <QStringList>
-#include <QTreeWidget>
-#include <QTreeWidgetItem>
+#include <QTimer>
 #include <QVBoxLayout>
-#include <QVariant>
 #include <QWidget>
 #include <Qt>
 
-#include "doc/session/session.h"
-#include "engine/api/api.h"
-#include "model/padkey/padkey.h"
-#include "qtui/theme.h"
+#include "doc/problems/problems.h"
+#include "doc/standing/standing.h"
+#include "qtui/icons.h"
+#include "ui/look/look.h"
 
 namespace gps::ui {
 namespace {
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
-std::string StatusText(engine::Report::Status status) {
-  switch (status) {
-    case engine::Report::Status::kOk:
-      return "OK";
-    case engine::Report::Status::kError:
-      return "Error";
-    case engine::Report::Status::kTimeout:
-      return "Timed out";
-    case engine::Report::Status::kPadMissing:
-      return "A pad never came";
-  }
-  return "";
+constexpr int kSign = 18;
+constexpr int kSignLeft = 12;
+constexpr int kTextLeft = 40;
+
+QLabel* Words(const QString& text) {
+  auto* words = new QLabel(text);
+  words->setTextFormat(Qt::PlainText);
+  words->setWordWrap(true);
+  return words;
 }
+
+// One problem: its sign, where it is, under it what it is, and the ways out.
+class Row : public QFrame {
+ public:
+  Row(ProblemsPane::Entry entry, std::function<void()> go)
+      : entry_(std::move(entry)), go_(std::move(go)) {
+    setObjectName("Problem");
+    auto* row = new QHBoxLayout(this);
+    row->setContentsMargins(kTextLeft, 7, 12, 8);
+    row->setSpacing(12);
+    auto* text = new QVBoxLayout;
+    text->setSpacing(1);
+    if (!entry_.where.empty()) {
+      auto* name = Words(Q(entry_.where));
+      name->setObjectName("SideTitle");
+      text->addWidget(name);
+      setCursor(Qt::PointingHandCursor);
+      setFocusPolicy(Qt::TabFocus);
+      setToolTip("Show where it is");
+    }
+    text->addWidget(Words(Q(entry_.text)));
+    if (!entry_.more.empty()) {
+      auto* more = Words(Q(entry_.more));
+      more->setObjectName("Muted");
+      text->addWidget(more);
+    }
+    row->addLayout(text, 1);
+    for (const auto& [label, act] : entry_.ways) {
+      auto* way = new QPushButton(Q(label));
+      way->setCursor(Qt::ArrowCursor);
+      connect(way, &QPushButton::clicked, this, [act = act, way] {
+        // Later: what it does may take this row away.
+        QTimer::singleShot(0, way->window(), act);
+      });
+      row->addWidget(way, 0, Qt::AlignVCenter);
+    }
+    setAccessibleName(All());
+  }
+
+ protected:
+  void paintEvent(QPaintEvent* event) override {
+    QFrame::paintEvent(event);
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const auto look =
+        LookOf(entry_.is_error ? doc::Tone::kError : doc::Tone::kWarning);
+    if (look) {
+      DrawIcon(p, look->icon, QRectF(kSignLeft, 7, kSign, kSign),
+               qtui::ColorOf(look->ink));
+    }
+  }
+  void mouseReleaseEvent(QMouseEvent* event) override {
+    if (event->button() == Qt::LeftButton && rect().contains(event->pos())) {
+      Go();
+    }
+  }
+  void keyPressEvent(QKeyEvent* event) override {
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter ||
+        event->key() == Qt::Key_Space) {
+      Go();
+    } else {
+      QFrame::keyPressEvent(event);
+    }
+  }
+  void contextMenuEvent(QContextMenuEvent* event) override {
+    auto* menu = new QMenu(this);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    menu->addAction("Copy the Text", this,
+                    [this] { QApplication::clipboard()->setText(All()); });
+    menu->popup(event->globalPos());
+  }
+
+ private:
+  QString All() const {
+    return Q((entry_.where.empty() ? "" : entry_.where + ": ") + entry_.text +
+             (entry_.more.empty() ? "" : "\n" + entry_.more));
+  }
+  void Go() const {
+    // It may be the end of this row: the check runs again.
+    const std::function<void()> go = go_;
+    if (!entry_.where.empty()) go();
+  }
+
+  ProblemsPane::Entry entry_;
+  std::function<void()> go_;
+};
 
 }  // namespace
 
-ValidationPane::ValidationPane(QWidget* parent)
-    : QWidget(parent), status_(new QLabel), rows_(new QTreeWidget) {
+ProblemsPane::ProblemsPane(QWidget* parent)
+    : QWidget(parent), none_(new QLabel), scroll_(new QScrollArea) {
+  auto* list = new QWidget;
+  rows_ = new QVBoxLayout(list);
+  rows_->setContentsMargins(6, 6, 6, 6);
+  rows_->setSpacing(0);
+  rows_->addStretch(1);
+  scroll_->setWidgetResizable(true);
+  scroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  scroll_->setWidget(list);
+  none_->setObjectName("Hint");
+  none_->setAlignment(Qt::AlignCenter);
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
-  status_->setWordWrap(true);
-  status_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-  layout->addWidget(status_);
-  rows_->setHeaderLabels({"Element", "Pad", "Problem"});
-  rows_->setRootIsDecorated(false);
-  rows_->header()->setSectionResizeMode(2, QHeaderView::Stretch);
-  layout->addWidget(rows_, 1);
-  connect(rows_, &QTreeWidget::itemClicked, this,
-          [this](QTreeWidgetItem* item) {
-            const std::string element = item->text(0).toStdString();
-            if (!element.empty()) emit ElementClicked(element);
-          });
-  ShowText("Not validated yet");
+  layout->addWidget(none_, 1);
+  layout->addWidget(scroll_, 1);
+  Show({}, "Not checked yet: press Check.");
 }
 
-ValidationPane::~ValidationPane() = default;
+ProblemsPane::~ProblemsPane() = default;
 
-void ValidationPane::Show(const doc::Validation& validation) {
-  const engine::Report& r = validation.report;
-  rows_->clear();
-  const bool ok = r.status == engine::Report::Status::kOk;
-  char ms[32];
-  std::snprintf(ms, sizeof ms, " · %.0f ms", r.ms);
-  std::string head =
-      StatusText(r.status) +
-      (ok ? (r.complete ? " · complete" : " · not complete") : "") +
-      (r.ms > 0 ? ms : "");
-  if (!r.message.empty()) head += " — " + r.message;
-  status_->setText(Q(head));
-  tone_ = !ok ? Tone::kError : r.complete ? Tone::kGood : Tone::kWarning;
-
-  if (!r.error_element.empty()) Row(r.error_element, "", r.message, true);
-  for (const engine::Diagnostic& d : r.diagnostics) {
-    Row(d.element, d.pad, d.message, d.is_error);
+void ProblemsPane::Show(const std::vector<doc::Problem>& problems,
+                        const std::string& otherwise) {
+  std::vector<Entry> entries;
+  entries.reserve(problems.size());
+  for (const doc::Problem& p : problems) {
+    entries.push_back({p.is_error, p.element, p.text, p.more});
   }
-  for (const engine::LinkRefusal& l : r.refused) {
-    Row(l.src.element, model::PadText(l.src),
-        "link to " + model::DisplayName(l.sink) + " refused: " + l.reason,
-        true);
-  }
-  for (const model::SrcPadKey& k : r.missing) {
-    Row(k.element, model::PadText(k), "the pad never came", true);
-  }
-  for (const engine::PadReport& p : r.pads) {
-    if (p.linked || p.temporary_end) continue;
-    Row(p.element, p.pad,
-        p.is_src ? "its output goes nowhere: click the + beside it, or link it"
-                 : "nothing comes in here",
-        p.is_src);
-  }
-  for (const std::string& e : validation.left) {
-    Row(e, "", "not played: no source leads to it", false);
-  }
-  Color();
+  List(std::move(entries), otherwise);
 }
 
-void ValidationPane::ShowText(const std::string& text) {
-  rows_->clear();
-  status_->setText(Q(text));
-  tone_ = Tone::kMuted;
-  Color();
-}
-
-void ValidationPane::changeEvent(QEvent* event) {
-  QWidget::changeEvent(event);
-  if (qtui::IsSchemeChange(*event)) Color();
-}
-
-void ValidationPane::Color() {
-  const qtui::Colors& c = qtui::Current();
-  const QColor tone = tone_ == Tone::kError     ? c.error
-                      : tone_ == Tone::kGood    ? c.live
-                      : tone_ == Tone::kWarning ? c.warning
-                                                : c.muted;
-  QPalette palette = status_->palette();
-  palette.setColor(QPalette::WindowText, tone);
-  status_->setPalette(palette);
-  for (int i = 0; i < rows_->topLevelItemCount(); ++i) {
-    QTreeWidgetItem* item = rows_->topLevelItem(i);
-    item->setForeground(
-        2, item->data(2, Qt::UserRole).toBool() ? c.error : c.warning);
+void ProblemsPane::List(std::vector<Entry> entries,
+                        const std::string& otherwise) {
+  entries_ = std::move(entries);
+  while (rows_->count() > 1) {  // not the room below them
+    QLayoutItem* item = rows_->takeAt(0);
+    item->widget()->hide();
+    item->widget()->deleteLater();  // it may be a press on it that led here
+    delete item;
   }
-}
-
-int ValidationPane::rows() const { return rows_->topLevelItemCount(); }
-
-void ValidationPane::Row(const std::string& element, const std::string& pad,
-                         const std::string& message, bool error) {
-  auto* item = new QTreeWidgetItem(QStringList{Q(element), Q(pad), Q(message)});
-  item->setData(2, Qt::UserRole, error);
-  item->setForeground(2,
-                      error ? qtui::Current().error : qtui::Current().warning);
-  item->setToolTip(2, Q(message));
-  rows_->addTopLevelItem(item);  // the tree owns it
+  for (std::size_t i = 0; i < entries_.size(); ++i) {
+    const auto go = [this, i] {
+      if (i >= entries_.size()) return;
+      const std::string where = entries_[i].where;
+      emit Clicked(static_cast<int>(i));
+      emit ElementClicked(where);
+    };
+    rows_->insertWidget(rows_->count() - 1, new Row(entries_[i], go));
+  }
+  none_->setText(Q(otherwise));
+  none_->setVisible(entries_.empty());
+  scroll_->setVisible(!entries_.empty());
 }
 
 }  // namespace gps::ui

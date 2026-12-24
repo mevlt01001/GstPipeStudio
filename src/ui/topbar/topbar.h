@@ -1,7 +1,7 @@
-// topbar.h – the bar over the window: the menus, the search, what the pipeline
-// is now, Validate, Stop and Run, and the window's own buttons.
-// Secret: what the bar says for a state (a word and its colour), how its
-// buttons follow their commands, and what it leaves out when the window is
+// topbar.h – the bar over the window: the menus, the search, how the pipeline
+// is, Check, Run and Stop, and the window's own buttons.
+// Secret: how its buttons follow their commands, that Stop stands where Run
+// does while something plays, and what the bar leaves out when the window is
 // narrow. It is the window's title bar: dragged, it moves the window;
 // double-clicked, it maximizes it.
 // SPDX-License-Identifier: MIT
@@ -12,11 +12,12 @@
 #include <QString>
 #include <QWidget>
 
-#include "commands/commands.h"
+#include "doc/standing/standing.h"
+#include "qtui/icons.h"
 
 class QAction;
 class QEvent;
-class QLabel;
+class QHBoxLayout;
 class QMenuBar;
 class QMouseEvent;
 class QResizeEvent;
@@ -28,40 +29,44 @@ class TopBar : public QWidget {
   Q_OBJECT
 
  public:
-  // The buttons show the actions: their text, whether they are on, why not.
+  // The buttons are the actions: their words, whether they are on, why not.
   // search: what the field in the middle opens (the command palette).
   struct Actions {
-    QAction *undo, *redo, *search, *validate, *stop, *run;
+    QAction *undo, *redo, *search, *check, *stop, *run;
   };
   TopBar(QMenuBar* menus, const Actions& actions, QWidget* parent = nullptr);
   TopBar(const TopBar&) = delete;
   TopBar& operator=(const TopBar&) = delete;
   ~TopBar() override;
 
-  // Running, validating, the last verdict; elements: how many the document
-  // has.
-  void ShowState(const commands::State& state, int elements);
+  void ShowStanding(const doc::Standing& standing, bool running);
   QString Word() const;  // what it says now; "" says nothing
 
+ signals:
+  void WordPressed();  // how is it, more exactly?
+
  protected:
-  void changeEvent(QEvent* event) override;           // the colours: again
-  void mousePressEvent(QMouseEvent* event) override;  // moves
+  void changeEvent(QEvent* event) override;                 // its window
+  void mousePressEvent(QMouseEvent* event) override;        // moves
   void mouseDoubleClickEvent(QMouseEvent* event) override;  // maximizes
   void resizeEvent(QResizeEvent* event) override;           // what fits
   bool eventFilter(QObject* watched, QEvent* event) override;
 
  private:
-  enum class Tone { kMuted, kLive, kWarning, kError };
-  void Color();
+  class Field;
 
-  void Fit();  // narrow: the brand, the word and the search's text go first
+  QToolButton* Button(QAction* action, const char* name);
+  QToolButton* Own(qtui::Icon icon, const char* name, const char* tip);
+  void Fit();  // narrow: undo and redo go first, then the word
 
-  QLabel* brand_;
-  QLabel* word_;
-  QToolButton* search_;
-  QToolButton* maximize_;
-  QString search_text_;
-  Tone tone_ = Tone::kMuted;
+  QHBoxLayout* row_;
+  QToolButton* undo_;
+  QToolButton* redo_;
+  Field* search_;
+  QToolButton* word_;
+  QToolButton* run_;
+  QToolButton* stop_;
+  QToolButton* maximize_ = nullptr;
 };
 
 }  // namespace gps::ui

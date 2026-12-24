@@ -19,7 +19,7 @@ foreach(module
         engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor
         doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
         doc/session doc/validationschedule doc/library doc/environment doc/support doc/trend doc/backups doc/versions
-        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view doc/problems doc/standing doc/panechoice
+        doc/pace doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view doc/problems doc/standing doc/panechoice
         wire
         ai/bridge ai/transport ai/audit ai/clients
         ship/manifest ship/module ship/package
@@ -33,10 +33,10 @@ endforeach()
 
 if(Qt6_FOUND)
     foreach(module
-            qtui
-            ui/codeview ui/blocksview ui/definitionform ui/trialview ui/elementstudio ui/canvas ui/drawer ui/panes
-            ui/topbar ui/sidebar ui/history ui/explorer ui/palette ui/fileflow ui/disknotice ui/runflow ui/exportflow
-            ui/elementflow ui/document ui/aiguest ui/settings ui/window
+            qtui ui/look ui/dock
+            ui/codeview ui/blocksview ui/definitionform ui/trialview ui/chart ui/panes ui/elementstudio ui/canvas ui/elementlist ui/inspector ui/stage
+            ui/topbar ui/sidebar ui/history ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow
+            ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/window
             programs/gstpipestudio)
         add_subdirectory(${module})
     endforeach()

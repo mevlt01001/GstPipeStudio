@@ -1,6 +1,6 @@
-// palette.h – the command palette: every command and element, found by typing.
-// Secret: how typed text picks and orders the entries, and how the pop-up is
-// shown and left (Enter runs, Escape or a click away goes).
+// palette.h – what one types to find a command or an element, and run it.
+// Secret: how the best of many is found and shown while one types (search's
+// rules), and which keys choose. What the entries are is the caller's.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_UI_PALETTE_PALETTE_H_
 #define GPS_UI_PALETTE_PALETTE_H_
@@ -12,25 +12,33 @@
 #include <QObject>
 #include <QString>
 
-class QKeyEvent;
+#include "model/stock/stock.h"
+#include "qtui/icons.h"
+
+class QEvent;
 class QLineEdit;
 class QListWidget;
-class QWidget;
+
+namespace gps::qtui {
+class SearchField;
+}  // namespace gps::qtui
 
 namespace gps::ui {
 
 struct PaletteEntry {
-  QString text;     // "Save As", "videotestsrc"
-  QString detail;   // what it is: "Command", "Element · Video test source"
-  QString keys;     // "Ctrl+Shift+S"; "": none
-  QString why_off;  // "": it can be run; otherwise why not, shown
-  std::function<void()> run;
+  QString text;          // "Save As", "videotestsrc"
+  QString words;         // what it does; found by them too
+  QString keys = {};     // "Ctrl+Shift+S"
+  QString why_off = {};  // "": it can be run; otherwise shown, for words
+  std::function<void()> run = {};
+  qtui::Icon icon = qtui::Icon::kRight;
+  qtui::Ink ink = qtui::Ink::kMuted;
+  QString typed = {};    // found by these too, not shown
+  bool everyday = true;  // before the others
+  bool nvidia = false;
 };
-
-// Whether typed text picks an entry's text, and how well: 0 no; higher is
-// better (the whole text, its start, a word's start, inside, its letters in
-// order). Case does not matter.
-int Match(const QString& typed, const QString& text);
+PaletteEntry EntryOf(const model::StockItem& item, std::function<void()> run,
+                     const QString& why_off = {});
 
 class CommandPalette : public QFrame {
   Q_OBJECT
@@ -46,19 +54,21 @@ class CommandPalette : public QFrame {
   // asks: the empty search's words, what is chosen here.
   void Open(std::vector<PaletteEntry> entries,
             const QString& asks = "Type a command or an element");
-  int shown() const;  // how many the search leaves
-  QLineEdit& SearchField() const { return *search_; }
+  int shown() const { return found_; }  // how many the search leaves
+  QLineEdit& SearchField() const;
 
  protected:
   bool eventFilter(QObject* watched, QEvent* event) override;
 
  private:
   void Filter();
+  void Step(int by);  // to the next one that can run
   void Run(int row);
 
-  QLineEdit* search_;
+  qtui::SearchField* search_;
   QListWidget* list_;
   std::vector<PaletteEntry> entries_;
+  int found_ = 0;
 };
 
 }  // namespace gps::ui

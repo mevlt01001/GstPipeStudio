@@ -1,55 +1,60 @@
-// validationpane.h – what the last validation said, a row per problem.
-// Secret: how a report is worded and listed.
+// problemspane.h – what is wrong, to read, to go to and to put right.
+// Secret: how a problem looks, and that a press on it leads to where it is.
+// What is one, and in which words, is doc.problems', or the caller's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_UI_PANES_VALIDATIONPANE_H_
-#define GPS_UI_PANES_VALIDATIONPANE_H_
+#ifndef GPS_UI_PANES_PROBLEMSPANE_H_
+#define GPS_UI_PANES_PROBLEMSPANE_H_
 
+#include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <QObject>
 #include <QWidget>
 
-#include "doc/session/session.h"
+#include "doc/problems/problems.h"
 
-class QEvent;
 class QLabel;
-class QTreeWidget;
+class QScrollArea;
+class QVBoxLayout;
 
 namespace gps::ui {
 
-class ValidationPane : public QWidget {
+class ProblemsPane : public QWidget {
   Q_OBJECT
 
  public:
-  explicit ValidationPane(QWidget* parent = nullptr);
-  ValidationPane(const ValidationPane&) = delete;
-  ValidationPane& operator=(const ValidationPane&) = delete;
-  ~ValidationPane() override;
+  explicit ProblemsPane(QWidget* parent = nullptr);
+  ProblemsPane(const ProblemsPane&) = delete;
+  ProblemsPane& operator=(const ProblemsPane&) = delete;
+  ~ProblemsPane() override;
 
-  // Its status and message on top; diagnostics, refused links, pads that
-  // never came, free pads and the elements no source leads to below.
-  void Show(const doc::Validation& validation);
-  void ShowText(const std::string& text);  // "Not validated yet", no rows
-  int rows() const;
-
- protected:
-  void changeEvent(QEvent* event) override;  // the colours: again
+  struct Entry {
+    bool is_error = true;
+    std::string where;  // an element, a line; "": it is of all of it
+    std::string text;
+    std::string more = "";  // smaller, under it
+    // Ways out: a word for each, and what it does.
+    std::vector<std::pair<std::string, std::function<void()>>> ways = {};
+  };
+  // otherwise: what is said when there are none.
+  void List(std::vector<Entry> entries, const std::string& otherwise);
+  void Show(const std::vector<doc::Problem>& problems,
+            const std::string& otherwise = "No problems.");
+  const std::vector<Entry>& shown() const { return entries_; }
 
  signals:
-  void ElementClicked(const std::string& element);  // a row of one
+  void Clicked(int index);                          // an entry with a where
+  void ElementClicked(const std::string& element);  // the same, by name
 
  private:
-  void Row(const std::string& element, const std::string& pad,
-           const std::string& message, bool error);
-
-  enum class Tone { kMuted, kError, kGood, kWarning };
-  void Color();  // the status and the rows, in the scheme's colours
-
-  QLabel* status_;
-  QTreeWidget* rows_;
-  Tone tone_ = Tone::kMuted;
+  std::vector<Entry> entries_;
+  QLabel* none_;
+  QScrollArea* scroll_;
+  QVBoxLayout* rows_;
 };
 
 }  // namespace gps::ui
 
-#endif  // GPS_UI_PANES_VALIDATIONPANE_H_
+#endif  // GPS_UI_PANES_PROBLEMSPANE_H_

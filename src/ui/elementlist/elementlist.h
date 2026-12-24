@@ -1,27 +1,30 @@
-// elementlist.h – the installed elements and the library's templates, to add.
-// Secret: how they are listed (a row: the name, its long name, NVIDIA's mark),
-// and how the search and the role, pads and domain choices are shown. What a
-// search and the choices leave is model.factoryfilter's.
+// elementlist.h – what there is to add to a pipeline, to choose from.
+// Secret: how it is listed (groups that open and close, a row each), and how
+// the search and the role, pads and domain choices are shown. Which groups
+// there are and what a search finds are model.stock's.
 // SPDX-License-Identifier: MIT
-#ifndef GPS_UI_DRAWER_ELEMENTLIST_H_
-#define GPS_UI_DRAWER_ELEMENTLIST_H_
+#ifndef GPS_UI_ELEMENTLIST_ELEMENTLIST_H_
+#define GPS_UI_ELEMENTLIST_ELEMENTLIST_H_
 
+#include <set>
 #include <string>
-#include <vector>
 
 #include <QObject>
 #include <QWidget>
 
-#include "model/catalog/catalog.h"
 #include "model/factoryfilter/factoryfilter.h"
+#include "model/stock/stock.h"
 
 class QComboBox;
 class QEvent;
 class QLabel;
-class QLineEdit;
-class QToolButton;
 class QListWidget;
 class QListWidgetItem;
+class QToolButton;
+
+namespace gps::qtui {
+class SearchField;
+}  // namespace gps::qtui
 
 namespace gps::ui {
 
@@ -34,16 +37,14 @@ class ElementList : public QWidget {
   ElementList& operator=(const ElementList&) = delete;
   ~ElementList() override;
 
-  // Templates first, then the factories; the search stays.
-  void Show(const std::vector<model::FactoryEntry>& factories,
-            const std::vector<std::string>& templates);
-  int shown() const;  // how many the search and the choices leave
+  void Show(const model::Stock& stock);  // the search and the choices stay
+  int shown() const;  // how many elements and templates are listed now
   // The choices, as the filter panel shows them; the typed text stays.
   void Choose(model::RoleChoice role, model::PadsChoice pads,
               model::DomainChoice domain);
 
  protected:
-  void changeEvent(QEvent* event) override;  // the colours: again
+  bool eventFilter(QObject* watched, QEvent* event) override;
 
  signals:
   // A double click, or Enter on the chosen one. A row dragged out is a
@@ -52,21 +53,24 @@ class ElementList : public QWidget {
   void TemplateAdded(const std::string& name);
 
  private:
-  void Filter();
-  void Add(QListWidgetItem* item);
+  void Fill();
+  void Add(const model::StockItem& item);  // a row
+  void Press(QListWidgetItem* item);       // a head: it opens or closes
+  void Take(const QListWidgetItem* item);
   model::FactoryFilter Chosen() const;
 
-  std::vector<model::FactoryEntry> factories_;
-  QLineEdit* search_;
-  QToolButton* filters_;  // shows and hides the panel; says how many
+  model::Stock stock_;
+  std::set<std::string> turned_;  // groups that are not as they are at first
+  qtui::SearchField* search_;
+  QToolButton* choices_;  // shows and hides the panel
   QWidget* panel_;
   QComboBox* role_;
   QComboBox* pads_;
   QComboBox* domain_;
-  QLabel* count_;
+  QLabel* found_;
   QListWidget* list_;
 };
 
 }  // namespace gps::ui
 
-#endif  // GPS_UI_DRAWER_ELEMENTLIST_H_
+#endif  // GPS_UI_ELEMENTLIST_ELEMENTLIST_H_

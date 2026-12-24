@@ -6,7 +6,6 @@
 
 #include <QDate>
 #include <QDateTime>
-#include <QEvent>
 #include <QLabel>
 #include <QListWidget>
 #include <QListWidgetItem>
@@ -21,7 +20,6 @@
 #include "doc/timeline/timeline.h"
 #include "doc/versions/versions.h"
 #include "qtui/rows.h"
-#include "qtui/theme.h"
 
 namespace gps::ui {
 namespace {
@@ -47,13 +45,17 @@ HistoryPane::HistoryPane(QWidget* parent)
       back_(new QPushButton("Go Back to This Version")) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+  layout->setSpacing(8);
   note_->setObjectName("Muted");
   note_->setWordWrap(true);
+  note_->setContentsMargins(14, 0, 14, 0);
   layout->addWidget(note_);
   layout->addWidget(list_, 1);
-  layout->addWidget(back_);
+  auto* below = new QVBoxLayout;
+  below->setContentsMargins(12, 0, 12, 12);
+  below->addWidget(back_);
+  layout->addLayout(below);
   qtui::UseRows(*list_);
-  list_->setMouseTracking(true);
   back_->setToolTip("A change like any other: Ctrl+Z takes it back");
   connect(back_, &QPushButton::clicked, this, [this] { Ask(); });
   connect(list_, &QListWidget::itemActivated, this, [this] { Ask(); });
@@ -63,11 +65,6 @@ HistoryPane::HistoryPane(QWidget* parent)
 }
 
 HistoryPane::~HistoryPane() = default;
-
-void HistoryPane::changeEvent(QEvent* event) {
-  QWidget::changeEvent(event);
-  if (qtui::IsSchemeChange(*event)) list_->viewport()->update();
-}
 
 void HistoryPane::Show(const std::string& file) {
   list_->clear();
@@ -79,7 +76,8 @@ void HistoryPane::Show(const std::string& file) {
               .toLocalTime();
       const QString text =
           when.isValid() ? WhenText(when, now) : Q(m.version.saved);
-      auto* item = qtui::MakeRow({text, "Then: " + Q(m.then), false, false});
+      auto* item =
+          qtui::MakeRow({.first = text, .second = "Then: " + Q(m.then)});
       item->setData(kPathRole, Q(m.version.path));
       item->setToolTip("As it was until " + text + "\nThen: " + Q(m.then));
       list_->addItem(item);  // the list owns it
