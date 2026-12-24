@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <optional>
 
 #include "os/clock/clock.h"
@@ -11,7 +12,7 @@
 namespace gps::doc {
 
 void ValidationSchedule::Edited(os::Moment now) {
-  due_ = now + kWait;  // a later edit waits again
+  due_ = now + wait_;  // a later edit waits again
   CancelRunning();
 }
 
@@ -43,6 +44,13 @@ void ValidationSchedule::Finished(int id) {
   if (id != running_) return;
   running_ = 0;
   cancel_wanted_ = false;
+}
+
+void ValidationSchedule::Took(double ms) {
+  constexpr double kShare = 0.25;
+  wait_ = std::clamp(
+      std::chrono::milliseconds(static_cast<std::int64_t>(ms * kShare)), kWait,
+      kLongestWait);
 }
 
 void ValidationSchedule::CancelRunning() {

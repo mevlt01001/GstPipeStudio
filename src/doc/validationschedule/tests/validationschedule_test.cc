@@ -76,5 +76,16 @@ int main() {
   GPS_CHECK(s.cancel_wanted());
   s.Finished(fourth);
   GPS_CHECK(!s.DueIn(t0 + milliseconds(500)) && !s.running());
+
+  std::puts("-- one that takes long: the next waits longer, but not for ever");
+  s.Took(100);
+  GPS_CHECK(s.Wait() == ValidationSchedule::kWait);
+  s.Took(4000);
+  s.Edited(t0);
+  GPS_CHECK(DueIn(s, t0, 1000));
+  s.Took(90'000);
+  GPS_CHECK(s.Wait() == ValidationSchedule::kLongestWait);
+  s.DueNow();
+  GPS_CHECK(DueIn(s, t0, 0));
   return gps::testing::Finish("validationschedule_test");
 }
