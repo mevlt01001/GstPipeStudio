@@ -1264,7 +1264,15 @@ int main(int argc, char** argv) {
   GPS_CHECK(Settled(w));
   GPS_CHECK(w.tabs().count() == 3 &&
             w.session().path() == library + "/cam.conf");
-  const int before = validations;
+  int before = validations;
+  w.action(Command::kSave)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(validations, before);  // it is as it was
+  Click(w, "v");
+  w.action(Command::kDuplicate)->trigger();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(Doc(w).elements().size(), std::size_t{2});
+  before = validations;
   w.action(Command::kSave)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(validations, before + 1);  // a.conf's; cam and b refer to none

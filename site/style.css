@@ -215,6 +215,9 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .look .said.bad { color: var(--error); }
 .look .drawing { overflow: auto; display: grid; place-items: center; padding: 28px; min-height: 340px; }
 .look .drawing svg { max-width: none; }
+.look .begin { padding: 22px 26px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: center; }
+.look .begin p { margin: 0; }
+.look .begin .do { justify-content: center; }
 @media (min-width: 900px) {
   .look { grid-template-columns: 380px minmax(0, 1fr); }
   .look .write { border-bottom: 0; border-right: 1px solid var(--line); }

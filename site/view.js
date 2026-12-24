@@ -42,6 +42,7 @@ const field = document.getElementById("text");
 const place = document.getElementById("drawing");
 const said = document.getElementById("said");
 const large = document.body.classList.contains("viewer");
+const begin = large ? [...place.childNodes] : [];  // what an empty page shows
 let shown = null;  // what the last good text gave
 
 function say(text, bad = false) {
@@ -62,7 +63,7 @@ async function look() {
   const text = field.value;
   if (!text.trim()) {
     shown = null;
-    place.replaceChildren();
+    place.replaceChildren(...begin);
     say("");
     return;
   }
@@ -96,14 +97,15 @@ async function examples() {
   return examples.all;
 }
 
+for (const button of document.querySelectorAll("[data-example]")) {
+  button.addEventListener("click", async () => {
+    field.value = (await examples())[button.dataset.example].launch.trim();
+    look();
+  });
+}
+
 if (!large) {
   field.addEventListener("focus", load, { once: true });
-  for (const button of document.querySelectorAll("[data-example]")) {
-    button.addEventListener("click", async () => {
-      field.value = (await examples())[button.dataset.example].launch.trim();
-      look();
-    });
-  }
   // The large viewer opens with what is here.
   document.getElementById("larger").addEventListener("click", (e) => {
     if (!shown) return;
