@@ -18,14 +18,35 @@ using End = gps::engine::RunResult::End;
 int main() {
   GPS_CHECK_EQ(
       gps::wire::ToJson(gps::engine::RunResult{End::kEos, "", "", 12.5}),
-      std::string("{\"status\":\"eos\",\"message\":\"\",\"ms\":12.5}"));
+      std::string("{\"status\":\"eos\",\"message\":\"\",\"ms\":12.5,"
+                  "\"notInstalled\":[],\"install\":\"\"}"));
   GPS_CHECK_EQ(
       gps::wire::ToJson(
           gps::engine::RunResult{End::kRefused, "a \"b\"", "a", 1}),
       std::string(
-          "{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1}"));
+          "{\"status\":\"refused\",\"message\":\"a \\\"b\\\"\",\"ms\":1,"
+          "\"notInstalled\":[],\"install\":\"\"}"));
   GPS_CHECK_EQ(gps::wire::ToJson(gps::wire::ErrorReply{"bad"}),
                std::string("{\"error\":\"bad\"}"));
+  {  // what is not installed: a run's answer, written and read back
+    const gps::engine::RunResult r{
+        gps::engine::RunResult::End::kError,
+        "a b",
+        "x",
+        1,
+        {{"a", "pkg", "", "a.", "sudo apt install pkg"},
+         {"b", "", "c", "b?", ""}}};
+    GPS_CHECK(gps::testing::Contains(
+        gps::wire::ToJson(r),
+        "\"notInstalled\":[{\"element\":\"a\",\"package\":\"pkg\","
+        "\"similar\":\"\",\"text\":\"a.\",\"command\":\"sudo apt install "
+        "pkg\"},"));
+    GPS_CHECK(gps::testing::Contains(gps::wire::ToJson(r),
+                                     "\"install\":\"sudo apt install pkg\"}"));
+    gps::engine::RunResult back;
+    const auto frame = gps::wire::Frame::Of(gps::wire::ResultLine(r));
+    GPS_CHECK(frame && frame->Read(back) && back.absent == r.absent);
+  }
   {  // gps-import's answer, its keys in their order; the worker's answer and
      // request read back
     GPS_CHECK_EQ(
@@ -33,7 +54,8 @@ int main() {
             gps::wire::ImportReply{"ok", "", "pipeline0", 2, 1, {"w"}}),
         std::string(
             "{\"status\":\"ok\",\"message\":\"\",\"nativeName\":\"pipeline0\","
-            "\"elements\":2,\"links\":1,\"warnings\":[\"w\"]}"));
+            "\"elements\":2,\"links\":1,\"warnings\":[\"w\"],"
+            "\"notInstalled\":[],\"install\":\"\"}"));
     gps::model::Imported in, back;
     in.native_name = "pipeline0";
     in.plan.elements = {
@@ -101,7 +123,7 @@ int main() {
     GPS_CHECK_EQ(
         gps::wire::ToJson(gps::wire::Probe{{End::kInterrupted, "", "", 5}, {}}),
         std::string("{\"status\":\"interrupted\",\"message\":\"\",\"ms\":5,"
-                    "\"elements\":[]}"));
+                    "\"notInstalled\":[],\"install\":\"\",\"elements\":[]}"));
     GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(gps::wire::Validation{{}, {"k"}}),
         "\"complete\":false,\"left\":[\"k\"]}"));
@@ -147,7 +169,8 @@ int main() {
           "\"type\":\"gint\",\"kind\":\"range\",\"values\":[\"1\",\"8\"]}]"
           "}]}],\"missing\":[\"dm.audio_%u#0\"],"
           "\"refused\":[\"v.src -> k.sink: caps do not "
-          "match\"],\"diagnostics\":[{\"element\":\"dm\",\"pad\":\"audio_%"
+          "match\"],\"notInstalled\":[],\"install\":\"\",\"diagnostics\":[{"
+          "\"element\":\"dm\",\"pad\":\"audio_%"
           "u#0\","
           "\"message\":\"dm.audio_%u#0\",\"isError\":false}],\"complete\":"
           "false}"));
@@ -166,6 +189,7 @@ int main() {
                                        "",
                                        0,
                                        {src, sink, open},
+                                       {},
                                        {},
                                        {},
                                        {},

@@ -120,8 +120,8 @@ int main(int argc, char** argv) {
   {
     Plan p;
     p.elements = {El("x", "no_such_factory_xyz")};
-    GPS_CHECK(Contains(build_error(p),
-                       "x|x: element 'no_such_factory_xyz' was not found"));
+    GPS_CHECK(
+        Contains(build_error(p), "x|There is no element no_such_factory_xyz"));
     p.elements = {El("a", "audiotestsrc", {{"volume", "5"}})};
     GPS_CHECK(
         Contains(build_error(p),

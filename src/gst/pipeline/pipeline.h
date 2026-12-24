@@ -23,6 +23,7 @@
 #include "model/meter/meter.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 struct _GstBus;
 
@@ -68,6 +69,7 @@ struct Options {
 struct BuildError {
   std::string element;  // the plan element it belongs to, "" when none
   std::string message;
+  std::vector<os::Absent> absent{};  // what the plan needs and is not installed
 };
 
 struct LinkRefusal {

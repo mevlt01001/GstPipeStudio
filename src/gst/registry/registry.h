@@ -2,7 +2,8 @@
 // factories; no GStreamer header.
 // Secret: the registry questions: listing, looking again, a factory's role
 // (source, sink, filter), pad templates and their pad properties, properties,
-// which factories accept caps, loading a plugin file, the version and counts.
+// which factories accept caps, loading a plugin file, the version and counts,
+// which elements are not here.
 // No element is known by name. gst_init must have been called.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_GST_REGISTRY_REGISTRY_H_
@@ -13,10 +14,13 @@
 #include <vector>
 
 #include "model/catalog/catalog.h"
+#include "os/packages/packages.h"
 
 namespace gps::gst {
 
 std::vector<model::FactoryEntry> Factories();  // sorted by name
+// Those of the factories that this registry does not have, each once.
+std::vector<os::Absent> NotInstalled(const std::vector<std::string>& factories);
 // The string says why not (unknown factory, a plugin whose libraries are
 // missing).
 std::variant<model::FactoryInfo, std::string> Factory(const std::string& name);

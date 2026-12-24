@@ -19,6 +19,7 @@
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 namespace gps::engine {
 
@@ -36,6 +37,7 @@ struct RunResult {
                         // worded it
   std::string element;  // the plan element the problem belongs to, "" when none
   double ms = 0;        // how long the run took
+  std::vector<os::Absent> absent{};  // what the plan needs and is not installed
 };
 
 // What went through one plan element since the sample before; a negative number
@@ -175,6 +177,7 @@ struct Report {
   std::vector<model::SrcPadKey>
       missing;  // planned src pads GStreamer never made
   std::vector<LinkRefusal> refused;
+  std::vector<os::Absent> absent;  // what the plan needs and is not installed
   std::vector<Diagnostic> diagnostics;
   bool complete = false;  // engine.policy::complete(): nothing left open, the
                           // plan could run as it is

@@ -12,6 +12,7 @@
 #include "gst/value/value.h"
 #include "model/catalog/catalog.h"
 #include "nvidia/badge/badge.h"
+#include "os/packages/packages.h"
 
 namespace gps::gst {
 namespace {
@@ -115,12 +116,22 @@ std::vector<model::FactoryEntry> Factories() {
   return out;
 }
 
+std::vector<os::Absent> NotInstalled(
+    const std::vector<std::string>& factories) {
+  std::vector<std::string> installed;
+  GList* all = gst_registry_get_feature_list(gst_registry_get(),
+                                             GST_TYPE_ELEMENT_FACTORY);
+  for (const GList* l = all; l; l = l->next) {
+    installed.emplace_back(
+        gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(l->data)));
+  }
+  gst_plugin_feature_list_free(all);
+  return os::NotInstalled(factories, installed);
+}
+
 std::variant<model::FactoryInfo, std::string> Factory(const std::string& name) {
   GstElementFactory* found = gst_element_factory_find(name.c_str());
-  if (!found) {
-    return "element '" + name +
-           "' was not found, its plugin may not be installed";
-  }
+  if (!found) return os::Say(NotInstalled({name}));
   GstPluginFeature* loaded = gst_plugin_feature_load(GST_PLUGIN_FEATURE(found));
   gst_object_unref(found);
   if (!loaded) {

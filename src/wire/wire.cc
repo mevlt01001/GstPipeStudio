@@ -21,6 +21,7 @@
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 namespace gps::wire {
 namespace {
@@ -83,14 +84,31 @@ struct RunEnd {  // the worker's RunResult: gps-run's keys and the element
 };
 
 template <class V>
+void Fields(V& v, os::Absent& a) {
+  v("element", a.element);
+  v("package", a.package);
+  v("similar", a.similar);
+  v("text", a.text);
+  v("command", a.command);
+}
+// What is not installed, and one command for all of it.
+template <class V>
+void Absent(V& v, std::vector<os::Absent>& absent) {
+  v("notInstalled", absent);
+  v.Constant("install", os::InstallCommand(absent));
+}
+
+template <class V>
 void Fields(V& v, ErrorReply& r) {
   v("error", r.error);
+  if (!r.absent.empty()) Absent(v, r.absent);
 }
 template <class V>
 void Fields(V& v, RunResult& r) {
   v("status", r.end);
   v("message", r.message);
   v("ms", r.ms);
+  Absent(v, r.absent);
 }
 template <class V>
 void Fields(V& v, RunEnd& e) {
@@ -177,6 +195,7 @@ void Fields(V& v, Report& r, Pads& pads) {
   v("pads", pads);
   v("missing", r.missing);
   v("refused", r.refused);
+  Absent(v, r.absent);
   v("diagnostics", r.diagnostics);
   v("complete", r.complete);
 }
@@ -319,6 +338,7 @@ void Fields(V& v, ImportReply& r) {
   v("elements", r.elements);
   v("links", r.links);
   v("warnings", r.warnings);
+  Absent(v, r.absent);
 }
 template <class V>
 void Fields(V& v, BuildDiagnostic& d) {
@@ -612,7 +632,9 @@ class Writer {
       w.Number(member);
     }
   }
-  void Constant(const char* key, const char* text) { w.Key(key).String(text); }
+  void Constant(const char* key, const std::string& text) {
+    w.Key(key).String(text);
+  }
 
   void value(const std::string& s) { w.String(s); }
   void value(bool b) { w.Boolean(b); }
@@ -686,7 +708,7 @@ class Reader {
   void Optional(const char* key, double& member) {
     (*this)(key, member);
   }  // null is no number: the default stays
-  void Constant(const char*, const char*) {}
+  void Constant(const char*, const std::string&) {}
 
   static void Get(const json::Value& v, std::string& s) {
     if (v.type == json::Value::Type::kString) s = v.text;
