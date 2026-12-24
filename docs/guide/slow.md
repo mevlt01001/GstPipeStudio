@@ -7,7 +7,9 @@ A pipeline is as fast as its slowest part. Which part that is can be seen when i
 **Help > Open an Example > Find out what is slow**, then **Run**. The source makes 30 pictures a second, and one element needs 80
 milliseconds for each. Above the measurements one sentence says so:
 
-> **identity takes 80 ms for each picture, so at most 12 a second pass; 30 come.**
+> **identity_4 cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through.**
+
+Below it stands what would help, and when one change does it, a button that makes it.
 
 In a terminal: `gps-monitor examples/find-the-slow-one.conf`.
 

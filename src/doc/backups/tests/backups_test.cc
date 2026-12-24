@@ -36,6 +36,20 @@ int main() {
   GPS_CHECK(!backups.Write({a, "/x/a.conf", "changed", "the file's"}));
   GPS_CHECK(backups.List()[0].file_text == "the file's");
 
+  std::puts(
+      "-- two programs: each has its own, and only what is left is taken");
+  {
+    gps::doc::Backups second(tmp.path() + "/backups");
+    GPS_CHECK(backups.List()[0].in_use && second.List()[1].in_use);
+    GPS_CHECK(second.TakeLeft().empty());
+    GPS_CHECK(!second.Write({second.NewId(), "", "the second's"}));
+    GPS_CHECK(backups.List().size() == 3 && backups.TakeLeft().empty());
+  }  // it ends without saving
+  const auto left = backups.TakeLeft();
+  GPS_CHECK(left.size() == 1 && left[0].text == "the second's");
+  GPS_CHECK(backups.TakeLeft().empty());
+  backups.Remove(left[0].id);
+
   std::puts("-- removed");
   backups.Remove(a);
   list = backups.List();
