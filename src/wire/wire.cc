@@ -220,6 +220,7 @@ void Fields(V& v, Report& r, Pads& pads) {
   v("refused", r.refused);
   Absent(v, r.absent);
   v("diagnostics", r.diagnostics);
+  v("part", r.part);
   v("complete", r.complete);
 }
 template <class V>

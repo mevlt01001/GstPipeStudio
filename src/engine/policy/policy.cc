@@ -67,6 +67,7 @@ std::int64_t WaitAfterStartMs(std::int64_t timeout_ms, double started_ms) {
 }
 
 Settled settled(const Settling& s) {
+  if (s.part && !s.refused) return Settled::kPart;
   if (s.unknown_at_ms && s.elapsed_ms - *s.unknown_at_ms > kUnknownGraceMs &&
       s.ends_have_caps) {
     return Settled::kUnknownDataGrace;
@@ -117,8 +118,8 @@ std::optional<std::string> UnqueuedFanout(const model::Plan& plan) {
 }
 
 bool Complete(const Report& r) {
-  if (r.status != Report::Status::kOk || r.pads.empty() || !r.missing.empty() ||
-      !r.refused.empty()) {
+  if (r.status != Report::Status::kOk || r.part || r.pads.empty() ||
+      !r.missing.empty() || !r.refused.empty()) {
     return false;
   }
   for (const PadReport& p : r.pads) {

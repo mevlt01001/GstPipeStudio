@@ -140,6 +140,8 @@ std::string Said(const engine::Report& report, const model::Plan& plan) {
   if (problems.empty()) {
     text = kGood + (report.complete
                         ? "Every link agrees on a format. Ready to run."
+                    : !report.message.empty()
+                        ? report.message
                         : "What is there fits together. To run it, link what "
                           "is still free.");
   } else if (problems.size() == 1) {

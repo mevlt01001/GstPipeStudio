@@ -416,14 +416,42 @@ void WhoWasSilent() {
   GPS_CHECK_EQ(r.message,
                "d took pictures in but let none out in 1 s. Look at its "
                "properties.");
-  std::puts("-- a part whose input is still free");
-  p.elements = {El("q", "queue"), El("k", "fakesink")};
+  std::puts("-- an input left free beside a source");
+  p.elements = {El("q", "queue"), El("k", "fakesink"), El("v", "videotestsrc")};
   p.links = {Ln("q", "src", "k", "sink")};
   r = Validate(p, 500);
-  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "q");
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "q" && !r.part);
   GPS_CHECK_EQ(r.message,
                "Nothing can come into q: its input has no link. Link a source "
                "to it.");
+}
+
+// No element is a source: nothing to wait for, and nothing wrong.
+void Parts() {
+  std::puts("-- a part: said at once, with its free pads");
+  Plan p;
+  p.elements = {El("q", "queue"), El("k", "fakesink")};
+  p.links = {Ln("q", "src", "k", "sink")};
+  auto r = Validate(p);
+  GPS_CHECK(r.status == Status::kOk && r.part && !r.complete && r.ms < 5000);
+  GPS_CHECK(
+      Starts(r.message, "This is a part: q.sink is free for what comes in. "));
+  // An output that comes with the stream has not come, and is not missed.
+  p.elements = {El("d", "avidemux"), El("q", "queue")};
+  p.links = {Ln("d", "video_%u#0", "q", "sink")};
+  r = Validate(p);
+  GPS_CHECK(r.status == Status::kOk && r.part && r.missing.empty());
+  GPS_CHECK(Contains(r.message, "d.sink is free for what comes in, q.src "));
+
+  std::puts("-- what is wrong in it is said instead");
+  p.elements = {El("a", "audioconvert"), El("c", "videoconvert")};
+  p.links = {Ln("a", "src", "c", "sink")};
+  r = Validate(p);
+  GPS_CHECK(r.status == Status::kError && r.refused.size() == 1);
+  p.elements = {El("k", "filesink")};
+  p.links.clear();
+  r = Validate(p);
+  GPS_CHECK(r.status == Status::kError && r.error_element == "k");
 }
 
 void TimingAndLive() {
@@ -612,6 +640,7 @@ int main(int argc, char** argv) {
   FormatsThatDoNotMeet();
   TimingAndLive();
   WhoWasSilent();
+  Parts();
   SlowStart();
   std::system(("rm -rf " + g_dir).c_str());
   return gps::testing::Finish("validate_test");

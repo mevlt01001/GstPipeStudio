@@ -102,10 +102,11 @@ struct Settling {
   bool ends_have_caps = false, all_linked_pads_have_caps = false,
        all_planned_links_connected = false;
   bool refused = false;  // a link was refused
+  bool part = false;     // no element is a source: nothing will ever come
   bool fanout = false;   // UnqueuedFanout(plan) names one
 };
 
-enum class Settled { kNo, kUnknownDataGrace, kLiveCaps, kLiveIdle };
+enum class Settled { kNo, kPart, kUnknownDataGrace, kLiveCaps, kLiveIdle };
 
 // Whether the validation has seen enough without ASYNC_DONE or EOS, and why.
 // Pad problems are decided before.
@@ -117,7 +118,7 @@ Settled settled(const Settling& s);
 std::optional<std::string> UnqueuedFanout(const model::Plan& plan);
 
 // The plan could run as it is: validated ok, pads reported, nothing missing or
-// refused, no src pad left open but a spare one.
+// refused, no src pad left open but a spare one, and a source in it.
 bool Complete(const Report& report);
 
 }  // namespace gps::engine::policy

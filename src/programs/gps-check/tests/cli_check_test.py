@@ -15,7 +15,7 @@ PAD = {"element": is_str, "pad": is_str, "identity": is_str, "template": is_str,
 RESULT = {"status": lambda v: v in ("ok", "error", "timeout", "pad-missing"), "message": is_str, "errorElement": is_str,
           "ms": is_num, "pads": lambda v: isinstance(v, list), "missing": lambda v: isinstance(v, list) and all(is_str(x) for x in v),
           "refused": lambda v: isinstance(v, list) and all(is_str(x) for x in v),
-          "diagnostics": lambda v: isinstance(v, list), "complete": is_bool}
+          "diagnostics": lambda v: isinstance(v, list), "part": is_bool, "complete": is_bool}
 
 
 def pad(d, element, identity, src=True):
@@ -144,6 +144,16 @@ def main():
         check_eq((code, seen), (0, f"✗ cannot read {t.path('none.conf')}\n"), "no such file, in words")
         code, seen = t.at_terminal("gps-check")
         check_eq((code, seen), (2, "gps-check <plan.conf> [--timeout-ms N] [--json]\n"), "wrong arguments, in words")
+
+        # ---- no source in it: a part, said at once and not as a mistake
+        part = t.write("part.conf", conf([("small", "videoscale", {}), ("colour", "videobalance", {"saturation": 0})],
+                                         [("small", "src", "colour", "sink", "video/x-raw,width=160,height=120")]))
+        code, d, err = t.json("gps-check", part)
+        check_eq((code, d["status"], d["part"], d["complete"]), (0, "ok", True, False), "a part")
+        check(d["ms"] < 5000, f"nothing is waited for: {d['ms']} ms")
+        code, seen = t.at_terminal("gps-check", part)
+        check(code == 0 and seen.startswith("✓ This is a part: small.sink is free for what comes in, colour.src for what goes out. "), seen)
+        check(seen.count("\n") == 1, f"no table of links nothing passed: {seen}")
 
         # ---- --timeout-ms
         stall = t.write("stall.conf", conf(

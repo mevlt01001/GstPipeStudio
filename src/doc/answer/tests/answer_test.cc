@@ -58,6 +58,9 @@ int main() {
                "✓ What is there fits together. To run it, link what is still "
                "free." +
                    links + "\n  t.src_1 → (free)   640×480, I420");
+  r.message = "This is a part: t.src_1 is free.";
+  r.pads = {Out("camera", "src", "src", "")};
+  GPS_CHECK_EQ(doc::Said(r, plan), "✓ " + r.message);
   r.pads.clear();
 
   std::puts("-- one problem is the verdict; its element is named once");
@@ -108,8 +111,9 @@ int main() {
                "✗ Stopped after 3.2 s. out: cut off");
   GPS_CHECK_EQ(run(End::kTimeout),
                "✓ Stopped after 3.2 s, when its time was up.");
-  GPS_CHECK_EQ(run(End::kInterrupted, "Nothing came from cam_0 in 5 s.", "cam_0"),
-               "✗ Stopped after 3.2 s. Nothing came from cam_0 in 5 s.");
+  GPS_CHECK_EQ(
+      run(End::kInterrupted, "Nothing came from cam_0 in 5 s.", "cam_0"),
+      "✗ Stopped after 3.2 s. Nothing came from cam_0 in 5 s.");
   GPS_CHECK_EQ(run(End::kError, "No such file.", "f"), "✗ f: No such file.");
   GPS_CHECK_EQ(run(End::kRefused, "t.src_1 has no link", "t"),
                "✗ t.src_1 has no link");

@@ -172,12 +172,12 @@ int main() {
   GPS_CHECK(!s.validation());
   const int before = times;
   Session sinks(engine, {});
+  GPS_CHECK(Contains(Validated(sinks).report.message, "add an element") &&
+            times == before);
   GPS_CHECK(!AddElement(sinks, "k", "fakesink"));
+  // No source at all: the engine looks at the whole, as at a part.
   v = Validated(sinks);
-  GPS_CHECK(times == before &&
-            Contains(v.report.message, "no element is a source") &&
-            v.left.size() == 1 && !v.report.complete);
-  GPS_CHECK(Validated(sinks).report.status == engine::Report::Status::kOk);
+  GPS_CHECK(times == before + 1 && played.Find("k") && v.left.empty());
 
   std::puts("-- no plan");
   Session bad(engine, {"/nowhere"});

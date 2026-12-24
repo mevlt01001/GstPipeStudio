@@ -253,6 +253,31 @@ int main() {
   Says(u.Ask(), "q",
        "Nothing can come into q: its input has no link. Link a source to it.");
 
+  std::puts("-- a part: no element is a source");
+  GPS_CHECK_EQ(engine::PartOf(t.plan, t.pads, Factories()), "");
+  Case part;
+  part.plan.elements = {El("small", "work"), El("mix", "mux"),
+                        El("colour", "work")};
+  part.Link("small", "mix"), part.Link("mix", "colour");
+  part.Pad("small", "sink", false, 0), part.Pad("small", "src", true, 0);
+  part.Pad("mix", "sink_0", false, 0), part.Pad("mix", "src", true, 0);
+  part.Pad("colour", "sink", false, 0), part.Pad("colour", "src", true, 0);
+  part.pads.front().linked = part.pads.back().linked = false;
+  const auto said = [&part] {
+    const std::string all = engine::PartOf(part.plan, part.pads, Factories());
+    return all.substr(0, all.find(". "));
+  };
+  GPS_CHECK_EQ(said(),
+               "This is a part: small.sink is free for what comes in, "
+               "colour.src for what goes out");
+  part.plan.elements.push_back(El("other", "mux"));  // no input made yet
+  part.pads.pop_back();
+  GPS_CHECK_EQ(said(),
+               "This is a part: small.sink and other are free for what comes "
+               "in");
+  part.plan.elements.push_back(El("far", "udpsrc"));
+  GPS_CHECK_EQ(said(), "");
+
   std::puts("-- a model that is made ready");
   Case model;
   model.plan.elements = {El("s", "udpsrc"), El("infer", "nvinfer"),

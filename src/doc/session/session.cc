@@ -28,16 +28,19 @@ namespace gps::doc {
 namespace {
 
 // The part of whole a source leads to; an element that is not installed is
-// played, to hear it.
+// played, to hear it. All of it when there is no source: that is a part, which
+// the engine looks at as one.
 model::Plan PlayedOf(const model::Plan& whole, engine::Engine& engine) {
-  return Reached(whole, [&, known = std::map<std::string, bool>()](
-                            const std::string& factory) mutable {
-    const auto it = known.find(factory);
-    if (it != known.end()) return it->second;
-    const auto answer = engine.Factory(factory);
-    const auto* info = std::get_if<model::FactoryInfo>(&answer);
-    return known[factory] = !info || info->entry.is_source;
-  });
+  model::Plan reached =
+      Reached(whole, [&, known = std::map<std::string, bool>()](
+                         const std::string& factory) mutable {
+        const auto it = known.find(factory);
+        if (it != known.end()) return it->second;
+        const auto answer = engine.Factory(factory);
+        const auto* info = std::get_if<model::FactoryInfo>(&answer);
+        return known[factory] = !info || info->entry.is_source;
+      });
+  return reached.elements.empty() ? whole : reached;
 }
 
 constexpr std::string_view kConf = ".conf";
@@ -66,9 +69,7 @@ engine::Report Play(engine::Engine& engine, const ValidationJob& job,
                     const engine::CancelToken& cancel) {
   engine::Report report;
   if (job.played.elements.empty()) {
-    report.message =
-        "there is nothing to play: no element is a source, where pictures or "
-        "sound come from (videotestsrc is one)";
+    report.message = "there is nothing to play yet: add an element to begin";
   } else if (job.known) {
     report = *job.known;
   } else {

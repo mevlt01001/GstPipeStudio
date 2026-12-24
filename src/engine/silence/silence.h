@@ -1,7 +1,7 @@
-// silence.h – names the element that a check, or a run, waits for in vain.
+// silence.h – names what a check, or a run, waits for in vain.
 // Secret: how it is found from what came through each pad, what to ask about
-// each kind of source that says nothing, and when a run in which something
-// says nothing is asked about it.
+// each kind of source that says nothing, when a run in which something says
+// nothing is asked about it, and what a pipeline without a source is good for.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_ENGINE_SILENCE_SILENCE_H_
 #define GPS_ENGINE_SILENCE_SILENCE_H_
@@ -25,6 +25,12 @@ Silence SilenceOf(const model::Plan& plan,
                   const std::vector<gst::PadState>& pads,
                   const std::vector<model::FactoryEntry>& factories,
                   std::int64_t waited_ms);
+
+// What is said of a plan in which no element is a source: it is a part, whose
+// free pads are named. "": one is, and is to be waited for.
+std::string PartOf(const model::Plan& plan,
+                   const std::vector<gst::PadState>& pads,
+                   const std::vector<model::FactoryEntry>& factories);
 
 // Hears the samples of one run.
 class SilenceWatch {

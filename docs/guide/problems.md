@@ -23,8 +23,11 @@ camera or a connection. From then on it is checked like your own.
 
 ## Free pads
 
-A pipeline with a free pad is not wrong: it is a **part**. Saved as a file, it can be [an element of its own](use-it.md#as-an-element-of-its-own),
-and its free pads are the way in and out.
+A pipeline in which no element is a source is not wrong: it is a **part**, and the check says which of its pads are free. Saved as a file, it can
+be [an element of its own](use-it.md#as-an-element-of-its-own) or [be fed by your program](use-it.md#as-a-library), and its free pads are the way
+in and out.
+
+When a source stands beside it and no link leads from it, the check waits ten seconds and then says *Nothing can come into …*: draw the link.
 
 ## When the message does not help
 
