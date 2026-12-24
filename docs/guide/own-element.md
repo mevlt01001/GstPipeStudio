@@ -87,12 +87,25 @@ The property `amount` looks like this there:
 "properties": [{"name": "amount", "type": "Int", "default": "40", "min": "0", "max": "255"}]
 ```
 
-Then hand it over, and build it again:
+Hand it over, then use `amount` in the script, which does not know the name before the `update`, and build it again:
 
 ```sh
 gps-element update my_red plugin.json
+cat > red.txt <<'END'
+on frame(f):
+    for p in f.pixels():
+        p.r = clamp(p.r + amount, 0, 255)
+END
+gps-element set-script my_red red.txt
 gps-element build my_red
 gps-element install my_red
+```
+
+Now it is an element like any other. This shows the test picture with more red in it:
+
+```sh
+gps-import --output red.conf "videotestsrc ! videoconvert ! my_red amount=100 ! videoconvert ! autovideosink"
+gps-run red.conf
 ```
 
 ## More
