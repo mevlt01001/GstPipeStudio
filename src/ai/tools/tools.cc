@@ -158,7 +158,8 @@ const std::vector<Tool>& Tools() {
       {"validate_pipeline",
        "Plays the pipeline for a moment and tells what GStreamer made of it: "
        "`status`, `message`, `errorElement`, `complete`, "
-       "`diagnostics`, `pads` (for a link that works only its src pad and the "
+       "`diagnostics` (where two formats do not meet, `between` names what to "
+       "put there), `pads` (for a link that works only its src pad and the "
        "caps that flowed), `missing` pads, `refused` links, and `left`: the "
        "elements no source leads to.",
        {},

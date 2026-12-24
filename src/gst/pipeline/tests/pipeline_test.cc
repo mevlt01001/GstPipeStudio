@@ -116,6 +116,23 @@ int main(int argc, char** argv) {
     }
   }
 
+  // a pad whose element does not say which template it came from, under its
+  // name and as files from before 1.0 name it
+  for (const std::string pad : {"src", "src#0"}) {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("s", "input-selector"), El("k", "fakesink")};
+    p.links = {Ln("v", "src", "s", "sink_%u"), Ln("s", pad, "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe);
+    if (pipe) {
+      GPS_CHECK_EQ(PlayToEnd(*pipe), std::string("eos"));
+      const auto s = pipe->snapshot();
+      GPS_CHECK(!s.failure && s.missing_pads.empty() &&
+                s.free_src_pads.empty());
+    }
+  }
+
   // unknown_factory_and_invalid_element_prop
   {
     Plan p;
@@ -194,7 +211,8 @@ int main(int argc, char** argv) {
     if (refused) {
       const auto s = refused->snapshot();
       GPS_CHECK(s.refused_links.size() == 1 &&
-                Contains(s.refused_links[0].reason, "caps do not match"));
+                s.refused_links[0].reason ==
+                    "s gives raw audio, but mix takes only raw video.");
       GPS_CHECK(s.free_src_pads.size() == 1 &&
                 model::DisplayName(s.free_src_pads[0]) == "s.src");
     }

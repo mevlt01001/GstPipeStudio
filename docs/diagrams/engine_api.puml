@@ -126,6 +126,7 @@ __
 class "engine::Diagnostic" as C_0004196573140795463361
 class C_0004196573140795463361 {
 __
++between : std::vector<std::string>
 +element : std::string
 +is_error : bool
 +message : std::string

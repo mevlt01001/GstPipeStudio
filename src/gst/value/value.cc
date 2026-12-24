@@ -197,6 +197,12 @@ PadOrigin pad_origin(GstPad* pad) {
     origin = {GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl),
               PresenceOf(GST_PAD_TEMPLATE_PRESENCE(tmpl))};
     gst_object_unref(tmpl);
+  } else if (GstElement* element = gst_pad_get_parent_element(pad)) {
+    if (GstPadTemplate* named = gst_element_class_get_pad_template(
+            GST_ELEMENT_GET_CLASS(element), GST_PAD_NAME(pad))) {
+      origin.presence = PresenceOf(GST_PAD_TEMPLATE_PRESENCE(named));
+    }
+    gst_object_unref(element);
   }
   return origin;
 }

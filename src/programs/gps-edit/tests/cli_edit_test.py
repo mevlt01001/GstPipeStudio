@@ -79,6 +79,17 @@ with tempfile.TemporaryDirectory() as tmp:
     at = {b["id"]: b for b in laid.get("boxes", [])}
     check(code == 0 and (at["fakesink_1"]["x"], at["fakesink_1"]["y"]) == (900, 70) and
           at["videotestsrc_0"]["x"] + 180 <= 900 and at["videotestsrc_0"]["y"] == 70, f"one stays: {laid}")
+    sizes = json.dumps({"videotestsrc_0": {"width": 200, "height": 80, "pads": {"src": 60}},
+                        "fakesink_1": {"width": 200, "height": 60, "pads": {"sink": 40}}})
+    code, laid = run("layout", doc, sizes)
+    way = laid["links"][0]["way"] if code == 0 else []
+    check(len(way) == 2 and way[0][1] == way[1][1] and laid["links"][0]["srcPad"] == "src", f"straight: {laid}")
+    code, laid = run("layout", doc, "--width", "300", sizes)
+    at = {b["id"]: b for b in laid.get("boxes", [])}
+    check(code == 0 and at["fakesink_1"]["x"] == at["videotestsrc_0"]["x"] and
+          at["fakesink_1"]["y"] >= at["videotestsrc_0"]["y"] + 80 and len(laid["links"][0]["way"]) == 6,
+          f"a row below: {laid}")
+    check(run("layout", doc, "--width")[0] == 2 and run("layout", doc, "--width", "wide")[0] == 2, "a number")
     code, part = run("part", doc, "videotestsrc_0", "fakesink_1")
     other = os.path.join(tmp, "b.conf")
     run("new", other)

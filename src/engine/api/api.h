@@ -171,6 +171,9 @@ struct LinkRefusal {
 struct Diagnostic {
   std::string element, pad, message;
   bool is_error = true;
+  // Where two formats did not meet, at the link of this src pad: the installed
+  // factories that make them, put between; the usual one first.
+  std::vector<std::string> between{};
 };
 
 struct Report {

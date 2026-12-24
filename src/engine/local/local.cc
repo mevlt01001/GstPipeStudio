@@ -292,6 +292,11 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       if (say) say(SettledText(why));
       return;
     }
+    if (!snap.refused_links.empty() &&
+        now - progress_at > static_cast<double>(policy::kRefusedGraceMs)) {
+      SetProblem(r, Status::kError, snap.refused_links.front().reason);
+      return;
+    }
     // Late, it still reads what the bus holds: an element that failed after a
     // long start said why.
     const bool late = now > static_cast<double>(wait_ms);
@@ -319,6 +324,12 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
         unknown_at = os::MsSince(started);
         break;
       case gst::BusEvent::Kind::kError:
+        if (const auto& d = event->disagreement) {
+          SetProblem(r, Status::kError, d->message);
+          r.diagnostics.push_back({d->src.element, model::PadText(d->src),
+                                   d->message, true, d->between});
+          return;
+        }
         SetProblem(r, Status::kError, event->text, event->element);
         return;
       case gst::BusEvent::Kind::kWarning:
@@ -385,7 +396,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
             f.at_sink
                 ? Diagnostic{f.sink.element, f.sink.name, RefusalText(f), true}
                 : Diagnostic{f.src.element, model::PadText(f.src),
-                             RefusalText(f), true});
+                             RefusalText(f), true, f.between});
       }
       for (const model::SrcPadKey& m : snap.missing_pads) {
         r.diagnostics.push_back(
@@ -394,12 +405,6 @@ Report LocalEngine::Validate(const model::Plan& plan,
       if (r.status == Status::kPadMissing) {
         r.message = MissingText(r.missing.front());
         r.error_element.clear();
-      }
-      // A refused link often starves a sink, and a sink without input never
-      // prerolls.
-      if (r.status == Status::kTimeout && !snap.refused_links.empty()) {
-        r.message +=
-            "; refused link: " + RefusalText(snap.refused_links.front());
       }
       for (const gst::PadState& p : pipe.pads()) {
         r.pads.push_back(ReportOf(p));  // before NULL: pads and caps go with it

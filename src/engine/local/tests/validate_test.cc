@@ -9,6 +9,7 @@
 #include <map>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <gst/gst.h>
 
@@ -286,8 +287,8 @@ void Places() {
 
 void RefusedLinks() {
   std::puts(
-      "-- refused: the pad stays free and gets an end; a waiting sink times "
-      "out naming the refusal");
+      "-- refused: the pad stays free and gets an end; what waits behind it is "
+      "not waited for");
   Plan p;
   p.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink", {{"async", "false"}})};
@@ -296,16 +297,18 @@ void RefusedLinks() {
   GPS_CHECK(r.status == Status::kOk && !r.complete && r.refused.size() == 1);
   GPS_CHECK(!r.refused.empty() &&
             Starts(RefusedText(r, 0), "v.src -> k.sink: ") &&
-            Contains(RefusedText(r, 0), "audio/x-raw"));
+            Contains(RefusedText(r, 0), "asks for raw audio"));
   GPS_CHECK(Pad(r, "v", "src") && Pad(r, "v", "src")->temporary_end &&
             Starts(Pad(r, "v", "src")->caps, "video/x-raw"));
   Plan s;
   s.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink")};
   s.links = {Ln("v", "src", "k", "sink", "audio/x-raw")};
-  r = Validate(s, 1200);
-  GPS_CHECK(r.status == Status::kTimeout && r.refused.size() == 1 &&
-            Contains(r.message, "refused link"));
+  r = Validate(s);
+  GPS_CHECK(
+      r.status == Status::kError && r.refused.size() == 1 &&
+      r.message ==
+          "v gives raw video, but the link behind it asks for raw audio.");
   Plan t;
   t.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink", {{"async", "false"}})};
@@ -439,6 +442,89 @@ void TimingAndLive() {
             !Pad(second, "conv", "src") && !Pad(between, "dm", "audio_%u#0"));
 }
 
+// GStreamer says "not-negotiated" in the name of the element whose thread it
+// was. A check says where, and what helps.
+void FormatsThatDoNotMeet() {
+  std::puts("-- formats that do not meet: which link, and what to put there");
+  // Pictures whose format is only known when they come: PNG, opened again.
+  const auto opened = [](std::vector<Plan::Element> then,
+                         std::vector<Plan::Link> links) {
+    Plan p;
+    p.elements = {El("s", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("e", "pngenc"), El("d", "pngdec")};
+    p.links = {Ln("s", "src", "e", "sink", "video/x-raw,format=RGB"),
+               Ln("e", "src", "d", "sink")};
+    p.elements.insert(p.elements.end(), then.begin(), then.end());
+    p.links.insert(p.links.end(), links.begin(), links.end());
+    return Validate(p);
+  };
+  const auto says = [](const engine::Report& r, const std::string& element,
+                       const std::string& pad, const std::string& message,
+                       const std::vector<std::string>& between) {
+    if (r.message != message) std::printf("   says: %s\n", r.message.c_str());
+    GPS_CHECK(r.status == Status::kError && r.message == message);
+    GPS_CHECK(!r.diagnostics.empty() && r.diagnostics[0].element == element &&
+              r.diagnostics[0].pad == pad &&
+              r.diagnostics[0].between == between);
+    GPS_CHECK(r.ms < 5000);
+  };
+
+  // The link behind an element that cannot change the format asks for another.
+  says(opened({El("scale", "videoscale"), El("k", "fakesink")},
+              {Ln("d", "src", "scale", "sink"),
+               Ln("scale", "src", "k", "sink", "video/x-raw,format=GRAY8")}),
+       "scale", "src",
+       "scale gives RGB, but the link behind it asks for GRAY8. Put "
+       "videoconvert behind scale.",
+       {"videoconvert"});
+  // Across a queue, whose own thread meets the error; another branch is fine.
+  const std::vector<Plan::Element> branches{
+      El("t", "tee", {}, {{"src_%u", 2}}), El("q", "queue"), El("q2", "queue"),
+      El("k2", "fakesink"), El("k", "fakesink")};
+  auto elements = branches;
+  elements.push_back(El("tint", "alphacolor"));
+  says(opened(elements,
+              {Ln("d", "src", "t", "sink"), Ln("t", "src_%u#0", "q2", "sink"),
+               Ln("q2", "src", "k2", "sink"), Ln("t", "src_%u#1", "q", "sink"),
+               Ln("q", "src", "tint", "sink"), Ln("tint", "src", "k", "sink")}),
+       "q", "src",
+       "q gives RGB, but tint takes only RGBA, BGRA or 3 others. Put "
+       "videoconvert between them.",
+       {"videoconvert"});
+  // Known before anything plays: nothing is waited for, and the one that asks
+  // is named, not the queue before it.
+  elements = branches;
+  elements.push_back(El("theora", "theoraenc"));
+  says(opened(elements,
+              {Ln("d", "src", "t", "sink"), Ln("t", "src_%u#0", "q2", "sink"),
+               Ln("q2", "src", "k2", "sink"), Ln("t", "src_%u#1", "q", "sink"),
+               Ln("q", "src", "theora", "sink"),
+               Ln("theora", "src", "k", "sink")}),
+       "t", "src_%u#1",
+       "t gives RGBA, RGB or 3 others, but theora takes only I420, Y42B or "
+       "Y444. Put videoconvert between them.",
+       {"videoconvert"});
+  // With the right element there, all is well.
+  const auto good = opened(
+      {El("c", "videoconvert"), El("tint", "alphacolor"), El("k", "fakesink")},
+      {Ln("d", "src", "c", "sink"), Ln("c", "src", "tint", "sink"),
+       Ln("tint", "src", "k", "sink")});
+  GPS_CHECK(good.status == Status::kOk && good.diagnostics.empty());
+
+  // Sound of another rate.
+  Plan p;
+  p.elements = {El("s", "audiotestsrc", {{"num-buffers", "5"}}),
+                El("w", "wavenc"), El("r", "wavparse"), El("q", "queue"),
+                El("k", "fakesink")};
+  p.links = {Ln("s", "src", "w", "sink", "audio/x-raw,rate=44100,channels=2"),
+             Ln("w", "src", "r", "sink"), Ln("r", "src", "q", "sink"),
+             Ln("q", "src", "k", "sink", "audio/x-raw,rate=48000")};
+  says(Validate(p), "q", "src",
+       "q gives 44.1 kHz, but the link behind it asks for 48 kHz. Put "
+       "audioresample behind q.",
+       {"audioresample"});
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -458,6 +544,7 @@ int main(int argc, char** argv) {
   Problems();
   Places();
   RefusedLinks();
+  FormatsThatDoNotMeet();
   TimingAndLive();
   SlowStart();
   std::system(("rm -rf " + g_dir).c_str());
