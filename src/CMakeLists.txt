@@ -17,7 +17,7 @@ foreach(module
         model/history
         gst/base gst/value gst/unseen gst/pipeline gst/parse gst/registry gst/pretend
         engine/api engine/policy engine/metrics engine/verdict engine/local engine/supervisor
-        doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
+        doc/conffile doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
         doc/session doc/validationschedule doc/library doc/environment doc/privacy doc/support doc/trend doc/backups doc/versions
         doc/timeline doc/hotexit doc/diagram doc/arrangement doc/picture doc/view
         wire

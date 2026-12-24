@@ -142,6 +142,17 @@ with tempfile.TemporaryDirectory() as tmp:
     before = open(shown).read()
     check(run("picture", shown, shown)[0] == 2 and open(shown).read() == before, "never over the pipeline")
 
+    print("-- launch: the command itself on stdout, what it cannot say on stderr")
+    open(shown, "a").write("[expose:door]\ntarget=cam.location\n")
+    p = subprocess.run([GPS_EDIT, "launch", shown], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "GPS_USER_DIR": user})
+    check(p.returncode == 0 and p.stdout == "gst-launch-1.0 \\\n  rtspsrc location=rtsp://ana:1234@10.0.0.5/door ! \\\n"
+          "  filesink location='\"</svg><script>&\\\"\"'\n" and "Not in the command: " in p.stderr and "(door)" in p.stderr,
+          f"launch: {p.stdout!r} {p.stderr!r}")
+    open(got := os.path.join(tmp, "nothing.conf"), "w").write("[gstpipestudio]\nversion=1\n")
+    code, none = run("launch", got)
+    check(code == 1 and "is empty" in none["error"], f"nothing to launch: {none}")
+
     print("-- backups: listed, recovered into a file of their own, discarded")
     backups = os.path.join(user, "state", "backups")
     os.makedirs(backups)

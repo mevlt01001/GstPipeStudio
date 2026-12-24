@@ -1,10 +1,10 @@
 // main.cc – gps-edit: a pipeline document made, changed and shown from the
 // command line, with the same edit operations as the MCP's edit_pipeline.
-// One JSON line on stdout (picture without a file: the drawing itself); logs on
-// stderr. Exit: 0 done, 1 not done (the file is as it was), 2 usage or
-// GStreamer cannot start. Each call opens the file, does one thing and writes
-// it: the file is the state. It reads arguments, wires the modules and turns
-// their answer into an exit code; it holds no rule.
+// One JSON line on stdout (launch, and picture without a file: the thing
+// itself); logs on stderr. Exit: 0 done, 1 not done (the file is as it was),
+// 2 usage or GStreamer cannot start. Each call opens the file, does one thing
+// and writes it: the file is the state. It reads arguments, wires the modules
+// and turns their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <array>
@@ -27,6 +27,7 @@
 #include "doc/diagram/diagram.h"
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
+#include "doc/launchsyntax/launchsyntax.h"
 #include "doc/library/library.h"
 #include "doc/picture/picture.h"
 #include "doc/privacy/privacy.h"
@@ -44,6 +45,7 @@
 #include "model/capswords/capswords.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
+#include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
@@ -102,6 +104,8 @@ constexpr std::array kCommands{
     Command{kKeep, "discard", "<backup id>", 1, 1, "One of them goes"},
     Command{kShare, "picture", "<pipeline.conf> [<file.svg>]", 1, 2,
             "A drawing (--light, --dark: only that)"},
+    Command{kShare, "launch", "<pipeline.conf>", 1, 1,
+            "The gst-launch-1.0 command that plays it"},
     Command{kShare, "part", "<pipeline.conf> <box>...", 2, kAny,
             "Some of it, to add to another"},
     Command{kTemplates, "templates", "", 0, 0, "Those there are"},
@@ -365,6 +369,24 @@ int Picture(os::JsonOut& out, const gps::model::Graph& graph,
   return 0;
 }
 
+// The command alone on stdout; what it cannot say on stderr.
+int Launch(os::JsonOut& out, const doc::Session& session) {
+  const auto plan = session.Plan();
+  if (const auto* why = std::get_if<std::string>(&plan)) {
+    return Failed(out, *why);
+  }
+  const doc::LaunchText launch =
+      doc::LaunchOf(std::get<gps::model::Plan>(plan));
+  if (launch.text.empty()) {
+    return Failed(out, "The pipeline is empty: add an element first");
+  }
+  for (const std::string& what : launch.left_out) {
+    std::fprintf(stderr, "Not in the command: %s\n", what.c_str());
+  }
+  out.Line(launch.text);
+  return 0;
+}
+
 // Where the boxes go and which way the links run. args: the sizes, --width and
 // its number, both, or none.
 int LaidOut(os::JsonOut& out, std::vector<std::string> args,
@@ -537,6 +559,7 @@ int main(int argc, char** argv) {
     return Picture(out, session.graph(), args.size() == 3 ? args[2] : "",
                    scheme, places.home);
   }
+  if (command == "launch") return Launch(out, session);
   if (command == "layout") {
     return LaidOut(out, {args.begin() + 2, args.end()}, session);
   }
