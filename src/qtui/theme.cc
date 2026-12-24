@@ -1,5 +1,4 @@
-// theme.cc – see theme.h. A neutral graphite or paper, GStreamer's blue for
-// designing, NVIDIA's green for running, GStreamer's red for errors.
+// theme.cc – see theme.h.
 // SPDX-License-Identifier: MIT
 #include "qtui/theme.h"
 
@@ -21,78 +20,20 @@
 #include <QStyleHints>
 #include <Qt>
 
+#include "colors/colors.h"
+
 namespace gps::qtui {
 namespace {
 
+QColor OfText(const char* color) { return {color}; }
+
 const Colors& DarkColors() {
-  static const Colors kDark{
-      .background = QColor("#111214"),
-      .panel = QColor("#17191c"),
-      .raised = QColor("#1f2226"),
-      .box = QColor("#1f2226"),
-      .line = QColor("#2a2e33"),
-      .line_strong = QColor("#6b717a"),
-      .text = QColor("#e7e9ec"),
-      .muted = QColor("#9aa0a8"),
-      .disabled = QColor("#5d636b"),
-      .accent = QColor("#8c8cff"),
-      .accent_hover = QColor("#a5a5ff"),
-      .accent_soft = QColor("#25264a"),
-      .on_accent = QColor("#0c0c2e"),
-      .run = QColor("#76b900"),
-      .on_run = QColor("#0b1400"),
-      .live = QColor("#8fd400"),
-      .error = QColor("#ff6b6b"),
-      .warning = QColor("#f2b54a"),
-      .grid = QColor("#24272c"),
-      .element_header = QColor("#17191c"),
-      .template_header = QColor("#25264a"),
-      .link = QColor("#6b717a"),
-      .selection = QColor("#25264a"),
-      .nvidia = QColor("#76b900"),
-      .code_keyword = QColor("#c4a5ff"),
-      .code_text = QColor("#9fd49a"),
-      .code_number = QColor("#f2b54a"),
-      .code_name = QColor("#ec9bf5"),
-      .note = QColor("#2b2718"),
-      .note_ink = QColor("#e6cf8a"),
-  };
+  static const Colors kDark = colors::Dark().As(OfText);
   return kDark;
 }
 
 const Colors& LightColors() {
-  static const Colors kLight{
-      .background = QColor("#f4f5f7"),
-      .panel = QColor("#ffffff"),
-      .raised = QColor("#ffffff"),
-      .box = QColor("#eceef2"),
-      .line = QColor("#dee1e6"),
-      .line_strong = QColor("#868b94"),
-      .text = QColor("#181a1f"),
-      .muted = QColor("#575c66"),
-      .disabled = QColor("#9ea3ab"),
-      .accent = QColor("#3232cc"),
-      .accent_hover = QColor("#2828a8"),
-      .accent_soft = QColor("#e3e3fa"),
-      .on_accent = QColor("#ffffff"),
-      .run = QColor("#76b900"),
-      .on_run = QColor("#0b1400"),
-      .live = QColor("#4f7d00"),
-      .error = QColor("#c81e1e"),
-      .warning = QColor("#8a5a00"),
-      .grid = QColor("#d9dce2"),
-      .element_header = QColor("#ffffff"),
-      .template_header = QColor("#e3e3fa"),
-      .link = QColor("#868b94"),
-      .selection = QColor("#e3e3fa"),
-      .nvidia = QColor("#76b900"),
-      .code_keyword = QColor("#6a35c9"),
-      .code_text = QColor("#2a6e2f"),
-      .code_number = QColor("#8a5a00"),
-      .code_name = QColor("#8c2f9b"),
-      .note = QColor("#fbf5dd"),
-      .note_ink = QColor("#6b5608"),
-  };
+  static const Colors kLight = colors::Light().As(OfText);
   return kLight;
 }
 

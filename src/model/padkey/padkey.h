@@ -8,6 +8,7 @@
 #ifndef GPS_MODEL_PADKEY_PADKEY_H_
 #define GPS_MODEL_PADKEY_PADKEY_H_
 
+#include <map>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -82,6 +83,17 @@ bool FitsTemplate(const std::string& pad_name,
                   const std::string& template_name);
 // "sink_%u", 3 -> "sink_3"; "" when the name has no %u or %d slot.
 std::string ExpandSlot(const std::string& template_name, unsigned number);
+
+// The names sink pads get, asked for one after the other: a Request template
+// counts its pads from 0 ("sink_%u": "sink_0", "sink_1"), any other pad has its
+// own name.
+class SinkNames {
+ public:
+  std::string Next(const SinkPadKey& key);
+
+ private:
+  std::map<SinkPadKey, unsigned> given_;
+};
 
 }  // namespace gps::model
 

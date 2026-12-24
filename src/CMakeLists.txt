@@ -9,7 +9,7 @@ gps_map_block(testing "${GPS_SRC_ROOT}/testing/check.h" "${testing_libs}")
 add_subdirectory(testing)
 
 foreach(module
-        commands layoutengine geometry routing json calls cppliteral identifier
+        colors commands layoutengine geometry utf8 routing json calls cppliteral identifier
         os/cli os/clock os/files os/lock os/process os/places os/machine os/packages os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store
@@ -17,9 +17,9 @@ foreach(module
         model/history
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/pipeline gst/parse gst/registry gst/pretend
         engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/local engine/supervisor
-        doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
-        doc/session doc/validationschedule doc/library doc/examples doc/environment doc/support doc/trend doc/answer doc/backups doc/versions
-        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view
+        doc/conffile doc/launchtext doc/launchsyntax doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
+        doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/support doc/trend doc/answer doc/backups doc/versions
+        doc/timeline doc/hotexit doc/diagram doc/arrangement doc/picture doc/view
         wire
         ai/bridge ai/transport ai/audit ai/clients
         ship/manifest ship/module ship/package

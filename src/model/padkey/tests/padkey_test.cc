@@ -60,6 +60,11 @@ int main() {
   GPS_CHECK_EQ(ExpandSlot("sink_%u", 3), std::string("sink_3"));
   GPS_CHECK_EQ(ExpandSlot("src_%d", 0), std::string("src_0"));
   GPS_CHECK_EQ(ExpandSlot("sink", 1), std::string(""));
+  gps::model::SinkNames names;
+  GPS_CHECK_EQ(names.Next({"mix", "sink_%u"}), std::string("sink_0"));
+  GPS_CHECK_EQ(names.Next({"mix", "sink_%u"}), std::string("sink_1"));
+  GPS_CHECK_EQ(names.Next({"other", "sink_%u"}), std::string("sink_0"));
+  GPS_CHECK_EQ(names.Next({"mux", "audio"}), std::string("audio"));
   using gps::model::FitsTemplate;
   GPS_CHECK(FitsTemplate("sink_3", "sink_%u") &&
             FitsTemplate("src_12", "src_%d") &&

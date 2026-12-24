@@ -65,13 +65,12 @@ bool FileFlow::Import() {
       "Import gst-launch",
       "A gst-launch-1.0 command or pipeline; lines may go on with \\");
   if (!text) return false;
-  const std::string launch = doc::NormalizeLaunch(*text);
-  if (launch.empty()) {
+  if (doc::NormalizeLaunch(*text).empty()) {
     prompt_.ShowError("There is no pipeline in it");
     return false;
   }
   if (!AskDiscard()) return false;
-  Read(launch, engine::policy::kStudioProbeMs, [this] { session_.New(); });
+  Read(*text, engine::policy::kStudioProbeMs, [this] { session_.New(); });
   return true;
 }
 

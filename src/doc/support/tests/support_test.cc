@@ -15,7 +15,9 @@ int main() {
   info.title = "Run fails on alice-pc";
   info.action = "Opened /home/alice/cams/a.conf and pressed Run";
   info.validation = "error: no element nvinfer";
-  info.log = {"first", "read /home/bob/x.conf", "alice ran it"};
+  info.log = {"first", "read /home/bob/x.conf", "alice ran it",
+              "cannot open rtsp://admin:1234@10.0.0.5/door",
+              std::string(285, '.') + " rtsp://admin:567890@10.0.0.5/door"};
   info.app = "0.1.0";
   info.system = "Ubuntu 22.04";
   info.arch = "x86_64";
@@ -31,6 +33,8 @@ int main() {
   GPS_CHECK(!Contains(body, "alice") && !Contains(body, "bob"));
   GPS_CHECK(Contains(body, "Opened ~/cams/a.conf and pressed Run"));
   GPS_CHECK(Contains(body, "read ~/x.conf") && Contains(body, "<user> ran it"));
+  GPS_CHECK(Contains(body, "cannot open rtsp://10.0.0.5/door"));
+  GPS_CHECK(!Contains(body, "admin"));  // where a long line is cut either
   GPS_CHECK_EQ(gps::doc::ReportTitle(info), std::string("Run fails on <host>"));
 
   std::puts("-- what it says");

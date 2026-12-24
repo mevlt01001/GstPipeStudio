@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "doc/privacy/privacy.h"
 #include "os/machine/machine.h"
 
 namespace gps::doc {
@@ -39,7 +40,8 @@ std::string Encoded(const std::string& text) {
   return out;
 }
 
-// The report's parts, each line clipped and nothing private in it.
+// The report's parts, nothing private in a line, then the line clipped: a cut
+// address would not be known as one.
 struct Parts {
   std::string head;              // what happened and the details
   std::vector<std::string> log;  // newest last
@@ -47,7 +49,7 @@ struct Parts {
 
 Parts PartsOf(const SupportInfo& info) {
   const auto hide = [&info](const std::string& t) {
-    return HidePrivate(Clip(t, kMaxLine), info);
+    return Clip(HidePrivate(t, info), kMaxLine);
   };
   Parts parts;
   parts.head = "**What happened**\n" +
@@ -97,19 +99,15 @@ SupportInfo ReportFrom(const os::Machine& machine, const std::string& app,
   return info;
 }
 
-// The home folder becomes ~, and so does any other /home/<name> (a container
-// or sudo has another HOME); the host's and the user's name anywhere else are
-// replaced as whole words.
+// Secrets are doc.privacy's. A home folder becomes ~, whoever's it is (a
+// container or sudo has another HOME): what is in it helps to find the problem.
+// The host's and the user's name anywhere else are replaced as whole words.
 std::string HidePrivate(const std::string& text, const SupportInfo& info) {
-  std::string out = text;
-  if (info.home.size() > 1) {
-    for (std::size_t at = 0;
-         (at = out.find(info.home, at)) != std::string::npos; ++at) {
-      out.replace(at, info.home.size(), "~");
-    }
+  std::string out = WithoutSecrets(text);
+  for (std::size_t at = 0; at < out.size(); ++at) {
+    const std::size_t folder = HomeFolderAt(out, at, info.home);
+    if (folder > 0) out.replace(at, folder, "~");
   }
-  out =
-      std::regex_replace(out, std::regex("/(?:home|Users)/[^/\\s\"'`)]+"), "~");
   const auto word = [&out](const std::string& name, const char* with) {
     if (name.size() < 3) return;
     const std::string escaped = std::regex_replace(
@@ -122,9 +120,9 @@ std::string HidePrivate(const std::string& text, const SupportInfo& info) {
 }
 
 std::string ReportTitle(const SupportInfo& info) {
-  return HidePrivate(
-      Clip(info.title.empty() ? "Problem report" : info.title, kMaxTitle),
-      info);
+  return Clip(
+      HidePrivate(info.title.empty() ? "Problem report" : info.title, info),
+      kMaxTitle);
 }
 
 std::string ReportBody(const SupportInfo& info) {

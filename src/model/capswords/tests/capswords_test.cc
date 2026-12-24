@@ -47,6 +47,8 @@ int main() {
                      "width=(int)640, height=(int)480"),
                std::string("H.264 | 640×480"));
   GPS_CHECK_EQ(Brief("application/x-own"), std::string("application/x-own"));
+  GPS_CHECK_EQ(Brief("video/x-raw, width=640"), std::string("640 wide"));
+  GPS_CHECK_EQ(Brief("video/x-raw, height=480"), std::string("480 high"));
   GPS_CHECK_EQ(Brief(""), std::string());
 
   std::puts("-- in full; commas inside a value are its own");
