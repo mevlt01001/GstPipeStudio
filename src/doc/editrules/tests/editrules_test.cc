@@ -94,7 +94,7 @@ void pads() {
   Refused(e.Connect({"videotestsrc", "src#0", "fakesink", ""}, ""),
           "src is one pad");
   Refused(e.Connect({"nobody", "", "fakesink", ""}, ""),
-          "there is no element named nobody");
+          "there is no element named nobody. These are there: ");
   GPS_CHECK_EQ(Asked(g, "tee"), 3);  // a refused link asks for no pad
 
   g = With({"decodebin", "demux", "wavparse", "multi", "k1", "k2", "k3", "gone",

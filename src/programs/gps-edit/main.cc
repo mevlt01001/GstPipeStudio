@@ -199,16 +199,6 @@ void Document(gps::json::Writer& w, const doc::Session& session) {
       .Raw(wire::ToJson(session.graph()));
 }
 
-// Why an edit was not done; the names there are, when it asked for another.
-std::string Refusal(const std::string& why, const gps::model::Graph& graph) {
-  if (why.find("there is no element named ") == std::string::npos) return why;
-  std::string names;
-  for (const auto& e : graph.elements()) names += ", " + e.name;
-  for (const auto& t : graph.templates()) names += ", " + t.id;
-  return why + (names.empty() ? ". The file has none yet"
-                              : ". The file has these: " + names.substr(2));
-}
-
 // "takenOut": what was private in what leaves the computer.
 void TakenOut(gps::json::Writer& w, const std::vector<std::string>& what) {
   w.Key("takenOut").BeginArray();
@@ -738,7 +728,7 @@ int main(int argc, char** argv) {
           edited = std::get<doc::Edited>(std::move(done));
           return std::nullopt;
         });
-    if (not_done) return Failed(out, Refusal(*not_done, session.graph()));
+    if (not_done) return Failed(out, *not_done);
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
     Document(w, session);
     doc::Write(w, edited);

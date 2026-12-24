@@ -57,11 +57,11 @@ with tempfile.TemporaryDirectory() as tmp:
     ball = {"op": "set_property", "element": "s", "property": "pattern", "value": "ball"}
     code, gone = run("edit", doc, json.dumps([ball]))
     check(code == 1 and gone["error"] == "op[0] set_property: there is no element named s. "
-          "The file has these: videotestsrc_0, fakesink_1", f"another name: {gone}")
+          "These are there: videotestsrc_0, fakesink_1", f"another name: {gone}")
     empty = os.path.join(tmp, "empty.conf")
     run("new", empty)
     code, gone = run("edit", empty, json.dumps([ball]))
-    check(code == 1 and gone["error"].endswith("named s. The file has none yet"), f"no names: {gone}")
+    check(code == 1 and gone["error"].endswith("named s. There is none yet"), f"no names: {gone}")
 
     print("-- view, box, layout: what the document shows")
     code, view = run("view", doc)

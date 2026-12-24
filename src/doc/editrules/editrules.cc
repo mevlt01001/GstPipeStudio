@@ -34,8 +34,14 @@ std::string Joined(const std::vector<std::string>& names) {
   return out;
 }
 
-std::string NoElement(const std::string& name) {
-  return "there is no element named " + name;
+// Who asks for it may have made a slip: the names there are help on.
+std::string NoElement(const Graph& g, const std::string& name) {
+  std::string names;
+  for (const auto& e : g.elements()) names += ", " + e.name;
+  for (const auto& t : g.templates()) names += ", " + t.id;
+  return "there is no element named " + name +
+         (names.empty() ? ". There is none yet"
+                        : ". These are there: " + names.substr(2));
 }
 
 const Graph::Template* ReferenceNamed(const Graph& g, const std::string& id) {
@@ -121,7 +127,7 @@ std::variant<SrcPadKey, std::string> LinkedSrc(const Graph& g,
                                                const std::string& element,
                                                const std::string& pad) {
   if (!g.Find(element) && !ReferenceNamed(g, element)) {
-    return NoElement(element);
+    return NoElement(g, element);
   }
   const auto asked = model::SrcFromText(element, pad);
   if (asked && Linked(g, *asked)) return *asked;
@@ -401,7 +407,7 @@ std::variant<Editor::Added, std::string> Editor::Add(const std::string& factory,
 std::variant<Editor::Added, std::string> Editor::AddAfter(
     const std::string& factory, const Values& properties,
     const std::string& element, const std::string& pad, bool before_caps) {
-  if (!NodeOf(element)) return NoElement(element);
+  if (!NodeOf(element)) return NoElement(graph_, element);
   auto added = Add(factory, properties);
   if (!std::holds_alternative<Added>(added)) return added;
   const std::string name = std::get<Added>(added).names[0];
@@ -472,7 +478,7 @@ std::variant<Editor::Added, std::string> Editor::Duplicate(
     const std::set<std::string>& boxes) {
   for (const std::string& box : boxes) {
     if (!graph_.Find(box) && !ReferenceNamed(graph_, box)) {
-      return NoElement(box);
+      return NoElement(graph_, box);
     }
   }
   return Append(PartOf(graph_, boxes));
@@ -517,7 +523,7 @@ std::variant<Editor::Added, std::string> Editor::Append(const Graph& other) {
 
 Why Editor::Remove(const std::string& name, bool heal) {
   const Graph::Element* element = graph_.Find(name);
-  if (!element && !ReferenceNamed(graph_, name)) return NoElement(name);
+  if (!element && !ReferenceNamed(graph_, name)) return NoElement(graph_, name);
 
   std::vector<Graph::Link*> in, out;
   for (Graph::Link& l : graph_.links()) {
@@ -541,7 +547,7 @@ Why Editor::SetProperties(
     const std::string& element,
     const std::map<std::string, std::optional<std::string>>& values) {
   const auto node = NodeOf(element);
-  if (!node) return NoElement(element);
+  if (!node) return NoElement(graph_, element);
   if (!node->element) {
     Graph::Template& reference =
         *std::find_if(graph_.templates().begin(), graph_.templates().end(),
@@ -583,7 +589,7 @@ Why Editor::Expose(const std::string& name, const std::string& element,
            "' cannot be a parameter's name";  // a .conf section, "name=value"
   }
   const auto node = NodeOf(element);
-  if (!node) return NoElement(element);
+  if (!node) return NoElement(graph_, element);
   const Graph::Expose* parameter = node->Parameter(asked);
   const std::string property =
       parameter ? parameter->element + "." + parameter->property : asked;
@@ -622,7 +628,7 @@ Editor::Pads Editor::PadsOf(const std::string& element, bool src,
 std::variant<Editor::SrcEnd, std::string> Editor::FreeSrc(
     const std::string& element, const std::string& pad, const Pads& others) {
   const auto node = NodeOf(element);
-  if (!node) return NoElement(element);
+  if (!node) return NoElement(graph_, element);
   SrcPadKey key{element, "", -1};
   if (const auto asked = model::SrcFromText(element, pad)) key = *asked;
   bool request = false;
@@ -668,7 +674,7 @@ std::variant<Editor::SrcEnd, std::string> Editor::FreeSrc(
 std::variant<SinkPadKey, std::string> Editor::FreeSink(
     const std::string& element, const std::string& pad, const Pads& others) {
   const auto node = NodeOf(element);
-  if (!node) return NoElement(element);
+  if (!node) return NoElement(graph_, element);
   SinkPadKey key{element, pad};
   if (!node->PadsKnown()) {
     if (auto why = node->AsWritten(element, pad, "pad")) return *why;
