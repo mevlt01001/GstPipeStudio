@@ -43,6 +43,8 @@ Places places() {
   p.package_kit = folder("GPS_PACKAGE_KIT_DIR", programs + "/../kit");
   p.agent_plugin = folder("GPS_AGENT_PLUGIN_DIR",
                           programs + "/../agent_plugin/gstpipestudio");
+  p.examples = AbsolutePath(programs + "/../examples");
+  p.licenses = AbsolutePath(programs + "/../licenses");
   p.home = AbsolutePath(Home());
 
   const std::string user = Variable("GPS_USER_DIR");

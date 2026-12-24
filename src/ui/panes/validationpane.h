@@ -17,6 +17,8 @@ class QTreeWidget;
 
 namespace gps::ui {
 
+class InstallRow;
+
 class ValidationPane : public QWidget {
   Q_OBJECT
 
@@ -31,6 +33,8 @@ class ValidationPane : public QWidget {
   void Show(const doc::Validation& validation);
   void ShowText(const std::string& text);  // "Not validated yet", no rows
   int rows() const;
+  // The command that brings the elements that are not installed.
+  const InstallRow& Install() const { return *install_; }
 
  protected:
   void changeEvent(QEvent* event) override;  // the colours: again
@@ -47,6 +51,7 @@ class ValidationPane : public QWidget {
 
   QLabel* status_;
   QTreeWidget* rows_;
+  InstallRow* install_;
   Tone tone_ = Tone::kMuted;
 };
 

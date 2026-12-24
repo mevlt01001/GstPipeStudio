@@ -4,15 +4,16 @@
 //   gps-doctor report [--title <text>] [--action <text>]
 //                     [--validation <text>] [--log <file>]
 // One JSON line. check: exit 0 ready, 1 not; what most people need and is not
-// here. report: the issue's title, body
-// and link, nothing private in them; it opens nothing. 2: usage. It reads
-// arguments and the computer, wires the modules and holds no rule.
+// here. report: the issue's title, body and link, nothing private in them; it
+// opens nothing. 2: usage. It reads arguments and the computer, wires the
+// modules and holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstddef>
 #include <cstdio>
 #include <map>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doc/environment/environment.h"
@@ -129,39 +130,34 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
     const auto it = given.find(key);
     return it == given.end() ? std::string() : it->second;
   };
-  doc::SupportInfo info;
-  info.title = value("--title");
-  info.action = value("--action");
-  info.validation = value("--validation");
-  if (const std::string log = value("--log"); !log.empty()) {
-    const auto text = os::ReadFile(log);
+  std::vector<std::string> log;
+  if (const std::string file = value("--log"); !file.empty()) {
+    const auto text = os::ReadFile(file);
     if (!text) {
       gps::json::Writer w;
       out.Line(w.BeginObject()
                    .Key("ok")
                    .Boolean(false)
                    .Key("error")
-                   .String("cannot read " + log)
+                   .String("cannot read " + file)
                    .End()
                    .str());
       return 1;
     }
     std::istringstream lines(*text);
-    for (std::string line; std::getline(lines, line);) info.log.push_back(line);
+    for (std::string line; std::getline(lines, line);) log.push_back(line);
   }
   const Found found = Ask();
-  const os::Machine m = os::ReadMachine();
-  info.app = os::Version();
-  info.system = m.system;
-  info.arch = m.arch;
-  info.driver = m.driver;
-  info.gstreamer = found.version.gstreamer.version;
+  doc::SupportInfo info =
+      doc::ReportFrom(os::ReadMachine(), os::Version(),
+                      found.version.gstreamer.version, os::places().home);
+  info.title = value("--title");
+  info.action = value("--action");
+  info.validation = value("--validation");
+  info.log = std::move(log);
   if (found.readiness.ready) {
     info.nvidia_elements = found.version.nvidia.elements;
   }
-  info.home = os::places().home;
-  info.user = m.user;
-  info.host = m.host;
   gps::json::Writer w;
   out.Line(w.BeginObject()
                .Key("ok")

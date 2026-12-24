@@ -33,6 +33,7 @@
 #include "ui/document/document.h"
 #include "ui/elementflow/elementflow.h"
 #include "ui/exportflow/exportflow.h"
+#include "ui/help/help.h"
 #include "ui/settings/settings.h"
 
 class QCloseEvent;
@@ -74,6 +75,7 @@ class Window : public QMainWindow {
     std::string project_location = "";  // where a first project is proposed
     std::string ai_socket = "";  // where AI clients come in; "": they cannot
     SettingsDialog::Clients clients = {};  // how one is connected
+    Help::From help = {};
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -159,6 +161,7 @@ class Window : public QMainWindow {
   void Remember(const std::string& path);  // the first of the recent ones
   void BuildView(QMenu* view);
   void OpenSettings();
+  void Describe(doc::SupportInfo& info) const;  // for a report
   void OpenPalette();  // every command, theme, template and element
   void Busy(int change);
   void ShowAi(const std::string& who, const std::string& what);
@@ -201,6 +204,7 @@ class Window : public QMainWindow {
   QAction* ai_action_ = nullptr;  // View > Let AI Clients Work Here
   QLabel* ai_;                    // who came, and what it did last
   std::unique_ptr<AiGuest> guest_;
+  Help* help_;
   QTimer refresh_timer_;
   ElementFlow custom_;           // custom elements
   qtui::Background background_;  // last: gone first, its work waited for

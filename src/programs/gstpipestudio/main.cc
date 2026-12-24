@@ -1,5 +1,5 @@
 // main.cc – gstpipestudio: the studio's window, one pipeline at work.
-//   gstpipestudio [<pipeline.conf>] [--gst-* ...] [Qt's options]
+//   gstpipestudio [<pipeline.conf> | --example] [--gst-* ...] [Qt's options]
 // The window opens even when GStreamer cannot start: it says why, and Retry
 // tries again. Exit: 0, 2 usage. It reads arguments and wires the modules; it
 // holds no rule.
@@ -8,20 +8,25 @@
 #include <string>
 #include <vector>
 
+#include <QAction>
 #include <QApplication>
+#include <QIcon>
 #include <QObject>
 #include <QSettings>
 #include <QString>
 #include <QStringList>
 #include <QVariant>
 
+#include "commands/commands.h"
 #include "doc/environment/environment.h"
+#include "doc/support/support.h"
 #include "engine/supervisor/supervisor.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/catalog/catalog.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/machine/machine.h"
 #include "os/places/places.h"
 #include "qtui/theme.h"
 #include "ui/window/window.h"
@@ -35,6 +40,7 @@ namespace os = gps::os;
 const char* const kUsage =
     "Usage: gstpipestudio [<pipeline.conf>]\n\n"
     "The window: build a GStreamer pipeline, see what does not fit, play it.\n"
+    "  --example    Choose one of the pipelines that come with it\n"
     "  -h, --help   This text\n"
     "  --version    Which version this is\n";
 
@@ -46,9 +52,15 @@ int main(int argc, char** argv) {
   std::string init_error;
   gst::Init(&argc, &argv, &init_error);  // its --gst-* options go first
   const QApplication app(argc, argv);    // then Qt's
+  QApplication::setWindowIcon(QIcon::fromTheme("gstpipestudio"));
   std::string path;
+  bool example = false;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
+    if (a == "--example") {
+      example = true;
+      continue;
+    }
     if (!path.empty() || a.starts_with("-")) {
       std::fprintf(stderr, "%s: %s\n%s", argv[0], ("cannot use " + a).c_str(),
                    kUsage);
@@ -87,7 +99,13 @@ int main(int argc, char** argv) {
                           places.home + "/workspace/GstPipeStudio",
                           places.window,
                           {{places.home, places.agent_plugin},
-                           os::Exists(places.mcp) ? places.mcp : ""}},
+                           os::Exists(places.mcp) ? places.mcp : ""},
+                          {places.examples, places.licenses,
+                           [home = places.home] {
+                             return doc::ReportFrom(
+                                 os::ReadMachine(), os::Version(),
+                                 gst::LibraryVersion(), home);
+                           }}},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,
@@ -115,5 +133,6 @@ int main(int argc, char** argv) {
   window.show();
   window.Start();
   if (!path.empty()) window.Open(os::AbsolutePath(path));
+  if (example) window.action(gps::commands::Command::kExample)->trigger();
   return QApplication::exec();
 }

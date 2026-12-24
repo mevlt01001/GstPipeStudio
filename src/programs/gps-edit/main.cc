@@ -16,6 +16,7 @@
 //       "x","y" of one that stays
 //   gps-edit part <pipeline.conf> <box>...
 //       them and the links between them as a .conf text, for add_part
+//   gps-edit examples                   the pipelines that come with the studio
 //   gps-edit versions <pipeline.conf>
 //       what saves went over, and what each of them did
 //   gps-edit restore <pipeline.conf> <saved>
@@ -52,6 +53,7 @@
 #include "doc/diagram/diagram.h"
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
+#include "doc/examples/examples.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
@@ -88,6 +90,8 @@ The pipeline
   show <pipeline.conf>                    All that is in it
   edit <pipeline.conf> <operations | ->   Changes it: a JSON list, - from stdin
   operations                              What an edit can do, and its fields
+  examples                                The pipelines that come with
+                                          GstPipeStudio: copy one to begin
   versions <pipeline.conf>                What earlier saves went over
   restore <pipeline.conf> <saved>         Back to one of them
 
@@ -124,7 +128,8 @@ Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments.
 
 const char* const kUsage =
     "gps-edit new <pipeline.conf> | show <pipeline.conf> | edit "
-    "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
+    "<pipeline.conf> <operations JSON | -> | operations | examples | "
+    "view <pipeline.conf> "
     "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
     "| flows <pipeline.conf> "
     "| after <pipeline.conf> <element> <src pad> "
@@ -386,6 +391,22 @@ int LaidOut(os::JsonOut& out, std::vector<std::string> args,
   return 0;
 }
 
+int Examples(os::JsonOut& out, const std::string& folder) {
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("examples").BeginArray();
+  for (const doc::Example& e : doc::Examples(folder)) {
+    w.BeginObject().Key("title").String(e.title).Key("path").String(e.path);
+    w.Key("words").String(e.words).Key("parameters").BeginArray();
+    for (const doc::Example::Parameter& p : e.parameters) {
+      w.BeginObject().Key("name").String(p.name);
+      w.Key("what").String(p.what).End();
+    }
+    w.End().End();
+  }
+  out.Line(w.End().End().str());
+  return 0;
+}
+
 std::optional<doc::Backup> Find(const doc::Backups& backups,
                                 const std::string& id) {
   for (doc::Backup& b : backups.List()) {
@@ -406,6 +427,9 @@ int main(int argc, char** argv) {
   if (command == "operations" && args.size() == 1) {
     out.Line(doc::OperationsJson());
     return 0;
+  }
+  if (command == "examples" && args.size() == 1) {
+    return Examples(out, places.examples);
   }
   if (command == "versions" && args.size() == 2) {
     return Versions(out, os::AbsolutePath(args[1]));

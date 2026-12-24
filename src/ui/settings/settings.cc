@@ -15,26 +15,16 @@
 
 #include "ai/clients/clients.h"
 #include "qtui/theme.h"
+#include "qtui/words.h"
 
 namespace gps::ui {
 namespace {
 
 constexpr int kWidth = 560;
 
-QString Q(const std::string& text) { return QString::fromStdString(text); }
-
-QLabel* Title(const QString& text) {
-  auto* title = new QLabel(text);
-  title->setObjectName("PaneTitle");
-  return title;
-}
-
-QLabel* Words(const QString& text) {
-  auto* words = new QLabel(text);
-  words->setWordWrap(true);
-  words->setTextFormat(Qt::PlainText);
-  return words;
-}
+using qtui::Q;
+using qtui::Title;
+using qtui::Words;
 
 }  // namespace
 

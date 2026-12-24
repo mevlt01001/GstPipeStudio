@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "os/machine/machine.h"
+
 namespace gps::doc {
 namespace {
 
@@ -80,6 +82,20 @@ std::string BodyOf(const Parts& parts, std::size_t from) {
 }
 
 }  // namespace
+
+SupportInfo ReportFrom(const os::Machine& machine, const std::string& app,
+                       const std::string& gstreamer, const std::string& home) {
+  SupportInfo info;
+  info.app = app;
+  info.system = machine.system;
+  info.arch = machine.arch;
+  info.driver = machine.driver;
+  info.gstreamer = gstreamer;
+  info.home = home;
+  info.user = machine.user;
+  info.host = machine.host;
+  return info;
+}
 
 // The home folder becomes ~, and so does any other /home/<name> (a container
 // or sudo has another HOME); the host's and the user's name anywhere else are

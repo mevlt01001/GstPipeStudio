@@ -43,6 +43,17 @@ set(GPS_RUNTIME_BUILD_TESTS OFF)
 add_subdirectory(sdk/runtime runtime)
 add_subdirectory(sdk/element sdk)  # in <build>/sdk, beside bin: where gps-element looks for it
 
+# What comes with the programs, beside bin too (os::places): the examples, and every licence of what the .deb carries.
+file(GLOB examples RELATIVE ${GPS_REPO_ROOT}/examples CONFIGURE_DEPENDS examples/*.conf examples/monitoring/0*.conf)
+foreach(example IN LISTS examples)
+    configure_file(examples/${example} ${CMAKE_BINARY_DIR}/examples/${example} COPYONLY)
+endforeach()
+file(GLOB licenses RELATIVE ${GPS_REPO_ROOT}/packaging/licenses CONFIGURE_DEPENDS packaging/licenses/*.txt)
+foreach(license IN LISTS licenses)
+    configure_file(packaging/licenses/${license} ${CMAKE_BINARY_DIR}/licenses/${license} COPYONLY)
+endforeach()
+configure_file(LICENSE ${CMAKE_BINARY_DIR}/licenses/GstPipeStudio.txt COPYONLY)
+
 add_subdirectory(src)
 gps_write_module_map()
 if(Qt6_FOUND)

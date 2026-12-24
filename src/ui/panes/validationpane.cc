@@ -22,7 +22,9 @@
 #include "doc/session/session.h"
 #include "engine/api/api.h"
 #include "model/padkey/padkey.h"
+#include "os/packages/packages.h"
 #include "qtui/theme.h"
+#include "ui/installrow/installrow.h"
 
 namespace gps::ui {
 namespace {
@@ -46,7 +48,10 @@ std::string StatusText(engine::Report::Status status) {
 }  // namespace
 
 ValidationPane::ValidationPane(QWidget* parent)
-    : QWidget(parent), status_(new QLabel), rows_(new QTreeWidget) {
+    : QWidget(parent),
+      status_(new QLabel),
+      rows_(new QTreeWidget),
+      install_(new InstallRow) {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
   status_->setWordWrap(true);
@@ -56,6 +61,7 @@ ValidationPane::ValidationPane(QWidget* parent)
   rows_->setRootIsDecorated(false);
   rows_->header()->setSectionResizeMode(2, QHeaderView::Stretch);
   layout->addWidget(rows_, 1);
+  layout->addWidget(install_);
   connect(rows_, &QTreeWidget::itemClicked, this,
           [this](QTreeWidgetItem* item) {
             const std::string element = item->text(0).toStdString();
@@ -102,11 +108,13 @@ void ValidationPane::Show(const doc::Validation& validation) {
   for (const std::string& e : validation.left) {
     Row(e, "", "not played: no source leads to it", false);
   }
+  install_->Show(os::InstallCommand(r.absent));
   Color();
 }
 
 void ValidationPane::ShowText(const std::string& text) {
   rows_->clear();
+  install_->Show("");
   status_->setText(Q(text));
   tone_ = Tone::kMuted;
   Color();

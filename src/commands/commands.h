@@ -40,6 +40,13 @@ enum class Command {
   kValidate,
   kRun,
   kStop,
+  kGuide,  // the Help menu's, all of ui.help
+  kExample,
+  kShortcuts,
+  kMissing,  // what gps-doctor says
+  kReport,
+  kLicenses,
+  kAbout,
 };
 std::span<const Command> All();
 

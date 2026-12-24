@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <variant>
@@ -42,6 +43,7 @@
 #include "doc/environment/environment.h"
 #include "doc/library/library.h"
 #include "doc/session/session.h"
+#include "doc/support/support.h"
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "forge/store/store.h"
@@ -49,6 +51,7 @@
 #include "forge/workshop/workshop.h"
 #include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
+#include "os/toolchain/toolchain.h"
 #include "qtui/frame.h"
 #include "qtui/prompt.h"
 #include "qtui/splitter.h"
@@ -62,6 +65,7 @@
 #include "ui/elementstudio/elementstudio.h"
 #include "ui/explorer/explorer.h"
 #include "ui/fileflow/fileflow.h"
+#include "ui/help/help.h"
 #include "ui/history/history.h"
 #include "ui/palette/palette.h"
 #include "ui/panes/logpane.h"
@@ -146,6 +150,17 @@ Window::Window(engine::Engine& engine, Folders folders,
                    if (studio->id() == id) studio->Tried(trial);
                  }
                }}) {
+  help_ = new Help(
+      folders_.help,
+      {.pipeline = [this](doc::SupportInfo& info) { Describe(info); },
+       .lacking =
+           [this] {
+             return doc::Lacking(factories_, os::CanBuild({"gstreamer-1.0"}));
+           },
+       .gstreamer = [this] { return ready_.text; }},
+      *menus_, this);
+  connect(help_, &Help::ExampleWanted, this,
+          [this](const std::string& path) { Target().files().OpenCopy(path); });
   BuildMenus();
   Lay();
   Connect();
@@ -488,6 +503,14 @@ void Window::BuildMenus() {
     custom->addAction(actions_[c]);
   }
   BuildView(menus_->addMenu("&View"));
+  QMenu* help = menus_->addMenu("&Help");
+  for (Command c : {Command::kGuide, Command::kExample, Command::kShortcuts,
+                    Command::kMissing, Command::kReport, Command::kLicenses,
+                    Command::kAbout}) {
+    help->addAction(actions_[c]);
+  }
+  help->insertSeparator(actions_[Command::kMissing]);
+  help->insertSeparator(actions_[Command::kLicenses]);
   // Delete on the canvas is the canvas's own key.
   actions_[Command::kDelete]->setShortcutContext(Qt::WidgetShortcut);
 }
@@ -567,6 +590,15 @@ void Window::Do(Command command) {
       break;
     case Command::kSettings:
       OpenSettings();
+      break;
+    case Command::kGuide:
+    case Command::kExample:
+    case Command::kShortcuts:
+    case Command::kMissing:
+    case Command::kReport:
+    case Command::kLicenses:
+    case Command::kAbout:
+      help_->Do(command);
       break;
     case Command::kImport:
       Import();
@@ -927,6 +959,19 @@ void Window::OpenSettings() {
     if (ai_action_->isChecked() != on) ai_action_->trigger();
   });
   dialog->open();
+}
+
+void Window::Describe(doc::SupportInfo& info) const {
+  const auto& checked = session().validation();
+  info.validation = !checked                          ? "not checked"
+                    : checked->report.message.empty() ? "nothing wrong found"
+                                                      : checked->report.message;
+  std::istringstream log(document().log().text());
+  for (std::string line; std::getline(log, line);) info.log.push_back(line);
+  if (ready_.ready) {
+    info.nvidia_elements = static_cast<int>(
+        std::ranges::count_if(factories_, &model::FactoryEntry::nvidia));
+  }
 }
 
 void Window::OpenPalette() {

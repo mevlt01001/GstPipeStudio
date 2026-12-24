@@ -21,7 +21,9 @@ constexpr std::array kAll = {
     Command::kCopy,        Command::kPaste,        Command::kDuplicate,
     Command::kDelete,      Command::kSelectAll,    Command::kArrange,
     Command::kValidate,    Command::kRun,          Command::kStop,
-    Command::kSettings,
+    Command::kSettings,    Command::kGuide,        Command::kExample,
+    Command::kShortcuts,   Command::kMissing,      Command::kReport,
+    Command::kLicenses,    Command::kAbout,
 };
 
 // The first reason that is not "".
@@ -149,6 +151,24 @@ CommandText TextOf(Command command) {
       return {"&Run", "Ctrl+Return", "Plays the pipeline"};
     case Command::kStop:
       return {"S&top", "Shift+F5", "Ends the run"};
+    case Command::kGuide:
+      return {"The &Guide", "F1", "The website's pages, in your browser"};
+    case Command::kExample:
+      return {"Open an &Example…", "",
+              "Pipelines that come with GstPipeStudio, to play and change"};
+    case Command::kShortcuts:
+      return {"&Keyboard Shortcuts…", ""};
+    case Command::kMissing:
+      return {"What Is &Missing Here?…", "",
+              "What most people need and this computer does not have, and the "
+              "command that installs it"};
+    case Command::kReport:
+      return {"&Report a Problem…", "",
+              "Writes a report; you read it before it is sent"};
+    case Command::kLicenses:
+      return {"&Licences…", ""};
+    case Command::kAbout:
+      return {"&About GstPipeStudio…", ""};
   }
   return {};
 }
@@ -161,6 +181,13 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kOpenProject:
     case Command::kOpenElement:
     case Command::kSettings:
+    case Command::kGuide:
+    case Command::kExample:
+    case Command::kShortcuts:
+    case Command::kMissing:
+    case Command::kReport:
+    case Command::kLicenses:
+    case Command::kAbout:
       return "";
     case Command::kHistory:
       return std::string(Studio(s));

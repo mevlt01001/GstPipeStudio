@@ -36,6 +36,7 @@ class FileFlow {
 
   bool AskDiscard();  // the changes asked about; true: go on
   void Open(const std::string& path);
+  void OpenCopy(const std::string& path);  // as one that is in no file
   bool Import();  // false: nothing was asked for (cancelled, empty)
   // A gst-launch line into the document, which is empty; it is not played.
   void Begin(const std::string& launch);
@@ -46,6 +47,9 @@ class FileFlow {
   void SaveTemplate();
 
  private:
+  using Opening =
+      std::optional<std::string> (doc::Session::*)(const std::string&);
+  void Replace(const std::string& path, Opening open);
   // What a line describes, off the GUI thread, into the document.
   void Read(const std::string& launch, std::int64_t probe_ms,
             const std::function<void()>& before);
