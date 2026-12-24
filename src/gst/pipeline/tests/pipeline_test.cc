@@ -355,6 +355,31 @@ int main(int argc, char** argv) {
     }
   }
 
+  // eos_and_stop: a source that the sinks hold up takes its end only while the
+  // pipeline is closed; GStreamer aborted there, once in thousands of times
+  {
+    Plan p;
+    p.elements = {El("v", "videotestsrc"), El("t", "tee"), El("a", "fakesink"),
+                  El("b", "fakesink")};
+    p.elements[1].request_src = {{"src_%u", 2}};
+    p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "a", "sink"),
+               Ln("t", "src_%u#1", "b", "sink")};
+    double stops_ms = 0;
+    for (int i = 0; i < 100; ++i) {
+      auto pipe = Make(p);
+      GPS_CHECK(pipe);
+      if (!pipe) break;
+      pipe->Play();
+      while (!pipe->SendEos()) pipe->PollBus(1);
+      pipe->PollBus(5);
+      const gint64 began = g_get_monotonic_time();
+      pipe->Stop();
+      stops_ms += static_cast<double>(g_get_monotonic_time() - began) / 1000;
+    }
+    std::printf("   a stop took %.1f ms\n", stops_ms / 100);
+    GPS_CHECK(stops_ms / 100 < 100);  // it does not wait for nothing
+  }
+
   // eos_twice: who asks again changes nothing
   {
     Plan p;

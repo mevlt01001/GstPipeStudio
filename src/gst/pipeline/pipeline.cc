@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -184,13 +185,19 @@ void EndSink(const GValue* item, gpointer) {
 }
 
 // A bin's own pads are those of what is in it.
+void AddSourceEnded(const GValue* item, gpointer all_ended) {
+  auto* element = GST_ELEMENT(g_value_get_object(item));
+  if (!GST_IS_BIN(element) &&
+      GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) {
+    gst_element_foreach_src_pad(element, NotEnded, all_ended);
+  }
+}
+
 void AddEnding(const GValue* item, gpointer data) {
   Ending& ending = *static_cast<Ending*>(data);
   auto* element = GST_ELEMENT(g_value_get_object(item));
   if (GST_IS_BIN(element)) return;
-  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) {
-    gst_element_foreach_src_pad(element, NotEnded, &ending.sources_ended);
-  }
+  AddSourceEnded(item, &ending.sources_ended);
   const GParamSpec* stats =
       g_object_class_find_property(G_OBJECT_GET_CLASS(element), "stats");
   if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) || !stats ||
@@ -222,6 +229,7 @@ struct PendingEos {
 };
 constexpr std::chrono::milliseconds kEosTakenMs{
     3000};  // a pause waits so long for them at most
+constexpr std::chrono::milliseconds kEosGivenOnMs{500};  // and a stop
 
 }  // namespace
 
@@ -905,17 +913,39 @@ struct LivePipeline::Impl {
     return pending_eos->sources > 0;
   }
 
+  void ForEach(GstIteratorForeachFunction what, gpointer data) const {
+    GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
+    gst_iterator_foreach(all, what, data);
+    gst_iterator_free(all);
+  }
+
+  // Every source has given on the EOS it was sent. GStreamer aborts when a
+  // source is closed between taking it and giving it on.
+  void FinishEos() const {
+    if (OpenToEos(false)) ForEach(EndSink, nullptr);  // one may hold it up
+    PendingEos& eos = *pending_eos;
+    const auto until = std::chrono::steady_clock::now() + kEosGivenOnMs;
+    std::unique_lock<std::mutex> lock(eos.mutex);
+    if (!eos.sent ||
+        !eos.taken.wait_until(lock, until, [&] { return eos.sources == 0; })) {
+      return;
+    }
+    lock.unlock();
+    for (bool ended = false;
+         !ended && std::chrono::steady_clock::now() < until;) {
+      ended = true;
+      ForEach(AddSourceEnded, &ended);
+      if (!ended) std::this_thread::sleep_for(std::chrono::microseconds(100));
+    }
+  }
+
   void Stop() {
     {
       std::lock_guard<std::recursive_mutex> lock(mutex);
       if (stopped) return;
       stopped = true;
     }
-    if (OpenToEos(false)) {  // a sink may hold that source up
-      GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
-      gst_iterator_foreach(all, EndSink, nullptr);
-      gst_iterator_free(all);
-    }
+    FinishEos();
     if (owns_pipeline) gst_element_set_state(pipeline, GST_STATE_NULL);
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (auto& node : nodes) {
@@ -1104,9 +1134,7 @@ bool LivePipeline::SendEos() {
     // No picture has come out yet. A slow encoder may hold many: they are
     // finished too. With nothing under way there is nothing to finish.
     bool begun = false;
-    GstIterator* all = gst_bin_iterate_recurse(GST_BIN(impl_->pipeline));
-    gst_iterator_foreach(all, AddBegun, &begun);
-    gst_iterator_free(all);
+    impl_->ForEach(AddBegun, &begun);
     if (!begun) {
       impl_->Say("not sending EOS: the pipeline has not started");
       return false;
@@ -1141,9 +1169,7 @@ bool LivePipeline::SendEos() {
 
 Ending LivePipeline::ending() const {
   Ending ending;
-  GstIterator* all = gst_bin_iterate_recurse(GST_BIN(impl_->pipeline));
-  gst_iterator_foreach(all, AddEnding, &ending);
-  gst_iterator_free(all);
+  impl_->ForEach(AddEnding, &ending);
   for (const auto& [name, element] : impl_->nodes) {
     if (ending.writes.empty() &&
         GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) &&
