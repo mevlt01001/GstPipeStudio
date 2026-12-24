@@ -1,0 +1,54 @@
+# Watch and record cameras
+
+## A camera on this computer
+
+```sh
+gps-run examples/webcam.conf
+```
+
+`v4l2src` opens `/dev/video0`. Another camera: `gps-run examples/webcam.conf camera=/dev/video2`. `gst-device-monitor-1.0 Video/Source`
+lists those that are there.
+
+## A network camera
+
+Most network cameras speak RTSP. The address is in the camera's manual or its web page and looks like
+`rtsp://user:password@192.168.1.10:554/stream1`. Try it with VLC first; when VLC shows it, a pipeline does too.
+
+```sh
+gps-run examples/network-camera.conf address=rtsp://192.168.1.10/stream1
+```
+
+| You see | Do this |
+|---|---|
+| *Nothing came from rtspsrc* | The camera is off, the address is wrong, or a firewall stands between. Ask with `ping`, then with VLC. |
+| *Not authorized* | The address needs a name and a password: `rtsp://user:password@…` |
+| Grey smears after a while | Packets are lost. Set `protocols=tcp` on `rtspsrc`: a little later, but whole. |
+| The picture is two seconds late | That is `latency` of `rtspsrc`: 2000 milliseconds when nobody sets it. `200` is a good value in a local network. |
+| Nothing decodes | The camera sends H.265. Use `rtph265depay`, `h265parse` and `avdec_h265`. |
+
+## Record without decoding
+
+A camera's video is compressed already. Writing it down as it is costs almost nothing:
+
+```sh
+gps-run examples/network-camera-record.conf address=rtsp://192.168.1.10/stream1 'files=door-%05d.mp4'
+```
+
+`splitmuxsink` begins a new file every ten minutes (`max-size-time`, in nanoseconds), so that a power cut takes one file and not the day.
+
+End a recording with Stop or Ctrl+C, not by killing the program: an MP4 gets its table of contents at the end and does not open without it.
+
+## Show and record at once
+
+A `tee` gives each picture to several branches. **Every branch begins with a `queue`**, otherwise one branch waits for the other and
+nothing moves. See [webcam-record](../examples/webcam-record/).
+
+## Videos that open everywhere
+
+`x264enc` keeps the colours it is given, and phones and browsers refuse some of those kinds. Put `video/x-raw,format=I420` in front of it:
+in the window, click the link and set **format** to `I420`.
+
+## Passwords
+
+A `.conf` holds the address as you wrote it. **Copy a Link**, **Save as Picture**, **Copy as gst-launch** and problem reports take the
+password out; the file itself does not. To keep it out of the file, make the address a parameter and give it when you run.

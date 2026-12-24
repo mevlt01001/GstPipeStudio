@@ -76,6 +76,7 @@ struct LinkRefusal {
   std::string reason;
   bool at_sink = false;  // the sink pad could not be had at all; otherwise
                          // GStreamer refused the pair
+  std::vector<std::string> between{};  // see Disagreement
 };
 
 struct Snapshot {
@@ -85,6 +86,15 @@ struct Snapshot {
       missing_pads;  // planned src pads that never appeared (see CheckMissing)
   std::vector<model::SrcPadKey> free_src_pads;  // src pads left without a link
   std::vector<LinkRefusal> refused_links;
+};
+
+// The link at which the formats did not meet.
+struct Disagreement {
+  model::SrcPadKey src;
+  std::string
+      message;  // "scale gives I420, but the link behind it asks for RGB"
+  std::vector<std::string> between;  // installed factories that turn one into
+                                     // the other, the usual one first
 };
 
 struct BusEvent {
@@ -100,6 +110,8 @@ struct BusEvent {
                         // child inside it spoke
   std::string text;     // GStreamer's words
   std::string message;  // "<element>: <text>"
+  std::optional<Disagreement> disagreement{};  // what is behind an error that
+                                               // says "not-negotiated"
 };
 
 struct PadState {

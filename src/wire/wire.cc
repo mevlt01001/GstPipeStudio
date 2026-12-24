@@ -167,6 +167,7 @@ void Fields(V& v, engine::Diagnostic& d) {
   v("pad", d.pad);
   v("message", d.message);
   v("isError", d.is_error);
+  v("between", d.between);
 }
 template <class V, class Pads>
 void Fields(V& v, Report& r, Pads& pads) {

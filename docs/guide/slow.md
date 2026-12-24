@@ -1,0 +1,50 @@
+# Find what is slow
+
+A pipeline is as fast as its slowest part. Which part that is can be seen when it runs.
+
+## Try it
+
+**Help > Open an Example > Find out what is slow**, then **Run**. The source makes 30 pictures a second, and one element needs 80
+milliseconds for each. Above the measurements one sentence says so:
+
+> **identity takes 80 ms for each picture, so at most 12 a second pass; 30 come.**
+
+In a terminal: `gps-monitor examples/find-the-slow-one.conf`.
+
+## What the numbers mean
+
+| Number | Says |
+|---|---|
+| **Works** | How long the element works on one picture. At 30 pictures a second there are 33 ms for each. |
+| **Passes** | How many come out each second. |
+| **Waiting** (a queue) | How long a picture waits there. A full queue means that what comes behind it is too slow. |
+| **Age** | How old a picture is when it leaves the element, counted from when it was made. At the last element this is the delay you see. |
+| **Lost** | How many were thrown away because they came too late or a queue was full. |
+
+A dash means that this element does not say.
+
+## What helps
+
+**1. Let things happen at the same time.** Elements in a row share one thread until a `queue` comes. Two that need 20 ms each manage 25
+pictures a second together, and 50 with a `queue` between them. Sometimes that is all it takes.
+
+**2. Choose the faster setting.** We measured these with 720p and 1080p pictures:
+
+| Element | Set | Then it needs |
+|---|---|---|
+| `x264enc` | `speed-preset=ultrafast` | about a third of the time; the video gets larger |
+| `x265enc` | `speed-preset=ultrafast` | about a third |
+| `vp8enc` | `deadline=1`, `cpu-used=8` | about a third |
+| `vp9enc` | `cpu-used=8` with `deadline=1` | about a twentieth |
+| `videoconvert`, `videoscale` | `n-threads=4` | about a third |
+
+**3. Do less.** Scale down before you convert, convert before you encode. `videorate` in front of slow work, when five pictures a second
+are enough.
+
+**4. Use the graphics card.** `nvh264enc` and `nvh264dec` on NVIDIA, `vaapih264enc` on Intel and AMD.
+
+## When it is late but not slow
+
+- `latency` of `rtspsrc` and `rtpjitterbuffer` is a wait on purpose, against a network that is not even.
+- `x264enc` keeps some fifty pictures back to compress better: almost two seconds. With `tune=zerolatency` each comes out at once.
+- A `queue` holds up to one second, or ten megabytes. `max-size-buffers=2 leaky=downstream` keeps only the newest: right for watching, wrong for recording.
