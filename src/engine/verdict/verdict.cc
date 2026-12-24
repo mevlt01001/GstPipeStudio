@@ -46,14 +46,13 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
                        pad.element, 0};
     }
   }
-  return RunResult{End::kRefused,
-                   started
-                       ? "an output came while it ran and has no link: " +
-                             model::SpokenName(pad) +
-                             ". Link it, or put fakesink there."
-                       : model::SpokenName(pad) +
-                             " has no link. Link it, or put fakesink there.",
-                   pad.element, 0};
+  return RunResult{
+      End::kRefused,
+      started ? "an output came while it ran and has no link: " +
+                    model::SpokenName(pad) + ". Link it, or put fakesink there."
+              : model::SpokenName(pad) +
+                    " has no link. Link it, or put fakesink there.",
+      pad.element, 0};
 }
 
 std::optional<RunResult> EndOf(const gst::BusEvent& event,

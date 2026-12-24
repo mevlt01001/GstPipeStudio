@@ -202,14 +202,16 @@ Silence SilenceOf(const model::Plan& plan,
     if (kind == kinds.end()) kind = kinds.insert(kind, {question, {}});
     kind->names.push_back(e->name);
   }
-  if (!kinds.empty()) return {
-        first, SourcesText(kinds, ended ? "before its end" : "in " + time)};
+  if (!kinds.empty())
+    return {first, SourcesText(kinds, ended ? "before its end" : "in " + time)};
   if (!unfed.element.empty()) return unfed;
 
   for (const Element* e : order) {
     const Passed passed = PassedOf(e->name, pads);
     if (!passed.in || !passed.silent) continue;
-    if (policy::UnqueuedFanout(plan) == e->name) return QueueMissing(e->name);
+    if (policy::UnqueuedFanout(plan) == e->name) {
+      return QueueMissing(e->name);
+    }
     if (const std::string fork = ForkBefore(plan, e->name);
         !fork.empty() && LooksAhead(*e)) {
       return {e->name, e->name +

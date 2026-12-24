@@ -612,8 +612,7 @@ void FormatsThatDoNotMeet() {
   GPS_CHECK(!r.diagnostics[0].before_caps);
   r = tinted("", "video/x-raw,format=I420");
   // Which of its formats it names first is another in GStreamer 1.24.
-  const std::string gives =
-      r.message.substr(0, r.message.find(" or 3 others"));
+  const std::string gives = r.message.substr(0, r.message.find(" or 3 others"));
   GPS_CHECK(gives.starts_with("tint gives "));
   says(r, "tint", "src",
        gives +

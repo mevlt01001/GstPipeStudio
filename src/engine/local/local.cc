@@ -290,8 +290,8 @@ PadReport ReportOf(const gst::PadState& p) {
 }
 
 std::string RefusalText(const gst::LinkRefusal& r) {
-  return model::SpokenName(r.src) + " -> " + model::DisplayName(r.sink) +
-         ": " + r.reason;
+  return model::SpokenName(r.src) + " -> " + model::DisplayName(r.sink) + ": " +
+         r.reason;
 }
 
 void SetProblem(Report& r, Report::Status status, const std::string& message,

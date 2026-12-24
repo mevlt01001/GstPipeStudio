@@ -29,9 +29,9 @@ Silence SilenceOf(const model::Plan& plan,
 // What is said of a plan in which no element is a source: it is a part, whose
 // free pads are named; or, at an element, what will keep it from playing where
 // it is used. nullopt: one is, and is to be waited for.
-std::optional<Silence> PartOf(const model::Plan& plan,
-                              const std::vector<gst::PadState>& pads,
-                              const std::vector<model::FactoryEntry>& factories);
+std::optional<Silence> PartOf(
+    const model::Plan& plan, const std::vector<gst::PadState>& pads,
+    const std::vector<model::FactoryEntry>& factories);
 
 // Hears the samples of one run.
 class SilenceWatch {

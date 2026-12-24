@@ -47,8 +47,7 @@ int main() {
         "link v.src -> k.sink was refused: caps do not match", "v");
 
   s.missing_pads = {kMissing};  // the cause of what follows it
-  Check(engine::ProblemOf(s, true), End::kError, "dm.audio_0 never came",
-        "dm");
+  Check(engine::ProblemOf(s, true), End::kError, "dm.audio_0 never came", "dm");
   s.failure = gst::BuildError{"m", "boom"};
   Check(engine::ProblemOf(s, true), End::kError, "boom", "m");
 
