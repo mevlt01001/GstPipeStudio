@@ -46,8 +46,8 @@ Mistakes are marked while you write, in words, and often with the correction to 
 
 ## 4. Knobs
 
-A **property** can be changed from outside, also while it plays. Add one under **Edit**, for example `amount` from 0 to 255, and use its
-name:
+A **property** can be changed from outside, also while it plays. At the right, beside **Definition**, press **Edit** and add one, for example
+`amount` from 0 to 255, and use its name:
 
 ```python
 on frame(f):
@@ -98,6 +98,5 @@ gps-element install my_red
 ## More
 
 - [Everything the language knows](language.md): values kept from picture to picture, functions, lists, single pixels, detected objects.
-- [In a terminal](#in-a-terminal): all of this works there too.
 - Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each with its source. They are ordinary GStreamer plugins:
   another computer needs only the `.so` file.

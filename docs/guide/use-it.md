@@ -1,11 +1,11 @@
 # Use a pipeline in your own program
 
-A `.conf` file is more than a drawing. There are four ways to use it, from the simplest to the most independent.
+A `.conf` file is more than a drawing. There are three ways to use it, from the simplest to the most independent.
 
 ## Values from outside: parameters
 
-First decide what should be changeable: the camera's address, a threshold, the output file. In the inspector press the arrow **↗** beside a
-property and give it a name. In the file it looks like this:
+First decide what should be changeable: the camera's address, a threshold, the output file. Click the element's box, point at the property,
+press the arrow **↗** that appears beside its name, and say what it is called from outside. In the file it looks like this:
 
 ```ini
 [expose:address]
@@ -87,8 +87,9 @@ camera->setParam("address", "rtsp://192.168.1.10/stream1", &why);
 camera->start(&why);
 ```
 
-Your program does not link GStreamer or Qt. Pictures and data get in and out through free pads: `pushFrame` gives a buffer to one, `setFrameCallback`
-is called for each that leaves. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
+Your program does not link GStreamer or Qt. Pictures and data get in and out through free pads: `pushFrame` gives a buffer to one, and what you
+hand to `setFrameCallback` is called for each that leaves. The window exports only a pipeline that plays by itself; for one with free pads, use
+`gps-ship`. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
 
 ## Which one
 
