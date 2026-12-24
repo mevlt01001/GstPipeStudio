@@ -137,6 +137,15 @@ int main(int argc, char** argv) {
               Contains(names, "gps_fakesink_out "));
   }
 
+  // Given faster than they are read: some wait, then it says so.
+  {
+    auto p = Make(filter, open);  // not playing: nobody reads
+    const std::string big(std::size_t{100} * 1024 * 1024, 'x');
+    GPS_CHECK(!Give(*p, big, 0, kCaps) && !Give(*p, big, 1));
+    GPS_CHECK(Contains(Give(*p, big, 2).value_or(""),
+                       "does not keep up: 200 MB of frames wait"));
+  }
+
   // What cannot be given, and why.
   {
     auto p = Make(filter, open);

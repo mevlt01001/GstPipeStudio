@@ -52,6 +52,10 @@ def main():
         code, d = tool("gps-run", out, "--timeout-ms", "20000")
         check(code == 0 and d["status"] == "eos", f"gps-run: {code} {d}")
 
+        # what an import goes over is kept beside it
+        kept = [os.path.join(where, f) for where, _, files in os.walk(os.path.join(tmp, "new", "deep", ".gpsstudio")) for f in files]
+        check(len(kept) == 1 and "next=7" in open(kept[0]).read(), f"the file it went over: {kept}")
+
         # what a probe meets is a warning, the document is still written
         out = os.path.join(tmp, "w.conf")
         code, d = tool("gps-import", "--output", out, "--probe-ms", "1000", "filesrc location=/nonexistent/x ! decodebin ! fakesink")

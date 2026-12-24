@@ -182,9 +182,11 @@ class LivePipeline {
   bool IsLive() const;  // Start() found a live pipeline (no preroll)
   std::optional<BusEvent> PollBus(
       int timeout_ms);  // nullopt when nothing came in time
-  bool SendEos();  // false while the pipeline is still starting: ask again (the
-                   // host's own ports have ended already, that is no harm)
-  Ending ending() const;         // how far that has come
+  // Its sources send no more, what is under way is finished: ending() tells,
+  // then the bus. false: nothing has come out of a source yet (the host's own
+  // ports have ended already, that is no harm).
+  bool SendEos();
+  Ending ending() const;      // how far that has come
   void CheckMissing();        // planned pads still absent now count as missing
   Snapshot snapshot() const;  // safe from any thread
   Readiness readiness() const;  // safe from any thread

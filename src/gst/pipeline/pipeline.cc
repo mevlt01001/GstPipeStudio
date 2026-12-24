@@ -3,6 +3,7 @@
 #include "gst/pipeline/pipeline.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <deque>
 #include <functional>
@@ -154,8 +155,33 @@ gboolean NotEnded(GstElement*, GstPad* pad, gpointer all_ended) {
   return TRUE;
 }
 
-// For gst_iterator_foreach: one element, at any depth. A bin's own pads are
-// those of what is in it.
+gboolean HasGiven(GstElement*, GstPad* pad, gpointer given) {
+  // Every source tells its segment right before the first buffer.
+  GstEvent* segment = gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0);
+  if (!segment) return TRUE;
+  gst_event_unref(segment);
+  *static_cast<bool*>(given) = true;
+  return FALSE;
+}
+
+// These are for gst_iterator_foreach: one element, at any depth.
+void AddBegun(const GValue* item, gpointer begun) {
+  auto* element = GST_ELEMENT(g_value_get_object(item));
+  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) {
+    gst_element_foreach_src_pad(element, HasGiven, begun);
+  }
+}
+
+// A sink that waits for its place in time lets go.
+void EndSink(const GValue* item, gpointer) {
+  auto* element = GST_ELEMENT(g_value_get_object(item));
+  if (!GST_IS_BIN(element) &&
+      GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
+    gst_element_set_state(element, GST_STATE_NULL);
+  }
+}
+
+// A bin's own pads are those of what is in it.
 void AddEnding(const GValue* item, gpointer data) {
   Ending& ending = *static_cast<Ending*>(data);
   auto* element = GST_ELEMENT(g_value_get_object(item));
@@ -183,6 +209,8 @@ void AddEnding(const GValue* item, gpointer data) {
 
 }  // namespace
 
+using Flag = std::shared_ptr<std::atomic<bool>>;
+
 struct LivePipeline::Impl {
   struct PadInfo {
     SrcPadKey key;
@@ -208,6 +236,7 @@ struct LivePipeline::Impl {
   bool owns_pipeline = true;
   GstBus* bus = nullptr;
   bool stopped = false;
+  Flag sending_eos = std::make_shared<std::atomic<bool>>(false);
   bool live = false;
   std::unique_ptr<Meter> meter;    // only with Options::meter
   std::unique_ptr<Frames> frames;  // the host ports
@@ -857,6 +886,11 @@ struct LivePipeline::Impl {
       if (stopped) return;
       stopped = true;
     }
+    if (*sending_eos) {  // it may wait for a source that a sink holds up
+      GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
+      gst_iterator_foreach(all, EndSink, nullptr);
+      gst_iterator_free(all);
+    }
     if (owns_pipeline) gst_element_set_state(pipeline, GST_STATE_NULL);
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (auto& node : nodes) {
@@ -1019,15 +1053,31 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
 bool LivePipeline::SendEos() {
   impl_->frames
       ->End();  // in any state: an end is only one more thing in their queue
-  // Still waiting for the first buffer: there is nothing to finish, and EOS
-  // into a stalled pipeline can block.
   if (gst_element_get_state(impl_->pipeline, nullptr, nullptr, 0) ==
       GST_STATE_CHANGE_ASYNC) {
-    impl_->Say("not sending EOS: the pipeline has not started");
-    return false;
+    // No picture has come out yet. A slow encoder may hold many: they are
+    // finished too. With nothing under way there is nothing to finish.
+    bool begun = false;
+    GstIterator* all = gst_bin_iterate_recurse(GST_BIN(impl_->pipeline));
+    gst_iterator_foreach(all, AddBegun, &begun);
+    gst_iterator_free(all);
+    if (!begun) {
+      impl_->Say("not sending EOS: the pipeline has not started");
+      return false;
+    }
   }
   impl_->Say("sending EOS");
-  return gst_element_send_event(impl_->pipeline, gst_event_new_eos());
+  // On another thread: a source that is held up takes it when it goes on.
+  *impl_->sending_eos = true;
+  gst_element_call_async(
+      impl_->pipeline,
+      [](GstElement* pipeline, gpointer sending) {
+        gst_element_send_event(pipeline, gst_event_new_eos());
+        **static_cast<Flag*>(sending) = false;
+      },
+      new Flag(impl_->sending_eos),
+      [](gpointer sending) { delete static_cast<Flag*>(sending); });
+  return true;
 }
 
 Ending LivePipeline::ending() const {

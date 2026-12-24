@@ -40,7 +40,7 @@ target=videotestsrc_0.num-buffers
 - In a value, `\n` is a new line and `\\` a backslash.
 - A pad that is made on request has a number behind its name: `src_%u#0` is the first branch of a `tee`, `src_%u#1` the second.
 - Where the boxes stand is not in this file, so that moving one is no change.
-- What it does not know is left alone: files of every earlier version open.
+- Files of every earlier version open. What GstPipeStudio does not know in a file is passed over, and is gone once the file is saved.
 
 Several pipelines of one job live in a folder with a `.gpsproj` file. Earlier states of a file are kept beside it in `.gpsstudio/`; **File >
 Version History** (Ctrl+H) goes back to one. Add that folder to your `.gitignore`.
