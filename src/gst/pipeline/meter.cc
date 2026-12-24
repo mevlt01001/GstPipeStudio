@@ -36,23 +36,21 @@ bool HasNumber(gpointer object, const char* name, GType type) {
 bool TellsHeld(gpointer object) {
   return HasNumber(object, "current-level-buffers", G_TYPE_UINT);
 }
-guint Held(gpointer object) {
+guint Held(GstElement* queue) {
   guint held = 0;
-  g_object_get(object, "current-level-buffers", &held, nullptr);
+  g_object_get(queue, "current-level-buffers", &held, nullptr);
   return held;
 }
 
-// queue2 may keep its data in a file or a ring: what comes out is then cut
-// anew, and buffers cannot be compared.
-bool CutsAnew(GstElement* e) {
-  if (!HasNumber(e, "ring-buffer-max-size", G_TYPE_UINT64)) return false;
-  guint64 ring = 0;
-  gchar* file = nullptr;
-  g_object_get(e, "ring-buffer-max-size", &ring, "temp-template", &file,
-               nullptr);
-  const bool cuts = ring > 0 || file != nullptr;
-  g_free(file);
-  return cuts;
+// Whether a full queue throws away. queue2 and multiqueue never do: they have
+// no such property, and make what comes wait.
+bool MayLose(GstElement* queue) {
+  const GParamSpec* leaky =
+      g_object_class_find_property(G_OBJECT_GET_CLASS(queue), "leaky");
+  if (leaky == nullptr || !G_IS_PARAM_SPEC_ENUM(leaky)) return false;
+  gint which = 0;
+  g_object_get(queue, "leaky", &which, nullptr);
+  return which != 0;
 }
 
 }  // namespace
@@ -70,7 +68,7 @@ struct Meter::Impl {
     std::atomic<bool> has_src_pad{false};
 
     // A queue, by what it tells: an element with an input that says how many
-    // buffers it holds, itself or (multiqueue) at each input.
+    // buffers it holds, itself or (multiqueue) at the input.
     std::atomic<bool> is_queue{false};
     std::atomic<std::uint64_t> told_lost{0};
     std::atomic<std::uint64_t> flushed{0};  // emptied on purpose: not lost
@@ -228,9 +226,9 @@ struct Meter::Impl {
       node.pending_since_us.compare_exchange_strong(none, now);
       return;
     }
-    if (node.flushing.exchange(false)) {
+    if (node.flushing.exchange(false) && MayLose(node.element)) {
       const std::uint64_t known =
-          node.out + HeldIn(node) + node.told_lost + node.flushed;
+          node.out + Held(node.element) + node.told_lost + node.flushed;
       if (node.in > known) node.flushed += node.in - known;
     }
     p.last = count;
@@ -262,15 +260,6 @@ struct Meter::Impl {
     }
   }
 
-  static std::uint64_t HeldIn(const Node& n) {
-    if (TellsHeld(n.element)) return Held(n.element);
-    std::uint64_t held = 0;
-    GST_OBJECT_LOCK(n.element);
-    for (GList* l = n.element->sinkpads; l; l = l->next) held += Held(l->data);
-    GST_OBJECT_UNLOCK(n.element);
-    return held;
-  }
-
   // What went into the queue, did not come out and is not in it. Its input
   // stands still meanwhile; what is just being put in counts as held.
   std::uint64_t Gone(const Node& n) {
@@ -285,7 +274,8 @@ struct Meter::Impl {
         known += p.last;
       }
     }
-    known += HeldIn(n);  // before the output: it can only come to be less
+    known += Held(n.element);  // before the output, or one leaving is in
+                               // neither
     known += n.out;
     const std::uint64_t in = n.in;
     for (GstPad* pad : still) GST_PAD_STREAM_UNLOCK(pad);
@@ -294,6 +284,7 @@ struct Meter::Impl {
 
   // What the queue threw away since the last answer.
   std::int64_t Lost(Node& n) {
+    if (!MayLose(n.element)) return 0;
     // The queue has taken a buffer out and not given it on yet: for that
     // moment it is nowhere. Two looks do not both meet it.
     const std::uint64_t gone = std::min(Gone(n), Gone(n));
@@ -371,7 +362,7 @@ std::vector<model::MeterReading> Meter::Read() {
     model::MeterReading& r = all.emplace_back();
     r.element = n.name;
     // Before the counts: what it says was lost has then come in.
-    if (n.is_queue && !CutsAnew(n.element)) r.lost = impl_->Lost(n);
+    if (n.is_queue) r.lost = impl_->Lost(n);
     r.in = n.in - n.told_in;
     r.out = n.out - n.told_out;
     n.told_in += r.in;
