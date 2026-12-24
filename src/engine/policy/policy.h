@@ -6,6 +6,7 @@
 #ifndef GPS_ENGINE_POLICY_POLICY_H_
 #define GPS_ENGINE_POLICY_POLICY_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <variant>

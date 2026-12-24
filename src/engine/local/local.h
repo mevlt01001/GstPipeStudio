@@ -7,6 +7,7 @@
 #ifndef GPS_ENGINE_LOCAL_LOCAL_H_
 #define GPS_ENGINE_LOCAL_LOCAL_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <variant>

@@ -6,6 +6,7 @@
 #ifndef GPS_GST_PARSE_PARSE_H_
 #define GPS_GST_PARSE_PARSE_H_
 
+#include <cstdint>
 #include <string>
 #include <variant>
 #include <vector>

@@ -30,7 +30,7 @@ std::string Now() {
   clock_gettime(CLOCK_REALTIME, &t);
   tm utc{};
   gmtime_r(&t.tv_sec, &utc);
-  char text[40], out[48];
+  char text[40], out[64];
   strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%S", &utc);
   std::snprintf(out, sizeof out, "%s.%03ldZ", text, t.tv_nsec / 1'000'000);
   return out;

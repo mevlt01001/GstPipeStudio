@@ -16,6 +16,7 @@
 #ifndef GPS_ENGINE_SUPERVISOR_SUPERVISOR_H_
 #define GPS_ENGINE_SUPERVISOR_SUPERVISOR_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <variant>

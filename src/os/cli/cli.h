@@ -8,6 +8,7 @@
 #ifndef GPS_OS_CLI_CLI_H_
 #define GPS_OS_CLI_CLI_H_
 
+#include <cstdint>
 #include <string>
 
 namespace gps::os {

@@ -52,7 +52,7 @@ std::optional<std::string> KeepVersion(const std::string& file,
   std::string name;
   for (int n = 0; name.empty() || os::Exists(folder + "/" + name + kSuffix);
        ++n) {  // two saves in one millisecond: -000, -001, which sort
-    char count[8];
+    char count[16];
     std::snprintf(count, sizeof count, "-%03d", n);
     name = when + count;
   }
