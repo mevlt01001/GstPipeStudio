@@ -334,6 +334,7 @@ inline void ValidateCases(engine::Engine& e) {
       Live(), {300, {}},
       never);  // a live source that never delivers: the timeout ends it
   GPS_CHECK(r.status == Status::kTimeout && r.ms < 1500);
+  GPS_CHECK(!r.error_element.empty() && Contains(r.message, " in 0.3 s"));
 
   engine::CancelToken cancel;
   std::thread asker([&] {
@@ -462,6 +463,56 @@ inline void ImportCases(engine::Engine& e) {
   }
 }
 
+// A check and an import leave every file as it is; the same pipeline run for
+// real writes there.
+inline void NothingIsWrittenCases(engine::Engine& e, const std::string& tmp) {
+  std::puts("-- a check and an import write nothing");
+  const std::string in = tmp + "/kept", bytes = "someone's film";
+  GPS_CHECK(!gps::os::MakeFolder(in));
+  const std::string picture =
+      "videotestsrc num-buffers=20 ! video/x-raw,width=64,height=48 ! ";
+  const struct {
+    std::string text, file;
+  } cases[] = {
+      {picture + "filesink location=" + in + "/film", "film"},
+      {picture + "multifilesink location=" + in + "/film%d", "film0"},
+      {picture + "jpegenc ! splitmuxsink muxer-factory=qtmux location=" + in +
+           "/film%d",
+       "film0"},
+      {"audiotestsrc num-buffers=20 ! opusenc ! hlssink2 "
+       "location=" +
+           in + "/piece%d playlist-location=" + in + "/film",
+       "film"}};
+  for (const auto& c : cases) {
+    GPS_CHECK(!gps::os::WriteFileAtomic(in + "/" + c.file, bytes));
+    const auto untouched = [&] {
+      return gps::os::ReadFile(in + "/" + c.file) == bytes &&
+             gps::os::FilesIn(in, "").size() == 1;
+    };
+    // decodebin, so that the import plays it to find the late pad
+    const auto imported = e.Import(
+        "videotestsrc num-buffers=5 ! jpegenc ! decodebin ! fakesink "
+        "sync=false " +
+            c.text,
+        2000);
+    GPS_CHECK(untouched());
+    GPS_CHECK(std::holds_alternative<model::Imported>(imported));
+    if (!std::holds_alternative<model::Imported>(imported)) {
+      std::printf("   %s: %s\n", c.text.c_str(),
+                  std::get<std::string>(imported).c_str());
+      continue;
+    }
+    const Plan& plan = std::get<model::Imported>(imported).plan;
+    const auto r = e.Validate(plan, {8000, {}}, engine::CancelToken{});
+    GPS_CHECK(r.status == engine::Report::Status::kOk);
+    if (!r.message.empty()) std::printf("   %s\n", r.message.c_str());
+    GPS_CHECK(untouched());
+    GPS_CHECK(Run(e, plan, {}, 20000).end == End::kEos);
+    GPS_CHECK(!untouched());
+    for (const std::string& f : gps::os::FilesIn(in, "")) gps::os::Remove(f);
+  }
+}
+
 // A plugin dropped in a searched folder is known after Refresh().
 inline void RefreshCases(engine::Engine& e, const std::string& tmp) {
   std::puts("-- refresh");
@@ -488,6 +539,7 @@ inline void EngineContract(engine::Engine& e, const std::string& tmp) {
   ValidateCases(e);
   MetricsCases(e);
   ImportCases(e);
+  NothingIsWrittenCases(e, tmp);
   RefreshCases(e, tmp);
 }
 

@@ -24,7 +24,7 @@
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
-struct _GstBus;
+struct _GstElement;
 
 namespace gps::gst {
 
@@ -59,8 +59,9 @@ struct Options {
                                     // the plan's own values
   FreePadMode free_pads = FreePadMode::kFree;
   std::vector<HostPort> host_ports{};
-  // Given the pipeline's bus before anything plays (gst.unseen listens there).
-  std::function<void(_GstBus*)> with_bus{};
+  // Given the pipeline while it is still empty: what must see every element
+  // come (gst.standin) or every message (gst.unseen) begins there.
+  std::function<void(_GstElement*)> with_pipeline{};
   bool meter =
       false;  // count what flows through every plan element, for ReadMeter()
 };
@@ -121,6 +122,8 @@ struct PadState {
   model::PadPresence presence = model::PadPresence::kAlways;
   bool is_src = false, linked = false, temporary_end = false,
        unknown_data = false;
+  std::int64_t passed = -1;  // buffers since the start; negative: not counted
+                             // (Options::meter)
   std::string caps, allowed;
   std::vector<model::CapsStructure> allowed_structures;
 };

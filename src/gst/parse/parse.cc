@@ -14,6 +14,8 @@
 
 #include "doc/launchtext/launchtext.h"
 #include "gst/base/gst.h"
+#include "gst/standin/standin.h"
+#include "gst/unseen/unseen.h"
 #include "gst/value/value.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
@@ -233,6 +235,8 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                                                        std::int64_t probe_ms) {
   const std::string description = doc::NormalizeLaunch(text);
   if (description.empty()) return "pipeline description is empty";
+  StandIns stand_ins;  // both outlive the pipeline
+  Unseen unseen;
   GError* error = nullptr;
   GstElement* parsed = gst_parse_launch(description.c_str(), &error);
   if (parsed) gst_object_ref_sink(parsed);
@@ -256,6 +260,8 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   }
   if (probe_ms > 0 &&
       std::any_of(elements.begin(), elements.end(), HasSometimesTemplate)) {
+    stand_ins.Watch(root.get());  // what is only imported writes nothing
+    unseen.Watch(root.get());
     Probe(root.get(), probe_ms, out.warnings);
     elements = ElementsOf(root.get());
   }

@@ -215,6 +215,18 @@ std::variant<std::int64_t, std::string> SizeOf(const std::string& path) {
   return static_cast<std::int64_t>(st.st_size);
 }
 
+std::optional<std::string> WhyNotWritable(const std::string& path) {
+  const std::string file = AbsolutePath(path);
+  const std::string folder = AbsolutePath(FolderOf(path));
+  if (!IsFolder(folder)) return "there is no folder " + folder;
+  if (file != folder && IsFolder(file)) {
+    return file + " is a folder: name a file in it";
+  }
+  const std::string& there = Exists(file) ? file : folder;
+  if (::access(there.c_str(), W_OK) != 0) return file + " cannot be written";
+  return std::nullopt;
+}
+
 std::optional<std::string> MakeFolder(const std::string& path) {
   if (const int why = MakeFolders(path)) {
     return "cannot make " + path + ": " + std::strerror(why);

@@ -10,7 +10,7 @@
 
 #include <memory>
 
-struct _GstBus;
+struct _GstElement;
 
 namespace gps::gst {
 
@@ -22,7 +22,8 @@ class Unseen {
   Unseen(const Unseen&) = delete;
   Unseen& operator=(const Unseen&) = delete;
 
-  void Watch(_GstBus* bus);  // once; takes the bus's sync handler
+  // Once, before it plays; takes the sync handler of the pipeline's bus.
+  void Watch(_GstElement* pipeline);
 
   int Windows() const;  // given so far
 

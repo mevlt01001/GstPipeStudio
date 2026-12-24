@@ -7,8 +7,8 @@ import subprocess
 import sys
 import tempfile
 
-KEYS = ["element", "ageMs", "queueMs", "processingMs", "pendingMs", "processingCycles", "dropRatePercent",
-        "qosProcessed", "qosDropped", "inputBuffers", "outputBuffers"]
+KEYS = ["element", "ageMs", "queueMs", "queueFull", "processingMs", "pendingMs", "waitingMs", "processingCycles", "dropRatePercent",
+        "qosProcessed", "qosDropped", "lostBuffers", "inputBuffers", "outputBuffers", "inThread", "outThread"]
 failures = 0
 
 
@@ -56,6 +56,10 @@ def main():
 
         code, lines = run(live, "--timeout-ms", "400")
         check(code == 0 and lines[-1].get("status") == "timeout", f"timeout: {code} {lines[-1:]}")
+        check(lines[-1]["explanation"] is None, "too short to say what sets the pace")
+        code, lines = run(live, "--timeout-ms", "2600")
+        why = lines[-1]["explanation"]
+        check(code == 0 and why["kind"] == "fine" and why["what"].startswith("It keeps up."), f"what sets the pace: {why}")
 
         # refused and error are 1 (gps-run says 3 for refused); refused before it played: no sample
         code, lines = run(conf("free.conf", src.format("")))

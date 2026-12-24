@@ -3,10 +3,14 @@
 // SPDX-License-Identifier: MIT
 #include "doc/trend/trend.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <map>
+#include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "engine/api/api.h"
@@ -68,6 +72,52 @@ int main() {
                                       "Max dropped  5 %", "Max latency  —"}));
   GPS_CHECK_EQ(notes.at("k")[0], "Processing  —");
 
+  std::puts("-- a queue: how long a buffer waits, and what it threw away");
+  ElementMetrics q = Of("q", -1, 30), late = Of("late", 12, 10);
+  q.waiting_ms = 80;
+  q.queue_ms = 100;
+  q.lost_buffers = 5;
+  late.age_ms = 40;
+  t.Clear();
+  t.Add(MetricsSample{250, {q, late}});
+  GPS_CHECK_EQ(t.rows()[0].point.of(Metric::kLost), 20.0);  // each second
+  GPS_CHECK_EQ(t.rows()[0].point.of(Metric::kWaiting), 80.0);
+  GPS_CHECK_EQ(t.rows()[1].point.of(Metric::kLost), -1.0);  // no queue
+  auto lines = t.Notes({});
+  GPS_CHECK(
+      (lines.at("q") == std::vector<std::string>{"Waiting  80 ms",
+                                                 "Lost  20 /s", "Latency  —"}));
+  GPS_CHECK((lines.at("late") == std::vector<std::string>{"Processing  12 ms",
+                                                          "Dropped  —",
+                                                          "Latency  40 ms"}));
+  // Both drawn in one box: the slow one's time, and what was lost.
+  lines = t.Notes({{"q", "cam#1"}, {"late", "cam#1"}});
+  GPS_CHECK(
+      (lines.at("cam#1") == std::vector<std::string>{"Max processing  12 ms",
+                                                     "Max lost  20 /s",
+                                                     "Max latency  40 ms"}));
+  late.drop_rate_percent = 25;
+  q.lost_buffers = 0;
+  t.Add(MetricsSample{500, {q, late}});
+  lines = t.Notes({});
+  GPS_CHECK_EQ(lines.at("q")[1], "Lost  0 /s");
+  lines = t.Notes({{"q", "cam#1"}, {"late", "cam#1"}});
+  GPS_CHECK_EQ(lines.at("cam#1")[1], "Max dropped  25 %");
+  for (const char* word : {"Processing: ", "Waiting: ", "Dropped: ", "Lost: ",
+                           "Latency: ", "— means it was not measured"}) {
+    GPS_CHECK(gps::testing::Contains(gps::doc::NotesHelp(), word));
+  }
+
+  std::puts("-- a number to be read: the mean of what the last second knew");
+  t.Clear();
+  double now = 0;
+  for (const double ms : {90.0, 10.0, -1.0, 20.0, 30.0}) {
+    t.Add(MetricsSample{now += 250, {Of("x", ms, 0)}});
+  }
+  GPS_CHECK_EQ(t.Lately("x", Metric::kProcessing), 20.0);
+  GPS_CHECK_EQ(t.Lately("x", Metric::kAge), -1.0);
+  GPS_CHECK_EQ(t.Lately("nobody", Metric::kProcessing), -1.0);
+
   std::puts("-- numbers and names");
   using gps::doc::Number;
   using gps::doc::ScaleTop;
@@ -86,11 +136,25 @@ int main() {
   GPS_CHECK_EQ(ScaleTop(100), 100.0);
   GPS_CHECK_EQ(ScaleTop(0), 1.0);
   GPS_CHECK_EQ(ScaleTop(-1), 1.0);
+  GPS_CHECK_EQ(Number(std::numeric_limits<double>::infinity()), "—");
+  GPS_CHECK_EQ(ScaleTop(std::numeric_limits<double>::infinity()), 1.0);
+  std::puts(
+      "-- every number has a place, a column, a chart's title and a sense");
   GPS_CHECK(gps::doc::ChartMetrics().front() == Metric::kOutputRate);
-  for (Metric m : gps::doc::AllMetrics()) {
-    GPS_CHECK(!gps::doc::WhatOf(m).empty() && !gps::doc::TitleOf(m).empty());
+  std::set<std::string_view> names, titles;
+  for (std::size_t i = 0; i < gps::doc::kMetricCount; ++i) {
+    const Metric m = gps::doc::AllMetrics()[i];
+    GPS_CHECK_EQ(static_cast<std::size_t>(m),
+                 i);  // a column's place is its own
+    names.insert(gps::doc::NameOf(m));
+    titles.insert(gps::doc::TitleOf(m));
+    // The column's unit is the chart's.
+    GPS_CHECK(gps::testing::Contains(std::string(gps::doc::NameOf(m)),
+                                     std::string(gps::doc::UnitOf(m)) + ")"));
+    GPS_CHECK(gps::doc::WhatOf(m).size() > 40);
   }
+  GPS_CHECK_EQ(names.size(), gps::doc::kMetricCount);
+  GPS_CHECK_EQ(titles.size(), gps::doc::kMetricCount);
   GPS_CHECK_EQ(gps::doc::NameOf(Metric::kInputRate), "Input (buffers/s)");
-  GPS_CHECK_EQ(gps::doc::AllMetrics().size(), gps::doc::kMetricCount);
   return gps::testing::Finish("trend_test");
 }

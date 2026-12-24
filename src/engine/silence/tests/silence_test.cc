@@ -1,0 +1,172 @@
+// silence_test.cc – who is named when a check waited in vain, and what is
+// asked, for pads that passed this and that.
+// SPDX-License-Identifier: MIT
+#include "engine/silence/silence.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "gst/pipeline/pipeline.h"
+#include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
+#include "testing/check.h"
+
+namespace {
+
+namespace engine = gps::engine;
+using gps::gst::PadState;
+using gps::model::FactoryEntry;
+using gps::model::Plan;
+
+FactoryEntry Factory(const std::string& name, const std::string& klass,
+                     bool is_source) {
+  FactoryEntry f;
+  f.factory = name;
+  f.klass = klass;
+  f.is_source = is_source;
+  return f;
+}
+const std::vector<FactoryEntry>& Factories() {
+  static const std::vector<FactoryEntry> kAll{
+      Factory("rtspsrc", "Source/Network", true),
+      Factory("udpsrc", "Source/Network", true),
+      Factory("rtmpsrc", "Source/File", true),
+      Factory("v4l2src", "Source/Video", true),
+      Factory("filesrc", "Source/File", true),
+      Factory("mux", "Codec/Muxer", false),
+      Factory("work", "Filter", false)};
+  return kAll;
+}
+
+Plan::Element El(const std::string& name, const std::string& factory,
+                 std::map<std::string, std::string> props = {}) {
+  Plan::Element e;
+  e.name = name;
+  e.factory = factory;
+  e.props = std::move(props);
+  return e;
+}
+
+// "a", "b": from a's src to b's sink.
+struct Case {
+  Plan plan;
+  std::vector<PadState> pads;
+  void Link(const std::string& from, const std::string& to) {
+    plan.links.push_back({{from, "src", -1}, {to, "sink"}, "", {}});
+  }
+  void Pad(const std::string& element, const std::string& pad, bool is_src,
+           std::int64_t passed, const std::string& caps = "") {
+    PadState p;
+    p.element = element;
+    p.pad = pad;
+    p.is_src = is_src;
+    p.linked = true;
+    p.passed = passed;
+    p.caps = caps;
+    pads.push_back(p);
+  }
+  engine::Silence Ask(std::int64_t ms = 10000) const {
+    return engine::SilenceOf(plan, pads, Factories(), ms);
+  }
+};
+
+void Says(const engine::Silence& s, const std::string& element,
+          const std::string& message) {
+  GPS_CHECK_EQ(s.element, element);
+  GPS_CHECK_EQ(s.message, message);
+}
+
+}  // namespace
+
+int main() {
+  std::puts("-- a source, and what is asked about it");
+  const auto asked = [](const std::string& factory,
+                        std::map<std::string, std::string> props) {
+    Case c;
+    c.plan.elements = {El("s", factory, std::move(props)), El("k", "work")};
+    c.Link("s", "k");
+    c.Pad("s", "src", true, 0);
+    c.Pad("k", "sink", false, 0);
+    const auto s = c.Ask();
+    GPS_CHECK_EQ(s.element, "s");
+    const std::string said = "Nothing came from s in 10 s.";
+    GPS_CHECK(s.message.starts_with(said));
+    return s.message.substr(said.size());
+  };
+  const std::string camera = " Is the camera on, and is its address right?";
+  GPS_CHECK_EQ(asked("rtspsrc", {{"location", "rtsp://10.0.0.7/1"}}), camera);
+  GPS_CHECK_EQ(asked("nvurisrcbin", {{"uri", "rtsp://10.0.0.7/1"}}), camera);
+  const std::string network =
+      " Does the other side send, and are the address and the port right?";
+  GPS_CHECK_EQ(asked("udpsrc", {{"port", "5000"}}), network);
+  GPS_CHECK_EQ(asked("rtmpsrc", {{"location", "rtmp://10.0.0.7/a"}}), network);
+  GPS_CHECK_EQ(asked("v4l2src", {}),
+               " Is the device connected, and does no other program use it?");
+  GPS_CHECK_EQ(asked("filesrc", {{"location", "/tmp/pipe"}}), "");
+  GPS_CHECK_EQ(asked("nvurisrcbin", {{"uri", "file:///tmp/a.mp4"}}), "");
+
+  std::puts(
+      "-- several: all named, those of a kind together; one that sends "
+      "is not");
+  Case c;
+  c.plan.elements = {El("m", "mux"),
+                     El("door", "rtspsrc", {{"location", "rtsp://a"}}),
+                     El("v", "v4l2src"),
+                     El("yard", "rtspsrc", {{"location", "rtsp://b"}}),
+                     El("gate", "rtspsrc", {{"location", "rtsp://c"}}),
+                     El("roof", "rtspsrc", {{"location", "rtsp://d"}})};
+  for (const char* s : {"door", "v", "yard", "gate", "roof"}) c.Link(s, "m");
+  c.Pad("gate", "recv_rtp_src_0", true, 12);  // the others have no pad yet
+  c.Pad("m", "sink_0", false, 12, "video/x-raw");
+  c.Pad("m", "src", true, 0);
+  Says(c.Ask(1500), "door",
+       "Nothing came from door, yard and roof in 1.5 s. Are the cameras on, "
+       "and are their addresses right? Nothing came from v in 1.5 s. Is the "
+       "device connected, and does no other program use it?");
+
+  std::puts("-- the first with the stream that lets nothing out");
+  Case w;
+  w.plan.elements = {El("k", "work"), El("b", "work"), El("a", "work"),
+                     El("s", "udpsrc")};
+  w.Link("s", "a"), w.Link("a", "b"), w.Link("b", "k");
+  w.Pad("s", "src", true, 9);
+  w.Pad("a", "sink", false, 9, "audio/x-raw, rate=(int)48000");
+  w.Pad("a", "src", true, 0);
+  w.Pad("b", "sink", false, 0);
+  w.Pad("b", "src", true, 0);
+  w.Pad("k", "sink", false, 0);
+  Says(w.Ask(), "a",
+       "a took sound in but let none out in 10 s. Look at its properties.");
+  // One of its outputs works.
+  w.Pad("a", "src_1", true, 4);
+  w.pads[1].caps = "video/mpegts";
+  Says(w.Ask(), "a",
+       "a took pictures in but let none out at src in 10 s. What came in may "
+       "hold nothing for that output.");
+  for (PadState& p : w.pads) p.passed = 1;  // nobody to name
+  GPS_CHECK(w.Ask(40).element.empty() &&
+            gps::testing::Contains(w.Ask(40).message, "in 40 ms"));
+
+  std::puts("-- branches that wait for each other; an input without a link");
+  Case t;
+  t.plan.elements = {El("s", "udpsrc"), El("t", "work"), El("x", "work"),
+                     El("y", "work")};
+  t.Link("s", "t"), t.Link("t", "x"), t.Link("t", "y");
+  t.Pad("s", "src", true, 1);
+  t.Pad("t", "sink", false, 1);
+  t.Pad("t", "src_0", true, 1);
+  t.Pad("t", "src_1", true, 0);
+  Says(t.Ask(), "t",
+       "A queue is missing: the branches after t wait for each other. Put a "
+       "queue at the beginning of each.");
+  Case u;
+  u.plan.elements = {El("q", "work"), El("k", "work")};
+  u.Link("q", "k");
+  Says(u.Ask(), "q",
+       "Nothing can come into q: its input has no link. Link a source to it.");
+  return gps::testing::Finish("silence_test");
+}

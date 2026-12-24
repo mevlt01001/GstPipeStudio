@@ -35,6 +35,10 @@ bool IsFolder(const std::string& path);
 // The size of the file in bytes, or why it has none: "No such file or
 // directory", "Is a directory".
 std::variant<std::int64_t, std::string> SizeOf(const std::string& path);
+// Why no file could be written there, found without touching anything: "there
+// is no folder /x", "/x/y.mp4 cannot be written"; nullopt when one could. A
+// path that ends in a slash is a folder the files would go to.
+std::optional<std::string> WhyNotWritable(const std::string& path);
 // Makes the folder and those it is in. nullopt when it is there, otherwise
 // "cannot make <path>: <why>".
 std::optional<std::string> MakeFolder(const std::string& path);

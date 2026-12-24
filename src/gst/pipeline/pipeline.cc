@@ -581,6 +581,7 @@ struct LivePipeline::Impl {
         r.linked = info.linked;
         r.temporary_end = info.end >= 0;
         r.unknown_data = info.unknown_data;
+        if (meter) r.passed = meter->Passed(info.pad);
         GstPad* read_from = info.end >= 0
                                 ? gst_element_get_static_pad(
                                       ends[info.end].fakesink, kEndSinkPad)
@@ -607,6 +608,7 @@ struct LivePipeline::Impl {
             model::SinkKeyOf(r.element, r.pad, r.template_name, r.presence)
                 .name;
         r.linked = gst_pad_is_linked(pad);
+        if (meter) r.passed = meter->Passed(pad);
         GstCaps* caps = gst_pad_get_current_caps(pad);
         r.caps = CapsText(caps);
         if (caps) gst_caps_unref(caps);
@@ -834,7 +836,7 @@ LivePipeline::CreateResult LivePipeline::Create(const model::Plan& plan,
   impl->log = std::move(log);
   impl->pipeline = gst_pipeline_new("gps-pipeline");
   impl->bus = gst_element_get_bus(impl->pipeline);
-  if (options.with_bus) options.with_bus(impl->bus);
+  if (options.with_pipeline) options.with_pipeline(impl->pipeline);
   if (auto error = impl->Build(options)) return {nullptr, error};
   return {std::unique_ptr<LivePipeline>(new LivePipeline(std::move(impl))),
           std::nullopt};
@@ -863,12 +865,8 @@ LivePipeline::~LivePipeline() = default;
 
 bool LivePipeline::Play() {
   impl_->Say("PLAYING");
-  const GstStateChangeReturn change =
-      gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING);
-  if (impl_->meter && change == GST_STATE_CHANGE_NO_PREROLL) {
-    impl_->meter->Live();
-  }
-  return change != GST_STATE_CHANGE_FAILURE;
+  return gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) !=
+         GST_STATE_CHANGE_FAILURE;
 }
 
 bool LivePipeline::Pause() {
@@ -897,7 +895,8 @@ bool LivePipeline::IsLive() const { return impl_->live; }
 std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
   const auto types = static_cast<GstMessageType>(
       GST_MESSAGE_ERROR | GST_MESSAGE_WARNING | GST_MESSAGE_EOS |
-      GST_MESSAGE_ASYNC_DONE | (impl_->meter ? GST_MESSAGE_QOS : 0));
+      GST_MESSAGE_ASYNC_DONE | GST_MESSAGE_LATENCY |
+      (impl_->meter ? GST_MESSAGE_QOS : 0));
   GstMessage* msg = gst_bus_timed_pop_filtered(
       impl_->bus, static_cast<GstClockTime>(timeout_ms) * GST_MSECOND, types);
   if (!msg) return std::nullopt;
@@ -905,6 +904,13 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
       GST_MESSAGE_QOS) {  // back at once: a stream of these must not hold the
                           // caller up
     impl_->meter->Qos(impl_->PlanElementOf(GST_MESSAGE_SRC(msg)), msg);
+    gst_message_unref(msg);
+    return std::nullopt;
+  }
+  if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_LATENCY) {
+    // A source that came later, or an element that holds more: the sinks must
+    // hear how long to wait, else they count every picture as late.
+    gst_bin_recalculate_latency(GST_BIN(impl_->pipeline));
     gst_message_unref(msg);
     return std::nullopt;
   }

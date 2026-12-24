@@ -20,11 +20,13 @@
 #include "engine/api/api.h"
 #include "engine/metrics/metrics.h"
 #include "engine/policy/policy.h"
+#include "engine/silence/silence.h"
 #include "engine/verdict/verdict.h"
 #include "gst/parse/parse.h"
 #include "gst/pipeline/pipeline.h"
 #include "gst/pretend/pretend.h"
 #include "gst/registry/registry.h"
+#include "gst/standin/standin.h"
 #include "gst/unseen/unseen.h"
 #include "gst/value/caps.h"
 #include "model/caps/caps.h"
@@ -254,7 +256,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   const os::Moment started = os::Now();
   const std::int64_t wait_ms =
       policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
-  const bool fanout = policy::UnqueuedMultiSinkFanout(plan);
+  const bool fanout = policy::UnqueuedFanout(plan).has_value();
   std::optional<double> unknown_at;
   double progress_at = 0;
   int negotiated = 0;
@@ -305,12 +307,9 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       event = pipe.PollBus(0);
     }
     if (!event && late) {
-      r.status = Status::kTimeout;
-      r.message =
-          "timed out: no buffer arrived within " +
-          std::to_string(timeout_ms > 0 ? timeout_ms
-                                        : policy::kDefaultValidateTimeoutMs) +
-          " ms";
+      const Silence silence =
+          SilenceOf(plan, pipe.pads(), gst::Factories(), wait_ms);
+      SetProblem(r, Status::kTimeout, silence.message, silence.element);
       return;
     }
     if (!event) continue;
@@ -355,8 +354,13 @@ Report LocalEngine::Validate(const model::Plan& plan,
   } else {
     gst::Options gopts;
     gopts.free_pads = gst::FreePadMode::kTemporaryEnd;
-    gst::Unseen unseen;  // checked, not watched; outlives the pipeline
-    gopts.with_bus = [&unseen](_GstBus* bus) { unseen.Watch(bus); };
+    gopts.meter = true;  // to tell who was silent
+    gst::Unseen unseen;  // checked, not watched; both outlive the pipeline
+    gst::StandIns stand_ins;
+    gopts.with_pipeline = [&](_GstElement* pipeline) {
+      unseen.Watch(pipeline);
+      stand_ins.Watch(pipeline);
+    };
     auto created = gst::LivePipeline::Create(
         plan, gopts, [&](const std::string& l) { lines.Push(l); });
     if (created.error) {
@@ -370,6 +374,18 @@ Report LocalEngine::Validate(const model::Plan& plan,
         if (!pipe.snapshot().missing_pads.empty()) {
           r.status = Status::kPadMissing;
         }
+      }
+      // A run would stop there before the first picture, so it is told before a
+      // picture that did not come.
+      const auto places = stand_ins.Problems();
+      const bool first =
+          r.status == Status::kOk || r.status == Status::kTimeout;
+      if (first && !places.empty()) {
+        SetProblem(r, Status::kError, places[0].message, places[0].element);
+      }
+      for (size_t i = first ? 1 : 0; i < places.size(); ++i) {
+        r.diagnostics.push_back(
+            {places[i].element, {}, places[i].message, true});
       }
       const gst::Snapshot snap = pipe.snapshot();
       r.missing = snap.missing_pads;

@@ -6,6 +6,7 @@
 #ifndef GPS_GST_PIPELINE_METER_H_
 #define GPS_GST_PIPELINE_METER_H_
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,9 +31,9 @@ class Meter {
   void WatchPad(
       const std::string& name,
       _GstPad* pad);  // a pad that came later; one it has already is ignored
-  void Live();        // the pipeline is live: buffers have an age
   void Qos(const std::string& name,
            _GstMessage* message);  // a name it does not watch is ignored
+  std::int64_t Passed(_GstPad* pad) const;  // buffers since the beginning
   std::vector<model::MeterReading>
   Read();  // since the last read, in the order watched
 

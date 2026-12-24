@@ -21,8 +21,8 @@ Each explains itself with `--help`.
 
 ## In scripts
 
-When its output is read by a program and not by a person, a command writes one line of JSON; `gps-monitor` writes one for each measurement.
-What happens meanwhile goes to stderr. The exit code is 0 when it was done and 2 when the arguments were wrong. `gps-check` also ends with 0
+`gps-check`, `gps-run` and `gps-monitor` answer a person at a terminal in words. When a program reads the answer, or with `--json`, it is one
+line of JSON, as with the other commands; `gps-monitor` writes one for each measurement. What happens meanwhile goes to stderr. The exit code is 0 when it was done and 2 when the arguments were wrong. `gps-check` also ends with 0
 when it *found* problems, because it did its job; read `status`:
 
 ```sh

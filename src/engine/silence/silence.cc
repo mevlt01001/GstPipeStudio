@@ -1,0 +1,193 @@
+// silence.cc – see silence.h.
+// SPDX-License-Identifier: MIT
+#include "engine/silence/silence.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "engine/policy/policy.h"
+#include "gst/pipeline/pipeline.h"
+#include "model/catalog/catalog.h"
+#include "model/plan/plan.h"
+#include "os/clock/clock.h"
+
+namespace gps::engine {
+namespace {
+
+using Element = model::Plan::Element;
+
+// What to ask about a source, or about several of its kind.
+struct Question {
+  std::string_view one, several;
+  bool operator==(const Question&) const = default;
+};
+constexpr Question kCamera{
+    " Is the camera on, and is its address right?",
+    " Are the cameras on, and are their addresses right?"};
+constexpr Question kNetwork{
+    " Does the other side send, and are the address and the port right?",
+    " Do the other sides send, and are the addresses and the ports right?"};
+constexpr Question kDevice{
+    " Is the device connected, and does no other program use it?",
+    " Are the devices connected, and does no other program use them?"};
+constexpr Question kNone{"", ""};
+
+Question QuestionFor(const Element& e, const model::FactoryEntry* factory) {
+  // The address tells more than the class: rtmpsrc's class says "File".
+  bool address = false;
+  for (const auto& [name, value] : e.props) {
+    if (value.find("://") == std::string::npos) continue;
+    if (value.starts_with("rtsp")) return kCamera;
+    address = address || !value.starts_with("file:");
+  }
+  const std::string_view klass = factory ? factory->klass : std::string_view();
+  if (address || klass.find("Network") != klass.npos) return kNetwork;
+  if (klass == "Source/Video" || klass == "Source/Audio") return kDevice;
+  return kNone;
+}
+
+// "a", "a and b", "a, b and c".
+std::string Names(const std::vector<std::string>& names) {
+  std::string out;
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    if (i > 0) out += i + 1 == names.size() ? " and " : ", ";
+    out += names[i];
+  }
+  return out;
+}
+
+// The sources first, each other element after those that lead to it.
+std::vector<const Element*> WithTheStream(const model::Plan& plan) {
+  std::vector<const Element*> order;
+  std::set<std::string> done;
+  while (order.size() < plan.elements.size()) {
+    const std::size_t before = order.size();
+    for (const Element& e : plan.elements) {
+      const bool ready =
+          !done.contains(e.name) &&
+          std::ranges::none_of(plan.links, [&](const model::Plan::Link& l) {
+            return l.sink.element == e.name && !done.contains(l.src.element);
+          });
+      if (ready) order.push_back(&e);
+    }
+    if (order.size() == before) break;  // a loop
+    for (std::size_t i = before; i < order.size(); ++i) {
+      done.insert(order[i]->name);
+    }
+  }
+  return order;
+}
+
+// What came through an element's pads.
+struct Passed {
+  const gst::PadState* in = nullptr;      // an input something came in at
+  const gst::PadState* silent = nullptr;  // an output nothing came out of
+  bool out = false;                       // something came out of another
+};
+
+Passed PassedOf(const std::string& element,
+                const std::vector<gst::PadState>& pads) {
+  Passed p;
+  for (const gst::PadState& pad : pads) {
+    if (pad.element != element) continue;
+    if (!pad.is_src) {
+      if (pad.passed > 0 && !p.in) p.in = &pad;
+    } else if (pad.passed > 0) {
+      p.out = true;
+    } else if ((pad.linked || pad.temporary_end) && !p.silent) {
+      p.silent = &pad;
+    }
+  }
+  return p;
+}
+
+std::string Data(const std::string& caps) {
+  if (caps.starts_with("video/") || caps.starts_with("image/")) {
+    return "pictures";
+  }
+  return caps.starts_with("audio/") ? "sound" : "data";
+}
+
+// Sources of the same kind share a sentence and its question.
+struct Sources {
+  Question question;
+  std::vector<std::string> names;
+};
+
+std::string SourcesText(const std::vector<Sources>& kinds,
+                        const std::string& time) {
+  std::string text;
+  for (const Sources& s : kinds) {
+    if (!text.empty()) text += " ";
+    text += "Nothing came from " + Names(s.names) + " in " + time + ".";
+    text += s.names.size() > 1 ? s.question.several : s.question.one;
+  }
+  return text;
+}
+
+}  // namespace
+
+Silence SilenceOf(const model::Plan& plan,
+                  const std::vector<gst::PadState>& pads,
+                  const std::vector<model::FactoryEntry>& factories,
+                  std::int64_t waited_ms) {
+  const std::string time = os::InWords(static_cast<double>(waited_ms));
+  const std::vector<const Element*> order = WithTheStream(plan);
+
+  Silence unfed;  // the first with an input nothing is linked to
+  std::vector<Sources> kinds;
+  std::string first;
+  for (const Element* e : order) {
+    const bool fed = std::ranges::any_of(
+        plan.links,
+        [e](const model::Plan::Link& l) { return l.sink.element == e->name; });
+    if (fed || PassedOf(e->name, pads).out) continue;
+    const auto known =
+        std::ranges::find(factories, e->factory, &model::FactoryEntry::factory);
+    const model::FactoryEntry* factory =
+        known == factories.end() ? nullptr : &*known;
+    if (factory && !factory->is_source) {
+      if (unfed.element.empty()) {
+        unfed = {e->name, "Nothing can come into " + e->name +
+                              ": its input has no link. Link a source to it."};
+      }
+      continue;
+    }
+    if (first.empty()) first = e->name;
+    const Question question = QuestionFor(*e, factory);
+    auto kind = std::ranges::find(kinds, question, &Sources::question);
+    if (kind == kinds.end()) kind = kinds.insert(kind, {question, {}});
+    kind->names.push_back(e->name);
+  }
+  if (!kinds.empty()) return {first, SourcesText(kinds, time)};
+  if (!unfed.element.empty()) return unfed;
+
+  for (const Element* e : order) {
+    const Passed passed = PassedOf(e->name, pads);
+    if (!passed.in || !passed.silent) continue;
+    if (policy::UnqueuedFanout(plan) == e->name) {
+      return {e->name, "A queue is missing: the branches after " + e->name +
+                           " wait for each other. Put a queue at the "
+                           "beginning of each."};
+    }
+    const std::string data = Data(passed.in->caps);
+    if (passed.out) {
+      return {e->name, e->name + " took " + data + " in but let none out at " +
+                           passed.silent->pad + " in " + time +
+                           ". What came in may hold nothing for that output."};
+    }
+    return {e->name, e->name + " took " + data + " in but let none out in " +
+                         time + ". Look at its properties."};
+  }
+  return {"",
+          "Every element let something through, but the pipeline was not "
+          "ready to play in " +
+              time + ". The log may say what it waits for."};
+}
+
+}  // namespace gps::engine

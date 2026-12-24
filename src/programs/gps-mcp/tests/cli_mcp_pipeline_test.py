@@ -89,6 +89,18 @@ def measuring(m):
     check(m.tool("get_pipeline_state")["graph"]["elements"][0]["name"] == "videotestsrc_0" and time.time() - began < 8, "cancelled")
 
 
+def slow(m):
+    print("-- too slow: the answer says why, and its edit helps")
+    m.edit({"op": "clear"}, {"op": "add_gst_launch", "description": "videotestsrc is-live=true ! identity name=one sleep-time=22000 ! "
+                             "identity name=two sleep-time=22000 ! fakesink sync=false"})
+    why = m.tool("probe_pipeline_metrics")["explanation"]
+    check(why and why["kind"] == "trouble" and why["what"].startswith("identity_1 and identity_2 cannot keep up"), f"why: {why}")
+    check(why and why["edit"] == {"op": "add_after", "factory": "queue", "element": "identity_1", "srcPad": "src"}, f"its edit: {why}")
+    m.edit(why["edit"])
+    why = m.tool("probe_pipeline_metrics")["explanation"]
+    check(why and why["kind"] == "fine" and why["edit"] is None, f"after it: {why}")
+
+
 def media(m, folder):
     print("-- a file it wrote: what is in it")
     file = os.path.join(folder, "a.wav")
@@ -144,6 +156,7 @@ def main():
         measuring(m)
         media(m, folder)
         catalog(m)
+        slow(m)
         code, rest, _ = m.end()
         check(code == 0 and not rest, "a clean end")
         ending(bin, folder)

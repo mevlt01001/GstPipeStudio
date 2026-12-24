@@ -14,8 +14,9 @@
 namespace gps::gst {
 
 // probe_ms > 0 plays a pipeline with Sometimes pads for at most that long, so
-// that the links they bring are there; what goes wrong then is a warning. The
-// string says why the description is no pipeline.
+// that the links they bring are there; what goes wrong then is a warning. It
+// writes no file, sends nothing and opens no window meanwhile. The string says
+// why the description is no pipeline.
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                                                        std::int64_t probe_ms);
 

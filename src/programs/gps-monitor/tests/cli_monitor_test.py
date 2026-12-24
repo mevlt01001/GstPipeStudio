@@ -1,5 +1,6 @@
-"""gps-monitor: streaming TelemetrySample lines + final RunResult line."""
+"""gps-monitor: a line for each sample and one for how it ended; a table for a person."""
 import json
+import re
 import sys
 from clitest import *
 
@@ -13,6 +14,31 @@ def main():
         lines = [json.loads(line) for line in out.strip().splitlines() if line.strip()]
         check(len(lines) >= 1, "at least final RunResult printed")
         check_eq(lines[-1]["status"], "eos", "final status eos")
+
+        # ---- a person at a terminal sees a table, drawn anew in its place
+        plan = t.write("slow.conf", conf(
+            [("v", "videotestsrc", {"is-live": "true"}), ("q", "queue", {"leaky": "downstream", "max-size-buffers": 2}),
+             ("slow", "identity", {"sleep-time": 80000}), ("k", "fakesink", {"sync": "false"})],
+            [("v", "src", "q", "sink"), ("q", "src", "slow", "sink"), ("slow", "src", "k", "sink")]))
+        code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "2600", rows=20, columns=100)
+        check(code == 0 and seen.endswith(", when its time was up.\n"), f"how it ended: {code} {seen[-200:]!r}")
+        tables = re.split(r"\x1b\[\d+A\r", seen)  # each over the one before
+        check(4 <= len(tables) <= 6 and seen.count("Ctrl+C ends it.") == len(tables) - 1, f"about one a second: {len(tables)}")
+        lines = tables[-1].replace("\x1b[K", "").split("\n")
+        title, rows = lines[2].split(), {l.split()[0]: l.split()[1:] for l in lines[4:8]}
+        check_eq(list(rows), ["v", "q", "slow", "k"], "a row an element")
+        check_eq(len(title), 6, "in, out, works, waits, lost, age")
+        check(len({len(l) for l in lines[2:8]}) == 1 and len(lines[2]) <= 80, f"columns below each other: {lines[2:8]}")
+        check(70 < float(rows["slow"][2]) < 100 and rows["q"][2] == "—", f"who is slow: {rows}")
+        check(float(rows["q"][4]) > 10 and rows["slow"][4] == "—", f"where pictures are lost: {rows}")
+        check("\nslow cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through." in tables[-1].replace("\x1b[K", ""),
+              f"and why it is slow: {tables[-1]!r}")
+        code, seen = t.at_terminal("gps-monitor", plan, "--timeout-ms", "900", rows=7, columns=20)
+        tables = seen.replace("\x1b[K", "").split("\x1b[6A\r")
+        check(all(len(l) <= 20 for table in tables for l in table.split("\x1b[J")[0].split("\n")), f"cut to the room: {seen!r}")
+        check("… 4 more: make the w" in tables[0], f"and says so: {tables[0]!r}")
+        code, seen = t.at_terminal("gps-monitor", "--json", plan, "--timeout-ms", "600", log=t.path("log.txt"))
+        check(code == 0 and all(json.loads(l) for l in seen.split("\n") if l), "--json on a terminal")
     finally:
         t.cleanup()
     return finish("cli_monitor_test")

@@ -1,26 +1,33 @@
 // main.cc – gps-monitor: runs a .conf and tells what flows through it.
-//   gps-monitor <pipeline.conf> [--timeout-ms N] [--gst-*]
+//   gps-monitor <pipeline.conf> [--timeout-ms N] [--json] [--gst-*]
 // One JSON sample per line on stdout while it runs, the run's result as the
-// last line; logs on stderr. Exit: 0 eos/interrupted/timeout, 1 error/refused,
-// 2 usage, a bad file, or GStreamer cannot start. It reads arguments, wires the
-// modules and turns their answer into an exit code; it holds no rule.
+// last line; for a person a table that is drawn anew. Logs on stderr. Exit: 0
+// eos/interrupted/timeout, 1 error/refused, 2 usage, a bad file, or GStreamer
+// cannot start. It reads arguments, wires the modules and turns their answer
+// into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
+#include "doc/answer/answer.h"
 #include "doc/planning/planning.h"
+#include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "engine/explain/explain.h"
 #include "engine/local/local.h"
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
+#include "os/clock/clock.h"
 #include "os/files/files.h"
 #include "os/places/places.h"
 #include "wire/wire.h"
@@ -36,48 +43,73 @@ namespace os = gps::os;
 namespace wire = gps::wire;
 
 const char* const kHelp =
-    R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>]
+    R"(Usage: gps-monitor <pipeline.conf> [--timeout-ms <N>] [--json]
 
 Plays a pipeline and measures every element while it plays: how long it takes,
-what waits, what is dropped. Ctrl+C ends it.
+what waits, what is dropped. After a few seconds it says what sets the pace and
+what would help. Ctrl+C ends it.
 
 --timeout-ms <N>   Ends it after this long
+--json             The answer for a program, in a terminal too
 
-One line of JSON on stdout for each measurement, and one for how it ended; the
-log is on stderr.
+In a terminal the answer is a table; a program that reads it gets one line of
+JSON on stdout for each measurement, and one for how it ended, with what set the
+pace in "explanation". The log of what
+happens meanwhile is on stderr; in a terminal it is left out, and 2> log.txt
+keeps it.
 Exit: 0 ended or stopped, 1 failed, 2 wrong arguments or a bad file.
 )";
 
-const char* const kUsage = "gps-monitor <pipeline.conf> [--timeout-ms N]";
-
-void LogLine(const std::string& line) {
-  std::fprintf(stderr, "%s\n", line.c_str());
-}
+const char* const kUsage =
+    "gps-monitor <pipeline.conf> [--timeout-ms N] [--json]";
+constexpr double kDrawEveryMs = 1000;  // faster than that nobody reads
 
 int Usage(os::JsonOut& out, const std::string& message) {
-  LogLine(message);
-  out.Line(wire::ToJson(wire::ErrorReply{message}));
+  out.Log(message);
+  out.Line(out.ForPerson() ? message : wire::ToJson(wire::ErrorReply{message}));
   return 2;
 }
 
+// Its samples come on the run's thread, one after another.
 struct Print : engine::RunObserver {
-  explicit Print(os::JsonOut& out) : out(out) {}
+  Print(os::JsonOut& out, std::string title, const model::Plan& plan)
+      : out(out), title(std::move(title)), explainer(plan) {}
   os::JsonOut& out;
-  void Log(const std::string& line) override { LogLine(line); }
+  const std::string title;
+  doc::Trend trend;
+  engine::Explainer explainer;
+  double drawn_ms = -kDrawEveryMs;
+  std::string table;
+
+  void Log(const std::string& line) override { out.Log(line); }
   void Sample(const engine::MetricsSample& s) override {
-    out.Line(wire::ToJson(s));
+    explainer.Add(s);
+    if (!out.ForPerson()) {
+      out.Line(wire::ToJson(s));
+      return;
+    }
+    trend.Add(s);
+    if (s.elapsed_ms - drawn_ms < kDrawEveryMs) return;
+    drawn_ms = s.elapsed_ms;
+    table = "\n\n" + doc::Said(trend) + "\n\n";
+    if (const auto why = explainer.Now()) table += doc::Said(*why) + "\n\n";
+    out.Draw(title + ", " + os::InWords(drawn_ms) + ". Ctrl+C ends it." +
+             table);
   }
-  void Finished(const engine::RunResult&) override {}
+  // The table stays: the last whole second, without the end's own pause.
+  void Finished(const engine::RunResult&) override {
+    if (!table.empty()) out.Draw(title + table);
+  }
 };
 
 }  // namespace
 
 int main(int argc, char** argv) {
   if (os::Helped(argc, argv, kHelp)) return 0;
-  os::JsonOut out;
+  os::JsonOut out(&argc, argv);
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
-    LogLine("GStreamer cannot start: " + why);
+    std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
@@ -111,11 +143,14 @@ int main(int argc, char** argv) {
 
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
   engine::LocalEngine engine;
-  engine::RunHandle handle = engine.Run(std::get<model::Plan>(planned), {},
-                                        options, std::make_shared<Print>(out));
+  const model::Plan& plan = std::get<model::Plan>(planned);
+  const auto print = std::make_shared<Print>(out, path, plan);
+  engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.Line(wire::ToJson(result));
+  out.Line(out.ForPerson() ? doc::Said(result)
+                           : wire::ToJson(wire::RunSummary{
+                                 result, print->explainer.Now()}));
   using End = engine::RunResult::End;
   return result.end == End::kError || result.end == End::kRefused ? 1 : 0;
 }

@@ -1,5 +1,7 @@
 """gps-run: the JSON it prints, exit codes (0 eos, 1 failure, 2 usage, 3 refused), parameters, SIGINT."""
+import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -98,7 +100,6 @@ def main():
         check(size(out) >= FRAME * 3, "live run records before the signal")
         p.send_signal(signal.SIGINT)
         stdout, stderr = p.communicate(timeout=15)
-        import json
         d = json.loads(stdout.strip().split("\n")[-1])
         check_eq(len(stdout.strip().split("\n")), 1, "SIGINT: one JSON line")
         check_eq((p.returncode, d["status"]), (1, "interrupted"), "SIGINT result")
@@ -110,6 +111,15 @@ def main():
         p.send_signal(signal.SIGTERM)
         stdout, stderr = p.communicate(timeout=15)
         check_eq((p.returncode, json.loads(stdout.strip())["status"]), (1, "interrupted"), "SIGTERM result")
+
+        # ---- a person at a terminal reads how it goes and how it ended
+        plan = recorder(t, "seen.conf", 3, t.path("d.raw"))
+        code, seen = t.at_terminal("gps-run", plan)
+        check(code == 0 and re.fullmatch(rf"Running {plan}\. Ctrl\+C ends it\.\n✓ Played to its end in [\d.]+ m?s\.\n", seen), f"in words: {seen!r}")
+        code, seen = t.at_terminal("gps-run", live, stop_at="Running")
+        check(code == 1 and re.search(r"it\.\nEnding: what it writes is finished first\.\n✓ Stopped after [\d.]+ m?s\.\n$", seen), f"Ctrl+C: {seen!r}")
+        code, seen = t.at_terminal("gps-run", "--json", plan, log=t.path("log.txt"))
+        check_eq((code, json.loads(seen)["status"]), (0, "eos"), "--json on a terminal")
     finally:
         t.cleanup()
     return finish("cli_run_test")

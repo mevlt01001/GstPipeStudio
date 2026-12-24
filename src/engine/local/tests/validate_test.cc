@@ -230,7 +230,7 @@ void Problems() {
             r.ms < 3000);
   GPS_CHECK(!r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "dm.audio_%u#0");
-  GPS_CHECK(Contains(r.message, "the plan needs pad dm.audio_%u#0"));
+  GPS_CHECK(Contains(r.message, "dm.audio_%u#0 never came"));
   Plan n;
   n.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
                 El("k", "fakesink")};
@@ -238,6 +238,51 @@ void Problems() {
   r = Validate(n, 5000);
   GPS_CHECK(r.status == Status::kPadMissing && !r.missing.empty() &&
             model::DisplayName(r.missing[0]) == "v.nope");
+}
+
+// What a run would stop at before its first picture; the formats are told all
+// the same.
+void Places() {
+  std::puts("-- a sink with no place to write to");
+  const auto recorder = [](std::map<std::string, std::string> props) {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("e", "jpegenc"),
+                  El("filesink_1", "filesink", std::move(props))};
+    p.links = {Ln("v", "src", "e", "sink"),
+               Ln("e", "src", "filesink_1", "sink")};
+    return p;
+  };
+  auto r = Validate(recorder({}));
+  GPS_CHECK(r.status == Status::kError && r.error_element == "filesink_1" &&
+            !r.complete);
+  GPS_CHECK_EQ(r.message, "filesink_1 has no file: set its location");
+  GPS_CHECK_EQ(r.diagnostics.size(), size_t{1});
+  GPS_CHECK(Pad(r, "e", "src") && Contains(Pad(r, "e", "src")->caps, "jpeg"));
+  r = Validate(recorder({{"location", g_dir + "/no/x.jpg"}}));
+  GPS_CHECK_EQ(r.message, "filesink_1: there is no folder " + g_dir + "/no");
+  r = Validate(recorder({{"location", g_dir + "/new.jpg"}}));
+  GPS_CHECK(r.status == Status::kOk && r.complete);
+  // Its values are checked as in a run.
+  r = Validate(recorder({{"location", g_dir + "/x"}, {"buffer-mode", "odd"}}));
+  GPS_CHECK(r.error_element == "filesink_1" &&
+            Contains(r.message, "filesink_1.buffer-mode: 'odd'"));
+
+  std::puts(
+      "-- the muxer in a sink still refuses a format, and nobody has to "
+      "listen");
+  Plan p = recorder({{"location", g_dir + "/x%d.mp4"}});
+  p.elements[1] = El("e", "pngenc");
+  p.elements[2].factory = "splitmuxsink";
+  p.links[1].sink.name = "video";
+  r = Validate(p, 3000);
+  GPS_CHECK(!r.complete && r.refused.size() == 1);
+  Plan net;
+  net.elements = {El("v", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("t", "tcpclientsink", {{"port", "1"}})};
+  net.links = {Ln("v", "src", "t", "sink")};
+  r = Validate(net);
+  GPS_CHECK(r.status == Status::kOk && r.complete);
 }
 
 void RefusedLinks() {
@@ -343,6 +388,37 @@ void SlowStart() {
   GPS_CHECK(Contains(r.message, "the model is broken"));
 }
 
+// A check that waited in vain says for whom.
+void WhoWasSilent() {
+  std::puts(
+      "-- a source that sends nothing; an element that keeps all it gets");
+  Plan p;  // the server waits for someone to connect
+  p.elements = {El("s", "tcpserversrc", {{"port", "0"}}), El("q", "queue"),
+                El("k", "fakesink")};
+  p.links = {Ln("s", "src", "q", "sink"), Ln("q", "src", "k", "sink")};
+  auto r = Validate(p, 1000);
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "s");
+  GPS_CHECK_EQ(r.message,
+               "Nothing came from s in 1 s. Does the other side send, and are "
+               "the address and the port right?");
+  p.elements = {El("v", "videotestsrc"), El("d", "valve", {{"drop", "true"}}),
+                El("k", "fakesink")};
+  p.links = {Ln("v", "src", "d", "sink"), Ln("d", "src", "k", "sink")};
+  r = Validate(p, 1000);
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "d");
+  GPS_CHECK_EQ(r.message,
+               "d took pictures in but let none out in 1 s. Look at its "
+               "properties.");
+  std::puts("-- a part whose input is still free");
+  p.elements = {El("q", "queue"), El("k", "fakesink")};
+  p.links = {Ln("q", "src", "k", "sink")};
+  r = Validate(p, 500);
+  GPS_CHECK(r.status == Status::kTimeout && r.error_element == "q");
+  GPS_CHECK_EQ(r.message,
+               "Nothing can come into q: its input has no link. Link a source "
+               "to it.");
+}
+
 void TimingAndLive() {
   std::puts(
       "-- tee straight into two sinks times out; a queue per branch settles");
@@ -355,7 +431,11 @@ void TimingAndLive() {
   auto r = Validate(p, 1500);
   GPS_CHECK(r.status == Status::kTimeout && r.ms >= 1500 && r.ms < 4500 &&
             !r.pads.empty());
-  GPS_CHECK(Contains(r.message, "1500"));
+  GPS_CHECK_EQ(r.message,
+               "A queue is missing: the branches after t wait for each other. "
+               "Put a queue at the beginning of each.");
+  GPS_CHECK(r.error_element == "t" && !r.diagnostics.empty() &&
+            r.diagnostics[0].element == "t");
   p.elements.insert(p.elements.end(), {El("q1", "queue"), El("q2", "queue")});
   p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "q1", "sink"),
              Ln("t", "src_%u#1", "q2", "sink"), Ln("q1", "src", "k1", "sink"),
@@ -497,9 +577,11 @@ int main(int argc, char** argv) {
   RequestPads();
   SecondSinkAndUnknownData();
   Problems();
+  Places();
   RefusedLinks();
   FormatsThatDoNotMeet();
   TimingAndLive();
+  WhoWasSilent();
   SlowStart();
   std::system(("rm -rf " + g_dir).c_str());
   return gps::testing::Finish("validate_test");

@@ -4,14 +4,19 @@
 
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/ioctl.h>
 #include <sys/poll.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <sstream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace gps::os {
 namespace {
@@ -39,6 +44,16 @@ std::string NameOf(const std::string& path) {
   return path.substr(path.find_last_of('/') + 1);
 }
 
+// The first characters of a UTF-8 text.
+std::string Cut(const std::string& text, int characters) {
+  size_t end = 0;
+  while (end < text.size() && characters-- > 0) {
+    ++end;
+    while (end < text.size() && (text[end] & 0xC0) == 0x80) ++end;
+  }
+  return text.substr(0, end);
+}
+
 }  // namespace
 
 JsonOut::JsonOut() {
@@ -49,13 +64,57 @@ JsonOut::JsonOut() {
   dup2(2, 1);
 }
 
-void JsonOut::Line(const std::string& json) {
-  const std::string text = json + "\n";
+JsonOut::JsonOut(int* argc, char** argv) : JsonOut() {
+  char** const end = argv + *argc;
+  char** const kept = std::remove_if(argv + 1, end, [](const char* a) {
+    return std::string_view(a) == "--json";
+  });
+  for_person_ = kept == end && isatty(saved_) == 1;
+  log_ = !for_person_ || isatty(STDERR_FILENO) == 0;
+  *argc = static_cast<int>(kept - argv);
+  argv[*argc] = nullptr;
+}
+
+void JsonOut::Write(const std::string& text) const {
   for (size_t done = 0; done < text.size();) {
     const ssize_t n = write(saved_, text.data() + done, text.size() - done);
     if (n <= 0) break;
     done += static_cast<size_t>(n);
   }
+}
+
+void JsonOut::Line(const std::string& text) {
+  drawn_ = 0;
+  Write(text + "\n");
+}
+
+void JsonOut::Draw(const std::string& lines) {
+  winsize room{};
+  ioctl(saved_, TIOCGWINSZ, &room);
+  const int rows = room.ws_row > 0 ? room.ws_row : 24;
+  const int columns = room.ws_col > 0 ? room.ws_col : 80;
+
+  std::vector<std::string> shown;
+  std::istringstream all(lines);
+  for (std::string line; std::getline(all, line);) {
+    shown.push_back(Cut(line, columns));
+  }
+  // The cursor waits in the row below them.
+  if (const int most = rows - 1; static_cast<int>(shown.size()) > most) {
+    const size_t rest = shown.size() - static_cast<size_t>(most) + 1;
+    shown.resize(static_cast<size_t>(most) - 1);
+    shown.push_back(
+        Cut("… " + std::to_string(rest) + " more: make the window higher",
+            columns));
+  }
+  std::string text = drawn_ > 0 ? "\x1b[" + std::to_string(drawn_) + "A\r" : "";
+  for (const std::string& line : shown) text += line + "\x1b[K\n";
+  Write(text + "\x1b[J");  // and nothing below them
+  drawn_ = static_cast<int>(shown.size());
+}
+
+void JsonOut::Log(const std::string& line) const {
+  if (log_) std::fprintf(stderr, "%s\n", line.c_str());
 }
 
 void CatchStopSignals(std::int64_t force_end_ms) {
