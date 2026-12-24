@@ -137,7 +137,8 @@ class Window : public QMainWindow {
   void Close(ElementStudio* studio);       // an unwritten script asked about
   Document* AddDocument();                 // a new tab, made current
   Document& Target();  // where a file goes: untouched current, or new
-  void Import();
+  // Into a tab of its own; pasted: what to import, asked for otherwise.
+  void Import(const std::optional<std::string>& pasted = std::nullopt);
   void Close(Document* document);  // its changes asked about first
   void Current(int index);         // the tab at index is now the current one
   void ReadElements();             // what there is to find

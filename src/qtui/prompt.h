@@ -45,7 +45,8 @@ class Prompt {
                                              const std::string& label,
                                              const std::string& suggested) = 0;
   virtual std::optional<std::string> AskLines(const std::string& title,
-                                              const std::string& label) = 0;
+                                              const std::string& label,
+                                              const std::string& suggested) = 0;
   virtual std::optional<std::string> AskOpenPath() = 0;  // a .conf
   virtual std::optional<std::string> AskSavePath() = 0;  // may be there
   // A drawing's: .svg or .png; it may be there.
@@ -80,7 +81,8 @@ class DialogPrompt : public Prompt {
                                      const std::string& label,
                                      const std::string& suggested) override;
   std::optional<std::string> AskLines(const std::string& title,
-                                      const std::string& label) override;
+                                      const std::string& label,
+                                      const std::string& suggested) override;
   std::optional<std::string> AskOpenPath() override;
   std::optional<std::string> AskSavePath() override;
   std::optional<std::string> AskPicturePath(

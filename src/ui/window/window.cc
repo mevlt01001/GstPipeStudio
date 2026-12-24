@@ -580,6 +580,8 @@ Document* Window::AddDocument() {
   d->set_number(number);
   connect(d, &Document::OwnWanted, this, [this] { Do(Command::kNewElement); });
   connect(d, &Document::FileWanted, this, [this] { Do(Command::kOpen); });
+  connect(d, &Document::Pasted, this,
+          [this](const std::string& text) { Import(text); });
   connect(d, &Document::StateChanged, this, [this] { Refresh(); });
   connect(d, &Document::Ticked, this, [this, d] {
     if (d == document_) ShowStanding();
@@ -638,11 +640,12 @@ Document& Window::Target() {
   return *AddDocument();
 }
 
-void Window::Import() {
+void Window::Import(const std::optional<std::string>& pasted) {
   const bool fresh = !(document().untouched() && document().idle());
   Document& d = Target();
-  // Nothing asked for: the tab made for it goes.
-  if (!d.files().Import() && fresh) Close(&d);
+  const bool begun =
+      pasted ? d.files().ImportText(*pasted) : d.files().Import();
+  if (!begun && fresh) Close(&d);  // the tab made for it goes
 }
 
 void Window::Close(Document* document) {

@@ -147,7 +147,9 @@ CommandText TextOf(Command command) {
               "The selected elements and the links between them, to paste here "
               "or in another tab"};
     case Command::kPaste:
-      return {"&Paste", "Ctrl+V"};
+      return {"&Paste", "Ctrl+V",
+              "Copied elements, or a gst-launch command or a link: that opens "
+              "in a tab of its own"};
     case Command::kDuplicate:
       return {"D&uplicate", "Ctrl+D",
               "The same once more, not linked to the rest"};

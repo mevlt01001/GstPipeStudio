@@ -10,6 +10,10 @@
 #include <utility>
 #include <variant>
 
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QString>
+
 #include "doc/importing/importing.h"
 #include "doc/launchtext/launchtext.h"
 #include "doc/session/session.h"
@@ -62,17 +66,27 @@ void FileFlow::Replace(const std::string& path, Opening open) {
 }
 
 bool FileFlow::Import() {
+  const std::string copied = QGuiApplication::clipboard()->text().toStdString();
   const auto text =
       prompt_.AskLines("New from gst-launch",
-                       "A gst-launch-1.0 command, or a link to a pipeline:");
-  if (!text) return false;
-  if (doc::IsLink(*text)) return OpenLink(*text);
-  if (doc::NormalizeLaunch(*text).empty()) {
+                       "Paste a gst-launch-1.0 command, or a link to a "
+                       "pipeline. It is drawn, and checked at once.",
+                       Takes(copied) ? copied : "");
+  return text && ImportText(*text);
+}
+
+bool FileFlow::Takes(const std::string& text) {
+  return doc::IsLink(text) || doc::LooksLikeLaunch(text);
+}
+
+bool FileFlow::ImportText(const std::string& text) {
+  if (doc::IsLink(text)) return OpenLink(text);
+  if (doc::NormalizeLaunch(text).empty()) {
     prompt_.ShowError("There is no pipeline in it");
     return false;
   }
   if (!AskDiscard()) return false;
-  Read(*text, engine::policy::kStudioProbeMs, [this] { session_.New(); });
+  Read(text, engine::policy::kStudioProbeMs, [this] { session_.New(); });
   return true;
 }
 

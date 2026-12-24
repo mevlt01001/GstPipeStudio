@@ -142,6 +142,7 @@ class Document : public QWidget {
   void FollowWanted(const std::string& box, const std::string& pad);
   void OwnWanted();                       // an element of one's own
   void FileWanted();                      // a pipeline to open instead
+  void Pasted(const std::string& text);   // a pipeline: a command or a link
   void MenuWanted(const QPoint& global);  // of the canvas's selection
 
  private:

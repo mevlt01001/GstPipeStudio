@@ -134,13 +134,15 @@ void EditFlow::Copy() const {
 }
 
 void EditFlow::Paste() {
-  const auto read =
-      doc::ReadConf(QApplication::clipboard()->text().toStdString());
+  const std::string text = QApplication::clipboard()->text().toStdString();
+  const auto read = doc::ReadConf(text);
   const auto* part = std::get_if<model::Graph>(&read);
   if (!part) {
-    hooks_.say(
-        "Nothing to paste: no elements were copied. A gst-launch line goes in "
-        "with File > New from gst-launch");
+    if (!hooks_.pasted(text)) {
+      hooks_.say(
+          "Nothing to paste: copy elements, a gst-launch command or a link to "
+          "a pipeline first");
+    }
     return;
   }
   WithFactories(doc::FactoriesOf(session_, *part), [this, part = *part] {

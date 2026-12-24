@@ -17,19 +17,26 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QInputDialog>
+#include <QKeySequence>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QObject>
+#include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
+#include <QVBoxLayout>
 #include <QWidget>
+
+#include "qtui/theme.h"
 
 namespace gps::qtui {
 namespace {
 
+constexpr QSize kLinesSize(640, 280);
 constexpr const char* kConfFilter = "Pipelines (*.conf)";
 
 std::optional<std::string> Path(const QString& chosen, std::string& folder) {
@@ -84,14 +91,40 @@ std::optional<std::string> DialogPrompt::AskName(const std::string& title,
   return text.trimmed().toStdString();
 }
 
-std::optional<std::string> DialogPrompt::AskLines(const std::string& title,
-                                                  const std::string& label) {
-  bool ok = false;
-  const QString text =
-      QInputDialog::getMultiLineText(parent_, QString::fromStdString(title),
-                                     QString::fromStdString(label), "", &ok);
-  if (!ok || text.trimmed().isEmpty()) return std::nullopt;
-  return text.toStdString();
+std::optional<std::string> DialogPrompt::AskLines(
+    const std::string& title, const std::string& label,
+    const std::string& suggested) {
+  QDialog dialog(parent_);
+  dialog.setWindowTitle(Q(title));
+  auto* words = new QLabel(Q(label));
+  words->setWordWrap(true);
+  auto* lines = new QPlainTextEdit(Q(suggested));
+  lines->setObjectName("Field");
+  lines->setFont(MonospaceFont());
+  lines->setTabChangesFocus(true);
+  auto* buttons =
+      new QDialogButtonBox(QDialogButtonBox::Open | QDialogButtonBox::Cancel);
+  QPushButton* open = buttons->button(QDialogButtonBox::Open);
+  open->setDefault(true);
+  open->setShortcut(QKeySequence("Ctrl+Return"));
+  auto* layout = new QVBoxLayout(&dialog);
+  layout->setSpacing(12);
+  layout->addWidget(words);
+  layout->addWidget(lines, 1);
+  layout->addWidget(buttons);
+  const auto show = [open, lines] {
+    open->setEnabled(!lines->toPlainText().trimmed().isEmpty());
+  };
+  QObject::connect(lines, &QPlainTextEdit::textChanged, &dialog, show);
+  QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog,
+                   &QDialog::accept);
+  QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog,
+                   &QDialog::reject);
+  show();
+  lines->selectAll();
+  dialog.resize(kLinesSize);
+  if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+  return lines->toPlainText().toStdString();
 }
 
 std::optional<std::string> DialogPrompt::AskOpenPath() {

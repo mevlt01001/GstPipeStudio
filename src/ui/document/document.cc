@@ -106,7 +106,13 @@ Document::Document(Shared shared)
                     ShowSelection();
                     emit StateChanged();
                   },
-              .running = [this] { return runs_.running(); }}),
+              .running = [this] { return runs_.running(); },
+              .pasted =
+                  [this](const std::string& text) {
+                    const bool takes = FileFlow::Takes(text);
+                    if (takes) emit Pasted(text);
+                    return takes;
+                  }}),
       runs_(session_, library_, background_,
             {*problems_, *log_, *live_, *canvas_},
             std::move(shared.engine_ready), [this] { return busy_ > 0; }),

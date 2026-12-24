@@ -28,7 +28,8 @@ struct Silent : qtui::Prompt {
                const std::string&) override {
     return Unexpected("AskName " + title);
   }
-  Text AskLines(const std::string& title, const std::string&) override {
+  Text AskLines(const std::string& title, const std::string&,
+                const std::string&) override {
     return Unexpected("AskLines " + title);
   }
   Text AskOpenPath() override { return Unexpected("AskOpenPath"); }

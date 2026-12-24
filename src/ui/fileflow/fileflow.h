@@ -39,6 +39,9 @@ class FileFlow {
   void Open(const std::string& path);
   void OpenCopy(const std::string& path);  // as one that is in no file
   bool Import();  // false: nothing was asked for (cancelled, empty)
+  // What Import takes, without the question: a gst-launch command or a link.
+  static bool Takes(const std::string& text);
+  bool ImportText(const std::string& text);
   // A gst-launch line into the document, which is empty; it is not played.
   void Begin(const std::string& launch);
   bool Save();  // true: written

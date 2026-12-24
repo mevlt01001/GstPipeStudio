@@ -31,6 +31,9 @@ class Style : public QProxyStyle {
   QSize sizeFromContents(ContentsType type, const QStyleOption* option,
                          const QSize& contents,
                          const QWidget* widget) const override;
+  int styleHint(StyleHint hint, const QStyleOption* option,
+                const QWidget* widget,
+                QStyleHintReturn* returned) const override;
   int pixelMetric(PixelMetric metric, const QStyleOption* option,
                   const QWidget* widget) const override;
 };

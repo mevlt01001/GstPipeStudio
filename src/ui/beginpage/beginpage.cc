@@ -30,8 +30,8 @@ BeginPage::BeginPage(QWidget* parent) : QWidget(parent) {
   auto* how = new QLabel(
       "Every pipeline begins with a source, changes what the source gives "
       "from element to element, and ends in a sink that shows or saves it.\n\n"
-      "Double-click an element in the list on the left, or drag it here. Then "
-      "press the + beside it and choose what comes next.");
+      "Double-click an element in the list on the left and go on with the + "
+      "beside it. Or paste a gst-launch command here: Ctrl+V.");
   how->setObjectName("Hint");
   how->setWordWrap(true);
   for (QLabel* l : {title, how}) l->setAlignment(Qt::AlignCenter);

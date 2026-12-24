@@ -143,6 +143,12 @@ QSize Style::sizeFromContents(ContentsType type, const QStyleOption* option,
   return size;
 }
 
+int Style::styleHint(StyleHint hint, const QStyleOption* option,
+                     const QWidget* widget, QStyleHintReturn* returned) const {
+  if (hint == SH_DialogButtonBox_ButtonsHaveIcons) return 0;  // words do
+  return QProxyStyle::styleHint(hint, option, widget, returned);
+}
+
 int Style::pixelMetric(PixelMetric metric, const QStyleOption* option,
                        const QWidget* widget) const {
   switch (metric) {

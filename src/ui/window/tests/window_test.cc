@@ -109,7 +109,8 @@ struct Written : gps::qtui::Prompt {
   std::deque<std::string> choices;          // the answers
   std::vector<std::string> offered, shown;  // the choices asked, files shown
   std::vector<std::string> errors;
-  std::string proposed;  // the last package name proposed
+  std::string proposed;    // the last package name proposed
+  std::string suggestion;  // for the lines last asked for
 
   SaveAnswer AskSave(const std::string&) override {
     GPS_CHECK(!saves.empty());
@@ -123,8 +124,9 @@ struct Written : gps::qtui::Prompt {
                                      const std::string&) override {
     return Next(names);
   }
-  std::optional<std::string> AskLines(const std::string&,
-                                      const std::string&) override {
+  std::optional<std::string> AskLines(const std::string&, const std::string&,
+                                      const std::string& suggested) override {
+    suggestion = suggested;
     return Next(lines);
   }
   std::optional<std::string> AskOpenPath() override { return Next(paths); }
@@ -690,17 +692,27 @@ void GivenToOthers(Window& w, Written& prompt, const std::string& folder) {
   const QImage drawn(QString::fromStdString(folder + "/shown.png"));
   GPS_CHECK(drawn.width() > 400 && drawn.height() > 100);
 
+  // What was copied is there already when one is asked for a pipeline.
   std::puts("-- the link, given to someone: the same pipeline, in a tab");
   prompt.lines.push_back(link + "\n");
   w.action(Command::kImport)->trigger();
-  GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(w.tabs().count(), 3);
-  GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
-  prompt.saves.push_back(SaveAnswer::kDontSave);
-  w.action(Command::kCloseTab)->trigger();
-  GPS_CHECK(Settled(w));
-  GPS_CHECK_EQ(w.tabs().count(), 2);
-  GPS_CHECK(prompt.errors.empty());
+  GPS_CHECK_EQ(prompt.suggestion, link);
+  const auto in_a_tab = [&] {
+    GPS_CHECK(Settled(w));
+    GPS_CHECK_EQ(w.tabs().count(), 3);
+    GPS_CHECK(Doc(w).elements().size() == 2 && Doc(w).links().size() == 1);
+    prompt.saves.push_back(SaveAnswer::kDontSave);
+    w.action(Command::kCloseTab)->trigger();
+    GPS_CHECK(Settled(w));
+    GPS_CHECK_EQ(w.tabs().count(), 2);
+    GPS_CHECK(prompt.errors.empty());
+  };
+  in_a_tab();
+
+  std::puts("-- a command, pasted on the canvas: the same");
+  QApplication::clipboard()->setText("gst-launch-1.0 videotestsrc ! fakesink");
+  w.action(Command::kPaste)->trigger();
+  in_a_tab();
 }
 
 }  // namespace
@@ -1273,7 +1285,8 @@ int main(int argc, char** argv) {
   w.action(Command::kSave)->trigger();
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(validations, before);  // it is as it was
-  Edits(w).AddFactory("queue");
+  Canvas(w).Select(Selection("v"));
+  Edits(w).SetProperty("pattern", "snow");
   GPS_CHECK(Settled(w));
   before = validations;
   w.action(Command::kSave)->trigger();
