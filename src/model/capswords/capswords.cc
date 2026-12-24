@@ -60,7 +60,9 @@ std::string Value(std::string text) {
   return text;
 }
 
-std::string Media(const std::string& type) {
+}  // namespace
+
+std::string MediaWords(const std::string& type) {
   static const std::map<std::string, std::string> kKnown{
       {"video/x-raw", "Raw video"}, {"audio/x-raw", "Raw audio"},
       {"video/x-h264", "H.264"},    {"video/x-h265", "H.265"},
@@ -74,6 +76,8 @@ std::string Media(const std::string& type) {
   const auto it = kKnown.find(type);
   return it == kKnown.end() ? type : it->second;
 }
+
+namespace {
 
 // 30/1 -> "30", 30000/1001 -> "29.97"
 std::string Rate(const std::string& fraction) {
@@ -153,7 +157,7 @@ CapsWords WordsOf(const std::string& caps) {
   const std::string hertz = video ? "" : Hertz(take("rate"));
   const std::string channels = video ? "" : take("channels");
 
-  say("What", Media(type));
+  say("What", MediaWords(type));
   say("Size", size);
   say("Format", format);
   say("Frame rate", fps.empty() ? "" : fps + " fps");
@@ -164,7 +168,7 @@ CapsWords WordsOf(const std::string& caps) {
 
   const bool raw = type.ends_with("/x-raw");
   std::vector<std::string> lines{
-      raw ? "" : Media(type),
+      raw ? "" : MediaWords(type),
       size,
       format,
       fps.empty() ? "" : fps + " fps",
@@ -173,7 +177,7 @@ CapsWords WordsOf(const std::string& caps) {
   for (const std::string& line : lines) {
     if (!line.empty() && words.brief.size() < 4) words.brief.push_back(line);
   }
-  if (words.brief.empty()) words.brief.push_back(Media(type));
+  if (words.brief.empty()) words.brief.push_back(MediaWords(type));
   return words;
 }
 
