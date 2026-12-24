@@ -40,6 +40,16 @@ QString Q(std::string_view text) {
 
 bool Known(double v) { return v >= 0 && std::isfinite(v); }
 
+// A round step's multiples, all with as many figures as the step needs.
+QString Tick(double value, double step) {
+  int decimals = 0;
+  for (double s = step; decimals < 6 && std::abs(s - std::round(s)) > 1e-6;
+       s *= 10) {
+    ++decimals;
+  }
+  return QString::number(value, 'f', decimals);
+}
+
 // "−3.2 s" before now.
 QString Ago(double ms) {
   if (ms < 50) return "now";
@@ -152,7 +162,7 @@ void Chart::DrawGrid(QPainter& p) const {
     p.drawLine(QPointF(area_.left(), y), QPointF(area_.right(), y));
     p.setPen(c.muted);
     p.drawText(QRectF(0, y - 7, area_.left() - 6, 14),
-               Qt::AlignRight | Qt::AlignVCenter, Q(doc::Number(v)));
+               Qt::AlignRight | Qt::AlignVCenter, Tick(v, top_ / across));
   }
   double step = 1000;
   for (double s : {1000.0, 2000.0, 5000.0, 10000.0, 15000.0}) {
@@ -187,10 +197,17 @@ void Chart::DrawLine(QPainter& p, const Line& line) const {
     }
     open = true;
   }
-  p.setPen(
-      QPen(color, over ? 3 : 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
   p.setBrush(Qt::NoBrush);
+  if (over) {
+    p.setPen(QPen(color, 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(path);
+    return;
+  }
+  // Two thin ones, one below the other, look like one of twice the width; Qt
+  // needs a tenth of the time for them.
+  p.setPen(QPen(color, 1));
   p.drawPath(path);
+  p.drawPath(path.translated(0, 1));
 }
 
 // Under the mouse: a line down at that time, and each element's value.

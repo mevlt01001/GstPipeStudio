@@ -11,8 +11,10 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "engine/api/api.h"
@@ -61,6 +63,11 @@ class Trend {
   static constexpr std::size_t kKept = 120;  // 30 s of samples
 
   void Clear();
+  // The element has no such number, whatever is counted: nothing comes into a
+  // source. Until Clear.
+  void Without(const std::string& element, Metric metric) {
+    without_.emplace(element, metric);
+  }
   void Add(const engine::MetricsSample& sample);
   bool empty() const { return order_.empty(); }
 
@@ -77,6 +84,7 @@ class Trend {
 
  private:
   double last_elapsed_ms_ = 0;
+  std::set<std::pair<std::string, Metric>> without_;
   std::vector<Row> rows_;
   std::vector<std::string> order_;
   std::map<std::string, std::deque<Point>> kept_;

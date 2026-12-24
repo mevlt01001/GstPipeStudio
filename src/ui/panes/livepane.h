@@ -58,6 +58,7 @@ class LivePane : public QWidget {
 
   void Fill();  // while it is looked at
   void FillTable();
+  void GiveRoom();
 
   doc::Trend trend_;
   doc::Finding finding_;

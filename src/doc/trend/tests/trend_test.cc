@@ -57,6 +57,13 @@ int main() {
   t.Clear();
   GPS_CHECK(t.empty() && t.rows().empty());
 
+  std::puts("-- nothing comes into a source: no number, not zero");
+  t.Without("cam", Metric::kInputRate);
+  t.Add(MetricsSample{500, {Of("cam", 2, 0), Of("a", 2, 0)}});
+  GPS_CHECK_EQ(t.rows()[0].point.of(Metric::kInputRate), -1.0);
+  GPS_CHECK_EQ(t.rows()[1].point.of(Metric::kInputRate), 0.0);
+  t.Clear();
+
   std::puts("-- numbers and names");
   using gps::doc::Number;
   using gps::doc::ScaleTop;

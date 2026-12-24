@@ -137,6 +137,10 @@ void Trend::Add(const engine::MetricsSample& sample) {
       row.point.values[static_cast<std::size_t>(Metric::kOutputRate)] =
           static_cast<double>(m.output_buffers) / seconds;
     }
+    for (const Metric metric : AllMetrics()) {
+      if (!without_.contains({m.element, metric})) continue;
+      row.point.values[static_cast<std::size_t>(metric)] = -1;
+    }
     std::deque<Point>& kept = kept_[m.element];
     if (kept.empty()) order_.push_back(m.element);
     kept.push_back(row.point);

@@ -24,6 +24,7 @@ struct LinkFace {
   bool drawn = false;  // it is being drawn: it leads nowhere yet
 };
 
+inline constexpr double kDashes = 12;  // passed by this, they look the same
 void DrawLink(QPainter& painter, const routing::Way& way, const LinkFace& face);
 // All of the line and nothing else: a thin rectangle for each piece of it.
 std::vector<QRectF> PiecesOf(const routing::Way& way);

@@ -201,21 +201,16 @@ QLabel#ProjectName { font-weight: 600; }
 QLabel#Hint, QLabel#PartWhat, QLabel#Muted { color: @muted;
   font-size: @wordspt; }
 
-QLineEdit, QComboBox, QSpinBox, QPlainTextEdit#Field, QTextEdit#Field {
+QLineEdit, QPlainTextEdit#Field, QTextEdit#Field {
   background: @background; border: 1px solid @outline; border-radius: 7px;
   color: @text; selection-background-color: @accent;
   selection-color: @on_accent; }
-QLineEdit, QSpinBox { padding: 0 9px; min-height: 26px; }
-QComboBox { padding: 0 4px 0 9px; min-height: 26px; }
-QLineEdit:hover, QComboBox:hover { border-color: @line_strong; }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color: @accent; }
-QLineEdit[changed="true"], QComboBox[changed="true"] {
-  border-color: @accent; }
-QLineEdit:disabled, QComboBox:disabled { color: @disabled;
-  border-color: @line; }
-QLineEdit#SearchLine { background: transparent; border: 0; padding: 0;
+QLineEdit { padding: 0 9px; min-height: 26px; }
+QLineEdit:hover { border-color: @line_strong; }
+QLineEdit:focus, QLineEdit[changed="true"] { border-color: @accent; }
+QLineEdit:disabled { color: @disabled; border-color: @line; }
+QLineEdit[bare="true"] { background: transparent; border: 0; padding: 0;
   min-height: 0; }
-QComboBox::drop-down { border: 0; width: 22px; }
 QComboBox QAbstractItemView { background: @raised; border: 1px solid @outline;
   selection-background-color: @accent_soft; selection-color: @text;
   outline: 0; }
@@ -260,13 +255,20 @@ QTabBar::tab { background: transparent; border: 0; padding: 7px 12px;
   color: @muted; border-bottom: 2px solid transparent; }
 QTabBar::tab:hover { color: @text; }
 QTabBar::tab:selected { color: @text; border-bottom: 2px solid @accent; }
+QTabWidget#Documents { background: @panel; }
+QTabBar#DocumentTabs::tab { padding: 8px 6px 8px 12px; border: 0;
+  border-top: 2px solid transparent; border-right: 1px solid @line; }
+QTabBar#DocumentTabs::tab:selected { background: @background;
+  border-top: 2px solid @accent; }
 
-QWidget#ZoomBar, QFrame#Find { background: @panel; border: 1px solid @line;
-  border-radius: 8px; }
-QWidget#ZoomBar QToolButton { border: 0; border-radius: 6px; color: @muted;
-  min-width: 24px; min-height: 24px; padding: 0 3px; }
-QWidget#ZoomBar QToolButton:hover { background: @box; color: @text; }
-QWidget#ZoomBar QLabel { color: @muted; }
+QFrame#ZoomBar, QFrame#Find { background: @panel; border: 1px solid @line;
+  border-radius: 9px; }
+QFrame#Find { border-color: @outline; }
+QFrame#ZoomBar QToolButton, QFrame#Find QToolButton { border: 0;
+  border-radius: 6px; color: @muted; min-width: 24px; min-height: 24px;
+  padding: 0 3px; }
+QFrame#ZoomBar QToolButton:hover, QFrame#Find QToolButton:hover {
+  background: @box; color: @text; }
 QToolButton#Outside { background: @panel; border: 1px solid @line;
   border-radius: 8px; color: @muted; padding: 6px 10px; }
 QToolButton#Outside:hover { border-color: @outline; color: @text; }

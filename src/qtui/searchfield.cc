@@ -39,7 +39,7 @@ SearchField::SearchField(const QString& placeholder, QWidget* parent)
   setFixedHeight(kHeight);
   layout_->setContentsMargins(kBeforeText, 1, 5, 1);
   layout_->setSpacing(2);
-  line_->setObjectName("SearchLine");  // no look of its own: qtui's sheet
+  line_->setProperty("bare", true);  // no look of its own: qtui's sheet
   line_->setPlaceholderText(placeholder);
   line_->installEventFilter(this);
   setFocusProxy(line_);

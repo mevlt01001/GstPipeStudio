@@ -22,6 +22,10 @@ namespace {
 
 constexpr int kBox = 16;      // to tick
 constexpr double kSign = 14;  // an arrow, a tick
+constexpr int kFieldHeight = 28;  // a choice, as the sheet's line to type in
+constexpr double kFieldRadius = 7;
+constexpr int kFieldSide = 6;  // its words, further from the edge than Qt's
+constexpr double kArrow = 24;  // its room at the end
 
 void Sign(QPainter& p, Icon icon, const QRectF& in, const QColor& color) {
   QRectF at(0, 0, kSign, kSign);
@@ -90,6 +94,54 @@ void Style::drawPrimitive(PrimitiveElement element, const QStyleOption* option,
       QProxyStyle::drawPrimitive(element, option, painter, widget);
       return;
   }
+}
+
+void Style::drawComplexControl(ComplexControl control,
+                               const QStyleOptionComplex* option,
+                               QPainter* painter, const QWidget* widget) const {
+  if (control != CC_ComboBox) {
+    QProxyStyle::drawComplexControl(control, option, painter, widget);
+    return;
+  }
+  const Colors& c = Current();
+  const auto is = [option](QStyle::StateFlag state) {
+    return option->state.testFlag(state);
+  };
+  const bool on = is(QStyle::State_Enabled);
+  const bool marked = is(QStyle::State_HasFocus) ||
+                      (widget && widget->property("changed").toBool());
+  const QRectF box = QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5);
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing);
+  painter->setPen(!on                         ? c.line
+                  : marked                    ? c.accent
+                  : is(QStyle::State_MouseOver) ? c.line_strong
+                                              : c.outline);
+  painter->setBrush(c.background);
+  painter->drawRoundedRect(box, kFieldRadius, kFieldRadius);
+  Sign(*painter, Icon::kDown,
+       QRectF(box.right() - kArrow, box.top(), kArrow, box.height()),
+       on ? c.muted : c.disabled);
+  painter->restore();
+}
+
+QRect Style::subControlRect(ComplexControl control,
+                            const QStyleOptionComplex* option, SubControl part,
+                            const QWidget* widget) const {
+  const QRect rect =
+      QProxyStyle::subControlRect(control, option, part, widget);
+  const bool words = control == CC_ComboBox && part == SC_ComboBoxEditField;
+  return words ? rect.adjusted(kFieldSide, 0, 0, 0) : rect;
+}
+
+QSize Style::sizeFromContents(ContentsType type, const QStyleOption* option,
+                              const QSize& contents,
+                              const QWidget* widget) const {
+  QSize size = QProxyStyle::sizeFromContents(type, option, contents, widget);
+  if (type == CT_ComboBox) {
+    size = QSize(size.width() + kFieldSide, kFieldHeight);
+  }
+  return size;
 }
 
 int Style::pixelMetric(PixelMetric metric, const QStyleOption* option,

@@ -48,7 +48,11 @@ QString Q(std::string_view text) {
 
 constexpr int kRow = 25;
 constexpr int kNumberWidth = 78;  // one of numbers, at least
+constexpr int kNameWidth = 110;   // the names, at least,
+constexpr int kNamesMost = 240;   // and at most: longer ones are shortened
+constexpr int kNameRound = 44;    // a name's dot, and the room round both
 constexpr int kChartsRoom = 760;  // narrower: only the table
+constexpr int kScrollBar = 10;    // beside the numbers
 constexpr double kDot = 7;
 
 QIcon Dot(const QColor& color) {
@@ -139,6 +143,7 @@ LivePane::LivePane(QWidget* parent)
   head->setSectionsClickable(true);
   head->setMinimumSectionSize(kNumberWidth);
   head->setSectionResizeMode(QHeaderView::Stretch);
+  head->setSectionResizeMode(0, QHeaderView::Fixed);
   connect(head, &QHeaderView::sectionClicked, this, [this](int column) {
     if (column > 0) Watch(columns_[static_cast<std::size_t>(column) - 1]);
   });
@@ -233,6 +238,16 @@ void LivePane::showEvent(QShowEvent* event) {
 void LivePane::resizeEvent(QResizeEvent* event) {
   QWidget::resizeEvent(event);
   chart_->setVisible(width() >= kChartsRoom);
+  GiveRoom();
+}
+
+// The numbers first, the chart has what is left; but a third at least.
+void LivePane::GiveRoom() {
+  int needed = table_->columnWidth(0) + kScrollBar;
+  for (int i = 1; i < table_->columnCount(); ++i) {
+    if (!table_->isColumnHidden(i)) needed += kNumberWidth;
+  }
+  table_->setMinimumWidth(std::min(needed, width() * 2 / 3));
 }
 
 void LivePane::Fill() {
@@ -247,6 +262,7 @@ void LivePane::FillTable() {
   const qtui::Colors& c = qtui::Current();
   const std::vector<doc::Row>& rows = trend_.rows();
   std::vector<bool> known(columns_.size(), false);
+  bool others = false;  // other elements than before
   table_->setRowCount(static_cast<int>(rows.size()));
   // Only what is another than before: most of it is not, four times a second.
   const auto cell = [this](int row, int column) {
@@ -266,6 +282,7 @@ void LivePane::FillTable() {
     const QBrush under = found ? QBrush(c.warning_soft) : QBrush();
     QTableWidgetItem* name = cell(r, 0);
     if (name->text() != Q(row.element)) {
+      others = true;
       name->setText(Q(row.element));
       name->setIcon(Dot(qtui::SeriesColor(r)));
       name->setToolTip(Q(row.element));
@@ -283,14 +300,25 @@ void LivePane::FillTable() {
       if (item->foreground() != ink) item->setForeground(ink);
     }
   }
+  if (others) {
+    int wide = kNameWidth;
+    for (const doc::Row& row : rows) {
+      wide = std::max(wide,
+                      table_->fontMetrics().horizontalAdvance(Q(row.element)) +
+                          kNameRound);
+    }
+    table_->setColumnWidth(0, std::min(wide, kNamesMost));
+  }
   // A column no element knows says nothing: left out while it is so.
   for (std::size_t i = 0; i < columns_.size(); ++i) {
     const int column = static_cast<int>(i) + 1;
     const bool hide = !rows.empty() && !known[i];
     if (table_->isColumnHidden(column) != hide) {
       table_->setColumnHidden(column, hide);
+      others = true;
     }
   }
+  if (others) GiveRoom();
 }
 
 }  // namespace gps::ui

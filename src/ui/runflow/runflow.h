@@ -87,6 +87,7 @@ class RunFlow : public QObject {
   void ShowProblems(std::vector<doc::Problem> problems,
                     const std::string& otherwise);
   void Sampled(const engine::MetricsSample& sample);
+  void ShowNumbers();
   void Finished(const engine::RunResult& result);
   void MarkBoxes();  // the slowest, those with a problem
 
@@ -109,6 +110,7 @@ class RunFlow : public QObject {
   std::optional<engine::RunHandle> run_;
   QElapsedTimer playing_;  // since the run began
   QTimer tick_;
+  std::optional<double> shown_ms_;  // the last sample whose numbers are shown
   doc::Trend trend_;  // of the last run, shown until the document changes
   std::map<std::string, std::string> owners_;  // its elements' boxes
 };
