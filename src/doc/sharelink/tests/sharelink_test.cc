@@ -76,8 +76,11 @@ int main() {
   GPS_CHECK(LinkTo(Chain(24)).size() < 1000);
 
   std::puts("-- a link that was sent once");
-  const std::string sent = "SENT";
+  const std::string sent =
+      "https://mevlt01001.github.io/GstPipeStudio/view/"
+      "#p=AbcAAK2zAQAwgrMBADCNTgEAMI5OAalvAYNGAI2_AIXXAIi3AA";
   GPS_CHECK_EQ(LinkTo(Chain(2)), sent);
+  GPS_CHECK_EQ(WriteConf(std::get<Graph>(FromLink(sent))), Kept(Chain(2)));
 
   std::puts("-- one that is damaged, and one of a time to come");
   const std::string whole = LinkTo(Chain(4));
