@@ -212,7 +212,8 @@ int Backups(os::JsonOut& out, const doc::Backups& backups) {
   gps::json::Writer w;
   w.BeginObject().Key("ok").Boolean(true).Key("backups").BeginArray();
   for (const doc::Backup& b : backups.List()) {
-    w.BeginObject().Key("id").String(b.id).Key("path").String(b.path).End();
+    w.BeginObject().Key("id").String(b.id).Key("path").String(b.path);
+    w.Key("inUse").Boolean(b.in_use).End();
   }
   out.Line(w.End().End().str());
   return 0;
@@ -498,7 +499,11 @@ int main(int argc, char** argv) {
   if (command == "versions") return Versions(out, os::AbsolutePath(args[1]));
   if (command == "backups") return Backups(out, backups);
   if (command == "discard") {
-    if (!Find(backups, args[1])) return Failed(out, "no backup " + args[1]);
+    const auto backup = Find(backups, args[1]);
+    if (!backup) return Failed(out, "no backup " + args[1]);
+    if (backup->in_use) {
+      return Failed(out, args[1] + " belongs to a window that is open");
+    }
     backups.Remove(args[1]);
     return Backups(out, backups);
   }
@@ -541,7 +546,7 @@ int main(int argc, char** argv) {
     if (!backup) return Failed(out, "no backup " + args[1]);
     if (auto bad = session.Restore("", backup->text)) return Failed(out, *bad);
     if (auto bad = session.Save(path, false)) return Failed(out, *bad);
-    backups.Remove(backup->id);
+    if (!backup->in_use) backups.Remove(backup->id);
   } else if (auto bad = session.Open(path)) {
     return Failed(out, *bad);
   }

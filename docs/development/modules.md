@@ -160,6 +160,7 @@ Files, folders, processes, the clock and the command line.
 | [`os.cli`](../../src/os/cli) | 0 | A command-line tool's process plumbing: its one JSON line on the real stdout, its help, and its stop signals. | File descriptors, signals, where the program is and what it was called. |
 | [`os.clock`](../../src/os/clock) | 0 | How long it is since a moment, in milliseconds. | Which clock measures it (monotonic: a changed wall clock does not move it) and how its unit is spelled. |
 | [`os.files`](../../src/os/files) | 0 | Reading and writing files whole, the names and paths files are found by, and temporary folders. | How files are read, written, named and held for a while. |
+| [`os.lock`](../../src/os/lock) | 0 | A file that one running program at a time has for itself. | How the system keeps it, and that it lets go of it when the program ends, however that happens. |
 | [`os.machine`](../../src/os/machine) | 1 | What the computer is: its system, its processor, its NVIDIA driver, who uses it. | Where each is read (/etc/os-release, uname, the driver's /proc file, the password database, the host name). |
 | [`os.places`](../../src/os/places) | 1 | Where the programs' own files and the user's are. | The folders' names, the environment variables that move them, and what stands when none is set. |
 | [`os.process`](../../src/os/process) | 0 | One child process: found, started, waited for, ended. | Fork and execve, the child's environment and file descriptors, how a program that cannot start says so, reaping. |

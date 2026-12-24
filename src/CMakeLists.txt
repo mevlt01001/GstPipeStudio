@@ -10,7 +10,7 @@ add_subdirectory(testing)
 
 foreach(module
         colors commands layoutengine geometry utf8 routing json calls cppliteral identifier
-        os/cli os/clock os/files os/process os/places os/machine os/toolchain
+        os/cli os/clock os/files os/lock os/process os/places os/machine os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store
         model/padkey model/caps model/capswords model/mismatch model/catalog model/factoryfilter model/plan model/graph model/meter

@@ -160,7 +160,7 @@ with tempfile.TemporaryDirectory() as tmp:
         open(os.path.join(backups, bid + ".conf"), "w").write(open(doc).read())
         open(os.path.join(backups, bid + ".path"), "w").write(path)
     code, listed = run("backups")
-    check(code == 0 and listed["backups"] == [{"id": "001-0", "path": doc}, {"id": "002-0", "path": ""}],
+    check(code == 0 and listed["backups"] == [{"id": "001-0", "path": doc, "inUse": False}, {"id": "002-0", "path": "", "inUse": False}],
           f"backups: {listed}")
     code, refused = run("recover", "001-0", doc)
     check(code == 1 and "already" in refused["error"], f"not over a file: {refused}")

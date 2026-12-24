@@ -1,0 +1,80 @@
+# Use a pipeline in your own program
+
+A `.conf` file is more than a drawing. There are four ways to use it, from the simplest to the most independent.
+
+## Values from outside: parameters
+
+First decide what should be changeable: the camera's address, a threshold, the output file. In the inspector press the arrow **↗** beside a
+property and give it a name. In the file it looks like this:
+
+```ini
+[expose:address]
+target=rtspsrc_0.location
+```
+
+## In a terminal or a script
+
+```sh
+gps-run network-camera.conf address=rtsp://192.168.1.10/stream1
+```
+
+It ends with exit code 0 when the pipeline came to its end and 1 when it failed, and says why in one line of JSON. Ctrl+C ends it properly:
+files that are being written are finished first.
+
+## As an element of its own
+
+Every `.conf` in a folder named in `GPS_PIPELINE_PATH` is a GStreamer element with the file's name. Free pads become its pads, parameters
+its properties. Say `grey_small.conf` scales a picture down and takes the colour out:
+
+```sh
+export GPS_PIPELINE_PATH=$HOME/pipelines
+gst-inspect-1.0 grey_small
+gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosink
+```
+
+So every language that has GStreamer can use it. In Python:
+
+```python
+import gi
+gi.require_version("Gst", "1.0")
+from gi.repository import Gst
+
+Gst.init(None)
+pipeline = Gst.parse_launch("videotestsrc ! grey_small name=small ! videoconvert ! autovideosink")
+pipeline.get_by_name("small").set_property("colour", 0.3)
+pipeline.set_state(Gst.State.PLAYING)
+```
+
+GstPipeStudio has to be installed where it runs; the window is not used.
+
+## As a library
+
+**File > Export Shared Library** (Ctrl+E), or:
+
+```sh
+gps-ship network-camera.conf door_camera ./door
+```
+
+The folder then holds `libdoor_camera.so`, the C++ files your program needs, an example, and `INTEGRATION.md` that names every parameter
+and pad. The computer it runs on needs GStreamer and the elements the pipeline uses, not GstPipeStudio.
+
+```cpp
+#include "gps_runtime/pipeline.hpp"
+
+std::string why;
+auto camera = gps::runtime::Pipeline::open("./libdoor_camera.so", &why);
+if (!camera) { std::cerr << why << "\n"; return 1; }
+camera->setParam("address", "rtsp://192.168.1.10/stream1", &why);
+camera->start(&why);
+```
+
+Your program does not link GStreamer or Qt. Pictures and data get in and out through free pads: `pushFrame` gives a buffer to one, `setFrameCallback`
+is called for each that leaves.
+
+## Which one
+
+| | Needs GstPipeStudio there | Good for |
+|---|---|---|
+| `gps-run` | yes | trying, scripts, services |
+| An element | yes | programs that use GStreamer already |
+| A library | no | a product you hand over |

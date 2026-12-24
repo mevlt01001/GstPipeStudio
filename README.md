@@ -1,65 +1,58 @@
-
-
-
-
+<p align="center"><img src="assets/logo/gstpipestudio.svg" alt="" width="84"></p>
+<h1 align="center">GstPipeStudio</h1>
+<p align="center"><b>GStreamer pipelines you can see.</b><br>
+Put one together by dragging, get errors that name the right element, find the slow one, ship the result as a library.</p>
 <p align="center">
-  <img src="apps/studio/assets/logo/animation.gif" alt="GstPipeStudio" width="540">
-</p>
-<p align="center"><b>Build, inspect and understand GStreamer pipelines visually.</b></p>
-<p align="center">
-  <a href="https://github.com/mevlt01001/GstPipeStudio/releases">Download</a> ·
-  <a href="examples/monitoring/README.md">Try an example</a> ·
-  <a href="https://github.com/mevlt01001/GstPipeStudio/issues">Report a bug / request a feature</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+<a href="https://mevlt01001.github.io/GstPipeStudio/">Website</a> ·
+<a href="https://mevlt01001.github.io/GstPipeStudio/view/">Try the viewer</a> ·
+<a href="docs/guide/README.md">Guide</a> ·
+<a href="examples/README.md">Examples</a> ·
+<a href="https://github.com/mevlt01001/GstPipeStudio/releases/latest">Download</a>
 </p>
 
-> Early development. Camera, GPU and DeepStream compatibility depends on your plugins and hardware. Hardware test reports are welcome.
+<p align="center"><img src="docs/media/pipeline.svg" alt="A webcam that is shown and recorded at once, as a pipeline"></p>
 
-## From an idea to a running pipeline
+*A webcam, shown and recorded at once. `gps-edit picture` drew it; yours can stand in your README the same way.*
 
-https://github.com/user-attachments/assets/2ef5ea61-c1c2-4e45-a5fc-c1454a72551e
+## What it does for you
 
+- **Says where it does not fit.** After every change the pipeline is started unseen. GStreamer's "Internal data stream error" becomes
+  *"videoscale_4 gives I420, but the link behind it asks for RGB. Put videoconvert behind videoscale_4."*
+- **Finds the slow element.** While it plays, every box shows how long it works on a picture and how many pass.
+- **Takes what you have.** Paste a `gst-launch-1.0` line and it is a drawing; copy a drawing and it is a line again.
+- **Ships it.** Run the file with `gps-run`, use it as an element in any program, or make a shared library with a C++ interface.
+- **Makes elements without C++.** Blocks or a few lines of script become a compiled GStreamer plugin.
+- **Works with an AI.** Claude, Codex and others change the pipeline in your window over MCP, and check their own work with GStreamer.
 
-| Build | Understand | Reuse |
-|---|---|---|
-| Add elements from your GStreamer installation; connect pads and edit properties. | Inspect negotiated caps, processing time, buffer age and reported drops across elements. | Import a gst-launch description, save a `.conf`, and run it again with `gps-run`. |
+It knows every element you have installed, NVIDIA DeepStream's too. Whatever the window can do, a [command](docs/guide/commands.md)
+can do as well.
 
-## Get started
+## Install
 
-**New users:** [step-by-step installation and Docker guide](docs/install.md).
+Ubuntu 22.04 and 24.04, on a PC or on ARM. Take the [newest package](https://github.com/mevlt01001/GstPipeStudio/releases/latest) for yours:
 
-1. Download the `.deb` matching your Ubuntu version and processor from [Releases](https://github.com/mevlt01001/GstPipeStudio/releases).
-2. Install it with `sudo apt install ./GstPipeStudio-22.04-x86_64.deb` (replace the filename with your download).
-3. Open **GstPipeStudio**, add a source, then drag from its output pad to connect elements.
+```sh
+sudo apt install ./GstPipeStudio-22.04-x86_64.deb
+gstpipestudio
+```
 
-Qt is bundled in release packages. GStreamer **1.16+** and the plugins your pipeline needs must be installed. For a camera-free first run, open an [example pipeline](examples/monitoring/README.md).
+[Which file is mine, and how to build it yourself](docs/guide/install.md). There is no version for Windows or macOS.
 
-**Already have a pipeline?** Use **File → Import gst-launch pipeline…** and paste its description. Import briefly probes devices; check validation before running. Import does not attach to another process by pipeline name.
+## The first minute
 
-## See where time and buffers go
+In the window: [your first pipeline](docs/guide/first-pipeline.md), five minutes, no camera needed. In a terminal:
 
-<p align="center">
-  <a href="docs/media/live-metrics.mp4"><img src="docs/media/live-metrics.gif" alt="Compare live timing and queue occupancy across the pipeline" width="800"></a>
-</p>
+```sh
+gps-import --output test.conf "videotestsrc ! videoconvert ! autovideosink"
+gps-check test.conf      # would it play? if not, where and why
+gps-run test.conf        # play it
+gps-monitor test.conf    # measure every element
+```
 
-Open **View → Live metrics → Start monitoring**. Every element shows processing time, age and Drop Rate. The graph compares all elements; choose one for detail. A dash means the measurement is unavailable. Drop Rate requires QoS-reported buffer counts; it is not inferred from input/output differences.
+## Help and helping
 
-## Reuse groups of elements as templates
+Something does not work, or a sentence was not clear? [Tell us](https://github.com/mevlt01001/GstPipeStudio/issues/new/choose);
+`gps-doctor report` writes most of the report. To change the code, begin with [CONTRIBUTING.md](CONTRIBUTING.md) and
+[Working on GstPipeStudio](docs/development/README.md).
 
-Select elements and press **Save as template** (Ctrl+G): a green border is drawn around them, then name the template and **Add parameter** for the properties and fixed caps fields you want to set quickly. **Add template** (Ctrl+T) inserts one from your library; hold the pointer on it for a peek inside. A collapsed template behaves as one element whose properties are its parameters; **+** expands it into its frame, **−** collapses it. Changing a copy asks whether the template itself should change, and a template update reaches the other projects that use it when they open. Templates can hold templates.
-
-**Nice alignment** places every box (columns from sources to sinks, no link through a box, as few crossings as possible): when a file opens, when a template expands or collapses, and with **Arrange pipeline** or **Auto align** on a selection. **View → Link style** switches between curves and right-angle lines. Positions are not saved in the `.conf`.
-
-**Small conveniences:** reset properties to defaults, undo graph edits, copy one or several elements, **File → Version history** to go back to an earlier save, and **View → Move connected elements together**.
-
-## Help improve it
-
-Use **Help → Request support…** to prepare an issue with environment details. Review it before submitting. **Help → About** shows your app version, build channel, commit, runtime and executable location.
-
-We especially welcome reproducible bugs, hardware results and improvements to element discovery. [Contribution guide](CONTRIBUTING.md) · [Build and test](docs/development/README.md) · [Architecture](docs/architecture/README.md).
-
-Development builds are labelled **Development** and use separate settings from the installed release.
-
-[Support](SUPPORT.md) · [Community conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
-
-[MIT](LICENSE). GStreamer and Qt remain separately licensed libraries.
+GstPipeStudio is free under the [MIT licence](LICENSE). It is a project of its own, not part of GStreamer or NVIDIA.

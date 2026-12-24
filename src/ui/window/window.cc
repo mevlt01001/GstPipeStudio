@@ -154,7 +154,7 @@ Window::Window(engine::Engine& engine, Folders folders,
   if (!folders_.backups.empty()) backups_.emplace(folders_.backups);
   AddDocument();  // the backups first: every tab's work is backed up
   if (backups_) {
-    for (const doc::Backup& backup : backups_->List()) {
+    for (const doc::Backup& backup : backups_->TakeLeft()) {
       Target().Restore(backup);
     }
   }
