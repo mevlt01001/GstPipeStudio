@@ -52,6 +52,13 @@ gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
 gps-run cam.conf --timeout-ms 5000
 ```
 
+`s` is a name for this one command only; the next one needs the names in the file, which the answer lists under `created`, here
+`videotestsrc_0` and `autovideosink_1`:
+
+```sh
+gps-edit edit cam.conf '[{"op":"set_property","element":"videotestsrc_0","property":"pattern","value":"ball"}]'
+```
+
 Take a command from the web, and put in what its links lack:
 
 ```sh

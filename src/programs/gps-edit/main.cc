@@ -157,6 +157,8 @@ Example
   gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
                           {"op":"add_after","element":"s","factory":"autovideosink"}]'
   gps-edit picture cam.conf cam.svg
+An id is a name for that one command; "created" in the answer has the names in
+the file: videotestsrc_0, autovideosink_1.
 
 The answer is one line of JSON on stdout, or the drawing itself when no file is
 given for it; what happens meanwhile is on stderr.
@@ -194,6 +196,16 @@ void Document(gps::json::Writer& w, const doc::Session& session) {
       .Boolean(session.modified())
       .Key("graph")
       .Raw(wire::ToJson(session.graph()));
+}
+
+// Why an edit was not done; the names there are, when it asked for another.
+std::string Refusal(const std::string& why, const gps::model::Graph& graph) {
+  if (why.find("there is no element named ") == std::string::npos) return why;
+  std::string names;
+  for (const auto& e : graph.elements()) names += ", " + e.name;
+  for (const auto& t : graph.templates()) names += ", " + t.id;
+  return why + (names.empty() ? ". The file has none yet"
+                              : ". The file has these: " + names.substr(2));
 }
 
 // "takenOut": what was private in what leaves the computer.
@@ -673,7 +685,7 @@ int main(int argc, char** argv) {
           edited = std::get<doc::Edited>(std::move(done));
           return std::nullopt;
         });
-    if (not_done) return Failed(out, *not_done);
+    if (not_done) return Failed(out, Refusal(*not_done, session.graph()));
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
     Document(w, session);
     doc::Write(w, edited);
