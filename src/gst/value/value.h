@@ -35,8 +35,9 @@ std::optional<std::string> PropertyText(GObject* object,
 
 model::PadPresence PresenceOf(GstPadPresence presence);
 
-// The template a pad came from; a pad without one counts as a Sometimes pad
-// named after itself.
+// The template a pad came from. Some elements make a pad and do not say from
+// which (autovideosrc, input-selector): it is then the template with the pad's
+// name, and without one the pad counts as a Sometimes pad named after itself.
 struct PadOrigin {
   std::string template_name;
   model::PadPresence presence;

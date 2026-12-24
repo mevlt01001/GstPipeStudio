@@ -352,16 +352,21 @@ struct LivePipeline::Impl {
     info.template_name = template_name;
     info.presence = presence;
     if (!always) ++ordinal;
+    const model::Plan::Link* wanted = nullptr;
+    for (const model::Plan::Link& l : plan.links) {
+      if (l.src == info.key ||
+          // How files from before 1.0 name the pad of autovideosrc and others.
+          (always && l.src == SrcPadKey{element_name, pad_name, 0})) {
+        wanted = &l;
+        info.key = l.src;
+      }
+    }
     arrived.insert(info.key);
     pads.push_back(info);
     PadInfo& stored = pads.back();
     Say("src pad: " + element_name + "." + pad_name + " [" +
         model::PadText(info.key) + "]");
 
-    const model::Plan::Link* wanted = nullptr;
-    for (const model::Plan::Link& l : plan.links) {
-      if (l.src == info.key) wanted = &l;
-    }
     if (wanted) {
       const Link result = link(stored, *wanted);
       if (result == Link::kDone) {

@@ -26,9 +26,9 @@ using Places = std::map<std::string, layoutengine::Placed>;
 
 class Arrangement {
  public:
-  // Every box of the document, placed. sizes: as doc::Placement's.
+  // Every box of the document, placed. sizes, width: as doc::Placement's.
   Places Place(const model::Graph& graph,
-               const std::map<std::string, BoxSize>& sizes);
+               const std::map<std::string, BoxSize>& sizes, double width = 0);
   bool ByHand() const { return !kept_.empty(); }
 
   // at: the document's state it is done in (Session::at).

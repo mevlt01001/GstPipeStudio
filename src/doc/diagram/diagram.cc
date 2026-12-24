@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: MIT
 #include "doc/diagram/diagram.h"
 
+#include <cstddef>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "geometry/geometry.h"
 #include "layoutengine/layoutengine.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
+#include "routing/routing.h"
 
 namespace gps::doc {
 namespace {
@@ -38,6 +41,11 @@ void Ensure(std::vector<DiagramBox>& boxes, const std::string& box,
   }
 }
 
+double Down(const BoxSize& size, const std::string& pad) {
+  const auto it = size.pads.find(pad);
+  return it == size.pads.end() ? size.height / 2 : it->second;
+}
+
 }  // namespace
 
 std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads) {
@@ -55,21 +63,58 @@ std::vector<DiagramBox> BoxesOf(const model::Graph& graph, const Pads& pads) {
   return boxes;
 }
 
+BoxSize SizeOf(const std::map<std::string, BoxSize>& sizes,
+               const std::string& box) {
+  const auto it = sizes.find(box);
+  return it == sizes.end() ? BoxSize{kUnmeasuredWidth, kUnmeasuredHeight, {}}
+                           : it->second;
+}
+
 std::map<std::string, layoutengine::Placed> Placement(
     const model::Graph& graph, const std::map<std::string, BoxSize>& sizes,
-    const std::map<std::string, layoutengine::Placed>& kept) {
+    const std::map<std::string, layoutengine::Placed>& kept, double width) {
   std::vector<layoutengine::Box> boxes;
   for (const std::string& id : Ids(graph)) {
-    const auto it = sizes.find(id);
-    const BoxSize size = it == sizes.end() ? kUnmeasured : it->second;
+    const BoxSize size = SizeOf(sizes, id);
     boxes.push_back({id, size.width, size.height});
   }
   std::vector<layoutengine::Edge> edges;
   for (const auto& l : graph.links()) {
-    edges.push_back({l.src.element, l.sink.element});
+    edges.push_back({l.src.element, l.sink.element,
+                     Down(SizeOf(sizes, l.src.element), l.src.template_name),
+                     Down(SizeOf(sizes, l.sink.element), l.sink.name)});
   }
-  return kept.empty() ? layoutengine::LayOut(boxes, edges)
+  return kept.empty() ? layoutengine::LayOut(boxes, edges, width)
                       : geometry::FillIn(boxes, edges, kept);
+}
+
+std::vector<routing::Way> WaysOf(
+    const model::Graph& graph, const std::map<std::string, BoxSize>& sizes,
+    const std::map<std::string, layoutengine::Placed>& places) {
+  std::vector<routing::Rect> boxes;
+  for (const auto& [id, at] : places) {
+    const BoxSize size = SizeOf(sizes, id);
+    boxes.push_back({at.x, at.y, size.width, size.height});
+  }
+  std::vector<routing::Link> links;
+  std::vector<std::size_t> of;  // the graph's number of each
+  for (std::size_t i = 0; i < graph.links().size(); ++i) {
+    const model::Graph::Link& l = graph.links()[i];
+    const auto from = places.find(l.src.element);
+    const auto to = places.find(l.sink.element);
+    if (from == places.end() || to == places.end()) continue;
+    const BoxSize src = SizeOf(sizes, l.src.element);
+    links.push_back(
+        {{from->second.x + src.width,
+          from->second.y + Down(src, l.src.template_name)},
+         {to->second.x,
+          to->second.y + Down(SizeOf(sizes, l.sink.element), l.sink.name)}});
+    of.push_back(i);
+  }
+  std::vector<routing::Way> found = routing::Ways(boxes, links);
+  std::vector<routing::Way> ways(graph.links().size());
+  for (std::size_t i = 0; i < of.size(); ++i) ways[of[i]] = std::move(found[i]);
+  return ways;
 }
 
 }  // namespace gps::doc
