@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A pipeline is told by what is in it, not by its name: other programs have .conf files too. Comments may stand before the
+     first line that counts. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-gstpipestudio-pipeline">
+    <comment>GstPipeStudio pipeline</comment>
+    <sub-class-of type="text/plain"/>
+    <icon name="gstpipestudio"/>
+    <magic priority="60">
+      <match type="string" offset="0" value="[gstpipestudio]"/>
+      <match type="string" offset="0" value="#">
+        <match type="string" offset="1:2048" value="\n[gstpipestudio]"/>
+      </match>
+    </magic>
+  </mime-type>
+</mime-info>
