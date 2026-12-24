@@ -19,6 +19,7 @@ What the other modules speak in: a document, a plan, caps, pads. No GStreamer, n
 | [`model.graph`](../../src/model/graph) | 1 | A pipeline document as it is held in memory. | The representation of the document: what a .conf file carries (positions are not kept). |
 | [`model.history`](../../src/model/history) | 2 | The undo history of a document. | A step is the whole document as it was (documents are small: a copy is cheap and never wrong), and how many steps are kept. |
 | [`model.meter`](../../src/model/meter) | 0 | The raw counts of what flowed through one plan element between two readings. | Their representation. gst.pipeline counts them; engine.metrics makes numbers people read of them. |
+| [`model.mismatch`](../../src/model/mismatch) | 1 | Why two formats do not meet, and which element makes them. | Which fields of a format decide, how each is said in a few words, and what turns one into the other. |
 | [`model.padkey`](../../src/model/padkey) | 0 | The name of a pad inside a plan. | The naming scheme. |
 | [`model.plan`](../../src/model/plan) | 1 | What the engine runs: elements, links and run-time parameters, as plain values. | The representation of the engine's input and its structural rules. |
 
@@ -29,8 +30,9 @@ The only modules that include its headers. Everything above them sees plain valu
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`gst.base`](../../src/gst/base) | 0 | How the program talks to the GStreamer and GLib C API, for gst.* modules only. Starts GStreamer in this process and shows it plugins; no GStreamer header, so the programs can call it. Where engine text lines go: one function, no GStreamer header. | Version differences (1.20 and later), reference and GError ownership. |
+| [`gst.mismatch`](../../src/gst/mismatch) | 3 | Finds the link at which a pipeline's formats did not meet. | How it is traced. |
 | [`gst.parse`](../../src/gst/parse) | 3 | A pipeline description (gst-launch) as a plan. | How GStreamer's parser builds a description, and how what it built is read back. gst_init must have been called. |
-| [`gst.pipeline`](../../src/gst/pipeline) | 3 | A live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free. | Building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters, state changes, bus messages and whom they belong to, EOS, teardown, the pad probes that count what flows. |
+| [`gst.pipeline`](../../src/gst/pipeline) | 4 | A live GStreamer pipeline built from a Plan; no GStreamer header, so engine code stays GStreamer-free. | Building elements, Request and Sometimes pads, linking them as they appear (pad-added), caps filters, state changes, bus messages and whom they belong to, EOS, teardown, the pad probes that count what flows. |
 | [`gst.pretend`](../../src/gst/pretend) | 0 | An element that acts as a detector, to try others on. | What it says is in the picture, where, and how that is written on a buffer: GStreamer's regions of interest, with a "detection" of a confidence and an object_id. |
 | [`gst.registry`](../../src/gst/registry) | 3 | What the GStreamer registry of this process knows about element factories; no GStreamer header. | The registry questions: listing, looking again, a factory's role (source, sink, filter), pad templates and their pad properties, properties, which factories accept caps, loading a plugin file, the version and counts. |
 | [`gst.unseen`](../../src/gst/unseen) | 0 | Keeps a pipeline's video sinks from opening a window on the screen. | How a sink asks for the window it draws in, and what it is given: an X window that is never shown. |
@@ -43,11 +45,11 @@ Checks, plays, measures and imports pipelines, in this process or in child proce
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`engine.api`](../../src/engine/api) | 2 | What every engine offers, wherever it runs (in this process or in a child process). | – |
-| [`engine.local`](../../src/engine/local) | 5 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
+| [`engine.local`](../../src/engine/local) | 6 | The engine in this process: answers the registry's questions, validates, runs and imports pipelines. | The run and validation loops: threads, how often they look at the bus, how many log lines they hold. gst_init must have been called. engine.supervisor puts this same engine in a child process. |
 | [`engine.metrics`](../../src/engine/metrics) | 3 | What a run's samples say, and how often they come. | The definition of every measured number. |
 | [`engine.policy`](../../src/engine/policy) | 3 | How long things may take, when a validation has seen enough, and what a run that met a problem ends as. | The numbers and the verdicts. |
 | [`engine.supervisor`](../../src/engine/supervisor) | 4 | The engine in child processes: what the engine does, where a crash or a hang cannot reach the caller. | Worker process lifetimes, the isolated registry of a plugin file, framing, the SIGTERM -> SIGKILL escalation. |
-| [`engine.verdict`](../../src/engine/verdict) | 4 | What a live pipeline's state means as a run's result. | Which of the things gst.pipeline reports ends a run, as what, and in which words. |
+| [`engine.verdict`](../../src/engine/verdict) | 5 | What a live pipeline's state means as a run's result. | Which of the things gst.pipeline reports ends a run, as what, and in which words. |
 
 ## Document
 
@@ -101,7 +103,7 @@ A pipeline made into a library that other programs load.
 | Module | Level | Job | Hides |
 |---|--:|---|---|
 | [`ship.manifest`](../../src/ship/manifest) | 1 | What a packaged pipeline says about itself: its name, its parameters, its open ports. | The text it is embedded as. ship.package writes it into the module it builds; ship.module, inside that module, reads it back. |
-| [`ship.module`](../../src/ship/module) | 5 | A packaged pipeline: one shared library that is both a C module and a GStreamer plugin. | How the runtime's C calls (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and a new start are; and how the same pipeline is an element. |
+| [`ship.module`](../../src/ship/module) | 6 | A packaged pipeline: one shared library that is both a C module and a GStreamer plugin. | How the runtime's C calls (sdk/runtime's abi.h) drive a live pipeline: threads, locks, what a stop and a new start are; and how the same pipeline is an element. |
 | [`ship.package`](../../src/ship/package) | 4 | A pipeline made into a package: a shared library that other programs load. | What is checked before, what is compiled, what the package's folder holds. |
 
 ## AI clients
@@ -183,17 +185,17 @@ They read arguments and wire the modules; they hold no rule.
 
 | Module | Level | Job | Hides |
 |---|--:|---|---|
-| [`gps-check`](../../src/programs/gps-check) | 6 | Checks a .conf: its elements, links and formats. | – |
+| [`gps-check`](../../src/programs/gps-check) | 7 | Checks a .conf: its elements, links and formats. | – |
 | [`gps-doctor`](../../src/programs/gps-doctor) | 5 | Whether the studio can run here, and a problem report to send. | – |
 | [`gps-edit`](../../src/programs/gps-edit) | 7 | A pipeline document made and changed from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
 | [`gps-element`](../../src/programs/gps-element) | 7 | Makes and changes custom GStreamer elements. | – |
-| [`gps-engine-worker`](../../src/programs/gps-engine-worker) | 6 | The engine in a child process of engine.supervisor. | – |
-| [`gps-import`](../../src/programs/gps-import) | 6 | Writes a gst-launch description as a .conf. | – |
-| [`gps-inspect`](../../src/programs/gps-inspect) | 6 | What the installed elements are and what fits them. | – |
+| [`gps-engine-worker`](../../src/programs/gps-engine-worker) | 7 | The engine in a child process of engine.supervisor. | – |
+| [`gps-import`](../../src/programs/gps-import) | 7 | Writes a gst-launch description as a .conf. | – |
+| [`gps-inspect`](../../src/programs/gps-inspect) | 7 | What the installed elements are and what fits them. | – |
 | [`gps-mcp`](../../src/programs/gps-mcp) | 8 | The studio for an AI client, over the Model Context Protocol. | – |
-| [`gps-monitor`](../../src/programs/gps-monitor) | 6 | Runs a .conf and tells what flows through it. | – |
+| [`gps-monitor`](../../src/programs/gps-monitor) | 7 | Runs a .conf and tells what flows through it. | – |
 | [`gps-project`](../../src/programs/gps-project) | 5 | Projects, folders of pipelines, from the command line. | – |
-| [`gps-run`](../../src/programs/gps-run) | 6 | Runs a .conf for real. | – |
+| [`gps-run`](../../src/programs/gps-run) | 7 | Runs a .conf for real. | – |
 | [`gps-ship`](../../src/programs/gps-ship) | 5 | Makes a .conf into a shared library for other programs. | – |
 | [`gstgpsconf`](../../src/programs/gstgpsconf) | 5 | Libgstgpsconf.so: every *.conf in GPS_PIPELINE_PATH is a GStreamer element named after its file. | – |
 | [`gstpipestudio`](../../src/programs/gstpipestudio) | 11 | The studio's window, one pipeline at work. | – |

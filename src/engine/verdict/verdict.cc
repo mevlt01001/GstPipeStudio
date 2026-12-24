@@ -66,6 +66,9 @@ std::optional<RunResult> EndOf(const gst::BusEvent& event,
         s.missing_pads
             .front());  // a pad that never came usually ends in not-linked
   }
+  if (const auto& d = event.disagreement) {
+    return RunResult{End::kError, d->message, d->src.element, 0};
+  }
   return RunResult{End::kError, event.message, event.element, 0};
 }
 
