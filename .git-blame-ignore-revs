@@ -7,3 +7,4 @@ dffcebe74c8d7384d546135ac0cd0a6a5dd2aa41  # C++ sources are .cc
 44a869e8364888c441f463757440473d494b58a5  # include guards, the license line
 a8cc48057039572a2f5ffc25cfe29f2b57e9f940  # Google names
 c00ec622dc3f1a8383bd01bc0bc37c03eaf2b076  # src/, with its checks and tests beside it
+8134ea319683f5f5019064069d63cd57c27863b9  # the element list, the inspector and the panes in folders of their own

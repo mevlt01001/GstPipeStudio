@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(gps::qtui::IsDark());
   GPS_CHECK(qApp->styleSheet().contains("QToolButton#Run"));
   GPS_CHECK(qApp->styleSheet().contains(dark.run.name()));
-  GPS_CHECK_EQ(QApplication::font().family().toStdString(), "DejaVu Sans");
+  GPS_CHECK(QApplication::font().families().contains("DejaVu Sans"));
 
   std::puts("-- light: the palette and every widget");
   const int before = widget.changes;

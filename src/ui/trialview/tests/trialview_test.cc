@@ -1,20 +1,18 @@
 // trialview_test.cc – ui.trialview: two pictures in step and what is said, one
-// for a source, none with why not. Saves it to $GPS_SHOTS.
+// for a source, none with why not.
 // SPDX-License-Identifier: MIT
 #include "ui/trialview/trialview.h"
 
 #include <cstddef>
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 #include <QApplication>
-#include <QDir>
-#include <QString>
 #include <QTest>
 #include <QToolButton>
 
 #include "forge/trial/trial.h"
+#include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
 
@@ -54,10 +52,7 @@ int main(int argc, char** argv) {
   GPS_CHECK(view.Moving() && Contains(view.text(), "red went from 192 to 63"));
   GPS_CHECK(use && use->isVisible());
   QTest::qWait(50);
-  if (const char* dir = std::getenv("GPS_SHOTS")) {
-    QDir().mkpath(dir);
-    view.grab().save(QString(dir) + "/trial.png");
-  }
+  gps::testing::Shoot(view, "trial");
   if (use) use->click();
   GPS_CHECK_EQ(wanted, 1);
 
