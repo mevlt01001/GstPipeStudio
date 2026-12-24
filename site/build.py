@@ -289,7 +289,7 @@ class Site:
     shutil.copy(REPO / 'assets/logo/gstpipestudio.svg', media / 'mark.svg')
     if (REPO / 'docs/media').is_dir():
       for file in (REPO / 'docs/media').glob('*.*'):
-        if file.suffix in ('.png', '.webp', '.webm', '.svg'):
+        if file.suffix in ('.png', '.webp', '.mp4', '.svg'):
           shutil.copy(file, media)
     shutil.copy(self.wasm, self.out / 'viewer.wasm')
     (self.out / 'examples.json').write_text(json.dumps(

@@ -67,6 +67,13 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .hero .lead { font-size: clamp(1.1rem, 1.7vw, 1.32rem); line-height: 1.5; max-width: 38em; margin: 20px 0 26px; color: var(--muted); }
 .hero .do { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero .note { margin: 18px 0 0; color: var(--muted); font-size: 15px; }
+.hero .window { display: block; width: 100%; height: auto; margin-top: clamp(30px, 4vw, 48px); border: 1px solid var(--line); border-radius: 12px; }
+.hero .window.dark, :root[data-theme="dark"] .hero .window.light { display: none; }
+:root[data-theme="dark"] .hero .window.dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hero .window.dark { display: block; }
+  :root:not([data-theme="light"]) .hero .window.light { display: none; }
+}
 
 .canvas { background: var(--panel) radial-gradient(circle at 1px 1px, var(--dots) 1px, transparent 1.4px) 0 0 / 22px 22px; }
 
@@ -106,6 +113,8 @@ code, pre, textarea, kbd { font-family: var(--mono); font-size: .92em; }
 .exhibit .finding .bad { color: var(--error); }
 .exhibit .mend { display: inline-block; margin-top: 14px; }
 .exhibit > img, .exhibit picture img { display: block; width: 100%; height: auto; }
+.exhibit video { display: block; width: 100%; height: auto; }
+.exhibit.film figcaption { padding: 12px 20px 14px; border-top: 1px solid var(--line); }
 .wrong { color: var(--error); }
 
 .numbers { width: 100%; border-collapse: collapse; font-size: 15.5px; }

@@ -10,9 +10,9 @@ Put one together by dragging, get errors that name the right element, find the s
 <a href="https://github.com/mevlt01001/GstPipeStudio/releases/latest">Download</a>
 </p>
 
-<p align="center"><img src="docs/media/pipeline.svg" alt="A webcam that is shown and recorded at once, as a pipeline"></p>
+<p align="center"><img src="docs/media/film.webp" width="960" alt="A gst-launch line is pasted. The link that GStreamer refuses is red. One click puts videoconvert there, and the pipeline plays with its numbers in every box."></p>
 
-*A webcam, shown and recorded at once. `gps-edit picture` drew it; yours can stand in your README the same way.*
+*A line that GStreamer refuses is pasted, mended with one click and played.*
 
 ## What it does for you
 
@@ -48,6 +48,11 @@ gps-check test.conf      # would it play? if not, where and why
 gps-run test.conf        # play it
 gps-monitor test.conf    # measure every element
 ```
+
+Your pipeline can stand in your README too: `gps-edit picture webcam-record.conf webcam.svg` drew this one, a webcam that is shown
+and recorded at once.
+
+<p align="center"><img src="docs/media/pipeline.svg" alt="A webcam that is shown and recorded at once, as a pipeline"></p>
 
 ## Help and helping
 

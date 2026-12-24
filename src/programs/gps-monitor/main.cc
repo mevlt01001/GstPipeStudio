@@ -112,6 +112,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "GStreamer cannot start: %s\n", why.c_str());
     return 2;
   }
+  gst::NameWindows("GstPipeStudio");
   gst::ScanPlugins(forge::Binaries(os::places().plugins));  // the user's own
 
   const std::vector<std::string> args(argv + 1, argv + argc);

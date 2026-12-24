@@ -20,6 +20,10 @@ bool Init(int* argc, char*** argv, std::string* error) {
   return false;
 }
 
+void NameWindows(const std::string& name) {
+  g_set_application_name(name.c_str());
+}
+
 std::string LibraryVersion() {
   guint major = 0, minor = 0, micro = 0, nano = 0;
   gst_version(&major, &minor, &micro, &nano);

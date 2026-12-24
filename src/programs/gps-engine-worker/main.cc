@@ -111,6 +111,7 @@ int main(int argc, char** argv) {
     out.Line(wire::ErrorLine(why));
     return 2;
   }
+  gst::NameWindows("GstPipeStudio");
   engine::LocalEngine engine;
   for (std::string line;
        !os::StopRequested() && std::getline(std::cin, line);) {
