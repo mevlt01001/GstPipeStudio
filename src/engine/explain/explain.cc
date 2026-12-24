@@ -321,6 +321,12 @@ std::optional<Help> Part(const model::Plan& plan, const Look& look,
 }
 
 Help Faster(const model::Plan::Element& e) {
+  if (const auto wait = e.props.find("sleep-time");
+      e.factory == "identity" && wait != e.props.end() && wait->second != "0") {
+    return {
+        "It waits that long on purpose: that is its sleep-time. Set it to 0.",
+        SetProperty{e.name, "sleep-time", "0"}};
+  }
   for (const Setting& s : kSettings) {
     if (s.factory != e.factory) continue;
     const auto now = e.props.find(std::string(s.property));

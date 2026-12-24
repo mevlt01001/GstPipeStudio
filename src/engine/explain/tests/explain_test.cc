@@ -135,6 +135,17 @@ int main() {
   GPS_CHECK(said && said->remedy.index() == 0 &&
             said->help.find("Smaller pictures") == 0);
 
+  std::puts("-- one that waits on purpose: smaller pictures would not help");
+  Plan waits = Chain({"src=videotestsrc", "slow=identity", "out=fakesink"});
+  waits.elements[1].props["sleep-time"] = "80000";
+  const std::vector<ElementMetrics> slowed = {
+      Source("src", 3, true), Works("slow", 80, 3), Sink("out", 3)};
+  said = After(waits, 5, slowed);
+  GPS_CHECK(Says(said, Kind::kTrouble, "slow", "it needs 80 ms"));
+  GPS_CHECK(said->help.find("on purpose") != std::string::npos);
+  GPS_CHECK(said->remedy ==
+            gps::engine::Remedy(SetProperty{"slow", "sleep-time", "0"}));
+
   std::puts("-- two that share a thread: a queue between them");
   const Plan two = Chain({"src=v4l2src", "scale=videoscale",
                           "conv=videoconvert", "enc=x264enc", "out=fakesink"});

@@ -119,6 +119,15 @@ int main(int argc, char** argv) {
   }
   GPS_CHECK(said[2].what.find("q throws 1") != std::string::npos);
 
+  std::puts("-- it waits on purpose: the edit offered helps");
+  const auto* set = std::get_if<engine::SetProperty>(&said[1].remedy);
+  GPS_CHECK(set != nullptr && set->element == "slow");
+  if (set != nullptr) {
+    Plan mended = plans[1];
+    mended.elements[1].props[set->property] = set->value;
+    GPS_CHECK(Played({mended})[0].kind == Kind::kFine);
+  }
+
   std::puts("-- two are too slow together: the queue between them helps");
   GPS_CHECK(said[3].kind == Kind::kTrouble);
   GPS_CHECK(said[3].what.find("one and two cannot keep up") == 0);
