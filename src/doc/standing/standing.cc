@@ -56,6 +56,11 @@ Standing StandingOf(const Facts& facts) {
     if (!facts.work.empty()) return {Tone::kQuiet, "", facts.work + "…"};
     return {Tone::kWarning, "", "GStreamer is not ready."};
   }
+  if (s.running && facts.stopping) {
+    return {Tone::kQuiet, "Stopping…",
+            "Stopping: what it writes is finished first. Press Stop again to "
+            "cut it off."};
+  }
   if (s.running) {
     return {Tone::kLive, "Running " + ClockOf(facts.running_ms),
             "Playing. Stop it to change the pipeline."};

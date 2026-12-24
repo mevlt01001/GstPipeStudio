@@ -111,7 +111,7 @@ struct Written : gps::qtui::Prompt {
   std::deque<std::string> choices;          // the answers
   std::vector<std::string> offered, shown;  // the choices asked, files shown
   std::vector<std::string> errors;
-  std::string proposed;    // the last package name proposed
+  std::string proposed;         // the last package name proposed
   std::string why, suggestion;  // for the lines last asked for
 
   SaveAnswer AskSave(const std::string&) override {
@@ -183,7 +183,11 @@ struct Written : gps::qtui::Prompt {
 struct Playing : engine::RunControl {
   std::shared_ptr<engine::RunObserver> observer;
   std::atomic<bool> ended{false};
+  bool finishes = false;  // asked to stop it goes on until End()
   void Stop() override {
+    if (!finishes) End();
+  }
+  void End() {
     if (ended.exchange(true)) return;
     engine::RunResult r;
     r.end = engine::RunResult::End::kInterrupted;
@@ -1107,6 +1111,37 @@ void NothingLost(gps::testing::FakeEngine& engine, Window::Folders folders,
   waits = false;
   engine.on_validate = validate;
   GPS_CHECK(Settled(w));
+
+  std::puts("-- closed while it runs: what it writes is finished first");
+  const auto run = engine.on_run;
+  Playing* playing = nullptr;
+  engine.on_run = [&](const model::Plan&, const engine::RunOptions&,
+                      std::shared_ptr<engine::RunObserver> observer) {
+    auto control = std::make_unique<Playing>();
+    control->observer = std::move(observer);
+    control->finishes = true;
+    playing = control.get();
+    return engine::RunHandle(std::move(control));
+  };
+  {
+    folders.backups = "";
+    Window other(engine, folders, check, &prompt);
+    other.show();
+    other.Start();
+    GPS_CHECK(Settled(other));
+    Edits(other).AddFactory("videotestsrc");
+    Edits(other).AddAfter("fakesink", "videotestsrc_0", "src", false);
+    GPS_CHECK(Settled(other));
+    other.action(Command::kRun)->trigger();
+    GPS_CHECK(QTest::qWaitFor([&] { return other.document().running(); }));
+    GPS_CHECK(!other.close() && other.isVisible());
+    GPS_CHECK(QTest::qWaitFor(
+        [&] { return other.dock().Sentence().contains("finished first"); }));
+    prompt.saves.push_back(SaveAnswer::kDontSave);
+    playing->End();
+    GPS_CHECK(QTest::qWaitFor([&] { return !other.isVisible(); }));
+  }
+  engine.on_run = run;
 
   std::puts("-- no backup can be written: quitting asks");
   Edits(w).AddFactory("fakesink");

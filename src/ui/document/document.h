@@ -62,7 +62,7 @@ class Document : public QWidget {
     std::function<bool()> engine_ready;
     doc::Backups* backups = nullptr;  // hot exit's; none: it is off
     const doc::KnownFiles& known;
-    std::string projects;             // doc::Session's list of them
+    std::string projects;  // doc::Session's list of them
     std::function<doc::Own()> own = [] { return doc::Own(); };
     std::string home = "";  // the user's folder: private when a pipeline is
                             // given to others
@@ -144,9 +144,10 @@ class Document : public QWidget {
   void TemplatesChanged();  // one may have been saved
   void OpenWanted(const std::string& path);  // a reference's template
   void FollowWanted(const std::string& box, const std::string& pad);
-  void OwnWanted();                       // an element of one's own
-  void FileWanted();                      // a pipeline to open instead
-  void Pasted(const std::string& text);   // a pipeline: a command or a link
+  void OwnWanted();                      // an element of one's own
+  void FileWanted();                     // a pipeline to open instead
+  void Pasted(const std::string& text);  // a pipeline: a command or a link
+  void RunEnded();
   void NothingCame();                     // the import begun here was given up
   void MenuWanted(const QPoint& global);  // of the canvas's selection
 
@@ -166,7 +167,7 @@ class Document : public QWidget {
   void MendAndRun();  // what helps the run, then another one
   void Busy(int change);
   bool WriteBackup();  // false: it could not be
-  void Know();  // the file may be started here from now on
+  void Know();         // the file may be started here from now on
 
   doc::Library& library_;
   qtui::Prompt& prompt_;

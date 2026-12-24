@@ -67,7 +67,7 @@ class RunFlow : public QObject {
   // The document's numbers go: it is not the one that ran.
   void Forget();
   std::optional<std::string> Run();  // why not
-  void Stop();                       // its end comes as usual
+  void Stop();                       // its end comes as usual; again: at once
   void EndNow();                     // stopped and waited for: closing
 
   // What would help the run along, of this document's own elements.
@@ -118,6 +118,7 @@ class RunFlow : public QObject {
                                                 // document's as it is now
   std::shared_ptr<engine::CancelToken> token_;  // of the check that runs
   std::optional<engine::RunHandle> run_;
+  bool stopping_ = false;  // it was asked to
   QElapsedTimer playing_;  // since the run began
   QTimer tick_;
   std::optional<double> shown_ms_;  // the last sample whose numbers are shown

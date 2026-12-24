@@ -80,6 +80,9 @@ class LineQueue {
   size_t dropped_ = 0;
 };
 
+constexpr const char* kSilentStart =
+    "it could not be started, and does not say why";
+
 class LocalRun : public RunControl {
  public:
   LocalRun(model::Plan plan, model::ParamValues values, RunOptions options,
@@ -96,7 +99,9 @@ class LocalRun : public RunControl {
     Stop();
     Wait();
   }
-  void Stop() override { stopRequested_ = true; }
+  void Stop() override {
+    if (stopRequested_.exchange(true)) cut_off_ = true;
+  }
   bool WaitFor(std::int64_t ms) override {
     return ended_.wait_for(std::chrono::milliseconds(ms)) ==
            std::future_status::ready;
@@ -138,10 +143,12 @@ class LocalRun : public RunControl {
       observer_->Sample(
           metrics::SampleOf(pipe.ReadMeter(), os::MsSince(begin)));
     };
-    pipe.Play();
+    const bool refused = !pipe.Play();
+    const os::Moment played = os::Now();
     std::optional<End>
         stopping;  // Interrupted or Timeout once EOS has been sent
-    os::Moment stop_since;
+    os::Moment stop_since, arrived_at, said_at;
+    std::uint64_t arrived = 0;
     for (;;) {
       lines_.DrainTo(*observer_);
       if (options_.measure &&
@@ -167,16 +174,38 @@ class LocalRun : public RunControl {
         }
         if (reason) {
           stopping = reason;
-          stop_since = os::Now();
+          stop_since = arrived_at = said_at = os::Now();
+          arrived = pipe.ending().arrived;
         }
-      } else if (os::MsSince(stop_since) >
-                 policy::kEosWaitMs) {  // the EOS never came back
-        result.end = *stopping;
-        break;
+      } else {
+        const gst::Ending ending = pipe.ending();
+        if (ending.arrived != arrived) arrived_at = os::Now();
+        arrived = ending.arrived;
+        if (cut_off_ ||
+            !policy::MayFinish(os::MsSince(stop_since), os::MsSince(arrived_at),
+                               ending.sources_ended)) {
+          result.end = *stopping;
+          if (!ending.writes.empty()) {
+            result.element = ending.writes;
+            result.message =
+                "cut off before its end: the file may not be complete";
+          }
+          break;
+        }
+        if (os::MsSince(said_at) >= policy::kFinishSayMs) {
+          said_at = os::Now();
+          observer_->Log("still finishing what it writes");
+        }
       }
       const auto event = pipe.PollBus(kBusPollMs);
       const auto end = event ? EndOf(*event, pipe.snapshot()) : std::nullopt;
-      if (!end) continue;
+      if (!end) {
+        if (refused && os::MsSince(played) > policy::kSilentStartMs) {
+          result = {End::kError, kSilentStart, pipe.Refusing(), 0};
+          break;
+        }
+        continue;
+      }
       result = *end;
       if (result.end == End::kEos && stopping) result.end = *stopping;
       break;
@@ -184,7 +213,8 @@ class LocalRun : public RunControl {
     if (options_.measure) sample();  // what the last interval held
     if (result.end == End::kEos || result.end == End::kInterrupted ||
         result.end == End::kTimeout) {
-      pipe.CheckMissing();  // it may have ended before the loop looked
+      // It may have ended before the loop looked.
+      pipe.CheckMissing();
       if (auto problem = ProblemOf(pipe.snapshot(), true)) result = *problem;
     }
     pipe.Stop();
@@ -196,6 +226,7 @@ class LocalRun : public RunControl {
   RunOptions options_;
   std::shared_ptr<RunObserver> observer_;
   std::atomic<bool> stopRequested_{false};
+  std::atomic<bool> cut_off_{false};  // asked to stop a second time
   LineQueue lines_;
   std::shared_future<RunResult> ended_;
 };
@@ -266,7 +297,8 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
             os::Moment begin, LineQueue& lines,
             const std::function<void(const std::string&)>& say, Report& r) {
   using Status = Report::Status;
-  pipe.Start();  // an element that loads a model does it here
+  // An element that loads a model does it here.
+  const bool refused = !pipe.Start();
   const os::Moment started = os::Now();
   const std::int64_t wait_ms =
       policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
@@ -303,7 +335,8 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
         {now, progress_at, pipe.IsLive(), unknown_at, ready.ends_have_caps,
          ready.all_linked_pads_have_caps, ready.all_planned_links_connected,
          !snap.refused_links.empty(), fanout});
-    if (why != policy::Settled::kNo) {
+    // With one that would not start nothing is settled, whatever the rest says.
+    if (why != policy::Settled::kNo && !refused) {
       if (say) say(SettledText(why));
       return;
     }
@@ -326,11 +359,17 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       SetProblem(r, Status::kTimeout, silence.message, silence.element);
       return;
     }
-    if (!event) continue;
+    if (!event) {
+      if (refused && now > static_cast<double>(policy::kSilentStartMs)) {
+        SetProblem(r, Status::kError, kSilentStart, pipe.Refusing());
+        return;
+      }
+      continue;
+    }
     switch (event->kind) {
       case gst::BusEvent::Kind::kAsyncDone:
       case gst::BusEvent::Kind::kEos:
-        settled = true;
+        settled = !refused;
         break;
       case gst::BusEvent::Kind::kUnknownData:
         unknown_at = os::MsSince(started);

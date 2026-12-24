@@ -112,12 +112,32 @@ def main():
         stdout, stderr = p.communicate(timeout=15)
         check_eq((p.returncode, json.loads(stdout.strip())["status"]), (1, "interrupted"), "SIGTERM result")
 
+        # ---- an element that never comes back from its start: the time given still ends it, and it says why
+        blocks = t.write("blocks.conf", conf([("src", "videotestsrc", {}), ("x", "gpstestsound", {"at-start": "blocks"}), ("k", "fakesink", {})],
+                                             [("src", "src", "x", "sink"), ("x", "src", "k", "sink")]))
+        env = dict(os.environ, GST_PLUGIN_PATH=sys.argv[3], GST_REGISTRY_1_0=t.path("registry.bin"))
+        gps_run = [os.path.join(t.bin, "gps-run"), blocks]
+        timed = subprocess.Popen(gps_run + ["--timeout-ms", "300"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        # ---- Ctrl+C twice ends it at once
+        p = subprocess.Popen(gps_run, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        time.sleep(1.5)
+        begin = time.time()
+        p.send_signal(signal.SIGINT)
+        time.sleep(0.3)
+        check(p.poll() is None, "one Ctrl+C asks it to end")
+        p.send_signal(signal.SIGINT)
+        p.communicate(timeout=15)
+        check(p.returncode == -signal.SIGINT and time.time() - begin < 2, f"two end it: {p.returncode}")
+        stdout, _ = timed.communicate(timeout=20)
+        d = json.loads(stdout.strip())
+        check(timed.returncode == 1 and d["status"] == "error" and "hangs" in d["message"], f"a start that hangs: {timed.returncode} {d}")
+
         # ---- a person at a terminal reads how it goes and how it ended
         plan = recorder(t, "seen.conf", 3, t.path("d.raw"))
         code, seen = t.at_terminal("gps-run", plan)
         check(code == 0 and re.fullmatch(rf"Running {plan}\. Ctrl\+C ends it\.\n✓ Played to its end in [\d.]+ m?s\.\n", seen), f"in words: {seen!r}")
         code, seen = t.at_terminal("gps-run", live, stop_at="Running")
-        check(code == 1 and re.search(r"it\.\nEnding: what it writes is finished first\.\n✓ Stopped after [\d.]+ m?s\.\n$", seen), f"Ctrl+C: {seen!r}")
+        check(code == 1 and re.search(r"it\.\nEnding: what it writes is finished first\. Ctrl\+C again ends it at once\.\n✓ Stopped after [\d.]+ m?s\.\n$", seen), f"Ctrl+C: {seen!r}")
         code, seen = t.at_terminal("gps-run", "--json", plan, log=t.path("log.txt"))
         check_eq((code, json.loads(seen)["status"]), (0, "eos"), "--json on a terminal")
     finally:

@@ -104,6 +104,8 @@ int main() {
   };
   GPS_CHECK_EQ(run(End::kEos), "✓ Played to its end in 3.2 s.");
   GPS_CHECK_EQ(run(End::kInterrupted), "✓ Stopped after 3.2 s.");
+  GPS_CHECK_EQ(doc::Said({End::kInterrupted, "cut off", "out", 3200}),
+               "✓ Stopped after 3.2 s.\nout: cut off");
   GPS_CHECK_EQ(run(End::kTimeout),
                "✓ Stopped after 3.2 s, when its time was up.");
   GPS_CHECK_EQ(run(End::kError, "No such file.", "f"), "✗ f: No such file.");

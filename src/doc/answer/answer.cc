@@ -154,13 +154,16 @@ std::string Said(const engine::Report& report, const model::Plan& plan) {
 std::string Said(const engine::RunResult& result) {
   using End = engine::RunResult::End;
   const std::string time = os::InWords(result.ms);
+  const std::string but = result.message.empty()
+                              ? ""
+                              : "\n" + Problem(result.element, result.message);
   switch (result.end) {
     case End::kEos:
       return kGood + "Played to its end in " + time + ".";
     case End::kInterrupted:
-      return kGood + "Stopped after " + time + ".";
+      return kGood + "Stopped after " + time + "." + but;
     case End::kTimeout:
-      return kGood + "Stopped after " + time + ", when its time was up.";
+      return kGood + "Stopped after " + time + ", when its time was up." + but;
     case End::kError:
     case End::kRefused:
       break;

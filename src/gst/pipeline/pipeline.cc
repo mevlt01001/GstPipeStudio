@@ -145,6 +145,44 @@ GstPad* RequestPadOrNumbered(GstElement* element,
 
 }  // namespace
 
+namespace {
+
+gboolean NotEnded(GstElement*, GstPad* pad, gpointer all_ended) {
+  if (gst_pad_is_linked(pad) && !GST_PAD_IS_EOS(pad)) {
+    *static_cast<bool*>(all_ended) = false;
+  }
+  return TRUE;
+}
+
+// For gst_iterator_foreach: one element, at any depth. A bin's own pads are
+// those of what is in it.
+void AddEnding(const GValue* item, gpointer data) {
+  Ending& ending = *static_cast<Ending*>(data);
+  auto* element = GST_ELEMENT(g_value_get_object(item));
+  if (GST_IS_BIN(element)) return;
+  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) {
+    gst_element_foreach_src_pad(element, NotEnded, &ending.sources_ended);
+  }
+  const GParamSpec* stats =
+      g_object_class_find_property(G_OBJECT_GET_CLASS(element), "stats");
+  if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) || !stats ||
+      stats->value_type != GST_TYPE_STRUCTURE) {
+    return;
+  }
+  GstStructure* counted = nullptr;  // a GstBaseSink's
+  g_object_get(element, "stats", &counted, nullptr);
+  if (!counted) return;
+  for (const char* what : {"rendered", "dropped"}) {
+    guint64 buffers = 0;
+    if (gst_structure_get_uint64(counted, what, &buffers)) {
+      ending.arrived += buffers;
+    }
+  }
+  gst_structure_free(counted);
+}
+
+}  // namespace
+
 struct LivePipeline::Impl {
   struct PadInfo {
     SrcPadKey key;
@@ -895,19 +933,21 @@ bool LivePipeline::Pause() {
          GST_STATE_CHANGE_FAILURE;
 }
 
-void LivePipeline::Start() {
+bool LivePipeline::Start() {
   const GstStateChangeReturn paused =
       gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED);
   impl_->live = paused == GST_STATE_CHANGE_NO_PREROLL;
   if (paused == GST_STATE_CHANGE_FAILURE) {
     impl_->Say("PAUSED was refused, waiting for the bus message");
-    return;
+    return false;
   }
   impl_->Say(impl_->live ? "PLAYING (live)" : "PLAYING");
   if (gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
     impl_->Say("PLAYING was refused, waiting for the bus message");
+    return false;
   }
+  return true;
 }
 
 bool LivePipeline::IsLive() const { return impl_->live; }
@@ -988,6 +1028,41 @@ bool LivePipeline::SendEos() {
   }
   impl_->Say("sending EOS");
   return gst_element_send_event(impl_->pipeline, gst_event_new_eos());
+}
+
+Ending LivePipeline::ending() const {
+  Ending ending;
+  GstIterator* all = gst_bin_iterate_recurse(GST_BIN(impl_->pipeline));
+  gst_iterator_foreach(all, AddEnding, &ending);
+  gst_iterator_free(all);
+  for (const auto& [name, element] : impl_->nodes) {
+    if (ending.writes.empty() &&
+        GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) &&
+        g_object_class_find_property(G_OBJECT_GET_CLASS(element), "location")) {
+      ending.writes = name;
+    }
+  }
+  return ending;
+}
+
+std::string LivePipeline::Refusing() {
+  std::string found;
+  GstIterator* sinks_first = gst_bin_iterate_sorted(GST_BIN(impl_->pipeline));
+  GValue item = G_VALUE_INIT;
+  while (found.empty() &&
+         gst_iterator_next(sinks_first, &item) == GST_ITERATOR_OK) {
+    auto* element = GST_ELEMENT(g_value_get_object(&item));
+    if (gst_element_set_state(element, GST_STATE_PAUSED) ==
+        GST_STATE_CHANGE_FAILURE) {
+      for (const auto& [name, node] : impl_->nodes) {
+        if (node == element) found = name;
+      }
+    }
+    g_value_reset(&item);
+  }
+  g_value_unset(&item);
+  gst_iterator_free(sinks_first);
+  return found;
 }
 
 void LivePipeline::CheckMissing() { impl_->CheckAll(); }

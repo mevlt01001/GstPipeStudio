@@ -78,32 +78,32 @@ Document::Document(Shared shared)
       problems_(new ProblemsPane),
       live_(new LivePane),
       log_(new LogPane),
-      files_(session_, library_, prompt_, background_,
-             {.opened =
-                  [this](FileFlow::From from) {
-                    edits_.arrangement().Clear();  // of another document
-                    const std::string& path = session_.path();
-                    runs_.Hold(from == FileFlow::From::kLink ||
-                               (!path.empty() && !IsEmpty() &&
-                                !known_.Has(path)));
-                    Opened(from == FileFlow::From::kCommand);
-                    emit FileChanged();
-                  },
-              .refused = [this] { emit NothingCame(); },
-              .saved =
-                  [this] {
-                    Know();
-                    emit FileChanged();       // Save As: another folder
-                    emit TemplatesChanged();  // or a template was written
-                    emit StateChanged();
-                  },
-              .busy = [this](int change) { Busy(change); },
-              .say = [this](const std::string& text) { emit Said(text); },
-              .changed_on_disk =
-                  [this] {
-                    disk_->Look();
-                    emit Said("Not saved: another program changed the file.");
-                  }}),
+      files_(
+          session_, library_, prompt_, background_,
+          {.opened =
+               [this](FileFlow::From from) {
+                 edits_.arrangement().Clear();  // of another document
+                 const std::string& path = session_.path();
+                 runs_.Hold(from == FileFlow::From::kLink ||
+                            (!path.empty() && !IsEmpty() && !known_.Has(path)));
+                 Opened(from == FileFlow::From::kCommand);
+                 emit FileChanged();
+               },
+           .refused = [this] { emit NothingCame(); },
+           .saved =
+               [this] {
+                 Know();
+                 emit FileChanged();       // Save As: another folder
+                 emit TemplatesChanged();  // or a template was written
+                 emit StateChanged();
+               },
+           .busy = [this](int change) { Busy(change); },
+           .say = [this](const std::string& text) { emit Said(text); },
+           .changed_on_disk =
+               [this] {
+                 disk_->Look();
+                 emit Said("Not saved: another program changed the file.");
+               }}),
       edits_(session_, library_, prompt_, background_, *canvas_,
              {.busy = [this](int change) { Busy(change); },
               .say = [this](const std::string& text) { emit Said(text); },
@@ -250,6 +250,7 @@ void Document::Connect() {
   connect(live_, &LivePane::ElementClicked, this,
           [this](const std::string& element) { GoTo(element); });
   connect(live_, &LivePane::WayWanted, this, [this] { MendAndRun(); });
+  connect(&runs_, &RunFlow::RunEnded, this, &Document::RunEnded);
   connect(&runs_, &RunFlow::RunEnded, this, [this] {
     if (const auto remedy = std::exchange(mending_, std::nullopt)) {
       edits_.Mend(*remedy, [this] { Do(Command::kRun); });

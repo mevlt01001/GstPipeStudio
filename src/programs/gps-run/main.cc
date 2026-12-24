@@ -63,8 +63,12 @@ int Usage(os::JsonOut& out, const std::string& message) {
   return 2;
 }
 
+std::string Words(const os::JsonOut& out, const engine::RunResult& result) {
+  return out.ForPerson() ? doc::Said(result) : wire::ToJson(result);
+}
+
 void Answer(os::JsonOut& out, const engine::RunResult& result) {
-  out.Line(out.ForPerson() ? doc::Said(result) : wire::ToJson(result));
+  out.Line(Words(out, result));
 }
 
 int Failed(os::JsonOut& out, const std::string& message) {
@@ -76,7 +80,10 @@ int Failed(os::JsonOut& out, const std::string& message) {
 struct Logged : engine::RunObserver {
   explicit Logged(const os::JsonOut& out) : out(out) {}
   const os::JsonOut& out;
-  void Log(const std::string& line) override { out.Log(line); }
+  void Log(const std::string& line) override {
+    os::StillEnding();
+    out.Log(line);
+  }
   void Finished(const engine::RunResult&) override {}
 };
 
@@ -133,6 +140,10 @@ int main(int argc, char** argv) {
 
   // The run.
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
+  os::ForceEndSays(out, Words(out, engine::Hangs()));
+  if (options.timeout_ms > 0) {  // also while an element blocks at its start
+    os::ForceEndIn(options.timeout_ms + engine::policy::kStopForceKillMs);
+  }
   engine::LocalEngine engine;
   if (out.ForPerson()) {
     out.Line("Running " + path + ". Ctrl+C ends it.");
@@ -144,7 +155,9 @@ int main(int argc, char** argv) {
       [&] {
         const bool stop = os::StopRequested();
         if (stop && !told) {
-          out.Line("Ending: what it writes is finished first.");
+          out.Line(
+              "Ending: what it writes is finished first. Ctrl+C again ends it "
+              "at once.");
         }
         told = told || stop;
         return stop;

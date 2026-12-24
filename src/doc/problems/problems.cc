@@ -144,14 +144,15 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
 
 std::optional<Problem> ProblemOf(const engine::RunResult& ended) {
   using End = engine::RunResult::End;
-  if (ended.end == End::kEos || ended.end == End::kInterrupted) {
+  const bool stopped = ended.end == End::kInterrupted;
+  if (ended.end == End::kEos || (stopped && ended.message.empty())) {
     return std::nullopt;
   }
   return Problem{ended.element,
                  ended.message.empty() ? "The run ended, and nothing says why."
                                        : Sentence(ended.message, ended.element),
                  "",
-                 true,
+                 !stopped,
                  std::nullopt,
                  os::InstallCommand(ended.absent)};
 }

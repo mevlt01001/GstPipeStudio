@@ -148,6 +148,13 @@ struct Readiness {
                        // pipeline still gets somewhere
 };
 
+// How an end sent with SendEos() gets on.
+struct Ending {
+  std::uint64_t arrived = 0;  // buffers, in all sinks since the beginning
+  bool sources_ended = true;  // each has sent its last one
+  std::string writes;         // the first element that writes a file, "" none
+};
+
 class LivePipeline {
  public:
   struct CreateResult {
@@ -164,14 +171,20 @@ class LivePipeline {
   LivePipeline(const LivePipeline&) = delete;
   LivePipeline& operator=(const LivePipeline&) = delete;
 
-  bool Play();   // false when GStreamer refused at once; the bus tells why
-  bool Pause();  // the same
-  void Start();  // PAUSED, then PLAYING; a validation's start (see IsLive)
+  // These are false when GStreamer refused at once; the bus tells why, unless
+  // the element said nothing.
+  bool Play();
+  bool Pause();
+  bool Start();  // PAUSED, then PLAYING; a validation's start (see IsLive)
+  // After a refusal nobody explained: each is asked again, alone, and the one
+  // that refuses is named; "" none. Then there is only Stop().
+  std::string Refusing();
   bool IsLive() const;  // Start() found a live pipeline (no preroll)
   std::optional<BusEvent> PollBus(
       int timeout_ms);  // nullopt when nothing came in time
   bool SendEos();  // false while the pipeline is still starting: ask again (the
                    // host's own ports have ended already, that is no harm)
+  Ending ending() const;         // how far that has come
   void CheckMissing();        // planned pads still absent now count as missing
   Snapshot snapshot() const;  // safe from any thread
   Readiness readiness() const;  // safe from any thread

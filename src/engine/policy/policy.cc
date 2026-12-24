@@ -18,6 +18,11 @@ namespace gps::engine::policy {
 
 bool TimeoutInRange(std::int64_t ms) { return ms >= 1 && ms <= kMaxTimeoutMs; }
 
+bool MayFinish(double stopped_ms, double arrived_ms, bool sources_ended) {
+  return stopped_ms <= kFinishMostMs && arrived_ms <= kEosWaitMs &&
+         (sources_ended || stopped_ms <= kEosWaitMs);
+}
+
 std::variant<std::int64_t, std::string> TimeoutFromText(
     const std::string& text) {
   char* end = nullptr;

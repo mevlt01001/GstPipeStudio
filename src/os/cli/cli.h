@@ -33,6 +33,7 @@ class JsonOut {
   void Log(const std::string& line) const;
 
  private:
+  friend void ForceEndSays(const JsonOut& out, const std::string& line);
   void Write(const std::string& text) const;
   int saved_ = 1;
   bool for_person_ = false;
@@ -52,8 +53,17 @@ bool Answered(int argc, char** argv, std::string help,
               const std::string& gstreamer);
 
 // SIGINT and SIGTERM set StopRequested(); force_end_ms after the first one the
-// process ends (SIGALRM's default action).
+// process ends by force, with 1 and the words of ForceEndSays(). A second
+// Ctrl+C ends it at once.
 void CatchStopSignals(std::int64_t force_end_ms);
+// Without a signal: by force in after_ms, unless it has ended by then.
+void ForceEndIn(std::int64_t after_ms);
+// It still ends as it was asked to: what is left until the forced end is at
+// least force_end_ms again. From any thread; nothing while no end was asked
+// for.
+void StillEnding();
+// What a forced end leaves on stdout, for whoever reads the answer: one line.
+void ForceEndSays(const JsonOut& out, const std::string& line);
 bool StopRequested();
 // True when stdin's other end was closed: the process that feeds this one went
 // away.

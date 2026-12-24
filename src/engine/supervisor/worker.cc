@@ -26,6 +26,8 @@
 namespace gps::engine::supervised {
 namespace {
 
+const char* const kCutOffText =
+    "cut off before its end: a file it was writing may not be complete";
 const char* const kHung = "the engine worker stopped answering and was ended";
 
 }  // namespace
@@ -87,7 +89,8 @@ void Worker::Send(std::string& text) {
 
 Answer Worker::Ask(const wire::Request& request,
                    const std::function<void(const std::string&)>& log,
-                   const std::function<bool()>& stop, std::int64_t watchdog_ms,
+                   const std::function<Asked()>& asked,
+                   std::int64_t watchdog_ms,
                    const std::function<void(const MetricsSample&)>& sample) {
   auto say = [&](const std::string& line) {
     if (log) log(line);
@@ -101,8 +104,15 @@ Answer Worker::Ask(const wire::Request& request,
   bool open = true;
   while (open) {
     Send(unsent);
+    const Asked now = asked ? asked() : Asked::kGoOn;
+    if (now == Asked::kCutOff) {
+      Kill();
+      a.stopped = true;
+      a.failure = kCutOffText;
+      return a;
+    }
     if (!a.stopped &&
-        ((stop && stop()) ||
+        (now == Asked::kEnd ||
          (watchdog_ms > 0 && os::MsSince(begin) >= watchdog_ms))) {
       process_->Signal(SIGTERM);
       a.stopped = true;
@@ -123,6 +133,7 @@ Answer Worker::Ask(const wire::Request& request,
       const auto line = out_.Next();
       if (!line) break;
       auto frame = wire::Frame::Of(*line);
+      if (a.stopped && frame) term_at = os::Now();  // it does not hang
       if (frame && frame->kind() == wire::Frame::Kind::kLog) {
         say(frame->text());
       } else if (frame && frame->kind() == wire::Frame::Kind::kSample) {

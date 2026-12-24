@@ -27,10 +27,10 @@
 #include "doc/view/view.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
-#include "model/padkey/padkey.h"
 #include "model/capswords/capswords.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
 #include "qtui/background.h"
@@ -210,6 +210,7 @@ void RunFlow::Fill(doc::Facts& facts) const {
   facts.problems = problems_;
   facts.held = held();
   facts.slow_start = slow_ && validating();
+  facts.stopping = stopping_;
   facts.running_ms = running() ? static_cast<double>(playing_.elapsed()) : 0;
   facts.ended = ended_;
 }
@@ -319,6 +320,7 @@ std::optional<std::string> RunFlow::Run() {
   explainer_.emplace(std::get<model::Plan>(plan));
   run_.emplace(engine_.Run(std::get<model::Plan>(plan), {}, options,
                            std::make_shared<Observer>(this)));
+  stopping_ = false;
   playing_.start();
   tick_.start(kTickMs);
   emit RunBegan();
@@ -327,7 +329,10 @@ std::optional<std::string> RunFlow::Run() {
 }
 
 void RunFlow::Stop() {
-  if (run_) run_->Stop();
+  if (!run_) return;
+  run_->Stop();
+  stopping_ = true;
+  emit Changed();
 }
 
 void RunFlow::EndNow() {
@@ -367,7 +372,7 @@ void RunFlow::Finished(const engine::RunResult& result) {
   }
   emit RunEnded();
   if (problem) {
-    schedule_.Cancel();         // what a check finds would go over this
+    schedule_.Cancel();        // what a check finds would go over this
     emit Checked(true, true);  // the run was asked for
   }
   Schedule();

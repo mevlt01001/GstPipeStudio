@@ -40,6 +40,15 @@ struct RunResult {
   std::vector<os::Absent> absent{};  // what the plan needs and is not installed
 };
 
+// What is said of a run that did not end when it should have.
+inline RunResult Hangs() {
+  return {RunResult::End::kError,
+          "it did not end when it was asked to: an element hangs",
+          "",
+          0,
+          {}};
+}
+
 // What went through one plan element since the sample before; a negative number
 // is unknown.
 struct ElementMetrics {
@@ -114,6 +123,7 @@ class RunHandle {
       control_->Wait();
     }
   }
+  // What it writes is finished first. Asked again, it is cut off where it is.
   void Stop() { control_->Stop(); }
   RunResult Wait() { return control_->Wait(); }
   // Waits, and stops the run the first time should_stop() is true; it is asked

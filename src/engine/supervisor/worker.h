@@ -33,6 +33,8 @@ constexpr std::int64_t kQueryTimeoutMs =
     30000;  // the registry's questions, plugin files included; an import
             // besides its probe
 
+enum class Asked { kGoOn, kEnd, kCutOff };  // of a worker, while it works
+
 struct Answer {
   std::optional<wire::Frame>
       frame;  // the result or error line; empty when the worker gave none
@@ -52,12 +54,13 @@ class Worker {
 
   bool Alive();
   // Sends the request and reads until its result or error line. Log lines and
-  // stderr lines go to log, a run's samples to sample (both may be empty). When
-  // stop() turns true or watchdog_ms (0 = none) passes, SIGTERM is sent and the
-  // answer still waited for, kKillAfterTermMs at most.
+  // stderr lines go to log, a run's samples to sample (both may be empty). At
+  // kEnd, or when watchdog_ms (0 = none) passes, SIGTERM is sent and the answer
+  // still waited for: kKillAfterTermMs since it last said something. At kCutOff
+  // it is killed.
   Answer Ask(const wire::Request& request,
              const std::function<void(const std::string&)>& log,
-             const std::function<bool()>& stop, std::int64_t watchdog_ms,
+             const std::function<Asked()>& asked, std::int64_t watchdog_ms,
              const std::function<void(const MetricsSample&)>& sample = {});
 
  private:

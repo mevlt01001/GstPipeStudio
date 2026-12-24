@@ -14,8 +14,8 @@
 #include <variant>
 #include <vector>
 
-#include <QApplication>
 #include <QAction>
+#include <QApplication>
 #include <QCloseEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -310,6 +310,17 @@ Dock& Window::dock() const {
 }
 
 void Window::closeEvent(QCloseEvent* event) {
+  // What a run writes is finished first: the window closes when it has ended.
+  // Closed again meanwhile, the run is cut off.
+  for (Document* d : Documents()) {
+    if (!d->running()) continue;
+    connect(d, &Document::RunEnded, this, &QWidget::close,
+            static_cast<Qt::ConnectionType>(Qt::QueuedConnection |
+                                            Qt::UniqueConnection));
+    d->Do(Command::kStop);
+    event->ignore();
+  }
+  if (!event->isAccepted()) return;
   for (ElementStudio* studio : Studios()) {
     if (studio->unwritten()) tabs_->setCurrentWidget(studio);
     if (!studio->AskLeave()) {
@@ -319,7 +330,7 @@ void Window::closeEvent(QCloseEvent* event) {
   }
   for (Document* d : Documents()) {
     if (backups_ && d->KeepBackup()) continue;  // asks nothing
-    tabs_->setCurrentWidget(d);  // the one asked about is shown
+    tabs_->setCurrentWidget(d);                 // the one asked about is shown
     if (!d->AskDiscard()) {
       event->ignore();
       return;
@@ -591,8 +602,8 @@ Document* Window::AddDocument() {
   auto* d = new Document({library_, folders_.template_libraries, *prompt_,
                           folders_.packaging, [this] { return ready_.ready; },
                           backups_ ? &*backups_ : nullptr, folders_.known,
-                          folders_.projects,
-                          [this] { return finder_->own(); }, folders_.home});
+                          folders_.projects, [this] { return finder_->own(); },
+                          folders_.home});
   int number = 1;  // the first no other unnamed one has
   const std::vector<Document*> open = Documents();
   while (std::ranges::any_of(open, [number](const Document* each) {
@@ -673,9 +684,10 @@ void Window::Import(const std::optional<std::string>& pasted) {
   if (!begun) {
     Close(&d);
   } else if (!d.idle()) {
-    connect(&d, &Document::NothingCame, this, [this, &d] { Close(&d); },
-            static_cast<Qt::ConnectionType>(Qt::QueuedConnection |
-                                            Qt::SingleShotConnection));
+    connect(
+        &d, &Document::NothingCame, this, [this, &d] { Close(&d); },
+        static_cast<Qt::ConnectionType>(Qt::QueuedConnection |
+                                        Qt::SingleShotConnection));
   }
 }
 
