@@ -6,6 +6,7 @@ anything from another server: tests/site/site_test.py <build-site>
 
 import html.parser
 import pathlib
+import re
 import sys
 import urllib.parse
 
@@ -42,6 +43,13 @@ def main():
   pages = {f: Page(f) for f in root.rglob('*.html')}
   wrong = []
   checked = 0
+  # The software centres show the window's picture from here.
+  package = pathlib.Path(__file__).resolve().parents[2] / 'packaging'
+  for told in package.glob('*.metainfo.xml'):
+    for to in re.findall(r'<image>(.*?)</image>', told.read_text()):
+      checked += 1
+      if not (to.startswith(SITE) and (root / to[len(SITE):]).is_file()):
+        wrong.append(f'{told.name}: {to} is not on the site')
   for file, page in pages.items():
     where = file.relative_to(root)
     text = file.read_text()

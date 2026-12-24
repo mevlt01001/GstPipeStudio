@@ -25,7 +25,8 @@ elements do not fit, the link is there and Problems says why, with a button for 
 ## Links that come later
 
 `decodebin`, `rtspsrc` and the demuxers make their outputs only when data arrives: they have to look into the file or ask the camera
-first. To find them, an import plays the pipeline for a second. When the file or the camera is not there, the links are taken from the
+first. To find them, an import plays the pipeline for a second, so bring only
+commands you trust. When the file or the camera is not there, the links are taken from the
 command itself, and the next check tells you when they turn out different.
 
 ## And back

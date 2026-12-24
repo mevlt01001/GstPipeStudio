@@ -3,6 +3,9 @@
 A check starts the pipeline for a moment, shows nothing and touches no file. It runs by itself after each change, when you press **Check**
 (F5), or in a terminal: `gps-check pipeline.conf`.
 
+A file or a link that is new on this computer is only shown. Look it over, then press **Check**: that starts its elements, which may open a
+camera or a connection. From then on it is checked like your own.
+
 **Problems** lists what it found. Click a line and the box or link it is about is shown.
 
 ## The usual ones
