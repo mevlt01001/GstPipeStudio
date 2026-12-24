@@ -17,6 +17,8 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "json/json.h"
 #include "os/files/files.h"
@@ -34,6 +36,13 @@ std::string Now() {
   strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%S", &utc);
   std::snprintf(out, sizeof out, "%s.%03ldZ", text, t.tv_nsec / 1'000'000);
   return out;
+}
+
+// The other way; 0 when it is no such time.
+std::int64_t SecondsOf(const std::string& written) {
+  tm utc{};
+  if (strptime(written.c_str(), "%Y-%m-%dT%H:%M:%S", &utc) == nullptr) return 0;
+  return timegm(&utc);
 }
 
 // The last `size` bytes of a file.
@@ -62,6 +71,28 @@ std::int64_t LastNumber(int fd, off_t length) {
     }
     if (size >= length) return 0;
   }
+}
+
+// nullopt: a line in which nothing was done, or that cannot be read.
+std::optional<Done> DoneOf(const std::string& line) {
+  // Most lines are long and tell of nothing; they are not taken apart.
+  if (line.find("\"told\":\"") == std::string::npos ||
+      line.find("\"told\":\"\"}") != std::string::npos) {
+    return std::nullopt;
+  }
+  const auto entry = json::Parse(line);
+  const auto text = [&](const char* key) {
+    const json::Value* v = entry ? entry->Find(key) : nullptr;
+    std::string out = v ? v->text : "";
+    // A client's words: nothing in them steers the terminal they are shown in.
+    std::ranges::replace_if(
+        out, [](unsigned char c) { return c < ' ' || c == 0x7F; }, ' ');
+    return out;
+  };
+  const json::Value* ok = entry ? entry->Find("ok") : nullptr;
+  if (text("told").empty()) return std::nullopt;
+  return Done{SecondsOf(text("timestamp")), text("clientName"), text("told"),
+              ok && ok->boolean, text("mode") == "window"};
 }
 
 // Closes the file, and with it lets go of the lock.
@@ -123,6 +154,8 @@ std::optional<std::string> AuditLog::Record(const Entry& entry) {
       .Boolean(entry.ok)
       .Key("errorSummary")
       .String(entry.error)
+      .Key("told")
+      .String(entry.told)
       .End();
   const std::string line = (last.empty() || last == "\n" ? "" : "\n") +
                            w.str() +
@@ -132,6 +165,29 @@ std::optional<std::string> AuditLog::Record(const Entry& entry) {
   return n == static_cast<ssize_t>(line.size())
              ? std::nullopt
              : std::optional<std::string>("cannot write all of " + path);
+}
+
+std::vector<Done> AuditLog::Last(size_t most) const {
+  std::vector<Done> out;
+  const std::string path = folder_ + "/mcp_audit.jsonl";
+  const File file{::open(path.c_str(), O_RDONLY | O_CLOEXEC)};
+  struct stat st{};
+  if (file.fd < 0 || fstat(file.fd, &st) != 0) return out;
+  for (off_t size = 1 << 20;; size *= 4) {  // answers can be long
+    out.clear();
+    const std::string text = Tail(file.fd, st.st_size, size);
+    size_t end = text.size();
+    while (end > 0 && out.size() < most) {
+      const size_t before = text.rfind('\n', end - 1);
+      if (before == std::string::npos && size < st.st_size) break;
+      const size_t start = before == std::string::npos ? 0 : before + 1;
+      if (auto done = DoneOf(text.substr(start, end - start))) {
+        out.push_back(*std::move(done));
+      }
+      end = start == 0 ? 0 : start - 1;
+    }
+    if (out.size() == most || size >= st.st_size) return out;
+  }
 }
 
 }  // namespace gps::ai

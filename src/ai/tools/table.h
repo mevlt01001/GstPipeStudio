@@ -25,14 +25,24 @@ using calls::Argument;
 struct Answer {
   std::string text;
   bool ok = true;
+  std::string told = {};  // what was done, when more can be said than its deed
 };
 using Run = Answer(const Studio& studio, const json::Value& arguments,
                    const Stop& stop);
 
+// What a tool does to the document or to files, for the user to read later:
+// "built the element grey", "could not build the element grey: why".
+struct Deed {
+  std::string done, verb;  // "built", "build"
+  std::string what;        // "the element {/id}": a JSON pointer into what the
+                           // tool is asked with; of a path, the file's name
+  bool None() const { return done.empty(); }
+};
+
 struct Tool {
   std::string name, help;
   std::vector<Argument> arguments;
-  bool changes;  // the document or files; playing a pipeline may (a filesink)
+  Deed deed;  // none: it only looks. Playing a pipeline is one: it may write
   Run* run;
   Use document = Use::kNothing;
 };

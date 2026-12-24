@@ -3,6 +3,7 @@
 //   gps-mcp [--headless] [--audit-dir <folder>]
 //   gps-mcp --client-status | --install-client <id|all> | --uninstall-client
 //   <id|all>  [--home <folder>] [--command <path>]
+//   gps-mcp --activity [--audit-dir <folder>]
 // One JSON-RPC message a line on stdin and stdout; logs on stderr. It ends when
 // stdin does, after everything asked was answered; SIGINT and SIGTERM end it at
 // once. The second form serves nobody: it registers the first with AI clients.
@@ -11,6 +12,7 @@
 // SPDX-License-Identifier: MIT
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <functional>
 #include <map>
 #include <optional>
@@ -57,6 +59,8 @@ const char* const kUsage =
     "  --install-client <id|all>    Registers it; all: with those that are "
     "here\n"
     "  --uninstall-client <id|all>  Takes it out again\n"
+    "  --activity                   What they did here, the last thing "
+    "first\n"
     "  --home <folder>              The user's folder, when it is another one\n"
     "  --command <path>             The program to register, when it is not "
     "this one\n";
@@ -65,7 +69,7 @@ const char* const kUsage =
 constexpr std::int64_t kForceEndMs = 10'000;
 
 struct Options {
-  bool help = false, status = false, headless = false;
+  bool help = false, status = false, headless = false, activity = false;
   std::map<std::string, std::string> values{{"--audit-dir", ""},
                                             {"--install-client", ""},
                                             {"--uninstall-client", ""},
@@ -86,6 +90,8 @@ std::optional<Options> OptionsIn(const std::vector<std::string>& arguments) {
       o.help = true;
     } else if (a == "--client-status") {
       o.status = true;
+    } else if (a == "--activity") {
+      o.activity = true;
     } else if (option != o.values.end() && equals != std::string::npos) {
       option->second = a.substr(equals + 1);
     } else if (option != o.values.end() && i + 1 < arguments.size()) {
@@ -184,7 +190,29 @@ int Clients(const Options& options) {
                 command.empty() || command == "gps-mcp" ? own.mcp : command);
 }
 
+// ---- what they did
+
+int Activity(const std::string& audit_folder) {
+  constexpr size_t kMost = 50;
+  const auto all = ai::AuditLog(audit_folder).Last(kMost);
+  if (all.empty()) std::puts("No AI client has done anything here yet.");
+  for (const ai::Done& done : all) {
+    const std::time_t at = done.at;
+    std::tm local{};
+    localtime_r(&at, &local);
+    char when[32];
+    std::strftime(when, sizeof when, "%Y-%m-%d %H:%M", &local);
+    std::printf("%s  %-14s %s\n", when, done.who.c_str(), done.told.c_str());
+  }
+  return 0;
+}
+
 // ---- the server
+
+std::string AuditFolder(const Options& options) {
+  const std::string& given = options["--audit-dir"];
+  return given.empty() ? os::places().mcp_audit : given;
+}
 
 int Serve(const std::string& audit_folder, bool headless) {
   os::JsonOut out;
@@ -199,7 +227,7 @@ int Serve(const std::string& audit_folder, bool headless) {
   engine::SupervisorEngine engine(
       {places.worker, {forge::Binaries(places.plugins)}});
   doc::Session session(engine, places.TemplateLibraries(), places.projects);
-  ai::AuditLog log(audit_folder.empty() ? places.mcp_audit : audit_folder);
+  ai::AuditLog log(audit_folder);
   forge::Workshop workshop(engine, {places.plugins, places.element_sdk});
   ai::Desk desk(session, headless ? "" : places.window);
   ai::Server server({session, engine, workshop, places.package_kit, &desk}, log,
@@ -231,5 +259,6 @@ int main(int argc, char** argv) {
       !(*options)["--uninstall-client"].empty()) {
     return Clients(*options);
   }
-  return Serve((*options)["--audit-dir"], options->headless);
+  if (options->activity) return Activity(AuditFolder(*options));
+  return Serve(AuditFolder(*options), options->headless);
 }

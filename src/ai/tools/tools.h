@@ -42,6 +42,7 @@ class Server {
     Reply reply;
     std::string target;      // which tool, resource or prompt
     std::string error = {};  // "": it went well
+    std::string told = {};   // for the user; "": nothing was done
   };
   Outcome outcome(const Request& request, const std::function<bool()>& stop);
   std::string Initialize(const json::Value& params);
