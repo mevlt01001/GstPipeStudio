@@ -1,8 +1,7 @@
 // trend.h – a run's samples, kept for the window to show.
 // Secret: what is kept of a run (the last kKept samples of each element), how a
-// rate is made of counts, what a box shows of the elements drawn in it (their
-// worst), which numbers are worth a chart and what each means, and how a
-// measured number is written and scaled.
+// rate is made of counts, what each number is called and what it means, and how
+// a measured number is written and scaled.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_TREND_TREND_H_
 #define GPS_DOC_TREND_TREND_H_
@@ -30,18 +29,15 @@ enum class Metric {
   kOutputRate
 };
 inline constexpr std::size_t kMetricCount = 7;
-std::array<Metric, kMetricCount> AllMetrics();
-std::string_view NameOf(Metric metric);   // "Processing (ms)": a column
-std::string_view TitleOf(Metric metric);  // "Processing": a chart
-std::string_view UnitOf(Metric metric);   // "ms"
+std::array<Metric, kMetricCount> AllMetrics();  // as they are listed
+std::string_view TitleOf(Metric metric);        // "Works for"
+std::string_view UnitOf(Metric metric);         // "ms"
 // What the number tells, in a sentence for someone new to GStreamer.
 std::string_view WhatOf(Metric metric);
-// The numbers worth watching on a chart, the most telling first; the rest
-// (pending, input rate) only in the table.
-std::vector<Metric> ChartMetrics();
 // Three figures at most, never in the locale's way: "28.0", "1.25",
 // "0.042", "1250"; "0" for zero; "—" when it is unknown (negative).
 std::string Number(double value);
+std::string Said(Metric metric, double value);  // "6.1 ms"; "": unknown
 // The top of a chart's scale: 1, 2, 2.5 or 5 times a power of ten, at least
 // highest; 1 when nothing above zero is known.
 double ScaleTop(double highest);
@@ -78,11 +74,6 @@ class Trend {
     bool operator==(const Timed&) const = default;
   };
   std::vector<Timed> Series(const std::string& element, Metric metric) const;
-  // The lines under each box: the worst processing, drop and age of the last
-  // sample over the elements drawn in it. owners: element -> its box; one not
-  // there is its own box.
-  std::map<std::string, std::vector<std::string>> Notes(
-      const std::map<std::string, std::string>& owners) const;
 
  private:
   double last_elapsed_ms_ = 0;
@@ -90,9 +81,6 @@ class Trend {
   std::vector<std::string> order_;
   std::map<std::string, std::deque<Point>> kept_;
 };
-
-// What the lines of Notes mean, for someone who does not know the words.
-std::string NotesHelp();
 
 }  // namespace gps::doc
 

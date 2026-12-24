@@ -5,7 +5,6 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -55,18 +54,8 @@ int main() {
   GPS_CHECK(kept.size() == Trend::kKept && kept.back().value == 199);
   GPS_CHECK_EQ(kept.back().ms, 1199.0);
 
-  std::puts("-- notes: a box's worst; a template's box says Max");
   t.Clear();
   GPS_CHECK(t.empty() && t.rows().empty());
-  ElementMetrics x = Of("x", 1.25, 0), y = Of("y", 3, 0), k = Of("k", -1, 0);
-  x.drop_rate_percent = 5;
-  t.Add(MetricsSample{250, {x, y, k}});
-  const auto notes = t.Notes({{"x", "cam#1"}, {"y", "cam#1"}});
-  GPS_CHECK_EQ(notes.size(), 2U);
-  GPS_CHECK((notes.at("cam#1") ==
-             std::vector<std::string>{"Max processing  3 ms",
-                                      "Max dropped  5 %", "Max latency  —"}));
-  GPS_CHECK_EQ(notes.at("k")[0], "Processing  —");
 
   std::puts("-- numbers and names");
   using gps::doc::Number;
@@ -86,11 +75,12 @@ int main() {
   GPS_CHECK_EQ(ScaleTop(100), 100.0);
   GPS_CHECK_EQ(ScaleTop(0), 1.0);
   GPS_CHECK_EQ(ScaleTop(-1), 1.0);
-  GPS_CHECK(gps::doc::ChartMetrics().front() == Metric::kOutputRate);
   for (Metric m : gps::doc::AllMetrics()) {
     GPS_CHECK(!gps::doc::WhatOf(m).empty() && !gps::doc::TitleOf(m).empty());
   }
-  GPS_CHECK_EQ(gps::doc::NameOf(Metric::kInputRate), "Input (buffers/s)");
+  GPS_CHECK_EQ(gps::doc::Said(Metric::kProcessing, 6.12), "6.12 ms");
+  GPS_CHECK_EQ(gps::doc::Said(Metric::kInputRate, 25), "25 /s");
+  GPS_CHECK_EQ(gps::doc::Said(Metric::kAge, -1), "");
   GPS_CHECK_EQ(gps::doc::AllMetrics().size(), gps::doc::kMetricCount);
   return gps::testing::Finish("trend_test");
 }

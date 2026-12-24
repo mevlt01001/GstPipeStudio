@@ -18,11 +18,13 @@
 namespace gps::model {
 
 struct StockItem {
-  std::string name;  // a factory's, or a template's
+  std::string name;           // a factory's, or a template's
   Kind kind = Kind::kFilter;  // kTemplate: name is a template's
   std::string words;          // what it does, in a few words
   std::string more;           // its long name and class; "": nothing to add
   bool nvidia = false;
+  std::string typed = "";  // what one may type for it: "webcam usb"
+  bool everyday = false;
 };
 struct StockGroup {
   std::string title;

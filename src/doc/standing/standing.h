@@ -1,4 +1,4 @@
-// standing.h – how a pipeline is just then, in a word and in a sentence.
+// standing.h – how what is in front is just then, in a word and in a sentence.
 // Secret: which of several things that are so is told, and the words. The top
 // bar has the word, the strip below the canvas the sentence.
 // SPDX-License-Identifier: MIT
@@ -34,6 +34,18 @@ struct Facts {
 };
 
 Standing StandingOf(const Facts& facts);
+
+// Of an element of one's own, in its studio.
+struct ElementFacts {
+  int errors = 0;
+  int warnings = 0;
+  std::string first;      // the first of them, in words
+  std::string unchecked;  // why the compiler could not look; "": it could
+  bool building = false;
+  bool checking = false;
+};
+Standing StandingOf(const ElementFacts& facts);
+
 std::string ClockOf(double ms);  // "0:42", "1:05:09"
 
 }  // namespace gps::doc

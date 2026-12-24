@@ -35,15 +35,25 @@ enum class Command {
   kDuplicate,
   kDelete,
   kSelectAll,
-  kSettings,  // the choices the studio keeps
-  kArrange,   // the layout places every box again
-  kValidate,
+  kFind,        // boxes of the pipeline, by what is typed
+  kSettings,    // the choices the studio keeps
+  kArrange,     // the layout places every box again
+  kSetOutside,  // what whoever runs the pipeline can set, listed
+  kValidate,    // "Check": it is played for a moment, unseen
   kRun,
   kStop,
+  kPalette,     // commands and elements, found by typing
+  kTogglePane,  // Problems, Live or Log, below the canvas
+  kZoomIn,
+  kZoomOut,
+  kActualSize,
+  kFit,
+  kNextTab,
+  kPreviousTab,
 };
 std::span<const Command> All();
 
-// What the last validation said; Run needs kReady.
+// What the last check said; Run needs kReady.
 enum class Verdict { kNone, kProblem, kIncomplete, kReady };
 
 struct State {

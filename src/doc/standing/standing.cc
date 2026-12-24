@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "doc/standing/standing.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -15,6 +16,11 @@ namespace {
 
 using commands::Verdict;
 using End = engine::RunResult::End;
+
+std::string OneLine(std::string text) {
+  std::ranges::replace(text, '\n', ' ');
+  return text;
+}
 
 std::string Count(int problems) {
   return std::to_string(problems) + (problems == 1 ? " problem" : " problems");
@@ -46,7 +52,10 @@ std::string ClockOf(double ms) {
 
 Standing StandingOf(const Facts& facts) {
   const commands::State& s = facts.state;
-  if (!s.engine_ready) return {Tone::kWarning, "", "GStreamer is not ready."};
+  if (!s.engine_ready) {
+    if (!facts.work.empty()) return {Tone::kQuiet, "", facts.work + "…"};
+    return {Tone::kWarning, "", "GStreamer is not ready."};
+  }
   if (s.running) {
     return {Tone::kLive, "Running " + ClockOf(facts.running_ms),
             "Playing. Stop it to change the pipeline."};
@@ -90,6 +99,26 @@ Standing StandingOf(const Facts& facts) {
       break;
   }
   return {Tone::kQuiet, "Not checked", "Not checked yet: press Check."};
+}
+
+Standing StandingOf(const ElementFacts& facts) {
+  if (facts.building) {
+    return {Tone::kQuiet, "Building…", "Building it…", true};
+  }
+  if (facts.errors > 0) {
+    return {Tone::kError, Count(facts.errors),
+            Count(facts.errors) + (facts.errors == 1 ? ": " : ", the first: ") +
+                OneLine(facts.first)};
+  }
+  if (facts.checking) return {Tone::kQuiet, "Checking…", "Checking its C++…"};
+  if (!facts.unchecked.empty()) {
+    return {Tone::kWarning, "Not checked",
+            "Its C++ is not checked. " + OneLine(facts.unchecked)};
+  }
+  if (facts.warnings > 0) {
+    return {Tone::kWarning, "Checked", OneLine(facts.first)};
+  }
+  return {Tone::kGood, "Checked", "No problems. Ready to build."};
 }
 
 }  // namespace gps::doc

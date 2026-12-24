@@ -19,7 +19,9 @@ namespace gps::model {
 namespace {
 
 StockItem Template(const std::string& name) {
-  return {name, Kind::kTemplate, "A pipeline of yours, as one box", "", false};
+  return {name, Kind::kTemplate, "A pipeline of yours, as one box",
+          "",   false,           "template",
+          true};
 }
 
 }  // namespace
@@ -55,8 +57,11 @@ Stock::Stock(const std::vector<FactoryEntry>& factories,
 StockItem Stock::ItemOf(const FactoryEntry& f) const {
   std::string more = f.long_name;
   if (!f.klass.empty()) more += (more.empty() ? "" : "\n") + f.klass;
-  return {f.factory, own_.contains(f.factory) ? Kind::kOwn : KindOf(f),
-          WhatItDoes(f), std::move(more), f.nvidia};
+  const Everyday* e = EverydayOf(f.factory);
+  return {f.factory,     own_.contains(f.factory) ? Kind::kOwn : KindOf(f),
+          WhatItDoes(f), std::move(more),
+          f.nvidia,      e ? std::string(e->search) : "",
+          e != nullptr};
 }
 
 std::vector<StockItem> Stock::Found(const FactoryFilter& filter) const {

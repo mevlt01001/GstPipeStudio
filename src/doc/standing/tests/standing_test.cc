@@ -66,5 +66,20 @@ int main() {
   s = StandingOf(f);
   GPS_CHECK(s.sentence == "Exporting…" && s.can_cancel);
   GPS_CHECK_EQ(gps::doc::ClockOf(3909000), "1:05:09");
+
+  std::puts("-- an element of one's own: built, wrong, not looked at, right");
+  gps::doc::ElementFacts e;
+  GPS_CHECK(StandingOf(e).tone == Tone::kGood);
+  e.warnings = 1;
+  e.first = "unused\nvariable";
+  GPS_CHECK_EQ(StandingOf(e).sentence, "unused variable");
+  e.unchecked = "There is no compiler.";
+  GPS_CHECK(Contains(StandingOf(e).sentence, "not checked. There is no"));
+  e.checking = true;
+  GPS_CHECK_EQ(StandingOf(e).word, "Checking…");
+  e.errors = 2;
+  GPS_CHECK(Contains(StandingOf(e).sentence, "2 problems, the first: unused"));
+  e.building = true;
+  GPS_CHECK(StandingOf(e).can_cancel);
   return gps::testing::Finish("standing_test");
 }
