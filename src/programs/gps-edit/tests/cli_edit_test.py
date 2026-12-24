@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 GPS_EDIT = sys.argv[1]
 failed = []
@@ -108,6 +109,28 @@ with tempfile.TemporaryDirectory() as tmp:
     check(run("restore", doc, "yesterday")[0] == 1, "no such version")
     run("edit", doc, '[{"op":"remove_element","element":"fakesink_1"}]')
 
+    print("-- picture: into a file or on stdout, whatever the values are, without what is private")
+    shown = os.path.join(tmp, "shown.conf")
+    open(shown, "w").write("[gstpipestudio]\nversion=1\n[element:cam]\nfactory=rtspsrc\nprop.location=rtsp://ana:1234@10.0.0.5/door\n"
+                           "[element:out]\nfactory=filesink\nprop.location=</svg><script>&\"\n"
+                           "[link:0]\nsrc=cam\nsrcpad=stream_%u#0\nsink=out\nsinkpad=sink\n")
+    svg = os.path.join(tmp, "shown.svg")
+    code, drawn = run("picture", shown, svg)
+    check(code == 0 and drawn["path"] == svg and
+          drawn["takenOut"] == ["the user name and password in cam's location"], f"picture: {drawn}")
+    picture = open(svg).read()
+    texts = [t for e in ET.fromstring(picture).iter() for t in e.itertext()]
+    check('</svg><script>&"' in texts and "rtsp://10.0.0.5/door" in texts and "1234" not in picture, f"drawn: {texts}")
+    p = subprocess.run([GPS_EDIT, "picture", shown], capture_output=True, text=True, timeout=60,
+                       env={**os.environ, "GPS_USER_DIR": user})
+    check(p.returncode == 0 and p.stdout == picture + "\n" and "the user name and password" in p.stderr,
+          f"on stdout: {p.stdout[:200]!r} {p.stderr!r}")
+    check("prefers-color-scheme" in picture, "light and dark")
+    run("picture", "--dark", shown, svg)
+    check("prefers-color-scheme" not in open(svg).read(), "only dark")
+    before = open(shown).read()
+    check(run("picture", shown, shown)[0] == 2 and open(shown).read() == before, "never over the pipeline")
+
     print("-- backups: listed, recovered into a file of their own, discarded")
     backups = os.path.join(user, "state", "backups")
     os.makedirs(backups)
@@ -157,9 +180,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("[conf p.conf]" in open(os.path.join(project, "proj.gpsproj")).read(), "the project knows it")
 
     print("-- usage")
-    for args in ((), ("edit", doc), ("edit", doc, "{not json"), ("show",), ("fly", doc)):
+    for args, says in (((), "--help"), (("edit", doc), "gps-edit edit <pipeline.conf> <operations"),
+                       (("edit", doc, "{not json"), "a JSON list"), (("show",), "gps-edit show <pipeline.conf>"),
+                       (("show", doc, doc), "gps-edit show <pipeline.conf>"), (("fly", doc), "no command fly")):
         code, answer = run(*args)
-        check(code == 2 and "error" in answer, f"usage {args}: {code} {answer}")
+        check(code == 2 and says in answer["error"], f"usage {args}: {code} {answer}")
     code, answer = run("show", os.path.join(tmp, "none.conf"))
     check(code == 1 and "cannot read" in answer["error"], f"no file: {answer}")
 

@@ -1,41 +1,18 @@
-// main.cc – gps-edit: a pipeline document made and changed from the command
-// line, with the same edit operations as the MCP's edit_pipeline.
-//   gps-edit new <pipeline.conf>
-//   gps-edit show <pipeline.conf>
-//   gps-edit edit <pipeline.conf> <operations JSON | ->
-//   gps-edit operations
-//   gps-edit view <pipeline.conf>       its boxes and their pads
-//   gps-edit box <pipeline.conf> <box>  what a box shows
-//   gps-edit link <pipeline.conf> <element> <src pad>
-//       what a link shows; the pad as in the .conf: src, src_%u#0
-//   gps-edit after <pipeline.conf> <element> <src pad>
-//       the factories that can follow it
-//   gps-edit layout <pipeline.conf> [<sizes JSON | ->]
-//       where its boxes go; {"<box>":{"width","height"}}, and "x","y" of one
-//       that stays
-//   gps-edit part <pipeline.conf> <box>...
-//       them and the links between them as a .conf text, for add_part
-//   gps-edit versions <pipeline.conf>
-//       what saves went over, and what each of them did
-//   gps-edit restore <pipeline.conf> <saved>
-//       back to one of them; what it goes over is a version too
-//   gps-edit backups                    hot exit's, not saved
-//   gps-edit recover <backup id> <pipeline.conf>
-//   gps-edit discard <backup id>
-//   gps-edit templates                  the library's and GPS_TEMPLATE_PATH's
-//   gps-edit template-rename <name> <new name>    the user's library only
-//   gps-edit template-remove <name>               to the trash
-//   gps-edit template-export <name> <file.conf>
-//   gps-edit template-import <file.conf> [<name>]
-// One JSON line on stdout; logs on stderr. Exit: 0 done, 1 not done (the file
-// is as it was), 2 usage or GStreamer cannot start. Each call opens the file,
-// does one thing and writes it: the file is the state. It reads arguments,
-// wires the modules and turns their answer into an exit code; it holds no rule.
+// main.cc – gps-edit: a pipeline document made, changed and shown from the
+// command line, with the same edit operations as the MCP's edit_pipeline.
+// One JSON line on stdout (picture without a file: the drawing itself); logs on
+// stderr. Exit: 0 done, 1 not done (the file is as it was), 2 usage or
+// GStreamer cannot start. Each call opens the file, does one thing and writes
+// it: the file is the state. It reads arguments, wires the modules and turns
+// their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdio>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -50,6 +27,8 @@
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
 #include "doc/library/library.h"
+#include "doc/picture/picture.h"
+#include "doc/privacy/privacy.h"
 #include "doc/session/session.h"
 #include "doc/templates/templates.h"
 #include "doc/timeline/timeline.h"
@@ -75,61 +54,94 @@ namespace doc = gps::doc;
 namespace os = gps::os;
 namespace wire = gps::wire;
 
-const char* const kHelp = R"(Usage: gps-edit <command> ...
+// A command: what follows its name, how many of them there are, and what it
+// does.
+struct Command {
+  const char* group;
+  const char* name;
+  const char* arguments;
+  std::size_t fewest, most;
+  const char* does;
+};
 
-Makes and changes a pipeline's file, one step at a time.
+constexpr std::size_t kAny = std::numeric_limits<std::size_t>::max();
+constexpr std::size_t kDoesAt = 42;  // the column of what a command does
 
-The pipeline
-  new <pipeline.conf>                     An empty one
-  show <pipeline.conf>                    All that is in it
-  edit <pipeline.conf> <operations | ->   Changes it: a JSON list, - from stdin
-  operations                              What an edit can do, and its fields
-  versions <pipeline.conf>                What earlier saves went over
-  restore <pipeline.conf> <saved>         Back to one of them
+constexpr const char* kLook = "Look";
+constexpr const char* kChange = "Change";
+constexpr const char* kKeep = "Keep: what went before, and what was not saved";
+constexpr const char* kShare = "Share";
+constexpr const char* kTemplates =
+    "Templates: pipelines used as one box in others";
 
-Its picture
-  view <pipeline.conf>                    The boxes and their pads
-  box <pipeline.conf> <box>               What one box shows
-  link <pipeline.conf> <element> <pad>    What the link from a src pad shows
-  flows <pipeline.conf>                   Checks it: what each link carries
-  after <pipeline.conf> <element> <pad>   The elements that can come next
-  layout <pipeline.conf> [<sizes | ->]    Where the boxes go
-  part <pipeline.conf> <box>...           Some of it, to add to another
+constexpr std::array kCommands{
+    Command{kLook, "show", "<pipeline.conf>", 1, 1, "All that is in it"},
+    Command{kLook, "view", "<pipeline.conf>", 1, 1, "The boxes and their pads"},
+    Command{kLook, "box", "<pipeline.conf> <box>", 2, 2, "What one box shows"},
+    Command{kLook, "link", "<pipeline.conf> <element> <pad>", 3, 3,
+            "What the link from a src pad shows"},
+    Command{kLook, "flows", "<pipeline.conf>", 1, 1,
+            "Checks it: what each link carries"},
+    Command{kLook, "after", "<pipeline.conf> <element> <pad>", 3, 3,
+            "The elements that can come next"},
+    Command{kLook, "layout", "<pipeline.conf> [<sizes | ->]", 1, 2,
+            "Where the boxes go"},
+    Command{kChange, "new", "<pipeline.conf>", 1, 1, "An empty one"},
+    Command{kChange, "edit", "<pipeline.conf> <operations | ->", 2, 2,
+            "A JSON list of them, - from stdin"},
+    Command{kChange, "operations", "", 0, 0, "What an edit can do, its fields"},
+    Command{kKeep, "versions", "<pipeline.conf>", 1, 1,
+            "What earlier saves went over"},
+    Command{kKeep, "restore", "<pipeline.conf> <saved>", 2, 2,
+            "Back to one of them"},
+    Command{kKeep, "backups", "", 0, 0, "What the window did not save"},
+    Command{kKeep, "recover", "<backup id> <pipeline.conf>", 2, 2,
+            "One of them, into a file"},
+    Command{kKeep, "discard", "<backup id>", 1, 1, "One of them goes"},
+    Command{kShare, "picture", "<pipeline.conf> [<file.svg>]", 1, 2,
+            "A drawing (--light, --dark: only that)"},
+    Command{kShare, "part", "<pipeline.conf> <box>...", 2, kAny,
+            "Some of it, to add to another"},
+    Command{kTemplates, "templates", "", 0, 0, "Those there are"},
+    Command{kTemplates, "template-rename", "<name> <new name>", 2, 2,
+            "Gives one another name"},
+    Command{kTemplates, "template-remove", "<name>", 1, 1,
+            "Moves one to the trash"},
+    Command{kTemplates, "template-export", "<name> <file.conf>", 2, 2,
+            "Copies one into a file"},
+    Command{kTemplates, "template-import", "<file.conf> [<name>]", 1, 2,
+            "Makes one of a file"},
+};
 
-Templates: pipelines used as one box in others
-  templates
-  template-rename <name> <new name>
-  template-remove <name>                  To the trash
-  template-export <name> <file.conf>
-  template-import <file.conf> [<name>]
+// "picture <pipeline.conf> [<file.svg>]"
+std::string Typed(const Command& c) {
+  return std::string(c.name) + (*c.arguments ? " " : "") + c.arguments;
+}
 
-What the window kept and did not save
-  backups
-  recover <backup id> <pipeline.conf>
-  discard <backup id>
-
+std::string Help() {
+  std::string text =
+      "Usage: gps-edit <command> ...\n\n"
+      "Makes, changes and shows a pipeline's file, one step at a time.\n";
+  const char* group = nullptr;
+  for (const Command& c : kCommands) {
+    if (c.group != group) text += "\n" + std::string(c.group) + "\n";
+    group = c.group;
+    std::string line = "  " + Typed(c);
+    line.resize(std::max(line.size() + 2, kDoesAt), ' ');
+    text += line + c.does + "\n";
+  }
+  return text + R"(
 Example
   gps-edit new cam.conf
   gps-edit edit cam.conf '[{"op":"add_element","factory":"videotestsrc","id":"s"},
                           {"op":"add_after","element":"s","factory":"autovideosink"}]'
+  gps-edit picture cam.conf cam.svg
 
-The answer is one line of JSON on stdout; what happens meanwhile is on stderr.
+The answer is one line of JSON on stdout, or the drawing itself when no file is
+given for it; what happens meanwhile is on stderr.
 Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments.
 )";
-
-const char* const kUsage =
-    "gps-edit new <pipeline.conf> | show <pipeline.conf> | edit "
-    "<pipeline.conf> <operations JSON | -> | operations | view <pipeline.conf> "
-    "| box <pipeline.conf> <box> | link <pipeline.conf> <element> <src pad> "
-    "| flows <pipeline.conf> "
-    "| after <pipeline.conf> <element> <src pad> "
-    "| layout <pipeline.conf> [<sizes JSON | ->] "
-    "| part <pipeline.conf> <box>... "
-    "| versions <pipeline.conf> | restore <pipeline.conf> <saved> "
-    "<pipeline.conf> | backups | recover <backup id> <pipeline.conf> | "
-    "discard <backup id> | templates | template-rename <name> <new name> | "
-    "template-remove <name> | template-export <name> <file.conf> | "
-    "template-import <file.conf> [<name>]";
+}
 
 int Usage(os::JsonOut& out, const std::string& message) {
   std::fprintf(stderr, "%s\n", message.c_str());
@@ -160,6 +172,13 @@ void Document(gps::json::Writer& w, const doc::Session& session) {
       .Boolean(session.modified())
       .Key("graph")
       .Raw(wire::ToJson(session.graph()));
+}
+
+// "takenOut": what was private in what leaves the computer.
+void TakenOut(gps::json::Writer& w, const std::vector<std::string>& what) {
+  w.Key("takenOut").BeginArray();
+  for (const std::string& t : what) w.String(t);
+  w.End();
 }
 
 int Versions(os::JsonOut& out, const std::string& file) {
@@ -354,6 +373,31 @@ int Viewed(os::JsonOut& out, const std::vector<std::string>& args,
   return 0;
 }
 
+// The drawing without what is private, into the file or by itself on stdout.
+int Picture(os::JsonOut& out, const gps::model::Graph& graph,
+            const std::string& file, doc::PictureScheme scheme,
+            const std::string& home) {
+  if (!file.empty() && !file.ends_with(".svg")) {
+    return Usage(out, "A picture is an .svg file: give it a name like cam.svg");
+  }
+  const doc::Shareable shared = doc::WithoutPrivate(graph, home);
+  const std::string svg = doc::PictureOf(shared.graph, {}, scheme);
+  if (file.empty()) {
+    for (const std::string& what : shared.taken_out) {
+      std::fprintf(stderr, "Not in the picture: %s\n", what.c_str());
+    }
+    out.Line(svg);
+    return 0;
+  }
+  const std::string path = os::AbsolutePath(file);
+  if (auto bad = os::WriteFileAtomic(path, svg)) return Failed(out, *bad);
+  gps::json::Writer w;
+  w.BeginObject().Key("ok").Boolean(true).Key("path").String(path);
+  TakenOut(w, shared.taken_out);
+  out.Line(w.End().str());
+  return 0;
+}
+
 std::optional<doc::Backup> Find(const doc::Backups& backups,
                                 const std::string& id) {
   for (doc::Backup& b : backups.List()) {
@@ -365,61 +409,63 @@ std::optional<doc::Backup> Find(const doc::Backups& backups,
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Helped(argc, argv, Help())) return 0;
   os::JsonOut out;
-  const std::vector<std::string> args(argv + 1, argv + argc);
+  std::vector<std::string> args(argv + 1, argv + argc);
   const std::string command = args.empty() ? "" : args[0];
+  const auto* known = std::ranges::find(kCommands, command, &Command::name);
+  if (known == kCommands.end()) {
+    return Usage(out,
+                 (command.empty() ? "What shall it do?"
+                                  : "There is no command " + command + ".") +
+                     " gps-edit --help lists the commands");
+  }
+  doc::PictureScheme scheme = doc::PictureScheme::kBoth;
+  if (command == "picture") {
+    const bool light = std::erase(args, "--light") > 0;
+    const bool dark = std::erase(args, "--dark") > 0;
+    if (light != dark) {
+      scheme = light ? doc::PictureScheme::kLight : doc::PictureScheme::kDark;
+    }
+  }
+  if (args.size() <= known->fewest || args.size() - 1 > known->most) {
+    return Usage(out, "gps-edit " + Typed(*known));
+  }
+
   const os::Places places = os::places();
   doc::Backups backups(places.backups);
-  if (command == "operations" && args.size() == 1) {
+  if (command == "operations") {
     out.Line(doc::OperationsJson());
     return 0;
   }
-  if (command == "versions" && args.size() == 2) {
-    return Versions(out, os::AbsolutePath(args[1]));
-  }
-  if (command == "backups" && args.size() == 1) return Backups(out, backups);
-  if (command == "discard" && args.size() == 2) {
+  if (command == "versions") return Versions(out, os::AbsolutePath(args[1]));
+  if (command == "backups") return Backups(out, backups);
+  if (command == "discard") {
     if (!Find(backups, args[1])) return Failed(out, "no backup " + args[1]);
     backups.Remove(args[1]);
     return Backups(out, backups);
   }
   const std::string& library = places.templates;  // the user's, writable
-  if (command == "templates" && args.size() == 1) {
-    return Templates(out, places);
-  }
-  if (command == "template-rename" && args.size() == 3) {
+  if (command == "templates") return Templates(out, places);
+  if (command == "template-rename") {
     return Library(out, places, doc::RenameTemplate(library, args[1], args[2]));
   }
-  if (command == "template-remove" && args.size() == 2) {
+  if (command == "template-remove") {
     return Library(out, places,
                    doc::RemoveTemplate(library, args[1], places.trash));
   }
-  if (command == "template-export" && args.size() == 3) {
+  if (command == "template-export") {
     return Library(
         out, places,
         doc::ExportTemplate(library, args[1], os::AbsolutePath(args[2])));
   }
-  if (command == "template-import" && (args.size() == 2 || args.size() == 3)) {
+  if (command == "template-import") {
     const auto imported = doc::ImportTemplate(
         library, os::AbsolutePath(args[1]), args.size() == 3 ? args[2] : "");
     const auto* why = std::get_if<std::string>(&imported);
     return Library(out, places,
                    why ? std::optional<std::string>(*why) : std::nullopt);
   }
-  const bool fits =
-      (command == "new" && args.size() == 2) ||
-      (command == "show" && args.size() == 2) ||
-      (command == "edit" && args.size() == 3) ||
-      ((command == "view" || command == "flows") && args.size() == 2) ||
-      ((command == "box" || command == "restore") && args.size() == 3) ||
-      ((command == "link" || command == "after") && args.size() == 4) ||
-      (command == "part" && args.size() >= 3) ||
-      (command == "layout" && (args.size() == 2 || args.size() == 3)) ||
-      (command == "recover" && args.size() == 3);
-  if (!fits) return Usage(out, kUsage);
-  const std::string path =
-      os::AbsolutePath(command == "recover" ? args[2] : args[1]);
 
   std::string why;
   if (!gps::gst::Init(nullptr, nullptr, &why)) {  // doc.templates reads caps
@@ -429,6 +475,8 @@ int main(int argc, char** argv) {
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   doc::Session session(engine, places.TemplateLibraries(), places.projects);
 
+  const std::string path =
+      os::AbsolutePath(command == "recover" ? args[2] : args[1]);
   if (command == "new") {
     if (auto bad = session.Save(path, false)) return Failed(out, *bad);
   } else if (command == "recover") {  // into a file of its own, then it goes
@@ -450,6 +498,10 @@ int main(int argc, char** argv) {
     if (auto bad = session.Save("", false)) return Failed(out, *bad);
   }
   if (command == "flows") return Flows(out, session);
+  if (command == "picture") {
+    return Picture(out, session.graph(), args.size() == 3 ? args[2] : "",
+                   scheme, places.home);
+  }
   if (command == "view" || command == "box" || command == "link" ||
       command == "after" || command == "layout" || command == "part") {
     return Viewed(out, args, session, engine);

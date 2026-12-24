@@ -188,7 +188,7 @@ They read arguments and wire the modules; they hold no rule.
 |---|--:|---|---|
 | [`gps-check`](../../src/programs/gps-check) | 6 | Checks a .conf: its elements, links and formats. | – |
 | [`gps-doctor`](../../src/programs/gps-doctor) | 5 | Whether the studio can run here, and a problem report to send. | – |
-| [`gps-edit`](../../src/programs/gps-edit) | 7 | A pipeline document made and changed from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
+| [`gps-edit`](../../src/programs/gps-edit) | 7 | A pipeline document made, changed and shown from the command line, with the same edit operations as the MCP's edit_pipeline. | – |
 | [`gps-element`](../../src/programs/gps-element) | 8 | Makes and changes custom GStreamer elements. | – |
 | [`gps-engine-worker`](../../src/programs/gps-engine-worker) | 6 | The engine in a child process of engine.supervisor. | – |
 | [`gps-import`](../../src/programs/gps-import) | 6 | Writes a gst-launch description as a .conf. | – |
