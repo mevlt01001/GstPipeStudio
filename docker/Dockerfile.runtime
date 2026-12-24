@@ -1,18 +1,23 @@
-# GstPipeStudio, installed and ready to run (docker/run.sh starts it on your desktop).
-ARG UBUNTU=22.04
-FROM ubuntu:${UBUNTU}
+# GstPipeStudio, installed from the .deb in build-deb/ and ready to start (docker/run.sh makes this image and uses it).
+#   BASE=ubuntu:22.04 (default), ubuntu:24.04, or nvcr.io/nvidia/deepstream:<tag>
+ARG BASE=ubuntu:22.04
+FROM ${BASE}
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8
 
-ARG DEB_FILE
-COPY ${DEB_FILE} /tmp/gstpipestudio.deb
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends /tmp/gstpipestudio.deb ca-certificates \
+# NVIDIA's image comes without some decoders and with a script of its own that adds them.
+RUN ADD=/opt/nvidia/deepstream/deepstream/user_additional_install.sh; \
+    if [ -f "$ADD" ]; then bash "$ADD" && rm -rf /var/lib/apt/lists/*; fi
+
+COPY build-deb/*.deb /packages/
+RUN . /etc/os-release && DEB="/packages/GstPipeStudio-${VERSION_ID}-$(uname -m).deb" && \
+    { [ -f "$DEB" ] || { echo "This image is Ubuntu ${VERSION_ID}: put its package, ${DEB##*/}, into build-deb/." >&2; exit 1; }; } && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends "$DEB" ca-certificates \
         gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav \
         gstreamer1.0-tools gstreamer1.0-x gstreamer1.0-gl && \
-    rm -rf /var/lib/apt/lists/* /tmp/gstpipestudio.deb
+    rm -rf /var/lib/apt/lists/* /packages
 
 WORKDIR /work
-ENV QT_QPA_PLATFORM=xcb
 ENTRYPOINT ["gstpipestudio"]
