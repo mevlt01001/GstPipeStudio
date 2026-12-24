@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cstddef>
 #include <optional>
 #include <set>
 #include <string>
@@ -14,7 +13,6 @@
 #include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "engine/api/api.h"
-#include "model/capswords/capswords.h"
 #include "model/padkey/padkey.h"
 #include "os/packages/packages.h"
 

@@ -45,6 +45,7 @@
 #include <QToolButton>
 #include <Qt>
 
+#include "ai/audit/audit.h"
 #include "ai/bridge/bridge.h"
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
@@ -64,6 +65,7 @@
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/activity/activity.h"
 #include "ui/beginpage/beginpage.h"
 #include "ui/canvas/canvas.h"
 #include "ui/codeview/codeview.h"
@@ -1058,7 +1060,13 @@ int main(int argc, char** argv) {
 
   const gps::forge::WorkshopOptions elements{folder.path() + "/plugins",
                                              folder.path() + "/no-sdk"};
-  Window w(engine, {{library}, {}, elements, ""}, check, &prompt);
+  Window::Folders folders{{library}, {}, elements, ""};
+  folders.ai_activity = folder.path() + "/ai";
+  gps::ai::Entry done;
+  done.client_name = "claude-code";
+  done.told = "added queue_3";
+  GPS_CHECK(!gps::ai::AuditLog(folders.ai_activity).Record(done));
+  Window w(engine, folders, check, &prompt);
   std::vector<std::string> recent;
   QObject::connect(
       &w, &Window::RecentChanged,

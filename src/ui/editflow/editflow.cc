@@ -30,6 +30,7 @@
 #include "qtui/dragged.h"
 #include "qtui/prompt.h"
 #include "ui/canvas/canvas.h"
+#include "ui/drawing/drawing.h"
 
 namespace gps::ui {
 namespace {
