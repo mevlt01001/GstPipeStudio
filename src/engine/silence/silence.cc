@@ -202,8 +202,9 @@ Silence SilenceOf(const model::Plan& plan,
     if (kind == kinds.end()) kind = kinds.insert(kind, {question, {}});
     kind->names.push_back(e->name);
   }
-  if (!kinds.empty())
+  if (!kinds.empty()) {
     return {first, SourcesText(kinds, ended ? "before its end" : "in " + time)};
+  }
   if (!unfed.element.empty()) return unfed;
 
   for (const Element* e : order) {
