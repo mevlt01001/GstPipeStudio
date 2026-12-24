@@ -137,6 +137,9 @@ void Trend::Add(const engine::MetricsSample& sample) {
   // Counts are since the sample before, or since the run began.
   const double seconds = (sample.elapsed_ms - last_elapsed_ms_) / 1000;
   last_elapsed_ms_ = sample.elapsed_ms;
+  // What was left when the run ended: too short a time to tell a rate by.
+  if (seconds < last_seconds_ / 2) return;
+  last_seconds_ = seconds;
   rows_.clear();
   for (const engine::ElementMetrics& m : sample.elements) {
     Row row{m.element, {}, m.qos_processed, m.qos_dropped};

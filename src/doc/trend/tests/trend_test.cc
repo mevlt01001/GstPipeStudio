@@ -46,16 +46,17 @@ int main() {
   GPS_CHECK((t.Series("a", Metric::kProcessing) ==
              std::vector<Trend::Timed>{{500, 2}, {750, 4}}));
   GPS_CHECK(t.Series("none", Metric::kProcessing).empty());
-  t.Add(MetricsSample{750, {Of("a", 1, 5)}});  // no time: no rate
-  GPS_CHECK_EQ(t.rows()[0].point.of(Metric::kOutputRate), -1.0);
+  t.Add(MetricsSample{751, {Of("a", 1, 5)}});  // the end's: 5000 a second?
+  GPS_CHECK_EQ(t.rows()[0].point.of(Metric::kInputRate), 20.0);
+  GPS_CHECK_EQ(t.Series("a", Metric::kProcessing).size(), 2U);
 
   std::puts("-- only the last kKept samples are kept");
   for (int i = 0; i < 200; ++i) {
-    t.Add(MetricsSample{1000.0 + i, {Of("a", i, 1)}});
+    t.Add(MetricsSample{1000.0 + 250 * i, {Of("a", i, 1)}});
   }
   const std::vector<Trend::Timed> kept = t.Series("a", Metric::kProcessing);
   GPS_CHECK(kept.size() == Trend::kKept && kept.back().value == 199);
-  GPS_CHECK_EQ(kept.back().ms, 1199.0);
+  GPS_CHECK_EQ(kept.back().ms, 50750.0);
 
   t.Clear();
   GPS_CHECK(t.empty() && t.rows().empty());
