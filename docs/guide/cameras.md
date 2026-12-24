@@ -1,5 +1,8 @@
 # Watch and record cameras
 
+See a webcam or a network camera, record it, or do both at once. The commands on this page play examples that come with the program:
+[take a copy of them](install.md#the-examples) first.
+
 ## A camera on this computer
 
 ```sh

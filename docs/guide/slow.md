@@ -12,7 +12,7 @@ milliseconds for each. After a few seconds a sentence above the measurements say
 Below it stands what would help, and when one change does it, a button that makes it. Here the element only stands in for slow work: it
 waits on purpose. The button sets its `sleep-time` to 0, plays again, and all 30 pictures get through.
 
-In a terminal: `gps-monitor examples/find-the-slow-one.conf`.
+In a terminal: `gps-monitor examples/find-the-slow-one.conf`, with [a copy of the examples](install.md#the-examples).
 
 ## What the numbers mean
 
