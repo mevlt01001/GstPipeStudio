@@ -290,19 +290,22 @@ Mismatch MismatchOf(const std::vector<CapsStructure>& given,
 }
 
 std::string Sentence(const Mismatch& m, const std::string& giver,
-                     const std::string& taker) {
+                     const std::string& taker, bool as_asked) {
   if (m.given.empty()) {
     return (taker.empty() ? "The link" : taker) + " refused what " + giver +
            " gives.";
   }
-  std::string out = giver + " gives " + m.given + ", but " +
-                    (taker.empty() ? "the link behind it asks for "
-                                   : taker + " takes only ") +
-                    m.asked + ".";
-  if (!m.between.empty()) {
-    out += " Put " + m.between.front() +
-           (taker.empty() ? " behind " + giver : " between them") + ".";
+  std::string but = ", but " + taker + " takes only ";
+  std::string where = " between them.";
+  if (taker.empty()) {
+    but = ", but the link behind it asks for ";
+    where = " behind " + giver + ".";
+  } else if (as_asked) {
+    but = ", as the link behind it asks" + but;
+    where = " in front of " + taker + ".";
   }
+  std::string out = giver + " gives " + m.given + but + m.asked + ".";
+  if (!m.between.empty()) out += " Put " + m.between.front() + where;
   return out;
 }
 

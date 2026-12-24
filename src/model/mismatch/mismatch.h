@@ -26,9 +26,10 @@ Mismatch MismatchOf(const std::vector<CapsStructure>& given,
                     const std::vector<CapsStructure>& asked);
 
 // "videoscale_5 gives I420, but fakesink_6 takes only RGB. Put videoconvert
-// between them." taker: "" when the link itself asks for it.
+// between them." taker: "" when the link itself asks for it. as_asked: the link
+// has caps too, and what is given is what they ask for.
 std::string Sentence(const Mismatch& mismatch, const std::string& giver,
-                     const std::string& taker);
+                     const std::string& taker, bool as_asked = false);
 
 }  // namespace gps::model
 

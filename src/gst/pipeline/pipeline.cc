@@ -70,31 +70,32 @@ struct Why {
 };
 
 // Why GStreamer refused a link, from the pads' own caps; GStreamer only answers
-// yes or no. owner: the plan's element a pad belongs to.
+// yes or no. filter: the caps written on the link, or null. owner: the plan's
+// element a pad belongs to.
 Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
-               const GstCaps* filter,
+               GstCaps* filter,
                const std::function<std::string(GstPad*)>& owner) {
   if (gst_pad_is_linked(sink)) return {"the sink pad is already linked"};
-  GstCaps* a = gst_pad_query_caps(src, nullptr);
-  GstCaps* b = gst_pad_query_caps(sink, nullptr);
+  GstCaps* made = gst_pad_query_caps(src, nullptr);
+  GstCaps* given =
+      filter ? gst_caps_intersect(made, filter) : gst_caps_ref(made);
+  GstCaps* taken = gst_pad_query_caps(sink, nullptr);
   model::Mismatch m;
   std::string taker;
-  if (!gst_caps_can_intersect(a, b)) {
-    const BadLink bad = WhoRefuses(src, sink, a);
+  if (gst_caps_is_empty(given)) {  // the link asks for what src cannot make
+    m = model::MismatchOf(Structures(made), Structures(filter));
+  } else if (!gst_caps_can_intersect(given, taken)) {
+    const BadLink bad = WhoRefuses(src, sink, given);
     m = model::MismatchOf(bad.given, bad.asked);
     taker = owner(bad.sink.get());
-  } else if (filter) {
-    GstCaps* both = gst_caps_intersect(a, b);
-    if (!gst_caps_can_intersect(both, filter)) {
-      m = model::MismatchOf(Structures(both), Structures(filter));
-    }
-    gst_caps_unref(both);
   }
-  gst_caps_unref(a);
-  gst_caps_unref(b);
+  gst_caps_unref(made);
+  gst_caps_unref(given);
+  gst_caps_unref(taken);
   if (m.given.empty()) return {"GStreamer refused the link"};
   m.between = Installed(m.between);
-  return {model::Sentence(m, giver, taker), m.between, taker.empty()};
+  return {model::Sentence(m, giver, taker, filter != nullptr), m.between,
+          taker.empty()};
 }
 
 // The element's pads of one direction now; each is a reference of the caller's.
@@ -793,7 +794,8 @@ struct LivePipeline::Impl {
     const auto bad = from ? FindBadLink(from) : std::nullopt;
     if (!bad) return std::nullopt;
     GstPad* src = GST_PAD(gst_object_ref(bad->src.get()));
-    if (OwnerOf(src).empty()) {
+    const bool behind_caps = OwnerOf(src).empty();
+    if (behind_caps) {
       GstPad* before = BeforeFilter(src);
       gst_object_unref(src);
       src = before;
@@ -806,8 +808,9 @@ struct LivePipeline::Impl {
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (const PadInfo& info : pads) {
       if (info.pad != src) continue;
-      out = Disagreement{info.key, model::Sentence(m, info.key.element, taker),
-                         m.between, taker.empty()};
+      out = Disagreement{
+          info.key, model::Sentence(m, info.key.element, taker, behind_caps),
+          m.between, taker.empty()};
     }
     gst_object_unref(src);
     return out;

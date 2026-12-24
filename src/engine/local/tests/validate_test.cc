@@ -546,6 +546,29 @@ void FormatsThatDoNotMeet() {
        "t gives RGBA, RGB or 3 others, but theora takes only I420, Y42B or "
        "Y444. Put videoconvert between them.",
        {"videoconvert"});
+  // Caps on the link that the element behind cannot take, and caps that the
+  // one in front cannot make.
+  const auto tinted = [](const std::string& before, const std::string& after) {
+    Plan p;
+    p.elements = {El("s", "videotestsrc", {{"num-buffers", "5"}}),
+                  El("tint", "alphacolor"), El("k", "fakesink")};
+    p.links = {Ln("s", "src", "tint", "sink", before),
+               Ln("tint", "src", "k", "sink", after)};
+    return Validate(p);
+  };
+  const std::vector<std::string> convert{"videoconvert"};
+  auto r = tinted("video/x-raw,format=I420", "");
+  says(r, "s", "src",
+       "s gives I420, as the link behind it asks, but tint takes only RGBA, "
+       "BGRA or 3 others. Put videoconvert in front of tint.",
+       convert);
+  GPS_CHECK(!r.diagnostics[0].before_caps);
+  r = tinted("", "video/x-raw,format=I420");
+  says(r, "tint", "src",
+       "tint gives ABGR, BGRA or 3 others, but the link behind it asks for "
+       "I420. Put videoconvert behind tint.",
+       convert);
+  GPS_CHECK(r.diagnostics[0].before_caps);
   // With the right element there, all is well.
   const auto good = opened(
       {El("c", "videoconvert"), El("tint", "alphacolor"), El("k", "fakesink")},

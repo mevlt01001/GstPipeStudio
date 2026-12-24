@@ -116,6 +116,9 @@ int main() {
       Sentence(m, "scale", ""),
       "scale gives I420, but the link behind it asks for RGB. Put videoconvert "
       "behind scale.");
+  Same(Sentence(m, "scale", "show", true),
+       "scale gives I420, as the link behind it asks, but show takes only RGB. "
+       "Put videoconvert in front of show.");
   Same(Sentence({}, "scale", "show"), "show refused what scale gives.");
   return gps::testing::Finish("mismatch_test");
 }
