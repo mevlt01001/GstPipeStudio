@@ -30,6 +30,7 @@
 #include <QWidget>
 #include <Qt>
 
+#include "ai/audit/audit.h"
 #include "commands/commands.h"
 #include "doc/backups/backups.h"
 #include "doc/environment/environment.h"
@@ -44,12 +45,14 @@
 #include "forge/trial/trial.h"
 #include "forge/workshop/workshop.h"
 #include "model/padkey/padkey.h"
+#include "os/files/files.h"
 #include "os/toolchain/toolchain.h"
 #include "qtui/frame.h"
 #include "qtui/icons.h"
 #include "qtui/prompt.h"
 #include "qtui/splitter.h"
 #include "qtui/theme.h"
+#include "ui/activity/activity.h"
 #include "ui/aiguest/aiguest.h"
 #include "ui/canvas/canvas.h"
 #include "ui/dock/dock.h"
@@ -69,6 +72,7 @@
 #include "ui/settings/settings.h"
 #include "ui/sidebar/sidebar.h"
 #include "ui/tabs/tabs.h"
+#include "ui/templateflow/templateflow.h"
 #include "ui/topbar/topbar.h"
 
 namespace gps::ui {
@@ -80,6 +84,7 @@ constexpr int kSideWidth = 248;
 constexpr int kCenterWidth = 480;   // a pipeline's tab, at least
 constexpr int kAiName = 40;         // letters of a client's name
 constexpr std::size_t kRecent = 8;  // files of File > Open Recent
+constexpr std::size_t kActivity = 200;  // things AI clients did, listed
 
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
@@ -104,6 +109,9 @@ Window::Window(engine::Engine& engine, Folders folders,
                                         });
            }})),
       history_(new HistoryPane),
+      activity_(new ActivityPane([folder = folders_.ai_activity] {
+        return ai::AuditLog(folder).Last(kActivity);
+      })),
       side_(new SideBar),
       top_(new TopBar(menus_->bar(),
                       {action(Command::kUndo), action(Command::kRedo),
@@ -155,6 +163,18 @@ Window::Window(engine::Engine& engine, Folders folders,
       *menus_->bar(), this);
   connect(help_, &Help::ExampleWanted, this,
           [this](const std::string& path) { Target().files().OpenCopy(path); });
+  auto* templates = new TemplateFlow(
+      this, *prompt_, {folders_.template_libraries, folders_.trash},
+      {.folder =
+           [this] {
+             const std::string& path = document().session().path();
+             return path.empty() ? "" : os::FolderOf(path);
+           },
+       .open = [this](const std::string& path) { Open(path); },
+       .say = [this](const std::string& text) { Say(text); },
+       .changed = [this] { ReadTemplates(); }});
+  connect(&finder_->list(), &ElementList::TemplateMenuWanted, templates,
+          &TemplateFlow::ShowMenu);
   Lay();
   Connect();
   refresh_timer_.setSingleShot(true);
@@ -317,6 +337,7 @@ void Window::Lay() {
              explorer_);
   side_->Add(qtui::Icon::kHistory, "History",
              "Earlier versions of this pipeline", history_);
+  side_->Add(qtui::Icon::kAi, "AI Activity", "What AI helpers did", activity_);
   if (QMenu* help = menus_->Named("Help")) {
     const QToolButton* button = side_->AddBelow(qtui::Icon::kHelp, "Help");
     connect(button, &QToolButton::clicked, this, [button, help] {
@@ -417,6 +438,9 @@ void Window::Do(Command command) {
       break;
     case Command::kHistory:
       side_->Show(history_);
+      break;
+    case Command::kActivity:
+      side_->Show(activity_);
       break;
     case Command::kSettings:
       OpenSettings();
@@ -570,10 +594,7 @@ Document* Window::AddDocument() {
     ReadElements();
     ShowHistory();  // a save went over what was there
   });
-  connect(d, &Document::TemplatesChanged, this, [this] {
-    ReadElements();
-    for (Document* each : Documents()) each->ReadTemplates();
-  });
+  connect(d, &Document::TemplatesChanged, this, [this] { ReadTemplates(); });
   connect(d, &Document::OpenWanted, this,
           [this](const std::string& path) { Open(path); });
   connect(d, &Document::FollowWanted, finder_, &Finder::AskAfter);
@@ -656,6 +677,11 @@ void Window::ReadElements() { finder_->Read(ready_.ready); }
 void Window::ReadEverything() {
   ReadElements();
   for (Document* d : Documents()) d->ReadCatalog();
+}
+
+void Window::ReadTemplates() {
+  ReadElements();
+  for (Document* d : Documents()) d->ReadTemplates();
 }
 
 void Window::ShowHistory() {

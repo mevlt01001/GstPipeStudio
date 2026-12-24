@@ -19,6 +19,7 @@
 #include <QLocale>
 #include <QMimeData>
 #include <QObject>
+#include <QPoint>
 #include <QScrollBar>
 #include <QString>
 #include <QToolButton>
@@ -148,6 +149,14 @@ ElementList::ElementList(QWidget* parent)
             if (!qtui::IsHead(*item)) Take(item);
           });
   list_->installEventFilter(this);
+  list_->setContextMenuPolicy(Qt::CustomContextMenu);
+  connect(list_, &QListWidget::customContextMenuRequested, this,
+          [this](const QPoint& at) {
+            const QListWidgetItem* item = list_->itemAt(at);
+            if (item == nullptr || !Of(*item).is_template) return;
+            emit TemplateMenuWanted(Of(*item).name,
+                                    list_->viewport()->mapToGlobal(at));
+          });
 }
 
 ElementList::~ElementList() = default;
@@ -251,7 +260,10 @@ void ElementList::Add(const model::StockItem& item) {
   row->setToolTip(Q(item.name + "\n" + item.words +
                     (item.more.empty() ? "" : "\n" + item.more) +
                     (item.nvidia ? "\nNVIDIA" : "") +
-                    "\n\nDrag it onto the canvas, or double-click"));
+                    "\n\nDrag it onto the canvas, or double-click" +
+                    (item.kind == model::Kind::kTemplate
+                         ? "\nRight-click to rename, copy or remove it"
+                         : "")));
   list_->addItem(row);  // the list owns it
 }
 

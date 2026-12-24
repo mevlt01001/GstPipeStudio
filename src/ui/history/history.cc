@@ -4,12 +4,10 @@
 
 #include <string>
 
-#include <QDate>
 #include <QDateTime>
 #include <QLabel>
 #include <QListWidget>
 #include <QListWidgetItem>
-#include <QLocale>
 #include <QPushButton>
 #include <QString>
 #include <QVBoxLayout>
@@ -20,6 +18,7 @@
 #include "doc/timeline/timeline.h"
 #include "doc/versions/versions.h"
 #include "qtui/rows.h"
+#include "qtui/words.h"
 
 namespace gps::ui {
 namespace {
@@ -29,14 +28,6 @@ constexpr int kPathRole = Qt::UserRole;
 QString Q(const std::string& text) { return QString::fromStdString(text); }
 
 }  // namespace
-
-QString WhenText(const QDateTime& when, const QDateTime& now) {
-  const QDate day = when.date();
-  const QString time = when.toString("HH:mm");
-  if (day == now.date()) return "Today " + time;
-  if (day == now.date().addDays(-1)) return "Yesterday " + time;
-  return QLocale(QLocale::English).toString(day, "d MMM yyyy") + " " + time;
-}
 
 HistoryPane::HistoryPane(QWidget* parent)
     : QWidget(parent),
@@ -75,7 +66,7 @@ void HistoryPane::Show(const std::string& file) {
           QDateTime::fromString(Q(m.version.saved), Qt::ISODateWithMs)
               .toLocalTime();
       const QString text =
-          when.isValid() ? WhenText(when, now) : Q(m.version.saved);
+          when.isValid() ? qtui::WhenText(when, now) : Q(m.version.saved);
       auto* item =
           qtui::MakeRow({.first = text, .second = "Then: " + Q(m.then)});
       item->setData(kPathRole, Q(m.version.path));

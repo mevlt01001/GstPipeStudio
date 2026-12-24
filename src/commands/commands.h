@@ -20,6 +20,7 @@ enum class Command {
   kNewProject,   // a folder of pipelines (doc.projectfile)
   kOpenProject,  // one of them, or any folder
   kHistory,      // the document's earlier versions, listed
+  kActivity,     // what AI clients did, listed
   kImport,
   kExport,  // the document as a shared library (ship.package)
   kCloseTab,

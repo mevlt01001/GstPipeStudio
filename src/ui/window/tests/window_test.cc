@@ -1157,6 +1157,13 @@ int main(int argc, char** argv) {
 
   WaysOut(engine, {{library}, {}, elements, ""}, check, prompt);
 
+  std::puts("-- View > AI Activity: what the helpers did");
+  w.action(Command::kActivity)->trigger();
+  GPS_CHECK(w.side().Shows(&w.activity()));
+  GPS_CHECK_EQ(w.activity().list().count(), 1);
+  Shoot(w, "window-activity");
+  w.action(Command::kHistory)->trigger();
+
   std::puts("-- import: into a tab of its own, nothing asked");
   engine.on_import = [](const std::string& text)
       -> std::variant<model::Imported, std::string> {

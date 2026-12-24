@@ -27,6 +27,7 @@ constexpr std::array kAll = {
     Command::kNextTab,     Command::kPreviousTab,  Command::kGuide,
     Command::kExample,     Command::kShortcuts,    Command::kMissing,
     Command::kReport,      Command::kLicenses,     Command::kAbout,
+    Command::kActivity,
 };
 
 // The first reason that is not "".
@@ -104,6 +105,9 @@ CommandText TextOf(Command command) {
     case Command::kHistory:
       return {"Version &History", "Ctrl+H",
               "What each save went over, and the way back to it"};
+    case Command::kActivity:
+      return {"&AI Activity", "",
+              "What AI helpers did on this computer, the newest first"};
     case Command::kImport:
       return {"New from &gst-launch…", "Ctrl+Shift+I",
               "Draws the pipeline of a gst-launch-1.0 command"};
@@ -219,6 +223,7 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kAbout:
       return "";
     case Command::kHistory:
+    case Command::kActivity:
     case Command::kSetOutside:
     case Command::kZoomIn:
     case Command::kZoomOut:

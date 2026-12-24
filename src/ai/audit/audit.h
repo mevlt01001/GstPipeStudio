@@ -35,6 +35,7 @@ struct Done {
   std::string told;
   bool ok = true;
   bool in_window = false;  // to the document in the studio's window
+  bool operator==(const Done&) const = default;
 };
 
 class AuditLog {

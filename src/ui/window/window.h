@@ -46,6 +46,7 @@ class QWidget;
 
 namespace gps::ui {
 
+class ActivityPane;
 class AiGuest;
 class Dock;
 class ElementStudio;
@@ -69,6 +70,7 @@ class Window : public QMainWindow {
     std::string ai_socket = "";  // where AI clients come in; "": they cannot
     SettingsDialog::Clients clients = {};  // how one is connected
     Help::From help = {};
+    std::string ai_activity = "";  // where what AI clients did is written
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
   // whether it can be used, asked off the GUI thread at Start and on Retry.
@@ -107,6 +109,7 @@ class Window : public QMainWindow {
   Finder& finder() const { return *finder_; }
   Explorer& explorer() const { return *explorer_; }
   HistoryPane& history() const { return *history_; }
+  ActivityPane& activity() const { return *activity_; }
   SideBar& side() const { return *side_; }
   TopBar& top() const { return *top_; }
 
@@ -138,6 +141,7 @@ class Window : public QMainWindow {
   void Current(int index);         // the tab at index is now the current one
   void ReadElements();             // what there is to find
   void ReadEverything();           // the same, and in every pipeline
+  void ReadTemplates();            // the kept ones, here and in every pipeline
   void ShowHistory();  // of the document in front, while it is looked at
   void ShowMenu(const QPoint& at);  // of what is selected on the canvas
   // An element of one's own, in a pipeline that shows what it does.
@@ -169,6 +173,7 @@ class Window : public QMainWindow {
   Document* document_ = nullptr;
   Explorer* explorer_;
   HistoryPane* history_;
+  ActivityPane* activity_;
   SideBar* side_;
   TopBar* top_;
   QStackedWidget* center_;

@@ -1,6 +1,6 @@
 gps_module(ui.window SOURCES window.cc MOC window.h
-           DEPS ui.aiguest ui.document ui.drawing ui.editflow ui.explorer ui.history ui.inspector ui.menus ui.sidebar ui.tabs ui.topbar ui.canvas ui.dock ui.fileflow ui.finder ui.exportflow ui.elementflow ui.elementlist ui.elementstudio ui.panes ui.settings ui.help qtui commands forge.store forge.trial forge.workshop doc.backups doc.session doc.standing doc.library doc.panechoice
-                doc.environment doc.support engine.api model.catalog model.padkey os.toolchain
+           DEPS ui.activity ui.templateflow ui.aiguest ui.document ui.drawing ui.editflow ui.explorer ui.history ui.inspector ui.menus ui.sidebar ui.tabs ui.topbar ui.canvas ui.dock ui.fileflow ui.finder ui.exportflow ui.elementflow ui.elementlist ui.elementstudio ui.panes ui.settings ui.help qtui commands forge.store forge.trial forge.workshop doc.backups doc.session doc.standing doc.library doc.panechoice
+                doc.environment doc.support engine.api model.catalog model.padkey os.files os.toolchain ai.audit
            LIBS Qt6::Widgets)
 gps_test(ui.window window_test tests/window_test.cc
          DEPS ai.bridge doc.projectfile doc.versions model.graph model.plan os.files ui.beginpage ui.codeview ui.disknotice ui.palette LIBS Qt6::Test

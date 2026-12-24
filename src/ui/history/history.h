@@ -7,7 +7,6 @@
 
 #include <string>
 
-#include <QDateTime>
 #include <QObject>
 #include <QString>
 #include <QWidget>
@@ -17,9 +16,6 @@ class QListWidget;
 class QPushButton;
 
 namespace gps::ui {
-
-// "Today 15:04", "Yesterday 09:12", "19 Dec 2026 15:04".
-QString WhenText(const QDateTime& when, const QDateTime& now);
 
 class HistoryPane : public QWidget {
   Q_OBJECT

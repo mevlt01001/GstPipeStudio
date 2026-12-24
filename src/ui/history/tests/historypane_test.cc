@@ -14,6 +14,7 @@
 
 #include "doc/versions/versions.h"
 #include "os/files/files.h"
+#include "qtui/words.h"
 #include "testing/check.h"
 #include "ui/history/history.h"
 
@@ -25,7 +26,7 @@ int main(int argc, char** argv) {
     return QDateTime::fromString(text, Qt::ISODate);
   };
   const QDateTime now = at("2026-12-22T10:00:00");
-  using gps::ui::WhenText;
+  using gps::qtui::WhenText;
   GPS_CHECK(WhenText(at("2026-12-22T09:04:59"), now) == "Today 09:04");
   GPS_CHECK(WhenText(at("2026-12-21T23:59:00"), now) == "Yesterday 23:59");
   GPS_CHECK(WhenText(at("2026-12-09T15:04:00"), now) == "9 Dec 2026 15:04");

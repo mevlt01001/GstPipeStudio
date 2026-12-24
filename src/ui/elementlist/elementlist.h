@@ -10,6 +10,7 @@
 #include <string>
 
 #include <QObject>
+#include <QPoint>
 #include <QWidget>
 
 #include "model/factoryfilter/factoryfilter.h"
@@ -51,6 +52,8 @@ class ElementList : public QWidget {
   // qtui::Dragged; who takes it adds it.
   void FactoryAdded(const std::string& factory);
   void TemplateAdded(const std::string& name);
+  // A right click on one; at: a place of the screen.
+  void TemplateMenuWanted(const std::string& name, const QPoint& at);
 
  private:
   void Fill();

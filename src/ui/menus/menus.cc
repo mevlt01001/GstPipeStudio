@@ -53,7 +53,7 @@ const std::vector<Menu>& Table() {
       {"E&lements",
        {Command::kNewElement, Command::kOpenElement, Command::kBuildElement}},
       {"&View",
-       {Command::kPalette, Command::kTogglePane, Part::kLine, Command::kZoomIn,
+       {Command::kPalette, Command::kTogglePane, Command::kActivity, Part::kLine, Command::kZoomIn,
         Command::kZoomOut, Command::kActualSize, Command::kFit, Part::kLine,
         Command::kNextTab, Command::kPreviousTab, Part::kLine, Part::kTheme,
         Part::kAi}},

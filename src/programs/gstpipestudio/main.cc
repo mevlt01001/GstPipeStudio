@@ -112,7 +112,8 @@ int main(int argc, char** argv) {
                              return doc::ReportFrom(
                                  os::ReadMachine(), os::Version(),
                                  gst::LibraryVersion(), home);
-                           }}},
+                           }},
+                          places.mcp_audit},
                          check);
   window.ShowScheme(scheme);
   QObject::connect(&window, &gps::ui::Window::SchemeChosen, &window,

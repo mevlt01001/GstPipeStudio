@@ -35,7 +35,7 @@ if(Qt6_FOUND)
     foreach(module
             qtui ui/look ui/dock ui/installrow
             ui/codeview ui/blocksview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/zoombar ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
-            ui/topbar ui/sidebar ui/history ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow
+            ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/help ui/window
             programs/gstpipestudio)
         add_subdirectory(${module})
