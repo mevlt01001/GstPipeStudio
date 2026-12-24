@@ -9,8 +9,8 @@ See a webcam or a network camera, record it, or do both at once. The commands on
 gps-run examples/webcam.conf
 ```
 
-`v4l2src` opens `/dev/video0`. Another camera: `gps-run examples/webcam.conf camera=/dev/video2`. `gst-device-monitor-1.0 Video/Source`
-lists those that are there.
+`v4l2src` opens `/dev/video0`. Another camera: `gps-run examples/webcam.conf camera=/dev/video2`. `ls /dev/video*`
+lists those that are there; many cameras have two, and the first gives the picture.
 
 ## A network camera
 

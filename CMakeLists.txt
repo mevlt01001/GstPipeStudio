@@ -69,7 +69,8 @@ add_test(NAME examples COMMAND python3 ${GPS_REPO_ROOT}/tests/examples/examples_
 set_tests_properties(examples PROPERTIES LABELS examples TIMEOUT 180
                      ENVIRONMENT "PYTHONPATH=${GPS_SRC_ROOT}/testing;GPS_USER_DIR=${CMAKE_BINARY_DIR}/nobody")
 add_test(NAME guide COMMAND python3 ${GPS_REPO_ROOT}/tests/guide/guide_test.py
-         ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_REPO_ROOT}/docs/guide ${GPS_REPO_ROOT}/examples)
+         ${CMAKE_RUNTIME_OUTPUT_DIRECTORY} ${GPS_REPO_ROOT}/docs/guide ${GPS_REPO_ROOT}/examples
+         $<TARGET_FILE_DIR:gstgpsconf>)
 set_tests_properties(guide PROPERTIES LABELS guide TIMEOUT 180)
 # With a graphics card (docker/dev.sh deepstream); skipped where there is no DeepStream.
 foreach(group elements model)

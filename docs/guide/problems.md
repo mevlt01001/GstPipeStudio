@@ -17,7 +17,7 @@ camera or a connection. From then on it is checked like your own.
 | *Nothing came from …* | A source is silent: a camera that is off, a file that ends at once, a port nobody sends to. | Look at the source, not at the elements behind it. |
 | *… took pictures in but let none out* | An element keeps everything it gets: a closed `valve`, a model that never answers. | Look at its properties, then at the log. |
 | *Resource not found (No such file …)* | The file is not there. | Check the path. One that does not begin with `/` is looked for in the folder you started the program in. |
-| *Cannot identify device '/dev/video0'* | There is no camera with this name. | `gst-device-monitor-1.0 Video/Source` lists those there are; set `device`. |
+| *Cannot identify device '/dev/video0'* | There is no camera with this name. | `ls /dev/video*` lists those there are; set `device`. |
 | *Could not open … Permission denied* | It is there, but you may not use it. | For a file, its permissions. For a camera, `sudo usermod -aG video $USER`, then log in again. |
 | *… Failed to connect* | Nobody answers at this address: the camera or server is off, or the address or port is wrong. | [What a network camera says](cameras.md#a-network-camera) |
 | *… has no link* | An output leads nowhere, so GStreamer would stop. | Press its **+**, or put `fakesink` there when you do not need it. |

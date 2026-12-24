@@ -15,8 +15,10 @@ target=rtspsrc_0.location
 ## In a terminal or a script
 
 ```sh
-gps-run network-camera.conf address=rtsp://192.168.1.10/stream1
+gps-run examples/network-camera.conf address=rtsp://192.168.1.10/stream1
 ```
+
+This is one of [the examples](install.md#the-examples); without a camera, `gps-run examples/four-in-one.conf` plays too.
 
 Ctrl+C ends it properly: files that are being written are finished first. It says how it ended, to you in words and to a program in one line of
 JSON, and its exit code says it too:
@@ -31,25 +33,35 @@ JSON, and its exit code says it too:
 ## As an element of its own
 
 Every `.conf` in a folder named in `GPS_PIPELINE_PATH` is a GStreamer element with the file's name. Free pads become its pads, parameters
-its properties. Say `grey_small.conf` scales a picture down and takes the colour out:
+its properties. Here is one, `grey_small`, that scales a picture down and takes the colour out. You can draw it in the window and save it, or
+make it in a terminal:
 
 ```sh
-export GPS_PIPELINE_PATH=$HOME/pipelines
+gps-import --output ~/pipelines/grey_small.conf "videoscale ! video/x-raw,width=160,height=120 ! videoconvert ! videobalance saturation=0"
+gps-edit edit ~/pipelines/grey_small.conf \
+  '[{"op":"expose_param","name":"colour","element":"videobalance_3","property":"saturation"}]'
+```
+
+`gps-check ~/pipelines/grey_small.conf` says that it is a part, and which pads are free. Now GStreamer's own programs know it:
+
+```sh
+export GPS_PIPELINE_PATH=~/pipelines
 gst-inspect-1.0 grey_small
 gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosink
 ```
 
-So every language that has GStreamer can use it. In Python:
+So every language that has GStreamer can use it. In Python (`sudo apt install python3-gi gir1.2-gstreamer-1.0`), started in the same terminal:
 
 ```python
 import gi
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst
+from gi.repository import GLib, Gst
 
 Gst.init(None)
 pipeline = Gst.parse_launch("videotestsrc ! grey_small name=small ! videoconvert ! autovideosink")
 pipeline.get_by_name("small").set_property("colour", 0.3)
 pipeline.set_state(Gst.State.PLAYING)
+GLib.MainLoop().run()
 ```
 
 GstPipeStudio has to be installed where it runs; the window is not used.
@@ -59,7 +71,7 @@ GstPipeStudio has to be installed where it runs; the window is not used.
 **File > Export Shared Library** (Ctrl+E), or:
 
 ```sh
-gps-ship network-camera.conf door_camera ./door
+gps-ship examples/network-camera-record.conf door_camera ./door
 ```
 
 The folder then holds `libdoor_camera.so`, the C++ files your program needs, an example, and `INTEGRATION.md` that names every parameter
