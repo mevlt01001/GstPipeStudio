@@ -7,6 +7,7 @@
 #ifndef GPS_ENGINE_SUPERVISOR_WORKER_H_
 #define GPS_ENGINE_SUPERVISOR_WORKER_H_
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>

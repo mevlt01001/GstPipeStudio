@@ -67,6 +67,17 @@ bool Says(const Why& why, const std::string& text) {
   return why && Contains(*why, text);
 }
 
+void Copy(gps::engine::Engine& engine, const std::string& file) {
+  std::puts("-- a copy: the same in no file, not changed, saved elsewhere");
+  Session copy(engine, {});
+  GPS_CHECK(!copy.OpenCopy(file));
+  GPS_CHECK(copy.path().empty() && !copy.modified() && !copy.FileText() &&
+            copy.graph().elements().size() == 2);
+  GPS_CHECK(copy.CheckDisk() == gps::doc::OnDisk::kSame);
+  GPS_CHECK(
+      Says(copy.OpenCopy(os::FolderOf(file) + "/none.conf"), "cannot read"));
+}
+
 }  // namespace
 
 int main() {
@@ -187,6 +198,8 @@ int main() {
   GPS_CHECK(s.path() == file && !s.modified() &&
             s.graph().elements().size() == 2 && !s.validation() &&
             s.graph().header().complete);
+
+  Copy(engine, file);
 
   std::puts("-- only a .conf is saved over");
   const std::string other = folder.path() + "/.bashrc";

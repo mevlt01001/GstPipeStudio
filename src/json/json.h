@@ -5,6 +5,7 @@
 #ifndef GPS_JSON_JSON_H_
 #define GPS_JSON_JSON_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>

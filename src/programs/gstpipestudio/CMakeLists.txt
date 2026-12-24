@@ -1,5 +1,5 @@
 gps_program(programs.gstpipestudio gstpipestudio SOURCES main.cc
-            DEPS ui.window qtui doc.environment engine.supervisor forge.store model.catalog gst.base os.files os.places
+            DEPS ui.window qtui commands doc.environment doc.support engine.supervisor forge.store model.catalog gst.base os.cli os.files os.machine os.places
             LIBS Qt6::Widgets)
 add_dependencies(gstpipestudio gps-engine-worker gpspackage gps_element_sdk_plugin)  # what it runs, exports, extends with
 

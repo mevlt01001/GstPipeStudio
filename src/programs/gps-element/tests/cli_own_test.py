@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """What the window can use, the command line can: an element of one's own, installed, is there for every program that
-knows elements. And every program explains itself: --help, by the name it was called."""
+knows elements. And every program explains itself: --help and --version, by the name it was called."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -115,13 +116,16 @@ def main():
         check(code == 0, f"gps-ship: {d.get('message')}")
         check(os.path.isfile(os.path.join(folder, "out/plugins/libgstgpsown.so")), "gps-ship takes it along")
 
-        print("-- --help, by the name it was called")
+        print("-- --help and --version, by the name it was called")
         for program in ("check", "doctor", "edit", "element", "import", "inspect", "mcp", "monitor", "project", "run", "ship"):
             link = os.path.join(folder, f"gps-{program}-mine")
             os.symlink(os.path.join(os.path.realpath(BIN), f"gps-{program}"), link)
             p = subprocess.run([link, "--help"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30, env=env)
             check(p.returncode == 0 and p.stdout.startswith(f"Usage: gps-{program}-mine ") and ("Exit: 0 " in p.stdout or program == "mcp") and not p.stderr
                   and max(map(len, p.stdout.splitlines())) <= 90, f"gps-{program} --help: {p.returncode} {p.stdout[:80]} {p.stderr[:80]}")
+            p = subprocess.run([link, "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30, env=env)
+            check(p.returncode == 0 and re.fullmatch(rf"gps-{program}-mine [0-9.]+ \(GStreamer 1[.][0-9.]+\)\n", p.stdout) and not p.stderr,
+                  f"gps-{program} --version: {p.returncode} {p.stdout} {p.stderr[:80]}")
     finally:
         shutil.rmtree(folder)
     print(f"cli_own_test: {checks} checks, {failures} failures")

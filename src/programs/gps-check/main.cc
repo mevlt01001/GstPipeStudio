@@ -80,7 +80,7 @@ int Failed(os::JsonOut& out, const std::string& message) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   os::JsonOut out(&argc, argv);
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {

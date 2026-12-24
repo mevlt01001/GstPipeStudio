@@ -181,7 +181,7 @@ int main(int, char** argv) {
   // is started.
   error.clear();
   GPS_CHECK(!Pipeline::open(folder + "/libgpspkgmissing.so", &error));
-  GPS_CHECK(Contains(error, "element 'no_such_factory' was not found"));
+  GPS_CHECK(Contains(error, "There is no element no_such_factory"));
   GPS_CHECK(!Pipeline::open(folder + "/libgpspkgrefused.so", &error));
   GPS_CHECK(Contains(error, "v.src -> a.sink was refused"));
   GPS_CHECK(!Pipeline::open(folder + "/libgpspkgbroken.so", &error));

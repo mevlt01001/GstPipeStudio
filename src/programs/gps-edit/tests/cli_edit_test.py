@@ -167,6 +167,13 @@ with tempfile.TemporaryDirectory() as tmp:
     check(code == 0 and len(run("versions", inside)[1]["versions"]) == 1, "a version kept")
     check("[conf p.conf]" in open(os.path.join(project, "proj.gpsproj")).read(), "the project knows it")
 
+    print("-- the examples: each says what it does, and can be opened")
+    code, answer = run("examples")
+    check(code == 0 and len(answer["examples"]) >= 10, f"examples: {code} {answer}")
+    camera = next((e for e in answer["examples"] if e["title"] == "Watch a network camera"), {})
+    check(camera.get("words") and [p["name"] for p in camera["parameters"]] == ["address", "latency"], f"a camera: {camera}")
+    check(run("show", camera["path"])[0] == 0, "it can be read")
+
     print("-- usage")
     for args in ((), ("edit", doc), ("edit", doc, "{not json"), ("show",), ("fly", doc)):
         code, answer = run(*args)

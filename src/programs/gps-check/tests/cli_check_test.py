@@ -79,6 +79,20 @@ def main():
         code, d, err = t.json("gps-check", t.write("nofactory.conf", conf([("x", "no_such_factory_xyz", {})], [])))
         check_eq((code, d["status"], d["errorElement"]), (0, "error", "x"), "unknown factory result")
 
+        # ---- not installed: every one of them is named with its package, and one command brings them all
+        core_only = {"GST_PLUGIN_SYSTEM_PATH_1_0": "", "GST_REGISTRY_1_0": t.path("core.reg")}
+        absent = t.write("absent.conf", conf(
+            [("v", "videotestsrc", {}), ("e", "x264enc", {}), ("k", "fakesnk", {})], [("v", "src", "e", "sink"), ("e", "src", "k", "sink")]))
+        code, d, err = t.json("gps-check", absent, env=core_only)
+        check_eq((code, d["status"], d["errorElement"]), (0, "error", "v"), "not installed")
+        check_eq([(a["element"], a["package"], a["similar"]) for a in d["notInstalled"]],
+                 [("videotestsrc", "gstreamer1.0-plugins-base", ""), ("x264enc", "gstreamer1.0-plugins-ugly", ""), ("fakesnk", "", "fakesink")],
+                 "what is not installed")
+        check_eq(d["install"], "sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-ugly", "one command for all")
+        check_eq([p["element"] for p in d["diagnostics"]], ["v", "e", "k"], "a problem at each element")
+        check(d["diagnostics"][1]["message"].endswith("gstreamer1.0-plugins-ugly: sudo apt install gstreamer1.0-plugins-ugly"),
+              f"it says what to do: {d['diagnostics'][1]}")
+
         # ---- pad-missing
         po = t.write("padmissing.conf", conf(
             [("f", "filesrc", {"location": t.path("video_only.avi")}), ("dm", "avidemux", {}), ("q", "queue", {}), ("k", "fakesink", {})],

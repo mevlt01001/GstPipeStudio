@@ -13,6 +13,9 @@ namespace gps::gst {
 // several video windows need Xlib told of threads first.
 bool Init(int* argc, char*** argv, std::string* error);
 
+// The version of the GStreamer this process uses, "1.20.3"; also before Init.
+std::string LibraryVersion();
+
 // The plugins in folder and below can be used in this process from now on.
 void ScanPlugins(const std::string& folder);
 

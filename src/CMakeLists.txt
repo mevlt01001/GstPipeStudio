@@ -10,7 +10,7 @@ add_subdirectory(testing)
 
 foreach(module
         commands layoutengine geometry routing json calls cppliteral identifier
-        os/cli os/clock os/files os/lock os/process os/places os/machine os/toolchain
+        os/cli os/clock os/files os/lock os/process os/places os/machine os/packages os/toolchain
         nvidia/badge
         forge/spec forge/parts forge/codegen forge/script forge/blocks forge/way forge/store
         model/padkey model/caps model/capswords model/mismatch model/catalog model/factoryfilter model/plan model/graph model/meter
@@ -18,7 +18,7 @@ foreach(module
         gst/base gst/value gst/unseen gst/standin gst/mismatch gst/pipeline gst/parse gst/registry gst/pretend
         engine/api engine/policy engine/metrics engine/explain engine/verdict engine/silence engine/local engine/supervisor
         doc/conffile doc/launchtext doc/importing doc/templates doc/projectfile doc/planning doc/editrules doc/editops
-        doc/session doc/validationschedule doc/library doc/environment doc/support doc/trend doc/answer doc/backups doc/versions
+        doc/session doc/validationschedule doc/library doc/examples doc/environment doc/support doc/trend doc/answer doc/backups doc/versions
         doc/timeline doc/hotexit doc/diagram doc/arrangement doc/view
         wire
         ai/bridge ai/transport ai/audit ai/clients
@@ -33,10 +33,10 @@ endforeach()
 
 if(Qt6_FOUND)
     foreach(module
-            qtui
+            qtui ui/installrow
             ui/codeview ui/blocksview ui/definitionform ui/trialview ui/elementstudio ui/canvas ui/drawer ui/panes
             ui/topbar ui/sidebar ui/history ui/explorer ui/palette ui/fileflow ui/disknotice ui/runflow ui/exportflow
-            ui/elementflow ui/document ui/aiguest ui/settings ui/window
+            ui/elementflow ui/document ui/aiguest ui/settings ui/help ui/window
             programs/gstpipestudio)
         add_subdirectory(${module})
     endforeach()

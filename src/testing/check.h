@@ -43,7 +43,7 @@ inline bool Contains(const std::string& text, const std::string& part) {
 
 #define GPS_CHECK_EQ(actual, expected)                                    \
   do {                                                                    \
-    const auto& a_ = (actual);                                            \
+    const auto a_ = (actual);                                             \
     const auto& e_ = (expected);                                          \
     if (!(a_ == e_)) {                                                    \
       ++gps::testing::failures();                                         \

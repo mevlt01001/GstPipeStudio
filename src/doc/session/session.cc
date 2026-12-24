@@ -142,6 +142,13 @@ std::optional<std::string> Session::Open(const std::string& path) {
   return std::nullopt;
 }
 
+std::optional<std::string> Session::OpenCopy(const std::string& path) {
+  if (auto why = Open(path)) return why;
+  path_.clear();
+  file_text_.reset();
+  return std::nullopt;
+}
+
 std::optional<std::string> Session::Restore(
     const std::string& path, std::string_view text,
     const std::optional<std::string>& file_text) {

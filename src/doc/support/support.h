@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "os/machine/machine.h"
+
 namespace gps::doc {
 
 struct SupportInfo {
@@ -22,6 +24,10 @@ struct SupportInfo {
   // What must never leave the computer.
   std::string home, user, host;
 };
+
+// A report that knows its computer; home: the user's own folder.
+SupportInfo ReportFrom(const os::Machine& machine, const std::string& app,
+                       const std::string& gstreamer, const std::string& home);
 
 std::string HidePrivate(const std::string& text, const SupportInfo& info);
 std::string ReportTitle(const SupportInfo& info);

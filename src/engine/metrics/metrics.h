@@ -5,6 +5,7 @@
 #ifndef GPS_ENGINE_METRICS_METRICS_H_
 #define GPS_ENGINE_METRICS_METRICS_H_
 
+#include <cstdint>
 #include <vector>
 
 #include "engine/api/api.h"

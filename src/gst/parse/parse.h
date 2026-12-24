@@ -6,10 +6,13 @@
 #ifndef GPS_GST_PARSE_PARSE_H_
 #define GPS_GST_PARSE_PARSE_H_
 
+#include <cstdint>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 namespace gps::gst {
 
@@ -19,6 +22,10 @@ namespace gps::gst {
 // why the description is no pipeline.
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                                                        std::int64_t probe_ms);
+
+// The elements the description names that are not installed: then it is no
+// pipeline for GStreamer.
+std::vector<os::Absent> NotInstalledIn(const std::string& text);
 
 }  // namespace gps::gst
 

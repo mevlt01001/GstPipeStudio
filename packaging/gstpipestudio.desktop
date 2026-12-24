@@ -2,9 +2,21 @@
 Type=Application
 Name=GstPipeStudio
 GenericName=Media pipeline designer
-Comment=Build GStreamer and DeepStream pipelines by clicking
+Comment=Build, check, measure and ship GStreamer and DeepStream pipelines
 Exec=gstpipestudio %f
 Icon=gstpipestudio
 Terminal=false
-Categories=AudioVideo;Video;
-Keywords=GStreamer;DeepStream;pipeline;media;video;
+Categories=Development;
+Keywords=GStreamer;DeepStream;pipeline;media;video;camera;stream;
+MimeType=application/x-gstpipestudio-pipeline;
+StartupNotify=true
+StartupWMClass=gstpipestudio
+Actions=new;example;
+
+[Desktop Action new]
+Name=New Pipeline
+Exec=gstpipestudio
+
+[Desktop Action example]
+Name=Open an Example
+Exec=gstpipestudio --example

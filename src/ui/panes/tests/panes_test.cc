@@ -9,10 +9,12 @@
 #include <vector>
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDir>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPointF>
+#include <QPushButton>
 #include <QString>
 #include <QTableWidget>
 #include <QToolButton>
@@ -23,8 +25,10 @@
 #include "doc/session/session.h"
 #include "doc/trend/trend.h"
 #include "engine/api/api.h"
+#include "os/packages/packages.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/installrow/installrow.h"
 #include "ui/panes/logpane.h"
 #include "ui/panes/metricspane.h"
 #include "ui/panes/validationpane.h"
@@ -74,6 +78,20 @@ int main(int argc, char** argv) {
   validation->Show(v);
   GPS_CHECK_EQ(Head(*validation), "OK · complete · 42 ms");
   GPS_CHECK_EQ(validation->rows(), 0);
+
+  GPS_CHECK_EQ(validation->Install().Command(), "");
+
+  std::puts("-- what is not installed: the command, and a button copies it");
+  v.report.absent = gps::os::NotInstalled({"x264enc", "avdec_h264"}, {});
+  validation->Show(v);
+  GPS_CHECK(validation->Install().isVisible());
+  Shoot(*validation, "panes-install");
+  validation->Install().Button()->click();
+  GPS_CHECK_EQ(QApplication::clipboard()->text().toStdString(),
+               "sudo apt install gstreamer1.0-plugins-ugly gstreamer1.0-libav");
+  v.report.absent.clear();
+  validation->Show(v);
+  GPS_CHECK(!validation->Install().isVisible());
 
   std::puts("-- every kind of problem is a row");
   v.report.complete = false;

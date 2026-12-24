@@ -171,7 +171,7 @@ try:
         check_eq(code, 0, f"gps-element {args[0]}: {text} {err[-800:]}")
     custom = conf([("v", "videotestsrc", {"num-buffers": 3}), ("p", "shipfilter", {}), ("k", "fakesink", {})],
                   [("v", "src", "p", "sink"), ("p", "src", "k", "sink")], [("strength", "p.level")])
-    refused("p: element 'shipfilter' was not found", write("own.conf", custom), "own", "out/own", "--plugins", plugins)  # built, not installed
+    refused("There is no element shipfilter", write("own.conf", custom), "own", "out/own", "--plugins", plugins)  # built, not installed
     code, text, _ = run(os.path.join(bin, "gps-element"), "--plugins", plugins, "install", "shipfilter")
     check_eq(code, 0, f"install: {text}")
     d = packed(custom, "own", "out/own", "--plugins", plugins)

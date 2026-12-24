@@ -58,7 +58,7 @@ def main():
 
         # no pipeline, or nowhere to write it: 1, and the old file is left alone
         before = open(out).read()
-        for text in ("no_such_element_xyz ! fakesink", "queue name=q ! identity ! q.", "videotestsrc ! ( identity ) ! fakesink", "  "):
+        for text in ("queue name=q ! identity ! q.", "videotestsrc ! ( identity ) ! fakesink", "  "):
             code, d = tool("gps-import", "--output", out, text)
             check(code == 1 and list(d) == KEYS and d["status"] == "error" and d["message"], f"{text}: {code} {d}")
             check((d["nativeName"], d["elements"], d["links"], d["warnings"]) == ("", 0, 0, []), f"{text}: the rest is empty: {d}")

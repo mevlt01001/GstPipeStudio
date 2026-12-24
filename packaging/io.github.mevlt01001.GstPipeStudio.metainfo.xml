@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mevlt01001.GstPipeStudio</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT AND LGPL-3.0-only</project_license>
+  <name>GstPipeStudio</name>
+  <summary>Build, check, measure and ship GStreamer pipelines</summary>
+  <description>
+    <p>
+      GStreamer moves video and sound: from a camera to a screen, from a file to the network, through a neural network and on.
+      GstPipeStudio is a window to build such a pipeline in, without writing it.
+    </p>
+    <ul>
+      <li>Put elements together and see at once what does not fit, and why</li>
+      <li>Play the pipeline and see which element is slow and where pictures are lost</li>
+      <li>Make elements of your own from blocks, a small script or C++</li>
+      <li>Work with NVIDIA DeepStream's elements when they are installed</li>
+      <li>Export a pipeline as a library for your own programs</li>
+    </ul>
+    <p>
+      Everything can be done without the window too: gps-check, gps-run, gps-monitor and others answer in JSON.
+    </p>
+  </description>
+  <launchable type="desktop-id">gstpipestudio.desktop</launchable>
+  <icon type="stock">gstpipestudio</icon>
+  <categories>
+    <category>Development</category>
+  </categories>
+  <keywords>
+    <keyword>GStreamer</keyword>
+    <keyword>DeepStream</keyword>
+    <keyword>pipeline</keyword>
+  </keywords>
+  <url type="homepage">https://mevlt01001.github.io/GstPipeStudio/</url>
+  <url type="help">https://mevlt01001.github.io/GstPipeStudio/guide/</url>
+  <url type="bugtracker">https://github.com/mevlt01001/GstPipeStudio/issues</url>
+  <developer id="io.github.mevlt01001">
+    <name>mevlt01001</name>
+  </developer>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A pipeline in the window, checked and ready to run</caption>
+      <image>https://mevlt01001.github.io/GstPipeStudio/pictures/window.png</image>
+    </screenshot>
+  </screenshots>
+  <provides>
+    <mediatype>application/x-gstpipestudio-pipeline</mediatype>
+    <binary>gstpipestudio</binary>
+    <binary>gps-check</binary>
+    <binary>gps-run</binary>
+    <binary>gps-monitor</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-24"/>
+  </releases>
+</component>

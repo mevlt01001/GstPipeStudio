@@ -36,6 +36,16 @@ def main():
               d["system"] and d["arch"], f"check: {code} {d}")
         check(not d["ready"] or (d["gstreamer"].startswith("1.") and "GStreamer" in d["text"]), f"ready: {d}")
 
+        for part in d["missing"]:
+            check(part["purpose"] and part["text"], f"what is missing says what it is for: {part}")
+        check(bool(d["install"]) == any(p["command"] for p in d["missing"]), f"one command for all: {d}")
+        # An empty registry: everything usual is missing, and named in one line.
+        bare = {**env, "GST_PLUGIN_SYSTEM_PATH_1_0": "", "GST_PLUGIN_PATH_1_0": "", "GST_PLUGIN_PATH": "",
+                "GST_REGISTRY_1_0": os.path.join(tmp, "none.reg"), "PATH": tmp}
+        _, d = run("check", env=bare)
+        check(d["ready"] and "sudo apt install gstreamer1.0-plugins-base gstreamer1.0-plugins-good" in d["install"] and
+              d["install"].count("sudo") == 1 and "build-essential" in d["install"], f"nothing installed: {d}")
+
         print("-- report: nothing private")
         home = os.path.expanduser("~")
         log = os.path.join(tmp, "log.txt")

@@ -57,6 +57,7 @@ int main() {
 
   // a program that is missing is named, one after another
   GPS_CHECK(build().end == End::kMissingTool && has("cmake was not found"));
+  GPS_CHECK(!os::CanBuild({}));
   Script(tools + "/cmake",
          "echo \"cmake $LC_ALL\"; for a; do echo \"<$a>\" >> " + said +
              "; done\n");
@@ -68,8 +69,10 @@ int main() {
 
   GPS_CHECK(build().end == End::kMissingPackages && has("no package two") &&
             has("$ " + tools + "/pkg-config --exists --print-errors one two"));
+  GPS_CHECK(!os::CanBuild({"one", "two"}));
   GPS_CHECK(!os::Exists(said));  // and cmake was not started
   Script(tools + "/pkg-config", "exit 0\n");
+  GPS_CHECK(os::CanBuild({"one", "two"}));
 
   auto r = build();
   GPS_CHECK(r.end == End::kOk && r.diagnostics.empty() && has("cmake C"));

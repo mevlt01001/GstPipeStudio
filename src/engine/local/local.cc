@@ -34,6 +34,7 @@
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
+#include "os/packages/packages.h"
 
 namespace gps::engine {
 namespace {
@@ -123,7 +124,8 @@ class LocalRun : public RunControl {
     auto created = gst::LivePipeline::Create(
         plan_, gopts, [this](const std::string& l) { lines_.Push(l); });
     if (created.error) {
-      return {End::kError, created.error->message, created.error->element, 0};
+      return {End::kError, created.error->message, created.error->element, 0,
+              created.error->absent};
     }
     gst::LivePipeline& pipe = *created.pipeline;
     if (auto problem = ProblemOf(pipe.snapshot(), false)) return *problem;
@@ -227,6 +229,17 @@ void SetProblem(Report& r, Report::Status status, const std::string& message,
   r.status = status;
   r.message = message;
   r.error_element = element;
+}
+
+// Every element that is not installed, at its place in the plan.
+void Mark(const model::Plan& plan, Report& r) {
+  for (const model::Plan::Element& e : plan.elements) {
+    for (const os::Absent& a : r.absent) {
+      if (a.element == e.factory) {
+        r.diagnostics.push_back({e.name, {}, os::Say({a}), true});
+      }
+    }
+  }
 }
 
 const char* SettledText(policy::Settled s) {
@@ -366,6 +379,7 @@ Report LocalEngine::Validate(const model::Plan& plan,
     if (created.error) {
       SetProblem(r, Status::kError, created.error->message,
                  created.error->element);
+      r.absent = created.error->absent;
     } else {
       gst::LivePipeline& pipe = *created.pipeline;
       Settle(pipe, plan, options.timeout_ms, cancel, begin, lines, say, r);
@@ -412,7 +426,9 @@ Report LocalEngine::Validate(const model::Plan& plan,
     }
   }
   lines.Drain(say);
-  if (r.status != Status::kOk && !r.error_element.empty()) {
+  if (!r.absent.empty()) {
+    Mark(plan, r);
+  } else if (r.status != Status::kOk && !r.error_element.empty()) {
     r.diagnostics.insert(r.diagnostics.begin(),
                          {r.error_element, {}, r.message, true});
   }

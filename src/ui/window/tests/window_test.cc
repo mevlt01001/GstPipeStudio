@@ -354,6 +354,54 @@ void Settings(engine::Engine& engine, Window::Folders folders,
 
 // The left side: a project made, gone through and emptied; the way back to
 // what a save went over.
+void HelpMenu(engine::Engine& engine, Window::Folders folders,
+              const std::function<gps::doc::Readiness()>& check,
+              Written& prompt, const std::string& file) {
+  std::puts("-- Help: an example is a new pipeline; a report knows this one");
+  const std::string examples = gps::os::FolderOf(file) + "/examples";
+  GPS_CHECK(!gps::os::MakeFolder(examples));
+  const std::string example = examples + "/one.conf";
+  const std::string text = "# The one\n\n" + *gps::os::ReadFile(file);
+  GPS_CHECK(!gps::os::WriteFileAtomic(example, text));
+  folders.help.examples = examples;
+  Window w(engine, folders, check, &prompt);
+  w.show();
+  w.Start();
+  GPS_CHECK(Settled(w));
+  const auto said = [&w](Command command) {
+    w.action(command)->trigger();
+    QApplication::processEvents();
+    std::string all;
+    const QWidget* sheet = QApplication::activeModalWidget();
+    for (const QLabel* l : sheet->findChildren<QLabel*>()) {
+      all += l->text().toStdString() + "\n";
+    }
+    for (const QPlainTextEdit* t : sheet->findChildren<QPlainTextEdit*>()) {
+      all += t->toPlainText().toStdString();
+    }
+    return all;
+  };
+  const auto key = [](Qt::Key with) {
+    QTest::keyClick(QApplication::activeModalWidget(), with);
+    QApplication::processEvents();
+  };
+  said(Command::kExample);
+  key(Qt::Key_Return);
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 1);  // the untouched one's
+  GPS_CHECK(w.session().path().empty() && !w.session().modified());
+  GPS_CHECK(!w.session().graph().elements().empty());
+  GPS_CHECK(*gps::os::ReadFile(example) == text);  // as it was
+  w.log().Append("a line of the log");
+  GPS_CHECK(Contains(said(Command::kReport), "a line of the log"));
+  key(Qt::Key_Escape);
+  const std::string keys = said(Command::kShortcuts);
+  GPS_CHECK(Contains(keys, "Open\n") && Contains(keys, "PIPELINE"));
+  key(Qt::Key_Escape);
+  GPS_CHECK(Contains(said(Command::kMissing), "GStreamer"));
+  key(Qt::Key_Escape);
+}
+
 void Projects(engine::Engine& engine, const Window::Folders& folders,
               const std::function<gps::doc::Readiness()>& check,
               Written& prompt) {
@@ -465,6 +513,7 @@ void Projects(engine::Engine& engine, const Window::Folders& folders,
 
   AiClients(engine, folders, check, prompt, file);
   Settings(engine, folders, check, prompt, gps::os::FolderOf(file) + "/home");
+  HelpMenu(engine, folders, check, prompt, file);
   GPS_CHECK(Settled(w));
 
   std::puts("-- the projects known; a click on the shown one's button hides");

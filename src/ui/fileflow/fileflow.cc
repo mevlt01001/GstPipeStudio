@@ -46,9 +46,17 @@ bool FileFlow::AskDiscard() {
 }
 
 void FileFlow::Open(const std::string& path) {
+  Replace(path, &doc::Session::Open);
+}
+
+void FileFlow::OpenCopy(const std::string& path) {
+  Replace(path, &doc::Session::OpenCopy);
+}
+
+void FileFlow::Replace(const std::string& path, Opening open) {
   if (!AskDiscard()) return;
   session_.New();  // what was there is let go: Open does not go over it
-  if (auto why = session_.Open(path)) prompt_.ShowError(*why);
+  if (auto why = (session_.*open)(path)) prompt_.ShowError(*why);
   hooks_.opened();
 }
 

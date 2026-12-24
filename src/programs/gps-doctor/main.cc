@@ -3,15 +3,17 @@
 //   gps-doctor check
 //   gps-doctor report [--title <text>] [--action <text>]
 //                     [--validation <text>] [--log <file>]
-// One JSON line. check: exit 0 ready, 1 not. report: the issue's title, body
-// and link, nothing private in them; it opens nothing. 2: usage. It reads
-// arguments and the computer, wires the modules and holds no rule.
+// One JSON line. check: exit 0 ready, 1 not; what most people need and is not
+// here. report: the issue's title, body and link, nothing private in them; it
+// opens nothing. 2: usage. It reads arguments and the computer, wires the
+// modules and holds no rule.
 // SPDX-License-Identifier: MIT
 #include <cstddef>
 #include <cstdio>
 #include <map>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doc/environment/environment.h"
@@ -25,6 +27,7 @@
 #include "os/files/files.h"
 #include "os/machine/machine.h"
 #include "os/places/places.h"
+#include "os/toolchain/toolchain.h"
 #include "wire/wire.h"
 
 namespace {
@@ -36,7 +39,8 @@ const char* const kHelp = R"(Usage: gps-doctor check
        gps-doctor report [--title <text>] [--action <text>]
                          [--validation <text>] [--log <file>]
 
-check    Whether the studio can run on this computer, and if not, why
+check    Whether the studio can run on this computer, and if not, why; which
+         usual parts are not installed, and the one command that installs them
 report   A problem report to send, without your name, folders or computer's
          name; nothing is sent
 
@@ -57,6 +61,7 @@ int Usage(os::JsonOut& out) {
 struct Found {
   doc::Readiness readiness;
   gps::model::VersionInfo version;
+  std::vector<doc::Lack> lacking;
 };
 
 Found Ask() {
@@ -66,7 +71,11 @@ Found Ask() {
   gps::engine::SupervisorEngine engine(
       {places.worker, {gps::forge::Binaries(places.plugins)}});
   Found found;
-  if (init_error.empty()) found.version = engine.Version();
+  if (init_error.empty()) {
+    found.version = engine.Version();
+    found.lacking =
+        doc::Lacking(engine.Factories(), os::CanBuild({"gstreamer-1.0"}));
+  }
   found.readiness = doc::Check(init_error, found.version);
   return found;
 }
@@ -83,7 +92,7 @@ int Check(os::JsonOut& out) {
       .Key("text")
       .String(found.readiness.text)
       .Key("app")
-      .String(GPS_VERSION)
+      .String(os::Version())
       .Key("system")
       .String(m.system)
       .Key("arch")
@@ -97,7 +106,21 @@ int Check(os::JsonOut& out) {
               std::to_string(doc::kMinGst.minor))
       .Key("nvidia_elements")
       .Integer(found.version.nvidia.elements)
-      .End();
+      .Key("missing")
+      .BeginArray();
+  for (const doc::Lack& lack : found.lacking) {
+    w.BeginObject()
+        .Key("purpose")
+        .String(lack.purpose)
+        .Key("element")
+        .String(lack.part.element)
+        .Key("text")
+        .String(lack.part.text)
+        .Key("command")
+        .String(lack.part.command)
+        .End();
+  }
+  w.End().Key("install").String(doc::InstallCommand(found.lacking)).End();
   out.Line(w.str());
   return found.readiness.ready ? 0 : 1;
 }
@@ -107,39 +130,34 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
     const auto it = given.find(key);
     return it == given.end() ? std::string() : it->second;
   };
-  doc::SupportInfo info;
-  info.title = value("--title");
-  info.action = value("--action");
-  info.validation = value("--validation");
-  if (const std::string log = value("--log"); !log.empty()) {
-    const auto text = os::ReadFile(log);
+  std::vector<std::string> log;
+  if (const std::string file = value("--log"); !file.empty()) {
+    const auto text = os::ReadFile(file);
     if (!text) {
       gps::json::Writer w;
       out.Line(w.BeginObject()
                    .Key("ok")
                    .Boolean(false)
                    .Key("error")
-                   .String("cannot read " + log)
+                   .String("cannot read " + file)
                    .End()
                    .str());
       return 1;
     }
     std::istringstream lines(*text);
-    for (std::string line; std::getline(lines, line);) info.log.push_back(line);
+    for (std::string line; std::getline(lines, line);) log.push_back(line);
   }
   const Found found = Ask();
-  const os::Machine m = os::ReadMachine();
-  info.app = GPS_VERSION;
-  info.system = m.system;
-  info.arch = m.arch;
-  info.driver = m.driver;
-  info.gstreamer = found.version.gstreamer.version;
+  doc::SupportInfo info =
+      doc::ReportFrom(os::ReadMachine(), os::Version(),
+                      found.version.gstreamer.version, os::places().home);
+  info.title = value("--title");
+  info.action = value("--action");
+  info.validation = value("--validation");
+  info.log = std::move(log);
   if (found.readiness.ready) {
     info.nvidia_elements = found.version.nvidia.elements;
   }
-  info.home = os::places().home;
-  info.user = m.user;
-  info.host = m.host;
   gps::json::Writer w;
   out.Line(w.BeginObject()
                .Key("ok")
@@ -158,7 +176,7 @@ int Report(os::JsonOut& out, const std::map<std::string, std::string>& given) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gps::gst::LibraryVersion())) return 0;
   os::JsonOut out;
   const std::vector<std::string> args(argv + 1, argv + argc);
   if (args.size() == 1 && args[0] == "check") return Check(out);

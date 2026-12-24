@@ -21,6 +21,8 @@
 #include "engine/local/local.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "gst/registry/registry.h"
+#include "model/catalog/catalog.h"
 #include "model/factoryfilter/factoryfilter.h"
 #include "os/cli/cli.h"
 #include "os/places/places.h"
@@ -54,7 +56,6 @@ struct Command {
 
 bool NoOperands(const Arguments& args) { return args.size() == 1; }
 bool OneOperand(const Arguments& args) { return args.size() == 2; }
-auto same = [](const auto& v) { return v; };
 
 // list's options, each at most once; nothing when one is wrong.
 std::optional<model::FactoryFilter> FilterOf(const Arguments& args) {
@@ -96,7 +97,11 @@ const Command kCommands[]{
      }},
     {"element", " <factory>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
-       return answer(c.Factory(a[1]), same);
+       const auto info = c.Factory(a[1]);
+       if (const auto* why = std::get_if<std::string>(&info)) {
+         return wire::ToJson(wire::ErrorReply{*why, gst::NotInstalled({a[1]})});
+       }
+       return wire::ToJson(std::get<model::FactoryInfo>(info));
      }},
     {"plugin-file", " <module>", OneOperand,
      [](engine::Catalog& c, const Arguments& a) {
@@ -157,7 +162,7 @@ int UsageError(os::JsonOut& out, const std::string& message) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   os::JsonOut out;
   const bool asks_version = argc == 2 && std::string(argv[1]) == "version";
   std::string why;

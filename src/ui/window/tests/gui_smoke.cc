@@ -2,6 +2,7 @@
 // validated, run until its first log line and sample, and stopped (the examples
 // are live and never end). Saves what it drew to $GPS_SHOTS.
 // SPDX-License-Identifier: MIT
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -125,12 +126,12 @@ int main(int argc, char** argv) {
   GPS_CHECK(v && v->report.status == gps::engine::Report::Status::kOk &&
             v->report.complete);
   GPS_CHECK(w.action(Command::kRun)->isEnabled());
-  int sizes = 0;  // written beside the links
+  std::size_t sizes = 0;  // written beside each link
   for (const QGraphicsItem* i : w.document().canvas().scene()->items()) {
     const auto* t = qgraphicsitem_cast<const QGraphicsSimpleTextItem*>(i);
     if (t != nullptr && t->text() == "320×240") ++sizes;
   }
-  GPS_CHECK_EQ(sizes, 2);
+  GPS_CHECK_EQ(sizes, w.session().graph().links().size());
   Shoot(w, "smoke-open");
 
   std::puts("-- run until it logs, then stop");

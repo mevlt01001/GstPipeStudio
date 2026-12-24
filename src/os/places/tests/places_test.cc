@@ -39,6 +39,9 @@ int main() {
   GPS_CHECK(p.element_sdk == programs.substr(0, programs.rfind('/')) + "/sdk" &&
             p.package_kit == programs.substr(0, programs.rfind('/')) + "/kit");
 
+  GPS_CHECK(
+      p.examples == programs.substr(0, programs.rfind('/')) + "/examples" &&
+      p.licenses == programs.substr(0, programs.rfind('/')) + "/licenses");
   GPS_CHECK(p.agent_plugin == programs.substr(0, programs.rfind('/')) +
                                   "/agent_plugin/gstpipestudio" &&
             p.home == "/home/someone");

@@ -5,6 +5,7 @@
 #ifndef GPS_OS_FILES_FILES_H_
 #define GPS_OS_FILES_FILES_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <variant>

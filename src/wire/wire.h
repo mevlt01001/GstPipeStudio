@@ -20,6 +20,7 @@
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 namespace gps::json {
 struct Value;
@@ -27,20 +28,27 @@ struct Value;
 
 namespace gps::wire {
 
+// What is not installed comes in every answer that can meet it, and only then,
+// as "notInstalled":[{"element","package","similar","text","command"}] and
+// "install", one command for all of them.
+
 struct ErrorReply {
   std::string error;  // a usage problem: the program did not run anything
+  std::vector<os::Absent> absent{};
 };
 
-std::string ToJson(
-    const engine::RunResult&
-        result);  // {"status":"eos|error|timeout|interrupted|refused","message":..,"ms":..}
-std::string ToJson(const ErrorReply& reply);  // {"error":..}
+// {"status":"eos|error|timeout|interrupted|refused","message","ms",
+//  "notInstalled","install"}
+std::string ToJson(const engine::RunResult& result);
+// {"error"}, with "notInstalled" and "install" when that is why
+std::string ToJson(const ErrorReply& reply);
 // gps-monitor's line:
 // {"type":"sample","elapsedMs","elements":[{"element","ageMs",..}]}; an unknown
 // number is null.
 std::string ToJson(const engine::MetricsSample& sample);
 // {"status":"ok|error|timeout|pad-missing","message","errorElement","ms","pads":[..],"missing":["e.pad"],
-//  "refused":["src -> sink: reason"],"diagnostics":[..],"complete"}
+//  "refused":["src -> sink:
+//  reason"],"notInstalled","install","diagnostics":[..],"complete"}
 std::string ToJson(const engine::Report& report);
 
 // ---- gps-inspect
@@ -71,10 +79,11 @@ struct ImportReply {
   std::string native_name;
   int elements = 0, links = 0;  // of the document that was written
   std::vector<std::string> warnings;
+  std::vector<os::Absent> absent{};  // when that is why there is no pipeline
 };
-std::string ToJson(
-    const ImportReply&
-        reply);  // {"status","message","nativeName","elements","links","warnings"}
+// {"status","message","nativeName","elements","links","warnings",
+//  "notInstalled","install"}
+std::string ToJson(const ImportReply& reply);
 
 // ---- gps-element, gps-ship
 struct BuildDiagnostic {  // what the compiler said about a place in a file

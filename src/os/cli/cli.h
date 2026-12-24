@@ -1,13 +1,14 @@
 // cli.h – a command-line tool's process plumbing: its answer on the real
-// stdout, its help, and its stop signals.
-// Secret: file descriptors, signals, terminals, where the program is and what
-// it was called. A plugin that prints to stdout cannot break the answer; SIGINT
-// and SIGTERM become a stop request, and the process ends on its own a set time
-// later even if GStreamer hangs.
+// stdout, its help, its version, and its stop signals.
+// Secret: file descriptors, signals, terminals, where the program is, what it
+// was called and which version it is. A plugin that prints to stdout cannot
+// break the answer; SIGINT and SIGTERM become a stop request, and the process
+// ends on its own a set time later even if GStreamer hangs.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_OS_CLI_CLI_H_
 #define GPS_OS_CLI_CLI_H_
 
+#include <cstdint>
 #include <string>
 
 namespace gps::os {
@@ -39,11 +40,16 @@ class JsonOut {
   int drawn_ = 0;  // lines, by the last Draw()
 };
 
-// Whether the only argument is -h or --help; text is then on stdout, and the
-// program ends with 0. text names the program as it is built; a link's name
-// is written instead when it was started by one, so an example can
-// be typed as it stands. Before JsonOut and GStreamer.
-bool Helped(int argc, char** argv, std::string text);
+// The version every program of the studio has: "1.0.0".
+std::string Version();
+
+// Whether the only argument is -h, --help or --version; the answer is then on
+// stdout, and the program ends with 0. help names the program as it is built; a
+// link's name is written instead when it was started by one, so an example can
+// be typed as it stands. gstreamer: the version of the one in use. Before
+// JsonOut and GStreamer.
+bool Answered(int argc, char** argv, std::string help,
+              const std::string& gstreamer);
 
 // SIGINT and SIGTERM set StopRequested(); force_end_ms after the first one the
 // process ends (SIGALRM's default action).

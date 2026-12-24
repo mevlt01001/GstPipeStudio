@@ -132,17 +132,25 @@ std::string ProgramFolder() {
   return program.substr(0, program.find_last_of('/'));
 }
 
-bool Helped(int argc, char** argv, std::string text) {
+std::string Version() { return GPS_VERSION; }
+
+bool Answered(int argc, char** argv, std::string help,
+              const std::string& gstreamer) {
   if (argc != 2) return false;
   const std::string asked = argv[1];
-  if (asked != "-h" && asked != "--help") return false;
   const std::string built = NameOf(Program()), called = NameOf(argv[0]);
-  for (size_t at = 0; !built.empty() && !called.empty() &&
-                      (at = text.find(built, at)) != std::string::npos;
-       at += called.size()) {
-    text.replace(at, built.size(), called);
+  if (asked == "--version") {
+    std::printf("%s %s (GStreamer %s)\n", called.c_str(), Version().c_str(),
+                gstreamer.c_str());
+    return true;
   }
-  std::fputs(text.c_str(), stdout);
+  if (asked != "-h" && asked != "--help") return false;
+  for (size_t at = 0; !built.empty() && !called.empty() &&
+                      (at = help.find(built, at)) != std::string::npos;
+       at += called.size()) {
+    help.replace(at, built.size(), called);
+  }
+  std::fputs(help.c_str(), stdout);
   return true;
 }
 

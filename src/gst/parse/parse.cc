@@ -14,12 +14,14 @@
 
 #include "doc/launchtext/launchtext.h"
 #include "gst/base/gst.h"
+#include "gst/registry/registry.h"
 #include "gst/standin/standin.h"
 #include "gst/unseen/unseen.h"
 #include "gst/value/value.h"
 #include "model/graph/graph.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 namespace gps::gst {
 namespace {
@@ -229,7 +231,42 @@ void ReadPads(GstElement* e, model::Plan::Element& made,
   }
 }
 
+struct Parsed {
+  std::unique_ptr<GstElement, EndAndUnref> root;
+  std::string why;  // "": it is a pipeline
+  std::vector<os::Absent> absent;
+};
+
+Parsed Parse(const std::string& description) {
+  Parsed parsed;
+  GError* error = nullptr;
+  GstParseContext* context = gst_parse_context_new();
+  GstElement* root = gst_parse_launch_full(description.c_str(), context,
+                                           GST_PARSE_FLAG_NONE, &error);
+  if (root) parsed.root.reset(GST_ELEMENT(gst_object_ref_sink(root)));
+  if (gchar** missing = gst_parse_context_get_missing_elements(context)) {
+    std::vector<std::string> names;
+    for (gchar** name = missing; *name; ++name) names.emplace_back(*name);
+    parsed.absent = NotInstalled(names);
+    g_strfreev(missing);
+  }
+  gst_parse_context_free(context);
+  // GStreamer may return what it could build next to an error: a failure all
+  // the same.
+  if (!parsed.absent.empty()) {
+    parsed.why = os::Say(parsed.absent);
+  } else if (error || !root) {
+    parsed.why = ErrorText(error, nullptr);
+  }
+  g_clear_error(&error);
+  return parsed;
+}
+
 }  // namespace
+
+std::vector<os::Absent> NotInstalledIn(const std::string& text) {
+  return Parse(doc::NormalizeLaunch(text)).absent;
+}
 
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                                                        std::int64_t probe_ms) {
@@ -237,20 +274,13 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   if (description.empty()) return "pipeline description is empty";
   StandIns stand_ins;  // both outlive the pipeline
   Unseen unseen;
-  GError* error = nullptr;
-  GstElement* parsed = gst_parse_launch(description.c_str(), &error);
-  if (parsed) gst_object_ref_sink(parsed);
-  std::unique_ptr<GstElement, EndAndUnref> root(parsed);
-  if (error || !root) {  // GStreamer may return what it could build next to an
-                         // error: a failure all the same
-    const std::string why = ErrorText(error, nullptr);
-    g_clear_error(&error);
-    return why;
-  }
+  const Parsed parsed = Parse(description);
+  if (!parsed.why.empty()) return parsed.why;
+  GstElement* root = parsed.root.get();
 
   model::Imported out;
-  out.native_name = NameOf(root.get());
-  Elements elements = ElementsOf(root.get());
+  out.native_name = NameOf(root);
+  Elements elements = ElementsOf(root);
   Fresh fresh;
   std::map<GstElement*, std::map<std::string, std::string>>
       written;  // read before playing changes any
@@ -260,10 +290,10 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   }
   if (probe_ms > 0 &&
       std::any_of(elements.begin(), elements.end(), HasSometimesTemplate)) {
-    stand_ins.Watch(root.get());  // what is only imported writes nothing
-    unseen.Watch(root.get());
-    Probe(root.get(), probe_ms, out.warnings);
-    elements = ElementsOf(root.get());
+    stand_ins.Watch(root);  // what is only imported writes nothing
+    unseen.Watch(root);
+    Probe(root, probe_ms, out.warnings);
+    elements = ElementsOf(root);
   }
 
   const std::vector<GstElement*> order = FlowOrder(elements);

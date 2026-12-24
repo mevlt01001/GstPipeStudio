@@ -207,7 +207,9 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
     p.elements = {El("x", "no_such_factory_xyz")};
     r = Run(e, p);
     GPS_CHECK(r.end == End::kError && r.element == "x" &&
-              Contains(r.message, "was not found"));
+              r.absent.size() == 1 &&
+              r.absent[0].element == "no_such_factory_xyz" &&
+              Contains(r.message, "no element no_such_factory_xyz"));
   }
 
   // run_free_src, run_link_refused
@@ -301,8 +303,9 @@ inline void CatalogCases(engine::Engine& e) {
   GPS_CHECK(std::holds_alternative<model::FactoryInfo>(info) &&
             !std::get<model::FactoryInfo>(info).pad_templates.empty());
   auto none = e.Factory("no_such_factory_xyz");
-  GPS_CHECK(std::holds_alternative<std::string>(none) &&
-            Contains(std::get<std::string>(none), "was not found"));
+  GPS_CHECK(
+      std::holds_alternative<std::string>(none) &&
+      Contains(std::get<std::string>(none), "no element no_such_factory_xyz"));
   auto sinks = e.Compatible("audio/x-raw");
   GPS_CHECK(std::holds_alternative<std::vector<std::string>>(sinks) &&
             !std::get<std::vector<std::string>>(sinks).empty());

@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "doc/conffile/conffile.h"
 #include "doc/importing/importing.h"
@@ -16,10 +17,12 @@
 #include "engine/policy/policy.h"
 #include "forge/store/store.h"
 #include "gst/base/init.h"
+#include "gst/parse/parse.h"
 #include "model/graph/graph.h"
 #include "model/plan/plan.h"
 #include "os/cli/cli.h"
 #include "os/files/files.h"
+#include "os/packages/packages.h"
 #include "os/places/places.h"
 #include "wire/wire.h"
 
@@ -58,10 +61,12 @@ int Usage(os::JsonOut& out, const std::string& message) {
   return 2;
 }
 
-int Failed(os::JsonOut& out, const std::string& message) {
+int Failed(os::JsonOut& out, const std::string& message,
+           const std::vector<os::Absent>& absent = {}) {
   wire::ImportReply reply;
   reply.status = "error";
   reply.message = message;
+  reply.absent = absent;
   out.Line(wire::ToJson(reply));
   return 1;
 }
@@ -69,7 +74,7 @@ int Failed(os::JsonOut& out, const std::string& message) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (os::Helped(argc, argv, kHelp)) return 0;
+  if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   os::JsonOut out;
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
@@ -98,7 +103,9 @@ int main(int argc, char** argv) {
 
   engine::LocalEngine engine;
   const auto r = engine.Import(description, probe_ms);
-  if (auto* bad = std::get_if<std::string>(&r)) return Failed(out, *bad);
+  if (auto* bad = std::get_if<std::string>(&r)) {
+    return Failed(out, *bad, gst::NotInstalledIn(description));
+  }
   const auto& imported = std::get<model::Imported>(r);
   const model::Graph document = doc::GraphOf(imported);
   if (auto bad = os::WriteFileAtomic(path, doc::WriteConf(document))) {

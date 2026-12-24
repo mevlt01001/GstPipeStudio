@@ -85,6 +85,8 @@ class Session {
           change);  // all of it or nothing
   std::optional<std::string> Open(
       const std::string& path);  // not over changes that are not saved
+  // The same as a document in no file, not changed: an example.
+  std::optional<std::string> OpenCopy(const std::string& path);
   std::optional<std::string> Save(
       const std::string& path,
       bool overwrite);  // "": the file it is in; overwrite: another file that

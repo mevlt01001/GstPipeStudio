@@ -22,11 +22,13 @@
 #include "gst/pipeline/frames.h"
 #include "gst/pipeline/inbin.h"
 #include "gst/pipeline/meter.h"
+#include "gst/registry/registry.h"
 #include "gst/value/value.h"
 #include "model/meter/meter.h"
 #include "model/mismatch/mismatch.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/packages/packages.h"
 
 namespace gps::gst {
 namespace {
@@ -231,19 +233,24 @@ struct LivePipeline::Impl {
     return std::nullopt;
   }
 
+  // Everything that is not installed is told at once, not one thing per try.
+  std::optional<BuildError> Absent() const {
+    std::vector<std::string> factories;
+    for (const auto& pe : plan.elements) factories.push_back(pe.factory);
+    const std::vector<os::Absent> absent = NotInstalled(factories);
+    if (absent.empty()) return std::nullopt;
+    const auto first = std::ranges::find(plan.elements, absent.front().element,
+                                         &model::Plan::Element::factory);
+    return BuildError{first->name, os::Say(absent), absent};
+  }
+
   std::optional<BuildError> Build(const Options& options) {
+    if (auto error = Absent()) return error;
     frames = std::make_unique<Frames>(options.host_ports, plan);
 
     // 1. Every element first: a link target must exist before the first pad is
     // handled.
     for (const model::Plan::Element& pe : plan.elements) {
-      GstElementFactory* known = gst_element_factory_find(pe.factory.c_str());
-      if (!known) {
-        return BuildError{
-            pe.name, pe.name + ": element '" + pe.factory +
-                         "' was not found, its plugin may not be installed"};
-      }
-      gst_object_unref(known);
       GstElement* element =
           gst_element_factory_make(pe.factory.c_str(), pe.name.c_str());
       if (!element) {
