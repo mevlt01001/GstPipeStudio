@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{site}}media/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="{{root}}media/mark.svg" type="image/svg+xml">
+<link rel="preload" href="{{root}}fonts/sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{root}}fonts/sans-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}style.css">
+<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<script defer src="{{root}}site.js"></script>
+{{scripts}}</head>
+<body class="{{kind}}">
+<a class="skip" href="#main">To the text</a>
+<header class="top">
+  <a class="name" href="{{root}}"><img src="{{root}}media/mark.svg" alt="" width="28" height="28">GstPipeStudio</a>
+  <nav aria-label="Pages">
+    <a href="{{root}}guide/"{{at-guide}}>Guide</a>
+    <a href="{{root}}examples/"{{at-examples}}>Examples</a>
+    <a href="{{root}}view/"{{at-view}}>Viewer</a>
+    <a href="https://github.com/mevlt01001/GstPipeStudio">GitHub</a>
+  </nav>
+  <button class="theme" type="button" aria-label="Light or dark"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4z" fill="currentColor"/></svg></button>
+</header>
+<main id="main">
+{{content}}
+</main>
+<footer class="bottom">
+  <p>GstPipeStudio is free software under the <a href="https://github.com/mevlt01001/GstPipeStudio/blob/main/LICENSE">MIT licence</a>.
+  It is a project of its own and not part of GStreamer or NVIDIA.</p>
+  <p><a href="{{root}}guide/install/">Install</a> <a href="https://github.com/mevlt01001/GstPipeStudio/issues">Report a problem</a>
+  <a href="https://github.com/mevlt01001/GstPipeStudio/blob/main/CONTRIBUTING.md">Help to build it</a></p>
+</footer>
+</body>
+</html>

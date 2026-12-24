@@ -1,0 +1,178 @@
+<section class="hero">
+  <h1>GStreamer pipelines you can see</h1>
+  <p class="lead">Drag elements together, or paste a gst-launch line. See which link does not fit and which element is slow. Then hand the
+  result over as a library.</p>
+  <div class="do">
+    <a class="button main" href="{{root}}guide/install/">Download for Ubuntu</a>
+    <a class="button" href="{{root}}guide/first-pipeline/">Your first pipeline, in five minutes</a>
+  </div>
+  <p class="note">Free and open. No account, and it sends nothing anywhere.</p>
+</section>
+
+<section class="try canvas" id="try" aria-labelledby="try-title">
+  <div class="inner">
+    <div class="ask"><h2 id="try-title">Try it here: paste a pipeline</h2><p>It is drawn in your browser. What you type stays on this page.</p></div>
+    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line">{{first}}</textarea>
+    <div class="samples">
+      <button class="button small" type="button" data-example="webcam-record">Watch and record</button>
+      <button class="button small" type="button" data-example="four-in-one">Four cameras in one</button>
+      <button class="button small" type="button" data-example="smaller-video">Make a video smaller</button>
+      <span class="push"><a class="button small" id="larger" href="{{root}}view/">Open it large</a></span>
+    </div>
+    <div class="drawing" id="drawing">{{first-picture}}</div>
+    <p class="said" id="said" role="status"></p>
+  </div>
+</section>
+
+<div class="story">
+
+<section class="step">
+  <h2>“Internal data stream error.” Where, though?</h2>
+  <p>It is the message everybody meets. GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio starts the
+  pipeline unseen after every change, follows the data to <strong>the link that refused it</strong>, and says what belongs there.</p>
+  <div class="exhibit pair">
+    <figure style="margin:0"><figcaption>gst-launch-1.0</figcaption>
+<pre>ERROR: from element <span class="wrong">/GstPipeline:pipeline0/GstQTDemux:qtdemux0</span>:
+Internal data stream error.
+Additional debug info:
+../gst/isomp4/qtdemux.c(6762): gst_qtdemux_loop ():
+/GstPipeline:pipeline0/GstQTDemux:qtdemux0:
+streaming stopped, reason not-negotiated (-4)</pre></figure>
+    <figure style="margin:0"><figcaption>GstPipeStudio, the same pipeline</figcaption>
+<p class="finding"><b>videoscale_4</b> gives I420, but the link behind it asks for RGB. Put <b>videoconvert</b> behind videoscale_4.</p></figure>
+  </div>
+  <p class="more"><a href="{{root}}guide/problems/">Mend what a check finds</a></p>
+</section>
+
+<section class="step">
+  <h2>It plays, but it stutters. Which element is it?</h2>
+  <p>Press Run, and every box shows how long it works on a picture and how many pass each second. <strong>One sentence says which one holds the
+  rest up</strong>, and what usually helps.</p>
+  <div class="exhibit">
+    <p class="said-first">identity_4 cannot keep up: it needs 80 ms for each picture, so at most 12 a second get through.</p>
+    <div style="overflow-x:auto">
+    <table class="numbers">
+      <thead><tr><th>Element</th><th>Works on a picture</th><th>Passes</th></tr></thead>
+      <tbody>
+        <tr><th>videoconvert_2</th><td>less than 0.1 ms<span class="bar"><i style="width:1%"></i></span></td><td>12 a second</td></tr>
+        <tr><th>queue_3</th><td>full: pictures wait here</td><td>12 a second</td></tr>
+        <tr class="slow"><th>identity_4</th><td>80.1 ms<span class="bar"><i style="width:100%"></i></span></td><td>12 a second</td></tr>
+        <tr><th>fakesink_5</th><td>–</td><td>12 a second</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <p class="more"><a href="{{root}}guide/slow/">Find what is slow</a></p>
+</section>
+
+<section class="step">
+  <h2>It works on your screen. Now it has to work in your product</h2>
+  <p>A pipeline is one small text file. Run it as it is, use it as an element of its own, or turn it into <strong>a shared library that needs
+  no GstPipeStudio</strong> where it runs.</p>
+  <div class="exhibit">
+    <div class="tabs" role="tablist" aria-label="Ways to use a pipeline">
+      <button type="button" role="tab" aria-controls="ship-run">In a terminal</button>
+      <button type="button" role="tab" aria-controls="ship-element">As an element</button>
+      <button type="button" role="tab" aria-controls="ship-cpp">In C++</button>
+    </div>
+    <div class="tab" id="ship-run" role="tabpanel"><pre><span class="c"># the address was made a parameter in the window</span>
+gps-run door.conf address=rtsp://192.168.1.10/stream1</pre></div>
+    <div class="tab" id="ship-element" role="tabpanel"><pre><span class="c"># every .conf in this folder is an element with the file's name</span>
+export GPS_PIPELINE_PATH=~/pipelines
+gst-launch-1.0 videotestsrc ! grey_small colour=0.5 ! videoconvert ! autovideosink</pre></div>
+    <div class="tab" id="ship-cpp" role="tabpanel"><pre><span class="c">// gps-ship door.conf door_camera ./door</span>
+std::string why;
+auto camera = gps::runtime::Pipeline::open(<span class="s">"./libdoor_camera.so"</span>, &amp;why);
+camera-&gt;setParam(<span class="s">"address"</span>, <span class="s">"rtsp://192.168.1.10/stream1"</span>, &amp;why);
+camera-&gt;setFrameCallback(<span class="s">"src"</span>, onPicture);
+camera-&gt;start(&amp;why);</pre></div>
+  </div>
+  <p class="more"><a href="{{root}}guide/use-it/">Use a pipeline in your own program</a></p>
+</section>
+
+<section class="step">
+  <h2>No element does what you need? Make one, without C++</h2>
+  <p>Pull blocks together and say what happens to a picture. GstPipeStudio writes the GStreamer plugin around it, compiles it and shows before
+  and after beside each other. <strong>Blocks, script and C++ are the same file</strong>: change one and the others follow.</p>
+  <div class="exhibit">
+    <div class="tabs" role="tablist" aria-label="Three views of one element">
+      <button type="button" role="tab" aria-controls="el-blocks">Blocks</button>
+      <button type="button" role="tab" aria-controls="el-script">Script</button>
+      <button type="button" role="tab" aria-controls="el-cpp">C++</button>
+    </div>
+    <div class="tab blocks" id="el-blocks" role="tabpanel">
+      <span class="b" style="--c:#8a6100">when a frame comes</span>
+      <span class="in"><span class="b" style="--c:#1c6fa8">for each object found</span>
+      <span class="in"><span class="b" style="--c:#0f7672">if <span class="v">object's label = person</span></span>
+      <span class="in"><span class="b" style="--c:#1c6fa8">for each pixel of the object</span>
+      <span class="in"><span class="b" style="--c:#4653d9">set <span class="v">red</span> to <span class="v">0</span></span>
+      <span class="b" style="--c:#4653d9">set <span class="v">green</span> to <span class="v">0</span></span>
+      <span class="b" style="--c:#4653d9">set <span class="v">blue</span> to <span class="v">0</span></span></span></span></span></span>
+    </div>
+    <div class="tab" id="el-script" role="tabpanel"><pre><span class="k">on</span> frame(f):
+    <span class="k">for</span> o <span class="k">in</span> f.objects():
+        <span class="k">if</span> o.label == <span class="s">"person"</span>:
+            <span class="k">for</span> p <span class="k">in</span> o.pixels():
+                p.r = 0
+                p.g = 0
+                p.b = 0</pre></div>
+    <div class="tab" id="el-cpp" role="tabpanel"><pre>{{file:hide-people.cpp}}</pre></div>
+  </div>
+  <p class="more"><a href="{{root}}guide/own-element/">Make an element of your own</a></p>
+</section>
+
+<section class="step">
+  <h2>Ask an AI, and watch it work</h2>
+  <p>Claude, Codex and other helpers that speak MCP work on the pipeline in front of you. They see the elements your computer really has and get
+  GStreamer's own answer to each check, <strong>so they need not guess</strong>. Every change is one step, and Ctrl+Z takes it back.</p>
+  <div class="exhibit talk">
+    <p class="you">Put the time on the picture, and tell me if the pipeline keeps up.</p>
+    <ol>
+      <li><b>search_elements</b> clock</li>
+      <li><b>inspect_element</b> clockoverlay</li>
+      <li><b>edit_pipeline</b> add_after videoconvert_1: clockoverlay</li>
+      <li><b>validate_pipeline</b> ok, complete</li>
+      <li><b>probe_pipeline_metrics</b> 3 seconds, 90 pictures</li>
+    </ol>
+    <p>The time is on the picture now, and it keeps up: all 30 pictures a second pass, and the clock takes 0.3 ms for each.</p>
+  </div>
+  <p class="more"><a href="{{root}}guide/ai/">Let an AI work with you</a></p>
+</section>
+
+<section class="step">
+  <h2>Begin with one that works</h2>
+  <p>Each example says what it does and which values are yours to change.</p>
+  {{gallery:webcam,network-camera,four-in-one,live-on-a-web-page,time-on-the-picture,find-the-slow-one}}
+  <p class="more"><a href="{{root}}examples/">All {{examples}} examples</a></p>
+</section>
+
+<section class="step">
+  <h2>Everything works in a terminal too</h2>
+  <p>On a server, over SSH, in a script: the window has nothing the commands do not have.</p>
+  <dl class="commands">
+    <div><dt>gps-check</dt><dd>says whether it would play, and why not</dd></div>
+    <div><dt>gps-run</dt><dd>plays it</dd></div>
+    <div><dt>gps-monitor</dt><dd>measures every element</dd></div>
+    <div><dt>gps-import</dt><dd>takes one from a gst-launch command</dd></div>
+    <div><dt>gps-edit</dt><dd>changes it, and draws it for your README</dd></div>
+    <div><dt>gps-element</dt><dd>makes elements of your own</dd></div>
+    <div><dt>gps-ship</dt><dd>makes a library</dd></div>
+    <div><dt>gps-mcp</dt><dd>serves AI helpers</dd></div>
+  </dl>
+  <p class="more"><a href="{{root}}guide/commands/">All commands</a></p>
+</section>
+
+<section class="step" id="get">
+  <h2>Get it</h2>
+  <p>For Ubuntu 22.04 and 24.04, on a PC or on ARM. It works with every GStreamer element you have, NVIDIA DeepStream included. There is no
+  version for Windows or macOS.</p>
+  <div class="get">
+    <div class="code"><pre>sudo apt install ./GstPipeStudio-22.04-x86_64.deb</pre></div>
+    <div class="hero do" style="padding:0">
+      <a class="button main" href="https://github.com/mevlt01001/GstPipeStudio/releases/latest">Take the newest package</a>
+      <a class="button" href="{{root}}guide/install/">Which one is mine?</a>
+    </div>
+  </div>
+</section>
+
+</div>

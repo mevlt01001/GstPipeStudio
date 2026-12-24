@@ -1,0 +1,21 @@
+<div class="look">
+  <section class="write">
+    <h1>Look at a pipeline</h1>
+    <p>Paste a gst-launch line or a .conf file. It is drawn in your browser, and nothing is sent.</p>
+    <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line or a .conf file" placeholder="videotestsrc ! videoconvert ! autovideosink"></textarea>
+    <p class="said" id="said" role="status"></p>
+    <div class="do">
+      <button class="button small" type="button" id="share">Copy a link to it</button>
+      <button class="button small" type="button" id="svg">Save the picture</button>
+      <button class="button small" type="button" id="conf">Save as .conf</button>
+      <button class="button small" type="button" id="launch">Copy as gst-launch</button>
+    </div>
+    <details>
+      <summary>What is in the link</summary>
+      <p>The whole pipeline, packed into the part of the address behind the #. Browsers do not send that part to any server. Whoever has the
+      link can read it, so passwords in addresses are taken out before it is made.</p>
+    </details>
+    <p>To check, change and play it, <a href="{{root}}guide/install/">install GstPipeStudio</a> and open the .conf.</p>
+  </section>
+  <div class="drawing canvas" id="drawing" tabindex="0" aria-label="The pipeline"></div>
+</div>

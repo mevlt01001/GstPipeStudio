@@ -1,0 +1,2 @@
+gst-launch-1.0 v4l2src ! tee name=t ! queue ! videoconvert ! autovideosink \
+  t. ! queue ! videoconvert ! x264enc tune=zerolatency ! mp4mux ! filesink location=webcam.mp4
