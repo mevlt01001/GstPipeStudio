@@ -60,6 +60,7 @@ Places places() {
   p.mcp_audit = folder("GPS_MCP_AUDIT_DIR", state + "/mcp");
   p.window = state + "/window.sock";
   p.backups = state + "/backups";
+  p.known = state + "/known";
   p.projects = state + "/projects";
   p.trash = user.empty()
                 ? folder("XDG_DATA_HOME", Home() + "/.local/share") + "/Trash"

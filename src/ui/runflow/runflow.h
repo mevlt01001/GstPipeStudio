@@ -56,9 +56,13 @@ class RunFlow : public QObject {
   ~RunFlow() override;  // a run is stopped and waited for
 
   void Edited();  // checked after the pause
-  // asked: by the user, who wants to see the answer; not, when a document is
-  // opened.
-  void CheckNow(bool asked);
+  // Another document is here. held: it is not checked, however it is changed,
+  // before the user asks.
+  void Hold(bool held);
+  bool held() const { return schedule_.held(); }
+  // look: the user waits for the answer (an import), and is shown it.
+  void CheckNow(bool look);
+  void Ask();     // the user's own: also of one that is held
   void Cancel();  // the check that runs
   // The document's numbers go: it is not the one that ran.
   void Forget();
@@ -84,6 +88,7 @@ class RunFlow : public QObject {
  private:
   class Observer;
 
+  void Begin(bool look);  // a check, of all of it
   void Schedule();
   void Check();
   void ShowProblems(std::vector<doc::Problem> problems,

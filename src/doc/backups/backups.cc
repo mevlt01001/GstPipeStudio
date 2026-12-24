@@ -42,6 +42,11 @@ std::optional<std::string> Backups::Write(const Backup& backup) {
                  os::WriteFileAtomic(stem + ".file", *backup.file_text)) {
     return why;
   }
+  if (!backup.held) {
+    os::Remove(stem + ".held");
+  } else if (auto why = os::WriteFileAtomic(stem + ".held", "")) {
+    return why;
+  }
   return os::WriteFileAtomic(stem + ".path", backup.path);
 }
 
@@ -49,6 +54,7 @@ void Backups::Remove(const std::string& id) {
   os::Remove(folder_ + "/" + id + ".path");  // not a backup from here on
   os::Remove(folder_ + "/" + id + ".conf");
   os::Remove(folder_ + "/" + id + ".file");
+  os::Remove(folder_ + "/" + id + ".held");
   os::Remove(folder_ + "/" + id + ".lock");
   mine_.erase(id);
 }
@@ -61,7 +67,7 @@ std::vector<Backup> Backups::List() const {
     const auto text = os::ReadFile(stem + ".conf");
     if (!path || !text) continue;
     list.push_back({stem.substr(stem.rfind('/') + 1), *path, *text,
-                    os::ReadFile(stem + ".file"),
+                    os::ReadFile(stem + ".file"), os::Exists(stem + ".held"),
                     os::Lock::Held(stem + ".lock")});
   }
   return list;

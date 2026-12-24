@@ -77,6 +77,19 @@ int main() {
   s.Finished(fourth);
   GPS_CHECK(!s.DueIn(t0 + milliseconds(500)) && !s.running());
 
+  std::puts("-- from somewhere else: nothing makes one due but Asked");
+  s.DueNow();
+  s.Hold(true);
+  GPS_CHECK(s.held() && !s.DueIn(t0));
+  s.DueNow();
+  s.Edited(t0);
+  GPS_CHECK(!s.DueIn(t0 + milliseconds(500)));
+  s.Asked();
+  GPS_CHECK(!s.held() && DueIn(s, t0, 0));
+  s.Edited(t0);
+  GPS_CHECK(DueIn(s, t0, wait));
+  s.Cancel();
+
   std::puts("-- one that takes long: the next waits longer, but not for ever");
   s.Took(100);
   GPS_CHECK(s.Wait() == ValidationSchedule::kWait);

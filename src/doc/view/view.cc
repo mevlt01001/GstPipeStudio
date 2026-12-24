@@ -3,7 +3,9 @@
 #include "doc/view/view.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <set>
@@ -63,6 +65,35 @@ std::string ShownName(const model::Graph* content,
     }
   }
   return property;
+}
+
+bool IsOneOf(std::string text, std::initializer_list<const char*> words) {
+  std::ranges::transform(text, text.begin(), [](unsigned char c) {
+    return static_cast<char>(std::tolower(c));
+  });
+  return std::ranges::any_of(words, [&](const char* w) { return text == w; });
+}
+
+// Values as a form offers them: GStreamer takes a switch written as 1 or yes,
+// and a choice by its number or its long name, too.
+Values Spelled(Values values, const std::vector<model::PropertyInfo>& known) {
+  for (const model::PropertyInfo& p : known) {
+    const auto it = values.find(p.name);
+    if (it == values.end()) continue;
+    std::string& value = it->second;
+    if (p.kind == "boolean") {
+      if (IsOneOf(value, {"true", "t", "yes", "1"})) value = "true";
+      if (IsOneOf(value, {"false", "f", "no", "0"})) value = "false";
+    } else if (p.kind == "enum") {
+      for (const model::EnumValue& e : p.enum_values) {
+        if (value == e.value || value == e.name) {
+          value = e.nick;
+          break;
+        }
+      }
+    }
+  }
+  return values;
 }
 
 Values OutsideOf(const model::Graph& g, const std::string& box,
@@ -138,10 +169,11 @@ Shown BoxShows(const Session& session, Library& library, const std::string& box,
   if (const model::Graph::Element* e = g.Find(box)) {
     if (auto info = InfoOf(library, e->factory)) {
       const model::Kind kind = model::KindOf(info->entry, own);
-      return ElementView{box, kind, std::move(*info), e->props,
+      Values values = Spelled(e->props, info->properties);
+      return ElementView{box, kind, std::move(*info), std::move(values),
                          OutsideOf(g, box, nullptr)};
     }
-    return std::monostate{};
+    return UnknownView{box, e->factory, e->props};
   }
   const model::Graph::Template* t = Reference(g, box);
   if (!t) return std::monostate{};
@@ -179,6 +211,7 @@ Shown LinkShows(const Session& session, Library& library,
         for (const model::PadTemplateInfo& p : info->pad_templates) {
           if (!p.is_src && p.name == l.sink.name) {
             view.sink_pad = p.pad_properties;
+            view.values = Spelled(l.sink_pad_props, view.sink_pad);
           }
         }
       }

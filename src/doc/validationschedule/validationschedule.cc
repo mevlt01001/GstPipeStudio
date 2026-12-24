@@ -21,6 +21,16 @@ void ValidationSchedule::DueNow() {
   CancelRunning();
 }
 
+void ValidationSchedule::Asked() {
+  held_ = false;
+  DueNow();
+}
+
+void ValidationSchedule::Hold(bool held) {
+  held_ = held;
+  if (held) Cancel();
+}
+
 void ValidationSchedule::Cancel() {
   due_.reset();
   CancelRunning();
@@ -28,7 +38,7 @@ void ValidationSchedule::Cancel() {
 
 std::optional<std::chrono::milliseconds> ValidationSchedule::DueIn(
     os::Moment now) const {
-  if (!due_ || running()) return std::nullopt;
+  if (!due_ || held_ || running()) return std::nullopt;
   return std::max(std::chrono::milliseconds(0),
                   std::chrono::ceil<std::chrono::milliseconds>(*due_ - now));
 }

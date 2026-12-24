@@ -1,6 +1,7 @@
 // validationschedule.h – when a document is validated again.
-// Secret: the wait after an edit, longer when a validation takes long, and that
-// an edit cancels the validation that runs. The caller gives the time and
+// Secret: the wait after an edit, longer when a validation takes long, that an
+// edit cancels the validation that runs, and that one of a document from
+// somewhere else waits until it is asked for. The caller gives the time and
 // starts the validation.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_VALIDATIONSCHEDULE_VALIDATIONSCHEDULE_H_
@@ -21,8 +22,13 @@ class ValidationSchedule {
   // These three cancel the one that runs (cancel_wanted); its Finished comes
   // later.
   void Edited(os::Moment now);  // the document changed: one is due after Wait()
-  void DueNow();                // open, import, Validate: one is due at once
+  void DueNow();                // open, import: one is due at once
   void Cancel();                // the status bar's Cancel: none is due
+  void Asked();                 // Check: one is due at once, held or not
+
+  // Whether the document that is here now waits for Asked: none is due before.
+  void Hold(bool held);
+  bool held() const { return held_; }
 
   // When to start one, if one is due and none runs; 0: now.
   std::optional<std::chrono::milliseconds> DueIn(os::Moment now) const;
@@ -44,6 +50,7 @@ class ValidationSchedule {
   int running_ = 0;  // its id; 0: none
   int last_id_ = 0;
   bool cancel_wanted_ = false;
+  bool held_ = false;
 };
 
 }  // namespace gps::doc

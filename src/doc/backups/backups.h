@@ -24,6 +24,7 @@ struct Backup {
   std::string text;  // the document, as a .conf
   std::optional<std::string> file_text =
       {};               // what the file held when it was last read or written
+  bool held = false;    // it came from somewhere else and was not checked yet
   bool in_use = false;  // List: a running program has the document open
 };
 

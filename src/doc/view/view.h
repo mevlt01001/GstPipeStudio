@@ -37,6 +37,12 @@ struct ElementView {
   Values values;   // its properties set
   Values outside;  // property -> the document's parameter that sets it
 };
+// An element that is not installed here: what the file says of it.
+struct UnknownView {
+  std::string name;
+  std::string factory;
+  Values values;
+};
 struct ReferenceView {
   std::string id;
   std::string template_name;
@@ -51,9 +57,9 @@ struct LinkView {
   Values values;                              // those set
   std::string flowed;  // what the last validation saw in it; "": not known
 };
-// Nothing: what is selected is not there, or its factory is not known.
-using Shown =
-    std::variant<std::monostate, ElementView, ReferenceView, LinkView>;
+// Nothing: what is selected is not there.
+using Shown = std::variant<std::monostate, ElementView, UnknownView,
+                           ReferenceView, LinkView>;
 
 // The document's parameters: name -> "<box>.<property>".
 Values ParametersOf(const Session& session);

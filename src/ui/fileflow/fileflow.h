@@ -23,9 +23,16 @@ namespace gps::ui {
 
 class FileFlow {
  public:
+  // Where a document came from.
+  enum class From {
+    kFile,
+    kCopy,     // of a file, which the document is not in
+    kCommand,  // a gst-launch line, which was played to read it
+    kLink,     // someone gave it
+  };
   struct Hooks {
-    // Another document is here; made: out of what the user gave, not a file.
-    std::function<void(bool made)> opened;
+    std::function<void(From)> opened;  // another document is here
+    std::function<void()> refused;     // an import came to nothing
     std::function<void()> saved;    // a file or a template was written
     std::function<void(int)> busy;  // +1, then -1: work off the GUI thread
     std::function<void(const std::string&)> say;  // a short word of success
@@ -39,9 +46,10 @@ class FileFlow {
   bool AskDiscard();  // the changes asked about; true: go on
   void Open(const std::string& path);
   void OpenCopy(const std::string& path);  // as one that is in no file
-  bool Import();  // false: nothing was asked for (cancelled, empty)
+  bool Import();  // false: nothing was asked for (cancelled)
   // What Import takes, without the question: a gst-launch command or a link.
   static bool Takes(const std::string& text);
+  // Text it cannot take is shown again with the reason, to be mended.
   bool ImportText(const std::string& text);
   // A gst-launch line into the document, which is empty; it is not played.
   void Begin(const std::string& launch);
@@ -54,12 +62,14 @@ class FileFlow {
  private:
   using Opening =
       std::optional<std::string> (doc::Session::*)(const std::string&);
-  void Replace(const std::string& path, Opening open);
-  // What a line describes, off the GUI thread, into the document.
+  void Replace(const std::string& path, Opening open, From from);
+  bool Ask(const std::string& suggested, const std::string& why);
+  // What a line describes, off the GUI thread, into the document; or why not.
   void Read(const std::string& launch, std::int64_t probe_ms,
-            const std::function<void()>& before);
+            const std::function<void()>& before,
+            const std::function<void(const std::string&)>& refused);
   bool OpenLink(const std::string& link);  // as Import
-  void Take(const model::Graph& graph);    // it is the document now
+  void Take(const model::Graph& graph, From from);  // it is the document now
 
   doc::Session& session_;
   engine::Engine& engine_;

@@ -27,6 +27,7 @@
 #include "doc/view/view.h"
 #include "engine/api/api.h"
 #include "engine/explain/explain.h"
+#include "model/padkey/padkey.h"
 #include "model/capswords/capswords.h"
 #include "model/catalog/catalog.h"
 #include "model/graph/graph.h"
@@ -132,11 +133,29 @@ void RunFlow::Edited() {
   Schedule();
 }
 
-void RunFlow::CheckNow(bool asked) {
-  asked_ = asked;
+void RunFlow::Hold(bool held) {
+  schedule_.Hold(held);
+  if (held) {
+    ShowProblems({},
+                 "New on this computer. A check starts its elements: cameras, "
+                 "connections, files. Look it over, then press Check.");
+  }
+}
+
+void RunFlow::CheckNow(bool look) {
+  schedule_.DueNow();
+  Begin(look);
+}
+
+void RunFlow::Ask() {
+  schedule_.Asked();
+  Begin(true);
+}
+
+void RunFlow::Begin(bool look) {
+  asked_ = look;
   fresh_ = true;
   ended_.reset();  // a run's problem is not this check's
-  schedule_.DueNow();
   Schedule();
 }
 
@@ -189,6 +208,7 @@ void RunFlow::MarkBoxes() {
 
 void RunFlow::Fill(doc::Facts& facts) const {
   facts.problems = problems_;
+  facts.held = held();
   facts.slow_start = slow_ && validating();
   facts.running_ms = running() ? static_cast<double>(playing_.elapsed()) : 0;
   facts.ended = ended_;
@@ -225,13 +245,14 @@ void RunFlow::Check() {
     timer_.start(kAfterBusyMs);
     return;
   }
+  if (run_) return;  // it stays due: Finished comes back to it
   const int id = schedule_.Started();
   const auto done = [&](const std::optional<std::string>& text) {
     if (text) ShowProblems({}, *text);
     schedule_.Finished(id);
     emit Changed();
   };
-  if (!engine_ready_() || run_) {  // nothing can play it now
+  if (!engine_ready_()) {  // nothing can play it now
     done(std::nullopt);
     return;
   }
@@ -259,6 +280,7 @@ void RunFlow::Check() {
       },
       [this, id, job, token, report] {
         if (token_ == token) token_.reset();
+        schedule_.Finished(id);
         if (!token->cancelled()) {
           schedule_.Took(report->ms);
           if (const auto kept = session_.FinishValidation(*job, *report)) {
@@ -272,7 +294,6 @@ void RunFlow::Check() {
           ShowProblems({},
                        "The check was stopped. Press Check to do it again.");
         }
-        schedule_.Finished(id);
         Schedule();
       });
   emit Changed();
@@ -310,6 +331,7 @@ void RunFlow::Stop() {
 }
 
 void RunFlow::EndNow() {
+  if (token_) token_->Cancel();  // the check: its thread is waited for
   tick_.stop();
   run_.reset();  // stops the run and waits for it: its observer posts here
 }
@@ -344,8 +366,11 @@ void RunFlow::Finished(const engine::RunResult& result) {
     background_.Run([ended] { ended->reset(); }, [] {});
   }
   emit RunEnded();
-  if (problem) emit Checked(true, true);  // the run was asked for
-  emit Changed();
+  if (problem) {
+    schedule_.Cancel();         // what a check finds would go over this
+    emit Checked(true, true);  // the run was asked for
+  }
+  Schedule();
 }
 
 }  // namespace gps::ui

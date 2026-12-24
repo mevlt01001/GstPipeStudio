@@ -27,6 +27,7 @@ struct Standing {
 struct Facts {
   commands::State state;
   std::vector<Problem> problems;  // of the last check, or run
+  bool held = false;  // from somewhere else: not checked before it is asked
   bool slow_start = false;        // the check waits for an element to start
   double running_ms = 0;          // how long the run plays
   std::optional<engine::RunResult> ended;  // the last run, of this pipeline

@@ -10,7 +10,9 @@
 
 #include <QFrame>
 #include <QObject>
+#include <QPointer>
 #include <QString>
+#include <QWidget>
 
 #include "model/stock/stock.h"
 #include "qtui/icons.h"
@@ -63,12 +65,14 @@ class CommandPalette : public QFrame {
  private:
   void Filter();
   void Step(int by);  // to the next one that can run
+  void Leave();       // hidden; the keyboard is where it was before
   void Run(int row);
 
   qtui::SearchField* search_;
   QListWidget* list_;
   std::vector<PaletteEntry> entries_;
   int found_ = 0;
+  QPointer<QWidget> before_;  // had the keyboard when it came
 };
 
 }  // namespace gps::ui

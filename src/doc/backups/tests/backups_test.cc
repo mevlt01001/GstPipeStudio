@@ -3,6 +3,7 @@
 #include "doc/backups/backups.h"
 
 #include <cstdio>
+#include <optional>
 #include <string>
 
 #include "os/files/files.h"
@@ -35,6 +36,13 @@ int main() {
   GPS_CHECK(!list[0].file_text);
   GPS_CHECK(!backups.Write({a, "/x/a.conf", "changed", "the file's"}));
   GPS_CHECK(backups.List()[0].file_text == "the file's");
+
+  std::puts("-- one from somewhere else, not checked yet: so it comes back");
+  GPS_CHECK(!backups.List()[0].held);
+  GPS_CHECK(!backups.Write({a, "", "a link's", std::nullopt, true}));
+  GPS_CHECK(backups.List()[0].held);
+  GPS_CHECK(!backups.Write({a, "/x/a.conf", "changed"}));
+  GPS_CHECK(!backups.List()[0].held);
 
   std::puts(
       "-- two programs: each has its own, and only what is left is taken");
