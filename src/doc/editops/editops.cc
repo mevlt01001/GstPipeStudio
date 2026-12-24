@@ -174,6 +174,7 @@ Why AddLaunch(Editing& e, const json::Value& op) {
       e.engine.Import(Text(op, "description"), engine::policy::kStudioProbeMs);
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   const auto& imported = std::get<model::Imported>(answer);
+  if (auto missing = model::CheckInstalled(imported)) return missing->message;
   if (auto why = Named(e, op, e.editor.Append(GraphOf(imported)))) return why;
   e.warnings.insert(e.warnings.end(), imported.warnings.begin(),
                     imported.warnings.end());

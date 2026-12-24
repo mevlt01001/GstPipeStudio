@@ -44,13 +44,15 @@ struct PadOrigin {
 };
 PadOrigin pad_origin(GstPad* pad);
 
-// What somebody wrote on an element or a pad, as text: the properties that can
-// be written again and differ from those of fresh, one just made the same way
-// (null when it cannot be made). The declared default alone does not tell:
-// fakesink declares sync=true and starts with false. An element's values that
-// differ from that default count too; one without text joins warnings.
-std::map<std::string, std::string> ChangedProperties(
-    GstElement* element, GstElement* fresh, std::vector<std::string>& warnings);
+// Those of names that somebody wrote on the element or pad, as they are now;
+// one that cannot be read back keeps the text it was written with, one that is
+// no text (another element) joins warnings.
+std::map<std::string, std::string> WrittenProperties(
+    GObject* object, const std::map<std::string, std::string>& written,
+    std::vector<std::string>& warnings);
+
+// What a pad has that fresh, one just made the same way, has not: the
+// properties that can be written again and differ.
 std::map<std::string, std::string> ChangedProperties(GstPad* pad,
                                                      GstPad* fresh);
 

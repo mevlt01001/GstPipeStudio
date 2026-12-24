@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -38,7 +39,8 @@ struct Described {
   struct Element {
     std::string name;  // "" when the text gives none
     std::string factory;
-    std::map<std::string, std::string> props;  // "sink_0::xpos" is a pad's
+    // "sink_0::xpos" is a pad's.
+    std::map<std::string, std::string> props;
   };
   struct End {
     std::size_t element = 0;  // which of elements
@@ -68,7 +70,7 @@ struct Joined {
   bool requested = false;  // src is a Request pad
   std::string sink_pad;    // its name: "sink_1" where sink is "sink_%u"
 };
-// Those of every link, in the links' order. For an element that templates_of
+// The pads of every link, in the links' order. For an element that templates_of
 // does not know they are the ones it usually has.
 std::vector<Joined> PadsJoined(const Described& described,
                                const TemplatesOf& templates_of);
@@ -77,17 +79,29 @@ std::vector<Joined> PadsJoined(const Described& described,
 model::Imported ImportedOf(const Described& described,
                            const TemplatesOf& templates_of = nullptr);
 
-// ---- the order of what is read, the same for each reader
+// ---- the same for whoever reads a description
 
+// What it writes on one of an element's pads: "xpos" of "sink_0::xpos".
+std::map<std::string, std::string> PadValues(const Described::Element& element,
+                                             const std::string& pad);
+// A sentence for each value it writes on a pad that no link goes to. linked:
+// each element's sink pads that have one.
+std::vector<std::string> LeftOut(
+    const Described& described,
+    const std::vector<std::set<std::string>>& linked);
 // Which of count elements comes when, as the data flows through them; of
 // several that could be next, the first. links: from and to, by their numbers.
 std::vector<std::size_t> FlowOrder(
     std::size_t count,
     const std::vector<std::pair<std::size_t, std::size_t>>& links);
-// Puts the links into one Request template in the order of their pads, which is
-// how a plan says which is sink_0. pads: each link's sink pad.
-void InPadOrder(std::vector<model::Plan::Link>& links,
-                const std::vector<std::string>& pads);
+// The links' order in which those into one Request template come by their pads'
+// numbers, which is how a plan says which is sink_0; the others keep their
+// places.
+struct SinkPad {
+  model::SinkPadKey key;
+  std::string name;  // "sink_1"
+};
+std::vector<std::size_t> PadOrder(const std::vector<SinkPad>& sinks);
 
 }  // namespace gps::doc
 

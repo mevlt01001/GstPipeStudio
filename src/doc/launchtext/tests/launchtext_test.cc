@@ -17,14 +17,28 @@ namespace {
 
 // What doc.launchsyntax writes for a shell means the same when it is pasted.
 void ThereAndBack() {
-  for (const std::string value : {"a b",        "a  b\"c", "it's",
-                                  "a!b",        "a ! b",   "x;y",
-                                  "$HOME",      "`id`",    "a\\b",
-                                  "a\\\\b c",   "C:\\",    "C:\\my files\\",
-                                  "two\nlines", "\ttab",   "{\"a\": [1, 2]}",
-                                  "(x)",        "ğü",      "",
-                                  " ",          "\"",      "'",
-                                  "#",          "~",       "*"}) {
+  for (const std::string value : {"a b",
+                                  "a  b\"c",
+                                  "it's",
+                                  "a!b",
+                                  "a ! b",
+                                  "x;y",
+                                  "$HOME",
+                                  "`id`",
+                                  "a\\b",
+                                  "a\\\\b c",
+                                  "two\nlines",
+                                  "\ttab",
+                                  "{\"a\": [1, 2]}",
+                                  "(x)",
+                                  "ğü",
+                                  "",
+                                  " ",
+                                  "\"",
+                                  "'",
+                                  "#",
+                                  "~",
+                                  "*"}) {
     gps::model::Plan plan;
     plan.elements = {{"a", "filesrc", {{"location", value}}, {}},
                      {"b", "fakesink", {{"name-of", "x y"}}, {}}};

@@ -311,6 +311,14 @@ void Fields(V& v, model::Imported& i) {
   v("requestSink", i.request_sink);
   v("next", i.next);
   v("warnings", i.warnings);
+  v("notInstalled", i.not_installed);
+}
+struct Missing {
+  std::string element;
+};
+template <class V>
+void Fields(V& v, Missing& m) {
+  v("element", m.element);
 }
 template <class V>
 void Fields(V& v, ImportReply& r) {
@@ -320,6 +328,13 @@ void Fields(V& v, ImportReply& r) {
   v("elements", r.elements);
   v("links", r.links);
   v("warnings", r.warnings);
+  v("reader", r.reader);
+  if (r.not_installed.empty()) return;
+  std::vector<Missing> missing;
+  for (const std::string& element : r.not_installed) {
+    missing.push_back({element});
+  }
+  v("notInstalled", missing);
 }
 template <class V>
 void Fields(V& v, BuildDiagnostic& d) {

@@ -87,6 +87,14 @@ void Written() {
                                      " \\\n  demux.video_0 ! fakesink"));
   GPS_CHECK(one.left_out.size() == 1 && Contains(one.left_out[0], "where"));
   GPS_CHECK_EQ(LaunchOf(Plan{}).text, std::string());
+
+  // gst-launch-1.0 reads no value that ends in a backslash.
+  plan = {};
+  plan.elements = {{"a", "filesrc", {{"location", "C:\\"}}, {}}};
+  const LaunchText lost = LaunchOf(plan);
+  GPS_CHECK_EQ(lost.text, std::string("gst-launch-1.0 \\\n  filesrc"));
+  GPS_CHECK(lost.left_out.size() == 1 &&
+            Contains(lost.left_out[0], "location"));
 }
 
 void Read() {
@@ -127,11 +135,11 @@ void Read() {
       "videotestsrc!video/x-raw, width = 640 , a=\"b c\" ! "
       "compositor name = mix sink_0::xpos=3 bad_9::xpos=1 ! fakesink");
   const Imported made = ImportedOf(std::get<Described>(read));
-  GPS_CHECK_EQ(made.plan.elements.size(), std::size_t{4});
-  GPS_CHECK_EQ(made.plan.elements[1].props.at("caps"),
+  GPS_CHECK_EQ(made.plan.elements.size(), std::size_t{3});
+  GPS_CHECK_EQ(made.plan.links[0].caps,
                std::string("video/x-raw, width = 640 , a=\"b c\""));
-  GPS_CHECK_EQ(made.plan.links[1].sink_pad_props.at("xpos"), std::string("3"));
-  GPS_CHECK_EQ(made.request_sink.at("compositor_2").at("sink_%u"), 1);
+  GPS_CHECK_EQ(made.plan.links[0].sink_pad_props.at("xpos"), std::string("3"));
+  GPS_CHECK_EQ(made.request_sink.at("compositor_1").at("sink_%u"), 1);
   GPS_CHECK(made.warnings.size() == 1 &&
             Contains(made.warnings[0], "bad_9::xpos"));
 

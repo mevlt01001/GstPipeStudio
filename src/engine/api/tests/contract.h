@@ -453,8 +453,10 @@ inline void ImportCases(engine::Engine& e) {
               mixed.plan.links[i].sink.name == "sink_%u");
   }
   GPS_CHECK(Run(e, mixed.plan, {}, 10000).end == End::kEos);
-  GPS_CHECK(Contains(why("no_such_element_xyz ! fakesink", 0),
-                     "no_such_element_xyz"));
+  const auto unknown = imported("no_such_element_xyz ! fakesink", 0);
+  GPS_CHECK(unknown.plan.links.size() == 1 &&
+            unknown.not_installed ==
+                std::vector<std::string>{"no_such_element_xyz"});
   GPS_CHECK(Contains(why("queue name=q ! identity ! q.", 0), "cycle"));
   for (long bad : {-1L, 10001L}) {
     GPS_CHECK(

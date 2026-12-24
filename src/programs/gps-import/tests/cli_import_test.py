@@ -13,10 +13,10 @@ def main():
         check_eq(d["elements"], 2, "collapsed capsfilter onto link")
         check_eq(d["links"], 1, "one link")
 
-        # Invalid launch description returns non-zero with error status.
-        code, d, err = t.json("gps-import", "--output", out, "no_such_element_xyz ! fakesink")
+        code, d, err = t.json("gps-import", "--output", out, "videotestsrc ! ! fakesink")
         check(code != 0, "bad import exits non-zero")
         check_eq(d["status"], "error", "bad import status")
+        check("missing between two !" in d["message"], "it says what is wrong: " + d["message"])
     finally:
         t.cleanup()
     return finish("cli_import_test")

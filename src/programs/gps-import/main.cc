@@ -42,6 +42,9 @@ Writes a gst-launch-1.0 command's pipeline as a file of the studio.
 --probe-ms <N>             Plays it this long first, to find the pads that come
                            only when it plays (decodebin)
 
+An element that is not installed is no obstacle: the pipeline is written as
+the command says it, and the answer names what is missing.
+
 Example
   gps-import --output test.conf "videotestsrc ! videoconvert ! autovideosink"
 
@@ -111,6 +114,8 @@ int main(int argc, char** argv) {
   reply.elements = static_cast<int>(document.elements().size());
   reply.links = static_cast<int>(document.links().size());
   reply.warnings = imported.warnings;
+  reply.reader = imported.not_installed.empty() ? "gstreamer" : "text";
+  reply.not_installed = imported.not_installed;
   out.Line(wire::ToJson(reply));
   return 0;
 }

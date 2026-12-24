@@ -122,6 +122,21 @@ std::optional<std::string> SetProperty(GObject* object,
 
 namespace {
 
+// "zerolatency+fastdecode", the words gst-inspect-1.0 shows; nothing when a bit
+// has none.
+std::optional<std::string> Nicks(const GValue* v) {
+  auto* flags = static_cast<GFlagsClass*>(g_type_class_ref(G_VALUE_TYPE(v)));
+  guint left = g_value_get_flags(v);
+  std::string out;
+  while (const GFlagsValue* one = g_flags_get_first_value(flags, left)) {
+    out += (out.empty() ? "" : "+") + std::string(one->value_nick);
+    left &= ~one->value;
+    if (left == 0) break;  // else the name of no flag at all comes next
+  }
+  g_type_class_unref(flags);
+  return out.empty() || left != 0 ? std::nullopt : std::optional(out);
+}
+
 // A value as text a reader of that type takes back, "" when there is none (an
 // object, a null); strings and caps without GStreamer's quoting.
 std::string ValueText(const GValue* v) {
@@ -135,6 +150,9 @@ std::string ValueText(const GValue* v) {
   }
   if (GST_VALUE_HOLDS_CAPS(v)) {
     return Take(gst_caps_to_string(gst_value_get_caps(v)));
+  }
+  if (G_VALUE_HOLDS_FLAGS(v)) {
+    if (auto nicks = Nicks(v)) return *nicks;
   }
   return Take(gst_value_serialize(v));
 }
@@ -209,52 +227,14 @@ PadOrigin pad_origin(GstPad* pad) {
 
 namespace {
 
-struct Read {  // a property's value
-  Read(GObject* object, GParamSpec* spec) {
-    g_value_init(&value, spec->value_type);
-    g_object_get_property(object, spec->name, &value);
-    text = ValueText(&value);
-  }
-  ~Read() { g_value_unset(&value); }
-  Read(const Read&) = delete;
-  Read& operator=(const Read&) = delete;
+// The property's value now, "" when it has no text.
+std::string TextNow(GObject* object, GParamSpec* spec) {
   GValue value = G_VALUE_INIT;
-  std::string text;
-};
-
-// declared: a value that differs from its declared default counts as changed
-// too. no_text: the changed ones without text.
-std::map<std::string, std::string> Changed(GObject* object, GObject* fresh,
-                                           bool declared,
-                                           std::vector<std::string>& no_text) {
-  std::map<std::string, std::string> out;
-  guint count = 0;
-  GParamSpec** specs =
-      g_object_class_list_properties(G_OBJECT_GET_CLASS(object), &count);
-  for (guint i = 0; i < count; ++i) {
-    GParamSpec* spec = specs[i];
-    if ((spec->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE ||
-        (spec->flags & G_PARAM_CONSTRUCT_ONLY) ||
-        spec->owner_type == GST_TYPE_OBJECT) {
-      continue;
-    }
-    const Read now(object, spec);
-    const bool differs = fresh && now.text != Read(fresh, spec).text;
-    if (!differs && (!declared || g_param_value_defaults(spec, &now.value))) {
-      continue;
-    }
-    if (fresh && !differs && now.text.empty()) {
-      continue;  // empty from the start: nobody wrote it, and writing it can
-    }
-    // crash (nvv4l2h264enc's constqp)
-    if (now.text.empty() && !G_VALUE_HOLDS_STRING(&now.value)) {
-      no_text.push_back(spec->name);
-    } else {
-      out[spec->name] = now.text;
-    }
-  }
-  g_free(specs);
-  return out;
+  g_value_init(&value, spec->value_type);
+  g_object_get_property(object, spec->name, &value);
+  const std::string text = ValueText(&value);
+  g_value_unset(&value);
+  return text;
 }
 
 }  // namespace
@@ -264,28 +244,49 @@ std::optional<std::string> PropertyText(GObject* object,
   GParamSpec* spec = g_object_class_find_property(G_OBJECT_GET_CLASS(object),
                                                   property.c_str());
   if (!spec || !(spec->flags & G_PARAM_READABLE)) return std::nullopt;
-  return Read(object, spec).text;
+  return TextNow(object, spec);
 }
 
-std::map<std::string, std::string> ChangedProperties(
-    GstElement* element, GstElement* fresh,
+std::map<std::string, std::string> WrittenProperties(
+    GObject* object, const std::map<std::string, std::string>& written,
     std::vector<std::string>& warnings) {
-  std::vector<std::string> no_text;
-  auto out = Changed(G_OBJECT(element), reinterpret_cast<GObject*>(fresh), true,
-                     no_text);
-  for (const std::string& name : no_text) {
-    warnings.push_back(std::string(GST_OBJECT_NAME(element)) + "." + name +
-                       " could not be serialized");
+  std::map<std::string, std::string> out;
+  for (const auto& [name, text] : written) {
+    GParamSpec* spec =
+        g_object_class_find_property(G_OBJECT_GET_CLASS(object), name.c_str());
+    if (!spec || spec->owner_type == GST_TYPE_OBJECT) continue;
+    if (G_TYPE_IS_OBJECT(spec->value_type)) {
+      warnings.push_back(name + "=" + text +
+                         " is left out: it makes an element inside another");
+      continue;
+    }
+    std::string now;
+    if (spec->flags & G_PARAM_READABLE) now = TextNow(object, spec);
+    const bool no_text = now.empty() && spec->value_type != G_TYPE_STRING;
+    out[name] = no_text ? text : now;
   }
   return out;
 }
 
 std::map<std::string, std::string> ChangedProperties(GstPad* pad,
                                                      GstPad* fresh) {
-  std::vector<std::string>
-      no_text;  // a pad's template and the like: nobody's writing
-  return Changed(G_OBJECT(pad), reinterpret_cast<GObject*>(fresh), !fresh,
-                 no_text);
+  std::map<std::string, std::string> out;
+  guint count = 0;
+  GParamSpec** specs =
+      g_object_class_list_properties(G_OBJECT_GET_CLASS(pad), &count);
+  for (guint i = 0; i < count; ++i) {
+    GParamSpec* spec = specs[i];
+    if ((spec->flags & G_PARAM_READWRITE) != G_PARAM_READWRITE ||
+        (spec->flags & G_PARAM_CONSTRUCT_ONLY) ||
+        spec->owner_type == GST_TYPE_OBJECT ||
+        G_TYPE_IS_OBJECT(spec->value_type)) {  // its template
+      continue;
+    }
+    const std::string now = TextNow(G_OBJECT(pad), spec);
+    if (now != TextNow(G_OBJECT(fresh), spec)) out[spec->name] = now;
+  }
+  g_free(specs);
+  return out;
 }
 
 std::vector<model::CapsStructure> Structures(const GstCaps* caps) {

@@ -346,125 +346,111 @@ std::vector<std::size_t> FlowOrder(
   return order;
 }
 
-void InPadOrder(std::vector<model::Plan::Link>& links,
-                const std::vector<std::string>& pads) {
+std::vector<std::size_t> PadOrder(const std::vector<SinkPad>& sinks) {
   std::map<model::SinkPadKey, std::vector<std::size_t>> groups;
-  for (std::size_t i = 0; i < links.size(); ++i) {
-    if (links[i].sink.IsRequestTemplate()) groups[links[i].sink].push_back(i);
+  std::vector<std::size_t> order;
+  for (std::size_t i = 0; i < sinks.size(); ++i) {
+    order.push_back(i);
+    if (sinks[i].key.IsRequestTemplate()) groups[sinks[i].key].push_back(i);
   }
-  const std::vector<model::Plan::Link> before = links;
-  for (const auto& [sink, places] : groups) {
-    std::vector<std::size_t> ordered = places;
-    const std::string& name = sink.name;
-    std::ranges::stable_sort(ordered, {}, [&](std::size_t i) {
-      return NumberOf(pads[i], name).value_or(0);
+  for (const auto& [key, places] : groups) {
+    std::vector<std::size_t> by_number = places;
+    const std::string& name = key.name;
+    std::ranges::stable_sort(by_number, {}, [&](std::size_t i) {
+      return NumberOf(sinks[i].name, name).value_or(0);
     });
     for (std::size_t i = 0; i < places.size(); ++i) {
-      links[places[i]] = before[ordered[i]];
+      order[places[i]] = by_number[i];
     }
   }
+  return order;
+}
+
+std::map<std::string, std::string> PadValues(const Described::Element& element,
+                                             const std::string& pad) {
+  std::map<std::string, std::string> out;
+  for (const auto& [name, value] : element.props) {
+    const std::size_t end = name.rfind("::");
+    if (end != std::string::npos && name.substr(0, end) == pad) {
+      out[name.substr(end + 2)] = value;
+    }
+  }
+  return out;
+}
+
+std::vector<std::string> LeftOut(
+    const Described& described,
+    const std::vector<std::set<std::string>>& linked) {
+  std::vector<std::string> out;
+  for (std::size_t e = 0; e < described.elements.size(); ++e) {
+    for (const auto& [name, value] : described.elements[e].props) {
+      const std::size_t end = name.rfind("::");
+      if (end == std::string::npos || linked[e].contains(name.substr(0, end))) {
+        continue;
+      }
+      out.push_back(name + " is left out: no link goes to that pad");
+    }
+  }
+  return out;
 }
 
 model::Imported ImportedOf(const Described& described,
                            const TemplatesOf& templates_of) {
-  // Caps between two elements are an element of their own, right behind the
-  // one they come from, as GStreamer makes them.
-  struct Node {
-    const Described::Element* element = nullptr;
-    const std::string* caps = nullptr;
-  };
-  std::vector<Node> nodes;
-  std::vector<std::size_t> node_of(described.elements.size());
-  std::vector<std::size_t> filter_of(described.links.size());
-  for (std::size_t e = 0; e < described.elements.size(); ++e) {
-    node_of[e] = nodes.size();
-    nodes.push_back({&described.elements[e], nullptr});
-    for (std::size_t l = 0; l < described.links.size(); ++l) {
-      const Described::Link& link = described.links[l];
-      if (link.src.element != e || link.caps.empty()) continue;
-      filter_of[l] = nodes.size();
-      nodes.push_back({nullptr, &link.caps});
-    }
-  }
+  const std::vector<Joined> joined = PadsJoined(described, templates_of);
   std::vector<std::pair<std::size_t, std::size_t>> flows;
-  for (std::size_t l = 0; l < described.links.size(); ++l) {
-    const Described::Link& link = described.links[l];
-    std::size_t from = node_of[link.src.element];
-    if (!link.caps.empty()) {
-      flows.emplace_back(from, filter_of[l]);
-      from = filter_of[l];
-    }
-    flows.emplace_back(from, node_of[link.sink.element]);
+  for (const Described::Link& l : described.links) {
+    flows.emplace_back(l.src.element, l.sink.element);
   }
+  const std::vector<std::size_t> order =
+      FlowOrder(described.elements.size(), flows);
 
   model::Imported out;
   out.native_name = "pipeline";
   model::ElementNames new_names;
-  std::vector<std::string> names(nodes.size());
-  const std::vector<std::size_t> order = FlowOrder(nodes.size(), flows);
-  std::vector<std::size_t> rank(nodes.size());
-  for (const std::size_t n : order) {
-    rank[n] = out.plan.elements.size();
+  std::vector<std::size_t> place(order.size());  // in the plan
+  for (const std::size_t e : order) {
+    place[e] = out.plan.elements.size();
     model::Plan::Element& made = out.plan.elements.emplace_back();
-    made.factory = nodes[n].element ? nodes[n].element->factory : "capsfilter";
-    made.name = names[n] = new_names.Fresh(made.factory);
-    if (!nodes[n].element) {
-      made.props["caps"] = *nodes[n].caps;
-      continue;
-    }
-    for (const auto& [name, value] : nodes[n].element->props) {
+    made.factory = described.elements[e].factory;
+    made.name = new_names.Fresh(made.factory);
+    for (const auto& [name, value] : described.elements[e].props) {
       if (!Has(name, "::")) made.props[name] = value;
     }
   }
   out.next = new_names.next();
 
-  const std::vector<Joined> joined = PadsJoined(described, templates_of);
-  std::vector<std::size_t> by_flow(described.links.size());
+  std::vector<std::size_t> by_flow(joined.size());
   for (std::size_t l = 0; l < by_flow.size(); ++l) by_flow[l] = l;
   std::ranges::stable_sort(by_flow, {}, [&](std::size_t l) {
-    return std::pair{rank[node_of[described.links[l].src.element]],
+    return std::pair{place[described.links[l].src.element],
                      joined[l].src.ordinal};
   });
-  std::vector<std::string> sink_pads;
-  std::set<std::pair<std::size_t, std::string>> written;  // pad properties
+  std::vector<model::Plan::Link> links;
+  std::vector<SinkPad> sinks;
+  std::vector<std::set<std::string>> linked(described.elements.size());
   for (const std::size_t l : by_flow) {
     const Described::Link& link = described.links[l];
-    model::Plan::Link made;
-    made.src = joined[l].src;
-    made.src.element = names[node_of[link.src.element]];
-    made.sink = joined[l].sink;
-    made.sink.element = names[node_of[link.sink.element]];
-    for (const auto& [name, value] :
-         described.elements[link.sink.element].props) {
-      const std::string pad = joined[l].sink_pad + "::";
-      if (!name.starts_with(pad)) continue;
-      made.sink_pad_props[name.substr(pad.size())] = value;
-      written.insert({link.sink.element, name});
-    }
-    if (joined[l].requested) {
-      ++out.plan.elements[rank[node_of[link.src.element]]]
-            .request_src[made.src.template_name];
-    }
+    const Joined& pads = joined[l];
+    model::Plan::Element& src = out.plan.elements[place[link.src.element]];
+    model::Plan::Link& made = links.emplace_back();
+    made.src = pads.src;
+    made.src.element = src.name;
+    made.sink = pads.sink;
+    made.sink.element = out.plan.elements[place[link.sink.element]].name;
+    made.caps = link.caps;
+    made.sink_pad_props =
+        PadValues(described.elements[link.sink.element], pads.sink_pad);
+    if (pads.requested) ++src.request_src[pads.src.template_name];
     if (made.sink.IsRequestTemplate()) {
       ++out.request_sink[made.sink.element][made.sink.name];
     }
-    if (!link.caps.empty()) {
-      const std::string& filter = names[filter_of[l]];
-      out.plan.links.push_back({made.src, {filter, "sink"}, "", {}});
-      sink_pads.emplace_back("sink");
-      made.src = {filter, "src", -1};
-    }
-    out.plan.links.push_back(std::move(made));
-    sink_pads.push_back(joined[l].sink_pad);
+    linked[link.sink.element].insert(pads.sink_pad);
+    sinks.push_back({made.sink, pads.sink_pad});
   }
-  InPadOrder(out.plan.links, sink_pads);
-  for (std::size_t e = 0; e < described.elements.size(); ++e) {
-    for (const auto& [name, value] : described.elements[e].props) {
-      if (!Has(name, "::") || written.contains({e, name})) continue;
-      out.warnings.push_back(names[node_of[e]] + ": " + name +
-                             " is left out, no link goes to such a pad");
-    }
+  for (const std::size_t i : PadOrder(sinks)) {
+    out.plan.links.push_back(links[i]);
   }
+  out.warnings = LeftOut(described, linked);
   return out;
 }
 

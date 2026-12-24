@@ -70,10 +70,14 @@ struct ImportReply {
   std::string native_name;
   int elements = 0, links = 0;  // of the document that was written
   std::vector<std::string> warnings;
+  // "gstreamer", or "text" when not all of it is installed: the pipeline is
+  // then what the description says, and nothing of it has been tried.
+  std::string reader;
+  std::vector<std::string> not_installed;
 };
-std::string ToJson(
-    const ImportReply&
-        reply);  // {"status","message","nativeName","elements","links","warnings"}
+// {"status","message","nativeName","elements","links","warnings","reader"},
+// and "notInstalled":[{"element"}] when there is one.
+std::string ToJson(const ImportReply& reply);
 
 // ---- gps-element, gps-ship
 struct BuildDiagnostic {  // what the compiler said about a place in a file
