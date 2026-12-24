@@ -16,7 +16,8 @@ using model::Imported;
 using model::Plan;
 
 // Turns one capsfilter that does nothing but hold caps into the caps of the
-// link into it; false when none is left.
+// link out of it, whose place among the links says which pad of a mixer it goes
+// to; false when none is left.
 bool FoldCapsFilter(Imported& imported) {
   auto& [elements, links, params] = imported.plan;
   for (size_t i = 0; i < elements.size(); ++i) {
@@ -33,16 +34,15 @@ bool FoldCapsFilter(Imported& imported) {
       if (links[l].src.element == e.name) out.push_back(l);
     }
     if (in.size() != 1 || out.size() != 1) continue;
-    Plan::Link& kept = links[in[0]];
-    const Plan::Link& gone = links[out[0]];
-    if (!kept.caps.empty() || !kept.sink_pad_props.empty() ||
+    Plan::Link& kept = links[out[0]];
+    const Plan::Link& gone = links[in[0]];
+    if (!kept.caps.empty() || !gone.sink_pad_props.empty() ||
         !gone.caps.empty()) {
       continue;  // a link holds one caps
     }
     kept.caps = caps->second;
-    kept.sink = gone.sink;
-    kept.sink_pad_props = gone.sink_pad_props;
-    links.erase(links.begin() + static_cast<std::int64_t>(out[0]));
+    kept.src = gone.src;
+    links.erase(links.begin() + static_cast<std::int64_t>(in[0]));
     elements.erase(elements.begin() + static_cast<std::int64_t>(i));
     return true;
   }

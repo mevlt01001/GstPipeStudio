@@ -1082,7 +1082,7 @@ int main(int argc, char** argv) {
   std::puts("-- import: into a tab of its own, nothing asked");
   engine.on_import = [](const std::string& text)
       -> std::variant<model::Imported, std::string> {
-    GPS_CHECK(text.starts_with("videotestsrc") && Contains(text, "! fakesink"));
+    GPS_CHECK(Contains(text, "videotestsrc") && Contains(text, "! fakesink"));
     model::Imported imported;
     imported.plan.elements = {{"videotestsrc0", "videotestsrc", {}, {}},
                               {"fakesink0", "fakesink", {}, {}}};

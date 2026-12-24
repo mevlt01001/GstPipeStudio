@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-KEYS = ["status", "message", "nativeName", "elements", "links", "warnings"]
+KEYS = ["status", "message", "nativeName", "elements", "links", "warnings", "reader"]
 USAGE = "gps-import --output <pipeline.conf> [--probe-ms N] <pipeline description>"
 failures = 0
 
@@ -36,7 +36,8 @@ def main():
                 "t. ! queue ! mix.sink_0 t. ! queue ! mix.sink_1 compositor name=mix ! fakesink sync=false")
         code, d = tool("gps-import", "--output", out, "--probe-ms", "1000", text)
         check(code == 0 and list(d) == KEYS, f"keys: {code} {d}")
-        check((d["status"], d["message"], d["elements"], d["links"], d["warnings"]) == ("ok", "", 6, 6, []), f"reply: {d}")
+        check((d["status"], d["message"], d["elements"], d["links"], d["warnings"], d["reader"]) ==
+              ("ok", "", 6, 6, [], "gstreamer"), f"reply: {d}")
         conf = open(out).read()
         check("\nname=" + d["nativeName"] + "\n" in conf and "\nnext=7\n" in conf, f"header:\n{conf[:120]}")
         check("width=(int)32" in conf and "capsfilter" not in conf, "the caps filter became the link's caps")
@@ -56,9 +57,16 @@ def main():
         code, d = tool("gps-import", "--output", out, "--probe-ms", "1000", "filesrc location=/nonexistent/x ! decodebin ! fakesink")
         check(code == 0 and d["elements"] == 3 and any(w.startswith("probe stopped: ") for w in d["warnings"]), f"warning: {code} {d}")
 
+        # what is not installed is named, and the pipeline is there to see
+        code, d = tool("gps-import", "--output", out, "gst-launch-1.0 videotestsrc ! 'video/x-raw,width=64' ! no_such_xyz a=1 ! fakesink")
+        conf = open(out).read()
+        check(code == 0 and (d["elements"], d["links"], d["reader"], [a["element"] for a in d["notInstalled"]]) ==
+              (3, 2, "text", ["no_such_xyz"]) and any("no_such_xyz" in w for w in d["warnings"]), f"not installed: {code} {d}")
+        check("\nfactory=no_such_xyz\nprop.a=1\n" in conf and "width=(int)64" in conf, f"as the text says: {conf}")
+
         # no pipeline, or nowhere to write it: 1, and the old file is left alone
         before = open(out).read()
-        for text in ("queue name=q ! identity ! q.", "videotestsrc ! ( identity ) ! fakesink", "  "):
+        for text in ("videotestsrc no_such=1 ! fakesink", "queue name=q ! identity ! q.", "videotestsrc ! ( identity ! fakesink", "  "):
             code, d = tool("gps-import", "--output", out, text)
             check(code == 1 and list(d) == KEYS and d["status"] == "error" and d["message"], f"{text}: {code} {d}")
             check((d["nativeName"], d["elements"], d["links"], d["warnings"]) == ("", 0, 0, []), f"{text}: the rest is empty: {d}")

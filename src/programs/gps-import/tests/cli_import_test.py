@@ -13,12 +13,17 @@ def main():
         check_eq(d["elements"], 2, "collapsed capsfilter onto link")
         check_eq(d["links"], 1, "one link")
 
-        # Invalid launch description returns non-zero with error status.
+        # What is not installed: the pipeline is there to see, with what brings it.
         code, d, err = t.json("gps-import", "--output", out, "videotestsrc ! no_such_element_xyz ! fakesnk")
-        check(code != 0, "bad import exits non-zero")
-        check_eq(d["status"], "error", "bad import status")
+        check_eq((code, d["status"], d["reader"]), (0, "ok", "text"), "read from the text")
         check_eq([(a["element"], a["similar"]) for a in d["notInstalled"]], [("no_such_element_xyz", ""), ("fakesnk", "fakesink")],
                  "every element that is not installed")
+
+        # Invalid launch description returns non-zero with error status.
+        code, d, err = t.json("gps-import", "--output", out, "videotestsrc ! ! fakesink")
+        check(code != 0, "bad import exits non-zero")
+        check_eq(d["status"], "error", "bad import status")
+        check("missing between two !" in d["message"], "it says what is wrong: " + d["message"])
     finally:
         t.cleanup()
     return finish("cli_import_test")

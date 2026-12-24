@@ -89,10 +89,13 @@ struct ImportReply {
   std::string native_name;
   int elements = 0, links = 0;  // of the document that was written
   std::vector<std::string> warnings;
-  std::vector<os::Absent> absent{};  // when that is why there is no pipeline
+  // "gstreamer", or "text" when not all of it is installed: the pipeline is
+  // then what the description says, and nothing of it has been tried.
+  std::string reader;
+  std::vector<os::Absent> absent{};
 };
-// {"status","message","nativeName","elements","links","warnings",
-//  "notInstalled","install"}
+// {"status","message","nativeName","elements","links","warnings","reader"},
+// and "notInstalled","install" when something is not.
 std::string ToJson(const ImportReply& reply);
 
 // ---- gps-element, gps-ship

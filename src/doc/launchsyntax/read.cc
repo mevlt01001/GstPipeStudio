@@ -169,14 +169,15 @@ class Reader {
   }
 
   // What follows a "=": to the next space, or to the closing quote when that is
-  // further. A quote behind a \ closes only when no other one does.
+  // further. A space behind a \ is none, whatever stands before the \; a quote
+  // behind one closes only when no other does.
   std::string Assigned() {
     const std::size_t from = at_;
     const char quote = Here();
-    while (at_ < text_.size() && !Space(text_[at_])) {
-      at_ += text_[at_] == '\\' ? 2 : 1;
+    while (at_ < text_.size() &&
+           (!Space(text_[at_]) || (at_ > from && text_[at_ - 1] == '\\'))) {
+      ++at_;
     }
-    at_ = std::min(at_, text_.size());
     if (quote == '"' || quote == '\'') {
       std::size_t closed = 0;
       for (std::size_t i = from + 1; i < text_.size(); ++i) {
@@ -320,7 +321,14 @@ class Reader {
       element.name = token.text;
       named_at_[group.from->end.element] = token.at;
     } else {
-      element.props[token.name] = token.text;
+      // GObject takes max_size_buffers for max-size-buffers; a pad's name
+      // stays as it is.
+      std::string name = token.name;
+      const std::size_t pad = name.rfind("::");
+      std::replace(name.begin() + static_cast<std::ptrdiff_t>(
+                                      pad == std::string::npos ? 0 : pad),
+                   name.end(), '_', '-');
+      element.props[name] = token.text;
     }
   }
 

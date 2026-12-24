@@ -108,6 +108,15 @@ std::optional<PlanError> Check(const Plan& plan) {
   return std::nullopt;
 }
 
+std::optional<PlanError> CheckInstalled(const Imported& imported) {
+  if (imported.not_installed.empty()) return std::nullopt;
+  std::string names;
+  for (const std::string& factory : imported.not_installed) {
+    names += (names.empty() ? "" : ", ") + factory;
+  }
+  return Error("not installed on this computer: " + names);
+}
+
 std::optional<PlanError> CheckValues(const Plan& plan,
                                      const ParamValues& values) {
   for (const auto& v : values) {

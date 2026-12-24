@@ -49,11 +49,21 @@ int main() {
   {  // gps-import's answer, its keys in their order; the worker's answer and
      // request read back
     GPS_CHECK_EQ(
-        gps::wire::ToJson(
-            gps::wire::ImportReply{"ok", "", "pipeline0", 2, 1, {"w"}}),
+        gps::wire::ToJson(gps::wire::ImportReply{
+            "ok",
+            "",
+            "pipeline0",
+            2,
+            1,
+            {"w"},
+            "text",
+            {{"nvinfer", "", "", "nvinfer is not installed.", ""}}}),
         std::string(
             "{\"status\":\"ok\",\"message\":\"\",\"nativeName\":\"pipeline0\","
-            "\"elements\":2,\"links\":1,\"warnings\":[\"w\"]}"));
+            "\"elements\":2,\"links\":1,\"warnings\":[\"w\"],"
+            "\"reader\":\"text\",\"notInstalled\":[{\"element\":\"nvinfer\","
+            "\"package\":\"\",\"similar\":\"\",\"text\":\"nvinfer is not "
+            "installed.\",\"command\":\"\"}],\"install\":\"\"}"));
     gps::model::Imported in, back;
     in.native_name = "pipeline0";
     in.plan.elements = {
@@ -62,11 +72,13 @@ int main() {
     in.request_sink["m_1"]["sink_%u"] = 3;
     in.next = 2;
     in.warnings = {"w"};
+    in.not_installed = {"nvinfer"};
     const auto frame = gps::wire::Frame::Of(gps::wire::ResultLine(in));
     GPS_CHECK(frame && frame->Read(back));
     GPS_CHECK(back.native_name == in.native_name && back.plan == in.plan &&
               back.request_sink == in.request_sink && back.next == 2 &&
-              back.warnings == in.warnings);
+              back.warnings == in.warnings &&
+              back.not_installed == in.not_installed);
     gps::wire::Request q;
     q.op = gps::wire::Request::Op::kImport;
     q.text = "videotestsrc ! fakesink";

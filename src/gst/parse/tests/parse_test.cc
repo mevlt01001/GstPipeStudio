@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "gst/parse/parse.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -130,6 +131,31 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(LinkText(p.plan.links[1]),
                std::string("input_selector_1.src -> fakesink_2.sink"));
 
+  std::puts("-- what nobody wrote is not there, and flags are read as words");
+  p = Parsed(
+      "rtspsrc location=rtsp://a/b protocols=tcp ! videoconvert ! "
+      "autovideosink");
+  GPS_CHECK(Only(p.plan, "videoconvert").props.empty() &&
+            Only(p.plan, "autovideosink").props.empty());
+  GPS_CHECK((Only(p.plan, "rtspsrc").props ==
+             std::map<std::string, std::string>{{"location", "rtsp://a/b"},
+                                                {"protocols", "tcp"}}));
+
+  std::puts("-- more than ten branches stay in the order of their numbers");
+  std::string many = "videotestsrc ! tee name=t";
+  for (int i = 0; i < 12; ++i) {
+    many +=
+        " t. ! identity sleep-time=" + std::to_string(i + 1) + " ! fakesink";
+  }
+  p = Parsed(many);
+  for (const model::Plan::Link& l : p.plan.links) {
+    if (l.src.template_name != "src_%u") continue;
+    const auto to =
+        std::find_if(p.plan.elements.begin(), p.plan.elements.end(),
+                     [&](const auto& e) { return e.name == l.sink.element; });
+    GPS_CHECK_EQ(to->props.at("sleep-time"), std::to_string(l.src.ordinal + 1));
+  }
+
   std::puts(
       "-- what was written is kept: against a misleading default, and on the "
       "mixer's pads");
@@ -164,10 +190,10 @@ int main(int argc, char** argv) {
               below.count("zorder") && below.at("zorder") == "1");
   }
 
-  std::puts("-- a probe brings decodebin's link; without one it is not there");
+  std::puts("-- a probe brings decodebin's link; without one it is the text's");
   const std::string decode =
       "videotestsrc num-buffers=30 ! jpegenc ! decodebin ! fakesink";
-  GPS_CHECK_EQ(Parsed(decode).plan.links.size(), size_t(2));
+  GPS_CHECK(Parsed(decode).plan == Parsed(decode, 2000).plan);
   p = Parsed(decode, 2000);
   GPS_CHECK_EQ(p.plan.links.size(), size_t(3));
   GPS_CHECK_EQ(LinkText(p.plan.links.back()),
@@ -175,7 +201,8 @@ int main(int argc, char** argv) {
   GPS_CHECK_EQ(Only(p.plan, "videotestsrc").props.at("num-buffers"),
                std::string("30"));
   p = Parsed("filesrc location=/nonexistent/x ! decodebin ! fakesink", 2000);
-  GPS_CHECK(p.plan.elements.size() == 3 && !p.warnings.empty());
+  GPS_CHECK(p.plan.elements.size() == 3 && p.plan.links.size() == 2 &&
+            !p.warnings.empty());
   for (const auto& w : p.warnings) GPS_CHECK(Contains(w, "probe"));
 
   std::puts("-- one element alone, a bin of an element's own included");
@@ -188,11 +215,13 @@ int main(int argc, char** argv) {
 
   std::puts("-- no pipeline");
   GPS_CHECK_EQ(Refused(" \n"), std::string("pipeline description is empty"));
-  GPS_CHECK(
-      Contains(Refused("not_a_real_element ! fakesink"), "not_a_real_element"));
   GPS_CHECK(!Refused("videotestsrc no-such-property=1 ! fakesink").empty());
-  GPS_CHECK(Contains(Refused("videotestsrc ! ( identity ) ! fakesink"),
-                     "holds a bin"));
+  GPS_CHECK(
+      Contains(Refused("videotestsrc ! ! fakesink"), "missing between two !"));
+
+  std::puts("-- brackets are only round what they hold");
+  GPS_CHECK(Parsed("videotestsrc ! ( identity ! queue ) ! fakesink").plan ==
+            Parsed("videotestsrc ! identity ! queue ! fakesink").plan);
   GPS_CHECK_EQ(Parsed("( videotestsrc ! fakesink )").plan.elements.size(),
                size_t(2));  // around everything it is the pipeline
   GPS_CHECK(model::Check(Parsed("queue name=q ! identity ! q.").plan)

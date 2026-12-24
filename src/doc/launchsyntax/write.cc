@@ -58,14 +58,9 @@ std::optional<std::string> ValueWord(const std::string& value) {
     if (c == '"' || c == '\\') escaped += '\\';
     escaped += c;
   }
-  if (value.back() != '\\') return SingleQuoted("\"" + escaped + "\"");
-  // GStreamer takes a \ before the closing quote for that quote's own: without
-  // quotes then, where only a space is written for it by gst-launch-1.0.
-  if (HasAny(value, "\t\n\r\v\f") ||
-      (HasAny(value, "\"") && HasAny(value, " "))) {
-    return std::nullopt;
-  }
-  return SingleQuoted(escaped);
+  // Behind a \ GStreamer takes neither a space nor a quote for the end.
+  if (value.back() == '\\') return std::nullopt;
+  return SingleQuoted("\"" + escaped + "\"");
 }
 
 // ---- caps
@@ -156,8 +151,7 @@ class Writer {
     }
     for (Node& node : nodes_) {
       std::ranges::stable_sort(node.out, {}, [&](std::size_t l) {
-        const model::SrcPadKey& src = plan.links[l].src;
-        return std::pair{src.template_name, src.ordinal};
+        return plan.links[l].src.ordinal;
       });
     }
     for (std::size_t l = 0; l < plan.links.size(); ++l) {
@@ -170,7 +164,7 @@ class Writer {
   LaunchText Write() {
     for (std::size_t i = 0; i < nodes_.size(); ++i) {
       const std::vector<std::size_t>& in = nodes_[i].in;
-      if (in.empty() || into_name_[in.front()]) Chain("", i);
+      if (in.empty() || into_name_[in.front()]) Write(std::nullopt, i);
     }
     if (!plan_.params.empty()) {
       std::string names;
@@ -182,22 +176,35 @@ class Writer {
     }
     if (chains_.empty()) return std::move(out_);
     out_.text = "gst-launch-1.0";
-    for (const std::vector<std::string>& chain : chains_) {
-      for (std::size_t i = 0; i < chain.size(); ++i) {
+    // GStreamer makes a mixer's pads in the text's order, and the last one made
+    // lies on top.
+    std::vector<SinkPad> ends;
+    for (const Chain& c : chains_) ends.push_back(c.end);
+    for (const std::size_t c : PadOrder(ends)) {
+      const std::vector<std::string>& lines = chains_[c].lines;
+      for (std::size_t i = 0; i < lines.size(); ++i) {
         // Where there are several, each one's first line stands out.
         out_.text += i == 0 || chains_.size() == 1 ? " \\\n  " : " \\\n    ";
-        out_.text += chain[i];
+        out_.text += lines[i];
       }
     }
     return std::move(out_);
   }
 
  private:
+  struct Chain {  // elements one behind the other
+    std::vector<std::string> lines;
+    SinkPad end;  // the pad it ends in, where that is another chain's
+  };
   struct Node {
     std::vector<std::size_t> in, out;  // links; out by their pads
     std::string name;                  // "" when nothing refers to it
   };
 
+  template <class Key>
+  const std::string& NameAt(const Key& pad) {
+    return nodes_[number_[pad.element]].name;
+  }
   const Plan::Element& ElementAt(const std::string& name) {
     return plan_.elements[number_[name]];
   }
@@ -213,6 +220,12 @@ class Writer {
     if (nodes_[number_[link.sink.element]].in.size() > 1) return true;
     if (!link.sink_pad_props.empty()) return true;
     if (link.sink.name == "sink_%u" && WantsNumber(link.sink.element)) {
+      return true;
+    }
+    // Of two pads that are both to be asked for, gst-launch-1.0 needs one name.
+    if (link.sink.IsRequestTemplate() &&
+        ElementAt(link.src.element)
+            .request_src.contains(link.src.template_name)) {
       return true;
     }
     static const std::set<std::string> kFound{
@@ -273,11 +286,7 @@ class Writer {
             return l != node.out.front() || !from_pad_[l].empty();
           });
       if (!referred) continue;
-      std::string name;
-      for (const char c : plan_.elements[i].name) {
-        name += Letter(c) || Digit(c) || c == '_' || c == '-' ? c : '_';
-      }
-      if (name.empty() || name.front() == '-') name.insert(0, "_");
+      std::string name = plan_.elements[i].name;
       // "tee0" is what gst-launch-1.0 calls a tee without a name.
       const std::size_t digits = name.find_last_not_of("0123456789") + 1;
       if (digits < name.size() && factories.contains(name.substr(0, digits))) {
@@ -322,72 +331,49 @@ class Writer {
     return words;
   }
 
-  // From an element on to the end of its first branch; the other branches
-  // follow. start: "tee. ! " or "".
-  void Chain(const std::string& start, std::size_t i) {
-    std::vector<std::string> lines;
+  // Writes from here to the end of the first branch, then the other branches.
+  // first: the link the chain begins with, "tee. ! …"; none: with element i.
+  void Write(std::optional<std::size_t> first, std::size_t i) {
+    Chain chain;
+    std::string line;
     std::vector<std::size_t> branches;  // links
-    std::string line = start;
+    std::optional<std::size_t> link = first;
+    if (first) line = NameAt(plan_.links[*first].src) + "." + from_pad_[*first];
     while (true) {
+      if (link) {
+        const Plan::Link& l = plan_.links[*link];
+        const bool begins = link == first;
+        if (!l.caps.empty()) {
+          if (begins) {
+            line += " ! ";
+          } else {
+            chain.lines.push_back(std::exchange(line, "") + " !");
+          }
+          line += CapsWords(l.src.element, l.caps);
+        }
+        if (into_name_[*link]) {
+          line += " ! " + NameAt(l.sink) + "." + IntoPad(*link);
+          chain.end = {l.sink, sink_pads_[*link]};
+          break;
+        }
+        if (begins && l.caps.empty()) {
+          line += " ! ";
+        } else {
+          chain.lines.push_back(std::exchange(line, "") + " !");
+        }
+        i = number_[l.sink.element];
+      }
       line += ElementWords(i);
       const std::vector<std::size_t>& out = nodes_[i].out;
-      for (const std::size_t l : out) {
-        if (l != out.front() || !from_pad_[l].empty()) branches.push_back(l);
-      }
-      if (out.empty() || !from_pad_[out.front()].empty()) break;
-      const auto next = Follow(out.front(), false, line, lines);
-      if (!next) break;
-      i = *next;
+      const bool goes_on = !out.empty() && from_pad_[out.front()].empty();
+      branches.insert(branches.end(), out.begin() + (goes_on ? 1 : 0),
+                      out.end());
+      if (!goes_on) break;
+      link = out.front();
     }
-    lines.push_back(line);
-    chains_.push_back(std::move(lines));
-    for (const std::size_t l : branches) Branch(l);
-  }
-
-  void Branch(std::size_t l) {
-    const Plan::Link& link = plan_.links[l];
-    const std::string from =
-        nodes_[number_[link.src.element]].name + "." + from_pad_[l];
-    std::vector<std::string> lines;
-    std::string line = from;
-    if (link.caps.empty() && !into_name_[l]) {
-      Chain(from + " ! ", number_[link.sink.element]);
-      return;
-    }
-    const auto next = Follow(l, true, line, lines);
-    if (!next) {
-      lines.push_back(line);
-      chains_.push_back(std::move(lines));
-      return;
-    }
-    const std::size_t at = chains_.size();
-    Chain("", *next);
-    chains_[at].insert(chains_[at].begin(), lines.begin(), lines.end());
-  }
-
-  // Writes the link behind line; starts: line is only "tee." yet. The element
-  // it goes on with, on a new line, or nothing when it ends in a name.
-  std::optional<std::size_t> Follow(std::size_t l, bool starts,
-                                    std::string& line,
-                                    std::vector<std::string>& lines) {
-    const Plan::Link& link = plan_.links[l];
-    if (!link.caps.empty()) {
-      const std::string caps = CapsWords(link.src.element, link.caps);
-      if (starts) {
-        line += " ! " + caps;
-      } else {
-        lines.push_back(line + " !");
-        line = caps;
-      }
-    }
-    if (into_name_[l]) {
-      line +=
-          " ! " + nodes_[number_[link.sink.element]].name + "." + IntoPad(l);
-      return std::nullopt;
-    }
-    lines.push_back(line + " !");
-    line.clear();
-    return number_[link.sink.element];
+    chain.lines.push_back(line);
+    chains_.push_back(std::move(chain));
+    for (const std::size_t l : branches) Write(l, 0);
   }
 
   // mpegtsmux takes the number for the stream's id, so it chooses itself.
@@ -402,7 +388,7 @@ class Writer {
   std::vector<std::string> sink_pads_;  // of each link, "sink_1"
   std::vector<bool> into_name_;
   std::vector<std::string> from_pad_;
-  std::vector<std::vector<std::string>> chains_;  // their lines
+  std::vector<Chain> chains_;
   LaunchText out_;
 };
 

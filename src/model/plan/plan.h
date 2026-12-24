@@ -68,6 +68,9 @@ struct Imported {
       request_sink;  // element -> Request sink template -> its pads
   int next = 0;      // the number new element names continue from
   std::vector<std::string> warnings;
+  // The factories this computer does not have. With any, the plan is what the
+  // text says, and nothing of it has been tried.
+  std::vector<std::string> not_installed;
 };
 
 struct PlanError {
@@ -78,6 +81,8 @@ struct PlanError {
 // factories and pads, links between existing elements, one link per src pad and
 // per Always sink pad, no cycle, unique parameter names on existing elements.
 std::optional<PlanError> Check(const Plan& plan);
+// Whether all of it can be made here.
+std::optional<PlanError> CheckInstalled(const Imported& imported);
 // Names a value for a parameter the plan does not have. Whether the value fits
 // is gst.value's to say.
 std::optional<PlanError> CheckValues(const Plan& plan,

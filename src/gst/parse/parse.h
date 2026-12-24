@@ -9,23 +9,19 @@
 #include <cstdint>
 #include <string>
 #include <variant>
-#include <vector>
 
 #include "model/plan/plan.h"
-#include "os/packages/packages.h"
 
 namespace gps::gst {
 
 // probe_ms > 0 plays a pipeline with Sometimes pads for at most that long, so
-// that the links they bring are there; what goes wrong then is a warning. It
-// writes no file, sends nothing and opens no window meanwhile. The string says
-// why the description is no pipeline.
+// that these pads are there; what goes wrong then is a warning, and a pad that
+// did not come is the one the text means. It writes no file, sends nothing and
+// opens no window meanwhile. Its properties are those the text names. With an
+// element that is not installed here (Imported::not_installed) the plan is what
+// the text says. The string says why it is no pipeline.
 std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
                                                        std::int64_t probe_ms);
-
-// The elements the description names that are not installed: then it is no
-// pipeline for GStreamer.
-std::vector<os::Absent> NotInstalledIn(const std::string& text);
 
 }  // namespace gps::gst
 

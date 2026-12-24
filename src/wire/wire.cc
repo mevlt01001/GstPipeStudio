@@ -354,6 +354,7 @@ void Fields(V& v, model::Imported& i) {
   v("requestSink", i.request_sink);
   v("next", i.next);
   v("warnings", i.warnings);
+  v("notInstalled", i.not_installed);
 }
 template <class V>
 void Fields(V& v, ImportReply& r) {
@@ -363,6 +364,7 @@ void Fields(V& v, ImportReply& r) {
   v("elements", r.elements);
   v("links", r.links);
   v("warnings", r.warnings);
+  v("reader", r.reader);
   Absent(v, r.absent);
 }
 template <class V>
