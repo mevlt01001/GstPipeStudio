@@ -1,11 +1,11 @@
 // main.cc – gps-edit: a pipeline document made, changed and shown from the
 // command line, with the same edit operations as the MCP's edit_pipeline.
 // One JSON line on stdout (launch, and picture without a file: the thing
-// itself); logs on stderr. Exit: 0 done, 1 not done (the file is as it was, but
-// for what fix could mend), 2 usage or GStreamer cannot start. Each call opens
-// the file, does one thing and writes it: the file is the state. It reads
-// arguments, wires the modules and turns their answer into an exit code; it
-// holds no rule.
+// itself; examples: words for a person); logs on stderr. Exit: 0 done, 1 not
+// done (the file is as it was, but for what fix could mend), 2 usage or
+// GStreamer cannot start. Each call opens the file, does one thing and writes
+// it: the file is the state. It reads arguments, wires the modules and turns
+// their answer into an exit code; it holds no rule.
 // SPDX-License-Identifier: MIT
 #include <algorithm>
 #include <array>
@@ -161,7 +161,8 @@ An id is a name for that one command; "created" in the answer has the names in
 the file: videotestsrc_0, autovideosink_1.
 
 The answer is one line of JSON on stdout, or the drawing itself when no file is
-given for it; what happens meanwhile is on stderr.
+given for it; what happens meanwhile is on stderr. In a terminal the examples
+are listed in words, unless --json is given.
 Exit: 0 done, 1 not done and the file is as it was, 2 wrong arguments. fix
 keeps what helped, and ends with 1 when something is still wrong.
 )";
@@ -534,7 +535,37 @@ int LaidOut(os::JsonOut& out, std::vector<std::string> args,
   return 0;
 }
 
+// Each file with what it does, then its parameters.
+std::string InWords(const std::vector<doc::Example>& examples,
+                    const std::string& folder) {
+  if (examples.empty()) return "There are no examples in " + folder + ".";
+  const auto name = [](const doc::Example& e) {
+    return e.path.substr(e.path.rfind('/') + 1);
+  };
+  std::size_t width = 0;
+  for (const doc::Example& e : examples) {
+    width = std::max(width, name(e).size());
+  }
+  std::string text = "In " + folder + ":\n";
+  for (const doc::Example& e : examples) {
+    std::string file = name(e);
+    file.resize(width + 2, ' ');
+    text += "\n" + file + e.title;
+    for (const doc::Example::Parameter& p : e.parameters) {
+      text += "\n    " + p.name + ": " + p.what;
+    }
+  }
+  return text +
+         "\n\nTo play one: gps-run <file> <parameter>=<value>\nWhat more there "
+         "is "
+         "to say about it stands at the top of its file.";
+}
+
 int Examples(os::JsonOut& out, const std::string& folder) {
+  if (out.ForPerson()) {
+    out.Line(InWords(doc::Examples(folder), folder));
+    return 0;
+  }
   gps::json::Writer w;
   w.BeginObject().Key("ok").Boolean(true).Key("examples").BeginArray();
   for (const doc::Example& e : doc::Examples(folder)) {
@@ -562,7 +593,7 @@ std::optional<doc::Backup> Find(const doc::Backups& backups,
 
 int main(int argc, char** argv) {
   if (os::Answered(argc, argv, Help(), gps::gst::LibraryVersion())) return 0;
-  os::JsonOut out;
+  os::JsonOut out(&argc, argv);
   std::vector<std::string> args(argv + 1, argv + argc);
   const std::string command = args.empty() ? "" : args[0];
   const auto* known = std::ranges::find(kCommands, command, &Command::name);

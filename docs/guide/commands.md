@@ -21,8 +21,9 @@ Each explains itself with `--help`.
 
 ## In scripts
 
-`gps-check`, `gps-run` and `gps-monitor` answer a person at a terminal in words. When a program reads the answer, or with `--json`, it is one
-line of JSON, as with the other commands; `gps-monitor` writes one for each measurement. What happens meanwhile goes to stderr.
+`gps-check`, `gps-run`, `gps-monitor`, `gps-doctor check` and `gps-edit examples` answer a person at a terminal in words. When a program reads
+the answer, or with `--json`, it is one line of JSON, as with the other commands; `gps-monitor` writes one for each measurement. What happens
+meanwhile goes to stderr.
 
 The exit code is 0 when it was done and 2 when the command was wrong; [`gps-run`](use-it.md#in-a-terminal-or-a-script) says more with it, and
 `--help` has the codes of each. `gps-check` also ends with 0 when it *found* problems, or that the file holds no pipeline, because it did its
