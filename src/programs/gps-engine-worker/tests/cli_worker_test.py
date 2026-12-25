@@ -16,6 +16,18 @@ def main():
         answers = [json.loads(line) for line in p.stdout.splitlines()]
         check_eq((p.returncode, [sorted(a)[0] for a in answers]), (0, ["result", "error"]), "one answer a line")
 
+        # ---- it ends well when it is not asked any more, each time
+        ended = {}
+        for _ in range(60):
+            with subprocess.Popen(worker, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+                p.stdin.write(b'{"op":"version"}\n')
+                p.stdin.flush()
+                p.stdout.readline()
+                p.stdin.close()
+                p.wait(timeout=20)
+            ended[p.returncode] = ended.get(p.returncode, 0) + 1
+        check_eq(ended, {0: 60}, "how 60 workers ended")
+
         # ---- a long answer to one who asks no more and reads slowly
         with subprocess.Popen(worker, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
             p.stdin.write(b'{"op":"factories"}\n')

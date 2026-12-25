@@ -132,14 +132,14 @@ const char* const kHelp =
 
 int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
-  Out out;
+  static auto& out = *new Out;  // who waits for the end of the input keeps it
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
+  os::WhenInputEnds([] { out.NobodyAsks(); });  // first: the next may hang
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     out.Line(wire::ErrorLine(why));
     return 2;
   }
-  os::WhenInputEnds([&out] { out.NobodyAsks(); });
   gst::NameWindows("GstPipeStudio");
   engine::LocalEngine engine;
   for (std::string line;
