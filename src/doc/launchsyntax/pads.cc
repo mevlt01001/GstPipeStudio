@@ -564,9 +564,12 @@ class Joiner {
     for (const auto& [wanted, i] : order) {
       const Described::End& end = EndOf(described_.links[i], is_src);
       const model::PadTemplateInfo& pad = sides[i].pad;
-      if (OnlyByName(end.pad, pad)) continue;
       const Key key{end.element, pad.name};
       int& free = next[key];
+      if (OnlyByName(end.pad, pad)) {  // gst.pipeline counts it all the same
+        ++free;
+        continue;
+      }
       while (named[key].contains(free)) ++free;
       out[i] = NumberOf(end.pad, pad.name).value_or(free);
       if (end.pad.empty() || pad.presence != kSometimes) {

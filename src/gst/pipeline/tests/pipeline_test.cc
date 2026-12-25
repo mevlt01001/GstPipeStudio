@@ -476,6 +476,30 @@ int main(int argc, char** argv) {
                  size_t(refused ? 0 : 1));
   }
 
+  // named_beside_numbered: a pad that a link asks for by its own name counts
+  // among those of its kind.
+  {
+    Plan p;
+    p.elements = {El("a", "audiotestsrc", {{"num-buffers", "5"}}),
+                  El("b", "audiotestsrc", {{"num-buffers", "5"}}),
+                  El("i", "interleave"),
+                  El("d", "deinterleave"),
+                  El("q", "queue"),
+                  El("r", "queue"),
+                  El("k", "fakesink"),
+                  El("l", "fakesink")};
+    p.links = {
+        Ln("a", "src", "i", "sink_%u"),   Ln("b", "src", "i", "sink_%u"),
+        Ln("i", "src", "d", "sink"),      Ln("d", "src_0#0", "q", "sink"),
+        Ln("d", "src_%u#1", "r", "sink"), Ln("q", "src", "k", "sink"),
+        Ln("r", "src", "l", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && pipe->Play());
+    GPS_CHECK_EQ(pipe ? WaitForEnd(*pipe, 3000) : "", "eos");
+    if (pipe) pipe->CheckMissing();
+    GPS_CHECK(pipe && pipe->snapshot().missing_pads.empty());
+  }
+
   // eos_twice: who asks again changes nothing
   {
     Plan p;
