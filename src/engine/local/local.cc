@@ -169,6 +169,7 @@ class LocalRun : public RunControl {
     const os::Moment played = os::Now();
     std::optional<End>
         stopping;  // Interrupted or Timeout once EOS has been sent
+    bool nothing_came = false;
     os::Moment stop_since, arrived_at, said_at;
     std::uint64_t arrived = 0;
     for (;;) {
@@ -192,6 +193,7 @@ class LocalRun : public RunControl {
         if (reason &&
             !pipe.SendEos()) {  // nothing started yet: nothing to finish
           result.end = *reason;
+          nothing_came = true;
           break;
         }
         if (reason) {
@@ -236,7 +238,7 @@ class LocalRun : public RunControl {
     if (result.end == End::kEos || result.end == End::kInterrupted ||
         result.end == End::kTimeout) {
       // It may have ended before the loop looked.
-      pipe.CheckMissing();
+      pipe.CheckMissing(nothing_came);
       if (auto problem = ProblemOf(pipe.snapshot(), true)) {
         result = *problem;
         // Of a source that gave nothing this is what is to be said, however

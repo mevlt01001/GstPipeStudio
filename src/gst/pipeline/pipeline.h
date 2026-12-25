@@ -189,9 +189,12 @@ class LivePipeline {
   // then the bus. false: it is paused, or nothing has come out of a source yet
   // (the host's own ports have ended already, that is no harm); ask again.
   bool SendEos();
-  Ending ending() const;      // how far that has come
-  void CheckMissing();        // planned pads still absent now count as missing
-  Snapshot snapshot() const;  // safe from any thread
+  Ending ending() const;  // how far that has come
+  // Planned pads still absent now count as missing. nothing_came: it is given
+  // up before a source gave anything (SendEos() false); of pads other than a
+  // source's own nobody can know then.
+  void CheckMissing(bool nothing_came = false);
+  Snapshot snapshot() const;    // safe from any thread
   Readiness readiness() const;  // safe from any thread
   std::vector<PadState> pads()
       const;  // every pad in plan order, src before sink; read it before Stop()

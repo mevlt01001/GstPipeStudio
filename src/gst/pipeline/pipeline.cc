@@ -733,6 +733,12 @@ struct LivePipeline::Impl {
     }
   }
 
+  bool IsFed(const std::string& element) const {
+    return std::ranges::any_of(plan.links, [&](const model::Plan::Link& l) {
+      return l.sink.element == element;
+    });
+  }
+
   // At no-more-pads only numbered pads can still be on their way.
   void CheckNumbered(const std::string& element) {
     std::lock_guard<std::recursive_mutex> lock(mutex);
@@ -743,9 +749,10 @@ struct LivePipeline::Impl {
     }
   }
 
-  void CheckAll() {
+  void CheckAll(bool nothing_came) {
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (const model::Plan::Link& l : plan.links) {
+      if (nothing_came && IsFed(l.src.element)) continue;
       MarkMissing(l.src, "pad did not appear: ");
     }
   }
@@ -1056,7 +1063,9 @@ std::string LivePipeline::Refusing() {
   return found;
 }
 
-void LivePipeline::CheckMissing() { impl_->CheckAll(); }
+void LivePipeline::CheckMissing(bool nothing_came) {
+  impl_->CheckAll(nothing_came);
+}
 
 Snapshot LivePipeline::snapshot() const {
   std::lock_guard<std::recursive_mutex> lock(impl_->mutex);

@@ -391,13 +391,6 @@ bool Ender::Send(const std::function<void(const std::string&)>& say) {
     say("not sending EOS: the pipeline is not playing");
     return false;
   }
-  for (const auto& [name, element] : nodes_) {
-    if (!state_->refused &&  // else what failed says why
-        GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE) &&
-        !HasBegun(element)) {
-      state_->silent.insert(name);
-    }
-  }
   if (gst_element_get_state(pipeline_, nullptr, nullptr, 0) ==
       GST_STATE_CHANGE_ASYNC) {
     // No picture has come out yet. A slow encoder may hold many: they are
@@ -411,6 +404,13 @@ bool Ender::Send(const std::function<void(const std::string&)>& say) {
   }
   say("sending EOS");
   state_->sent = true;
+  for (const auto& [name, element] : nodes_) {
+    if (!state_->refused &&  // else what failed says why
+        GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE) &&
+        !HasBegun(element)) {
+      state_->silent.insert(name);
+    }
+  }
   std::vector<GstElement*> files;
   ForEach(pipeline_, AddFinishing, &files);
   Watch watch{state_, Before(files)};

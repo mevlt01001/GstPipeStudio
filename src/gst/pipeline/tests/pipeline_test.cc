@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <string>
@@ -425,6 +426,42 @@ int main(int argc, char** argv) {
     }
     GPS_CHECK(sent && WaitForEnd(*pipe, 3000) == "eos");
     GPS_CHECK(pipe && pipe->ending().arrived > 0);
+  }
+
+  // eos_too_soon: asked for before anything came, it is not sent, and what goes
+  // wrong afterwards is told as ever.
+  {
+    const std::string words = tmp + "/words.txt";
+    std::ofstream(words) << std::string(4000, 'x');
+    Plan p;
+    p.elements = {El("f", "filesrc", {{"location", words}}),
+                  El("d", "decodebin"), El("k", "fakesink")};
+    p.links = {Ln("f", "src", "d", "sink"), Ln("d", "src_%u#0", "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && !pipe->SendEos() && pipe->Play());
+    if (pipe) pipe->SendEos();
+    GPS_CHECK(pipe && Contains(WaitForEnd(*pipe, 3000), "error: d: "));
+  }
+
+  // named_beside_unnamed: a pad asked for by its own name is not the first of
+  // the others.
+  {
+    const std::string wav = MakeWav(tmp + "/named.wav", "5");
+    Plan p;
+    p.elements = {El("a", "audiotestsrc", {{"num-buffers", "5"}}),
+                  El("b", "audiotestsrc", {{"num-buffers", "5"}}),
+                  El("i", "interleave"),
+                  El("d", "deinterleave"),
+                  El("k", "fakesink"),
+                  El("l", "fakesink")};
+    p.links = {Ln("a", "src", "i", "sink_%u"), Ln("b", "src", "i", "sink_%u"),
+               Ln("i", "src", "d", "sink"), Ln("d", "src_0#0", "k", "sink"),
+               Ln("d", "src_%u#0", "l", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && pipe->Play());
+    GPS_CHECK_EQ(pipe ? WaitForEnd(*pipe, 3000) : "", "eos");
+    if (pipe) pipe->CheckMissing();
+    GPS_CHECK(pipe && pipe->snapshot().missing_pads.empty());
   }
 
   // eos_twice: who asks again changes nothing

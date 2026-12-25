@@ -34,7 +34,7 @@ class Ender {
   bool Close();
   // true: the end is sent, now or before.
   bool Send(const std::function<void(const std::string&)>& say);
-  // The sources that had given nothing when it was asked for.
+  // The sources that had given nothing when it was sent.
   bool Silent(const std::string& source) const;
   bool AnySilent() const;
   // Before the pipeline is stopped: every source has given on the end it took,
