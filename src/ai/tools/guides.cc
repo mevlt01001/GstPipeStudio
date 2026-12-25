@@ -23,6 +23,7 @@ std::string Options() {
 const char* const kElement = R"(# Custom elements
 
 When no installed element does what is needed, make one, in C++17. It is compiled here and then used as any other.
+Text, the time or a clock on the picture is there already: `textoverlay`, `timeoverlay`, `clockoverlay`.
 
 1. `scaffold_custom_plugin` with a definition: writes a source that compiles as it is and passes the stream on.
    With the id of one that is there, its definition is changed and your code stays.
@@ -40,7 +41,8 @@ When no installed element does what is needed, make one, in C++17. It is compile
 3. `analyze_custom_plugin` checks the C++ without building it, in seconds; then `build_custom_plugin`. When `status` is
    not `ok`, `diagnostics` and `message` say why, each diagnostic with its `part` and, under a script, its `scriptLine`:
    mend it, build again. `try_custom_plugin` then plays it on a test picture and says what changed.
-4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`.
+4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`. A picture filter takes and gives only
+   the formats you named, and few decoders and screens know RGBA: put a `videoconvert` before it and one behind it.
 
 ## The definition
 `id` (lowercase letters, digits, `_`; the factory's name), `longName` and `ports` are needed. An unknown key is an error.
@@ -82,7 +84,8 @@ The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and 
 ```
 - A property `my-gain` is the member `prop_my_gain_`; it may change while the pipeline plays.
 - `VideoFrame`: `format()` (a `GstVideoFormat`), `width()`, `height()`, `planeCount()`, `row(plane, y)`, `planeData(plane)`,
-  `planeStride(plane)`, `pixelStride(plane)`. The format is one of `capsDetail`: name few, and write for each of them.
+  `planeStride(plane)`, `pixelStride(plane)`. When it is shown: `GST_BUFFER_PTS(frame.buffer())`, in nanoseconds from the start
+  (`GST_CLOCK_TIME_NONE`: not said); do not count frames for it. The format is one of `capsDetail`: name few, and write for each of them.
 - `AudioFrame`: `samples()`, `channels()`, `rate()`, `samplesAs<int16_t>()` (interleaved: sample i of channel c is `[i * channels() + c]`).
 - `Buffer`: `size()`, `read()` / `write()` (a map: `valid()`, `data()`, `size()`; let it go before you push), `Buffer::allocate(bytes)`,
   `copyMetadataFrom(other)`, `pts()` / `setPts(ns)`, `setDuration(ns)`, `asPod<T>()`, `Buffer::fromPod(value)`.

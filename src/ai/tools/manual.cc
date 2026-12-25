@@ -24,7 +24,7 @@ the tools below.
   says so: look again with `get_pipeline_state`. While the pipeline runs there, it cannot be changed: ask the user to stop it.
 - **It is not:** this session has one document of its own, in memory; it starts empty, and **what is not saved is gone when
   the session ends.**
-- `open_pipeline` opens a `.conf` file, `save_pipeline` writes one. Nothing is saved on its own. `get_pipeline_state` tells
+- `open_pipeline` opens a `.conf` file, `save_pipeline` writes one, when the user asked for it. Nothing is saved on its own. `get_pipeline_state` tells
   `where` the document is.
 - A saved `.conf` is run with `gps-run <file>`.
 - Every request and answer is written to the audit log (`mcp_audit.jsonl`). Nothing you do is silent.
@@ -234,8 +234,9 @@ std::string Manual() {
 std::string Briefing() {
   return std::string(kBriefing) +
          "\nThe rest of this manual, with every tool, every operation and how "
-         "pads are named: call `get_studio_manual` before "
-         "your first `edit_pipeline`.\n";
+         "pads are named: call `get_studio_manual` before you build something "
+         "new. To mend what does not work, do not: `validate_pipeline` gives "
+         "the operations for `edit_pipeline` in its `mend`.\n";
 }
 
 std::vector<std::string> GuideTopics() {

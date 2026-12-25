@@ -73,8 +73,8 @@ std::string QuestionOf(const std::vector<Trouble>& troubles,
     }
     question +=
         "\nFind the cause with the gstpipestudio tools, put it right in the "
-        "open pipeline and check it again. Then tell me in a few plain words "
-        "what was wrong.";
+        "open pipeline and check it again. Do not save it, I do that. Then "
+        "tell me in a few plain words what was wrong.";
   }
   return language.empty() ? question
                           : question + " Answer in " + language + ".";

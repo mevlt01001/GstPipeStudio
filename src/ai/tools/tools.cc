@@ -151,8 +151,13 @@ const std::vector<Tool>& Tools() {
       {"edit_pipeline",
        "Changes the document: the operations are done in order, all of them or "
        "none. The answer's `created` lists the new "
-       "elements' names. Call validate_pipeline afterwards.",
-       {{"operations", Type::kList, "what to do, in order", kRequired}},
+       "elements' names. Call validate_pipeline afterwards. The `mend` of a "
+       "check is given here as it is: that needs no manual.",
+       {{"operations", Type::kList,
+         "what to do, in order: "
+         "[{\"op\":\"add_after\",\"element\":\"src_0\",\"factory\":"
+         "\"queue\"}]. The manual lists all of them",
+         kRequired}},
        {"changed", "change", "it"},
        EditPipeline,
        Use::kWorks},
@@ -197,7 +202,8 @@ const std::vector<Tool>& Tools() {
        OpenPipeline,
        Use::kLooks},
       {"save_pipeline",
-       "Saves the document as a .conf file; `gps-run <file>` runs it.",
+       "Saves the document as a .conf file; `gps-run <file>` runs it. Only "
+       "when the user asked you to save: otherwise leave it, and offer it.",
        {{"path", Type::kText,
          "the file, a full path; when not given, the file the document is in"},
         {"overwrite", Type::kFlag,
