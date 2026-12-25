@@ -92,15 +92,9 @@ The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and 
 - A `Mailbox` port keeps the last thing that came: `sinkPort("name")->latest()` is an `std::optional<Buffer>`.
 - `bool start() override` and `bool stop() override`: called before the first buffer and after the last. A source, and a `GeneralElement`
   with queues, has one already: add to it.
-- The mouse and the keys: the window that shows the video tells them to every element before it. Add to `helpers`, for a wheel that zooms:
-  `std::atomic<double> zoom_{1.0};` and `void onPointer(const Pointer& p) override { if (p.kind == Pointer::Kind::Wheel) zoom_ =
-  std::clamp(zoom_ * (p.steps > 0 ? 1.1 : 1 / 1.1), 1.0, 8.0); }`. `kind` is `Move`, `Press`, `Release`, `Wheel` or `Key`; `x` and `y` are in
-  the picture; `button`, `steps`, `key`. Never read `/dev/input`: a user may not.
-- One element cannot set another's property, and no element of GStreamer takes a stream of numbers. What works together (a zoom, and what
-  is drawn over it) is **one** element that does all of it, in its order.
-- To move or zoom pixels in place, copy the picture first (`std::vector<uint8_t>` as a member, each row `width * pixelStride`) and read from the copy.
-- A `Source` with `live` waits for its time itself, or it gives millions of buffers a second:
-  `if (!driver().waitFor(33 * GST_MSECOND)) return GST_FLOW_FLUSHING;`.
+- `void onPointer(const Pointer& p) override`: the mouse and the keys over the window that shows the video. `p.kind` is `Pointer::Kind::Move`,
+  `Press`, `Release`, `Wheel` or `Key`, with `x`, `y` (in the picture), `button`, `steps` (up is above 0) and `key`. It is called in another thread than the work.
+- `driver().waitFor(<nanoseconds>)`: how a `Source` with `live` keeps its time; false means stop: `return GST_FLOW_FLUSHING;`.
 - To keep something between frames, add a member in the `helpers` hole. `#include` what you use (`<algorithm>`, `<vector>`, …)
   in the `includes` hole. A library: name its pkg-config
   package in `extraPkgConfig`.
