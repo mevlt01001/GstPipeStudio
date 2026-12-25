@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/setup/ci_mirror.sh
       - run: scripts/setup/site_tools.sh
       - run: site/viewer/build.sh viewer.wasm
       - run: python3 site/build.py viewer.wasm build-site

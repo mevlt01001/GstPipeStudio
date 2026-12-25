@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/setup/ci_mirror.sh
       # GitHub's 22.04 comes with LLVM's libunwind; GStreamer needs the other one.
       - if: matrix.ubuntu == '22.04'
         run: sudo apt-get update && sudo apt-get install -y libunwind-dev
@@ -46,6 +47,7 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/setup/ci_mirror.sh
       # As above: the other libunwind has to go first.
       - run: sudo apt-get update && sudo apt-get install -y libunwind-dev
       - run: scripts/setup/gstreamer.sh && scripts/setup/build_tools.sh
@@ -76,6 +78,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/setup/ci_mirror.sh
       - run: scripts/setup/site_tools.sh
       - run: site/viewer/build.sh viewer.wasm
       - run: python3 site/build.py viewer.wasm build-site
