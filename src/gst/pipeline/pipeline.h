@@ -150,9 +150,11 @@ struct Readiness {
 
 // How an end sent with SendEos() gets on.
 struct Ending {
-  std::uint64_t arrived = 0;  // buffers, in all sinks since the beginning
+  std::uint64_t arrived = 0;  // buffers since the beginning, in the sinks that
+                              // write a file or take what comes at once
   bool sources_ended = true;  // each has sent its last one
-  std::string writes;         // the first element that writes a file, "" none
+  std::string writes;  // the first element that is still writing a file, ""
+                       // none
 };
 
 class LivePipeline {
