@@ -3,17 +3,21 @@
 #include "ui/settings/settings.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <QDateTime>
 #include <QDialogButtonBox>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QString>
 #include <QVBoxLayout>
 
+#include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
+#include "ai/handoff/handoff.h"
 #include "qtui/theme.h"
 #include "qtui/words.h"
 
@@ -21,6 +25,7 @@ namespace gps::ui {
 namespace {
 
 constexpr int kWidth = 560;
+constexpr int kAgainMs = 2000;
 
 using qtui::Q;
 using qtui::Title;
@@ -53,10 +58,10 @@ SettingsDialog::SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
   all->addLayout(themes);
   all->addSpacing(10);
 
-  all->addWidget(Title("AI CLIENTS"));
+  all->addWidget(Title("AI HELPERS"));
   all->addWidget(
-      Words("An AI client you connect here can design and check pipelines, "
-            "and work on the one you have open."));
+      Words("An AI app you connect here sees the pipeline you have open, and "
+            "can check it, mend it or build one with you."));
   auto* grid = new QGridLayout;
   grid->setColumnStretch(1, 1);
   grid->setHorizontalSpacing(16);
@@ -74,6 +79,9 @@ SettingsDialog::SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
   all->addLayout(grid);
   said_ = Words("");
   all->addWidget(said_);
+  came_ = Words("");
+  came_->setObjectName("Muted");
+  all->addWidget(came_);
   ai_ = new QCheckBox("Let them work in this window");
   ai_->setToolTip(
       "Off: they work on a document of their own. Each change they make here "
@@ -87,6 +95,29 @@ SettingsDialog::SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
   connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
   all->addWidget(buttons);
   Fill();
+  Look();
+  again_.setInterval(kAgainMs);
+  connect(&again_, &QTimer::timeout, this, &SettingsDialog::Look);
+  again_.start();
+}
+
+void SettingsDialog::Look() {
+  const auto visit = clients_.came ? clients_.came() : std::nullopt;
+  const bool connected = std::ranges::any_of(
+      ai::Clients(clients_.places), [this](const ai::Client& c) {
+        return !c.command.empty() && c.command == clients_.program;
+      });
+  if (visit) {
+    came_->setText("Last here: " +
+                   (visit->who.empty() ? QString("an AI app") : Q(visit->who)) +
+                   ", " +
+                   qtui::WhenText(QDateTime::fromSecsSinceEpoch(visit->at),
+                                  QDateTime::currentDateTime()));
+  } else {
+    came_->setText(connected ? "None has come yet. This line tells when one "
+                               "does."
+                             : "");
+  }
 }
 
 void SettingsDialog::Fill() {
@@ -125,11 +156,18 @@ void SettingsDialog::Change(const std::string& client) {
   if (why) {
     said_->setText(name + " was not changed: " + Q(*why));
   } else {
-    said_->setText(out ? name + " is disconnected."
-                       : name +
-                             " is connected. If it is open, start it again.");
+    said_->setText(
+        out ? name + " is disconnected."
+        : client == ai::kAppClient
+            ? name +
+                  " is connected. Now press Ask AI beside a problem, or "
+                  "open a new session there and ask about your pipeline."
+            : name +
+                  " is connected. Start it again, then ask it about the "
+                  "pipeline you have open here.");
   }
   Fill();
+  Look();
 }
 
 }  // namespace gps::ui

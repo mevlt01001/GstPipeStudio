@@ -145,6 +145,7 @@ class Document : public QWidget {
   void OpenWanted(const std::string& path);  // a reference's template
   void FollowWanted(const std::string& box, const std::string& pad);
   void OwnWanted();                      // an element of one's own
+  void AskWanted();                      // an AI helper, about its problems
   void FileWanted();                     // a pipeline to open instead
   void Pasted(const std::string& text);  // a pipeline: a command or a link
   void RunEnded();

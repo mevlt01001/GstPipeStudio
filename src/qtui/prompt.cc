@@ -310,6 +310,21 @@ std::optional<std::string> DialogPrompt::AskChoice(
   return chosen.toStdString();
 }
 
+bool DialogPrompt::AskWhether(const std::string& title, const std::string& text,
+                              const std::string& yes) {
+  QMessageBox box(QMessageBox::Question, Q(title), Q(text), QMessageBox::Cancel,
+                  parent_);
+  box.setTextFormat(Qt::PlainText);
+  QPushButton* button = box.addButton(Q(yes), QMessageBox::AcceptRole);
+  box.setDefaultButton(button);
+  box.exec();
+  return box.clickedButton() == button;
+}
+
+void DialogPrompt::ShowAddress(const std::string& address) {
+  QDesktopServices::openUrl(QUrl::fromEncoded(QByteArray(address.c_str())));
+}
+
 void DialogPrompt::ShowFile(const std::string& path) {
   QDesktopServices::openUrl(QUrl::fromLocalFile(Q(path)));
 }

@@ -21,7 +21,7 @@ foreach(module
         doc/session doc/validationschedule doc/library doc/examples doc/environment doc/privacy doc/sharelink doc/support doc/trend doc/answer doc/backups doc/known doc/versions doc/pace
         doc/timeline doc/hotexit doc/diagram doc/arrangement doc/lookup doc/picture doc/view doc/problems doc/mending doc/standing doc/panechoice
         wire
-        ai/bridge ai/transport ai/audit ai/clients
+        ai/bridge ai/transport ai/audit ai/clients ai/handoff
         ship/manifest ship/module ship/package
         forge/workshop forge/draft forge/trial
         ai/tools
@@ -35,7 +35,7 @@ if(Qt6_FOUND)
     foreach(module
             qtui ui/look ui/dock ui/installrow
             ui/codeview ui/blocksview ui/definitionform ui/trialview ui/chart ui/elementstudio ui/boxart ui/linkart ui/drawing ui/canvas ui/zoombar ui/findbar ui/beginpage ui/inspector ui/stage ui/elementlist ui/panes
-            ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/shareflow
+            ui/topbar ui/sidebar ui/history ui/activity ui/templateflow ui/explorer ui/palette ui/menus ui/tabs ui/editflow ui/fileflow ui/disknotice ui/runflow ui/exportflow ui/shareflow ui/askflow
             ui/elementflow ui/document ui/finder ui/aiguest ui/settings ui/help ui/window
             programs/gstpipestudio)
         add_subdirectory(${module})

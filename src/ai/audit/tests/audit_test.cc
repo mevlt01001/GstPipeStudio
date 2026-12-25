@@ -107,6 +107,14 @@ int main() {
   GPS_CHECK(log.Last(1).size() == 1 && log.Last(100).size() == 4);
   GPS_CHECK(ai::AuditLog("/not/there").Last(5).empty());
 
+  std::puts("-- when a client last came: also one that only looked");
+  e.told = "";
+  e.client_name = "passer-by";
+  GPS_CHECK(!log.Record(e));
+  const auto visit = log.LastVisit();
+  GPS_CHECK(visit && visit->who == "passer-by" && visit->at >= now);
+  GPS_CHECK(!ai::AuditLog("/not/there").LastVisit());
+
   std::puts("-- several programs at once");
   e.response = std::string(5000, 'y');
   for (int child = 0; child < 4; ++child) {
@@ -121,8 +129,8 @@ int main() {
   std::set<double> numbers;
   all = Entries(file);
   for (const auto& v : all) numbers.insert(v.Find("seq")->number);
-  GPS_CHECK(all.size() == 106 && numbers.size() == 106 &&
-            *numbers.rbegin() == 146);
+  GPS_CHECK(all.size() == 107 && numbers.size() == 107 &&
+            *numbers.rbegin() == 147);
 
   ai::AuditLog nowhere("/proc/none");
   GPS_CHECK(testing::Contains(nowhere.Record(e).value_or(""),

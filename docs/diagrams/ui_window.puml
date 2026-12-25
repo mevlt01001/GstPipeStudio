@@ -9,10 +9,11 @@ class C_0015569221689972024407 {
 ..
 -AddDocument() : ui::Document *
 +AiLet(bool on) : void
+-AskAi() : void
 -Busy(int change) : void
 -CanEdit() const : bool
--Close(ui::ElementStudio * studio) : void
 -Close(ui::Document * document) : void
+-Close(ui::ElementStudio * studio) : void
 -Connect() : void
 -Current(int index) : void
 -Describe(doc::SupportInfo & info) const : void
@@ -67,6 +68,7 @@ class C_0015569221689972024407 {
 {static} +tr(const char * s, const char * c = nullptr, int n = -1) : QString
 __
 -activity_ : ui::ActivityPane *
+-ask_ : ui::AskFlow
 -asking_ready_ : bool
 -background_ : qtui::Background
 -backups_ : std::optional<doc::Backups>
@@ -100,6 +102,7 @@ class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
 __
 +ai_activity : std::string
++ai_app : std::function<bool ()>
 +ai_socket : std::string
 +backups : std::string
 +clients : SettingsDialog::Clients

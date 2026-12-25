@@ -39,6 +39,9 @@ class Prompt {
   // name: the document's; its changes are not saved.
   virtual SaveAnswer AskSave(const std::string& name) = 0;
   virtual void ShowError(const std::string& text) = 0;
+  // text: what will be done; yes: the word on the button that does it.
+  virtual bool AskWhether(const std::string& title, const std::string& text,
+                          const std::string& yes) = 0;
   // nullopt: cancelled.
   // suggested: what the field holds at first.
   virtual std::optional<std::string> AskName(const std::string& title,
@@ -68,6 +71,8 @@ class Prompt {
       const std::vector<std::string>& choices) = 0;
   // Not a question: the file in the editor the desktop opens it with.
   virtual void ShowFile(const std::string& path) = 0;
+  // The same with an address, in the app that takes it.
+  virtual void ShowAddress(const std::string& address) = 0;
 };
 
 // Qt's dialogs, over parent.
@@ -77,6 +82,8 @@ class DialogPrompt : public Prompt {
 
   SaveAnswer AskSave(const std::string& name) override;
   void ShowError(const std::string& text) override;
+  bool AskWhether(const std::string& title, const std::string& text,
+                  const std::string& yes) override;
   std::optional<std::string> AskName(const std::string& title,
                                      const std::string& label,
                                      const std::string& suggested) override;
@@ -97,6 +104,7 @@ class DialogPrompt : public Prompt {
       const std::string& title, const std::string& label,
       const std::vector<std::string>& choices) override;
   void ShowFile(const std::string& path) override;
+  void ShowAddress(const std::string& address) override;
 
  private:
   QWidget* parent_;

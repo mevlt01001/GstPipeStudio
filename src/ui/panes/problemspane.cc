@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ui/panes/problemspane.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
 #include <string>
@@ -137,6 +138,25 @@ class Row : public QFrame {
   std::function<void()> go_;
 };
 
+// Under the problems: what is left when none of their ways out helped.
+QWidget* AskingRow(const std::function<void()>& ask) {
+  auto* all = new QWidget;
+  auto* row = new QHBoxLayout(all);
+  row->setContentsMargins(kTextLeft, 10, 12, 8);
+  row->setSpacing(12);
+  auto* text = Words("Still stuck? An AI helper can look at it with you.");
+  text->setObjectName("Muted");
+  row->addWidget(text, 1);
+  auto* button = new QPushButton("Ask AI");
+  button->setObjectName("AskAi");
+  button->setToolTip(
+      "Opens Claude with these problems written down. You read it before you "
+      "send it");
+  QObject::connect(button, &QPushButton::clicked, all, ask);
+  row->addWidget(button, 0, Qt::AlignVCenter);
+  return all;
+}
+
 }  // namespace
 
 ProblemsPane::ProblemsPane(QWidget* parent)
@@ -198,6 +218,10 @@ void ProblemsPane::List(std::vector<Entry> entries,
       emit ElementClicked(where);
     };
     rows_->insertWidget(rows_->count() - 1, new Row(entries_[i], go));
+  }
+  if (asking_ && std::ranges::any_of(entries_, &Entry::is_error)) {
+    rows_->insertWidget(rows_->count() - 1,
+                        AskingRow([this] { emit AskWanted(); }));
   }
   none_->setText(Q(otherwise));
   none_->setVisible(entries_.empty());

@@ -6,7 +6,9 @@
 #ifndef GPS_UI_SETTINGS_SETTINGS_H_
 #define GPS_UI_SETTINGS_SETTINGS_H_
 
+#include <functional>
 #include <map>
+#include <optional>
 #include <string>
 
 #include <QCheckBox>
@@ -14,7 +16,9 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QTimer>
 
+#include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
 #include "qtui/theme.h"
 
@@ -27,6 +31,8 @@ class SettingsDialog : public QDialog {
   struct Clients {
     ai::ClientPlaces places = {};
     std::string program = "";  // gps-mcp, a full path; "": it is not here
+    // When a client last asked for anything; nullopt: none ever did.
+    std::function<std::optional<ai::Visit>()> came = nullptr;
   };
   // A client on the list: what is said of it and its one button.
   struct Row {
@@ -42,6 +48,7 @@ class SettingsDialog : public QDialog {
   }
   QCheckBox* AiBox() const { return ai_; }
   const Row& RowOf(const std::string& client) const { return rows_.at(client); }
+  QLabel* Came() const { return came_; }
 
  signals:
   void SchemeChosen(gps::qtui::Scheme scheme);
@@ -49,6 +56,7 @@ class SettingsDialog : public QDialog {
 
  private:
   void Fill();  // the rows, as the clients' files are now
+  void Look();  // whether one has come
   void Change(const std::string& client);
 
   Clients clients_;
@@ -56,6 +64,8 @@ class SettingsDialog : public QDialog {
   QCheckBox* ai_;
   std::map<std::string, Row> rows_;
   QLabel* said_;  // what the last button did, or why not
+  QLabel* came_;
+  QTimer again_;
 };
 
 }  // namespace gps::ui

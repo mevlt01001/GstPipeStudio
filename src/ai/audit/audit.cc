@@ -73,6 +73,22 @@ std::int64_t LastNumber(int fd, off_t length) {
   }
 }
 
+std::string TextIn(const std::optional<json::Value>& entry, const char* key) {
+  const json::Value* v = entry ? entry->Find(key) : nullptr;
+  std::string out = v ? v->text : "";
+  // A client's words: nothing in them steers the terminal they are shown in.
+  std::ranges::replace_if(
+      out, [](unsigned char c) { return c < ' ' || c == 0x7F; }, ' ');
+  return out;
+}
+
+std::optional<Visit> VisitOf(const std::string& line) {
+  const auto entry = json::Parse(line);
+  if (!entry || TextIn(entry, "timestamp").empty()) return std::nullopt;
+  return Visit{SecondsOf(TextIn(entry, "timestamp")),
+               TextIn(entry, "clientName")};
+}
+
 // nullopt: a line in which nothing was done, or that cannot be read.
 std::optional<Done> DoneOf(const std::string& line) {
   // Most lines are long and tell of nothing; they are not taken apart.
@@ -81,14 +97,7 @@ std::optional<Done> DoneOf(const std::string& line) {
     return std::nullopt;
   }
   const auto entry = json::Parse(line);
-  const auto text = [&](const char* key) {
-    const json::Value* v = entry ? entry->Find(key) : nullptr;
-    std::string out = v ? v->text : "";
-    // A client's words: nothing in them steers the terminal they are shown in.
-    std::ranges::replace_if(
-        out, [](unsigned char c) { return c < ' ' || c == 0x7F; }, ' ');
-    return out;
-  };
+  const auto text = [&](const char* key) { return TextIn(entry, key); };
   const json::Value* ok = entry ? entry->Find("ok") : nullptr;
   if (text("told").empty()) return std::nullopt;
   return Done{SecondsOf(text("timestamp")), text("clientName"), text("told"),
@@ -106,10 +115,39 @@ struct File {
   int fd;
 };
 
+std::string FileIn(const std::string& folder) {
+  return folder + "/mcp_audit.jsonl";
+}
+
+// The last things read() makes of the lines, the newest first.
+template <class Thing>
+std::vector<Thing> Newest(const std::string& folder, size_t most,
+                          std::optional<Thing> (*read)(const std::string&)) {
+  std::vector<Thing> out;
+  const File file{::open(FileIn(folder).c_str(), O_RDONLY | O_CLOEXEC)};
+  struct stat st{};
+  if (file.fd < 0 || fstat(file.fd, &st) != 0) return out;
+  for (off_t size = 1 << 20;; size *= 4) {  // answers can be long
+    out.clear();
+    const std::string text = Tail(file.fd, st.st_size, size);
+    size_t end = text.size();
+    while (end > 0 && out.size() < most) {
+      const size_t before = text.rfind('\n', end - 1);
+      if (before == std::string::npos && size < st.st_size) break;
+      const size_t start = before == std::string::npos ? 0 : before + 1;
+      if (auto thing = read(text.substr(start, end - start))) {
+        out.push_back(*std::move(thing));
+      }
+      end = start == 0 ? 0 : start - 1;
+    }
+    if (out.size() == most || size >= st.st_size) return out;
+  }
+}
+
 }  // namespace
 
 std::optional<std::string> AuditLog::Record(const Entry& entry) {
-  const std::string path = folder_ + "/mcp_audit.jsonl";
+  const std::string path = FileIn(folder_);
   auto failed = [&] {
     return "cannot write " + path + ": " + std::strerror(errno);
   };
@@ -168,26 +206,12 @@ std::optional<std::string> AuditLog::Record(const Entry& entry) {
 }
 
 std::vector<Done> AuditLog::Last(size_t most) const {
-  std::vector<Done> out;
-  const std::string path = folder_ + "/mcp_audit.jsonl";
-  const File file{::open(path.c_str(), O_RDONLY | O_CLOEXEC)};
-  struct stat st{};
-  if (file.fd < 0 || fstat(file.fd, &st) != 0) return out;
-  for (off_t size = 1 << 20;; size *= 4) {  // answers can be long
-    out.clear();
-    const std::string text = Tail(file.fd, st.st_size, size);
-    size_t end = text.size();
-    while (end > 0 && out.size() < most) {
-      const size_t before = text.rfind('\n', end - 1);
-      if (before == std::string::npos && size < st.st_size) break;
-      const size_t start = before == std::string::npos ? 0 : before + 1;
-      if (auto done = DoneOf(text.substr(start, end - start))) {
-        out.push_back(*std::move(done));
-      }
-      end = start == 0 ? 0 : start - 1;
-    }
-    if (out.size() == most || size >= st.st_size) return out;
-  }
+  return Newest(folder_, most, DoneOf);
+}
+
+std::optional<Visit> AuditLog::LastVisit() const {
+  const auto last = Newest(folder_, 1, VisitOf);
+  return last.empty() ? std::nullopt : std::optional(last[0]);
 }
 
 }  // namespace gps::ai

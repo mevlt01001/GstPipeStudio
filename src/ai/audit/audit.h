@@ -38,6 +38,13 @@ struct Done {
   bool operator==(const Done&) const = default;
 };
 
+// The last time a client asked for anything, to look or to work.
+struct Visit {
+  std::int64_t at = 0;
+  std::string who;
+  bool operator==(const Visit&) const = default;
+};
+
 class AuditLog {
  public:
   explicit AuditLog(std::string folder) : folder_(std::move(folder)) {}
@@ -46,6 +53,7 @@ class AuditLog {
   std::optional<std::string> Record(const Entry& entry);
   // The last things that were done, the newest first.
   std::vector<Done> Last(size_t most) const;
+  std::optional<Visit> LastVisit() const;  // nullopt: none ever came
 
  private:
   std::string folder_;

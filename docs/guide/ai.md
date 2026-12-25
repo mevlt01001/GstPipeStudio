@@ -1,14 +1,22 @@
 # Let an AI work with you
 
-An AI helper that speaks MCP can use GstPipeStudio as you do: find elements, build a pipeline, check it, play it, measure it. It works on the
+An AI helper can use GstPipeStudio as you do: find elements, build a pipeline, check it, play it, measure it. It works on the
 pipeline in front of you, and you watch each change appear.
 
 It sees the real elements of your computer and gets GStreamer's own answer to each check. So it does not have to guess names from memory,
 which is where such helpers usually go wrong.
 
-## Connect
+## Ask it
 
-In the window: **Edit > Settings**, then **Connect** beside your helper. Or in a terminal:
+A check found a problem you cannot solve? Press **Ask AI** under the list of problems, or **Pipeline > Ask AI about It…**. Claude opens with the
+question written down. Read it, send it, and watch the pipeline change. The first time you are asked whether Claude may see and change what you
+have open; there is nothing else to set up.
+
+This needs the Claude app on this computer. With another connected helper the question is copied, and you paste it into a new chat there.
+
+## Connect another helper
+
+In the window: **Edit > Settings**, then **Connect** beside your helper. The line under the list tells when one was last here. Or in a terminal:
 
 ```sh
 gps-mcp --install-client claude-code
@@ -21,14 +29,15 @@ gps-mcp --install-client claude-code
 | Codex | `codex` |
 | Antigravity | `antigravity` |
 
-Restart it, and ask something:
+Open a new session in it (one that was open before does not see the studio), and ask something:
 
+- "Look at the pipeline I have open, and put right what is wrong."
 - "Show my webcam and record it at the same time."
 - "Why is this pipeline slow?"
 - "Put the time on the picture and make the camera's address a parameter."
 - "Make an element that hides faces."
 
-Another MCP client works too: the server's command is `gps-mcp`, without arguments, over stdin and stdout.
+Another helper works too, if it speaks MCP, the way such helpers talk to programs: the server's command is `gps-mcp`, without arguments, over stdin and stdout.
 
 ## Who is in charge
 

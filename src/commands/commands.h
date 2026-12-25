@@ -43,6 +43,7 @@ enum class Command {
   kSettings,    // the choices the studio keeps
   kArrange,     // the layout places every box again
   kSetOutside,  // what whoever runs the pipeline can set, listed
+  kAskAi,       // about this pipeline, in an AI app
   kValidate,    // "Check": it is played for a moment, unseen
   kRun,
   kStop,

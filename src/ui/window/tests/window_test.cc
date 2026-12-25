@@ -122,6 +122,16 @@ struct Written : gps::qtui::Prompt {
     return a;
   }
   void ShowError(const std::string& text) override { errors.push_back(text); }
+  std::deque<bool> whether;  // the answers to AskWhether
+  bool AskWhether(const std::string&, const std::string& text,
+                  const std::string&) override {
+    why = text;
+    GPS_CHECK(!whether.empty());
+    if (whether.empty()) return false;
+    const bool yes = whether.front();
+    whether.pop_front();
+    return yes;
+  }
   std::optional<std::string> AskName(const std::string&, const std::string&,
                                      const std::string&) override {
     return Next(names);
@@ -168,6 +178,7 @@ struct Written : gps::qtui::Prompt {
     return Next(choices);
   }
   void ShowFile(const std::string& path) override { shown.push_back(path); }
+  void ShowAddress(const std::string& a) override { shown.push_back(a); }
 
   static std::optional<std::string> Next(std::deque<std::string>& from) {
     GPS_CHECK(!from.empty());
@@ -369,8 +380,37 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   QTest::qWait(50);
   Shoot(*dialog, "settings-light");
   dialog->SchemeButton(gps::qtui::Scheme::kDark)->click();
+  GPS_CHECK(dialog->Came()->text().isEmpty());  // none is connected
   QTest::keyClick(dialog, Qt::Key_Escape);
   GPS_CHECK(!dialog->isVisible());
+
+  std::puts("-- Ask AI under a problem: connected on the way, then opened");
+  GPS_CHECK(!gps::os::WriteFileAtomic(claude, "{}"));
+  folders.ai_app = [] { return true; };
+  Window asking(engine, folders, check, &prompt);
+  asking.show();
+  asking.Start();
+  const std::string file = home + "/asking.conf";
+  GPS_CHECK(!gps::os::WriteFileAtomic(file, OneElement("dec")));
+  asking.Open(file);
+  GPS_CHECK(Settled(asking));
+  gps::ui::ProblemsPane& problems = asking.document().problems();
+  problems.List({{false, "dec", "Open."}}, "");
+  GPS_CHECK(problems.findChild<QPushButton*>("AskAi") == nullptr);
+  problems.List({{true, "dec", "Stuck."}, {false, "k", "Open."}}, "");
+  auto* ask = problems.findChild<QPushButton*>("AskAi");
+  GPS_CHECK(ask != nullptr);
+  if (ask == nullptr) return;
+  asking.menus().AiAction()->setChecked(true);
+  prompt.whether.push_back(true);
+  prompt.shown.clear();
+  ask->click();
+  GPS_CHECK(Contains(*gps::os::ReadFile(claude), "/here/gps-mcp"));
+  GPS_CHECK(prompt.shown.size() == 1 &&
+            Contains(prompt.shown[0], "dec%3A%20Stuck.") &&
+            !Contains(prompt.shown[0], "Open."));
+  GPS_CHECK(asking.dock().Sentence().contains("Claude opens"));
+  prompt.shown.clear();
 }
 
 // The left side: a project made, gone through and emptied; the way back to

@@ -45,15 +45,19 @@ class ProblemsPane : public QWidget {
   void Show(const std::vector<doc::Problem>& problems,
             const std::string& otherwise = "No problems.");
   const std::vector<Entry>& shown() const { return entries_; }
+  // Under a list with an error in it stands a way to ask an AI helper.
+  void OfferAsking() { asking_ = true; }
 
  signals:
   void Clicked(int index);                          // an entry with a where
   void ElementClicked(const std::string& element);  // the same, by name
   void RemedyWanted(const doc::Remedy& remedy);
   void Said(const std::string& text);  // for the bar below
+  void AskWanted();                    // an AI helper, about what is listed
 
  private:
   std::vector<Entry> entries_;
+  bool asking_ = false;
   QLabel* none_;
   QScrollArea* scroll_;
   QVBoxLayout* rows_;

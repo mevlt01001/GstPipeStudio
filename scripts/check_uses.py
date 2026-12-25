@@ -38,6 +38,7 @@ LICENSE = "// SPDX-License-Identifier: MIT"
 WINDOW = "programs.gstpipestudio"
 # Used by the window only: their rules need a program a person works in, over time.
 INTERACTIVE = {
+    "ai.handoff": "a question about the pipeline that is open in front of the user, put into an AI app",
     "commands": "which command can be given now: a running pipeline, the last validation",
     "doc.arrangement": "where the boxes were put by hand: kept while the document is open, never saved",
     "doc.hotexit": "when a backup is written: a second after the last change",

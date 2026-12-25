@@ -32,6 +32,7 @@
 #include "qtui/background.h"
 #include "qtui/prompt.h"
 #include "qtui/theme.h"
+#include "ui/askflow/askflow.h"
 #include "ui/document/document.h"
 #include "ui/elementflow/elementflow.h"
 #include "ui/exportflow/exportflow.h"
@@ -75,6 +76,7 @@ class Window : public QMainWindow {
     Help::From help = {};
     std::string ai_activity = "";  // where what AI clients did is written
     std::string home = "";         // ui.document's
+    std::function<bool()> ai_app = nullptr;       // ai::AppIsHere
     doc::KnownFiles known = doc::KnownFiles("");  // checked when opened
   };
   // engine: the studio's; its catalog is kept here (doc::Library). check:
@@ -154,6 +156,7 @@ class Window : public QMainWindow {
   void Use(const std::string& id);
   void Remember(const std::string& path);  // the first of the recent ones
   void OpenSettings();
+  void AskAi();  // about the document in front and its problems
   void Describe(doc::SupportInfo& info) const;  // for a report
   void Busy(int change);
   void ShowAi(const std::string& who, const std::string& what);
@@ -192,6 +195,7 @@ class Window : public QMainWindow {
   Help* help_;
   QTimer refresh_timer_;
   ElementFlow custom_;  // custom elements
+  AskFlow ask_;
   Finder* finder_;
   qtui::Background background_;  // last: gone first, its work waited for
 };

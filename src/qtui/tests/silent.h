@@ -24,6 +24,11 @@ struct Silent : qtui::Prompt {
     return qtui::SaveAnswer::kCancel;
   }
   void ShowError(const std::string& text) override { errors.push_back(text); }
+  bool AskWhether(const std::string& title, const std::string&,
+                  const std::string&) override {
+    Unexpected("AskWhether " + title);
+    return false;
+  }
   Text AskName(const std::string& title, const std::string&,
                const std::string&) override {
     return Unexpected("AskName " + title);
@@ -58,6 +63,7 @@ struct Silent : qtui::Prompt {
     return Unexpected("AskChoice " + title);
   }
   void ShowFile(const std::string& path) override { shown.push_back(path); }
+  void ShowAddress(const std::string& a) override { shown.push_back(a); }
 
  private:
   static Text Unexpected(const std::string& question) {

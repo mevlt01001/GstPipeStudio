@@ -28,7 +28,7 @@ constexpr std::array kAll = {
     Command::kExample,     Command::kShortcuts,    Command::kMissing,
     Command::kReport,      Command::kLicenses,     Command::kAbout,
     Command::kActivity,    Command::kSavePicture,  Command::kCopyLaunch,
-    Command::kCopyLink,
+    Command::kCopyLink,    Command::kAskAi,
 };
 
 // The first reason that is not "".
@@ -170,6 +170,10 @@ CommandText TextOf(Command command) {
     case Command::kSetOutside:
       return {"Set from &Outside…", "",
               "What can be set when the pipeline is run or used as a template"};
+    case Command::kAskAi:
+      return {"As&k AI about It…", "",
+              "Opens Claude with a question about this pipeline. You read it "
+              "before you send it"};
     case Command::kPalette:
       return {"&Search Commands and Elements…", "Ctrl+K"};
     case Command::kTogglePane:
@@ -279,6 +283,7 @@ std::string WhyOff(Command command, const State& s) {
       return FirstOf({Studio(s), If(!s.has_box, "No element is selected")});
     case Command::kPaste:
       return FirstOf({Studio(s), Edit(s)});
+    case Command::kAskAi:
     case Command::kSelectAll:
     case Command::kFind:
     case Command::kFit:

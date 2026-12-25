@@ -51,7 +51,7 @@ const std::vector<Menu>& Table() {
         Command::kSettings}},
       {"&Pipeline",
        {Command::kValidate, Command::kRun, Command::kStop, Part::kLine,
-        Command::kArrange, Command::kSetOutside}},
+        Command::kArrange, Command::kSetOutside, Part::kLine, Command::kAskAi}},
       {"E&lements",
        {Command::kNewElement, Command::kOpenElement, Command::kBuildElement}},
       {"&View",

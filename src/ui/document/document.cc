@@ -245,6 +245,9 @@ void Document::Connect() {
           [this](const std::string& element) { GoTo(element); });
   connect(problems_, &ProblemsPane::RemedyWanted, this,
           [this](const doc::Remedy& remedy) { edits_.Mend(remedy, [] {}); });
+  problems_->OfferAsking();
+  connect(problems_, &ProblemsPane::AskWanted, this,
+          [this] { emit AskWanted(); });
   connect(problems_, &ProblemsPane::Said, this,
           [this](const std::string& text) { emit Said(text); });
   connect(live_, &LivePane::ElementClicked, this,
