@@ -500,6 +500,26 @@ int main(int argc, char** argv) {
     GPS_CHECK(pipe && pipe->snapshot().missing_pads.empty());
   }
 
+  // paused_as_it_starts: just as the first picture comes GStreamer can lose
+  // that the start is done; it goes on all the same.
+  {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "3"}}),
+                  El("k", "fakesink")};
+    p.links = {Ln("v", "src", "k", "sink")};
+    std::string end = "eos";
+    for (int i = 0; i < 300 && end == "eos"; ++i) {
+      auto pipe = Make(p);
+      if (!pipe) break;
+      pipe->Play();
+      usleep(300);
+      pipe->Pause();
+      pipe->Play();
+      end = WaitForEnd(*pipe, 3000);
+    }
+    GPS_CHECK_EQ(end, "eos");
+  }
+
   // ended_as_a_pad_comes: the source takes its end while what it gave makes a
   // link; neither waits for the other.
   {

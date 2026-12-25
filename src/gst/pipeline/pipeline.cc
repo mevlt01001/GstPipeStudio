@@ -176,6 +176,8 @@ struct LivePipeline::Impl {
                  // holds a reference
   std::map<std::pair<std::string, std::string>, int>
       seen;  // (element, template) -> pads so far
+  // Looks in a row, see SayDoneAgain(); on PollBus' thread only.
+  int waits_for_nobody = 0;
   std::set<SrcPadKey> arrived;
   std::vector<SrcPadKey> missing, free_pads;
   std::vector<LinkRefusal> refused;
@@ -735,6 +737,39 @@ struct LivePipeline::Impl {
     }
   }
 
+  // A pause just as the first data comes can make GStreamer (1.20) miss that
+  // the start is done, and it waits for that word ever after: it is said again
+  // when no element is on its way any more. Twice seen: it may only be late.
+  void SayDoneAgain() {
+    if (!GST_STATE_TRYLOCK(pipeline)) return;  // a change is under way
+    GstElement* done = nullptr;
+    GST_OBJECT_LOCK(pipeline);
+    if (GST_STATE_RETURN(pipeline) == GST_STATE_CHANGE_ASYNC) {
+      for (GList* l = GST_BIN_CHILDREN(pipeline); l; l = l->next) {
+        done = GST_ELEMENT(l->data);
+        GST_OBJECT_LOCK(done);
+        const bool on_its_way =
+            GST_STATE_RETURN(done) == GST_STATE_CHANGE_ASYNC;
+        GST_OBJECT_UNLOCK(done);
+        if (on_its_way) {
+          done = nullptr;
+          break;
+        }
+      }
+    }
+    if (done) gst_object_ref(done);
+    GST_OBJECT_UNLOCK(pipeline);
+    waits_for_nobody = done ? waits_for_nobody + 1 : 0;
+    if (waits_for_nobody > 1) {
+      Say("the start is done: said again");
+      gst_element_post_message(
+          done,
+          gst_message_new_async_done(GST_OBJECT(done), GST_CLOCK_TIME_NONE));
+    }
+    if (done) gst_object_unref(done);
+    GST_STATE_UNLOCK(pipeline);
+  }
+
   // At no-more-pads only numbered pads can still be on their way.
   void CheckNumbered(const std::string& element) {
     std::lock_guard<std::recursive_mutex> lock(mutex);
@@ -973,7 +1008,10 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
       (impl_->meter ? GST_MESSAGE_QOS : 0));
   GstMessage* msg = gst_bus_timed_pop_filtered(
       impl_->bus, static_cast<GstClockTime>(timeout_ms) * GST_MSECOND, types);
-  if (!msg) return std::nullopt;
+  if (!msg) {
+    impl_->SayDoneAgain();
+    return std::nullopt;
+  }
   if (GST_MESSAGE_TYPE(msg) ==
       GST_MESSAGE_QOS) {  // back at once: a stream of these must not hold the
                           // caller up
