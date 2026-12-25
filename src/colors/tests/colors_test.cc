@@ -30,7 +30,7 @@ double Contrast(const std::string& a, const std::string& b) {
     }
     return sum;
   };
-  const auto [low, high] = std::minmax(light(a), light(b));
+  const auto [low, high] = std::minmax({light(a), light(b)});
   return (high + 0.05) / (low + 0.05);
 }
 
