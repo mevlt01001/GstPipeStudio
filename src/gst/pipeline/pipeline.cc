@@ -44,8 +44,6 @@ const char* const kTypefindFactory = "typefind";
 const char* const kFakesinkFactory = "fakesink";
 const char* const kEndSinkPad = "sink";  // of the queue and of the fakesink
 
-constexpr GstClockTime kStartedNs = 500 * GST_MSECOND;  // for a pause's start
-
 std::string CapsText(const GstCaps* caps) {
   return caps ? Take(gst_caps_to_string(caps)) : "";
 }
@@ -941,9 +939,6 @@ bool LivePipeline::Pause() {
     impl_->Say("not pausing: a source has yet to take its EOS");
     return false;
   }
-  // A start that a pause interrupts just as its first data comes can leave
-  // GStreamer (1.20) waiting for that data ever after: it goes first.
-  gst_element_get_state(impl_->pipeline, nullptr, nullptr, kStartedNs);
   impl_->Say("PAUSED");
   return gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED) !=
          GST_STATE_CHANGE_FAILURE;
