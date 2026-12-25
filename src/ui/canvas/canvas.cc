@@ -59,11 +59,13 @@ constexpr double kGrid = 18;        // between the canvas's dots
 constexpr double kNoGrid = 0.5;     // smaller, they are too close
 constexpr double kEdge = 24;        // round the rows
 constexpr double kNarrowest = 200;  // the rows', however small the view
+constexpr double kRoom = 2;         // pixels round what is seen
 constexpr double kStays = 60;       // of the drawing, wherever one pans
 constexpr int kFlowMs = 165;        // the dashes' steps: seen to go, and cheap
 constexpr double kSnap = 6;  // near another's edge a dragged box jumps to it
 constexpr double kZoomStep = 1.15;  // a wheel's notch, a button's press
 constexpr double kNotch = 120;      // of a wheel, as Qt counts
+constexpr double kLine = 1.0 / 20;  // of the view: what a wheel's line moves
 
 routing::Rect RectOf(const QRectF& r) {
   return {r.x(), r.y(), r.width(), r.height()};
@@ -166,6 +168,7 @@ void CanvasView::LookAt(sight::Sight sight) {
     sight.corner.y =
         std::clamp(sight.corner.y, all.top() + y - high, all.bottom() - y);
   }
+  sight = OnPixels(sight);
   const QRectF seen(sight.corner.x, sight.corner.y, wide, high);
   // A scroll bar tells that there is more, and is there for that only.
   const auto more = [](bool is) {
@@ -176,7 +179,11 @@ void CanvasView::LookAt(sight::Sight sight) {
   setVerticalScrollBarPolicy(
       more(all.top() < seen.top() || all.bottom() > seen.bottom()));
   setTransform(QTransform::fromScale(sight.zoom, sight.zoom));
-  setSceneRect(all.adjusted(-kEdge, -kEdge, kEdge, kEdge) | seen);
+  // With a little room round what is seen: where the scene just fills it, Qt
+  // puts it in the middle, by its own rounding.
+  const double room = kRoom / sight.zoom;
+  setSceneRect(all.adjusted(-kEdge, -kEdge, kEdge, kEdge) |
+               seen.adjusted(-room, -room, room, room));
   const QPoint off = mapFromScene(seen.topLeft());
   horizontalScrollBar()->setValue(horizontalScrollBar()->value() + off.x());
   verticalScrollBar()->setValue(verticalScrollBar()->value() + off.y());
@@ -240,16 +247,27 @@ void CanvasView::ZoomBy(double steps) {
 }
 
 void CanvasView::wheelEvent(QWheelEvent* event) {
-  ByHand();
+  event->accept();
   if (event->modifiers() & Qt::ControlModifier) {
+    ByHand();
     const double steps = event->angleDelta().y() / kNotch;
     LookAt(Zoomed(Now(), ZoomLevel() * std::pow(kZoomStep, steps),
                   {event->position().x(), event->position().y()}));
-    event->accept();
     return;
   }
-  QGraphicsView::wheelEvent(event);
-  LookAt(Now());
+  QPointF turned = QPointF(event->angleDelta()) / kNotch;
+  if (event->modifiers() & Qt::ShiftModifier && turned.x() == 0) {
+    turned = turned.transposed();  // a wheel that turns one way only
+  }
+  const double lines = QApplication::wheelScrollLines() * kLine;
+  const sight::View view{ViewSize().width - covered_, ViewSize().height};
+  const sight::Sight now = Now();
+  const sight::Sight to = Scrolled(
+      RectOf(drawing_.Extent()), view, now,
+      {-turned.x() * lines * view.width, -turned.y() * lines * view.height});
+  if (to.corner.x == now.corner.x && to.corner.y == now.corner.y) return;
+  ByHand();
+  LookAt(to);
 }
 
 void CanvasView::resizeEvent(QResizeEvent* event) {

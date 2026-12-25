@@ -31,6 +31,13 @@ bool Sees(const Sight& sight, const View& view, const routing::Rect& part);
 Sight Toward(const routing::Rect& part, const View& view, const Sight& now);
 // Larger or smaller, and what is at a point of the view stays there.
 Sight Zoomed(const Sight& now, double zoom, const routing::Point& still);
+// Moved by so many of the view's pixels, no further than the drawing's edge,
+// and not at all along a side on which the whole drawing is seen.
+Sight Scrolled(const routing::Rect& drawing, const View& view, const Sight& now,
+               const routing::Point& by);
+// With the corner on a whole pixel of the view: told what it shows and asked to
+// show that again, it does not move.
+Sight OnPixels(const Sight& sight);
 
 }  // namespace gps::sight
 

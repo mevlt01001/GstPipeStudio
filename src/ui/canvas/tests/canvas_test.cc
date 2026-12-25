@@ -26,7 +26,9 @@
 #include <QPaintEvent>
 #include <QPoint>
 #include <QRect>
+#include <QSize>
 #include <QTest>
+#include <QWheelEvent>
 #include <Qt>
 
 #include "doc/diagram/diagram.h"
@@ -137,6 +139,58 @@ void Drop(CanvasView& canvas, const std::string& factory, QPoint at) {
   QDropEvent drop(at, Qt::CopyAction, mime.get(), Qt::LeftButton, {});
   QApplication::sendEvent(canvas.viewport(), &drop);
   GPS_CHECK(enter.isAccepted() && drop.isAccepted());
+}
+
+void Wheel(CanvasView& canvas, int notches,
+           Qt::KeyboardModifiers held = Qt::NoModifier) {
+  const QPoint at(canvas.width() / 2, canvas.height() / 2);
+  const int way = notches < 0 ? -1 : 1;
+  for (int i = 0; i != notches; i += way) {
+    QWheelEvent event(at, canvas.viewport()->mapToGlobal(at), {},
+                      QPoint(0, 120 * way), Qt::NoButton, held,
+                      Qt::NoScrollPhase, false);
+    QApplication::sendEvent(canvas.viewport(), &event);
+  }
+}
+
+// Nothing slides, at sizes and zooms that are no round numbers.
+void Still(CanvasView& canvas) {
+  for (const double zoom : {1.0, 0.87, 0.53, 1.31}) {
+    for (const QSize size : {QSize(1000, 500), QSize(983, 611), QSize(777, 333),
+                             QSize(402, 199)}) {
+      canvas.resize(size);
+      canvas.Fit();
+      canvas.Zoom(zoom);
+      const auto box = [&canvas] { return *canvas.PadPoint("v", "src"); };
+      const QPoint before = box();
+      for (int i = 0; i < 20; ++i) {
+        QTest::mouseClick(canvas.viewport(), Qt::LeftButton, {}, {3, 3});
+      }
+      GPS_CHECK(box() == before);
+      Wheel(canvas, -40);  // to the end, and back: never sideways
+      const QPoint end = box();
+      GPS_CHECK(end.x() == before.x() && end.y() <= before.y());
+      Wheel(canvas, -5);
+      GPS_CHECK(box() == end);
+      Wheel(canvas, 40);
+      GPS_CHECK_EQ(box().x(), before.x());
+      Wheel(canvas, -40, Qt::ShiftModifier);  // sideways, and only so
+      const int y = box().y();
+      Wheel(canvas, 40, Qt::ShiftModifier);
+      GPS_CHECK_EQ(box().y(), y);
+    }
+  }
+  canvas.resize(1600, 900);  // all of it is seen
+  canvas.Fit();
+  const QPoint before = *canvas.PadPoint("v", "src");
+  Wheel(canvas, -10);
+  Wheel(canvas, 7, Qt::ShiftModifier);
+  GPS_CHECK(*canvas.PadPoint("v", "src") == before);
+  canvas.resize(500, 160);  // now it is not: the wheel shows the rest
+  canvas.Zoom(1.5);
+  const int top = canvas.PadPoint("v", "src")->y();
+  Wheel(canvas, -2);
+  GPS_CHECK(canvas.PadPoint("v", "src")->y() < top);
 }
 
 }  // namespace
@@ -442,5 +496,7 @@ int main(int argc, char** argv) {
   canvas.Zoom(1);
   GPS_CHECK(*canvas.PadPoint("k", "sink") == before ||
             canvas.PadPoint("k", "sink").has_value());
+  std::puts("-- clicks and the wheel leave the boxes where they are");
+  Still(canvas);
   return gps::testing::Finish("canvas_test");
 }

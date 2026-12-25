@@ -65,5 +65,20 @@ int main() {
             Near(s.corner.y + (100 / s.zoom), 150));
   GPS_CHECK_EQ(Zoomed(s, 100, {}).zoom, gps::sight::kLargest);
   GPS_CHECK_EQ(Zoomed(s, 0.01, {}).zoom, gps::sight::kSmallest);
+
+  // Scrolled: to the drawing's end and no further, and only where some of it
+  // is not seen.
+  const Rect tall{0, 0, 500, 2000};
+  s = Scrolled(tall, view, Sight{1, {-100, -24}}, {50, 80});
+  GPS_CHECK(Near(s.corner.x, -100) && Near(s.corner.y, 56));
+  s = Scrolled(tall, view, s, {0, 9000});
+  GPS_CHECK(s.corner.y + 600 >= 2000 && s.corner.y + 600 < 2050);
+  s = Scrolled(tall, view, s, {0, -9000});
+  GPS_CHECK(s.corner.y <= 0 && s.corner.y > -50);
+
+  // On whole pixels, and there it stays.
+  s = gps::sight::OnPixels({0.5, {10.3, -7.9}});
+  GPS_CHECK(Near(s.corner.x, 10) && Near(s.corner.y, -8));
+  GPS_CHECK(Near(OnPixels(s).corner.x, 10) && Near(OnPixels(s).corner.y, -8));
   return gps::testing::Finish("sight_test");
 }

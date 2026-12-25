@@ -3,6 +3,7 @@
 #include "sight/sight.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "routing/routing.h"
 
@@ -24,6 +25,12 @@ double Begin(double at, double length, double view, double share) {
 double Shifted(double corner, double view, double from, double to) {
   if (to > corner + view) corner = to - view;
   return std::min(corner, from);
+}
+
+double Scrolled(double corner, double view, double from, double to, double by) {
+  if (from >= corner && to <= corner + view) return corner;
+  return std::clamp(corner + by, std::min(corner, from),
+                    std::max(corner, to - view));
 }
 
 }  // namespace
@@ -61,6 +68,22 @@ Sight Zoomed(const Sight& now, double zoom, const routing::Point& still) {
   const double less = (1 / now.zoom) - (1 / to);
   return {to,
           {now.corner.x + (still.x * less), now.corner.y + (still.y * less)}};
+}
+
+Sight Scrolled(const routing::Rect& drawing, const View& view, const Sight& now,
+               const routing::Point& by) {
+  const double round = kRound / now.zoom;
+  return {now.zoom,
+          {Scrolled(now.corner.x, view.width / now.zoom, drawing.x - round,
+                    drawing.x + drawing.width + round, by.x / now.zoom),
+           Scrolled(now.corner.y, view.height / now.zoom, drawing.y - round,
+                    drawing.y + drawing.height + round, by.y / now.zoom)}};
+}
+
+Sight OnPixels(const Sight& sight) {
+  return {sight.zoom,
+          {std::round(sight.corner.x * sight.zoom) / sight.zoom,
+           std::round(sight.corner.y * sight.zoom) / sight.zoom}};
 }
 
 }  // namespace gps::sight
