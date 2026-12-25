@@ -43,13 +43,16 @@ class Out {
   // The answer to a request. From here on a forced end tells nothing: what was
   // found is no answer to the next one.
   void Answer(const std::string& line) {
-    if (Ended()) {
-      os::StillEnding();
-    } else {
-      os::ForceEndIn(0);  // nothing hung
-    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    os::ForceEndIn(0);  // nothing hung, and a long answer may be read slowly
     os::ForceEndSays(out_, "");
-    Line(line);
+    out_.Line(line);
+    if (Ended()) os::ForceEndIn(engine::policy::kStopForceKillMs);
+  }
+  // Nobody asks any more. What is being written is written to its end.
+  void NobodyAsks() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    os::ForceEndIn(engine::policy::kStopForceKillMs);
   }
 
  private:
@@ -131,12 +134,12 @@ int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   Out out;
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
-  os::ForceEndAfterInput(engine::policy::kStopForceKillMs);
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     out.Line(wire::ErrorLine(why));
     return 2;
   }
+  os::WhenInputEnds([&out] { out.NobodyAsks(); });
   gst::NameWindows("GstPipeStudio");
   engine::LocalEngine engine;
   for (std::string line;

@@ -10,6 +10,7 @@
 #define GPS_OS_CLI_CLI_H_
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace gps::os {
@@ -69,9 +70,9 @@ void CatchStopSignals(std::int64_t force_end_ms);
 // Without a signal: by force in after_ms, unless it has ended by then; 0: not
 // any more.
 void ForceEndIn(std::int64_t after_ms);
-// The same, once whoever feeds stdin has gone away (InputEnded): nobody else
-// would end it when it hangs.
-void ForceEndAfterInput(std::int64_t after_ms);
+// Calls then, on a thread of its own, once whoever feeds stdin has gone away
+// (InputEnded): nobody else would end a program that hangs.
+void WhenInputEnds(std::function<void()> then);
 // It still ends as it was asked to: what is left until the forced end is at
 // least force_end_ms again. From any thread; nothing while no end was asked
 // for.

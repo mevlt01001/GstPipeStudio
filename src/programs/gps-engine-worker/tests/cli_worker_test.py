@@ -16,6 +16,14 @@ def main():
         answers = [json.loads(line) for line in p.stdout.splitlines()]
         check_eq((p.returncode, [sorted(a)[0] for a in answers]), (0, ["result", "error"]), "one answer a line")
 
+        # ---- a long answer to one who asks no more and reads slowly
+        with subprocess.Popen(worker, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+            p.stdin.write(b'{"op":"factories"}\n')
+            p.stdin.close()
+            time.sleep(8.5)
+            answer = p.stdout.read()
+        check(len(answer) > 100_000 and answer.endswith(b"\n"), f"the whole answer: {len(answer)} bytes")
+
         # ---- an element that waits for a file nobody writes; whoever asked is gone
         fifo = t.path("fifo")
         os.mkfifo(fifo)

@@ -16,11 +16,13 @@
 #include <cstdint>
 #include <cstdio>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <sstream>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace gps::os {
@@ -247,12 +249,12 @@ void ForceEndIn(std::int64_t after_ms) {
   ArmForceEnd(after_ms);
 }
 
-void ForceEndAfterInput(std::int64_t after_ms) {
-  std::thread([after_ms] {
+void WhenInputEnds(std::function<void()> then) {
+  std::thread([then = std::move(then)] {
     pollfd in{0, POLLRDHUP, 0};  // only its end wakes this
     while (poll(&in, 1, -1) < 0 && errno == EINTR) {
     }
-    if (InputEnded()) ForceEndIn(after_ms);
+    if (InputEnded()) then();
   }).detach();
 }
 
