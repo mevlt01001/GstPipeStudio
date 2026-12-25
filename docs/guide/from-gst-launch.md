@@ -27,7 +27,7 @@ elements do not fit, the link is there and Problems says why, with a button for 
 
 `decodebin`, `rtspsrc` and the demuxers make their outputs only when data arrives: they have to look into the file or ask the camera
 first. To find them, the window plays the pipeline for a second, so bring only commands you trust. In a terminal
-`gps-import --probe-ms 1000` does the same. Without that, or when the file or the camera is not there, the links are taken from the
+the option `--probe-ms 1000` of `gps-import` does the same. Without that, or when the file or the camera is not there, the links are taken from the
 command itself; what is only a guess you are told, and the next check says when it turns out different.
 
 ## And back
