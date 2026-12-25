@@ -363,13 +363,6 @@ struct LivePipeline::Impl {
     const std::string pad_name = GST_PAD_NAME(pad);
     const auto [template_name, presence] = pad_origin(pad);
     const bool always = presence == model::PadPresence::kAlways;
-    // One that a link asks for by its own name is not counted: the others are
-    // the first, the second beside it.
-    const bool by_name =
-        pad_name != template_name &&
-        std::ranges::any_of(plan.links, [&](const model::Plan::Link& l) {
-          return l.src == SrcPadKey{element_name, pad_name, 0};
-        });
     int& ordinal = seen[{element_name, template_name}];
     PadInfo info;
     info.key =
@@ -377,7 +370,7 @@ struct LivePipeline::Impl {
     info.pad = GST_PAD(gst_object_ref(pad));
     info.template_name = template_name;
     info.presence = presence;
-    if (!always && !by_name) ++ordinal;
+    if (!always) ++ordinal;
     const model::Plan::Link* wanted = nullptr;
     for (const model::Plan::Link& l : plan.links) {
       if (l.src == info.key ||
