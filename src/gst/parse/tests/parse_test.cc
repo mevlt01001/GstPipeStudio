@@ -63,6 +63,23 @@ std::string LinkText(const model::Plan::Link& l) {
   return model::DisplayName(l.src) + " -> " + model::DisplayName(l.sink);
 }
 
+// To its end, by GStreamer itself: it writes a file.
+void Play(const std::string& launch) {
+  GstElement* writes = gst_parse_launch(launch.c_str(), nullptr);
+  GPS_CHECK(writes != nullptr);
+  if (!writes) return;
+  gst_element_set_state(writes, GST_STATE_PLAYING);
+  GstBus* bus = gst_element_get_bus(writes);
+  GstMessage* end = gst_bus_timed_pop_filtered(
+      bus, 10 * GST_SECOND,
+      static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR));
+  GPS_CHECK(end && GST_MESSAGE_TYPE(end) == GST_MESSAGE_EOS);
+  if (end) gst_message_unref(end);
+  gst_object_unref(bus);
+  gst_element_set_state(writes, GST_STATE_NULL);
+  gst_object_unref(writes);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -207,6 +224,48 @@ int main(int argc, char** argv) {
             !p.warnings.empty());
   for (const auto& w : p.warnings) GPS_CHECK(Contains(w, "probe"));
 
+  std::puts("-- a multiqueue's outputs stay with their inputs");
+  {
+    // The sound comes first out of this film, the picture is written first.
+    const gps::os::TempFolder tmp("gps-parse");
+    const std::string film = tmp.path() + "/a.mov";
+    Play("qtmux name=m ! filesink location=" + film +
+         " audiotestsrc num-buffers=20 ! audioconvert ! alawenc ! m.audio_0 "
+         "videotestsrc num-buffers=10 ! jpegenc ! m.video_0");
+    for (const char* inputs : {"d.video_0 ! q.sink_0 d.audio_0 ! q.sink_1 ",
+                               "d.audio_0 ! q.sink_1 d.video_0 ! q.sink_0 ",
+                               "d.video_0 ! jpegparse ! q.sink_0 "
+                               "d.audio_0 ! q.sink_1 "}) {
+      for (const std::int64_t probe_ms : {0, 1000}) {
+        p = Parsed("filesrc location=" + film +
+                       " ! qtdemux name=d multiqueue name=q " + inputs +
+                       "q.src_0 ! jpegdec ! fakesink q.src_1 ! alawdec ! "
+                       "fakesink",
+                   probe_ms);
+        std::map<std::string, int> number;  // of the src pad, by its decoder
+        std::vector<std::string> asked;     // what goes in, as it is asked for
+        for (const bool late : {false, true}) {
+          for (const auto& l : p.plan.links) {
+            if (l.sink.name != "sink_%u" || (l.src.ordinal >= 0) != late) {
+              continue;
+            }
+            asked.push_back(l.src.template_name);
+          }
+        }
+        for (const auto& l : p.plan.links) {
+          if (Contains(l.src.element, "multiqueue")) {
+            number[l.sink.element.substr(0, 4)] = l.src.ordinal;
+          }
+        }
+        GPS_CHECK_EQ(asked.size(), size_t(2));
+        if (asked.size() != 2) continue;
+        GPS_CHECK(
+            Contains(asked[static_cast<size_t>(number["alaw"])], "audio"));
+        GPS_CHECK_EQ(number["jpeg"], 1 - number["alaw"]);
+      }
+    }
+  }
+
   std::puts("-- pads that come by themselves count as they come");
   {
     // An Ogg stream's pad is named after a random number: of eight files some
@@ -214,23 +273,9 @@ int main(int argc, char** argv) {
     const gps::os::TempFolder tmp("gps-parse");
     const std::string ogg = tmp.path() + "/a.ogg";
     for (int i = 0; i < 8; ++i) {
-      GstElement* writes = gst_parse_launch(
-          ("oggmux name=m ! filesink location=" + ogg +
+      Play("oggmux name=m ! filesink location=" + ogg +
            " videotestsrc num-buffers=10 ! theoraenc ! m. "
-           "audiotestsrc num-buffers=10 ! audioconvert ! vorbisenc ! m.")
-              .c_str(),
-          nullptr);
-      GPS_CHECK(writes != nullptr);
-      if (!writes) break;
-      gst_element_set_state(writes, GST_STATE_PLAYING);
-      GstBus* bus = gst_element_get_bus(writes);
-      GstMessage* end = gst_bus_timed_pop_filtered(
-          bus, 10 * GST_SECOND,
-          static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR));
-      GPS_CHECK(end && GST_MESSAGE_TYPE(end) == GST_MESSAGE_EOS);
-      if (end) gst_message_unref(end);
-      gst_object_unref(bus);
-      gst_element_set_state(writes, GST_STATE_NULL);
+           "audiotestsrc num-buffers=10 ! audioconvert ! vorbisenc ! m.");
       std::vector<std::string> came;
       GstElement* reads = gst_parse_launch(
           ("filesrc location=" + ogg + " ! oggdemux name=d").c_str(), nullptr);
@@ -267,7 +312,6 @@ int main(int argc, char** argv) {
             std::string(Contains(decoder, "theora") ? "video/x-theora"
                                                     : "audio/x-vorbis"));
       }
-      gst_object_unref(writes);
     }
   }
 

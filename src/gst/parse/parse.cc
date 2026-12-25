@@ -268,9 +268,11 @@ class Built {
         ++out.request_sink[l.sink.key.element][l.sink.key.name];
       }
     }
+    const std::vector<std::size_t> written = doc::PadOrder(sinks);
+    CountPairs(written);
     Fresh fresh;
     std::vector<std::set<std::string>> linked(described_.elements.size());
-    for (const std::size_t i : doc::PadOrder(sinks)) {
+    for (const std::size_t i : written) {
       const Link& l = links_[i];
       const std::optional<std::size_t>& text = all_[l.to].text;
       if (text) linked[*text].insert(l.sink.name);
@@ -295,6 +297,8 @@ class Built {
     doc::SinkPad sink;
     std::string caps = {};
     Held<GstPad> pad = nullptr;  // the sink pad; null: not linked yet
+    std::string src_name = {};   // "src_1"
+    bool src_comes = false;      // while it plays, or with a sink pad
   };
 
   // Again when it has played: it can have more elements and pads then. What was
@@ -401,7 +405,9 @@ class Built {
                                sink.presence),
               sink_name},
              "",
-             std::move(peer.pad)});
+             std::move(peer.pad),
+             NameOf(pad.get()),
+             origin.presence == model::PadPresence::kSometimes});
       }
     }
   }
@@ -439,7 +445,11 @@ class Built {
       Link late{from->second,
                 to->second,
                 joined[i].src,
-                {joined[i].sink, joined[i].sink_pad}};
+                {joined[i].sink, joined[i].sink_pad},
+                "",
+                nullptr,
+                Numbered(joined[i].src),
+                joined[i].src.ordinal >= 0};
       while (late.src.ordinal >= 0 &&
              !used.insert({late.from, late.src.template_name, late.src.ordinal})
                   .second) {
@@ -461,6 +471,56 @@ class Built {
       }
       links_.push_back(std::move(late));
     }
+  }
+
+  // A multiqueue's src_1 comes with its sink_1, when that is asked for. The
+  // pipeline asks for those with a pad to link at once, then for those whose
+  // pad comes later, in the order the links are written.
+  void CountPairs(const std::vector<std::size_t>& written) {
+    using Pads = std::pair<std::size_t, std::string>;  // an element's template
+    std::map<Pads, std::vector<std::string>> asked;
+    for (const bool late : {false, true}) {
+      for (const std::size_t i : written) {
+        const Link& l = links_[i];
+        if (l.sink.key.IsRequestTemplate() && l.src_comes == late) {
+          asked[{l.to, l.sink.key.name}].push_back(l.sink.name);
+        }
+      }
+    }
+    std::map<Pads, std::vector<std::pair<Link*, std::ptrdiff_t>>> places;
+    std::set<Pads> unknown;
+    for (Link& l : links_) {
+      if (!l.src_comes) continue;
+      const Pads pads{l.from, SinkOf(l.src.template_name)};
+      const auto& sinks = asked[pads];
+      const auto pair = std::ranges::find(sinks, SinkOf(l.src_name));
+      if (pair == sinks.end()) unknown.insert(pads);
+      places[pads].emplace_back(&l, pair - sinks.begin());
+    }
+    for (const auto& [pads, links] : places) {
+      if (unknown.contains(pads)) continue;
+      for (const auto& [link, place] : links) {
+        link->src.ordinal = static_cast<int>(place);
+      }
+    }
+  }
+
+  // "src_1" of the second "src_%u".
+  static std::string Numbered(const model::SrcPadKey& pad) {
+    std::string name = pad.template_name;
+    const std::size_t at = name.find("%u");
+    if (at != std::string::npos) {
+      name.replace(at, 2, std::to_string(pad.ordinal));
+    }
+    return name;
+  }
+
+  // "sink_1" of "src_1"; "" for a name that is not like that.
+  static std::string SinkOf(const std::string& src) {
+    const std::size_t at = src.find("src");
+    return at == std::string::npos
+               ? ""
+               : src.substr(0, at) + "sink" + src.substr(at + 3);
   }
 
   std::map<std::string, std::string> PadProps(const Link& l, Fresh& fresh,
