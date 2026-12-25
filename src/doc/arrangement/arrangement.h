@@ -2,9 +2,10 @@
 // Secret: how long a place given by hand is kept. A move is no change of the
 // document: a file says what plays, not how it was looked at. So no place is
 // saved, and the next opening lays everything out anew. Until a box is moved
-// the layout places all of them; from then on none moves by itself, and only
-// new ones are placed. A move is undone among the document's own steps, in the
-// order they were made.
+// the layout places all of them; from then on only new ones are placed, and
+// the others stay, but for this: what a new one is put in front of steps aside
+// when there is no room, and back when that one is gone. A move is undone among
+// the document's own steps, in the order they were made.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_DOC_ARRANGEMENT_ARRANGEMENT_H_
 #define GPS_DOC_ARRANGEMENT_ARRANGEMENT_H_
@@ -54,12 +55,22 @@ class Arrangement {
     std::int64_t at;
     Places before, after;
   };
+  // What stepped aside for boxes put between two others.
+  struct Room {
+    std::vector<std::string> put_in;
+    Places before, after;
+    bool open = true;
+  };
   void Add(std::int64_t at, Places after);
+  void KeepRooms(const model::Graph& graph);  // as the boxes come and go
+  void MakeRooms(const model::Graph& graph,
+                 const std::map<std::string, BoxSize>& sizes);
 
   Places kept_;   // empty: the layout places them; a box that is gone keeps
                   // its place, for an undo to bring it back to
   Places shown_;  // what Place last said
   std::optional<layoutengine::Placed> next_;
+  std::vector<Room> rooms_;
   std::vector<Step> steps_;
   std::size_t done_ = 0;  // how many of steps_; the others were undone
 };

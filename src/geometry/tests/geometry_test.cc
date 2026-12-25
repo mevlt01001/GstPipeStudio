@@ -42,6 +42,11 @@ int main() {
     }
   }
 
+  std::puts("-- in a branch: on the branch's height");
+  at = FillIn(boxes, {{"a", "b"}, {"a", "d"}, {"d", "c"}},
+              {{"a", {0, 0}}, {"b", {200, 0}}, {"c", {600, 200}}});
+  GPS_CHECK(at["d"].y == 200 && at["d"].x >= 100 && at["d"].x + 100 <= 600);
+
   std::puts("-- nothing kept: a chain from the corner; a loop ends");
   at = FillIn(boxes, {{"a", "b"}, {"b", "a"}}, {});
   GPS_CHECK(at.size() == 4 && at["a"].x == 0 && at["b"].x >= 100);

@@ -47,6 +47,13 @@ class Table {
         if (!before || x < before->x) before = Placed{x, at.y};
       }
     }
+    if (after && before) {
+      // In a branch: on its height, not on that of what branches.
+      const auto from = std::ranges::find_if(
+          edges, [&](const Edge& e) { return e.to == box.id && Has(e.from); });
+      const auto ways = std::ranges::count(edges, from->from, &Edge::from);
+      if (ways > 1) after->y = before->y;
+    }
     return after ? after : before;
   }
 
