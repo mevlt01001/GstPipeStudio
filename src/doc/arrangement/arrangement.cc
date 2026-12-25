@@ -7,7 +7,6 @@
 #include <cstdint>
 #include <map>
 #include <optional>
-#include <ranges>
 #include <set>
 #include <string>
 #include <utility>
@@ -103,8 +102,9 @@ void Arrangement::KeepRooms(const model::Graph& graph) {
     }
   };
   // The last that was made closes first.
-  for (Room& room : rooms_ | std::views::reverse) {
-    if (room.open) turn(room);
+  // NOLINTNEXTLINE(modernize-loop-convert): clang-uml cannot read std::views.
+  for (auto room = rooms_.rbegin(); room != rooms_.rend(); ++room) {
+    if (room->open) turn(*room);
   }
   for (Room& room : rooms_) {
     if (!room.open) turn(room);

@@ -12,8 +12,8 @@ class C_0015569221689972024407 {
 -AskAi() : void
 -Busy(int change) : void
 -CanEdit() const : bool
--Close(ui::Document * document) : void
 -Close(ui::ElementStudio * studio) : void
+-Close(ui::Document * document) : void
 -Connect() : void
 -Current(int index) : void
 -Describe(doc::SupportInfo & info) const : void
@@ -34,7 +34,9 @@ class C_0015569221689972024407 {
 -RefreshNow() : void
 -Remember(const std::string & path) : void
 -Say(const std::string & text) : void
++ScaleChanged(int percent) : void
 +SchemeChosen(qtui::Scheme scheme) : void
++SetScale(int percent) : void
 -ShowAi(const std::string & who, const std::string & what) : void
 -ShowHistory() : void
 -ShowMenu(const QPoint & at) : void
@@ -51,6 +53,7 @@ class C_0015569221689972024407 {
 #closeEvent(QCloseEvent * event) : void
 +dock() const : ui::Dock &
 +document() const : ui::Document &
+#eventFilter(QObject * watched, QEvent * event) : bool
 +explorer() const : ui::Explorer &
 +finder() const : ui::Finder &
 +history() const : ui::HistoryPane &
@@ -97,6 +100,7 @@ __
 {static} +staticMetaObject : const QMetaObject
 -tabs_ : ui::Tabs *
 -top_ : ui::TopBar *
+-turned_ : int
 }
 class "ui::Window::Folders" as C_0002682346194768532382
 class C_0002682346194768532382 {
