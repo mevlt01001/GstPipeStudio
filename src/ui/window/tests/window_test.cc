@@ -1088,6 +1088,27 @@ void NothingLost(gps::testing::FakeEngine& engine, Window::Folders folders,
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(w.tabs().count(), 2);
   GPS_CHECK(prompt.errors.empty());
+  // Another way to begin, taken while one is read: the first one comes to its
+  // end meanwhile and leaves nothing, and Cancel still ends the second.
+  std::atomic<bool> reads{false}, holds{true};
+  engine.import_hangs = false;
+  engine.on_import = [&, reader = engine.on_import](const std::string& text) {
+    reads = true;
+    while (holds) QThread::msleep(2);
+    return reader(text);
+  };
+  prompt.lines = {"videotestsrc ! fakesink"};
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK_EQ(w.tabs().count(), 3);
+  GPS_CHECK(QTest::qWaitFor([&] { return reads.load(); }));
+  engine.import_hangs = true;
+  emit w.document().findChild<gps::ui::BeginPage*>()->TestPictureWanted();
+  holds = false;
+  QTest::qWait(100);
+  GPS_CHECK(Doc(w).elements().empty() && !w.document().idle());
+  w.document().Cancel();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 2);
   engine.import_hangs = false;
   engine.on_import = import;
 

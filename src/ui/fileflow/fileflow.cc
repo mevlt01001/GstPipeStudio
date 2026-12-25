@@ -131,6 +131,7 @@ void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
                     const std::function<void(const std::string&)>& refused) {
   auto imported =
       std::make_shared<std::variant<model::Imported, std::string>>();
+  if (reading_) reading_->Cancel();  // this one is wanted in its place
   const auto cancel = reading_ = std::make_shared<engine::CancelToken>();
   hooks_.busy(+1);
   background_.Run(
@@ -138,10 +139,11 @@ void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
         *imported = engine.Import(launch, probe_ms, *cancel);
       },
       [this, cancel, imported, before, refused] {
-        reading_.reset();
+        const bool latest = reading_ == cancel;
+        if (latest) reading_.reset();
         hooks_.busy(-1);
         if (cancel->cancelled()) {  // asked for: not an error
-          hooks_.refused();
+          if (latest) hooks_.refused();
           return;
         }
         if (const auto* why = std::get_if<std::string>(&*imported)) {
