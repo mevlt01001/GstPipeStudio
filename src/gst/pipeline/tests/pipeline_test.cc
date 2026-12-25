@@ -76,9 +76,9 @@ std::string build_error(const Plan& plan, const gst::Options& options = {}) {
 }
 
 // A small WAV file to feed decodebin (its src pads are Sometimes pads).
-std::string MakeWav(const std::string& path) {
+std::string MakeWav(const std::string& path, const std::string& buffers = "5") {
   Plan p;
-  p.elements = {El("a", "audiotestsrc", {{"num-buffers", "5"}}),
+  p.elements = {El("a", "audiotestsrc", {{"num-buffers", buffers}}),
                 El("w", "wavenc"), El("f", "filesink", {{"location", path}})};
   p.links = {Ln("a", "src", "w", "sink"), Ln("w", "src", "f", "sink")};
   auto pipe = Make(p);
@@ -378,6 +378,53 @@ int main(int argc, char** argv) {
     }
     std::printf("   a stop took %.1f ms\n", stops_ms / 100);
     GPS_CHECK(stops_ms / 100 < 100);  // it does not wait for nothing
+  }
+
+  // read_and_stop: a file a demuxer reads pushes nothing itself. A stop does
+  // not wait for it, it has ended once it was told, and it has begun with the
+  // demuxer.
+  {
+    const std::string wav = MakeWav(tmp + "/long.wav", "2000");
+    Plan p;
+    p.elements = {El("f", "filesrc", {{"location", wav}}), El("w", "wavparse"),
+                  El("k", "fakesink", {{"sync", "true"}})};
+    p.links = {Ln("f", "src", "w", "sink"), Ln("w", "src", "k", "sink")};
+    double stops_ms = 0;
+    for (int i = 0; i < 10; ++i) {
+      auto pipe = Make(p);
+      GPS_CHECK(pipe);
+      if (!pipe) break;
+      pipe->Play();
+      while (!pipe->SendEos()) pipe->PollBus(1);
+      GPS_CHECK(pipe->ending().sources_ended);
+      pipe->PollBus(5);
+      const gint64 began = g_get_monotonic_time();
+      pipe->Stop();
+      stops_ms += static_cast<double>(g_get_monotonic_time() - began) / 1000;
+    }
+    std::printf("   a stop took %.1f ms\n", stops_ms / 10);
+    GPS_CHECK(stops_ms / 10 < 100);
+
+    // One that keeps what it gets until the end, as a slow encoder does.
+    p.elements[2] = El("slow", "identity", {{"sleep-time", "5000"}});
+    p.elements.push_back(El("keeps", "queue",
+                            {{"min-threshold-buffers", "100000"},
+                             {"max-size-buffers", "0"},
+                             {"max-size-bytes", "0"},
+                             {"max-size-time", "0"}}));
+    p.elements.push_back(El("k", "fakesink"));
+    p.links = {Ln("f", "src", "w", "sink"), Ln("w", "src", "slow", "sink"),
+               Ln("slow", "src", "keeps", "sink"),
+               Ln("keeps", "src", "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && pipe->Play());
+    bool sent = false;
+    for (int i = 0; pipe && !sent && i < 100; ++i) {
+      pipe->PollBus(10);
+      sent = pipe->SendEos();
+    }
+    GPS_CHECK(sent && WaitForEnd(*pipe, 3000) == "eos");
+    GPS_CHECK(pipe && pipe->ending().arrived > 0);
   }
 
   // eos_twice: who asks again changes nothing

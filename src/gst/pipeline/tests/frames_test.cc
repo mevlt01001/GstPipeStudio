@@ -280,5 +280,22 @@ int main(int argc, char** argv) {
     GPS_CHECK_EQ(calls.load(), before);
   }
 
+  // A host that stops while frames wait does not wait for them, though it asked
+  // for the end.
+  {
+    Plan slow = filter;
+    slow.elements = {El("id", "identity", {{"sleep-time", "20000"}})};
+    for (int i = 0; i < 5; ++i) {
+      auto p = Make(slow, open);
+      GPS_CHECK(p->Play());
+      for (int n = 0; n < 60; ++n) GPS_CHECK(!Give(*p, "x", 0, kCaps));
+      for (int n = 0; n < 100 && !p->SendEos(); ++n) Wait(1);
+      const auto began = std::chrono::steady_clock::now();
+      p->Stop();
+      GPS_CHECK(std::chrono::steady_clock::now() - began <
+                std::chrono::milliseconds(300));
+    }
+  }
+
   return gps::testing::Finish("frames_test");
 }

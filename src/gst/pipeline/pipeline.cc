@@ -14,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <variant>
@@ -151,15 +152,32 @@ GstPad* RequestPadOrNumbered(GstElement* element,
 
 namespace {
 
+constexpr std::string_view kAppSrc = "GstAppSrc";
+
+// Whether an EOS has yet to go through a source's pad. None goes through one
+// that is read (filesrc's, by a demuxer): the reader is told that nothing more
+// comes.
+bool Open(GstPad* pad) {
+  return gst_pad_is_linked(pad) && GST_PAD_MODE(pad) != GST_PAD_MODE_PULL &&
+         !GST_PAD_IS_EOS(pad);
+}
+
 gboolean NotEnded(GstElement*, GstPad* pad, gpointer all_ended) {
-  if (gst_pad_is_linked(pad) && !GST_PAD_IS_EOS(pad)) {
-    *static_cast<bool*>(all_ended) = false;
+  if (Open(pad)) *static_cast<bool*>(all_ended) = false;
+  return TRUE;
+}
+
+// Only the loop that pushes a source's buffers can stand between taking an EOS
+// and giving it on.
+gboolean GivesOn(GstElement*, GstPad* pad, gpointer one_does) {
+  if (Open(pad) && gst_pad_get_task_state(pad) == GST_TASK_STARTED) {
+    *static_cast<bool*>(one_does) = true;
   }
   return TRUE;
 }
 
 gboolean HasGiven(GstElement*, GstPad* pad, gpointer given) {
-  // Every source tells its segment right before the first buffer.
+  // It is told right before the first buffer.
   GstEvent* segment = gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0);
   if (!segment) return TRUE;
   gst_event_unref(segment);
@@ -167,12 +185,11 @@ gboolean HasGiven(GstElement*, GstPad* pad, gpointer given) {
   return FALSE;
 }
 
-// These are for gst_iterator_foreach: one element, at any depth.
+// These are for gst_iterator_foreach: one element, at any depth. Not only a
+// source: one that is read tells no segment, the reader behind it does.
 void AddBegun(const GValue* item, gpointer begun) {
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) {
-    gst_element_foreach_src_pad(element, HasGiven, begun);
-  }
+  gst_element_foreach_src_pad(GST_ELEMENT(g_value_get_object(item)), HasGiven,
+                              begun);
 }
 
 // A sink that waits for its place in time lets go.
@@ -185,11 +202,16 @@ void EndSink(const GValue* item, gpointer) {
 }
 
 // A bin's own pads are those of what is in it.
-void AddSourceEnded(const GValue* item, gpointer all_ended) {
+bool IsSource(GstElement* element) {
+  return !GST_IS_BIN(element) &&
+         GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE);
+}
+
+// An appsrc is left out: it queues its EOS among its buffers.
+void AddGivesOn(const GValue* item, gpointer one_does) {
   auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (!GST_IS_BIN(element) &&
-      GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) {
-    gst_element_foreach_src_pad(element, NotEnded, all_ended);
+  if (IsSource(element) && G_OBJECT_TYPE_NAME(element) != kAppSrc) {
+    gst_element_foreach_src_pad(element, GivesOn, one_does);
   }
 }
 
@@ -197,7 +219,9 @@ void AddEnding(const GValue* item, gpointer data) {
   Ending& ending = *static_cast<Ending*>(data);
   auto* element = GST_ELEMENT(g_value_get_object(item));
   if (GST_IS_BIN(element)) return;
-  AddSourceEnded(item, &ending.sources_ended);
+  if (IsSource(element)) {
+    gst_element_foreach_src_pad(element, NotEnded, &ending.sources_ended);
+  }
   const GParamSpec* stats =
       g_object_class_find_property(G_OBJECT_GET_CLASS(element), "stats");
   if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) || !stats ||
@@ -931,11 +955,13 @@ struct LivePipeline::Impl {
       return;
     }
     lock.unlock();
-    for (bool ended = false;
-         !ended && std::chrono::steady_clock::now() < until;) {
-      ended = true;
-      ForEach(AddSourceEnded, &ended);
-      if (!ended) std::this_thread::sleep_for(std::chrono::microseconds(100));
+    for (bool one_does = true;
+         one_does && std::chrono::steady_clock::now() < until;) {
+      one_does = false;
+      ForEach(AddGivesOn, &one_does);
+      if (one_does) {
+        std::this_thread::sleep_for(std::chrono::microseconds(100));
+      }
     }
   }
 
