@@ -12,6 +12,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -43,6 +44,10 @@ const char* const kQueueFactory = "queue";
 const char* const kTypefindFactory = "typefind";
 const char* const kFakesinkFactory = "fakesink";
 const char* const kEndSinkPad = "sink";  // of the queue and of the fakesink
+
+// What each screen (ximagesink, xvimagesink, glimagesink, waylandsink) reports
+// as an error when its window is closed.
+constexpr std::string_view kWindowClosed = "Output window was closed";
 
 std::string CapsText(const GstCaps* caps) {
   return caps ? Take(gst_caps_to_string(caps)) : "";
@@ -1056,7 +1061,7 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
     gst_message_unref(msg);
     return std::nullopt;
   }
-  BusEvent event{BusEvent::Kind::kEos, "", "", "", {}};
+  BusEvent event{BusEvent::Kind::kEos, "", "", "", {}, false};
   if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ASYNC_DONE) {
     const bool own =
         GST_MESSAGE_SRC(msg) ==
@@ -1086,6 +1091,10 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
     impl_->Say(std::string("bus: ") + (is_error ? "ERROR " : "WARNING ") +
                event.message);
     if (is_error) event.disagreement = impl_->Behind(msg);
+    event.window_closed = is_error &&
+                          g_error_matches(error, GST_RESOURCE_ERROR,
+                                          GST_RESOURCE_ERROR_NOT_FOUND) &&
+                          std::string_view(error->message) == kWindowClosed;
     if (event.disagreement) {
       impl_->Say("formats: " + event.disagreement->message);
     }

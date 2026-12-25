@@ -120,6 +120,8 @@ struct BusEvent {
   std::string message;  // "<element>: <text>"
   std::optional<Disagreement> disagreement{};  // what is behind an error that
                                                // says "not-negotiated"
+  bool window_closed = false;  // the error is only that the user closed the
+                               // window the video was shown in
 };
 
 struct PadState {

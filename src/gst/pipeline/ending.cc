@@ -200,11 +200,28 @@ bool HasBegun(GstElement* element) {
   return begun;
 }
 
+// One that is not made from GstBaseSrc may not say that it is a source: nothing
+// goes into it.
+bool IsSource(GstElement* element) {
+  if (GST_IS_BIN(element)) return false;
+  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) return true;
+  const GList* pads = gst_element_get_pad_template_list(element);
+  for (const GList* it = pads; it; it = it->next) {
+    if (GST_PAD_TEMPLATE_DIRECTION(it->data) == GST_PAD_SINK) return false;
+  }
+  return pads != nullptr;
+}
+
+// One element of the plan: it may be a bin that holds the source.
+bool Gives(GstElement* element) {
+  return IsSource(element) ||
+         GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE);
+}
+
 std::set<std::string> SilentOf(const Ender::Nodes& nodes) {
   std::set<std::string> silent;
   for (const auto& [name, element] : nodes) {
-    if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE) &&
-        !HasBegun(element)) {
+    if (Gives(element) && !HasBegun(element)) {
       silent.insert(name);
     }
   }
@@ -221,9 +238,17 @@ void EndSink(const GValue* item, gpointer) {
 }
 
 // A bin's own pads are those of what is in it.
-bool IsSource(GstElement* element) {
-  return !GST_IS_BIN(element) &&
-         GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE);
+// It is asked to end. One that does not know how is ended for: its pad has
+// given an EOS, so its next push comes back with that.
+void AskToEnd(GstElement* source) {
+  if (gst_element_send_event(source, gst_event_new_eos()) ||
+      GST_OBJECT_FLAG_IS_SET(source, GST_ELEMENT_FLAG_SOURCE)) {
+    return;
+  }
+  for (GstPad* pad : PadsOf(source, &GstElement::srcpads)) {
+    if (Open(pad)) gst_pad_push_event(pad, gst_event_new_eos());
+    gst_object_unref(pad);
+  }
 }
 
 // A source that something behind it holds up in a push (a mixer that waits for
@@ -299,7 +324,7 @@ void WatchGiven(const GValue* item, gpointer data) {
   const Watch& watch = *static_cast<Watch*>(data);
   auto* element = GST_ELEMENT(g_value_get_object(item));
   if (GST_IS_BIN(element) || HasProperty(element, "max-size-buffers")) return;
-  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) return;
+  if (IsSource(element)) return;
   for (GstPad* pad : PadsOf(element, &GstElement::srcpads)) {
     gst_pad_add_probe(
         pad,
@@ -428,12 +453,12 @@ bool Ender::Send(const std::function<void(const std::string&)>& say) {
   // pipeline keeps the pipeline's state locked until every source has taken it,
   // and a source that waits for the pipeline to play never does.
   for (const auto& [name, element] : nodes_) {
-    if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) continue;
+    if (!Gives(element)) continue;
     ++state_->sources;
     gst_element_call_async(
         element,
         [](GstElement* source, gpointer data) {
-          gst_element_send_event(source, gst_event_new_eos());
+          AskToEnd(source);
           State& state = **static_cast<std::shared_ptr<State>*>(data);
           {
             const std::lock_guard<std::mutex> done(state.mutex);

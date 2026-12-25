@@ -170,6 +170,7 @@ class LocalRun : public RunControl {
     std::optional<End>
         stopping;  // Interrupted or Timeout once EOS has been sent
     bool nothing_came = false;
+    bool closed = false;  // the window it was shown in: a stop too
     os::Moment stop_since, arrived_at, said_at;
     std::uint64_t arrived = 0;
     for (;;) {
@@ -184,7 +185,7 @@ class LocalRun : public RunControl {
       }
       if (!stopping) {
         std::optional<End> reason;
-        if (stopRequested_) {
+        if (stopRequested_ || closed) {
           reason = End::kInterrupted;
         } else if (options_.timeout_ms > 0 &&
                    os::MsSince(begin) > options_.timeout_ms) {
@@ -205,7 +206,7 @@ class LocalRun : public RunControl {
         const gst::Ending ending = pipe.ending();
         if (ending.arrived != arrived) arrived_at = os::Now();
         arrived = ending.arrived;
-        if (cut_off_ ||
+        if (cut_off_ || (closed && ending.writes.empty()) ||
             !policy::MayFinish(os::MsSince(stop_since), os::MsSince(arrived_at),
                                ending.sources_ended)) {
           result.end = *stopping;
@@ -222,6 +223,11 @@ class LocalRun : public RunControl {
         }
       }
       const auto event = pipe.PollBus(kBusPollMs);
+      // What the others say then is only that the screen is gone.
+      closed = closed || (event && event->window_closed);
+      if (closed && event && event->kind == gst::BusEvent::Kind::kError) {
+        continue;
+      }
       const auto end = event ? EndOf(*event, pipe.snapshot()) : std::nullopt;
       if (!end) {
         if (refused && os::MsSince(played) > policy::kSilentStartMs) {
