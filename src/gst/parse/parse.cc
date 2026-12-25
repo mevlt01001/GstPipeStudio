@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -137,9 +138,12 @@ bool HasSometimesTemplate(GstElementFactory* factory) {
   return false;
 }
 
-// Plays the pipeline until its first error, its end or the time is up:
+constexpr std::int64_t kStopPollMs = 50;  // how often a stop is looked for
+
+// Plays the pipeline until its first error, its end, a stop or the time is up:
 // decodebin and the like make their pads then.
-void Probe(GstElement* root, std::int64_t ms, Warnings& warnings) {
+void Probe(GstElement* root, std::int64_t ms, const std::function<bool()>& stop,
+           Warnings& warnings) {
   if (gst_element_set_state(root, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
     warnings.push_back(
@@ -147,9 +151,13 @@ void Probe(GstElement* root, std::int64_t ms, Warnings& warnings) {
   }
   Held<GstBus> bus(gst_element_get_bus(root));
   if (!bus) return;  // a single element has none
-  GstMessage* message = gst_bus_timed_pop_filtered(
-      bus.get(), ms * GST_MSECOND,
-      static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_EOS));
+  GstMessage* message = nullptr;
+  for (std::int64_t left = ms; !message && left > 0 && !(stop && stop());
+       left -= kStopPollMs) {
+    message = gst_bus_timed_pop_filtered(
+        bus.get(), std::min(left, kStopPollMs) * GST_MSECOND,
+        static_cast<GstMessageType>(GST_MESSAGE_ERROR | GST_MESSAGE_EOS));
+  }
   if (!message) return;
   if (GST_MESSAGE_TYPE(message) == GST_MESSAGE_ERROR) {
     GError* issue = nullptr;
@@ -475,8 +483,9 @@ model::Imported FromText(const doc::Described& described,
 
 }  // namespace
 
-std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
-                                                       std::int64_t probe_ms) {
+std::variant<model::Imported, std::string> ParseLaunch(
+    const std::string& text, std::int64_t probe_ms,
+    const std::function<bool()>& stop) {
   const std::string description = doc::NormalizeLaunch(text);
   if (description.empty()) return "pipeline description is empty";
   const auto read = doc::ReadLaunch(description);
@@ -527,7 +536,7 @@ std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
   if (probe_ms > 0 && late_pads) {
     stand_ins.Watch(root.get());  // what is only imported writes nothing
     unseen.Watch(root.get());
-    Probe(root.get(), probe_ms, warnings);
+    Probe(root.get(), probe_ms, stop, warnings);
     built.Look();
   }
   model::Imported out = built.Read();

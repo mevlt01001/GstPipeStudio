@@ -172,7 +172,7 @@ struct ValidateOptions {
 };
 
 // Asked from another thread (or, with `also`, from a signal flag); a validation
-// that sees it ends at once.
+// or an import that sees it ends at once.
 class CancelToken {
  public:
   explicit CancelToken(std::function<bool()> also = {})
@@ -184,6 +184,7 @@ class CancelToken {
   std::atomic<bool> asked_{false};
   std::function<bool()> also_;
 };
+constexpr char kCancelled[] = "cancelled";  // what an import says then
 
 struct PadReport {
   std::string element, pad, identity,
@@ -253,8 +254,10 @@ class Runner {
   // A gst-launch description as a plan that model::check accepts; the string
   // says why it is none. probe_ms > 0 plays it for that long (engine.policy
   // gives the range), so that links of pads that come while playing are found.
+  // An element may take minutes to start then, or hang: cancel ends it.
   virtual std::variant<model::Imported, std::string> Import(
-      const std::string& launch_text, std::int64_t probe_ms) = 0;
+      const std::string& launch_text, std::int64_t probe_ms,
+      const CancelToken& cancel) = 0;
 };
 
 // ---- the registry's questions. Every answer that can fail carries why as a

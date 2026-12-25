@@ -118,8 +118,9 @@ engine::RunHandle Library::Run(const model::Plan& plan,
 }
 
 std::variant<model::Imported, std::string> Library::Import(
-    const std::string& launch_text, std::int64_t probe_ms) {
-  return engine_.Import(launch_text, probe_ms);
+    const std::string& launch_text, std::int64_t probe_ms,
+    const engine::CancelToken& cancel) {
+  return engine_.Import(launch_text, probe_ms, cancel);
 }
 
 }  // namespace gps::doc

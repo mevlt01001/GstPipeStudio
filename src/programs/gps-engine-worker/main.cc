@@ -110,7 +110,9 @@ std::string Reply(engine::Engine& engine, const wire::Request& q, Out& out) {
     case Op::kRun:
       return Run(engine, q, out);
     case Op::kImport:
-      return answer(engine.Import(q.text, q.timeout_ms), same);
+      return answer(
+          engine.Import(q.text, q.timeout_ms, engine::CancelToken(Ended)),
+          same);
   }
   return wire::ErrorLine("unknown request");
 }

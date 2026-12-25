@@ -197,7 +197,8 @@ Trial Try(engine::Runner& engine, const Entry& element,
   const os::TempFolder folder("gps-trial");
   const std::string before = folder.path() + "/before.raw";
   const std::string after = folder.path() + "/after.raw";
-  const auto made = engine.Import(TrialLaunch(spec, before, after), 0);
+  const auto made =
+      engine.Import(TrialLaunch(spec, before, after), 0, engine::CancelToken{});
   if (const auto* why = std::get_if<std::string>(&made)) {
     trial.why = "It cannot be put in a pipeline: " + *why;
     return trial;

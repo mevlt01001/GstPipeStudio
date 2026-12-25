@@ -70,7 +70,7 @@ class Document : public QWidget {
   explicit Document(Shared shared);
   Document(const Document&) = delete;
   Document& operator=(const Document&) = delete;
-  ~Document() override;  // its export stopped, its run ended
+  ~Document() override;  // its export and import stopped, its run ended
 
   // Its commands: Save to Stop (not New, Open, Import, Close Tab, Quit).
   void Do(commands::Command command);
@@ -108,7 +108,7 @@ class Document : public QWidget {
   bool KeepBackup();  // false: it could not be written
   void DropBackup();
   void End();     // its export stopped, its run ended: before it goes
-  void Cancel();  // the strip's Cancel: a check, an export
+  void Cancel();  // the strip's Cancel: a check, an export, an import
   // A template was saved: what refers to one is shown and checked again (not
   // while it runs).
   void ReadTemplates();

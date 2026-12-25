@@ -228,6 +228,57 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
     GPS_CHECK(r.ms < 1500);
   }
 
+  // stop_what_repeats: imagefreeze gives its one picture for ever, and its
+  // input ended long ago
+  {
+    Plan p;
+    p.elements = {El("v", "videotestsrc", {{"num-buffers", "1"}}),
+                  El("i", "imagefreeze"), El("k", "fakesink")};
+    p.links = {Ln("v", "src", "i", "sink"), Ln("i", "src", "k", "sink")};
+    r = Run(e, p, {}, 300);
+    GPS_CHECK_EQ(std::string(Name(r.end)), std::string("timeout"));
+    GPS_CHECK_EQ(r.message, std::string());
+    GPS_CHECK(r.ms < 1500);
+  }
+
+  // stop_what_plays_on: the source has ended, seconds of sound wait to be
+  // played. Nobody waits for them; the file beside it is complete.
+  {
+    Plan p;
+    const std::map<std::string, std::string> holds_all = {
+        {"max-size-buffers", "0"},
+        {"max-size-bytes", "0"},
+        {"max-size-time", "0"}};
+    p.elements = {El("a", "audiotestsrc", {{"num-buffers", "600"}}),
+                  El("t", "tee", {}, {{"src_%u", 2}}),
+                  El("q1", "queue", holds_all),
+                  El("f", "filesink", {{"location", out}}),
+                  El("q2", "queue", holds_all),
+                  El("k", "fakesink", {{"sync", "true"}})};
+    p.links = {Ln("a", "src", "t", "sink"), Ln("t", "src_%u#0", "q1", "sink"),
+               Ln("q1", "src", "f", "sink"), Ln("t", "src_%u#1", "q2", "sink"),
+               Ln("q2", "src", "k", "sink")};
+    r = Run(e, p, {}, 500);
+    GPS_CHECK_EQ(std::string(Name(r.end)), std::string("timeout"));
+    GPS_CHECK_EQ(r.message, std::string());
+    GPS_CHECK(r.ms < 5000);
+    GPS_CHECK_EQ(FileSize(out), 600L * 1024 * 2);
+  }
+
+  // stop_before_it_came: what reads a source that has given nothing yet calls
+  // the end an error; it is only the end.
+  {
+    Plan p;
+    p.elements = {El("a", "audiotestsrc"), El("s", "appsrc"),
+                  El("w", "wavparse"), El("m", "audiomixer"),
+                  El("k", "fakesink")};
+    p.links = {Ln("a", "src", "m", "sink_%u"), Ln("s", "src", "w", "sink"),
+               Ln("w", "src", "m", "sink_%u"), Ln("m", "src", "k", "sink")};
+    r = Run(e, p, {}, 500);
+    GPS_CHECK_EQ(std::string(Name(r.end)), std::string("timeout"));
+    GPS_CHECK(r.ms < 5000);
+  }
+
   // run_unknown_factory
   {
     Plan p;
@@ -302,6 +353,42 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
       std::printf("   missing: %s %s\n", Name(r.end), r.message.c_str());
     }
     std::remove(wav.c_str());
+  }
+
+  // run_unsaid_template: oggdemux does not say which template its pad is from,
+  // and names it after a number in the file. A file from before 1.0 has that
+  // name.
+  {
+    const std::string ogg = tmp + "/a.ogg";
+    Plan w;
+    w.elements = {El("a", "audiotestsrc", {{"num-buffers", "5"}}),
+                  El("c", "audioconvert"), El("e", "vorbisenc"),
+                  El("m", "oggmux"), El("f", "filesink", {{"location", ogg}})};
+    w.links = {Ln("a", "src", "c", "sink"), Ln("c", "src", "e", "sink"),
+               Ln("e", "src", "m", "audio_%u"), Ln("m", "src", "f", "sink")};
+    GPS_CHECK(Run(e, w).end == End::kEos);
+    const std::string bytes = gps::os::ReadFile(ogg).value_or("");
+    GPS_CHECK(bytes.size() > 18);
+    if (bytes.size() > 18) {
+      char pad[32];  // an Ogg page has its stream's number at byte 14
+      std::snprintf(pad, sizeof pad, "src_%02x%02x%02x%02x#0",
+                    static_cast<unsigned char>(bytes[17]),
+                    static_cast<unsigned char>(bytes[16]),
+                    static_cast<unsigned char>(bytes[15]),
+                    static_cast<unsigned char>(bytes[14]));
+      for (const std::string& name :
+           {std::string("src_%08x#0"), std::string(pad)}) {
+        Plan p;
+        p.elements = {El("f", "filesrc", {{"location", ogg}}),
+                      El("d", "oggdemux"), El("v", "vorbisdec"),
+                      El("k", "fakesink")};
+        p.links = {Ln("f", "src", "d", "sink"), Ln("d", name, "v", "sink"),
+                   Ln("v", "src", "k", "sink")};
+        r = Run(e, p);
+        GPS_CHECK_EQ(std::string(Name(r.end)) + r.message, std::string("eos"));
+      }
+    }
+    std::remove(ogg.c_str());
   }
 
   // run_error_attribution
@@ -443,7 +530,7 @@ inline void MetricsCases(engine::Engine& e) {
 inline void ImportCases(engine::Engine& e) {
   std::puts("-- import");
   auto imported = [&](const std::string& text, std::int64_t probe_ms) {
-    auto r = e.Import(text, probe_ms);
+    auto r = e.Import(text, probe_ms, engine::CancelToken{});
     if (auto* why = std::get_if<std::string>(&r)) {
       std::printf("   %s -> %s\n", text.c_str(), why->c_str());
     }
@@ -453,10 +540,24 @@ inline void ImportCases(engine::Engine& e) {
                : model::Imported{};
   };
   auto why = [&](const std::string& text, std::int64_t probe_ms) {
-    auto r = e.Import(text, probe_ms);
+    auto r = e.Import(text, probe_ms, engine::CancelToken{});
     return std::holds_alternative<std::string>(r) ? std::get<std::string>(r)
                                                   : "";
   };
+  engine::CancelToken cancel;
+  std::thread asker([&] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    cancel.Cancel();
+  });
+  const gps::os::Moment begin = gps::os::Now();
+  const auto cancelled = e.Import(
+      "videotestsrc is-live=true ! decodebin ! fakesink", 10'000, cancel);
+  const double took = gps::os::MsSince(begin);
+  asker.join();
+  GPS_CHECK(std::holds_alternative<std::string>(cancelled) &&
+            std::get<std::string>(cancelled) == engine::kCancelled);
+  GPS_CHECK(took < 1500);
+  if (!(took < 1500)) std::printf("   cancel took %.0f ms\n", took);
   for (const char* text :
        {"videotestsrc is-live=true ! queue name=cam.0 ! fakesink sync=false",
         "videotestsrc is-live=true ! tee name=t t. ! queue ! fakesink "
@@ -531,7 +632,7 @@ inline void NothingIsWrittenCases(engine::Engine& e, const std::string& tmp) {
         "videotestsrc num-buffers=5 ! jpegenc ! decodebin ! fakesink "
         "sync=false " +
             c.text,
-        2000);
+        2000, engine::CancelToken{});
     GPS_CHECK(untouched());
     GPS_CHECK(std::holds_alternative<model::Imported>(imported));
     if (!std::holds_alternative<model::Imported>(imported)) {

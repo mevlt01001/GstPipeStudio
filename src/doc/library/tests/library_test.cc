@@ -80,6 +80,7 @@ int main() {
   library.Validate({}, {}, gps::engine::CancelToken{});
   library.Validate({}, {}, gps::engine::CancelToken{});
   GPS_CHECK_EQ(validated, 2);
-  GPS_CHECK(std::get<std::string>(library.Import("x", 0)) == "fake");
+  GPS_CHECK(std::get<std::string>(
+                library.Import("x", 0, gps::engine::CancelToken{})) == "fake");
   return gps::testing::Finish("library_test");
 }

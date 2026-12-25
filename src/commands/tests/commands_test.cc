@@ -98,6 +98,9 @@ int main() {
   s.busy = true;
   GPS_CHECK(Off(Command::kDelete, s, "at work") &&
             Off(Command::kRun, s, "at work"));
+  GPS_CHECK(Off(Command::kCloseTab, s, "at work"));
+  s.reading = true;  // that can be given up
+  GPS_CHECK(WhyOff(Command::kCloseTab, s).empty());
 
   std::puts("-- Run: the engine, the check and its verdict, in this order");
   s = Ready();

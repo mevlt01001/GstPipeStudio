@@ -48,6 +48,18 @@ int main() {
             g.links()[0].caps == "video/x-raw");
   GPS_CHECK_EQ(g.elements()[0].props.at("pattern"), std::string("ball"));
 
+  std::puts("-- a stop, also while a command is read");
+  engine.import_hangs = true;
+  int asked = 0;
+  GPS_CHECK(Contains(
+      Why(gps::doc::Apply(
+          g, engine, {},
+          *gps::json::Parse(
+              R"([{"op":"add_gst_launch","description":"fakesrc ! fakesink"}])"),
+          [&] { return ++asked > 1; })),
+      "cancelled"));
+  engine.import_hangs = false;
+
   std::puts("-- made and removed again: not said as made");
   r = Run(g, engine,
           R"([{"op":"add_element","factory":"fakesink","id":"c"},

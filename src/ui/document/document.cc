@@ -373,6 +373,7 @@ void Document::Fill(commands::State& s) const {
   s.validating = runs_.validating();
   s.running = runs_.running();
   s.busy = busy_ > 0;
+  s.reading = files_.Reading();
   if (const auto& v = session_.validation()) {
     s.verdict = v->report.status != engine::Report::Status::kOk
                     ? commands::Verdict::kProblem
@@ -386,7 +387,10 @@ doc::Standing Document::StandingFor(const commands::State& state,
                                     const std::string& work) const {
   doc::Facts facts;
   facts.state = state;
-  facts.work = work.empty() && exporting() ? "Exporting" : work;
+  facts.work = !work.empty()      ? work
+               : exporting()      ? "Exporting"
+               : files_.Reading() ? "Reading the command"
+                                  : "";
   runs_.Fill(facts);
   return doc::StandingOf(facts);
 }
@@ -483,6 +487,7 @@ std::optional<std::string> Document::OfferOf(const std::string& box,
 
 void Document::End() {
   exports_.Cancel();
+  files_.Cancel();
   runs_.EndNow();
 }
 
@@ -498,6 +503,7 @@ void Document::ReadCatalog() {
 void Document::Cancel() {
   runs_.Cancel();
   exports_.Cancel();
+  files_.Cancel();
 }
 
 std::string Document::name() const {

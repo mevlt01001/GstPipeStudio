@@ -42,14 +42,20 @@ std::variant<T, std::string> AnswerOf(const Answer& a) {
 
 // One question to a worker that lives only for it.
 template <class T>
-std::variant<T, std::string> AskFresh(const std::string& worker_path,
-                                      const os::Env& env,
-                                      const wire::Request& q,
-                                      std::int64_t watchdog_ms) {
+std::variant<T, std::string> AskFresh(
+    const std::string& worker_path, const os::Env& env, const wire::Request& q,
+    std::int64_t watchdog_ms, const CancelToken& cancel = CancelToken{}) {
   auto started = Worker::Start(worker_path, env);
   if (auto* why = std::get_if<std::string>(&started)) return *why;
-  return AnswerOf<T>(
-      std::get<std::unique_ptr<Worker>>(started)->Ask(q, {}, {}, watchdog_ms));
+  const Answer a = std::get<std::unique_ptr<Worker>>(started)->Ask(
+      q, {},
+      [&cancel] {  // it writes nothing that has to be finished
+        return cancel.cancelled() ? supervised::Asked::kCutOff
+                                  : supervised::Asked::kGoOn;
+      },
+      watchdog_ms);
+  if (cancel.cancelled()) return kCancelled;
+  return AnswerOf<T>(a);
 }
 
 // Every worker's environment but PluginFile's: these plugin folders before the
@@ -312,14 +318,15 @@ RunHandle SupervisorEngine::Run(const model::Plan& plan,
 }
 
 std::variant<model::Imported, std::string> SupervisorEngine::Import(
-    const std::string& launch_text, std::int64_t probe_ms) {
+    const std::string& launch_text, std::int64_t probe_ms,
+    const CancelToken& cancel) {
   if (auto why = policy::CheckProbe(probe_ms)) {
     return *why;  // before the watchdog counts on it
   }
   wire::Request q = Request(wire::Request::Op::kImport, launch_text);
   q.timeout_ms = probe_ms;
   return AskFresh<model::Imported>(impl_->options.worker_path, impl_->env, q,
-                                   policy::ImportLimitMs(probe_ms));
+                                   policy::ImportLimitMs(probe_ms), cancel);
 }
 
 }  // namespace gps::engine

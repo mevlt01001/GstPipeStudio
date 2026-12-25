@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
               seen.done);
     GPS_CHECK(seen.lines.size() == 1 &&
               seen.lines[0] == "one");  // what it said before it died is heard
-    auto i = c.Import("videotestsrc ! fakesink", 0);
+    auto i = c.Import("videotestsrc ! fakesink", 0, engine::CancelToken{});
     GPS_CHECK(std::holds_alternative<std::string>(i) &&
               Contains(std::get<std::string>(i), "signal 11"));
     engine::SupervisorEngine m({Script(
@@ -294,13 +294,22 @@ int main(int argc, char** argv) {
     Collect seen;
     GPS_CHECK(RunOn(p, plan, seen).end == End::kEos);
     GPS_CHECK(std::holds_alternative<model::Imported>(
-        p.Import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0)));
+        p.Import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0,
+                 engine::CancelToken{})));
     // One that never starts, in a worker that found the last check sound: that
     // answer is not told again.
     GPS_CHECK(p.Validate(plan, {}, never).status == Status::kOk);
     stays.elements[1].props = {{"at-start", "blocks"}};
     const engine::Report hung = p.Validate(stays, {500, {}}, never);
     GPS_CHECK(hung.status != Status::kOk && hung.pads.empty());
+    // An import that waits for it is given up when nobody wants it any more.
+    const os::Moment asked_import = os::Now();
+    const auto given_up = p.Import(
+        "videotestsrc ! gpstestsound at-start=blocks ! decodebin", 1000,
+        engine::CancelToken([&] { return os::MsSince(asked_import) > 500; }));
+    GPS_CHECK(std::holds_alternative<std::string>(given_up) &&
+              std::get<std::string>(given_up) == engine::kCancelled);
+    GPS_CHECK(os::MsSince(asked_import) < 1500);
     contract::Prepare(tmp.path());
   }
 

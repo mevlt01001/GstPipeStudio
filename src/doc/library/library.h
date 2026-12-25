@@ -54,7 +54,8 @@ class Library : public engine::Engine {
                         const engine::RunOptions& options,
                         std::shared_ptr<engine::RunObserver> observer) override;
   std::variant<model::Imported, std::string> Import(
-      const std::string& launch_text, std::int64_t probe_ms) override;
+      const std::string& launch_text, std::int64_t probe_ms,
+      const engine::CancelToken& cancel) override;
 
  private:
   engine::Engine& engine_;

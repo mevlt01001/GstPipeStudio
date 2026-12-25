@@ -5,12 +5,15 @@
 #define GPS_ENGINE_API_TESTS_FAKE_H_
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -32,7 +35,8 @@ struct FakeEngine : engine::Engine {
       on_run;
   std::function<std::variant<model::Imported, std::string>(const std::string&)>
       on_import;
-  std::vector<std::string> compatible;  // of any caps
+  std::atomic<bool> import_hangs{false};  // until it is cancelled
+  std::vector<std::string> compatible;    // of any caps
 
   // pads: "sink|<src_%u?"; '<' a src pad, '?' at the end Request, '~'
   // Sometimes, else Always. properties: "-name" read-only.
@@ -90,8 +94,13 @@ struct FakeEngine : engine::Engine {
     return on_run ? on_run(plan, options, std::move(observer))
                   : engine::RunHandle(nullptr);
   }
-  std::variant<model::Imported, std::string> Import(const std::string& text,
-                                                    std::int64_t) override {
+  std::variant<model::Imported, std::string> Import(
+      const std::string& text, std::int64_t,
+      const engine::CancelToken& cancel) override {
+    while (import_hangs) {
+      if (cancel.cancelled()) return engine::kCancelled;
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
     return on_import ? on_import(text) : "fake";
   }
 

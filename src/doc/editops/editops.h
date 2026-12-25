@@ -47,7 +47,7 @@ void Write(json::Writer& w, const Edited& edited);
 // operations: a JSON list of {"op": .., fields}, run in order on graph; the
 // first that cannot be done says why ("op[2] connect: …"), and what was done
 // before it stays: the caller keeps all or nothing (Session::Edit). stop:
-// asked between two, "cancelled".
+// asked between two, and while one waits for GStreamer; "cancelled".
 std::variant<Edited, std::string> Apply(model::Graph& graph,
                                         engine::Engine& engine,
                                         TemplateSource templates,

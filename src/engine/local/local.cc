@@ -587,9 +587,12 @@ RunHandle LocalEngine::Run(const model::Plan& plan,
 }
 
 std::variant<model::Imported, std::string> LocalEngine::Import(
-    const std::string& launch_text, std::int64_t probe_ms) {
+    const std::string& launch_text, std::int64_t probe_ms,
+    const CancelToken& cancel) {
   if (auto why = policy::CheckProbe(probe_ms)) return *why;
-  auto imported = gst::ParseLaunch(launch_text, probe_ms);
+  auto imported = gst::ParseLaunch(launch_text, probe_ms,
+                                   [&cancel] { return cancel.cancelled(); });
+  if (cancel.cancelled()) return kCancelled;
   if (const auto* it = std::get_if<model::Imported>(&imported)) {
     if (auto e = model::Check(it->plan)) return e->message;
   }

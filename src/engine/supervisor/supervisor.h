@@ -63,7 +63,8 @@ class SupervisorEngine final : public Engine {
                 const RunOptions& options,
                 std::shared_ptr<RunObserver> observer) override;
   std::variant<model::Imported, std::string> Import(
-      const std::string& launch_text, std::int64_t probe_ms) override;
+      const std::string& launch_text, std::int64_t probe_ms,
+      const CancelToken& cancel) override;
 
  private:
   struct Impl;

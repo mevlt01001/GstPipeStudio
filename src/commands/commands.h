@@ -78,6 +78,7 @@ struct State {
   bool validating = false;
   bool running = false;
   bool busy = false;      // open, import or a catalog question runs off the GUI
+  bool reading = false;   // that is a gst-launch command: it can be given up
   bool building = false;  // a custom element is built and installed
   bool in_studio = false;  // the tab is a custom element's: undo and redo are
                            // its own, and no pipeline is in front

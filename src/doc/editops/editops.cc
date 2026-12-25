@@ -31,6 +31,7 @@ namespace gps::doc {
 struct Editing {
   model::Graph& graph;
   engine::Engine& engine;
+  const std::function<bool()>& stop;
   Editor editor;
   std::map<std::string, std::string> called =
       {};  // by the id a new element was given in this call: its name
@@ -172,7 +173,8 @@ Why SetProperty(Editing& e, const json::Value& op) {
 
 Why AddLaunch(Editing& e, const json::Value& op) {
   const auto answer =
-      e.engine.Import(Text(op, "description"), engine::policy::kStudioProbeMs);
+      e.engine.Import(Text(op, "description"), engine::policy::kStudioProbeMs,
+                      engine::CancelToken(e.stop));
   if (auto* why = std::get_if<std::string>(&answer)) return *why;
   const auto& imported = std::get<model::Imported>(answer);
   if (auto missing = model::CheckInstalled(imported)) return missing->message;
@@ -415,7 +417,8 @@ std::variant<Edited, std::string> Apply(model::Graph& graph,
                                         const json::Value& operations,
                                         const std::function<bool()>& stop) {
   if (operations.items.empty()) return "operations is empty";
-  Editing editing{graph, engine, Editor(graph, engine, std::move(templates))};
+  Editing editing{graph, engine, stop,
+                  Editor(graph, engine, std::move(templates))};
   for (size_t i = 0; i < operations.items.size(); ++i) {
     if (stop()) return "cancelled";
     if (Why bad = Done(editing, operations.items[i], i)) return *bad;

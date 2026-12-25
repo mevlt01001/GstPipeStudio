@@ -7,6 +7,7 @@
 #define GPS_GST_PARSE_PARSE_H_
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <variant>
 
@@ -20,9 +21,10 @@ namespace gps::gst {
 // opens no window meanwhile. Its properties are those the text names. With an
 // element that is not installed here (Imported::not_installed), or a link that
 // GStreamer refuses, the plan is what the text says. The string says why it is
-// no pipeline.
-std::variant<model::Imported, std::string> ParseLaunch(const std::string& text,
-                                                       std::int64_t probe_ms);
+// no pipeline. stop, asked while it plays, ends that.
+std::variant<model::Imported, std::string> ParseLaunch(
+    const std::string& text, std::int64_t probe_ms,
+    const std::function<bool()>& stop = {});
 
 }  // namespace gps::gst
 

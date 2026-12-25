@@ -1072,6 +1072,23 @@ void NothingLost(gps::testing::FakeEngine& engine, Window::Folders folders,
   GPS_CHECK(QTest::qWaitFor([&] { return prompt.lines.empty(); }));
   GPS_CHECK(Settled(w));
   GPS_CHECK_EQ(w.tabs().count(), 2);  // the tab made for it is gone
+  // One that GStreamer hangs on does not hold up the tab it is read for.
+  engine.import_hangs = true;
+  prompt.lines = {"videotestsrc ! fakesink"};
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK_EQ(w.tabs().count(), 3);
+  w.action(Command::kCloseTab)->trigger();
+  GPS_CHECK_EQ(w.tabs().count(), 2);
+  // Cancel, below the canvas, does the same; it is no error.
+  prompt.errors.clear();
+  prompt.lines = {"videotestsrc ! fakesink"};
+  w.action(Command::kImport)->trigger();
+  GPS_CHECK_EQ(w.tabs().count(), 3);
+  w.document().Cancel();
+  GPS_CHECK(Settled(w));
+  GPS_CHECK_EQ(w.tabs().count(), 2);
+  GPS_CHECK(prompt.errors.empty());
+  engine.import_hangs = false;
   engine.on_import = import;
 
   std::puts("-- an edit while it is checked: another check, no word of a stop");

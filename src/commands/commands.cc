@@ -255,8 +255,9 @@ std::string WhyOff(Command command, const State& s) {
           {Engine(s), If(s.building, "A custom element is being built")});
     case Command::kCloseTab:
       if (s.in_studio) return "";
-      return FirstOf({If(s.running, "Stop the run to close it"),
-                      If(s.busy, "Wait a moment: the studio is at work")});
+      return FirstOf(
+          {If(s.running, "Stop the run to close it"),
+           If(s.busy && !s.reading, "Wait a moment: the studio is at work")});
     case Command::kSaveTemplate:
       return FirstOf({Studio(s), Edit(s),
                       If(s.empty, "Nothing here yet: add an element first")});

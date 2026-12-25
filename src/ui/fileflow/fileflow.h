@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -44,6 +45,8 @@ class FileFlow {
            qtui::Background& background, Hooks hooks);
 
   bool AskDiscard();  // the changes asked about; true: go on
+  bool Reading() const { return reading_ != nullptr; }  // a command
+  void Cancel();  // the command that is read: nothing comes of it
   void Open(const std::string& path);
   void OpenCopy(const std::string& path);  // as one that is in no file
   bool Import();  // false: nothing was asked for (cancelled)
@@ -76,6 +79,7 @@ class FileFlow {
   qtui::Prompt& prompt_;
   qtui::Background& background_;
   Hooks hooks_;
+  std::shared_ptr<engine::CancelToken> reading_;  // while one is read
 };
 
 }  // namespace gps::ui

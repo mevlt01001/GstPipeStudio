@@ -36,6 +36,10 @@ FileFlow::FileFlow(doc::Session& session, engine::Engine& engine,
       background_(background),
       hooks_(std::move(hooks)) {}
 
+void FileFlow::Cancel() {
+  if (reading_) reading_->Cancel();
+}
+
 bool FileFlow::AskDiscard() {
   if (!session_.modified()) return true;
   const std::string& path = session_.path();
@@ -127,13 +131,19 @@ void FileFlow::Read(const std::string& launch, std::int64_t probe_ms,
                     const std::function<void(const std::string&)>& refused) {
   auto imported =
       std::make_shared<std::variant<model::Imported, std::string>>();
+  const auto cancel = reading_ = std::make_shared<engine::CancelToken>();
   hooks_.busy(+1);
   background_.Run(
-      [this, imported, launch, probe_ms] {
-        *imported = engine_.Import(launch, probe_ms);
+      [&engine = engine_, cancel, imported, launch, probe_ms] {
+        *imported = engine.Import(launch, probe_ms, *cancel);
       },
-      [this, imported, before, refused] {
+      [this, cancel, imported, before, refused] {
+        reading_.reset();
         hooks_.busy(-1);
+        if (cancel->cancelled()) {  // asked for: not an error
+          hooks_.refused();
+          return;
+        }
         if (const auto* why = std::get_if<std::string>(&*imported)) {
           refused(*why);
           return;

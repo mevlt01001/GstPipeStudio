@@ -180,7 +180,7 @@ abstract C_0007140826797601946394 {
 ..
 +operator=(const engine::Runner &) = deleted : engine::Runner &
 ..
-{abstract} +Import(const std::string & launch_text, std::int64_t probe_ms) = 0 : std::variant<model::Imported,std::string>
+{abstract} +Import(const std::string & launch_text, std::int64_t probe_ms, const engine::CancelToken & cancel) = 0 : std::variant<model::Imported,std::string>
 {abstract} +Run(const model::Plan & plan, const model::ParamValues & values, const engine::RunOptions & options, std::shared_ptr<RunObserver> observer) = 0 : engine::RunHandle
 {abstract} +Validate(const model::Plan & plan, const engine::ValidateOptions & options, const engine::CancelToken & cancel) = 0 : engine::Report
 __
