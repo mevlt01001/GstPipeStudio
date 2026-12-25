@@ -1,6 +1,6 @@
 # The words
 
-One sentence each, the most needed first.
+The words of GStreamer, one sentence each, the most needed first.
 
 | Word | Means |
 |---|---|

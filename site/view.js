@@ -5,6 +5,7 @@
 const here = document.currentScript.src.replace(/view\.js.*/, "");
 
 let program;  // a promise of its exports
+let ready = false;
 function load() {
   program ??= (async () => {
     const zero = () => 0;
@@ -21,6 +22,7 @@ function load() {
     const { instance } = await WebAssembly.instantiate(
       await answer.arrayBuffer(), { wasi_snapshot_preview1: system });
     instance.exports._initialize?.();
+    ready = true;
     return instance.exports;
   })();
   return program;
@@ -42,6 +44,7 @@ const field = document.getElementById("text");
 const place = document.getElementById("drawing");
 const said = document.getElementById("said");
 const large = document.body.classList.contains("viewer");
+const larger = document.getElementById("larger");  // only on the first page
 const begin = large ? [...place.childNodes] : [];  // what an empty page shows
 let shown = null;  // what the last good text gave
 
@@ -56,6 +59,7 @@ function put(svg) {
     .documentElement;
   picture.querySelectorAll("style, .paper").forEach((part) => part.remove());
   picture.classList.add("pipeline");
+  if (large) picture.style.minWidth = `${picture.getAttribute("width") * 0.75}px`;
   place.replaceChildren(document.importNode(picture, true));
 }
 
@@ -67,6 +71,7 @@ async function look() {
     say("");
     return;
   }
+  if (!ready) say("One moment …");
   let answer;
   try {
     answer = await draw(text);
@@ -82,6 +87,7 @@ async function look() {
   }
   shown = answer;
   put(answer.svg);
+  if (larger) larger.href = larger.href.replace(/#.*|$/, new URL(answer.link).hash);
   const n = answer.elements;
   say(n === 1 ? "1 element" : `${n} elements`);
 }
@@ -100,18 +106,13 @@ async function examples() {
 for (const button of document.querySelectorAll("[data-example]")) {
   button.addEventListener("click", async () => {
     field.value = (await examples())[button.dataset.example].launch.trim();
-    look();
+    await look();
+    if (!button.isConnected) place.focus();  // it stood where the drawing is
   });
 }
 
 if (!large) {
   field.addEventListener("focus", load, { once: true });
-  // The large viewer opens with what is here.
-  document.getElementById("larger").addEventListener("click", (e) => {
-    if (!shown) return;
-    e.preventDefault();
-    location.href = e.currentTarget.href + new URL(shown.link).hash;
-  });
 } else {
   const press = (id, act) => document.getElementById(id).addEventListener(
     "click", (e) => shown ? act(e.currentTarget)

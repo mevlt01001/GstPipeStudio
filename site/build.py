@@ -2,6 +2,8 @@
 """build.py – makes the website out of the guide, the examples and this folder.
 
 Usage: site/build.py <viewer.wasm> [<output folder>]    (build-site/ otherwise)
+GPS_RELEASED=v0.3.1 is the newest release: the pages say so where it is older
+than what they are about.
 
 viewer/build.sh makes viewer.wasm, which draws the pictures here too. Needs
 Python's markdown package and node; no GStreamer and nothing of the program
@@ -11,8 +13,10 @@ built. No page loads anything from another server.
 
 import html
 import json
+import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -57,6 +61,19 @@ class Example:
                        '\n'.join(parts[1:]).splitlines() if ': ' in line]
     self.picture = self.launch = ''
 
+  def command(self):
+    """How it is run, with its first parameter as an example."""
+    given = []
+    if self.parameters:
+      name, words = self.parameters[0]
+      element, prop = re.search(
+          rf'^\[expose:{name}\]\ntarget=(.+)\.(.+)$', self.text, re.M).groups()
+      part = self.text.split(f'[element:{element}]')[1].split('\n\n')[0]
+      value = (re.search(rf'^prop\.{prop}=(.+)$', part, re.M) or
+               re.search(r'(/[\w/]+)', words))
+      given = [f'{name}={shlex.quote(value[1])}']
+    return ' '.join(['gps-run', f'{self.name}.conf', *given])
+
 
 def drawn(wasm, texts):
   """The viewer's answer to each text."""
@@ -91,9 +108,9 @@ def page_style(svg):
   light, dark = re.fullmatch(
       r'(.*?)@media\(prefers-color-scheme:dark\)\{(.*)\}\s*', style,
       re.S).groups()
-  return (scoped(light, '') + '@media(prefers-color-scheme:dark){' +
-          scoped(dark, ':root:not([data-theme="light"]) ') + '}' +
-          scoped(dark, ':root[data-theme="dark"] '))
+  return (scoped(light, '') + '@media screen and (prefers-color-scheme:dark){' +
+          scoped(dark, ':root:not([data-theme="light"]) ') + '}@media screen{' +
+          scoped(dark, ':root[data-theme="dark"] ') + '}')
 
 
 def fill(text, values):
@@ -117,6 +134,8 @@ class Site:
     for example, answer in zip(every, answers):
       example.picture, example.launch = answer['svg'], answer['launch']
     self.first_picture = first['svg']
+    self.first_link = first['link'][first['link'].index('#'):]
+    self.not_yet = not_yet()
     left = {f.stem for f in (REPO / 'examples').glob('*.conf')} - set(EXAMPLES)
     if left:
       raise SystemExit(f'no place in the gallery: {", ".join(sorted(left))}')
@@ -147,7 +166,9 @@ class Site:
   def made(self):
     values = {'examples': str(len(self.examples)),
               'first': html.escape(self.first),
-              'first-picture': inline(self.first_picture)}
+              'first-picture': inline(self.first_picture),
+              'first-link': html.escape(self.first_link),
+              'not-yet': self.not_yet}
     for file in (HERE / 'parts').glob('*'):
       values[f'file:{file.name}'] = html.escape(file.read_text().rstrip())
     text = (HERE / 'index.html').read_text()
@@ -221,17 +242,18 @@ class Site:
           if n else '<span></span>'
           for n, arrow in ((before, '← {}'), (after, '{} →')))
       first = re.search(r'<p>(.*?)</p>', body, flags=re.S)[1]
+      if name == 'install':
+        body = body.replace('</h1>', '</h1>' + self.not_yet, 1)
       self.write(
           f'guide/{name}/', f'{titles[name]} · {TITLE}', plain(first),
-          f'<div class="page">{self.guide_side(name, titles, root)}'
-          f'<article class="prose">{literal(body)}'
+          f'<div class="page"><article class="prose">{literal(body)}'
           f'<nav class="next" aria-label="The next page">{ends}</nav>'
-          f'</article></div>')
+          f'</article>{self.guide_side(name, titles, root)}</div>')
     body = self.prose((folder / 'README.md').read_text(), '../')
     self.write('guide/', f'The guide · {TITLE}',
                'How to build, check, measure and ship GStreamer pipelines.',
-               f'<div class="page">{self.guide_side("", titles, "../")}'
-               f'<article class="prose">{literal(body)}</article></div>')
+               f'<div class="page"><article class="prose">{literal(body)}'
+               f'</article>{self.guide_side("", titles, "../")}</div>')
 
   # ---- the examples
 
@@ -253,7 +275,6 @@ class Site:
           f'<td>{html.escape(v)}</td></tr>' for k, v in e.parameters)
       table = ('<h2>Yours to change</h2><div class="wide"><table><tbody>'
                f'{values}</tbody></table></div>') if values else ''
-      given = f' {e.parameters[0][0]}=…' if e.parameters else ''
       self.write(
           f'examples/{name}/', f'{e.title} with GStreamer · {TITLE}', e.words,
           '<div class="page" style="display:block"><article class="prose" '
@@ -264,8 +285,7 @@ class Site:
           f'<div class="drawn canvas">{literal(inline(e.picture))}</div>'
           f'<div style="max-width:52em">{table}'
           '<h2>In a terminal</h2>'
-          + literal(code(html.escape(
-              f'gps-run {name}.conf{given}'), 'sh')) +
+          + literal(code(html.escape(e.command()), 'sh')) +
           '<p>Or with GStreamer alone:</p>'
           + literal(code(html.escape(e.launch.strip()), 'sh')) +
           '<h2>In the window</h2><p>Help &gt; Open an Example, or take '
@@ -335,6 +355,19 @@ def slug(value, separator):
 def plain(text):
   text = html.unescape(re.sub(r'<[^>]+>', '', text)).replace('\n', ' ')
   return text if len(text) < 158 else text[:155].rsplit(' ', 1)[0] + ' …'
+
+
+def not_yet():
+  """What is said while the version of these pages cannot be downloaded."""
+  about = re.search(r'^project\(GstPipeStudio VERSION ([\d.]+)',
+                    (REPO / 'CMakeLists.txt').read_text(), re.M)[1]
+  newest = os.environ.get('GPS_RELEASED', '').strip().removeprefix('v')
+  parts = [[int(n) for n in v.split('.')] for v in (newest or about, about)]
+  if parts[0] >= parts[1]:
+    return ''
+  return (f'<p class="notyet">Version {about.removesuffix(".0")}, which these '
+          'pages are about, is not out yet. Today\'s package is '
+          f'{html.escape(newest)}: it lacks most of what they show.</p>')
 
 
 def literal(text):

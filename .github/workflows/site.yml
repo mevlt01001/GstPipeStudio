@@ -1,10 +1,12 @@
 name: Website
 
 # https://mevlt01001.github.io/GstPipeStudio/ out of site/, docs/guide/ and
-# examples/, whenever main changes.
+# examples/, whenever main changes or a version comes out.
 on:
   push:
     branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +16,20 @@ concurrency:
   group: site
 
 jobs:
+  # Pages takes only what is built on main, and a release is a tag.
+  again:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -22,7 +37,12 @@ jobs:
       - run: scripts/setup/ci_mirror.sh
       - run: scripts/setup/site_tools.sh
       - run: site/viewer/build.sh viewer.wasm
-      - run: python3 site/build.py viewer.wasm build-site
+      - run: |
+          GPS_RELEASED=$(gh release view --json tagName --jq .tagName)
+          export GPS_RELEASED
+          python3 site/build.py viewer.wasm build-site
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python3 tests/site/site_test.py build-site
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

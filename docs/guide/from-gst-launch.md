@@ -1,12 +1,12 @@
 # Bring a gst-launch command
 
-Most pipelines on the web are written as a command:
+Most pipelines on the web are written as a `gst-launch-1.0` command, like this one. Paste it, and you see it as boxes.
 
 ```sh
 gst-launch-1.0 v4l2src ! videoconvert ! autovideosink
 ```
 
-To see one as boxes, copy it and press **Ctrl+V** in the window, or use **File > New from gst-launch**. The whole command may be copied,
+Copy it and press **Ctrl+V** in the window, or use **File > New from gst-launch**. The whole command may be copied,
 with its `\` at the line ends and the name in front.
 
 In a terminal:

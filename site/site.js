@@ -2,13 +2,29 @@
 "use strict";
 
 const root = document.documentElement;
-document.querySelector(".theme").addEventListener("click", () => {
-  const dark = root.dataset.theme
-    ? root.dataset.theme === "dark"
-    : matchMedia("(prefers-color-scheme: dark)").matches;
-  root.dataset.theme = dark ? "light" : "dark";
+const theme = document.querySelector(".theme");
+const system = matchMedia("(prefers-color-scheme: dark)");
+const dark = () => root.dataset.theme ? root.dataset.theme === "dark" : system.matches;
+
+// What the style does not reach: the button's state, and which picture is taken.
+function follow() {
+  theme.setAttribute("aria-pressed", dark());
+  if (!root.dataset.theme) return;
+  for (const source of document.querySelectorAll("picture source")) source.media = dark() ? "all" : "not all";
+}
+theme.addEventListener("click", () => {
+  root.dataset.theme = dark() ? "light" : "dark";
   try { localStorage.setItem("theme", root.dataset.theme); } catch { /* it is only not kept */ }
+  follow();
 });
+system.addEventListener("change", follow);
+follow();
+
+// Told to those who do not see the button change.
+const heard = document.createElement("p");
+heard.className = "unseen";
+heard.setAttribute("role", "status");
+document.body.append(heard);
 
 async function copy(button, text) {
   const said = button.textContent;
@@ -18,7 +34,8 @@ async function copy(button, text) {
   } catch {
     button.textContent = "Not allowed";
   }
-  setTimeout(() => { button.textContent = said; }, 1600);
+  heard.textContent = button.textContent;
+  setTimeout(() => { button.textContent = said; heard.textContent = ""; }, 1600);
 }
 
 for (const pre of document.querySelectorAll(".code pre")) {
@@ -32,6 +49,11 @@ for (const pre of document.querySelectorAll(".code pre")) {
 
 for (const tabs of document.querySelectorAll(".tabs")) {
   const buttons = [...tabs.querySelectorAll("button")];
+  for (const b of buttons) {
+    const panel = b.getAttribute("aria-controls");
+    b.id = `${panel}-tab`;
+    document.getElementById(panel).setAttribute("aria-labelledby", b.id);
+  }
   const show = (chosen) => {
     for (const b of buttons) {
       const on = b === chosen;

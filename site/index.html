@@ -6,9 +6,11 @@
     <a class="button main" href="{{root}}guide/install/">Download for Ubuntu</a>
     <a class="button" href="{{root}}guide/first-pipeline/">Your first pipeline, in five minutes</a>
   </div>
-  <p class="note">Free and open. No account, and it sends nothing anywhere.</p>
-  <img class="window light" src="{{root}}media/window-light.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
-  <img class="window dark" src="{{root}}media/window-dark.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
+  {{not-yet}}<p class="note">Free and open. No account, and it sends nothing anywhere.</p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="{{root}}media/window-dark.webp">
+    <img class="window" src="{{root}}media/window-light.webp" width="1440" height="900" fetchpriority="high" alt="The window of GstPipeStudio. A pipeline of five elements is playing; the box of identity_4 is marked as the slowest, and a sentence below says that it needs 80 ms for each picture.">
+  </picture>
 </section>
 
 <section class="try canvas" id="try" aria-labelledby="try-title">
@@ -17,12 +19,13 @@
     <textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="A gst-launch line">{{first}}</textarea>
     <div class="samples">
       <button class="button small" type="button" data-example="webcam-record">Watch and record</button>
-      <button class="button small" type="button" data-example="four-in-one">Four cameras in one</button>
+      <button class="button small" type="button" data-example="four-in-one">Four pictures in one</button>
       <button class="button small" type="button" data-example="smaller-video">Make a video smaller</button>
-      <span class="push"><a class="button small" id="larger" href="{{root}}view/">Open it large</a></span>
+      <span class="push"><a class="button small" id="larger" href="{{root}}view/{{first-link}}">Open it large</a></span>
     </div>
     <div class="drawing" id="drawing">{{first-picture}}</div>
     <p class="said" id="said" role="status"></p>
+    <noscript><p class="said">To draw one of your own, the page needs JavaScript.</p></noscript>
   </div>
 </section>
 
@@ -33,6 +36,8 @@
   <p>It is the message everybody meets. GStreamer names the element that <em>noticed</em>, often far from the place. GstPipeStudio starts the
   pipeline unseen after every change, follows the data to <strong>the link that refused it</strong>, and says what belongs there.</p>
   <div class="exhibit pair">
+    <figure class="same" style="margin:0"><figcaption>A video to small pictures, for a detector</figcaption>
+<pre>filesrc location=film.mp4 ! qtdemux ! h264parse ! avdec_h264 ! videoscale ! video/x-raw,format=RGB,width=320 ! fakesink</pre></figure>
     <figure style="margin:0"><figcaption>gst-launch-1.0</figcaption>
 <pre>ERROR: from element <span class="wrong">/GstPipeline:pipeline0/GstQTDemux:qtdemux0</span>:
 Internal data stream error.
@@ -44,7 +49,7 @@ streaming stopped, reason not-negotiated (-4)</pre></figure>
 <p class="finding"><b>videoscale_4</b> gives I420, but the link behind it asks for RGB. Put <b>videoconvert</b> behind videoscale_4.</p></figure>
   </div>
   <figure class="exhibit film">
-    <video controls muted playsinline preload="none" width="1280" height="800" poster="{{root}}media/film-still.webp" src="{{root}}media/film.mp4"></video>
+    <video aria-label="Mending a pipeline that GStreamer refuses" controls muted playsinline preload="none" width="1280" height="800" poster="{{root}}media/film-still.webp" src="{{root}}media/film.mp4"></video>
     <figcaption>A line that GStreamer refuses is pasted, mended with one click and played. 19 seconds, no sound.</figcaption>
   </figure>
   <p class="more"><a href="{{root}}guide/problems/">Mend what a check finds</a></p>
@@ -171,11 +176,11 @@ camera-&gt;start(&amp;why);</pre></div>
 
 <section class="step" id="get">
   <h2>Get it</h2>
-  <p>For Ubuntu 22.04 and 24.04, on a PC or on ARM. It works with every GStreamer element you have, NVIDIA DeepStream included. These
-  pages are about version 1.0; an older package lacks most of what they show. There is no version for Windows or macOS.</p>
+  <p>For Ubuntu 22.04 and 24.04, on a PC or on ARM. It works with every GStreamer element you have, NVIDIA DeepStream included. There is no version for Windows or macOS.</p>
+  {{not-yet}}
   <div class="get">
     <div class="code"><pre>sudo apt install ./GstPipeStudio-22.04-x86_64.deb</pre></div>
-    <div class="hero do" style="padding:0">
+    <div class="do">
       <a class="button main" href="https://github.com/mevlt01001/GstPipeStudio/releases/latest">Take the newest package</a>
       <a class="button" href="{{root}}guide/install/">Which one is mine?</a>
     </div>

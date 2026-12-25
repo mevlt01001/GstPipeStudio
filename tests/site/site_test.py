@@ -13,7 +13,7 @@ import sys
 import urllib.parse
 
 SITE = 'https://mevlt01001.github.io/GstPipeStudio/'
-LOADS = {'src', 'poster'}
+LOADS = {'src', 'srcset', 'poster'}
 
 
 class Page(html.parser.HTMLParser):
@@ -22,7 +22,7 @@ class Page(html.parser.HTMLParser):
   def __init__(self, file):
     super().__init__()
     self.links, self.loads, self.names = [], [], set()
-    self.doubled, self.unnamed = [], []
+    self.doubled, self.unnamed, self.about = [], [], ''
     self.feed(file.read_text())
 
   def handle_starttag(self, tag, attrs):
@@ -36,6 +36,8 @@ class Page(html.parser.HTMLParser):
     if tag == 'link' and given.get('rel') not in ('canonical',):
       self.loads.append(given['href'])
     self.loads += [given[k] for k in LOADS if given.get(k)]
+    if tag == 'meta' and given.get('name') == 'description':
+      self.about = given['content']
     if tag == 'img' and 'alt' not in given:
       self.unnamed.append(given.get('src'))
 
@@ -75,6 +77,8 @@ def main():
     text = file.read_text()
     if '{{' in text:
       wrong.append(f'{where}: something was not filled in')
+    if len(page.about) < 30 or page.about.endswith(':'):
+      wrong.append(f'{where}: "{page.about}" says nothing on its own')
     wrong += [f'{where}: two parts are named {n}' for n in page.doubled]
     wrong += [f'{where}: the picture {n} has no words' for n in page.unnamed]
     for to in page.loads + page.links:
