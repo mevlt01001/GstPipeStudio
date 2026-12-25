@@ -51,11 +51,14 @@ bool FoldCapsFilter(Imported& imported) {
 
 }  // namespace
 
-model::Graph GraphOf(const Imported& imported) {
-  Imported folded = imported;
-  while (FoldCapsFilter(folded)) {
+Imported Folded(Imported imported) {
+  while (FoldCapsFilter(imported)) {
   }
+  return imported;
+}
 
+model::Graph GraphOf(const Imported& imported) {
+  Imported folded = Folded(imported);
   model::Graph graph;
   model::Graph::Header header;
   header.name = folded.native_name;

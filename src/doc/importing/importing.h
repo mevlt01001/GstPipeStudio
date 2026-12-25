@@ -10,6 +10,9 @@
 
 namespace gps::doc {
 
+// The same pipeline without the caps filters that become the caps of a link.
+model::Imported Folded(model::Imported imported);
+
 model::Graph GraphOf(const model::Imported& imported);
 
 }  // namespace gps::doc

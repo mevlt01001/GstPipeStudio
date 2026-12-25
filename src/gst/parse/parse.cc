@@ -16,6 +16,7 @@
 #include <variant>
 #include <vector>
 
+#include "doc/importing/importing.h"
 #include "doc/launchsyntax/launchsyntax.h"
 #include "doc/launchtext/launchtext.h"
 #include "gst/base/gst.h"
@@ -269,7 +270,6 @@ class Built {
       }
     }
     const std::vector<std::size_t> written = doc::PadOrder(sinks);
-    CountPairs(written);
     Fresh fresh;
     std::vector<std::set<std::string>> linked(described_.elements.size());
     for (const std::size_t i : written) {
@@ -278,6 +278,10 @@ class Built {
       if (text) linked[*text].insert(l.sink.name);
       out.plan.links.push_back(
           {l.src, l.sink.key, l.caps, PadProps(l, fresh, out.warnings)});
+    }
+    CountPairs(order, written, FiltersGone(out, place));
+    for (std::size_t i = 0; i < written.size(); ++i) {
+      out.plan.links[i].src.ordinal = links_[written[i]].src.ordinal;
     }
     const std::vector<std::string> left_out = doc::LeftOut(described_, linked);
     out.warnings.insert(out.warnings.end(), left_out.begin(), left_out.end());
@@ -299,6 +303,7 @@ class Built {
     Held<GstPad> pad = nullptr;  // the sink pad; null: not linked yet
     std::string src_name = {};   // "src_1"
     bool src_comes = false;      // while it plays, or with a sink pad
+    bool src_known = true, sink_known = true;  // by name, not by a guess
   };
 
   // Again when it has played: it can have more elements and pads then. What was
@@ -412,6 +417,39 @@ class Built {
     }
   }
 
+  struct There {  // a link that GStreamer made
+    std::size_t from = 0, to = 0;
+    std::string src, sink;
+  };
+  // Those of the text's links that are among them: by the names of their pads,
+  // then those that name none, then whatever joins the same two elements.
+  std::set<std::size_t> Made(
+      std::vector<There> there,
+      const std::map<std::size_t, std::size_t>& place) const {
+    std::set<std::size_t> made;
+    for (const int look : {0, 1, 2}) {
+      for (std::size_t i = 0; i < described_.links.size(); ++i) {
+        const doc::Described::End& src = described_.links[i].src;
+        const doc::Described::End& sink = described_.links[i].sink;
+        const auto from = place.find(src.element);
+        const auto to = place.find(sink.element);
+        if (made.contains(i) || from == place.end() || to == place.end() ||
+            (look == 0 && src.pad.empty() && sink.pad.empty())) {
+          continue;
+        }
+        const auto found = std::ranges::find_if(there, [&](const There& t) {
+          return t.from == from->second && t.to == to->second &&
+                 (look == 2 || ((src.pad.empty() || src.pad == t.src) &&
+                                (sink.pad.empty() || sink.pad == t.sink)));
+        });
+        if (found == there.end()) continue;
+        there.erase(found);
+        made.insert(i);
+      }
+    }
+    return made;
+  }
+
   // A camera's pads come when it plays, and it may not be there now: the links
   // from them are the text's.
   void AddLateLinks() {
@@ -419,26 +457,24 @@ class Built {
     for (std::size_t i = 0; i < all_.size(); ++i) {
       if (all_[i].text) place[*all_[i].text] = i;
     }
-    std::multiset<std::pair<std::size_t, std::size_t>> there;
+    std::vector<There> there;
     std::set<std::tuple<std::size_t, std::string, int>> used;
     for (const Link& l : links_) {
       used.insert({l.from, l.src.template_name, l.src.ordinal});
       if (!all_[l.from].text) continue;
-      std::size_t to = l.to;
+      const Link* last = &l;
       for (const Link& next : links_) {  // through the filter of its caps
-        if (!all_[l.to].text && next.from == l.to) to = next.to;
+        if (!all_[l.to].text && next.from == l.to) last = &next;
       }
-      there.insert({l.from, to});
+      there.push_back({l.from, last->to, l.src_name, last->sink.name});
     }
+    const std::set<std::size_t> made = Made(there, place);
     std::vector<doc::Joined> joined;
     for (std::size_t i = 0; i < described_.links.size(); ++i) {
       const doc::Described::Link& text = described_.links[i];
       const auto from = place.find(text.src.element);
       const auto to = place.find(text.sink.element);
-      if (from == place.end() || to == place.end()) continue;
-      if (const auto found = there.find({from->second, to->second});
-          found != there.end()) {
-        there.erase(found);
+      if (from == place.end() || to == place.end() || made.contains(i)) {
         continue;
       }
       if (joined.empty()) joined = PadsJoined(described_, TemplatesOf);
@@ -448,8 +484,10 @@ class Built {
                 {joined[i].sink, joined[i].sink_pad},
                 "",
                 nullptr,
-                Numbered(joined[i].src),
-                joined[i].src.ordinal >= 0};
+                text.src.pad,
+                joined[i].src.ordinal >= 0 && !joined[i].requested,
+                !text.src.pad.empty() || joined[i].src.ordinal < 0,
+                !text.sink.pad.empty()};
       while (late.src.ordinal >= 0 &&
              !used.insert({late.from, late.src.template_name, late.src.ordinal})
                   .second) {
@@ -473,54 +511,94 @@ class Built {
     }
   }
 
-  // A multiqueue's src_1 comes with its sink_1, when that is asked for. The
-  // pipeline asks for those with a pad to link at once, then for those whose
-  // pad comes later, in the order the links are written.
-  void CountPairs(const std::vector<std::size_t>& written) {
-    using Pads = std::pair<std::size_t, std::string>;  // an element's template
-    std::map<Pads, std::vector<std::string>> asked;
-    for (const bool late : {false, true}) {
-      for (const std::size_t i : written) {
-        const Link& l = links_[i];
-        if (l.sink.key.IsRequestTemplate() && l.src_comes == late) {
-          asked[{l.to, l.sink.key.name}].push_back(l.sink.name);
+  // The caps filters that the document will not have: the pipeline links what
+  // is before them with what is behind them.
+  static std::set<std::size_t> FiltersGone(
+      const model::Imported& imported, const std::vector<std::size_t>& place) {
+    std::set<std::string> stay;
+    for (const model::Plan::Element& e : doc::Folded(imported).plan.elements) {
+      stay.insert(e.name);
+    }
+    std::set<std::size_t> gone;
+    for (std::size_t i = 0; i < place.size(); ++i) {
+      if (!stay.contains(imported.plan.elements[place[i]].name)) gone.insert(i);
+    }
+    return gone;
+  }
+
+  // A multiqueue's src_1 comes with its sink_1. The pipeline makes them anew
+  // and counts them in the order in which it asks for the sink pads
+  // (gst.pipeline's Build): what is always there asks first, element by
+  // element, then what is requested, then, as the links are written, what comes
+  // later. What comes with a sink pad asks at once. Where a name is only
+  // guessed so far the text's numbers stay.
+  void CountPairs(const std::vector<std::size_t>& elements,
+                  const std::vector<std::size_t>& written,
+                  const std::set<std::size_t>& filters_gone) {
+    using Pad = std::pair<std::size_t, std::string>;  // of an element
+    std::map<Pad, Link*> by_src;
+    std::map<std::size_t, Link*> into_filter, out_of_filter;
+    std::set<std::size_t> guessed;
+    for (Link& l : links_) {
+      by_src[{l.from, l.src_name}] = &l;
+      if (!l.src_known) guessed.insert(l.from);
+      if (!l.sink_known) guessed.insert(l.to);
+      if (filters_gone.contains(l.to)) into_filter[l.to] = &l;
+      if (filters_gone.contains(l.from)) out_of_filter[l.from] = &l;
+    }
+    std::map<Pad, int> asked;  // so far, of a template
+    std::set<const Link*> done;
+    std::map<const Link*, int> places;
+    const auto ask = [&](Link* l) {
+      while (true) {
+        if (filters_gone.contains(l->to)) l = out_of_filter.at(l->to);
+        if (!l->sink.key.IsRequestTemplate() || !done.insert(l).second) return;
+        const int place = asked[{l->to, l->sink.key.name}]++;
+        const auto pair = by_src.find({l->to, SrcOf(l->sink.name)});
+        if (pair == by_src.end() || !pair->second->src_comes) return;
+        l = pair->second;
+        places[l] = place;
+      }
+    };
+    for (const std::size_t i : elements) {
+      if (filters_gone.contains(i)) continue;
+      for (GstPad* pad : PadsOf(all_[i].element.get(), &GstElement::srcpads)) {
+        const Held<GstPad> held(pad);
+        if (pad_origin(pad).presence != model::PadPresence::kAlways) continue;
+        const auto link = by_src.find({i, NameOf(pad)});
+        if (link != by_src.end()) ask(link->second);
+      }
+    }
+    for (const std::size_t i : elements) {
+      std::map<std::pair<std::string, int>, Link*> requested;
+      for (const auto& [pad, link] : by_src) {
+        if (pad.first == i && link->src.ordinal >= 0 && !link->src_comes) {
+          requested[{link->src.template_name, link->src.ordinal}] = link;
         }
       }
+      for (const auto& [pad, link] : requested) ask(link);
     }
-    std::map<Pads, std::vector<std::pair<Link*, std::ptrdiff_t>>> places;
-    std::set<Pads> unknown;
+    for (const std::size_t i : written) {
+      Link* l = &links_[i];
+      if (filters_gone.contains(l->to)) continue;  // told by the next link
+      if (filters_gone.contains(l->from)) l = into_filter.at(l->from);
+      if (l->src_comes) ask(l);
+    }
+    for (const Link& l : links_) {
+      if (l.src_comes && !places.contains(&l)) guessed.insert(l.from);
+    }
     for (Link& l : links_) {
-      if (!l.src_comes) continue;
-      const Pads pads{l.from, SinkOf(l.src.template_name)};
-      const auto& sinks = asked[pads];
-      const auto pair = std::ranges::find(sinks, SinkOf(l.src_name));
-      if (pair == sinks.end()) unknown.insert(pads);
-      places[pads].emplace_back(&l, pair - sinks.begin());
-    }
-    for (const auto& [pads, links] : places) {
-      if (unknown.contains(pads)) continue;
-      for (const auto& [link, place] : links) {
-        link->src.ordinal = static_cast<int>(place);
+      const auto place = places.find(&l);
+      if (place != places.end() && !guessed.contains(l.from)) {
+        l.src.ordinal = place->second;
       }
     }
   }
 
-  // "src_1" of the second "src_%u".
-  static std::string Numbered(const model::SrcPadKey& pad) {
-    std::string name = pad.template_name;
-    const std::size_t at = name.find("%u");
-    if (at != std::string::npos) {
-      name.replace(at, 2, std::to_string(pad.ordinal));
-    }
-    return name;
-  }
-
-  // "sink_1" of "src_1"; "" for a name that is not like that.
-  static std::string SinkOf(const std::string& src) {
-    const std::size_t at = src.find("src");
-    return at == std::string::npos
-               ? ""
-               : src.substr(0, at) + "sink" + src.substr(at + 3);
+  // "src_1" of "sink_1".
+  static std::string SrcOf(std::string sink) {
+    const std::size_t at = sink.find("sink");
+    return at == std::string::npos ? "" : sink.replace(at, 4, "src");
   }
 
   std::map<std::string, std::string> PadProps(const Link& l, Fresh& fresh,

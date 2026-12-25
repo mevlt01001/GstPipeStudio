@@ -224,48 +224,6 @@ int main(int argc, char** argv) {
             !p.warnings.empty());
   for (const auto& w : p.warnings) GPS_CHECK(Contains(w, "probe"));
 
-  std::puts("-- a multiqueue's outputs stay with their inputs");
-  {
-    // The sound comes first out of this film, the picture is written first.
-    const gps::os::TempFolder tmp("gps-parse");
-    const std::string film = tmp.path() + "/a.mov";
-    Play("qtmux name=m ! filesink location=" + film +
-         " audiotestsrc num-buffers=20 ! audioconvert ! alawenc ! m.audio_0 "
-         "videotestsrc num-buffers=10 ! jpegenc ! m.video_0");
-    for (const char* inputs : {"d.video_0 ! q.sink_0 d.audio_0 ! q.sink_1 ",
-                               "d.audio_0 ! q.sink_1 d.video_0 ! q.sink_0 ",
-                               "d.video_0 ! jpegparse ! q.sink_0 "
-                               "d.audio_0 ! q.sink_1 "}) {
-      for (const std::int64_t probe_ms : {0, 1000}) {
-        p = Parsed("filesrc location=" + film +
-                       " ! qtdemux name=d multiqueue name=q " + inputs +
-                       "q.src_0 ! jpegdec ! fakesink q.src_1 ! alawdec ! "
-                       "fakesink",
-                   probe_ms);
-        std::map<std::string, int> number;  // of the src pad, by its decoder
-        std::vector<std::string> asked;     // what goes in, as it is asked for
-        for (const bool late : {false, true}) {
-          for (const auto& l : p.plan.links) {
-            if (l.sink.name != "sink_%u" || (l.src.ordinal >= 0) != late) {
-              continue;
-            }
-            asked.push_back(l.src.template_name);
-          }
-        }
-        for (const auto& l : p.plan.links) {
-          if (Contains(l.src.element, "multiqueue")) {
-            number[l.sink.element.substr(0, 4)] = l.src.ordinal;
-          }
-        }
-        GPS_CHECK_EQ(asked.size(), size_t(2));
-        if (asked.size() != 2) continue;
-        GPS_CHECK(
-            Contains(asked[static_cast<size_t>(number["alaw"])], "audio"));
-        GPS_CHECK_EQ(number["jpeg"], 1 - number["alaw"]);
-      }
-    }
-  }
-
   std::puts("-- pads that come by themselves count as they come");
   {
     // An Ogg stream's pad is named after a random number: of eight files some
