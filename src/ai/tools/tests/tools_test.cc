@@ -452,11 +452,27 @@ void Document() {
   };
   said = c.Tool("validate_pipeline");
   GPS_CHECK(Contains(said, R"({"status":"error","message":"bad",)") &&
-            Contains(said, R"("left":["tee_1","fakesink_2"]})"));
+            Contains(said, R"("mend":null,"left":["tee_1","fakesink_2"]})"));
   GPS_CHECK(
       Contains(c.Tool("get_pipeline_state"), "\"validation\":" + said + "}"));
+
+  const auto bad = c.engine.on_validate;
+  std::puts("-- a cure that is known comes as operations, and they are taken");
+  c.engine.on_validate = [](const model::Plan&, const engine::CancelToken&) {
+    engine::Report r;
+    r.status = engine::Report::Status::kError;
+    r.message = "A queue is missing.";
+    r.diagnostics = {{"tee_1", "src_%u#0", r.message, true, {"videoconvert"}}};
+    return r;
+  };
+  said = c.Tool("validate_pipeline");
+  const std::string mend =
+      R"([{"op":"add_after","factory":"videoconvert","element":"tee_1","srcPad":"src_%u#0"}])";
+  GPS_CHECK(Contains(said, "\"mend\":" + mend));
+  GPS_CHECK(Contains(c.Edit(mend), R"("created":["videoconvert_)"));
   c.Edit(R"([{"op":"remove_element","element":"tee_1","autoHeal":false}])");
   GPS_CHECK(Contains(c.Tool("get_pipeline_state"), "\"validation\":null}"));
+  c.engine.on_validate = bad;
 
   std::puts(
       "-- measuring: it ends when the time is up, or when nobody waits for it");
@@ -975,6 +991,21 @@ void Live() {
   window->Add("videoconvert");
   GPS_CHECK(
       Contains(c.No("edit_pipeline", add("fakesink")), "get_pipeline_state"));
+  GPS_CHECK(Contains(c.No("validate_pipeline"), "get_pipeline_state"));
+  std::puts("-- a check may be the first thing asked: it changes nothing");
+  {
+    Client first;
+    ai::Desk its(first.session, socket);
+    ai::Server other({first.session, first.engine, first.workshop, "", &its},
+                     first.log, "9.9");
+    first.serves = &other;
+    first.engine.on_validate = [](const model::Plan&,
+                                  const engine::CancelToken&) {
+      return engine::Report{};
+    };
+    first.Tool("validate_pipeline");
+    GPS_CHECK(first.session.graph().elements().size() == 1);
+  }
   GPS_CHECK(window->session.graph().elements().size() == 1);
   GPS_CHECK(Contains(c.Tool("get_pipeline_state"), "studio's window"));
   window->busy = 2;

@@ -131,7 +131,8 @@ const std::vector<Tool>& Tools() {
   static const std::vector<Tool> kAll{
       {"get_studio_manual",
        "The manual: how pipelines are built here, every tool and every "
-       "operation. Read it once.",
+       "operation. It is long: read it once, before you build something new; "
+       "to mend what does not work, begin with validate_pipeline instead.",
        {{"topic", Type::kText,
          "another guide in place of it: element-sdk, before you make a custom "
          "element; runtime-sdk, before you export a .so",
@@ -157,7 +158,8 @@ const std::vector<Tool>& Tools() {
        Use::kWorks},
       {"validate_pipeline",
        "Plays the pipeline for a moment and tells what GStreamer made of it: "
-       "`status`, `message`, `errorElement`, `complete`, "
+       "`status`, `message`, `errorElement`, `complete`, `mend` (operations "
+       "for edit_pipeline that should put it right, or null), "
        "`diagnostics` (where two formats do not meet, `between` names what to "
        "put there), `pads` (for a link that works only its src pad and the "
        "caps that flowed), `missing` pads, `refused` links, and `left`: the "
@@ -165,7 +167,7 @@ const std::vector<Tool>& Tools() {
        {},
        {"checked", "check", "it"},
        ValidatePipeline,
-       Use::kWorks},
+       Use::kChecks},
       {"probe_pipeline_metrics",
        "Plays the pipeline for real, files it writes included, and measures "
        "each element: buffers in and out since the start, `lostBuffers` of "

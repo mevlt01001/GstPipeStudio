@@ -11,6 +11,8 @@
 #include "ai/tools/tools.h"
 #include "doc/editops/editops.h"
 #include "doc/editrules/editrules.h"
+#include "doc/problems/problems.h"
+#include "doc/remedy/remedy.h"
 #include "doc/session/session.h"
 #include "doc/timeline/timeline.h"
 #include "engine/api/api.h"
@@ -47,8 +49,22 @@ const char* DiskNote(doc::OnDisk disk) {
   return nullptr;
 }
 
-std::string ValidationJson(const doc::Validation& v) {
-  return wire::ToJson(wire::Validation{v.report, v.left});
+// What a remedy is known for comes with it, ready to be done.
+std::string MendOf(const doc::Validation& v, const model::Graph& graph) {
+  json::Writer w;
+  w.BeginArray();
+  bool any = false;
+  for (const doc::Problem& problem : doc::ProblemsOf(v)) {
+    if (!problem.remedy || !doc::Fits(*problem.remedy, graph)) continue;
+    doc::Write(w, *problem.remedy);
+    any = true;
+  }
+  return any ? w.End().str() : "";
+}
+
+std::string ValidationJson(const doc::Validation& v,
+                           const model::Graph& graph) {
+  return wire::ToJson(wire::Validation{v.report, v.left, MendOf(v, graph)});
 }
 
 }  // namespace
@@ -77,7 +93,7 @@ Answer GetPipelineState(const Studio& studio, const json::Value&, const Stop&) {
       .Boolean(s.modified());
   w.Key("validation");
   if (s.validation()) {
-    w.Raw(ValidationJson(*s.validation()));
+    w.Raw(ValidationJson(*s.validation(), s.graph()));
   } else {
     w.Null();
   }
@@ -114,7 +130,7 @@ Answer ValidatePipeline(const Studio& studio, const json::Value&,
   if (auto* why = std::get_if<std::string>(&answer)) return No(*why);
   const auto& found = std::get<doc::Validation>(answer);
   const engine::Report& report = found.report;
-  return {ValidationJson(found), true,
+  return {ValidationJson(found, studio.session.graph()), true,
           "checked it: " +
               (report.status != engine::Report::Status::kOk ? report.message
                : report.complete ? std::string("it works")

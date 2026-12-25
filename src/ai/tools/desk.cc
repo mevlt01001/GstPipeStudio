@@ -49,6 +49,7 @@ std::optional<std::string> Desk::Know(const Answered& answered) {
 }
 
 std::optional<std::string> Desk::Take(Use use) {
+  if (!live_ && !IsEmpty(session_)) had_own_ = true;
   const bool own_work = !live_ && session_.modified() && !IsEmpty(session_);
   if (own_work) return std::nullopt;
   if (const auto front = Say({Ask::What::kFront, ""})) {
@@ -59,8 +60,10 @@ std::optional<std::string> Desk::Take(Use use) {
     live_.reset();
     session_.New();  // the window kept its own
   }
-  const bool new_here = known_.empty() && IsEmpty(session_);
-  if (use == Use::kWorks && known_ != here() && !new_here) {
+  const bool new_here = known_.empty() && (IsEmpty(session_) ||
+                                           (use == Use::kChecks && !had_own_));
+  if ((use == Use::kWorks || use == Use::kChecks) && known_ != here() &&
+      !new_here) {
     if (!live_) {
       return Elsewhere(
           "the studio's window was closed, and its document with it (what was "

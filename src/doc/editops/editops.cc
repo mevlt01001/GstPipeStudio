@@ -18,11 +18,13 @@
 #include "doc/conffile/conffile.h"
 #include "doc/editrules/editrules.h"
 #include "doc/importing/importing.h"
+#include "doc/remedy/remedy.h"
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "engine/policy/policy.h"
 #include "json/json.h"
 #include "model/graph/graph.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
 namespace gps::doc {
@@ -409,6 +411,30 @@ void Write(json::Writer& w, const Edited& edited) {
   w.Key("warnings").BeginArray();
   for (const std::string& warning : edited.warnings) w.String(warning);
   w.End();
+}
+
+void Write(json::Writer& w, const Remedy& remedy) {
+  if (const auto* set = std::get_if<SetTo>(&remedy)) {
+    w.BeginObject().Key("op").String("set_property");
+    w.Key("element").String(set->element).Key("property").String(set->property);
+    w.Key("value").String(set->value).End();
+    return;
+  }
+  const auto put = [&w](const std::string& factory, const model::SrcPadKey& pad,
+                        bool before_caps) {
+    w.BeginObject().Key("op").String("add_after");
+    w.Key("factory").String(factory).Key("element").String(pad.element);
+    w.Key("srcPad").String(model::PadText(pad));
+    if (before_caps) w.Key("beforeCaps").Boolean(true);
+    w.End();
+  };
+  if (const auto* one = std::get_if<PutBehind>(&remedy)) {
+    put(one->factory, one->pad, one->before_caps);
+  } else if (const auto* each = std::get_if<PutEach>(&remedy)) {
+    for (const model::SrcPadKey& pad : each->pads) {
+      put(each->factory, pad, false);
+    }
+  }
 }
 
 std::variant<Edited, std::string> Apply(model::Graph& graph,

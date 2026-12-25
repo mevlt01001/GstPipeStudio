@@ -17,6 +17,7 @@
 
 #include "calls/calls.h"
 #include "doc/editrules/editrules.h"
+#include "doc/remedy/remedy.h"
 #include "doc/templates/templates.h"
 #include "engine/api/api.h"
 #include "json/json.h"
@@ -43,6 +44,8 @@ struct Edited {
 std::string OperationsJson();
 // "created" and, when there are any, "warnings", in an object being written.
 void Write(json::Writer& w, const Edited& edited);
+// The operations that do it, in a list being written.
+void Write(json::Writer& w, const Remedy& remedy);
 
 // operations: a JSON list of {"op": .., fields}, run in order on graph; the
 // first that cannot be done says why ("op[2] connect: …"), and what was done

@@ -254,10 +254,12 @@ std::string ToJson(const FoundElements& found);  // {"elements":[..],"total"}
 struct Validation {
   engine::Report report;
   std::vector<std::string> left;  // what was not played
+  std::string mend = {};  // JSON: the operations that should help; "": null
 };
-// The report's keys, then "left"; made to be short: of a link that works only
-// {"element","pad","caps"} of its src pad, of any other pad no structures, and
-// no text longer than a few lines.
+// The report's keys, then "mend" and "left"; made to be short: of a link that
+// works only {"element","pad","caps"} of its src pad, and of the caps what
+// tells of the picture or the sound; of any other pad no structures, and no
+// text longer than a few lines.
 std::string ToJson(const Validation& validation);
 struct RunSummary {  // gps-monitor's last line: a RunResult's keys and one more
   engine::RunResult result;

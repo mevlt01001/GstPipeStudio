@@ -173,7 +173,7 @@ int main() {
                     "\"elements\":[],\"explanation\":null}"));
     GPS_CHECK(gps::testing::Contains(
         gps::wire::ToJson(gps::wire::Validation{{}, {"k"}}),
-        "\"complete\":false,\"left\":[\"k\"]}"));
+        "\"complete\":false,\"mend\":null,\"left\":[\"k\"]}"));
     GPS_CHECK_EQ(gps::wire::ToJson(gps::wire::FoundElements{{}, 3}),
                  std::string("{\"elements\":[],\"total\":3}"));
   }
@@ -230,6 +230,9 @@ int main() {
     src.temporary_end = sink.temporary_end = sink.is_src = false;
     src.pad = "good";
     sink.pad = "taken";
+    src.caps =
+        "image/jpeg, codec_data=(buffer)01ff, width=(int)[ 1, 9 ], "
+        "chroma-site=(string)\"a, b\", height=(int)2";
     engine::PadReport open = p;
     open.allowed = std::string(599, 'x') + "ğğ";
     const std::string text =
@@ -247,7 +250,9 @@ int main() {
     GPS_CHECK(testing::Contains(
         text,
         "\"pads\":[{\"element\":\"dm\",\"pad\":\"good\",\"caps\":\"image/"
-        "jpeg\"},{\"element\":\"dm\",\"pad\":\"video_00\",\"identity\":"));
+        "jpeg, width=(int)[ 1, 9 ], "
+        "height=(int)2\"},{\"element\":\"dm\",\"pad\":\"video_00\","
+        "\"identity\":"));
     GPS_CHECK(testing::Contains(text, std::string(599, 'x') + "…\",\"caps\"") &&
               !testing::Contains(text, "taken") &&
               !testing::Contains(text, "allowedStructures"));

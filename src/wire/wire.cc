@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: MIT
 #include "wire/wire.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -580,6 +583,51 @@ std::string Brief(const std::string& text) {
   while ((text[end] & 0xC0) == 0x80) --end;  // not inside a character
   return text.substr(0, end) + "…";
 }
+// Caps without the fields nobody reads: a codec's own bytes, fine points of
+// colour.
+std::string Telling(const std::string& caps) {
+  constexpr std::array<std::string_view, 9> kUntold = {
+      "codec_data",      "streamheader",
+      "colorimetry",     "chroma-site",
+      "multiview-mode",  "multiview-flags",
+      "bit-depth-luma",  "coded-picture-structure",
+      "bit-depth-chroma"};
+  std::string out;
+  int depth = 0;
+  bool quoted = false;
+  std::size_t from = 0;
+  for (std::size_t i = 0; i <= caps.size(); ++i) {
+    const char c = i < caps.size() ? caps[i] : ',';
+    if (quoted) {
+      if (c == '\\') {
+        ++i;
+      } else if (c == '"') {
+        quoted = false;
+      }
+      if (i < caps.size()) continue;
+    } else if (c == '"') {
+      quoted = true;
+    } else if (c == '(' || c == '{' || c == '[') {
+      ++depth;
+    } else if (c == ')' || c == '}' || c == ']') {
+      --depth;
+    }
+    if (i < caps.size() && (c != ',' || depth > 0 || quoted)) continue;
+    const std::string field = caps.substr(from, i - from);
+    from = i + 1;
+    const std::size_t name = field.find_first_not_of(' ');
+    const bool untold =
+        name != std::string::npos &&
+        std::ranges::any_of(kUntold, [&](std::string_view word) {
+          return field.compare(name, word.size(), word) == 0 &&
+                 field[name + word.size()] == '=';
+        });
+    if (untold) continue;
+    if (!out.empty()) out += ',';
+    out += field;
+  }
+  return out;
+}
 bool Works(const engine::PadReport& p) {
   return p.linked && !p.temporary_end && !p.unknown_data && !p.caps.empty();
 }
@@ -600,7 +648,7 @@ void Fields(V& v, BriefPad& b) {
     v("spare", p.spare);
     v("allowed", Brief(p.allowed));
   }
-  v("caps", Brief(p.caps));
+  v("caps", Brief(Works(p) ? Telling(p.caps) : p.caps));
 }
 template <class V>
 void Fields(V& v, Validation& a) {
@@ -612,6 +660,7 @@ void Fields(V& v, Validation& a) {
     }
   }
   Fields(v, a.report, pads);
+  v("mend", RawJson{a.mend});
   v("left", a.left);
 }
 template <class V>

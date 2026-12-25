@@ -5,7 +5,10 @@ description: Builds, changes, checks and measures GStreamer and NVIDIA DeepStrea
 
 # Build and mend a pipeline
 
-Call `get_studio_manual` once: it lists every tool, every `edit_pipeline` operation and how pads are named.
+**To mend one that does not work,** begin with `validate_pipeline`, not with the manual. When its `mend` is not null, give those operations to
+`edit_pipeline` as they are, validate again, and you are done.
+
+**To build one,** call `get_studio_manual` once: it lists every tool, every `edit_pipeline` operation and how pads are named.
 
 1. **Look.** `get_pipeline_state` for what is there. `inspect_media` for a file the user names. `list_templates` for what was kept to be used again.
    `search_elements` (`query`, `role`, `caps`), then `inspect_element` for the exact pads, caps and properties.

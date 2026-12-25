@@ -20,8 +20,10 @@ namespace gps::ai {
 
 enum class Use {  // what a tool does with the document
   kNothing,
-  kLooks,  // tells the client what it is: get_pipeline_state
-  kWorks,  // on the one the client knows, and no other
+  kLooks,   // tells the client what it is: get_pipeline_state
+  kChecks,  // changes nothing: the first one the client meets, or, later, the
+            // one it knows
+  kWorks,   // on the one the client knows, and no other
 };
 
 class Desk {
@@ -60,6 +62,7 @@ class Desk {
   std::string client_ = "an AI client";
   std::optional<Front> live_;  // the document in front, as last heard
   std::string known_;          // which one the client was told of; "": its own
+  bool had_own_ = false;       // it worked on a document of its own before
   std::string why_;
 };
 

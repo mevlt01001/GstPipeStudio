@@ -42,7 +42,10 @@ the tools below.
 5. **Stay in scope.** GstPipeStudio builds streaming pipelines. It does not build end-user applications or train models.
 
 ## 3. The loop
-Inspect (`get_pipeline_state`, `inspect_media`, `search_elements`, `inspect_element`) → plan → mutate (`edit_pipeline`) →
+**A pipeline that does not work:** call `validate_pipeline` first. When its `mend` is not null, those are the operations for `edit_pipeline` that
+should cure it: do them, validate again. You need no manual and no inspection for that.
+
+**A new one:** Inspect (`get_pipeline_state`, `inspect_media`, `search_elements`, `inspect_element`) → plan → mutate (`edit_pipeline`) →
 validate (`validate_pipeline`) → observe (`probe_pipeline_metrics`, `inspect_media`) → save (`save_pipeline`). Repeat mutate and
 validate until validation is clean.
 
@@ -92,6 +95,7 @@ A template is a pipeline with a pad or more left open, used as one element in ot
 - A validation and a measurement name the elements inside it, not the template: they have names of their own there.
 
 ### Reading a validation
+- `mend` is not null: the studio knows the cure. Give those operations to `edit_pipeline` as they are, and validate again.
 - `complete` true: the pipeline runs as it is. `status` `ok` with `complete` false: something is still open. Look for a pad in `pads` that is
   not `linked`, at `left` (elements no source leads to) and at `missing` (pads that never came).
 - `pads` tells of a link that works only its src pad and the `caps` that flowed, and everything of a pad that is open.
