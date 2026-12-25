@@ -47,7 +47,7 @@ With a slow encoder this can take a while: what it still holds is written first.
 ## Show and record at once
 
 A `tee` gives each picture to several branches. **Every branch begins with a `queue`**, otherwise one branch waits for the other and
-nothing moves. See [webcam-record](../examples/webcam-record/).
+nothing moves. See [webcam-record](https://mevlt01001.github.io/GstPipeStudio/examples/webcam-record/).
 
 ## Videos that open everywhere
 

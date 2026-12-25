@@ -1,7 +1,6 @@
 # Security
 
-Write to **mevlutbasaran01@gmail.com**, or use GitHub's **Security > Report a vulnerability**. Please do not open a public issue.
-Fixes go into the newest release.
+Write to **mevlutbasaran01@gmail.com**. Please do not open a public issue. Fixes go into the newest release.
 
 What to know before opening a file someone sent you:
 

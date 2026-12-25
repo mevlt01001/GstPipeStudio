@@ -11,6 +11,8 @@ sudo apt install ./GstPipeStudio-22.04-x86_64.deb
 gstpipestudio
 ```
 
+This guide is about version 1.0. An older package lacks most of the commands in it; the release's page says which version it has.
+
 `apt` brings GStreamer and its usual elements with it. The program itself carries the Qt it needs, so nothing else changes on your computer.
 
 | Your computer | The file |
@@ -57,6 +59,6 @@ Your pipelines stay where you saved them. Your own elements, templates and setti
 
 ## Without installing
 
-- The [viewer](../view/) shows a pipeline in your browser. It cannot play one.
+- The [viewer](https://mevlt01001.github.io/GstPipeStudio/view/) shows a pipeline in your browser. It cannot play one.
 - To build it yourself, see [Working on GstPipeStudio](../development/README.md). The command line programs need no Qt and are built in
   a few minutes.

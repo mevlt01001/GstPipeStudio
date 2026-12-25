@@ -36,9 +36,9 @@ with GStreamer's test sources. They never read or write your own elements, templ
 `docker/dev.sh` runs a command in an image that has everything, the lint tools included, as your own user:
 
 ```sh
-docker/dev.sh ubuntu                          # configure, build and test in build-docker-ubuntu/
-docker/dev.sh ubuntu 'scripts/lint.sh --all'  # any command
-docker/dev.sh deepstream                      # on NVIDIA's DeepStream image, with your GPU
+docker/dev.sh ubuntu        # configure, build and test in build-docker-ubuntu/
+docker/dev.sh ubuntu 'GPS_BUILD=build-docker-ubuntu scripts/lint.sh --all'  # then any command
+docker/dev.sh deepstream    # on NVIDIA's DeepStream image, with your GPU
 ```
 
 ## Before a commit

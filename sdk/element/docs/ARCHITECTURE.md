@@ -1,10 +1,10 @@
-# `gps_element_sdk` v2 Architecture
+# `gps_element_sdk`: how it is built
 
-`gps_element_sdk` is a standalone, pure C++17 object-oriented GStreamer Custom Element Library in `element_sdk/`. Every element registered through this SDK derives **directly** from `GST_TYPE_ELEMENT` (`GstElement` / `GstElementClass`) — never from `GstBaseTransform`, `GstPushSrc`, `GstBaseSink`, or `GstAggregator` — and has zero dependency on Qt or `gstpipestudio/`.
+`gps_element_sdk` is a standalone, pure C++17 object-oriented GStreamer Custom Element Library in `sdk/element/`. Every element registered through this SDK derives **directly** from `GST_TYPE_ELEMENT` (`GstElement` / `GstElementClass`) — never from `GstBaseTransform`, `GstPushSrc`, `GstBaseSink`, or `GstAggregator` — and has zero dependency on Qt or the program in `src/`.
 
 ---
 
-## 1. Complete v2 Universal Stream Architecture (8 Modules)
+## 1. The eight modules
 
 Rather than inheriting from specialized GStreamer base classes whose assumptions break down for multi-input, asynchronous, pull-mode, or dynamic-pad topologies, the SDK models every element by composing **8 orthogonal modules**:
 
@@ -74,8 +74,8 @@ The following capabilities are **intentionally outside** `gps_element_sdk`:
 
 1. **`GstBin` / Container Composition:** Every SDK element derives directly from `GST_TYPE_ELEMENT`. Sub-pipeline composition, ghost pads, and child element management belong at the application/pipeline layer (`GstPipeline` / `GstBin`), not inside `gps_element_sdk`.
 2. **Multi-Process IPC:** Cross-process buffer transport (e.g., `shmsink`/`shmsrc`, Unix socket FD passing, network RTP/RTSP protocols) is out of scope; elements operate within a single GStreamer process.
-3. **Custom `GstAllocator` Hardware Drivers:** `element_sdk` wraps existing `GstBufferPool`, `GstDmaBufAllocator`, and DeepStream `NvBufSurface` APIs, but does not implement kernel-level or vendor-specific `GstAllocator` subclasses.
-4. **Application / UI Coupling:** `element_sdk` must remain 100% independent of Qt and `gstpipestudio/`.
+3. **Custom `GstAllocator` Hardware Drivers:** `gps_element_sdk` wraps existing `GstBufferPool`, `GstDmaBufAllocator`, and DeepStream `NvBufSurface` APIs, but does not implement kernel-level or vendor-specific `GstAllocator` subclasses.
+4. **Application / UI Coupling:** `gps_element_sdk` must remain 100% independent of Qt and `src/`.
 
 ---
 
@@ -85,8 +85,8 @@ Run inside the DeepStream development container from the repository root:
 
 ```sh
 # Non-sanitizer build + full CTest suite (unit tests + gst-inspect + gst-launch)
-docker/dev.sh deepstream 'cmake -S element_sdk -B build-elem-v2 -G Ninja -DGPS_ELEM_SANITIZERS=OFF && cmake --build build-elem-v2 -j && ctest --test-dir build-elem-v2 --output-on-failure'
+docker/dev.sh deepstream 'cmake -S sdk/element -B build-elem -G Ninja -DGPS_ELEM_SANITIZERS=OFF && cmake --build build-elem -j4 && ctest --test-dir build-elem --output-on-failure'
 
 # ASan + UBSan build & test
-docker/dev.sh deepstream 'cmake -S element_sdk -B build-elem-v2-asan -G Ninja -DGPS_ELEM_SANITIZERS=ON && cmake --build build-elem-v2-asan -j && ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build-elem-v2-asan --output-on-failure'
+docker/dev.sh deepstream 'cmake -S sdk/element -B build-elem-asan -G Ninja -DGPS_ELEM_SANITIZERS=ON && cmake --build build-elem-asan -j4 && ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build-elem-asan --output-on-failure'
 ```

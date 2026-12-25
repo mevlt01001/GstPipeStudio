@@ -243,6 +243,16 @@ void Meant() {
   GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.video_0 ! q. "
                     "d.audio_0 ! q. q.src_0 ! queue"),
                "video_%u#0 audio_%u#0 src_%u#0?");
+  GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.audio_0 ! q. "
+                    "d.video_0 ! q. q.src_0 ! h264parse"),
+               "audio_%u#0 video_%u#0 src_%u#0?");
+  // The kind settles it, but not between two of a kind.
+  GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.video_0 ! q. "
+                    "d.audio_0 ! q. q.src_1 ! aacparse q.src_0 ! h264parse"),
+               "video_%u#0 audio_%u#0 src_%u#1 src_%u#0");
+  GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.audio_1 ! q. "
+                    "d.audio_0 ! q. q.src_0 ! aacparse"),
+               "audio_%u#1 audio_%u#0 src_%u#0?");
   GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.video_0 ! q.sink_0 "
                     "d.audio_0 ! q.sink_1 q.src_0 ! queue"),
                "video_%u#0 audio_%u#0 src_%u#0");

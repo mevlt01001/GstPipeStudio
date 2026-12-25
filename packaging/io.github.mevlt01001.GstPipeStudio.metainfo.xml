@@ -39,7 +39,7 @@
   </developer>
   <screenshots>
     <screenshot type="default">
-      <caption>A pipeline in the window, checked and ready to run</caption>
+      <caption>A pipeline that plays: the slowest element is marked, and one sentence says why</caption>
       <image>https://mevlt01001.github.io/GstPipeStudio/media/window.png</image>
     </screenshot>
   </screenshots>

@@ -15,7 +15,8 @@ In a terminal:
 gps-import --output webcam.conf "v4l2src ! videoconvert ! autovideosink"
 ```
 
-No GStreamer at hand? The [viewer](../view/) on this site draws a command in your browser. What you type stays there.
+No GStreamer at hand? The [viewer](https://mevlt01001.github.io/GstPipeStudio/view/) on the website draws a command in
+your browser. What you type stays there.
 
 ## A command that does not work
 
@@ -25,9 +26,9 @@ elements do not fit, the link is there and Problems says why, with a button for 
 ## Links that come later
 
 `decodebin`, `rtspsrc` and the demuxers make their outputs only when data arrives: they have to look into the file or ask the camera
-first. To find them, an import plays the pipeline for a second, so bring only
-commands you trust. When the file or the camera is not there, the links are taken from the
-command itself, and the next check tells you when they turn out different.
+first. To find them, the window plays the pipeline for a second, so bring only commands you trust. In a terminal
+`gps-import --probe-ms 1000` does the same. Without that, or when the file or the camera is not there, the links are taken from the
+command itself; what is only a guess you are told, and the next check says when it turns out different.
 
 ## And back
 

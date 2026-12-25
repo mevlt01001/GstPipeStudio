@@ -36,7 +36,8 @@ sudo apt install ./GstPipeStudio-22.04-x86_64.deb
 gstpipestudio
 ```
 
-[Which file is mine, and how to build it yourself](docs/guide/install.md). There is no version for Windows or macOS.
+[Which file is mine, and how to build it yourself](docs/guide/install.md). All you read here is about version 1.0; an older package lacks
+most of these commands. There is no version for Windows or macOS.
 
 ## The first minute
 

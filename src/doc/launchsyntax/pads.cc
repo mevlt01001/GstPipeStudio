@@ -293,7 +293,7 @@ class Joiner {
       joined.sink_pad = pad_name(l.sink, sink, sink_numbers[i]);
       joined.sink =
           model::SinkKeyOf("", joined.sink_pad, sink.name, sink.presence);
-      joined.guess = IsGuess(l, srcs, i);
+      joined.guess = IsGuess(l, srcs, sink_numbers, i);
     }
     return out;
   }
@@ -318,10 +318,10 @@ class Joiner {
   // Whether another pad than the chosen one, of those that come later, may be
   // the one that is meant.
   bool IsGuess(const Described::Link& link, const std::vector<Side>& srcs,
-               std::size_t of) const {
+               const std::vector<int>& sink_numbers, std::size_t of) const {
     const Side& src = srcs[of];
     if (link.src.pad.empty() ? BesideOneByName(link, srcs, of)
-                             : BehindUnnumbered(link, srcs, of)) {
+                             : BehindUnnumbered(link, srcs, sink_numbers, of)) {
       return true;
     }
     if (!link.src.pad.empty() || src.near || src.pad.presence != kSometimes) {
@@ -558,18 +558,29 @@ class Joiner {
   }
 
   // A multiqueue's src_1, when the pads that come later go in without a number:
-  // the stream tells which of them is the first.
+  // the stream tells which of them is the first. Not where only one of them
+  // gives what is wanted behind src_1, and has that number.
   bool BehindUnnumbered(const Described::Link& link,
-                        const std::vector<Side>& srcs, std::size_t of) const {
-    int late = 0;
+                        const std::vector<Side>& srcs,
+                        const std::vector<int>& sink_numbers,
+                        std::size_t of) const {
+    const model::PadTemplateInfo& pad = srcs[of].pad;
+    if (pad.presence != kSometimes) return false;
+    const std::string wanted = KindOf(PassingAt(link, false));
+    int late = 0, fitting = 0;
+    bool fits = false;
     for (std::size_t i = 0; i < srcs.size(); ++i) {
-      const Described::End& into = described_.links[i].sink;
-      if (into.element == link.src.element && into.pad.empty() &&
-          srcs[i].pad.presence == kSometimes) {
-        ++late;
+      const Described::Link& in = described_.links[i];
+      if (in.sink.element != link.src.element || !in.sink.pad.empty() ||
+          srcs[i].pad.presence != kSometimes) {
+        continue;
       }
+      ++late;
+      if (wanted.empty() || KindOf(PassingAt(in, true)) != wanted) continue;
+      ++fitting;
+      fits = fits || NumberOf(link.src.pad, pad.name) == sink_numbers[i];
     }
-    return late > 1 && srcs[of].pad.presence == kSometimes;
+    return late > 1 && !(fits && fitting == 1);
   }
 
   // Each pad's number among those of its template: the one it is named with, or

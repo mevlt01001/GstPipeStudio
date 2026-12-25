@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""site_test.py – every link of the website leads somewhere, and no page loads
-anything from another server: tests/site/site_test.py <build-site>
+"""site_test.py – every link of the website and of the repository's own texts
+leads somewhere, and no page loads anything from another server:
+tests/site/site_test.py <build-site>
 """
 # SPDX-License-Identifier: MIT
 
 import html.parser
 import pathlib
 import re
+import subprocess
 import sys
 import urllib.parse
 
@@ -38,14 +40,32 @@ class Page(html.parser.HTMLParser):
       self.unnamed.append(given.get('src'))
 
 
+def lost_in_texts(repo):
+  """Links to files that are not there, as GitHub shows the texts."""
+  names = subprocess.run(['git', 'ls-files', '*.md'], cwd=repo, check=True,
+                         capture_output=True, text=True).stdout.split('\n')
+  wrong = []
+  for name in filter(None, names):
+    text = re.sub(r'^```.*?^```', '', (repo / name).read_text(),
+                  flags=re.M | re.S)
+    for to in re.findall(r'\]\(([^)\s]+)\)|(?:src|href)="([^"]+)"',
+                         re.sub(r'`[^`]*`', '', text)):
+      path = urllib.parse.urlsplit(''.join(to))
+      if path.scheme or not path.path:
+        continue
+      if not ((repo / name).parent / path.path).exists():
+        wrong.append(f'{name}: {"".join(to)} is not there')
+  return wrong
+
+
 def main():
   root = pathlib.Path(sys.argv[1]).resolve()
   pages = {f: Page(f) for f in root.rglob('*.html')}
-  wrong = []
+  repo = pathlib.Path(__file__).resolve().parents[2]
+  wrong = lost_in_texts(repo)
   checked = 0
   # The software centres show the window's picture from here.
-  package = pathlib.Path(__file__).resolve().parents[2] / 'packaging'
-  for told in package.glob('*.metainfo.xml'):
+  for told in (repo / 'packaging').glob('*.metainfo.xml'):
     for to in re.findall(r'<image>(.*?)</image>', told.read_text()):
       checked += 1
       if not (to.startswith(SITE) and (root / to[len(SITE):]).is_file()):
