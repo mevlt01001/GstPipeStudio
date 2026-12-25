@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -108,6 +109,11 @@ std::string KindIn(std::string_view name) {
   return "";
 }
 
+// As KindIn, of a pad: "text/" for one that takes or gives words.
+std::string KindOfPad(std::string_view name) {
+  return Has(name, "subtitle") || Has(name, "text") ? "text/" : KindIn(name);
+}
+
 // The number in "sink_1" of "sink_%u"; nothing for a pad without one, or with
 // more than one.
 std::optional<int> NumberOf(const std::string& pad,
@@ -131,25 +137,68 @@ struct Passing {
   std::string kind;
 };
 
+// "audio/" of "audio/x-raw", "video/" of a single picture ("image/jpeg") too,
+// "text/" of every way to write subtitles.
+std::string KindOf(std::string_view media) {
+  for (const std::string_view words :
+       {"subpicture/", "application/x-ssa", "application/x-ass",
+        "application/x-usf", "application/x-subtitle"}) {
+    if (media.starts_with(words)) return "text/";
+  }
+  const std::string kind(media.substr(0, media.find('/') + 1));
+  return kind == "image/" ? "video/" : kind;
+}
+
+// "" when they are not all of one kind.
 std::string KindOf(const std::vector<model::CapsStructure>& structures) {
   std::string kind;
   for (const model::CapsStructure& s : structures) {
-    const std::string one = s.media.substr(0, s.media.find('/') + 1);
+    const std::string one = KindOf(s.media);
     if (!kind.empty() && one != kind) return "";
     kind = one;
   }
   return kind;
 }
 
-bool Fits(const model::PadTemplateInfo& pad, const Passing& passing) {
-  if (!pad.structures.empty() && !passing.structures.empty()) {
-    return model::MayMeet(pad.structures, passing.structures);
+// Whether something of a kind is among what passes, as far as it is told.
+bool MayBe(const Passing& passing, const std::string& kind) {
+  if (passing.structures.empty()) {
+    return passing.kind.empty() || passing.kind == kind;
   }
-  const std::string mine =
-      pad.structures.empty() ? KindIn(pad.name) : KindOf(pad.structures);
+  return std::ranges::any_of(
+      passing.structures,
+      [&](const model::CapsStructure& s) { return KindOf(s.media) == kind; });
+}
+
+// How far a pad is from what passes: none when both say what they are and
+// agree, the most when they do not. Where one of them does not say it, or takes
+// sound and picture alike, the picture is the likeliest, then the sound:
+// whoever wants a file's subtitles names them.
+constexpr int kNear = 0, kApart = 4;
+int Distance(const model::PadTemplateInfo& pad, const Passing& passing) {
+  std::string mine = KindOf(pad.structures);
+  if (mine.empty()) mine = KindOfPad(pad.name);
   const std::string other =
       passing.structures.empty() ? passing.kind : KindOf(passing.structures);
-  return mine.empty() || other.empty() || mine == other;
+  if (!pad.structures.empty() && !passing.structures.empty()) {
+    if (!model::MayMeet(pad.structures, passing.structures)) return kApart;
+    if (!other.empty()) return kNear;
+  } else if (!mine.empty()) {
+    if (!MayBe(passing, mine)) return kApart;
+    if (!other.empty()) return kNear;
+  }
+  return mine == "video/" ? 1 : mine == "audio/" ? 2 : 3;
+}
+
+// How many words two names begin with alike: 2 of recv_rtp_sink_0 and
+// recv_rtp_src_%u, none of sink_0 and src_0.
+int WordsAlike(std::string_view a, std::string_view b) {
+  int words = 0;
+  for (std::size_t i = 0; i < std::min(a.size(), b.size()) && a[i] == b[i];
+       ++i) {
+    if (a[i] == '_') ++words;
+  }
+  return words;
 }
 
 class Joiner {
@@ -167,7 +216,9 @@ class Joiner {
     std::vector<model::PadTemplateInfo> srcs, sinks;
     for (const Described::Link& l : described_.links) {
       srcs.push_back(Template(l, true));
+      Use(l.src.element, srcs.back().name, l);
       sinks.push_back(Template(l, false));
+      Use(l.sink.element, sinks.back().name, l);
     }
     const std::vector<int> src_numbers = Numbers(srcs, true);
     const std::vector<int> sink_numbers = Numbers(sinks, false);
@@ -199,8 +250,29 @@ class Joiner {
     return is_src ? l.src : l.sink;
   }
 
+  void Use(std::size_t element, const std::string& name,
+           const Described::Link& link) {
+    used_.insert({{element, name}, &link});
+  }
+  bool Used(std::size_t element, const std::string& name) const {
+    return used_.contains({element, name});
+  }
+
+  // How like a pad of the element's other side that the text names: what goes
+  // into rtpbin's recv_rtp_sink_0 comes out of its recv_rtp_src.
+  int Likeness(const model::PadTemplateInfo& pad, std::size_t element) const {
+    int most = 0;
+    for (const Described::Link& l : described_.links) {
+      const Described::End& other = EndOf(l, !pad.is_src);
+      if (other.element != element) continue;
+      most = std::max(most, WordsAlike(other.pad, pad.name));
+    }
+    return most;
+  }
+
   // The template of a link's src or sink pad.
-  model::PadTemplateInfo Template(const Described::Link& link, bool is_src) {
+  model::PadTemplateInfo Template(const Described::Link& link,
+                                  bool is_src) const {
     const std::size_t element = EndOf(link, is_src).element;
     const std::string& pad = EndOf(link, is_src).pad;
     std::vector<const model::PadTemplateInfo*> mine;
@@ -222,17 +294,15 @@ class Joiner {
           is_src);
     }
     const Passing passing = PassingAt(link, !is_src);
-    for (const bool must_fit : {true, false}) {
-      for (const model::PadTemplateInfo* t : mine) {
-        if (must_fit && !Fits(*t, passing)) continue;
-        if (t->presence == kAlways &&
-            !taken_.insert({element, t->name}).second) {
-          continue;
-        }
-        return *t;
-      }
-    }
-    return *mine.front();
+    // The nearest; of those that are only likely, one that no link has yet.
+    return **std::ranges::min_element(
+        mine, {}, [&](const model::PadTemplateInfo* t) {
+          const int distance = Distance(*t, passing);
+          const bool used = Used(element, t->name);
+          return std::tuple(used && t->presence == kAlways, distance == kApart,
+                            used && distance != kNear, distance,
+                            -Likeness(*t, element));
+        });
   }
 
   // "src_3" of an element that is not known: "src_%u".
@@ -248,28 +318,57 @@ class Joiner {
     return out;
   }
 
+  // The pads a link may join on that side: the one it names or was given, else
+  // those no other link has for itself.
+  std::vector<const model::PadTemplateInfo*> Choices(
+      const Described::Link& link, bool is_src) const {
+    const auto& [element, pad] = EndOf(link, is_src);
+    std::vector<const model::PadTemplateInfo*> out;
+    for (const model::PadTemplateInfo& t : pads_[element]) {
+      if (t.is_src != is_src) continue;
+      if (!pad.empty() && model::FitsTemplate(pad, t.name)) return {&t};
+      const auto [first, last] = used_.equal_range(std::pair{element, t.name});
+      const bool given = std::any_of(
+          first, last, [&](const auto& u) { return u.second == &link; });
+      if (given) return {&t};
+      if (first == last || t.presence != kAlways) out.push_back(&t);
+    }
+    return out;
+  }
+
   // What comes through a link from above it, or what is wanted below it: the
-  // caps written on the way, or the first element's that says something.
+  // caps written on the way, or the first element's that says something. Of
+  // what is behind an element that makes something else of it (decodebin) only
+  // the kind is told.
   Passing PassingAt(const Described::Link& link, bool above) const {
     const Described::Link* at = &link;
+    bool made_anew = false;
     for (std::size_t steps = 0; at && steps < described_.links.size();
          ++steps) {
-      if (!at->caps.empty()) {
-        return {{}, at->caps.substr(0, at->caps.find('/') + 1)};
-      }
+      if (!at->caps.empty()) return {{}, KindOf(at->caps)};
       const std::size_t element = EndOf(*at, above).element;
       Passing passing;
       bool anything = false;
-      for (const model::PadTemplateInfo& t : pads_[element]) {
-        if (t.is_src != above) continue;
-        anything = anything || t.structures.empty();
+      const auto choices = Choices(*at, above);
+      for (const model::PadTemplateInfo* t : choices) {
+        anything = anything || t->structures.empty();
         passing.structures.insert(passing.structures.end(),
-                                  t.structures.begin(), t.structures.end());
+                                  t->structures.begin(), t->structures.end());
       }
       if (anything) passing.structures.clear();
-      if (!passing.structures.empty()) return passing;
-      passing.kind = KindIn(described_.elements[element].factory);
+      if (!passing.structures.empty()) {
+        return made_anew ? Passing{{}, KindOf(passing.structures)} : passing;
+      }
+      if (choices.size() == 1) passing.kind = KindOfPad(choices.front()->name);
+      if (passing.kind.empty()) {
+        passing.kind = KindIn(described_.elements[element].factory);
+      }
       if (!passing.kind.empty()) return passing;
+      made_anew =
+          made_anew || std::ranges::any_of(pads_[element],
+                                           [](const model::PadTemplateInfo& t) {
+                                             return t.presence == kSometimes;
+                                           });
       const auto next = std::ranges::find_if(
           described_.links,
           [&](const auto& l) { return EndOf(l, !above).element == element; });
@@ -312,7 +411,9 @@ class Joiner {
   const Described& described_;
   std::vector<bool> known_;  // whether templates_of knows it
   std::vector<Templates> pads_;
-  std::set<std::pair<std::size_t, std::string>> taken_;  // Always pads
+  // The templates of an element that have a link, and which.
+  std::multimap<std::pair<std::size_t, std::string>, const Described::Link*>
+      used_;
 };
 
 }  // namespace

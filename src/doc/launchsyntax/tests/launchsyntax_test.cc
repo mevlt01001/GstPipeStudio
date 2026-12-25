@@ -4,11 +4,13 @@
 #include "doc/launchsyntax/launchsyntax.h"
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "model/catalog/catalog.h"
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "testing/check.h"
@@ -20,6 +22,8 @@ using gps::doc::LaunchOf;
 using gps::doc::LaunchText;
 using gps::doc::ReadLaunch;
 using gps::model::Imported;
+using gps::model::PadPresence;
+using gps::model::PadTemplateInfo;
 using gps::model::Plan;
 using gps::testing::Contains;
 
@@ -33,7 +37,8 @@ std::string Links(const std::string& description) {
     return "mistake: " + wrong->text;
   }
   std::string out;
-  for (const Plan::Link& l : ImportedOf(std::get<Described>(read)).plan.links) {
+  const Imported made = ImportedOf(std::get<Described>(read));
+  for (const Plan::Link& l : made.plan.links) {
     if (!out.empty()) out += ", ";
     out += DisplayName(l.src) + " > " + DisplayName(l.sink);
   }
@@ -97,6 +102,91 @@ void Written() {
             Contains(lost.left_out[0], "location"));
 }
 
+// Some of GStreamer's elements as they are installed: in its order, and with
+// what the pads say they carry; "" is anything.
+std::vector<PadTemplateInfo> Installed(const std::string& factory) {
+  struct Pad {
+    const char* name;
+    std::vector<std::string> media = {};
+  };
+  static const std::map<std::string, std::vector<Pad>> kElements{
+      {"qtdemux", {{"sink"}, {"subtitle_%u"}, {"audio_%u"}, {"video_%u"}}},
+      {"tsdemux",
+       {{"sink"},
+        {"private_%01x_%05x"},
+        {"audio_%01x_%05x", {"audio/mpeg", "audio/x-opus"}},
+        {"video_%01x_%05x", {"video/x-h264", "image/x-jpc"}}}},
+      {"rtpbin",
+       {{"recv_rtp_sink_%u", {"application/x-rtp"}},
+        {"send_fec_src_%u_%u", {"application/x-rtp"}},
+        {"recv_rtp_src_%u_%u_%u", {"application/x-rtp"}}}},
+      {"rtph264depay",
+       {{"sink", {"application/x-rtp"}}, {"src", {"video/x-h264"}}}},
+      {"jpegdec", {{"sink", {"image/jpeg"}}, {"src", {"video/x-raw"}}}},
+      {"decodebin", {{"sink"}, {"src_%u"}}},
+      {"queue", {{"sink"}, {"src"}}},
+      {"videoconvert", {{"sink", {"video/x-raw"}}, {"src", {"video/x-raw"}}}},
+      {"subtitleoverlay", {{"video_sink"}, {"subtitle_sink"}, {"src"}}},
+      {"textoverlay",
+       {{"video_sink", {"video/x-raw"}},
+        {"text_sink", {"text/x-raw"}},
+        {"src", {"video/x-raw"}}}}};
+  std::vector<PadTemplateInfo> pads;
+  const auto known = kElements.find(factory);
+  if (known == kElements.end()) return pads;
+  for (const Pad& pad : known->second) {
+    PadTemplateInfo& t = pads.emplace_back();
+    t.name = pad.name;
+    t.is_src = !Contains(t.name, "sink");
+    t.presence = !Contains(t.name, "%") ? PadPresence::kAlways
+                 : t.is_src             ? PadPresence::kSometimes
+                                        : PadPresence::kRequest;
+    for (const std::string& media : pad.media) {
+      t.structures.emplace_back().media = media;
+    }
+  }
+  return pads;
+}
+
+// Which pads of a demuxer, or of another element that makes them while it
+// plays, a command means.
+void Demuxed() {
+  const auto srcs = [](const std::string& launch) {
+    const auto read = ReadLaunch(launch);
+    std::string out;
+    for (const auto& l :
+         ImportedOf(std::get<Described>(read), Installed).plan.links) {
+      if (!Contains(l.src.template_name, "%")) continue;
+      out += (out.empty() ? "" : " ") + l.src.template_name + "#" +
+             std::to_string(l.src.ordinal);
+    }
+    return out;
+  };
+  // qtdemux does not say what its pads carry: their names tell, and else the
+  // picture is meant.
+  GPS_CHECK_EQ(srcs("qtdemux ! queue ! h264parse"), "video_%u#0");
+  GPS_CHECK_EQ(srcs("qtdemux ! queue ! aacparse"), "audio_%u#0");
+  GPS_CHECK_EQ(srcs("qtdemux ! jpegdec"), "video_%u#0");
+  GPS_CHECK_EQ(srcs("qtdemux ! image/jpeg ! queue"), "video_%u#0");
+  // Nobody says what is wanted: the picture, then what is left.
+  GPS_CHECK_EQ(srcs("qtdemux name=d ! queue d. ! queue"),
+               "video_%u#0 audio_%u#0");
+  GPS_CHECK_EQ(srcs("tsdemux ! queue ! fakesink"), "video_%01x_%05x#0");
+  // What is wanted behind a decoder is not what is wanted before it.
+  GPS_CHECK_EQ(srcs("tsdemux ! decodebin ! videoconvert"),
+               "video_%01x_%05x#0 src_%u#0");
+  // The one place that is left takes subtitles.
+  for (const char* const overlay : {"subtitleoverlay", "textoverlay"}) {
+    GPS_CHECK_EQ(srcs("qtdemux name=d ! queue ! videoconvert ! " +
+                      std::string(overlay) + " name=o d. ! queue ! o."),
+                 "video_%u#0 subtitle_%u#0");
+  }
+  // What goes in to be received comes out as received.
+  GPS_CHECK_EQ(srcs("rtpbin name=r udpsrc ! r.recv_rtp_sink_0 "
+                    "r. ! rtph264depay"),
+               "recv_rtp_src_%u_%u_%u#0");
+}
+
 void Read() {
   GPS_CHECK_EQ(Links("videotestsrc ! tee name=t ! queue ! fakesink "
                      "t. ! queue ! fakesink t.src_4 ! fakesink"),
@@ -116,6 +206,7 @@ void Read() {
                            "avdec_h264_2.src > mp4mux_4.video_%u, "
                            "avdec_aac_3.src > mp4mux_4.audio_%u, "
                            "mp4mux_4.src > filesink_5.sink"));
+  Demuxed();
   GPS_CHECK_EQ(Links("rtspsrc ! rtph264depay ! timeoverlay ! fakesink"),
                std::string("rtspsrc_0.stream_%u#0 > rtph264depay_1.sink, "
                            "rtph264depay_1.src > timeoverlay_2.video_sink, "

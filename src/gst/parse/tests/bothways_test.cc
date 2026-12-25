@@ -122,6 +122,8 @@ int main(int argc, char** argv) {
       "filesrc location=\"/tmp/my film.mp4\" ! qtdemux name=d "
       "d.video_0 ! queue ! h264parse ! avdec_h264 ! fakesink "
       "d.audio_0 ! queue ! aacparse ! avdec_aac ! fakesink",
+      "filesrc location=/tmp/a.mp4 ! qtdemux ! h264parse ! avdec_h264 ! "
+      "autovideosink",
       "filesrc location=/tmp/a.mkv ! matroskademux ! h264parse ! mp4mux ! "
       "filesink location=/tmp/a.mp4",
       // files out
