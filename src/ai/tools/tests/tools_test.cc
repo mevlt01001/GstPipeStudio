@@ -888,6 +888,10 @@ void Catalog() {
   GPS_CHECK_EQ(found(R"({"caps":"memory:nvmm"})"), std::string("gpu 1"));
   GPS_CHECK_EQ(found("{}"),
                std::string("gpu nvtestsrc other testsrc testsrcbin 5"));
+  GPS_CHECK(Contains(c.Tool("search_elements", R"({"query":"no such thing"})"),
+                     R"("total":0,"message":"Nothing installed matches.)"));
+  GPS_CHECK(!Contains(c.Tool("search_elements", R"({"query":"gpu"})"),
+                      "\"message\""));
   GPS_CHECK(Contains(c.Tool("search_elements", "{}", true, [] { return true; }),
                      "cancelled"));
 

@@ -575,6 +575,7 @@ template <class V>
 void Fields(V& v, FoundElements& f) {
   v("elements", f.elements);
   v("total", f.total);
+  if (!f.message.empty()) v.Constant("message", f.message);
 }
 constexpr size_t kBrief = 600;
 std::string Brief(const std::string& text) {

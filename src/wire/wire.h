@@ -248,9 +248,11 @@ std::string ToJson(const ShipReply& reply);
 std::string ToJson(const model::Graph& graph);
 struct FoundElements {
   std::vector<model::FactoryEntry> elements;
-  int total = 0;  // how many there are; elements may hold fewer
+  int total = 0;             // how many there are; elements may hold fewer
+  std::string message = {};  // told only when there is one
 };
-std::string ToJson(const FoundElements& found);  // {"elements":[..],"total"}
+std::string ToJson(
+    const FoundElements& found);  // {"elements":[..],"total"(,"message")}
 struct Validation {
   engine::Report report;
   std::vector<std::string> left;  // what was not played

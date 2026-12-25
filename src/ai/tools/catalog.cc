@@ -39,6 +39,13 @@ bool Carries(engine::Catalog& catalog, const model::FactoryEntry& e,
 
 }  // namespace
 
+// The manual's rule, where it is needed: what is not known is not guessed.
+const char* const kNothingFound =
+    "Nothing installed matches. When other words find nothing either, do not "
+    "guess how it is done: search the web, GStreamer's documentation first. "
+    "Without web search say so, and ask the user for a page or a file that "
+    "tells it.";
+
 Answer SearchElements(const Studio& studio, const json::Value& arguments,
                       const Stop& stop) {
   model::FactoryFilter filter;
@@ -62,6 +69,7 @@ Answer SearchElements(const Studio& studio, const json::Value& arguments,
   for (std::size_t i = 0; i < found.size() && i < limit; ++i) {
     answer.elements.push_back(found[i]);
   }
+  if (found.empty()) answer.message = kNothingFound;
   return {wire::ToJson(answer)};
 }
 
