@@ -124,6 +124,17 @@ std::vector<PadTemplateInfo> Installed(const std::string& factory) {
        {{"sink", {"application/x-rtp"}}, {"src", {"video/x-h264"}}}},
       {"jpegdec", {{"sink", {"image/jpeg"}}, {"src", {"video/x-raw"}}}},
       {"decodebin", {{"sink"}, {"src_%u"}}},
+      {"rtpptdemux", {{"sink"}, {"src_%u"}}},
+      {"rtpssrcdemux",
+       {{"sink"},
+        {"rtcp_src_%u", {"application/x-rtcp"}},
+        {"src_%u", {"application/x-rtp"}}}},
+      {"rtpjitterbuffer",
+       {{"sink_rtcp", {"application/x-rtcp"}},
+        {"sink", {"application/x-rtp"}},
+        {"src", {"application/x-rtp"}}}},
+      {"multiqueue", {{"sink_%u"}, {"src_%u"}}},
+      {"capsfilter", {{"sink"}, {"src"}}},
       {"queue", {{"sink"}, {"src"}}},
       {"videoconvert", {{"sink", {"video/x-raw"}}, {"src", {"video/x-raw"}}}},
       {"subtitleoverlay", {{"video_sink"}, {"subtitle_sink"}, {"src"}}},
@@ -138,9 +149,11 @@ std::vector<PadTemplateInfo> Installed(const std::string& factory) {
     PadTemplateInfo& t = pads.emplace_back();
     t.name = pad.name;
     t.is_src = !Contains(t.name, "sink");
-    t.presence = !Contains(t.name, "%") ? PadPresence::kAlways
-                 : t.is_src             ? PadPresence::kSometimes
-                                        : PadPresence::kRequest;
+    const bool asked_for = t.name == "sink_rtcp";
+    t.presence = asked_for                ? PadPresence::kRequest
+                 : !Contains(t.name, "%") ? PadPresence::kAlways
+                 : t.is_src               ? PadPresence::kSometimes
+                                          : PadPresence::kRequest;
     for (const std::string& media : pad.media) {
       t.structures.emplace_back().media = media;
     }
@@ -187,6 +200,55 @@ void Demuxed() {
                "recv_rtp_src_%u_%u_%u#0");
 }
 
+// The same, one word for each link in the text's order; "?" where it is told
+// that the pad is only a guess.
+void Meant() {
+  const auto pads = [](const std::string& launch) {
+    const auto read = ReadLaunch(launch);
+    std::string out;
+    for (const auto& joined :
+         PadsJoined(std::get<Described>(read), Installed)) {
+      if (joined.src.ordinal < 0) continue;
+      out += (out.empty() ? "" : " ") + joined.src.template_name + "#" +
+             std::to_string(joined.src.ordinal) + (joined.guess ? "?" : "");
+    }
+    return out;
+  };
+  // Which pad it is, the name tells: it is that one, not the first to come.
+  GPS_CHECK_EQ(pads("tsdemux name=d d.audio_0_00043 ! queue ! fakesink"),
+               "audio_0_00043#0");
+  GPS_CHECK_EQ(pads("rtpptdemux name=d d.src_96 ! queue"), "src_96#0");
+  GPS_CHECK_EQ(pads("qtdemux name=d d.audio_1 ! queue"), "audio_%u#1");
+  // A pad that is named, or needed, further on is not given away before.
+  GPS_CHECK_EQ(pads("qtdemux name=d d. ! queue ! fakesink "
+                    "d. ! queue ! h264parse"),
+               "audio_%u#0? video_%u#0");
+  GPS_CHECK_EQ(pads("qtdemux name=d d.audio_1 ! queue ! fakesink "
+                    "d. ! queue ! aacparse"),
+               "audio_%u#1 audio_%u#0");
+  // Whoever wants a film's subtitles names them.
+  GPS_CHECK_EQ(pads("qtdemux name=d d. ! queue d. ! queue d. ! queue"),
+               "video_%u#0? audio_%u#0? audio_%u#1?");
+  // What is wanted is told behind the second branch, or behind a filter.
+  GPS_CHECK_EQ(pads("qtdemux ! tee name=t t. ! queue ! fakesink "
+                    "t. ! queue ! aacparse"),
+               "audio_%u#0 src_%u#0 src_%u#1");
+  GPS_CHECK_EQ(pads("qtdemux ! capsfilter caps=audio/mpeg ! fakesink"),
+               "audio_%u#0");
+  // What goes in second comes out second.
+  GPS_CHECK_EQ(pads("qtdemux name=d ! multiqueue name=q ! h264parse "
+                    "d. ! q. q. ! aacparse"),
+               "video_%u#0 src_%u#0 audio_%u#0 src_%u#1");
+  // Both pairs of pads fit: the one that is always there.
+  GPS_CHECK_EQ(pads("rtpssrcdemux ! rtpjitterbuffer"), "src_%u#0");
+  // decodebin's pads say nothing: the picture comes first in most films.
+  GPS_CHECK_EQ(pads("decodebin name=d d. ! queue ! audioconvert "
+                    "d. ! queue ! videoconvert"),
+               "src_%u#1 src_%u#0");
+  GPS_CHECK_EQ(pads("decodebin ! audioconvert"), "src_%u#0?");
+  GPS_CHECK_EQ(pads("decodebin ! videoconvert"), "src_%u#0");
+}
+
 void Read() {
   GPS_CHECK_EQ(Links("videotestsrc ! tee name=t ! queue ! fakesink "
                      "t. ! queue ! fakesink t.src_4 ! fakesink"),
@@ -207,6 +269,7 @@ void Read() {
                            "avdec_aac_3.src > mp4mux_4.audio_%u, "
                            "mp4mux_4.src > filesink_5.sink"));
   Demuxed();
+  Meant();
   GPS_CHECK_EQ(Links("rtspsrc ! rtph264depay ! timeoverlay ! fakesink"),
                std::string("rtspsrc_0.stream_%u#0 > rtph264depay_1.sink, "
                            "rtph264depay_1.src > timeoverlay_2.video_sink, "

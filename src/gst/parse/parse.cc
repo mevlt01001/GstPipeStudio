@@ -107,23 +107,24 @@ struct Peer {
 };
 // What a pad is linked to; a plain bin's own pads are only on the way there.
 Peer PeerOf(GstPad* pad) {
-  Held<GstPad> at(gst_pad_get_peer(pad));
-  while (at) {
-    Held<GstElement> owner(gst_pad_get_parent_element(at.get()));
-    if (owner && !IsPlainBin(owner.get())) {
-      return {std::move(at), std::move(owner)};
-    }
-    if (GST_IS_GHOST_PAD(at.get())) {  // into the bin
-      at.reset(gst_ghost_pad_get_target(GST_GHOST_PAD(at.get())));
-    } else if (GST_IS_PROXY_PAD(at.get())) {  // out of it
-      const Held<GstProxyPad> outside(
-          gst_proxy_pad_get_internal(GST_PROXY_PAD(at.get())));
-      at.reset(outside ? gst_pad_get_peer(GST_PAD(outside.get())) : nullptr);
-    } else {
-      break;
-    }
+  Held<GstPad> at(gst::PeerOf(pad, IsPlainBin));
+  Held<GstElement> owner(at ? gst_pad_get_parent_element(at.get()) : nullptr);
+  return {std::move(at), std::move(owner)};
+}
+
+// The src pads as gst.pipeline counts them: those that came by themselves in
+// the order they came, those that were asked for by their numbers.
+std::vector<Held<GstPad>> SrcPadsAsCounted(GstElement* e) {
+  std::vector<Held<GstPad>> out = SrcPads(e);
+  const auto comes = [](const auto& pad) {
+    return pad_origin(pad.get()).presence == model::PadPresence::kSometimes;
+  };
+  out.erase(std::remove_if(out.begin(), out.end(), comes), out.end());
+  for (GstPad* pad : PadsOf(e, &GstElement::srcpads)) {
+    Held<GstPad> held(pad);
+    if (comes(held)) out.push_back(std::move(held));
   }
-  return {};
+  return out;
 }
 
 bool HasSometimesTemplate(GstElementFactory* factory) {
@@ -214,11 +215,9 @@ class Built {
     Look();
   }
 
-  // Again when it has played: it can have more elements and pads then. What was
-  // written on those it had is known from before, playing can change it.
-  void Look() {
-    Match();
-    for (const One& one : all_) ReadValues(one);
+  void Played() {
+    played_ = true;
+    Look();
   }
 
   model::Imported Read() {
@@ -298,6 +297,13 @@ class Built {
     Held<GstPad> pad = nullptr;  // the sink pad; null: not linked yet
   };
 
+  // Again when it has played: it can have more elements and pads then. What was
+  // written on those it had is known from before, playing can change it.
+  void Look() {
+    Match();
+    for (const One& one : all_) ReadValues(one);
+  }
+
   // The elements in the text's order. One with a name is known by it; the
   // others of a factory were numbered as they stand in the text, the filters
   // that GStreamer added last.
@@ -374,7 +380,7 @@ class Built {
     for (std::size_t from = 0; from < all_.size(); ++from) {
       std::map<std::string, int>
           arrived;  // per template, as gst.pipeline counts them
-      for (const auto& pad : SrcPads(all_[from].element.get())) {
+      for (const auto& pad : SrcPadsAsCounted(all_[from].element.get())) {
         const PadOrigin origin = pad_origin(pad.get());
         const bool always = origin.presence == model::PadPresence::kAlways;
         const int ordinal = always ? -1 : arrived[origin.template_name]++;
@@ -440,6 +446,19 @@ class Built {
         ++late.src.ordinal;
       }
       if (!text.caps.empty()) late.caps = NormalCaps(text.caps);
+      if (joined[i].guess) {
+        const std::string guess =
+            "which pad of " + described_.elements[text.src.element].factory +
+            " goes to " + described_.elements[text.sink.element].factory +
+            " is a guess" +
+            (played_ ? ": it did not come while the command was played"
+                     : ". --probe-ms 1000 plays the command shortly to find "
+                       "out");
+        if (std::find(warnings_.begin(), warnings_.end(), guess) ==
+            warnings_.end()) {
+          warnings_.push_back(guess);
+        }
+      }
       links_.push_back(std::move(late));
     }
   }
@@ -467,6 +486,7 @@ class Built {
   std::map<GstElement*, std::map<std::string, std::string>> values_;
   std::vector<Link> links_;
   Warnings warnings_;
+  bool played_ = false;
 };
 
 // The plan from the text alone, and why GStreamer made none of it.
@@ -537,7 +557,7 @@ std::variant<model::Imported, std::string> ParseLaunch(
     stand_ins.Watch(root.get());  // what is only imported writes nothing
     unseen.Watch(root.get());
     Probe(root.get(), probe_ms, stop, warnings);
-    built.Look();
+    built.Played();
   }
   model::Imported out = built.Read();
   out.warnings.insert(out.warnings.begin(), warnings.begin(), warnings.end());

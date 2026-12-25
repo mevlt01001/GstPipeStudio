@@ -114,13 +114,19 @@ std::string KindOfPad(std::string_view name) {
   return Has(name, "subtitle") || Has(name, "text") ? "text/" : KindIn(name);
 }
 
-// The number in "sink_1" of "sink_%u"; nothing for a pad without one, or with
-// more than one.
+// The number in "sink_1" of "sink_%u"; nothing for a pad without one, with more
+// than one, or with one that is not counted ("%08x").
 std::optional<int> NumberOf(const std::string& pad,
                             const std::string& template_name) {
   const std::size_t slot = template_name.find('%');
   if (slot == std::string::npos ||
       template_name.find('%', slot + 1) != std::string::npos) {
+    return std::nullopt;
+  }
+  const std::size_t kind =
+      template_name.find_first_not_of("0123456789", slot + 1);
+  if (kind == std::string::npos ||
+      (template_name[kind] != 'u' && template_name[kind] != 'd')) {
     return std::nullopt;
   }
   int number = 0;
@@ -135,6 +141,11 @@ std::optional<int> NumberOf(const std::string& pad,
 struct Passing {
   std::vector<model::CapsStructure> structures;
   std::string kind;
+  // Those of structures that go through a pad that is always there, when others
+  // go through one that has to be asked for.
+  std::vector<model::CapsStructure> foremost = {};
+
+  bool TellsNothing() const { return structures.empty() && kind.empty(); }
 };
 
 // "audio/" of "audio/x-raw", "video/" of a single picture ("image/jpeg") too,
@@ -170,16 +181,23 @@ bool MayBe(const Passing& passing, const std::string& kind) {
       [&](const model::CapsStructure& s) { return KindOf(s.media) == kind; });
 }
 
-// How far a pad is from what passes: none when both say what they are and
-// agree, the most when they do not. Where one of them does not say it, or takes
-// sound and picture alike, the picture is the likeliest, then the sound:
-// whoever wants a file's subtitles names them.
-constexpr int kNear = 0, kApart = 4;
-int Distance(const model::PadTemplateInfo& pad, const Passing& passing) {
-  std::string mine = KindOf(pad.structures);
-  if (mine.empty()) mine = KindOfPad(pad.name);
-  const std::string other =
-      passing.structures.empty() ? passing.kind : KindOf(passing.structures);
+std::string KindOf(const Passing& passing) {
+  return passing.structures.empty() ? passing.kind : KindOf(passing.structures);
+}
+
+std::string KindOf(const model::PadTemplateInfo& pad) {
+  const std::string kind = KindOf(pad.structures);
+  return kind.empty() ? KindOfPad(pad.name) : kind;
+}
+
+// How far a pad is from what passes: kNear when both say what they are and
+// agree, kApart when they do not, kLikely where one of them does not say it or
+// takes sound and picture alike.
+enum class Distance { kNear, kLikely, kApart };
+Distance DistanceOf(const model::PadTemplateInfo& pad, const Passing& passing) {
+  using enum Distance;
+  const std::string mine = KindOf(pad);
+  const std::string other = KindOf(passing);
   if (!pad.structures.empty() && !passing.structures.empty()) {
     if (!model::MayMeet(pad.structures, passing.structures)) return kApart;
     if (!other.empty()) return kNear;
@@ -187,7 +205,35 @@ int Distance(const model::PadTemplateInfo& pad, const Passing& passing) {
     if (!MayBe(passing, mine)) return kApart;
     if (!other.empty()) return kNear;
   }
-  return mine == "video/" ? 1 : mine == "audio/" ? 2 : 3;
+  return kLikely;
+}
+
+// Which of the pads that are only likely comes first: the picture before the
+// sound, then a film's second sound track. Whoever wants its subtitles names
+// them. taken: another link has one of these pads.
+int Likelihood(const std::string& kind, bool taken) {
+  if (kind == "video/") return taken ? 6 : 1;
+  if (kind == "audio/") return taken ? 3 : 2;
+  return (kind == "text/" ? 5 : 4) + (taken ? 3 : 0);
+}
+
+// Pads whose name has a higher number are not counted from 0: it says what is
+// in them (rtpptdemux's src_96).
+constexpr int kMostCounted = 31;
+
+// Whether a pad that comes later is known by its own name only: which of its
+// template's pads it is, the name does not tell.
+bool OnlyByName(const std::string& pad, const model::PadTemplateInfo& t) {
+  if (pad.empty() || t.presence != kSometimes ||
+      !model::IsTemplateName(t.name)) {
+    return false;
+  }
+  return NumberOf(pad, t.name).value_or(kMostCounted + 1) > kMostCounted;
+}
+
+// "3" of "src_3"; "" for a name without a number.
+std::string LastNumber(const std::string& pad) {
+  return pad.substr(pad.find_last_not_of("0123456789") + 1);
 }
 
 // How many words two names begin with alike: 2 of recv_rtp_sink_0 and
@@ -213,12 +259,15 @@ class Joiner {
   }
 
   std::vector<Joined> Join() {
-    std::vector<model::PadTemplateInfo> srcs, sinks;
-    for (const Described::Link& l : described_.links) {
-      srcs.push_back(Template(l, true));
-      Use(l.src.element, srcs.back().name, l);
-      sinks.push_back(Template(l, false));
-      Use(l.sink.element, sinks.back().name, l);
+    // The surest first, so that no other link takes their pads: those that the
+    // text names, then those that fit what passes, then the likely ones.
+    std::vector<Side> srcs(described_.links.size());
+    std::vector<Side> sinks(described_.links.size());
+    for (const auto surely : {Surely::kNamed, Surely::kNear, Surely::kLikely}) {
+      for (std::size_t i = 0; i < described_.links.size(); ++i) {
+        Choose(described_.links[i], true, surely, srcs[i]);
+        Choose(described_.links[i], false, surely, sinks[i]);
+      }
     }
     const std::vector<int> src_numbers = Numbers(srcs, true);
     const std::vector<int> sink_numbers = Numbers(sinks, false);
@@ -233,19 +282,74 @@ class Joiner {
         return name.empty() ? pad.name : name;
       };
       Joined& joined = out.emplace_back();
-      joined.requested = srcs[i].presence == kRequest;
+      const model::PadTemplateInfo& src = srcs[i].pad;
+      const model::PadTemplateInfo& sink = sinks[i].pad;
+      joined.requested = src.presence == kRequest;
       joined.src = model::SrcKeyOf(
-          "", pad_name(l.src, srcs[i], src_numbers[i]), srcs[i].name,
-          srcs[i].presence == kAlways,
+          "", pad_name(l.src, src, src_numbers[i]),
+          OnlyByName(l.src.pad, src) ? l.src.pad : src.name,
+          src.presence == kAlways,
           joined.requested ? Rank(src_numbers, srcs, i) : src_numbers[i]);
-      joined.sink_pad = pad_name(l.sink, sinks[i], sink_numbers[i]);
-      joined.sink = model::SinkKeyOf("", joined.sink_pad, sinks[i].name,
-                                     sinks[i].presence);
+      joined.sink_pad = pad_name(l.sink, sink, sink_numbers[i]);
+      joined.sink =
+          model::SinkKeyOf("", joined.sink_pad, sink.name, sink.presence);
+      joined.guess = IsGuess(l, srcs, i);
     }
     return out;
   }
 
  private:
+  enum class Surely { kNamed, kNear, kLikely };
+  struct Side {  // one end of a link
+    model::PadTemplateInfo pad;
+    bool chosen = false;
+    bool near = false;  // it fits what passes, and both say what that is
+  };
+
+  void Choose(const Described::Link& link, bool is_src, Surely surely,
+              Side& side) {
+    if (side.chosen) return;
+    if (surely == Surely::kNamed && EndOf(link, is_src).pad.empty()) return;
+    side = Nearest(link, is_src);
+    side.chosen = surely != Surely::kNear || side.near;
+    if (side.chosen) Use(EndOf(link, is_src).element, side.pad.name, link);
+  }
+
+  // Whether another pad than the chosen one, of those that come later, may be
+  // the one that is meant.
+  bool IsGuess(const Described::Link& link, const std::vector<Side>& srcs,
+               std::size_t of) const {
+    const Side& src = srcs[of];
+    if (!link.src.pad.empty() || src.near || src.pad.presence != kSometimes) {
+      return false;
+    }
+    if (!KindOf(src.pad).empty()) {
+      return std::ranges::count_if(
+                 pads_[link.src.element], [](const model::PadTemplateInfo& t) {
+                   return t.is_src && t.presence == kSometimes;
+                 }) > 1;
+    }
+    // It gives anything (decodebin): a film's picture comes before its sound.
+    if (Wants(link) < 2) return false;
+    for (std::size_t i = 0; i < srcs.size(); ++i) {
+      const Described::Link& other = described_.links[i];
+      if (other.src.element == link.src.element &&
+          srcs[i].pad.name == src.pad.name && Wants(other) == 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // What is wanted behind a link: 0 a picture, 1 anything, 2 sound, 3 words.
+  int Wants(const Described::Link& link) const {
+    const std::string kind = KindOf(PassingAt(link, false));
+    return kind == "video/"   ? 0
+           : kind == "audio/" ? 2
+           : kind == "text/"  ? 3
+                              : 1;
+  }
+
   const Described::End& EndOf(const Described::Link& l, bool is_src) const {
     return is_src ? l.src : l.sink;
   }
@@ -271,17 +375,16 @@ class Joiner {
   }
 
   // The template of a link's src or sink pad.
-  model::PadTemplateInfo Template(const Described::Link& link,
-                                  bool is_src) const {
+  Side Nearest(const Described::Link& link, bool is_src) const {
     const std::size_t element = EndOf(link, is_src).element;
     const std::string& pad = EndOf(link, is_src).pad;
     std::vector<const model::PadTemplateInfo*> mine;
     for (const model::PadTemplateInfo& t : pads_[element]) {
       if (t.is_src != is_src) continue;
-      if (!pad.empty() && model::FitsTemplate(pad, t.name)) return t;
+      if (!pad.empty() && model::FitsTemplate(pad, t.name)) return {t};
       mine.push_back(&t);
     }
-    if (!pad.empty()) return Named(pad, is_src);
+    if (!pad.empty()) return {Named(pad, is_src)};
     const auto links =
         std::ranges::count_if(described_.links, [&](const Described::Link& l) {
           return EndOf(l, is_src).element == element;
@@ -289,20 +392,25 @@ class Joiner {
     if (mine.empty() || (!known_[element] && links > 1 && mine.size() == 1 &&
                          mine[0]->presence == kAlways)) {
       // It is not known, and one pad is not enough for all its links.
-      return Named(
-          std::string(is_src ? "src" : "sink") + (links > 1 ? "_0" : ""),
-          is_src);
+      return {
+          Named(std::string(is_src ? "src" : "sink") + (links > 1 ? "_0" : ""),
+                is_src)};
     }
     const Passing passing = PassingAt(link, !is_src);
-    // The nearest; of those that are only likely, one that no link has yet.
-    return **std::ranges::min_element(
+    const auto away = [&passing](const model::PadTemplateInfo& t) {
+      return !passing.foremost.empty() && !t.structures.empty() &&
+             !model::MayMeet(t.structures, passing.foremost);
+    };
+    const model::PadTemplateInfo& nearest = **std::ranges::min_element(
         mine, {}, [&](const model::PadTemplateInfo* t) {
-          const int distance = Distance(*t, passing);
+          const Distance distance = DistanceOf(*t, passing);
           const bool used = Used(element, t->name);
-          return std::tuple(used && t->presence == kAlways, distance == kApart,
-                            used && distance != kNear, distance,
-                            -Likeness(*t, element));
+          return std::tuple(
+              used && t->presence == kAlways, distance,
+              distance == Distance::kLikely ? Likelihood(KindOf(*t), used) : 0,
+              -Likeness(*t, element), away(*t));
         });
+    return {nearest, false, DistanceOf(nearest, passing) == Distance::kNear};
   }
 
   // "src_3" of an element that is not known: "src_%u".
@@ -341,67 +449,129 @@ class Joiner {
   // what is behind an element that makes something else of it (decodebin) only
   // the kind is told.
   Passing PassingAt(const Described::Link& link, bool above) const {
-    const Described::Link* at = &link;
-    bool made_anew = false;
-    for (std::size_t steps = 0; at && steps < described_.links.size();
-         ++steps) {
-      if (!at->caps.empty()) return {{}, KindOf(at->caps)};
-      const std::size_t element = EndOf(*at, above).element;
-      Passing passing;
-      bool anything = false;
-      const auto choices = Choices(*at, above);
-      for (const model::PadTemplateInfo* t : choices) {
-        anything = anything || t->structures.empty();
-        passing.structures.insert(passing.structures.end(),
-                                  t->structures.begin(), t->structures.end());
+    std::set<const Described::Link*> seen;
+    return Passed(link, above, false, seen);
+  }
+
+  Passing Passed(const Described::Link& at, bool above, bool made_anew,
+                 std::set<const Described::Link*>& seen) const {
+    if (!seen.insert(&at).second) return {};
+    if (!at.caps.empty()) return {{}, KindOf(at.caps)};
+    const std::size_t element = EndOf(at, above).element;
+    if (const std::string caps = FilterOf(described_.elements[element]);
+        !caps.empty()) {
+      return {{}, KindOf(caps)};
+    }
+    Passing passing;
+    bool anything = false;
+    const auto choices = Choices(at, above);
+    for (const model::PadTemplateInfo* t : choices) {
+      anything = anything || t->structures.empty();
+      for (auto* into : {&passing.structures, &passing.foremost}) {
+        if (into == &passing.foremost && t->presence != kAlways) continue;
+        into->insert(into->end(), t->structures.begin(), t->structures.end());
       }
-      if (anything) passing.structures.clear();
-      if (!passing.structures.empty()) {
-        return made_anew ? Passing{{}, KindOf(passing.structures)} : passing;
-      }
-      if (choices.size() == 1) passing.kind = KindOfPad(choices.front()->name);
-      if (passing.kind.empty()) {
-        passing.kind = KindIn(described_.elements[element].factory);
-      }
-      if (!passing.kind.empty()) return passing;
-      made_anew =
-          made_anew || std::ranges::any_of(pads_[element],
-                                           [](const model::PadTemplateInfo& t) {
-                                             return t.presence == kSometimes;
-                                           });
-      const auto next = std::ranges::find_if(
-          described_.links,
-          [&](const auto& l) { return EndOf(l, !above).element == element; });
-      at = next == described_.links.end() ? nullptr : &*next;
+    }
+    if (anything) passing.structures.clear();
+    if (!passing.structures.empty()) {
+      return made_anew ? Passing{{}, KindOf(passing.structures)} : passing;
+    }
+    passing.foremost.clear();
+    if (choices.size() == 1) passing.kind = KindOfPad(choices.front()->name);
+    if (passing.kind.empty()) {
+      passing.kind = KindIn(described_.elements[element].factory);
+    }
+    if (!passing.kind.empty()) return passing;
+    made_anew =
+        made_anew || std::ranges::any_of(pads_[element],
+                                         [](const model::PadTemplateInfo& t) {
+                                           return t.presence == kSometimes;
+                                         });
+    for (const Described::Link* next : Onward(at, above)) {
+      Passing further = Passed(*next, above, made_anew, seen);
+      if (!further.TellsNothing()) return further;
     }
     return {};
   }
 
+  // The caps that a capsfilter written as an element lets through.
+  static std::string FilterOf(const Described::Element& element) {
+    const auto caps = element.props.find("caps");
+    return element.factory == "capsfilter" && caps != element.props.end()
+               ? caps->second
+               : "";
+  }
+
+  // The links on the other side of the element that a link comes to. What goes
+  // into the second input of several comes out of the second output
+  // (multiqueue).
+  std::vector<const Described::Link*> Onward(const Described::Link& at,
+                                             bool above) const {
+    const std::size_t element = EndOf(at, above).element;
+    std::vector<const Described::Link*> beside, onward;
+    for (const Described::Link& l : described_.links) {
+      if (EndOf(l, above).element == element) beside.push_back(&l);
+      if (EndOf(l, !above).element == element) onward.push_back(&l);
+    }
+    if (beside.size() < 2 || onward.size() < 2) return onward;
+    const std::string number = LastNumber(EndOf(at, above).pad);
+    for (const Described::Link* l : onward) {
+      if (!number.empty() && LastNumber(EndOf(*l, !above).pad) == number) {
+        return {l};
+      }
+    }
+    const auto place = static_cast<std::size_t>(std::ranges::find(beside, &at) -
+                                                beside.begin());
+    if (place < onward.size()) return {onward[place]};
+    return onward;
+  }
+
   // Each pad's number among those of its template: the one it is named with, or
-  // the next one free when the link is made.
-  std::vector<int> Numbers(const std::vector<model::PadTemplateInfo>& pads,
-                           bool is_src) const {
-    std::map<std::pair<std::size_t, std::string>, int> next;
-    std::vector<int> out;
-    for (std::size_t i = 0; i < pads.size(); ++i) {
+  // the next one free. Pads that come later are not asked for in the text's
+  // order: a number that is named further on is not free either, and where a
+  // template gives anything (decodebin) the picture is the first.
+  std::vector<int> Numbers(const std::vector<Side>& sides, bool is_src) const {
+    using Key = std::pair<std::size_t, std::string>;
+    std::map<Key, std::set<int>> named;
+    std::vector<std::pair<int, std::size_t>> order;
+    for (std::size_t i = 0; i < sides.size(); ++i) {
       const Described::End& end = EndOf(described_.links[i], is_src);
-      int& free = next[{end.element, pads[i].name}];
-      const int number = NumberOf(end.pad, pads[i].name).value_or(free);
-      free = std::max(free, number + 1);
-      out.push_back(number);
+      const model::PadTemplateInfo& pad = sides[i].pad;
+      const bool comes = pad.presence == kSometimes;
+      if (const auto number = NumberOf(end.pad, pad.name); comes && number) {
+        named[{end.element, pad.name}].insert(*number);
+      }
+      order.emplace_back(comes && is_src && KindOf(pad).empty()
+                             ? Wants(described_.links[i])
+                             : 0,
+                         i);
+    }
+    std::ranges::sort(order);
+    std::map<Key, int> next;
+    std::vector<int> out(sides.size());
+    for (const auto& [wanted, i] : order) {
+      const Described::End& end = EndOf(described_.links[i], is_src);
+      const model::PadTemplateInfo& pad = sides[i].pad;
+      if (OnlyByName(end.pad, pad)) continue;
+      const Key key{end.element, pad.name};
+      int& free = next[key];
+      while (named[key].contains(free)) ++free;
+      out[i] = NumberOf(end.pad, pad.name).value_or(free);
+      if (end.pad.empty() || pad.presence != kSometimes) {
+        free = std::max(free, out[i] + 1);
+      }
     }
     return out;
   }
 
   // How many pads of the same template have a lower number: Request pads count
   // from 0 without a gap.
-  int Rank(const std::vector<int>& numbers,
-           const std::vector<model::PadTemplateInfo>& pads,
+  int Rank(const std::vector<int>& numbers, const std::vector<Side>& srcs,
            std::size_t of) const {
     int rank = 0;
-    for (std::size_t i = 0; i < pads.size(); ++i) {
+    for (std::size_t i = 0; i < srcs.size(); ++i) {
       if (described_.links[i].src.element == described_.links[of].src.element &&
-          pads[i].name == pads[of].name && numbers[i] < numbers[of]) {
+          srcs[i].pad.name == srcs[of].pad.name && numbers[i] < numbers[of]) {
         ++rank;
       }
     }

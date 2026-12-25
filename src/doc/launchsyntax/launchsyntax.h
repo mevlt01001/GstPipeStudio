@@ -69,6 +69,9 @@ struct Joined {
   model::SinkPadKey sink;
   bool requested = false;  // src is a Request pad
   std::string sink_pad;    // its name: "sink_1" where sink is "sink_%u"
+  // The text does not tell which of the pads that come later it is: only the
+  // stream does.
+  bool guess = false;
 };
 // The pads of every link, in the links' order. For an element that templates_of
 // does not know they are the ones it usually has.

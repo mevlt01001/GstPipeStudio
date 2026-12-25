@@ -9,11 +9,13 @@
 #include <map>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include <gst/gst.h>
 
 #include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
+#include "os/files/files.h"
 #include "testing/check.h"
 
 namespace gst = gps::gst;
@@ -204,6 +206,70 @@ int main(int argc, char** argv) {
   GPS_CHECK(p.plan.elements.size() == 3 && p.plan.links.size() == 2 &&
             !p.warnings.empty());
   for (const auto& w : p.warnings) GPS_CHECK(Contains(w, "probe"));
+
+  std::puts("-- pads that come by themselves count as they come");
+  {
+    // An Ogg stream's pad is named after a random number: of eight files some
+    // name the picture after the sound, which comes second.
+    const gps::os::TempFolder tmp("gps-parse");
+    const std::string ogg = tmp.path() + "/a.ogg";
+    for (int i = 0; i < 8; ++i) {
+      GstElement* writes = gst_parse_launch(
+          ("oggmux name=m ! filesink location=" + ogg +
+           " videotestsrc num-buffers=10 ! theoraenc ! m. "
+           "audiotestsrc num-buffers=10 ! audioconvert ! vorbisenc ! m.")
+              .c_str(),
+          nullptr);
+      GPS_CHECK(writes != nullptr);
+      if (!writes) break;
+      gst_element_set_state(writes, GST_STATE_PLAYING);
+      GstBus* bus = gst_element_get_bus(writes);
+      GstMessage* end = gst_bus_timed_pop_filtered(
+          bus, 10 * GST_SECOND,
+          static_cast<GstMessageType>(GST_MESSAGE_EOS | GST_MESSAGE_ERROR));
+      GPS_CHECK(end && GST_MESSAGE_TYPE(end) == GST_MESSAGE_EOS);
+      if (end) gst_message_unref(end);
+      gst_object_unref(bus);
+      gst_element_set_state(writes, GST_STATE_NULL);
+      std::vector<std::string> came;
+      GstElement* reads = gst_parse_launch(
+          ("filesrc location=" + ogg + " ! oggdemux name=d").c_str(), nullptr);
+      GstElement* demux = gst_bin_get_by_name(GST_BIN(reads), "d");
+      g_signal_connect(
+          demux, "pad-added",
+          G_CALLBACK(+[](GstElement*, GstPad* pad, gpointer to) {
+            GstCaps* caps = gst_pad_get_current_caps(pad);
+            static_cast<std::vector<std::string>*>(to)->push_back(
+                gst_structure_get_name(gst_caps_get_structure(caps, 0)));
+            gst_caps_unref(caps);
+          }),
+          &came);
+      gst_element_set_state(reads, GST_STATE_PAUSED);
+      for (int wait = 0; wait < 200 && came.size() < 2; ++wait) {
+        g_usleep(10'000);
+      }
+      gst_element_set_state(reads, GST_STATE_NULL);
+      gst_object_unref(demux);
+      gst_object_unref(reads);
+      GPS_CHECK_EQ(came.size(), size_t(2));
+      if (came.size() < 2) break;
+      p = Parsed("filesrc location=" + ogg +
+                     " ! oggdemux name=d d. ! queue ! theoradec ! fakesink "
+                     "d. ! queue ! vorbisdec ! fakesink",
+                 1000);
+      std::map<std::string, std::string> goes;  // the queue, to its decoder
+      for (const auto& l : p.plan.links) goes[l.src.element] = l.sink.element;
+      for (const auto& l : p.plan.links) {
+        if (l.src.ordinal < 0) continue;
+        const std::string decoder = goes[l.sink.element];
+        GPS_CHECK_EQ(
+            came.at(static_cast<size_t>(l.src.ordinal)),
+            std::string(Contains(decoder, "theora") ? "video/x-theora"
+                                                    : "audio/x-vorbis"));
+      }
+      gst_object_unref(writes);
+    }
+  }
 
   std::puts("-- one element alone, a bin of an element's own included");
   p = Parsed("videotestsrc num-buffers=2");
