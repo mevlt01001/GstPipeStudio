@@ -30,6 +30,7 @@ if grep -q '\[error\]' <<<"$SAID"; then
     echo "diagrams.sh: a diagram was not made; was $BUILD configured in this folder?" >&2
     exit 1
 fi
+scripts/sort_diagrams.py docs/diagrams/*.puml
 echo "diagrams.sh: docs/diagrams/ made"
 
 if [ $CHECK = 1 ] && [ -n "$(git status --porcelain -- docs/diagrams)" ]; then
