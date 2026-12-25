@@ -86,10 +86,14 @@ def scripted(m, folder):
     check(tried["framesOut"] == 40 and len(tried["meanAfter"]) == 3 and tried["summary"], f"tried: {tried}")
 
 
-def cancelled(m):
+def cancelled(m, folder):
     print("-- a build nobody waits for")
     code = m.tool("get_custom_plugin_code", id="tint")["code"]
-    m.tool("update_custom_plugin_code", id="tint", source=code.replace("// gps:hole helpers\n", "// gps:hole helpers\n// again\n"))
+    # the compiler waits for this file, however fast the computer is
+    never = os.path.join(folder, "never.h")
+    os.mkfifo(never)
+    m.tool("update_custom_plugin_code", id="tint",
+           source=code.replace("// gps:hole helpers\n", f'// gps:hole helpers\n#include "{never}"\n'))
     m.last += 1
     m.send("tools/call", {"name": "build_custom_plugin", "arguments": {"id": "tint"}}, m.last)
     time.sleep(1)
@@ -97,6 +101,7 @@ def cancelled(m):
     m.send("notifications/cancelled", {"requestId": m.last})
     state = next(p for p in m.tool("list_custom_plugins")["plugins"] if p["id"] == "tint")  # the next one is answered, and nothing before it
     check(time.monotonic() - began < 5 and state["state"] == "needs-build", f"stopped: {state}")
+    m.tool("update_custom_plugin_code", id="tint", source=code.replace("// gps:hole helpers\n", "// gps:hole helpers\n// again\n"))
     m.tool("build_custom_plugin", id="tint")
 
 
@@ -122,7 +127,7 @@ def main():
         m.ask("initialize", {"protocolVersion": "2025-06-18", "clientInfo": {"name": "test", "version": "1"}, "capabilities": {}})
         element(m, folder)
         scripted(m, folder)
-        cancelled(m)
+        cancelled(m, folder)
         package(m, folder)
         code, rest, err = m.end()
         check(code == 0 and not rest, f"a clean end: {code} {rest} {err[-500:]}")
