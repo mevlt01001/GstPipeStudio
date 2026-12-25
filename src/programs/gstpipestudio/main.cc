@@ -107,7 +107,9 @@ int main(int argc, char** argv) {
        places.backups,
        places.projects,
        places.trash,
-       places.home + "/workspace/GstPipeStudio",
+       places.home +
+           (os::Exists(places.home + "/workspace") ? "/workspace" : "") +
+           "/GstPipeStudio",
        places.window,
        {{places.home, places.agent_plugin},
         os::Exists(places.mcp) ? places.mcp : ""},
