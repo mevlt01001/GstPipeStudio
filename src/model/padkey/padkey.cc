@@ -82,15 +82,17 @@ bool IsTemplateName(const std::string& pad_name) {
 bool FitsTemplate(const std::string& pad_name,
                   const std::string& template_name) {
   const size_t slot = template_name.find('%');
-  if (slot == std::string::npos || slot + 1 >= template_name.size()) {
-    return pad_name == template_name;
-  }
+  if (slot == std::string::npos) return pad_name == template_name;
+  // "%u", "%08x": behind the width is what stands there.
+  const size_t letter = template_name.find_first_not_of("0123456789", slot + 1);
+  if (letter == std::string::npos) return pad_name == template_name;
   if (pad_name.compare(0, slot, template_name, 0, slot) != 0) return false;
-  const bool number = template_name[slot + 1] != 's';
-  const std::string rest = template_name.substr(slot + 2);
+  const char what = template_name[letter];
+  const std::string rest = template_name.substr(letter + 1);
   for (size_t end = slot;
        end < pad_name.size();) {  // one character more in the slot each time
-    if (number && !std::isdigit(static_cast<unsigned char>(pad_name[end]))) {
+    const auto one = static_cast<unsigned char>(pad_name[end]);
+    if (what == 'x' ? !std::isxdigit(one) : what != 's' && !std::isdigit(one)) {
       return false;
     }
     if (FitsTemplate(pad_name.substr(++end), rest)) return true;

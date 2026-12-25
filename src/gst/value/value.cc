@@ -209,6 +209,26 @@ model::PadPresence PresenceOf(GstPadPresence p) {
                                 : model::PadPresence::kSometimes;
 }
 
+namespace {
+
+// A template of pads that come later, which gives such a name; or nullptr.
+const GstPadTemplate* LateTemplate(GstElement* element, GstPad* pad) {
+  const GList* all =
+      gst_element_class_get_pad_template_list(GST_ELEMENT_GET_CLASS(element));
+  for (; all; all = all->next) {
+    const auto* tmpl = static_cast<const GstPadTemplate*>(all->data);
+    if (GST_PAD_TEMPLATE_PRESENCE(tmpl) == GST_PAD_SOMETIMES &&
+        GST_PAD_TEMPLATE_DIRECTION(tmpl) == GST_PAD_DIRECTION(pad) &&
+        model::FitsTemplate(GST_PAD_NAME(pad),
+                            GST_PAD_TEMPLATE_NAME_TEMPLATE(tmpl))) {
+      return tmpl;
+    }
+  }
+  return nullptr;
+}
+
+}  // namespace
+
 PadOrigin pad_origin(GstPad* pad) {
   PadOrigin origin{GST_PAD_NAME(pad), model::PadPresence::kSometimes};
   if (GstPadTemplate* tmpl = gst_pad_get_pad_template(pad)) {
@@ -219,6 +239,8 @@ PadOrigin pad_origin(GstPad* pad) {
     if (GstPadTemplate* named = gst_element_class_get_pad_template(
             GST_ELEMENT_GET_CLASS(element), GST_PAD_NAME(pad))) {
       origin.presence = PresenceOf(GST_PAD_TEMPLATE_PRESENCE(named));
+    } else if (const GstPadTemplate* late = LateTemplate(element, pad)) {
+      origin.template_name = GST_PAD_TEMPLATE_NAME_TEMPLATE(late);
     }
     gst_object_unref(element);
   }

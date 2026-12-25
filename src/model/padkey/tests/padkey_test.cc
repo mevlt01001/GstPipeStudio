@@ -75,6 +75,9 @@ int main() {
             FitsTemplate("src_a1", "src_%s"));
   GPS_CHECK(FitsTemplate("recv_rtp_src_0_77_96", "recv_rtp_src_%u_%u_%u") &&
             FitsTemplate("sink", "sink"));
+  GPS_CHECK(FitsTemplate("src_1a6f0ea4", "src_%08x") &&
+            FitsTemplate("video_0_00041", "video_%01x_%05x") &&
+            !FitsTemplate("src_1a6g", "src_%08x"));
   for (const char* other :
        {"sink_", "sink_x", "sink_3x", "src_3", "sink", "xsink_3"}) {
     GPS_CHECK(!FitsTemplate(other, "sink_%u"));
