@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "gst/base/init.h"
 
@@ -58,6 +59,40 @@ GstPad* RequestPad(GstElement* element, const std::string& name) {
 #else
   return gst_element_get_request_pad(element, name.c_str());
 #endif
+}
+
+std::vector<GstPad*> PadsOf(GstElement* element,
+                            GList* GstElement::* direction) {
+  std::vector<GstPad*> out;
+  GST_OBJECT_LOCK(element);
+  for (GList* l = element->*direction; l; l = l->next) {
+    out.push_back(GST_PAD(gst_object_ref(l->data)));
+  }
+  GST_OBJECT_UNLOCK(element);
+  return out;
+}
+
+GstPad* PeerOf(GstPad* pad, bool (*is_only_around)(GstElement* bin)) {
+  GstPad* at = gst_pad_get_peer(pad);
+  while (at) {
+    GstElement* owner = gst_pad_get_parent_element(at);
+    const bool there = owner && !is_only_around(owner);
+    if (owner) gst_object_unref(owner);
+    if (there) return at;
+    GstPad* next = nullptr;
+    if (GST_IS_GHOST_PAD(at)) {  // into the bin
+      next = gst_ghost_pad_get_target(GST_GHOST_PAD(at));
+    } else if (GST_IS_PROXY_PAD(at)) {  // out of it
+      if (GstProxyPad* outside =
+              gst_proxy_pad_get_internal(GST_PROXY_PAD(at))) {
+        next = gst_pad_get_peer(GST_PAD(outside));
+        gst_object_unref(outside);
+      }
+    }
+    gst_object_unref(at);
+    at = next;
+  }
+  return nullptr;
 }
 
 bool Deserialize(GValue* value, const std::string& text, GParamSpec* spec) {

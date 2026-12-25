@@ -277,6 +277,12 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
     r = Run(e, p, {}, 500);
     GPS_CHECK_EQ(std::string(Name(r.end)), std::string("timeout"));
     GPS_CHECK(r.ms < 5000);
+
+    // Nor is it known then which pads would have come.
+    p.elements = {El("s", "appsrc"), El("d", "decodebin"), El("k", "fakesink")};
+    p.links = {Ln("s", "src", "d", "sink"), Ln("d", "src_%u#0", "k", "sink")};
+    r = Run(e, p, {}, 500);
+    GPS_CHECK_EQ(std::string(Name(r.end)) + r.message, std::string("timeout"));
   }
 
   // run_unknown_factory
@@ -403,6 +409,70 @@ inline void RunCases(engine::Engine& e, const std::string& tmp) {
   }
 
   std::remove(out.c_str());
+}
+
+// What a stop leaves: files that are whole, and errors that are still told.
+inline void EndingCases(engine::Engine& e, const std::string& tmp) {
+  std::puts("-- a stop, and what it leaves");
+  // A file that cannot be written is told, however soon the stop comes.
+  Plan p;
+  p.elements = {El("v", "videotestsrc", {{"num-buffers", "100"}}),
+                El("f", "filesink", {{"location", "/nonexistent/x"}})};
+  p.links = {Ln("v", "src", "f", "sink")};
+  auto r = Run(e, p, {}, 1);
+  GPS_CHECK(r.end == End::kError && r.element == "f" &&
+            Contains(r.message, "Could not open file"));
+
+  // The background stays behind the film until the film has ended. The film's
+  // queue is full at the stop: the mixer behind it is slow.
+  const std::string raw = tmp + "/mixed.raw";
+  const std::string small = "video/x-raw,width=16,height=16,framerate=25/1";
+  p = {};
+  p.elements = {
+      El("back", "videotestsrc", {{"num-buffers", "1"}, {"pattern", "white"}}),
+      El("again", "imagefreeze"),
+      El("film", "videotestsrc", {{"pattern", "black"}}),
+      El("q", "queue", {{"max-size-buffers", "40"}}),
+      El("mix", "compositor", {{"background", "black"}}),
+      El("slow", "identity", {{"sleep-time", "5000"}}),
+      El("f", "filesink", {{"location", raw}})};
+  p.links = {
+      Ln("back", "src", "again", "sink", "video/x-raw,width=32,height=32"),
+      Ln("again", "src", "mix", "sink_%u"),
+      Ln("film", "src", "q", "sink", small),
+      Ln("q", "src", "mix", "sink_%u"),
+      Ln("mix", "src", "slow", "sink",
+         "video/x-raw,format=RGB,width=32,height=32"),
+      Ln("slow", "src", "f", "sink")};
+  r = Run(e, p, {}, 700);
+  GPS_CHECK_EQ(std::string(Name(r.end)) + r.message, std::string("timeout"));
+  const std::string bytes = gps::os::ReadFile(raw).value_or("");
+  constexpr std::size_t kMixed = 32 * 32 * 3;
+  GPS_CHECK(bytes.size() > 40 * kMixed && bytes.size() % kMixed == 0);
+  int without = 0;
+  for (std::size_t at = kMixed; at <= bytes.size(); at += kMixed) {
+    if (static_cast<unsigned char>(bytes[at - 1]) < 200) ++without;
+  }
+  GPS_CHECK_EQ(without, 0);
+  std::remove(raw.c_str());
+
+  // A writer that keeps all until the end: nothing comes to the file, but what
+  // is before it still works.
+  const std::string whole = tmp + "/whole.mp4";
+  p = {};
+  p.elements = {El("v", "videotestsrc"),
+                El("q", "queue", {{"max-size-buffers", "16"}}),
+                El("slow", "identity", {{"sleep-time", "200000"}}),
+                El("j", "jpegenc"),
+                El("m", "qtmux", {{"faststart", "true"}}),
+                El("f", "filesink", {{"location", whole}})};
+  p.links = {Ln("v", "src", "q", "sink"), Ln("q", "src", "slow", "sink"),
+             Ln("slow", "src", "j", "sink"), Ln("j", "src", "m", "video_%u"),
+             Ln("m", "src", "f", "sink")};
+  r = Run(e, p, {}, 500);
+  GPS_CHECK_EQ(std::string(Name(r.end)) + r.message, std::string("timeout"));
+  GPS_CHECK(Contains(gps::os::ReadFile(whole).value_or(""), "moov"));
+  std::remove(whole.c_str());
 }
 
 // The registry's questions and validation.
@@ -682,6 +752,7 @@ inline void RefreshCases(engine::Engine& e, const std::string& tmp) {
 // Everything; the caller finishes with gps::testing::finish.
 inline void EngineContract(engine::Engine& e, const std::string& tmp) {
   RunCases(e, tmp);
+  EndingCases(e, tmp);
   CatalogCases(e);
   ValidateCases(e);
   MetricsCases(e);

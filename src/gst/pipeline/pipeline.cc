@@ -3,8 +3,6 @@
 #include "gst/pipeline/pipeline.h"
 
 #include <algorithm>
-#include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <deque>
 #include <functional>
@@ -14,8 +12,6 @@
 #include <optional>
 #include <set>
 #include <string>
-#include <string_view>
-#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -23,6 +19,7 @@
 #include "gst/base/gst.h"
 #include "gst/base/log.h"
 #include "gst/mismatch/mismatch.h"
+#include "gst/pipeline/ending.h"
 #include "gst/pipeline/frames.h"
 #include "gst/pipeline/inbin.h"
 #include "gst/pipeline/meter.h"
@@ -102,18 +99,6 @@ Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
           taker.empty()};
 }
 
-// The element's pads of one direction now; each is a reference of the caller's.
-std::vector<GstPad*> PadsOf(GstElement* element,
-                            GList* GstElement::* direction) {
-  std::vector<GstPad*> out;
-  GST_OBJECT_LOCK(element);
-  for (GList* l = element->*direction; l; l = l->next) {
-    out.push_back(GST_PAD(gst_object_ref(l->data)));
-  }
-  GST_OBJECT_UNLOCK(element);
-  return out;
-}
-
 bool Comes(GstPadPresence how, GstElement* element,
            const std::string& template_name) {
   GstPadTemplate* t =
@@ -150,220 +135,6 @@ GstPad* RequestPadOrNumbered(GstElement* element,
 
 }  // namespace
 
-namespace {
-
-constexpr std::string_view kAppSrc = "GstAppSrc";
-
-// Whether an EOS has yet to go through a source's pad. None goes through one
-// that is read (filesrc's, by a demuxer): the reader is told that nothing more
-// comes.
-bool Open(GstPad* pad) {
-  return gst_pad_is_linked(pad) && GST_PAD_MODE(pad) != GST_PAD_MODE_PULL &&
-         !GST_PAD_IS_EOS(pad);
-}
-
-gboolean NotEnded(GstElement*, GstPad* pad, gpointer all_ended) {
-  if (Open(pad)) *static_cast<bool*>(all_ended) = false;
-  return TRUE;
-}
-
-// Only the loop that pushes a source's buffers can stand between taking an EOS
-// and giving it on.
-gboolean GivesOn(GstElement*, GstPad* pad, gpointer one_does) {
-  if (Open(pad) && gst_pad_get_task_state(pad) == GST_TASK_STARTED) {
-    *static_cast<bool*>(one_does) = true;
-  }
-  return TRUE;
-}
-
-bool HasProperty(GstElement* element, const char* name) {
-  return g_object_class_find_property(G_OBJECT_GET_CLASS(element), name) !=
-         nullptr;
-}
-
-// Something came into it, and nothing more does.
-bool InputsEnded(GstElement* element) {
-  bool any = false, all = true;
-  for (GstPad* pad : PadsOf(element, &GstElement::sinkpads)) {
-    any = any || GST_PAD_IS_EOS(pad);
-    all = all && !Open(pad);
-    gst_object_unref(pad);
-  }
-  return any && all;
-}
-
-// What a pad gave last.
-struct Given {
-  GstBuffer* last = nullptr;
-};
-
-// An element that gives one picture again and again (imagefreeze) would go on
-// for ever: its input ended long ago. It hears that nobody wants more, and ends
-// as if the element behind it had said so.
-GstPadProbeReturn EndRepeats(GstPad* pad, GstPadProbeInfo* info,
-                             gpointer given) {
-  GstBuffer*& last = static_cast<Given*>(given)->last;
-  GstBuffer* now = GST_PAD_PROBE_INFO_BUFFER(info);
-  const bool again =
-      last && gst_buffer_n_memory(last) > 0 && gst_buffer_n_memory(now) > 0 &&
-      gst_buffer_peek_memory(last, 0) == gst_buffer_peek_memory(now, 0);
-  gst_buffer_replace(&last, now);
-  if (!again || gst_pad_get_task_state(pad) != GST_TASK_STARTED) {
-    return GST_PAD_PROBE_OK;
-  }
-  GstElement* element = gst_pad_get_parent_element(pad);
-  const bool ended = element && InputsEnded(element);
-  if (element) gst_object_unref(element);
-  if (!ended) return GST_PAD_PROBE_OK;
-  // A pad that has given an EOS answers the next buffer so. (What the probe
-  // itself would answer is not looked at: measured with GStreamer 1.20.3.)
-  gst_pad_push_event(pad, gst_event_new_eos());
-  return GST_PAD_PROBE_DROP;
-}
-
-gboolean HasGiven(GstElement*, GstPad* pad, gpointer given) {
-  // It is told right before the first buffer.
-  GstEvent* segment = gst_pad_get_sticky_event(pad, GST_EVENT_SEGMENT, 0);
-  if (!segment) return TRUE;
-  gst_event_unref(segment);
-  *static_cast<bool*>(given) = true;
-  return FALSE;
-}
-
-// These are for gst_iterator_foreach: one element, at any depth. Not only a
-// source: one that is read tells no segment, the reader behind it does.
-void AddBegun(const GValue* item, gpointer begun) {
-  gst_element_foreach_src_pad(GST_ELEMENT(g_value_get_object(item)), HasGiven,
-                              begun);
-}
-
-// Whether a source has given something. One that is read does not tell.
-bool HasBegun(GstElement* source) {
-  bool begun = false;
-  gst_element_foreach_src_pad(source, HasGiven, &begun);
-  for (GstPad* pad : PadsOf(source, &GstElement::srcpads)) {
-    begun = begun || GST_PAD_MODE(pad) == GST_PAD_MODE_PULL;
-    gst_object_unref(pad);
-  }
-  return begun;
-}
-
-// A queue may hold the same picture twice, and gives no more than it got.
-void WatchRepeats(const GValue* item, gpointer) {
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (GST_IS_BIN(element) || HasProperty(element, "max-size-buffers")) return;
-  if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) return;
-  for (GstPad* pad : PadsOf(element, &GstElement::srcpads)) {
-    gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, EndRepeats, new Given,
-                      [](gpointer data) {
-                        auto* given = static_cast<Given*>(data);
-                        gst_buffer_replace(&given->last, nullptr);
-                        delete given;
-                      });
-    gst_object_unref(pad);
-  }
-}
-
-// A sink that waits for its place in time lets go.
-void EndSink(const GValue* item, gpointer) {
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (!GST_IS_BIN(element) &&
-      GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
-    gst_element_set_state(element, GST_STATE_NULL);
-  }
-}
-
-// A bin's own pads are those of what is in it.
-bool IsSource(GstElement* element) {
-  return !GST_IS_BIN(element) &&
-         GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE);
-}
-
-// An appsrc is left out: it queues its EOS among its buffers.
-void AddGivesOn(const GValue* item, gpointer one_does) {
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (IsSource(element) && G_OBJECT_TYPE_NAME(element) != kAppSrc) {
-    gst_element_foreach_src_pad(element, GivesOn, one_does);
-  }
-}
-
-// Whether a sink's part is worth waiting for: it takes what comes as fast as it
-// can, or writes a file. One that shows or plays it in time has nothing to
-// finish.
-bool Finishes(GstElement* sink) {
-  if (HasProperty(sink, "location") || !HasProperty(sink, "sync")) return true;
-  gboolean in_time = FALSE;
-  g_object_get(sink, "sync", &in_time, nullptr);
-  return in_time == FALSE;
-}
-
-// For gst_iterator_foreach: a sink that has yet to get its end.
-void AddUnended(const GValue* item, gpointer one_is) {
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (GST_IS_BIN(element) ||
-      !GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK)) {
-    return;
-  }
-  bool ended = true;
-  gst_element_foreach_sink_pad(element, NotEnded, &ended);
-  if (!ended) *static_cast<bool*>(one_is) = true;
-}
-
-bool Unended(GstElement* sink) {
-  if (GST_IS_BIN(sink)) {
-    bool one_is = false;
-    GstIterator* all = gst_bin_iterate_recurse(GST_BIN(sink));
-    gst_iterator_foreach(all, AddUnended, &one_is);
-    gst_iterator_free(all);
-    return one_is;
-  }
-  bool ended = true;
-  gst_element_foreach_sink_pad(sink, NotEnded, &ended);
-  return !ended;
-}
-
-void AddEnding(const GValue* item, gpointer data) {
-  Ending& ending = *static_cast<Ending*>(data);
-  auto* element = GST_ELEMENT(g_value_get_object(item));
-  if (GST_IS_BIN(element)) return;
-  if (IsSource(element)) {
-    gst_element_foreach_src_pad(element, NotEnded, &ending.sources_ended);
-  }
-  const GParamSpec* stats =
-      g_object_class_find_property(G_OBJECT_GET_CLASS(element), "stats");
-  if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) || !stats ||
-      stats->value_type != GST_TYPE_STRUCTURE || !Finishes(element)) {
-    return;
-  }
-  GstStructure* counted = nullptr;  // a GstBaseSink's
-  g_object_get(element, "stats", &counted, nullptr);
-  if (!counted) return;
-  for (const char* what : {"rendered", "dropped"}) {
-    guint64 buffers = 0;
-    if (gst_structure_get_uint64(counted, what, &buffers)) {
-      ending.arrived += buffers;
-    }
-  }
-  gst_structure_free(counted);
-}
-
-// The pipeline's one EOS: whether it gets through now, and how many sources
-// have yet to take it. A source takes it between two pushes and keeps its state
-// locked until then: one that a sink holds up in a push waits for that sink to
-// play.
-struct PendingEos {
-  std::mutex mutex;
-  std::condition_variable taken;
-  bool open = false;  // the pipeline plays, or is about to
-  bool sent = false;
-  int sources = 0;
-};
-constexpr std::chrono::milliseconds kEosTakenMs{
-    3000};  // a pause waits so long for them at most
-constexpr std::chrono::milliseconds kEosGivenOnMs{500};  // and a stop
-
-}  // namespace
-
 struct LivePipeline::Impl {
   struct PadInfo {
     SrcPadKey key;
@@ -389,16 +160,13 @@ struct LivePipeline::Impl {
   bool owns_pipeline = true;
   GstBus* bus = nullptr;
   bool stopped = false;
-  std::shared_ptr<PendingEos> pending_eos = std::make_shared<PendingEos>();
-  std::set<std::string> silent;  // with its mutex: the sources that had given
-                                 // nothing when the EOS was sent
   bool live = false;
   std::unique_ptr<Meter> meter;    // only with Options::meter
   std::unique_ptr<Frames> frames;  // the host ports
 
   mutable std::recursive_mutex mutex;
-  std::vector<std::pair<std::string, GstElement*>>
-      nodes;  // plan order; each holds a reference
+  Ender::Nodes nodes;  // plan order; each holds a reference
+  Ender ender{pipeline, nodes};
   std::deque<PadInfo>
       pads;  // deque: a nested pad-added must not move a PadInfo in use
   std::vector<End> ends;
@@ -939,7 +707,8 @@ struct LivePipeline::Impl {
 
   void MarkMissing(const SrcPadKey& key, const char* how) {
     if (arrived.count(key) ||
-        std::find(missing.begin(), missing.end(), key) != missing.end()) {
+        std::find(missing.begin(), missing.end(), key) != missing.end() ||
+        HeardOnlyTheEnd(key.element)) {  // nobody can know
       return;
     }
     missing.push_back(key);
@@ -972,14 +741,19 @@ struct LivePipeline::Impl {
     }
   }
 
-  // An error that only the end made: of an element that was sent an EOS before
-  // anything had come to it. What a source says is always its own.
-  bool OnlyEnded(GstObject* src, const std::string& element) const {
-    const std::lock_guard<std::mutex> lock(pending_eos->mutex);
-    if (silent.empty() || !GST_IS_ELEMENT(src) ||
-        GST_OBJECT_FLAG_IS_SET(src, GST_ELEMENT_FLAG_SOURCE)) {
-      return false;
-    }
+  // An error that only the end made: about the stream. What a source says is
+  // always its own, and so is what an element says about a file or a device.
+  bool OnlyEnded(GstObject* src, const std::string& element,
+                 const GError* error) const {
+    return error->domain == GST_STREAM_ERROR && GST_IS_ELEMENT(src) &&
+           !GST_OBJECT_FLAG_IS_SET(src, GST_ELEMENT_FLAG_SOURCE) &&
+           HeardOnlyTheEnd(element);
+  }
+
+  // The end was sent before any source had given it something. Never true of a
+  // source itself.
+  bool HeardOnlyTheEnd(const std::string& element) const {
+    if (!ender.AnySilent()) return false;
     std::set<std::string> seen{element};
     for (std::vector<std::string> above{element}; !above.empty();) {
       const std::string name = above.back();
@@ -990,7 +764,7 @@ struct LivePipeline::Impl {
         fed = true;
         if (seen.insert(l.src.element).second) above.push_back(l.src.element);
       }
-      if (!fed && !silent.contains(name)) return false;
+      if (!fed && (name == element || !ender.Silent(name))) return false;
     }
     return true;
   }
@@ -1063,48 +837,13 @@ struct LivePipeline::Impl {
     return out;
   }
 
-  // Whether a source has yet to take an EOS.
-  bool OpenToEos(bool open) const {
-    std::lock_guard<std::mutex> lock(pending_eos->mutex);
-    pending_eos->open = open;
-    return pending_eos->sources > 0;
-  }
-
-  void ForEach(GstIteratorForeachFunction what, gpointer data) const {
-    GstIterator* all = gst_bin_iterate_recurse(GST_BIN(pipeline));
-    gst_iterator_foreach(all, what, data);
-    gst_iterator_free(all);
-  }
-
-  // Every source has given on the EOS it was sent. GStreamer aborts when a
-  // source is closed between taking it and giving it on.
-  void FinishEos() const {
-    if (OpenToEos(false)) ForEach(EndSink, nullptr);  // one may hold it up
-    PendingEos& eos = *pending_eos;
-    const auto until = std::chrono::steady_clock::now() + kEosGivenOnMs;
-    std::unique_lock<std::mutex> lock(eos.mutex);
-    if (!eos.sent ||
-        !eos.taken.wait_until(lock, until, [&] { return eos.sources == 0; })) {
-      return;
-    }
-    lock.unlock();
-    for (bool one_does = true;
-         one_does && std::chrono::steady_clock::now() < until;) {
-      one_does = false;
-      ForEach(AddGivesOn, &one_does);
-      if (one_does) {
-        std::this_thread::sleep_for(std::chrono::microseconds(100));
-      }
-    }
-  }
-
   void Stop() {
     {
       std::lock_guard<std::recursive_mutex> lock(mutex);
       if (stopped) return;
       stopped = true;
     }
-    FinishEos();
+    ender.Finish();
     if (owns_pipeline) gst_element_set_state(pipeline, GST_STATE_NULL);
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (auto& node : nodes) {
@@ -1171,23 +910,20 @@ LivePipeline::~LivePipeline() = default;
 
 bool LivePipeline::Play() {
   impl_->Say("PLAYING");
-  impl_->OpenToEos(true);
-  return gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) !=
-         GST_STATE_CHANGE_FAILURE;
+  impl_->ender.Open();
+  const bool plays =
+      gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) !=
+      GST_STATE_CHANGE_FAILURE;
+  if (!plays) impl_->ender.Refused();
+  return plays;
 }
 
 bool LivePipeline::Pause() {
-  {
-    // The sinks pause first: a source that had not taken its EOS by then never
-    // would, and the pause would wait for it.
-    PendingEos& eos = *impl_->pending_eos;
-    std::unique_lock<std::mutex> lock(eos.mutex);
-    if (!eos.taken.wait_for(lock, kEosTakenMs,
-                            [&] { return eos.sources == 0; })) {
-      impl_->Say("not pausing: a source has yet to take its EOS");
-      return false;
-    }
-    eos.open = false;
+  // The sinks pause first: a source that had not taken its EOS by then never
+  // would, and the pause would wait for it.
+  if (!impl_->ender.Close()) {
+    impl_->Say("not pausing: a source has yet to take its EOS");
+    return false;
   }
   impl_->Say("PAUSED");
   return gst_element_set_state(impl_->pipeline, GST_STATE_PAUSED) !=
@@ -1203,9 +939,10 @@ bool LivePipeline::Start() {
     return false;
   }
   impl_->Say(impl_->live ? "PLAYING (live)" : "PLAYING");
-  impl_->OpenToEos(true);
+  impl_->ender.Open();
   if (gst_element_set_state(impl_->pipeline, GST_STATE_PLAYING) ==
       GST_STATE_CHANGE_FAILURE) {
+    impl_->ender.Refused();
     impl_->Say("PLAYING was refused, waiting for the bus message");
     return false;
   }
@@ -1253,11 +990,10 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
     GError* error = nullptr;
     gchar* debug = nullptr;
     event.element = impl_->PlanElementOf(GST_MESSAGE_SRC(msg));
-    const bool is_error =
-        GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ERROR &&
-        !impl_->OnlyEnded(GST_MESSAGE_SRC(msg), event.element);
-    if (GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ERROR) {
+    bool is_error = GST_MESSAGE_TYPE(msg) == GST_MESSAGE_ERROR;
+    if (is_error) {
       gst_message_parse_error(msg, &error, &debug);
+      is_error = !impl_->OnlyEnded(GST_MESSAGE_SRC(msg), event.element, error);
     } else {
       gst_message_parse_warning(msg, &error, &debug);
     }
@@ -1283,70 +1019,10 @@ std::optional<BusEvent> LivePipeline::PollBus(int timeout_ms) {
 bool LivePipeline::SendEos() {
   impl_->frames
       ->End();  // in any state: an end is only one more thing in their queue
-  PendingEos& eos = *impl_->pending_eos;
-  std::lock_guard<std::mutex> lock(eos.mutex);
-  if (eos.sent) return true;  // a second one can make GStreamer abort
-  if (!eos.open) {
-    impl_->Say("not sending EOS: the pipeline is not playing");
-    return false;
-  }
-  if (gst_element_get_state(impl_->pipeline, nullptr, nullptr, 0) ==
-      GST_STATE_CHANGE_ASYNC) {
-    // No picture has come out yet. A slow encoder may hold many: they are
-    // finished too. With nothing under way there is nothing to finish.
-    bool begun = false;
-    impl_->ForEach(AddBegun, &begun);
-    if (!begun) {
-      impl_->Say("not sending EOS: the pipeline has not started");
-      return false;
-    }
-  }
-  impl_->Say("sending EOS");
-  eos.sent = true;
-  for (const auto& [name, element] : impl_->nodes) {
-    if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE) &&
-        !HasBegun(element)) {
-      impl_->silent.insert(name);
-    }
-  }
-  impl_->ForEach(WatchRepeats, nullptr);
-  // To each source itself, and on a thread of its own. An event sent to the
-  // pipeline keeps the pipeline's state locked until every source has taken it,
-  // and a source that waits for the pipeline to play never does.
-  for (const auto& [name, element] : impl_->nodes) {
-    if (!GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE)) continue;
-    ++eos.sources;
-    gst_element_call_async(
-        element,
-        [](GstElement* source, gpointer data) {
-          gst_element_send_event(source, gst_event_new_eos());
-          PendingEos& eos = **static_cast<std::shared_ptr<PendingEos>*>(data);
-          {
-            std::lock_guard<std::mutex> done(eos.mutex);
-            --eos.sources;
-          }
-          eos.taken.notify_all();
-        },
-        new std::shared_ptr<PendingEos>(impl_->pending_eos),
-        [](gpointer data) {
-          delete static_cast<std::shared_ptr<PendingEos>*>(data);
-        });
-  }
-  return true;
+  return impl_->ender.Send([this](const std::string& l) { impl_->Say(l); });
 }
 
-Ending LivePipeline::ending() const {
-  Ending ending;
-  impl_->ForEach(AddEnding, &ending);
-  for (const auto& [name, element] : impl_->nodes) {
-    if (ending.writes.empty() &&
-        GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SINK) &&
-        HasProperty(element, "location") && Unended(element)) {
-      ending.writes = name;
-    }
-  }
-  return ending;
-}
+Ending LivePipeline::ending() const { return impl_->ender.Progress(); }
 
 std::string LivePipeline::Refusing() {
   std::string found;

@@ -6,6 +6,7 @@
 #define GPS_GST_BASE_GST_H_
 
 #include <string>
+#include <vector>
 
 #include <gst/gst.h>
 
@@ -18,6 +19,13 @@ std::string Take(gchar* text);
 std::string ErrorText(const GError* error, const gchar* debug);
 // A new Request pad by its exact name or its template name.
 GstPad* RequestPad(GstElement* element, const std::string& name);
+// The element's pads of one direction now, in the order they were made; each is
+// a reference of the caller's.
+std::vector<GstPad*> PadsOf(GstElement* element,
+                            GList* GstElement::* direction);
+// What a pad is linked to, a reference; null: nothing. The own pads of the bins
+// that is_only_around names are only on the way there.
+GstPad* PeerOf(GstPad* pad, bool (*is_only_around)(GstElement* bin));
 // Reads a value text with the property's own spec where GStreamer can (arrays
 // and the like).
 bool Deserialize(GValue* value, const std::string& text, GParamSpec* spec);

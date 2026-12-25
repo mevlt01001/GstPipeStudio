@@ -19,8 +19,8 @@ namespace gps::engine::policy {
 // A run asked to stop finishes what it writes: a recording without its end
 // cannot be opened.
 constexpr std::int64_t kEosWaitMs =
-    2500;  // it is cut off once nothing has arrived in its sinks for this long,
-           // or its sources go on
+    2500;  // it is cut off once nothing has moved towards a file for this
+           // long, or its sources go on
 constexpr std::int64_t kFinishMostMs = 120'000;  // and after this at the latest
 constexpr std::int64_t kFinishSayMs = 1000;  // it says so often that it goes on
 constexpr std::int64_t kStopForceKillMs =
@@ -47,8 +47,8 @@ constexpr std::int64_t kTellSilenceMs =
 
 // A run time limit a user may give: 1 ms to one day.
 bool TimeoutInRange(std::int64_t ms);
-// Whether a run asked to stop stopped_ms ago is let go on: something arrived in
-// its sinks arrived_ms ago, and its sources have ended.
+// Whether a run asked to stop stopped_ms ago is let go on: something moved
+// towards a file arrived_ms ago, and its sources have ended.
 bool MayFinish(double stopped_ms, double arrived_ms, bool sources_ended);
 // The --timeout-ms text read as such a limit, or why it is not one.
 std::variant<std::int64_t, std::string> TimeoutFromText(
