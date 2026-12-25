@@ -31,7 +31,8 @@ struct Ender::State {
   bool refused = false;
   bool sent = false;
   int sources = 0;
-  std::set<std::string> silent;
+  std::set<std::string> silent;         // when it was sent
+  std::set<std::string> not_begun;      // when it was refused for that
   std::atomic<std::uint64_t> moved{0};  // buffers on their way to a file
   std::mutex mixers;  // one repeating element at a time looks at its mixer
 };
@@ -197,6 +198,17 @@ bool HasBegun(GstElement* element) {
     gst_object_unref(pad);
   }
   return begun;
+}
+
+std::set<std::string> SilentOf(const Ender::Nodes& nodes) {
+  std::set<std::string> silent;
+  for (const auto& [name, element] : nodes) {
+    if (GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE) &&
+        !HasBegun(element)) {
+      silent.insert(name);
+    }
+  }
+  return silent;
 }
 
 // A sink that waits for its place in time lets go.
@@ -387,6 +399,9 @@ bool Ender::Close() {
 bool Ender::Send(const std::function<void(const std::string&)>& say) {
   const std::lock_guard<std::mutex> lock(state_->mutex);
   if (state_->sent) return true;  // a second one can make GStreamer abort
+  // Before anything else is looked at: a source may begin meanwhile.
+  state_->not_begun =
+      state_->refused ? std::set<std::string>() : SilentOf(nodes_);
   if (!state_->open) {
     say("not sending EOS: the pipeline is not playing");
     return false;
@@ -404,13 +419,7 @@ bool Ender::Send(const std::function<void(const std::string&)>& say) {
   }
   say("sending EOS");
   state_->sent = true;
-  for (const auto& [name, element] : nodes_) {
-    if (!state_->refused &&  // else what failed says why
-        GST_OBJECT_FLAG_IS_SET(element, GST_ELEMENT_FLAG_SOURCE) &&
-        !HasBegun(element)) {
-      state_->silent.insert(name);
-    }
-  }
+  state_->silent = state_->not_begun;
   std::vector<GstElement*> files;
   ForEach(pipeline_, AddFinishing, &files);
   Watch watch{state_, Before(files)};
@@ -440,14 +449,14 @@ bool Ender::Send(const std::function<void(const std::string&)>& say) {
   return true;
 }
 
-bool Ender::Silent(const std::string& source) const {
+std::set<std::string> Ender::Silent() const {
   const std::lock_guard<std::mutex> lock(state_->mutex);
-  return state_->silent.contains(source);
+  return state_->silent;
 }
 
-bool Ender::AnySilent() const {
+std::set<std::string> Ender::NotBegun() const {
   const std::lock_guard<std::mutex> lock(state_->mutex);
-  return !state_->silent.empty();
+  return state_->not_begun;
 }
 
 // GStreamer aborts when a source is closed between taking an EOS and giving it

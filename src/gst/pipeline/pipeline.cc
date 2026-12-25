@@ -708,7 +708,7 @@ struct LivePipeline::Impl {
   void MarkMissing(const SrcPadKey& key, const char* how) {
     if (arrived.count(key) ||
         std::find(missing.begin(), missing.end(), key) != missing.end() ||
-        HeardOnlyTheEnd(key.element)) {  // nobody can know
+        FedOnlyBy(ender.Silent(), key.element)) {  // nobody can know
       return;
     }
     missing.push_back(key);
@@ -724,12 +724,6 @@ struct LivePipeline::Impl {
     }
   }
 
-  bool IsFed(const std::string& element) const {
-    return std::ranges::any_of(plan.links, [&](const model::Plan::Link& l) {
-      return l.sink.element == element;
-    });
-  }
-
   // At no-more-pads only numbered pads can still be on their way.
   void CheckNumbered(const std::string& element) {
     std::lock_guard<std::recursive_mutex> lock(mutex);
@@ -741,9 +735,11 @@ struct LivePipeline::Impl {
   }
 
   void CheckAll(bool nothing_came) {
+    const std::set<std::string> silent =
+        nothing_came ? ender.NotBegun() : std::set<std::string>();
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (const model::Plan::Link& l : plan.links) {
-      if (nothing_came && IsFed(l.src.element)) continue;
+      if (FedOnlyBy(silent, l.src.element)) continue;
       MarkMissing(l.src, "pad did not appear: ");
     }
   }
@@ -754,13 +750,14 @@ struct LivePipeline::Impl {
                  const GError* error) const {
     return error->domain == GST_STREAM_ERROR && GST_IS_ELEMENT(src) &&
            !GST_OBJECT_FLAG_IS_SET(src, GST_ELEMENT_FLAG_SOURCE) &&
-           HeardOnlyTheEnd(element);
+           FedOnlyBy(ender.Silent(), element);
   }
 
-  // The end was sent before any source had given it something. Never true of a
-  // source itself.
-  bool HeardOnlyTheEnd(const std::string& element) const {
-    if (!ender.AnySilent()) return false;
+  // These sources, that have given nothing, are all that feeds it: it has heard
+  // nothing, but for an end. Never true of a source itself.
+  bool FedOnlyBy(const std::set<std::string>& silent,
+                 const std::string& element) const {
+    if (silent.empty()) return false;
     std::set<std::string> seen{element};
     for (std::vector<std::string> above{element}; !above.empty();) {
       const std::string name = above.back();
@@ -771,7 +768,7 @@ struct LivePipeline::Impl {
         fed = true;
         if (seen.insert(l.src.element).second) above.push_back(l.src.element);
       }
-      if (!fed && (name == element || !ender.Silent(name))) return false;
+      if (!fed && (name == element || !silent.contains(name))) return false;
     }
     return true;
   }

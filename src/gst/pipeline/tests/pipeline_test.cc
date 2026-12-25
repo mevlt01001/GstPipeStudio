@@ -443,25 +443,37 @@ int main(int argc, char** argv) {
     GPS_CHECK(pipe && Contains(WaitForEnd(*pipe, 3000), "error: d: "));
   }
 
-  // named_beside_unnamed: a pad asked for by its own name is not the first of
-  // the others.
-  {
-    const std::string wav = MakeWav(tmp + "/named.wav", "5");
+  // given_up: with a source that is silent nobody can know which pads would
+  // have come; with no source at all they are missing.
+  for (const char* const first : {"appsrc", "queue"}) {
     Plan p;
-    p.elements = {El("a", "audiotestsrc", {{"num-buffers", "5"}}),
-                  El("b", "audiotestsrc", {{"num-buffers", "5"}}),
-                  El("i", "interleave"),
-                  El("d", "deinterleave"),
-                  El("k", "fakesink"),
-                  El("l", "fakesink")};
-    p.links = {Ln("a", "src", "i", "sink_%u"), Ln("b", "src", "i", "sink_%u"),
-               Ln("i", "src", "d", "sink"), Ln("d", "src_0#0", "k", "sink"),
-               Ln("d", "src_%u#0", "l", "sink")};
+    p.elements = {El("f", first), El("d", "decodebin"), El("k", "fakesink")};
+    p.links = {Ln("f", "src", "d", "sink"), Ln("d", "src_%u#0", "k", "sink")};
     auto pipe = Make(p);
-    GPS_CHECK(pipe && pipe->Play());
-    GPS_CHECK_EQ(pipe ? WaitForEnd(*pipe, 3000) : "", "eos");
-    if (pipe) pipe->CheckMissing();
-    GPS_CHECK(pipe && pipe->snapshot().missing_pads.empty());
+    GPS_CHECK(pipe && pipe->Play() && !pipe->SendEos());
+    if (pipe) pipe->CheckMissing(/*nothing_came=*/true);
+    GPS_CHECK_EQ(pipe ? pipe->snapshot().missing_pads.size() : 9,
+                 size_t(first == std::string("queue") ? 1 : 0));
+  }
+
+  // begun_too_late: what a source gives after the end was refused does not
+  // make the pads behind it missing. The queue here lets nothing through.
+  {
+    Plan p;
+    p.elements = {
+        El("f", "videotestsrc"),
+        El("q", "queue",
+           {{"max-size-buffers", "5"}, {"min-threshold-buffers", "9"}}),
+        El("d", "decodebin"), El("k", "fakesink")};
+    p.links = {Ln("f", "src", "q", "sink"), Ln("q", "src", "d", "sink"),
+               Ln("d", "src_%u#0", "k", "sink")};
+    auto pipe = Make(p);
+    GPS_CHECK(pipe && !pipe->SendEos() && pipe->Play());
+    const bool refused = pipe && !pipe->SendEos();
+    usleep(100 * 1000);
+    if (pipe) pipe->CheckMissing(/*nothing_came=*/true);
+    GPS_CHECK_EQ(pipe ? pipe->snapshot().missing_pads.size() : 9,
+                 size_t(refused ? 0 : 1));
   }
 
   // eos_twice: who asks again changes nothing

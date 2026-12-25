@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,8 +36,10 @@ class Ender {
   // true: the end is sent, now or before.
   bool Send(const std::function<void(const std::string&)>& say);
   // The sources that had given nothing when it was sent.
-  bool Silent(const std::string& source) const;
-  bool AnySilent() const;
+  std::set<std::string> Silent() const;
+  // Those that had given nothing when Send() was last asked. Empty when the
+  // pipeline does not play: what failed says why.
+  std::set<std::string> NotBegun() const;
   // Before the pipeline is stopped: every source has given on the end it took,
   // and none is held up any more.
   void Finish();

@@ -191,8 +191,8 @@ class LivePipeline {
   bool SendEos();
   Ending ending() const;  // how far that has come
   // Planned pads still absent now count as missing. nothing_came: it is given
-  // up before a source gave anything (SendEos() false); of pads other than a
-  // source's own nobody can know then.
+  // up before any source gave anything (SendEos() false); what would have come
+  // out of those behind it nobody can know.
   void CheckMissing(bool nothing_came = false);
   Snapshot snapshot() const;    // safe from any thread
   Readiness readiness() const;  // safe from any thread
