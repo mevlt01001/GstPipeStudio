@@ -320,6 +320,10 @@ class Joiner {
   bool IsGuess(const Described::Link& link, const std::vector<Side>& srcs,
                std::size_t of) const {
     const Side& src = srcs[of];
+    if (link.src.pad.empty() ? BesideOneByName(link, srcs, of)
+                             : BehindUnnumbered(link, srcs, of)) {
+      return true;
+    }
     if (!link.src.pad.empty() || src.near || src.pad.presence != kSometimes) {
       return false;
     }
@@ -536,6 +540,36 @@ class Joiner {
                                                 beside.begin());
     if (place < onward.size()) return {onward[place]};
     return onward;
+  }
+
+  // Another link asks for one of the same kind by its own name: which of the
+  // two comes first only the stream tells.
+  bool BesideOneByName(const Described::Link& link,
+                       const std::vector<Side>& srcs, std::size_t of) const {
+    for (std::size_t i = 0; i < srcs.size(); ++i) {
+      const Described::End& other = described_.links[i].src;
+      if (other.element == link.src.element &&
+          srcs[i].pad.name == srcs[of].pad.name &&
+          OnlyByName(other.pad, srcs[i].pad)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // A multiqueue's src_1, when the pads that come later go in without a number:
+  // the stream tells which of them is the first.
+  bool BehindUnnumbered(const Described::Link& link,
+                        const std::vector<Side>& srcs, std::size_t of) const {
+    int late = 0;
+    for (std::size_t i = 0; i < srcs.size(); ++i) {
+      const Described::End& into = described_.links[i].sink;
+      if (into.element == link.src.element && into.pad.empty() &&
+          srcs[i].pad.presence == kSometimes) {
+        ++late;
+      }
+    }
+    return late > 1 && srcs[of].pad.presence == kSometimes;
   }
 
   // Each pad's number among those of its template: the one it is named with, or

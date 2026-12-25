@@ -239,6 +239,13 @@ void Meant() {
   GPS_CHECK_EQ(pads("qtdemux name=d ! multiqueue name=q ! h264parse "
                     "d. ! q. q. ! aacparse"),
                "video_%u#0 src_%u#0 audio_%u#0 src_%u#1");
+  // Which goes in first only the film tells, so what is src_0 too.
+  GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.video_0 ! q. "
+                    "d.audio_0 ! q. q.src_0 ! queue"),
+               "video_%u#0 audio_%u#0 src_%u#0?");
+  GPS_CHECK_EQ(pads("qtdemux name=d multiqueue name=q d.video_0 ! q.sink_0 "
+                    "d.audio_0 ! q.sink_1 q.src_0 ! queue"),
+               "video_%u#0 audio_%u#0 src_%u#0");
   // Both pairs of pads fit: the one that is always there.
   GPS_CHECK_EQ(pads("rtpssrcdemux ! rtpjitterbuffer"), "src_%u#0");
   // decodebin's pads say nothing: the picture comes first in most films.
@@ -247,10 +254,10 @@ void Meant() {
                "src_%u#1 src_%u#0");
   GPS_CHECK_EQ(pads("decodebin ! audioconvert"), "src_%u#0?");
   GPS_CHECK_EQ(pads("decodebin ! videoconvert"), "src_%u#0");
-  // One that is asked for by its own name counts too.
+  // One that is asked for by its own name counts too, but may come second.
   GPS_CHECK_EQ(pads("tsdemux name=d d.audio_0_0042 ! queue ! aacparse d. ! "
                     "queue ! mpegaudioparse"),
-               "audio_0_0042#0 audio_%01x_%05x#1");
+               "audio_0_0042#0 audio_%01x_%05x#1?");
   // Only sound goes in: only sound comes out.
   GPS_CHECK_EQ(pads("qtdemux name=d d.audio_0 ! queue ! decodebin ! "
                     "audioconvert"),
