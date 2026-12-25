@@ -108,6 +108,24 @@ bool Comes(GstPadPresence how, GstElement* element,
   return t && GST_PAD_TEMPLATE_PRESENCE(t) == how;
 }
 
+// Whether a link waits for this pad: it comes later, and is named by its
+// template or by a name of its own ("audio_0_0122").
+bool ComesLater(GstElement* element, const std::string& name) {
+  if (Comes(GST_PAD_SOMETIMES, element, name)) return true;
+  if (!element) return false;
+  GstElementClass* const its = GST_ELEMENT_GET_CLASS(element);
+  if (gst_element_class_get_pad_template(its, name.c_str())) return false;
+  for (GList* l = gst_element_class_get_pad_template_list(its); l;
+       l = l->next) {
+    GstPadTemplate* const t = GST_PAD_TEMPLATE(l->data);
+    if (GST_PAD_TEMPLATE_DIRECTION(t) == GST_PAD_SRC &&
+        GST_PAD_TEMPLATE_PRESENCE(t) == GST_PAD_SOMETIMES) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // A Request pad by its template; elements that refuse the bare template
 // (nvstreammux) get sink_0, sink_1, ...
 GstPad* RequestPadOrNumbered(GstElement* element,
@@ -327,8 +345,7 @@ struct LivePipeline::Impl {
     for (const model::Plan::Link& l : plan.links) {
       GstElement* sink = ByName(l.sink.element);
       if (arrived.count(l.src) ||
-          !Comes(GST_PAD_SOMETIMES, ByName(l.src.element),
-                 l.src.template_name) ||
+          !ComesLater(ByName(l.src.element), l.src.template_name) ||
           !Comes(GST_PAD_REQUEST, sink, l.sink.name)) {
         continue;
       }

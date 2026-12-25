@@ -41,6 +41,16 @@ def film_commands(film):
                   "q. ! jpegdec ! fakesink q. ! audioconvert ! fakesink")
 
 
+def broadcast_commands(ts):
+    """Two sounds, each asked for by its own name: one channel in the first, two in the second."""
+    read = f"filesrc location={ts} ! tsdemux name=d multiqueue name=q "
+    both = "q.src_0 ! audio/x-opus,channels=1 ! fakesink q.src_1 ! audio/x-opus,channels=2 ! fakesink"
+    yield read + "d.audio_0_0041 ! q.sink_0 d.audio_0_0042 ! q.sink_1 " + both
+    yield read + "d.audio_0_0042 ! q.sink_1 d.audio_0_0041 ! q.sink_0 " + both
+    yield read + ("videotestsrc num-buffers=3 ! q.sink_2 q.src_2 ! videoconvert ! fakesink "
+                  "d.audio_0_0042 ! q.sink_1 d.audio_0_0041 ! q.sink_0 ") + both
+
+
 OTHERS = [
     # numbers with a gap
     "multiqueue name=q audiotestsrc num-buffers=3 ! q.sink_7 videotestsrc num-buffers=3 ! q.sink_3 "
@@ -74,6 +84,15 @@ def main():
         code, _, err = t.run("gps-run", t.path("make.conf"), "--timeout-ms", "20000")
         check_eq(code, 0, "the film: " + err)
 
+        ts = t.path("two.ts")
+        code, _, err = t.run("gps-import", "--output", t.path("make_ts.conf"),
+                             f"mpegtsmux name=m ! filesink location={ts} "
+                             "audiotestsrc num-buffers=30 ! audio/x-raw,channels=1 ! opusenc ! m. "
+                             "audiotestsrc num-buffers=30 ! audio/x-raw,channels=2 ! opusenc ! m.")
+        check_eq(code, 0, "the broadcast's command: " + err)
+        code, _, err = t.run("gps-run", t.path("make_ts.conf"), "--timeout-ms", "20000")
+        check_eq(code, 0, "the broadcast: " + err)
+
         def play(number_and_case):
             number, (command, probe_ms) = number_and_case
             conf = t.path(f"{number}.conf")
@@ -82,7 +101,7 @@ def main():
                 code, out, _ = t.run("gps-run", conf, "--timeout-ms", "20000", "--json")
             return code, out, command, probe_ms
 
-        commands = [*crossed(), *film_commands(film), *OTHERS]
+        commands = [*crossed(), *film_commands(film), *broadcast_commands(ts), *OTHERS]
         with ThreadPoolExecutor(4) as pool:
             for code, out, command, probe_ms in pool.map(play, enumerate(itertools.product(commands, ["0", "1000"]))):
                 check(code == 0 and '"eos"' in out, f"--probe-ms {probe_ms} {command}: {code} {out.strip()[-300:]}")
