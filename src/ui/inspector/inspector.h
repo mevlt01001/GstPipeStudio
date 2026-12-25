@@ -23,6 +23,7 @@ class QKeyEvent;
 class QLabel;
 class QPaintEvent;
 class QScrollArea;
+class QShowEvent;
 class QToolButton;
 class QVBoxLayout;
 class QWidget;
@@ -65,6 +66,7 @@ class Inspector : public QFrame {
 
  protected:
   void paintEvent(QPaintEvent* event) override;  // the badge
+  void showEvent(QShowEvent* event) override;
   void keyPressEvent(QKeyEvent* event) override;
 
  private:
@@ -79,6 +81,9 @@ class Inspector : public QFrame {
   void AddWords(const std::string& text);  // over what follows
   void AddTold(const std::string& name, const std::string& value);
   void Sift();  // the rows the search lets through
+  // The rows are laid out now, not with the next events: until then they stand
+  // squeezed into the height of the view, and could be seen so.
+  void GiveRoom();
 
   Look look_;
   std::vector<std::string> names_;

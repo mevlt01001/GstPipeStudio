@@ -29,6 +29,7 @@
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
+#include "ui/inspector/field.h"
 
 namespace doc = gps::doc;
 namespace model = gps::model;
@@ -51,6 +52,35 @@ model::PropertyInfo Property(const std::string& name, const std::string& kind,
 }
 
 using Told = std::vector<std::pair<std::string, std::optional<std::string>>>;
+
+// As avdec_h264's: long words under every kind of editor.
+doc::ElementView Wordy(const std::string& name) {
+  doc::ElementView v;
+  v.name = name;
+  v.info.entry.factory = "avdec_h264";
+  const std::string words =
+      "What it does is told here in more words than one line of it has room "
+      "for, so they go on below";
+  model::PropertyInfo list = Property("skip-frame", "enum", "none", words);
+  list.enum_values = {{"none", "none", ""}, {"all", "all", ""}};
+  v.info.properties = {list};
+  for (int i = 0; i < 14; ++i) {
+    v.info.properties.push_back(Property(
+        "p" + std::to_string(i), i % 2 == 0 ? "boolean" : "int", "0", words));
+  }
+  return v;
+}
+
+// How many rows have less room than their words and editor need.
+int Squeezed(const Inspector& form) {
+  int squeezed = 0;
+  for (const auto* f : form.findChildren<gps::ui::Field*>()) {
+    if (f->isVisible() && f->height() < f->heightForWidth(f->width())) {
+      ++squeezed;
+    }
+  }
+  return squeezed;
+}
 
 }  // namespace
 
@@ -221,5 +251,24 @@ int main(int argc, char** argv) {
   Shoot(form, "inspector-link");
 
   GPS_CHECK(!form.Show(std::monostate{}));
+  std::puts("-- every row has its room, however it came to be shown");
+  QWidget stage;
+  stage.resize(900, 620);
+  auto* panel = new Inspector(&stage);
+  panel->setGeometry(590, 10, 300, 560);
+  panel->hide();
+  stage.show();
+  for (int way = 0; way < 4; ++way) {
+    panel->setVisible(way == 1);
+    panel->Show(Wordy("e" + std::to_string(way)));
+    if (way == 2) panel->Show(Wordy("e" + std::to_string(way)));
+    if (way != 1) panel->setVisible(true);
+    if (way == 3) panel->setGeometry(590, 10, 299, 560);
+    const int at_once = Squeezed(*panel);
+    QApplication::processEvents();
+    GPS_CHECK_EQ(at_once, 0);
+    GPS_CHECK_EQ(Squeezed(*panel), 0);
+    cleared();
+  }
   return gps::testing::Finish("inspector_test");
 }

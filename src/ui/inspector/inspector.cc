@@ -10,6 +10,8 @@
 #include <variant>
 #include <vector>
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -19,6 +21,7 @@
 #include <QPainter>
 #include <QRectF>
 #include <QScrollArea>
+#include <QShowEvent>
 #include <QString>
 #include <QStringList>
 #include <QToolButton>
@@ -275,6 +278,16 @@ void Inspector::Sift() {
   }
   search_->setVisible(fields_.size() > 1);
   none_->setVisible(!fields_.empty() && shown == 0);
+  GiveRoom();
+}
+
+void Inspector::GiveRoom() {
+  QCoreApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
+}
+
+void Inspector::showEvent(QShowEvent* event) {
+  QFrame::showEvent(event);
+  GiveRoom();
 }
 
 bool Inspector::Show(const doc::Shown& shown) {
