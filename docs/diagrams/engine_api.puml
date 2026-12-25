@@ -48,6 +48,7 @@ class C_0004488942847120769022 {
 __
 +element : std::string
 +message : std::string
++queues : std::vector<model::SrcPadKey>
 }
 class "engine::MetricsSample" as C_0003472098405653911115
 class C_0003472098405653911115 {

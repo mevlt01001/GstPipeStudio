@@ -234,6 +234,15 @@ int main() {
        "A queue is missing: the branches after t wait for each other. Put a "
        "queue at the beginning of each.");
 
+  GPS_CHECK_EQ(t.Ask().queues.size(), 2u);
+  // Each branch got something; what comes later in one waits for more.
+  t.pads.back().passed = 1;
+  t.Pad("x", "sink", false, 1, "video/x-h264"), t.Pad("x", "src", true, 0);
+  t.plan.elements.push_back(El("k", "work"));
+  t.Link("x", "k");
+  GPS_CHECK_EQ(t.Ask().element, "t");
+  GPS_CHECK_EQ(t.Ask().queues.size(), 2u);
+
   std::puts("-- an encoder that looks far ahead, behind a tee");
   Case e;
   e.plan.elements = {El("s", "udpsrc"), El("t", "work"), El("q", "queue"),

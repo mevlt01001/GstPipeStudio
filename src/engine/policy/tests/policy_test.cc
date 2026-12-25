@@ -127,8 +127,8 @@ int main() {
   live.refused = true;  // that is told
   GPS_CHECK(policy::settled(live) == S::kNo);
 
-  GPS_CHECK(policy::UnqueuedFanout(Fanout(false)));
-  GPS_CHECK(!policy::UnqueuedFanout(Fanout(true)));
+  GPS_CHECK_EQ(policy::UnqueuedBranches(Fanout(false)).size(), 2u);
+  GPS_CHECK(policy::UnqueuedBranches(Fanout(true)).empty());
 
   Report r;
   GPS_CHECK(!policy::Complete(r));  // no pads reported

@@ -340,6 +340,14 @@ bool NothingCame(const std::vector<gst::PadState>& pads) {
       pads, [](const gst::PadState& p) { return p.passed == 0; });
 }
 
+// One for each output that lacks a queue: it goes behind it.
+void AskForQueues(const Silence& silence, Report& r) {
+  for (const model::SrcPadKey& pad : silence.queues) {
+    r.diagnostics.push_back(
+        {pad.element, model::PadText(pad), silence.message, true, {"queue"}});
+  }
+}
+
 // The loop: start, then look until the plan settled, failed, timed out or was
 // cancelled.
 void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
@@ -352,7 +360,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
   const os::Moment started = os::Now();
   const std::int64_t wait_ms =
       policy::WaitAfterStartMs(timeout_ms, os::MsSince(begin));
-  const bool fanout = policy::UnqueuedFanout(plan).has_value();
+  const bool fanout = !policy::UnqueuedBranches(plan).empty();
   const std::optional<Silence> part =
       PartOf(plan, pipe.pads(), gst::Factories());
   std::optional<double> unknown_at;
@@ -397,6 +405,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       r.part = why == policy::Settled::kPart;
       if (r.part && !part->element.empty()) {
         SetProblem(r, Status::kError, part->message, part->element);
+        AskForQueues(*part, r);
       } else if (r.part) {
         r.message = part->message;
       } else if (why == policy::Settled::kLiveIdle) {
@@ -420,6 +429,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
     if (!event && late) {
       const Silence silent = silence(static_cast<double>(wait_ms));
       SetProblem(r, Status::kTimeout, silent.message, silent.element);
+      AskForQueues(silent, r);
       return;
     }
     if (!event) {
@@ -460,7 +470,10 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
 void Conclude(const model::Plan& plan, os::Moment begin, Report& r) {
   if (!r.absent.empty()) {
     Mark(plan, r);
-  } else if (r.status != Report::Status::kOk && !r.error_element.empty()) {
+  } else if (r.status != Report::Status::kOk && !r.error_element.empty() &&
+             std::ranges::none_of(r.diagnostics, [&r](const Diagnostic& d) {
+               return d.message == r.message;  // told, and where
+             })) {
     r.diagnostics.insert(r.diagnostics.begin(),
                          {r.error_element, {}, r.message, true});
   }

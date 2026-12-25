@@ -15,6 +15,7 @@
 #include "engine/policy/policy.h"
 #include "gst/pipeline/pipeline.h"
 #include "model/catalog/catalog.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 #include "os/clock/clock.h"
 
@@ -145,10 +146,28 @@ std::string ForkBefore(const model::Plan& plan, std::string element) {
   return "";
 }
 
-Silence QueueMissing(const std::string& fork) {
-  return {fork, "A queue is missing: the branches after " + fork +
-                    " wait for each other. Put a queue at the beginning of "
-                    "each."};
+// Whether what comes out of `from` goes into `to`, however far on.
+bool LeadsTo(const model::Plan& plan, const std::string& from,
+             const std::string& to) {
+  std::set<std::string> reached{from};
+  for (bool more = true; more;) {
+    more = false;
+    for (const model::Plan::Link& l : plan.links) {
+      if (reached.contains(l.src.element) &&
+          reached.insert(l.sink.element).second) {
+        more = true;
+      }
+    }
+  }
+  return reached.contains(to);
+}
+
+Silence QueueMissing(const std::vector<model::SrcPadKey>& branches) {
+  const std::string& fork = branches.front().element;
+  return {fork,
+          "A queue is missing: the branches after " + fork +
+              " wait for each other. Put a queue at the beginning of each.",
+          branches};
 }
 
 // Sources of the same kind share a sentence and its question.
@@ -207,11 +226,14 @@ Silence SilenceOf(const model::Plan& plan,
   }
   if (!unfed.element.empty()) return unfed;
 
+  const std::vector<model::SrcPadKey> unqueued = policy::UnqueuedBranches(plan);
   for (const Element* e : order) {
     const Passed passed = PassedOf(e->name, pads);
     if (!passed.in || !passed.silent) continue;
-    if (policy::UnqueuedFanout(plan) == e->name) {
-      return QueueMissing(e->name);
+    // The fork itself may have let something out at each output: one branch is
+    // full, and what comes after another waits for more.
+    if (!unqueued.empty() && LeadsTo(plan, unqueued.front().element, e->name)) {
+      return QueueMissing(unqueued);
     }
     if (const std::string fork = ForkBefore(plan, e->name);
         !fork.empty() && LooksAhead(*e)) {
@@ -234,6 +256,7 @@ Silence SilenceOf(const model::Plan& plan,
                        "computer; that can take minutes."
                      : ". Look at its properties.")};
   }
+  if (!unqueued.empty()) return QueueMissing(unqueued);
   return {"",
           "Every element let something through, but the pipeline was not "
           "ready to play in " +
@@ -268,8 +291,9 @@ std::optional<Silence> PartOf(
     if (!fed("") && in.size() == before) in.push_back(e.name);
   }
   // A queue for a free output can stand where the part is used.
-  if (const auto fork = policy::UnqueuedFanout(plan); fork && out.empty()) {
-    return QueueMissing(*fork);
+  if (const auto unqueued = policy::UnqueuedBranches(plan);
+      !unqueued.empty() && out.empty()) {
+    return QueueMissing(unqueued);
   }
   return Silence{
       "", "This is a part: " + Names(in) + (in.size() > 1 ? " are" : " is") +

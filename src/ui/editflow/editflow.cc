@@ -206,10 +206,8 @@ void EditFlow::AddAfter(const std::string& factory, const std::string& box,
 }
 
 void EditFlow::Mend(const doc::Remedy& remedy, std::function<void()> done) {
-  const auto* put = std::get_if<doc::PutBehind>(&remedy);
   WithFactories(
-      put ? std::vector<std::string>{put->factory} : std::vector<std::string>{},
-      [this, remedy, done = std::move(done)] {
+      doc::FactoriesOf(remedy), [this, remedy, done = std::move(done)] {
         if (const doc::Why why =
                 Put([&remedy](doc::Editor& e) { return doc::Do(e, remedy); })) {
           hooks_.say(*why);

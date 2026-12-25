@@ -81,6 +81,7 @@ struct ElementMetrics {
 struct Silence {
   std::string element;  // the first one with the stream; "": none stands out
   std::string message;  // "Nothing came from rtspsrc_1 in 10 s. Is …?"
+  std::vector<model::SrcPadKey> queues{};  // the outputs that lack one
   bool operator==(const Silence&) const = default;
 };
 struct MetricsSample {

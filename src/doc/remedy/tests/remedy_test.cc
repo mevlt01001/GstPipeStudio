@@ -45,6 +45,23 @@ int main() {
   GPS_CHECK(g.links().size() == 2 && g.links()[0].src.element == "identity_0" &&
             g.links()[0].caps == "video/x-raw" && g.links()[1].caps.empty());
 
+  std::puts("-- several outputs of one element: one of them behind each");
+  Graph f;
+  for (const char* name : {"v1", "v2", "queue"}) {
+    f.Add(Graph::Element{
+        name, name == std::string("queue") ? name : "v1", "", {}, {}, {}});
+  }
+  f.Add(Graph::Link{{"v1", "src", -1}, {"queue", "sink"}, "", {}});
+  const Remedy one = PutBehind{"queue", {"v1", "src", -1}};
+  const Remedy two = PutBehind{"queue", {"v1", "other", -1}};
+  GPS_CHECK(Together(one, one) == one && Together(one, std::nullopt) == one);
+  GPS_CHECK(Together(one, PutBehind{"queue", {"v2", "src", -1}}) == one);
+  const Remedy both = *Together(one, two);
+  GPS_CHECK_EQ(WordOf(both), "Put a queue in each branch of v1");
+  GPS_CHECK_EQ(WordThere(both), "Put a queue in each");
+  GPS_CHECK(!Fits(both, f));  // v1 has no link at "other"
+  GPS_CHECK_EQ(FactoriesOf(both).size(), 1u);
+
   std::puts("-- nothing is known to help, or it is not in this document");
   d.between.clear();
   GPS_CHECK(!RemedyOf(d));

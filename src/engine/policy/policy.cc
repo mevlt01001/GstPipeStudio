@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "engine/api/api.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
 namespace gps::engine::policy {
@@ -87,7 +88,7 @@ Settled settled(const Settling& s) {
   return Settled::kNo;
 }
 
-std::optional<std::string> UnqueuedFanout(const model::Plan& plan) {
+std::vector<model::SrcPadKey> UnqueuedBranches(const model::Plan& plan) {
   auto links_from = [&](const std::string& element) {
     std::vector<const model::Plan::Link*> out;
     for (const model::Plan::Link& l : plan.links) {
@@ -98,7 +99,7 @@ std::optional<std::string> UnqueuedFanout(const model::Plan& plan) {
   for (const model::Plan::Element& e : plan.elements) {
     const auto out = links_from(e.name);
     if (out.size() < 2) continue;
-    int unqueued_sinks = 0;
+    std::vector<model::SrcPadKey> unqueued;
     for (const model::Plan::Link* first :
          out) {  // does this branch reach a sink without passing a queue?
       std::vector<std::string> todo{first->sink.element};
@@ -114,11 +115,11 @@ std::optional<std::string> UnqueuedFanout(const model::Plan& plan) {
         reaches = next.empty();
         for (const model::Plan::Link* l : next) todo.push_back(l->sink.element);
       }
-      if (reaches) ++unqueued_sinks;
+      if (reaches) unqueued.push_back(first->src);
     }
-    if (unqueued_sinks >= 2) return e.name;
+    if (unqueued.size() >= 2) return unqueued;
   }
-  return std::nullopt;
+  return {};
 }
 
 bool Complete(const Report& r) {

@@ -12,6 +12,7 @@
 #include <variant>
 
 #include "engine/api/api.h"
+#include "model/padkey/padkey.h"
 #include "model/plan/plan.h"
 
 namespace gps::engine::policy {
@@ -112,7 +113,7 @@ struct Settling {
        all_planned_links_connected = false;
   bool refused = false;  // a link was refused
   bool part = false;     // no element is a source: nothing will ever come
-  bool fanout = false;   // UnqueuedFanout(plan) names one
+  bool fanout = false;   // UnqueuedBranches(plan) names some
 };
 
 enum class Settled { kNo, kPart, kUnknownDataGrace, kLiveCaps, kLiveIdle };
@@ -121,10 +122,11 @@ enum class Settled { kNo, kPart, kUnknownDataGrace, kLiveCaps, kLiveIdle };
 // Pad problems are decided before.
 Settled settled(const Settling& s);
 
-// The element that feeds two or more sinks without a queue on the way, if any:
-// GStreamer cannot preroll that (tee ! sink, sink). "queue" is core plumbing,
-// named like the temporary end's elements.
-std::optional<std::string> UnqueuedFanout(const model::Plan& plan);
+// The outputs of the first element that feeds two or more sinks without a queue
+// on the way, those without one; none: there is no such element. GStreamer
+// cannot preroll that (tee ! sink, sink). "queue" is core plumbing, named like
+// the temporary end's elements.
+std::vector<model::SrcPadKey> UnqueuedBranches(const model::Plan& plan);
 
 // The plan could run as it is: validated ok, pads reported, nothing missing or
 // refused, no src pad left open but a spare one, and a source in it.

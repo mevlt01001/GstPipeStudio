@@ -118,7 +118,13 @@ std::vector<Problem> ProblemsOf(const Validation& validation) {
     told.insert(pad.element);
   }
   for (const engine::Diagnostic& d : r.diagnostics) {
-    if (d.pad.empty() || !told.contains(d.element)) {
+    const auto same = std::ranges::find_if(found, [&d](const Problem& p) {
+      return p.remedy && p.element == d.element && p.text == d.message;
+    });
+    if (same != found.end()) {  // of another output: one edit for both
+      same->remedy = Together(same->remedy, RemedyOf(d));
+      same->pad.clear();
+    } else if (d.pad.empty() || !told.contains(d.element)) {
       add({d.element, Sentence(d.message, d.element, r.absent), "", d.is_error,
            RemedyOf(d), CommandFor(d.message, r.absent), d.pad});
     }

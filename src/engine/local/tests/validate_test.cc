@@ -482,8 +482,11 @@ void TimingAndLive() {
   GPS_CHECK_EQ(r.message,
                "A queue is missing: the branches after t wait for each other. "
                "Put a queue at the beginning of each.");
-  GPS_CHECK(r.error_element == "t" && !r.diagnostics.empty() &&
+  GPS_CHECK(r.error_element == "t" && r.diagnostics.size() == 2 &&
             r.diagnostics[0].element == "t");
+  GPS_CHECK(r.diagnostics[0].pad == "src_%u#0" &&
+            r.diagnostics[1].pad == "src_%u#1" &&
+            r.diagnostics[1].between == std::vector<std::string>{"queue"});
   p.elements.insert(p.elements.end(), {El("q1", "queue"), El("q2", "queue")});
   p.links = {Ln("v", "src", "t", "sink"), Ln("t", "src_%u#0", "q1", "sink"),
              Ln("t", "src_%u#1", "q2", "sink"), Ln("q1", "src", "k1", "sink"),

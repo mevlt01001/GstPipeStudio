@@ -118,6 +118,16 @@ int main() {
   v.report.status = Status::kPadMissing;
   v.report.message = "the plan needs pad d.src_1";
   v.report.missing = {{"d", "src_%u", 1}};
+  const std::string queues = "A queue is missing: … at the beginning of each.";
+  gps::doc::Validation forked;
+  forked.report.status = v.report.status;
+  forked.report.message = queues;
+  forked.report.error_element = "t";
+  forked.report.diagnostics = {{"t", "src_%u#0", queues, true, {"queue"}},
+                               {"t", "src_%u#1", queues, true, {"queue"}}};
+  const auto both = gps::doc::ProblemsOf(forked);  // one, with one button
+  GPS_CHECK(both.size() == 1 && both[0].element == "t" && both[0].remedy &&
+            WordOf(*both[0].remedy) == "Put a queue in each branch of t");
   v.report.diagnostics = {{"d", "src_%u#1", "d.src_%u#1", false}};
   p = ProblemsOf(v);
   GPS_CHECK(p.size() == 1 && p[0].element == "d" && p[0].is_error);
