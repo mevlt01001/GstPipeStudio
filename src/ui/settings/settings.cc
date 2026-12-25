@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include <QComboBox>
 #include <QDateTime>
 #include <QDialogButtonBox>
 #include <QGridLayout>
@@ -18,6 +19,7 @@
 #include "ai/audit/audit.h"
 #include "ai/clients/clients.h"
 #include "ai/handoff/handoff.h"
+#include "qtui/scale.h"
 #include "qtui/theme.h"
 #include "qtui/words.h"
 
@@ -33,8 +35,8 @@ using qtui::Words;
 
 }  // namespace
 
-SettingsDialog::SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
-                               QWidget* parent)
+SettingsDialog::SettingsDialog(qtui::Scheme scheme, int scale, bool ai,
+                               Clients clients, QWidget* parent)
     : QDialog(parent), clients_(std::move(clients)) {
   setWindowTitle("Settings");
   setMinimumWidth(kWidth);
@@ -56,6 +58,22 @@ SettingsDialog::SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
   }
   themes->addStretch(1);
   all->addLayout(themes);
+  all->addSpacing(10);
+
+  all->addWidget(Title("SIZE"));
+  auto* sizes = new QHBoxLayout;
+  scale_ = new QComboBox;
+  for (const int percent : qtui::kScales) {
+    scale_->addItem(QString::number(percent) + "%", percent);
+  }
+  ShowScale(scale);
+  connect(scale_, &QComboBox::activated, this,
+          [this] { emit ScaleChosen(scale_->currentData().toInt()); });
+  sizes->addWidget(scale_);
+  sizes->addWidget(Words("Of all text and buttons. Or hold Ctrl and turn the "
+                         "wheel, anywhere but over the pipeline."),
+                   1);
+  all->addLayout(sizes);
   all->addSpacing(10);
 
   all->addWidget(Title("AI HELPERS"));
@@ -99,6 +117,10 @@ SettingsDialog::SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
   again_.setInterval(kAgainMs);
   connect(&again_, &QTimer::timeout, this, &SettingsDialog::Look);
   again_.start();
+}
+
+void SettingsDialog::ShowScale(int percent) {
+  scale_->setCurrentIndex(scale_->findData(percent));
 }
 
 void SettingsDialog::Look() {

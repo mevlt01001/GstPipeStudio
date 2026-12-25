@@ -18,9 +18,11 @@
 #include <QPalette>
 #include <QString>
 #include <QStyleHints>
+#include <QVariant>
 #include <Qt>
 
 #include "colors/colors.h"
+#include "qtui/portal.h"
 #include "qtui/style.h"
 
 namespace gps::qtui {
@@ -38,9 +40,23 @@ const Colors& LightColors() {
   return kLight;
 }
 
+constexpr const char* kScheme = "color-scheme";
+constexpr const char* kGtkTheme = "gtk-theme";
+constexpr const char* kGnome = "org.gnome.desktop.interface";
+
 bool SystemIsDark() {
-  // Unknown (no desktop says): dark, the studio's first look.
-  return QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light;
+  const QVariant wish = DesktopSetting("org.freedesktop.appearance", kScheme);
+  if (!wish.isValid()) {
+    // Unknown (no desktop says): dark, the studio's first look.
+    return QGuiApplication::styleHints()->colorScheme() !=
+           Qt::ColorScheme::Light;
+  }
+  if (wish.toInt() != 0) return wish.toInt() == 1;
+  // No wish: what GNOME says when the user takes the light look. Then only a
+  // theme that is dark by its name is dark.
+  return DesktopSetting(kGnome, kGtkTheme)
+      .toString()
+      .endsWith("dark", Qt::CaseInsensitive);
 }
 
 struct State {
@@ -391,12 +407,18 @@ bool IsSchemeChange(const QEvent& event) {
 
 void Apply(Scheme scheme) {
   static const bool kFollowing = [] {  // once: the desktop's changes
+    auto follow = [] {
+      if (Now().chosen != Scheme::kSystem) return;
+      const Colors& wanted = ColorsOf(Scheme::kSystem);
+      if (&wanted != &Current()) Put(wanted);
+    };
     QObject::connect(QGuiApplication::styleHints(),
-                     &QStyleHints::colorSchemeChanged, qApp, [] {
-                       if (Now().chosen == Scheme::kSystem) {
-                         Put(ColorsOf(Scheme::kSystem));
-                       }
-                     });
+                     &QStyleHints::colorSchemeChanged, qApp, follow);
+    new DesktopWatch(
+        [follow](const QString& /*group*/, const QString& key) {
+          if (key == kScheme || key == kGtkTheme) follow();
+        },
+        qApp);
     QApplication::setStyle(new Style);  // the application's
     QApplication::setFont(UiFont());
     return true;

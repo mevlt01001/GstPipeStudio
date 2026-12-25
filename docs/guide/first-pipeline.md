@@ -15,6 +15,9 @@ Open GstPipeStudio and press **Start with a test picture** in the empty canvas. 
 
 The dots at the edges of a box are its **pads**: data goes in at the left and comes out at the right. A link joins an output with an input.
 
+Hold **Ctrl** and turn the wheel: over the pipeline it comes nearer or goes away; anywhere else all text and buttons grow or shrink. **Edit >
+Settings** has that size too.
+
 ## 2. Run it
 
 Press **Run** (Ctrl+Enter). A window with the moving picture opens. While it plays, every box says how long it works on a picture and how

@@ -12,6 +12,7 @@
 #include <string>
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialog>
 #include <QLabel>
 #include <QPushButton>
@@ -39,19 +40,22 @@ class SettingsDialog : public QDialog {
     QLabel* state;
     QPushButton* button;
   };
-  // ai: AI clients may work in the window.
-  SettingsDialog(qtui::Scheme scheme, bool ai, Clients clients,
+  // scale: in percent. ai: AI clients may work in the window.
+  SettingsDialog(qtui::Scheme scheme, int scale, bool ai, Clients clients,
                  QWidget* parent);
 
   QRadioButton* SchemeButton(qtui::Scheme scheme) const {
     return schemes_.at(scheme);
   }
+  QComboBox* ScaleBox() const { return scale_; }
+  void ShowScale(int percent);  // it was changed elsewhere
   QCheckBox* AiBox() const { return ai_; }
   const Row& RowOf(const std::string& client) const { return rows_.at(client); }
   QLabel* Came() const { return came_; }
 
  signals:
   void SchemeChosen(gps::qtui::Scheme scheme);
+  void ScaleChosen(int percent);
   void AiLet(bool on);
 
  private:
@@ -61,6 +65,7 @@ class SettingsDialog : public QDialog {
 
   Clients clients_;
   std::map<qtui::Scheme, QRadioButton*> schemes_;
+  QComboBox* scale_;
   QCheckBox* ai_;
   std::map<std::string, Row> rows_;
   QLabel* said_;  // what the last button did, or why not

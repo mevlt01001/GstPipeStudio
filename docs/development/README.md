@@ -16,7 +16,7 @@ cmake --build build -j4
 ctest --test-dir build -j4 --output-on-failure
 ```
 
-This builds every command line program into `build/bin`. The window also needs Qt 6.5 or newer, which Ubuntu 22.04 and
+This builds every command line program into `build/bin`. The window also needs Qt 6.8 or newer, which Ubuntu 22.04 and
 24.04 do not have. `scripts/setup/qt.sh` builds Qt 6.8 from its source into `~/Qt`; then name it:
 
 ```sh

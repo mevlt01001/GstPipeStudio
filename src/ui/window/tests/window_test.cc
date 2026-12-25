@@ -26,6 +26,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
+#include <QComboBox>
 #include <QDialog>
 #include <QImage>
 #include <QLabel>
@@ -37,12 +38,15 @@
 #include <QPoint>
 #include <QPointF>
 #include <QPushButton>
+#include <QScreen>
 #include <QSize>
 #include <QStackedWidget>
 #include <QString>
 #include <QTest>
 #include <QThread>
 #include <QToolButton>
+#include <QWheelEvent>
+#include <QWidget>
 #include <Qt>
 
 #include "ai/audit/audit.h"
@@ -63,6 +67,7 @@
 #include "model/plan/plan.h"
 #include "os/files/files.h"
 #include "qtui/prompt.h"
+#include "qtui/scale.h"
 #include "qtui/tests/shoot.h"
 #include "qtui/theme.h"
 #include "testing/check.h"
@@ -100,6 +105,45 @@ using gps::ui::Selection;
 using gps::ui::Window;
 
 namespace {
+
+gps::ui::CanvasView& Canvas(const Window& w) { return w.document().canvas(); }
+gps::ui::ElementList& Elements(const Window& w) { return w.finder().list(); }
+gps::ui::Inspector& Properties(const Window& w) {
+  return w.document().inspector();
+}
+
+void Wheel(QWidget& over, int notches, Qt::KeyboardModifiers held) {
+  const QPointF at(5, 5);
+  QWheelEvent turn(at, over.mapToGlobal(at), {}, {0, notches * 120},
+                   Qt::NoButton, held, Qt::NoScrollPhase, false);
+  QApplication::sendEvent(&over, &turn);
+}
+
+// Ctrl and the wheel: over the pipeline its zoom, elsewhere everything's size.
+void Scales(Window& w) {
+  std::puts("-- Ctrl and the wheel: the pipeline, or everything");
+  std::vector<int> kept;
+  const auto connection =
+      QObject::connect(&w, &Window::ScaleChanged,
+                       [&kept](int percent) { kept.push_back(percent); });
+  const QSize room = w.screen()->availableSize();
+  w.setMinimumSize(room / 4);
+  Wheel(w.top(), 1, Qt::NoModifier);
+  Wheel(*Canvas(w).viewport(), 1, Qt::ControlModifier);
+  GPS_CHECK(gps::qtui::Scale() == 100 && kept.empty());
+  Wheel(w.top(), 2, Qt::ControlModifier);
+  GPS_CHECK_EQ(gps::qtui::Scale(), 125);
+  Wheel(w.side(), -1, Qt::ControlModifier);
+  GPS_CHECK_EQ(gps::qtui::Scale(), 110);
+  GPS_CHECK((kept == std::vector<int>{125, 110}));
+  w.setMinimumSize(room * 0.7);  // at 150% it would not fit
+  w.SetScale(200);
+  GPS_CHECK_EQ(gps::qtui::Scale(), 125);
+  w.SetScale(100);
+  w.setMinimumSize(760, 480);
+  GPS_CHECK_EQ(gps::qtui::Scale(), 100);
+  QObject::disconnect(connection);
+}
 
 // Answers written ahead; a question with none left fails the test.
 struct Written : gps::qtui::Prompt {
@@ -221,11 +265,6 @@ bool Settled(const Window& w) {
 }
 
 const model::Graph& Doc(const Window& w) { return w.session().graph(); }
-gps::ui::CanvasView& Canvas(const Window& w) { return w.document().canvas(); }
-gps::ui::ElementList& Elements(const Window& w) { return w.finder().list(); }
-gps::ui::Inspector& Properties(const Window& w) {
-  return w.document().inspector();
-}
 gps::ui::EditFlow& Edits(const Window& w) { return w.document().edits(); }
 QAction* SchemeAction(const Window& w, gps::qtui::Scheme scheme) {
   return w.menus().SchemeAction(scheme);
@@ -340,6 +379,13 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   w.show();
   w.Start();
   GPS_CHECK(Settled(w));
+  std::puts("-- the only tab, empty: closed, and again \"Untitled\"");
+  for (int i = 0; i < 2; ++i) {
+    w.action(Command::kCloseTab)->trigger();
+    GPS_CHECK(Settled(w) && w.tabs().count() == 1);
+    GPS_CHECK(w.windowTitle().startsWith("Untitled —"));
+  }
+  Scales(w);
   w.action(Command::kSettings)->trigger();
   auto* dialog = w.findChild<gps::ui::SettingsDialog*>();
   GPS_CHECK(dialog != nullptr && dialog->isVisible());
@@ -368,6 +414,14 @@ void Settings(engine::Engine& engine, Window::Folders folders,
   GPS_CHECK(!gps::os::WriteFileAtomic(claude, "{broken"));
   press("claude-code");  // it is not written over
   GPS_CHECK_EQ(*gps::os::ReadFile(claude), "{broken");
+
+  std::puts("-- the size of everything, from there and from the wheel");
+  dialog->ScaleBox()->setCurrentIndex(dialog->ScaleBox()->findData(90));
+  emit dialog->ScaleBox()->activated(dialog->ScaleBox()->currentIndex());
+  GPS_CHECK_EQ(gps::qtui::Scale(), 90);
+  Wheel(*dialog, 1, Qt::ControlModifier);
+  GPS_CHECK_EQ(gps::qtui::Scale(), 100);
+  GPS_CHECK_EQ(dialog->ScaleBox()->currentData().toInt(), 100);
 
   std::vector<bool> let;
   QObject::connect(&w, &Window::AiLet, &w,

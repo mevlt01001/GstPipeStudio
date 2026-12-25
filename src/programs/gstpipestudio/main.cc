@@ -144,6 +144,9 @@ int main(int argc, char** argv) {
                      }
                      settings.setValue("recent", list);
                    });
+  window.SetScale(settings.value("scale", 100).toInt());
+  QObject::connect(&window, &gps::ui::Window::ScaleChanged, &window,
+                   [&settings](int now) { settings.setValue("scale", now); });
   window.LetAi(settings.value("ai", true).toBool());
   QObject::connect(&window, &gps::ui::Window::AiLet, &window,
                    [&settings](bool on) { settings.setValue("ai", on); });

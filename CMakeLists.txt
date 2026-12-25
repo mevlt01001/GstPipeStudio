@@ -32,9 +32,12 @@ pkg_check_modules(GST_VIDEO REQUIRED IMPORTED_TARGET gstreamer-video-1.0>=1.20) 
 # The window (qtui, ui.*, programs/gstpipestudio) needs Qt 6; without it the engine and the other programs are still built.
 option(GPS_REQUIRE_QT "Fail when Qt 6 is not found instead of leaving the window out (Docker, CI)" OFF)
 if(GPS_REQUIRE_QT)
-    find_package(Qt6 6.5 REQUIRED COMPONENTS DBus Widgets Test)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS DBus Widgets Test)
 else()
-    find_package(Qt6 6.5 QUIET COMPONENTS DBus Widgets Test)
+    find_package(Qt6 6.8 QUIET COMPONENTS DBus Widgets Test)
+endif()
+if(TARGET Qt6::Widgets AND NOT TARGET Qt6::GuiPrivate)  # qtui.scale's; from Qt 6.10 on it is asked for by itself
+    find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
 
 # What users build with; their own tests run on their own (cmake -S sdk/element, cmake -S sdk/runtime).

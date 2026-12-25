@@ -95,6 +95,9 @@ class Window : public QMainWindow {
   // The scheme View > Theme shows as chosen; it puts nothing on (the program
   // applied it).
   void ShowScheme(qtui::Scheme scheme) { menus_->ShowScheme(scheme); }
+  // How large everything is drawn, in percent; no larger than that the window
+  // still fits on the screen.
+  void SetScale(int percent);
   // File > Open Recent, the last one first; the program kept them.
   void ShowRecent(const std::vector<std::string>& paths);
 
@@ -124,10 +127,13 @@ class Window : public QMainWindow {
   // View > Theme: it is on already; the program keeps the choice.
   void SchemeChosen(gps::qtui::Scheme scheme);
   void RecentChanged(const std::vector<std::string>& paths);
-  void AiLet(bool on);  // the user chose; the program keeps it
+  void ScaleChanged(int percent);  // the program keeps it
+  void AiLet(bool on);             // the user chose; the program keeps it
 
  protected:
   void closeEvent(QCloseEvent* event) override;
+  // Of every widget: Ctrl and the wheel, but over a pipeline, are the scale's.
+  bool eventFilter(QObject* watched, QEvent* event) override;
 
  private:
   void Lay();
@@ -176,6 +182,7 @@ class Window : public QMainWindow {
   qtui::Prompt* prompt_;
   doc::Readiness ready_;
   bool asking_ready_ = false;
+  int turned_ = 0;  // of the wheel with Ctrl, not yet a notch
   int busy_ = 0;
   std::vector<std::string> recent_;  // the last one first
   QPointer<QWidget> had_keyboard_;   // in a part that is off now

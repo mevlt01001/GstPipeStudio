@@ -17,18 +17,23 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
+#include <QObject>
 #include <QPoint>
 #include <QPushButton>
+#include <QScreen>
+#include <QSize>
 #include <QStackedWidget>
 #include <QString>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <QWidget>
 #include <Qt>
 
@@ -53,6 +58,7 @@
 #include "qtui/frame.h"
 #include "qtui/icons.h"
 #include "qtui/prompt.h"
+#include "qtui/scale.h"
 #include "qtui/splitter.h"
 #include "qtui/theme.h"
 #include "ui/activity/activity.h"
@@ -349,6 +355,43 @@ void Window::closeEvent(QCloseEvent* event) {
   event->accept();
 }
 
+// ---- how large it is all drawn
+
+void Window::SetScale(int percent) {
+  const int before = qtui::Scale();
+  const QSizeF screen_now = QSizeF(screen()->availableSize()) * before;
+  int to = qtui::ScaleFrom(percent, 0);
+  const QSizeF least = minimumSize();
+  while (to > 100 && (least.width() * to > screen_now.width() ||
+                      least.height() * to > screen_now.height())) {
+    to = qtui::ScaleFrom(to, -1);
+  }
+  if (to == before) return;
+  qtui::SetScale(to);
+  if (!isVisible()) {  // it was to be shown in its first size
+    resize(size().boundedTo(screen()->availableSize()));
+  }
+  resize(size().expandedTo(minimumSize()));
+  emit ScaleChanged(to);
+}
+
+bool Window::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() != QEvent::Wheel || !watched->isWidgetType()) return false;
+  const auto* wheel = static_cast<QWheelEvent*>(event);
+  if (!(wheel->modifiers() & Qt::ControlModifier)) return false;
+  for (const QObject* o = watched; o; o = o->parent()) {
+    if (qobject_cast<const CanvasView*>(o)) return false;  // it has a zoom
+  }
+  constexpr int kNotch = 120;
+  turned_ += wheel->angleDelta().y();
+  if (const int steps = turned_ / kNotch; steps != 0) {
+    turned_ -= steps * kNotch;
+    SetScale(qtui::ScaleFrom(qtui::Scale(), steps));
+    Say("Size of everything: " + std::to_string(qtui::Scale()) + "%");
+  }
+  return true;
+}
+
 // ---- the parts and what they say
 
 void Window::Lay() {
@@ -408,6 +451,7 @@ void Window::Lay() {
 }
 
 void Window::Connect() {
+  qApp->installEventFilter(this);
   connect(&refresh_timer_, &QTimer::timeout, this, [this] { RefreshNow(); });
   connect(menus_, &Menus::Wanted, this, [this](Command c) { Do(c); });
   connect(menus_, &Menus::OpenWanted, this,
@@ -708,7 +752,10 @@ void Window::Close(Document* document) {
   if (!document->AskDiscard()) return;
   document->DropBackup();
   document->End();
-  if (Documents().size() == 1) AddDocument()->Opened();  // never none
+  if (Documents().size() == 1) {  // never none
+    document->set_number(0);      // its name is free: "Untitled" again
+    AddDocument()->Opened();
+  }
   tabs_->removeTab(tabs_->indexOf(document));
   if (document_ == document) {  // an element's tab is in front now
     document_ = Documents().front();
@@ -803,12 +850,17 @@ void Window::OpenSettings() {
       return ai::AuditLog(folder).LastVisit();
     };
   }
-  auto* dialog = new SettingsDialog(menus_->ShownScheme(), ai->isChecked(),
-                                    std::move(clients), this);
+  auto* dialog = new SettingsDialog(menus_->ShownScheme(), qtui::Scale(),
+                                    ai->isChecked(), std::move(clients), this);
   dialog->setAttribute(Qt::WA_DeleteOnClose);
   // The menu's own actions: one way in, whichever the user takes.
   connect(dialog, &SettingsDialog::SchemeChosen, this,
           [this](qtui::Scheme s) { menus_->SchemeAction(s)->trigger(); });
+  connect(dialog, &SettingsDialog::ScaleChosen, this, [this, dialog](int to) {
+    SetScale(to);
+    dialog->ShowScale(qtui::Scale());  // it may not fit
+  });
+  connect(this, &Window::ScaleChanged, dialog, &SettingsDialog::ShowScale);
   connect(dialog, &SettingsDialog::AiLet, this, [this](bool on) {
     QAction* let = menus_->AiAction();
     if (let->isChecked() != on) let->trigger();
