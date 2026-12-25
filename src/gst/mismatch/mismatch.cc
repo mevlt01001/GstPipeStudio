@@ -55,18 +55,31 @@ BadLink Bad(GstPad* src, GstPad* sink, GstCaps* given) {
           Structures(given), Structures(asked.get())};
 }
 
+// What an element that ends the format it is given can make at this pad.
+Caps Makes(GstPad* src) {
+  Caps now(gst_pad_query_caps(src, nullptr));
+  if (!gst_caps_is_empty(now.get())) return now;
+  return Caps(gst_pad_get_pad_template_caps(src));
+}
+
 // given left src and was not taken: the link that refuses it, here or further
 // on. Links have no cycle, so this ends.
 BadLink Follow(GstPad* src, GstPad* sink, GstCaps* given) {
   const Element element(gst_pad_get_parent_element(sink));
   const Caps on(element ? Through(element.get(), sink, given) : nullptr);
-  if (on && !gst_caps_is_empty(on.get())) {
+  const bool goes_on = on && !gst_caps_is_empty(on.get());
+  const Caps here(gst_pad_query_caps(sink, nullptr));
+  if (element && (goes_on || gst_caps_is_empty(here.get()))) {
     for (const Pad& next : SrcPadsOf(element.get())) {
       const Pad after(gst_pad_get_peer(next.get()));
       if (!after) continue;
+      const Caps out =
+          goes_on ? Caps(gst_caps_ref(on.get())) : Makes(next.get());
       const Caps asked(gst_pad_query_caps(after.get(), nullptr));
-      if (!gst_caps_can_intersect(on.get(), asked.get())) {
-        return Follow(next.get(), after.get(), on.get());
+      if (!gst_caps_can_intersect(out.get(), asked.get())) {
+        BadLink bad = Follow(next.get(), after.get(), out.get());
+        if (!goes_on) bad.of_its_own = true;
+        return bad;
       }
     }
   }

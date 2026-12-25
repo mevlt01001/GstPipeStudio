@@ -73,6 +73,16 @@ struct BuildError {
   std::vector<os::Absent> absent{};  // what the plan needs and is not installed
 };
 
+// The link at which the formats did not meet.
+struct Disagreement {
+  model::SrcPadKey src;
+  std::string
+      message;  // "scale gives I420, but the link behind it asks for RGB"
+  std::vector<std::string> between;  // installed factories that turn one into
+                                     // the other, the usual one first
+  bool before_caps = false;          // the caps on the link ask, not an element
+};
+
 struct LinkRefusal {
   model::SrcPadKey src;
   model::SinkPadKey sink;
@@ -81,6 +91,8 @@ struct LinkRefusal {
                          // GStreamer refused the pair
   std::vector<std::string> between{};  // see Disagreement
   bool before_caps = false;
+  // Nothing is wrong at this link: it was refused for one further on.
+  std::optional<Disagreement> further_on{};
 };
 
 struct Snapshot {
@@ -91,16 +103,6 @@ struct Snapshot {
   std::vector<model::SrcPadKey>
       free_src_pads;  // src pads left without a link, but for spare ones
   std::vector<LinkRefusal> refused_links;
-};
-
-// The link at which the formats did not meet.
-struct Disagreement {
-  model::SrcPadKey src;
-  std::string
-      message;  // "scale gives I420, but the link behind it asks for RGB"
-  std::vector<std::string> between;  // installed factories that turn one into
-                                     // the other, the usual one first
-  bool before_caps = false;          // the caps on the link ask, not an element
 };
 
 struct BusEvent {

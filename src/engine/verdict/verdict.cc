@@ -38,6 +38,10 @@ std::optional<RunResult> ProblemOf(const gst::Snapshot& s, bool started) {
   if (*end == End::kError) return Missing(s.missing_pads.front());
   const model::SrcPadKey& pad = s.free_src_pads.front();
   for (const gst::LinkRefusal& r : s.refused_links) {
+    if (r.src == pad && r.further_on) {
+      return RunResult{End::kRefused, r.further_on->message,
+                       r.further_on->src.element, 0};
+    }
     if (r.src == pad) {
       return RunResult{End::kRefused,
                        "link " + model::SpokenName(r.src) + " -> " +

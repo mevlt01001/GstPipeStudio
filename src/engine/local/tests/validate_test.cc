@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include <gst/base/gstbasesink.h>
 #include <gst/gst.h>
 
 #include "engine/api/api.h"
@@ -44,6 +45,31 @@ Plan::Link Ln(const std::string& src, const std::string& src_pad,
           {sink, sink_pad},
           caps,
           std::move(pad_props)};
+}
+
+// latesink: as the sinks of a screen do, it says only once it is started which
+// formats it takes: I420.
+GstCaps* LateCaps(GstBaseSink* sink, GstCaps*) {
+  return gst_caps_from_string(
+      GST_STATE(sink) == GST_STATE_NULL ? "ANY" : "video/x-raw,format=I420");
+}
+
+void LateClass(gpointer its, gpointer) {
+  GstElementClass* const element = GST_ELEMENT_CLASS(its);
+  GstCaps* const any = gst_caps_new_any();
+  gst_element_class_add_pad_template(
+      element, gst_pad_template_new("sink", GST_PAD_SINK, GST_PAD_ALWAYS, any));
+  gst_caps_unref(any);
+  gst_element_class_set_static_metadata(element, "Late", "Sink/Video",
+                                        "Takes I420", "a test");
+  GST_BASE_SINK_CLASS(its)->get_caps = LateCaps;
+}
+
+void HaveLateSink() {
+  const GType type = g_type_register_static_simple(
+      GST_TYPE_BASE_SINK, "GpsLateSink", sizeof(GstBaseSinkClass), LateClass,
+      sizeof(GstBaseSink), nullptr, GTypeFlags{});
+  GPS_CHECK(gst_element_register(nullptr, "latesink", GST_RANK_NONE, type));
 }
 
 std::string g_log;
@@ -629,6 +655,35 @@ void FormatsThatDoNotMeet() {
       {Ln("d", "src", "c", "sink"), Ln("c", "src", "tint", "sink"),
        Ln("tint", "src", "k", "sink")});
   GPS_CHECK(good.status == Status::kOk && good.diagnostics.empty());
+
+  // The file's video comes late, and a decoder stands before the link that is
+  // wrong: the first link is refused, the one further on is told.
+  const auto late = [](const std::vector<Plan::Element>& then,
+                       const std::vector<Plan::Link>& links) {
+    Plan p;
+    p.elements = {El("file", "filesrc", {{"location", g_dir + "/av.avi"}}),
+                  El("dm", "avidemux"),
+                  El("q", "queue"),
+                  El("d", "jpegdec"),
+                  El("c", "videoconvert"),
+                  El("tint", "alphacolor")};
+    p.links = {Ln("file", "src", "dm", "sink"),
+               Ln("dm", "video_%u#0", "q", "sink"), Ln("q", "src", "d", "sink"),
+               Ln("d", "src", "c", "sink"), Ln("c", "src", "tint", "sink")};
+    p.elements.insert(p.elements.end(), then.begin(), then.end());
+    p.links.insert(p.links.end(), links.begin(), links.end());
+    return Validate(p);
+  };
+  HaveLateSink();
+  r = late({El("k", "latesink")}, {Ln("tint", "src", "k", "sink")});
+  GPS_CHECK(r.message.starts_with("tint gives "));
+  GPS_CHECK(Contains(r.message,
+                     "but k takes only I420. Put videoconvert between them."));
+  says(r, "tint", "src", r.message, convert);
+  GPS_CHECK(r.refused.empty() && r.diagnostics.size() == 1);
+  r = late({El("c2", "videoconvert"), El("k", "latesink")},
+           {Ln("tint", "src", "c2", "sink"), Ln("c2", "src", "k", "sink")});
+  GPS_CHECK(r.status == Status::kOk && r.diagnostics.empty());
 
   // Sound of another rate.
   Plan p;

@@ -2,7 +2,8 @@
 // Secret: how it is traced. GStreamer only says "not-negotiated", in the name
 // of the element whose thread it was, often far before the place: the caps that
 // were sent and not taken are followed on, through what cannot change them, to
-// the link that refuses them.
+// the link that refuses them. A decoder that takes nothing at all only says
+// that nothing behind it takes what it makes.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_GST_MISMATCH_MISMATCH_H_
 #define GPS_GST_MISMATCH_MISMATCH_H_
@@ -23,6 +24,9 @@ struct PadUnref {
 struct BadLink {
   std::unique_ptr<GstPad, PadUnref> src, sink;
   std::vector<model::CapsStructure> given, asked;
+  // An element on the way (a decoder) made this format itself: the place is
+  // behind that one, and a converter in front of it would not help.
+  bool of_its_own = false;
 };
 
 // Whether the message says that formats did not meet.

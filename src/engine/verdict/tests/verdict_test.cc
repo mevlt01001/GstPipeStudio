@@ -45,6 +45,8 @@ int main() {
                      {kFree, {"k", "sink"}, "caps do not match"}};
   Check(engine::ProblemOf(s, false), End::kRefused,
         "link v.src -> k.sink was refused: caps do not match", "v");
+  s.refused_links[1].further_on = {{"b", "src", -1}, "b gives A", {}, false};
+  Check(engine::ProblemOf(s, false), End::kRefused, "b gives A", "b");
 
   s.missing_pads = {kMissing};  // the cause of what follows it
   Check(engine::ProblemOf(s, true), End::kError, "dm.audio_0 never came", "dm");

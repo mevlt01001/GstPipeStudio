@@ -299,6 +299,11 @@ std::string RefusalText(const gst::LinkRefusal& r) {
          r.reason;
 }
 
+Diagnostic At(const gst::Disagreement& d) {
+  return {d.src.element, model::PadText(d.src), d.message, true,
+          d.between,     d.before_caps};
+}
+
 void SetProblem(Report& r, Report::Status status, const std::string& message,
                 const std::string& element = "") {
   r.status = status;
@@ -453,9 +458,7 @@ void Settle(gst::LivePipeline& pipe, const model::Plan& plan,
       case gst::BusEvent::Kind::kError:
         if (const auto& d = event->disagreement) {
           SetProblem(r, Status::kError, d->message);
-          r.diagnostics.push_back({d->src.element, model::PadText(d->src),
-                                   d->message, true, d->between,
-                                   d->before_caps});
+          r.diagnostics.push_back(At(*d));
           return;
         }
         SetProblem(r, Status::kError, event->text, event->element);
@@ -538,6 +541,15 @@ Report LocalEngine::Validate(const model::Plan& plan,
       const gst::Snapshot snap = pipe.snapshot();
       r.missing = snap.missing_pads;
       for (const gst::LinkRefusal& f : snap.refused_links) {
+        if (f.further_on) {  // told where it is, and once
+          const Diagnostic d = At(*f.further_on);
+          SetProblem(r, Status::kError, d.message);
+          if (std::ranges::find(r.diagnostics, d.message,
+                                &Diagnostic::message) == r.diagnostics.end()) {
+            r.diagnostics.insert(r.diagnostics.begin(), d);
+          }
+          continue;
+        }
         r.refused.push_back({f.src, f.sink, f.reason});
         r.diagnostics.push_back(
             f.at_sink

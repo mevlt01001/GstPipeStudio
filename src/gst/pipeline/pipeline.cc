@@ -68,6 +68,7 @@ struct Why {
   std::string reason;
   std::vector<std::string> between = {};
   bool before_caps = false;
+  std::optional<BadLink> further_on = {};  // see LinkRefusal
 };
 
 // Why GStreamer refused a link, from the pads' own caps; GStreamer only answers
@@ -83,17 +84,23 @@ Why WhyRefused(const std::string& giver, GstPad* src, GstPad* sink,
   GstCaps* taken = gst_pad_query_caps(sink, nullptr);
   model::Mismatch m;
   std::string taker;
+  std::optional<BadLink> further_on;
   if (gst_caps_is_empty(given)) {  // the link asks for what src cannot make
     m = model::MismatchOf(Structures(made), Structures(filter));
   } else if (!gst_caps_can_intersect(given, taken)) {
-    const BadLink bad = WhoRefuses(src, sink, given);
+    BadLink bad = WhoRefuses(src, sink, given);
     m = model::MismatchOf(bad.given, bad.asked);
     taker = owner(bad.sink.get());
+    if (bad.of_its_own && !m.given.empty()) further_on = std::move(bad);
   }
   gst_caps_unref(made);
   gst_caps_unref(given);
   gst_caps_unref(taken);
   if (m.given.empty()) return {"GStreamer refused the link"};
+  if (further_on) {
+    return {
+        "what is behind it cannot be linked", {}, false, std::move(further_on)};
+  }
   m.between = Installed(m.between);
   return {model::Sentence(m, giver, taker, filter != nullptr), m.between,
           taker.empty()};
@@ -672,9 +679,11 @@ struct LivePipeline::Impl {
       return Link::kFailed;
     }
     auto refuse = [&](const Why& why, bool at_sink = false) {
-      refused.push_back({info.key, l.sink, why.reason, at_sink, why.between,
-                         why.before_caps});
-      Say("refused: " + label + ": " + why.reason);
+      const auto place = why.further_on ? Tell(*why.further_on) : std::nullopt;
+      const std::string& reason = place ? place->message : why.reason;
+      refused.push_back({info.key, l.sink, reason, at_sink, why.between,
+                         why.before_caps, place});
+      Say("refused: " + label + ": " + reason);
       return Link::kRefused;
     };
 
@@ -880,8 +889,12 @@ struct LivePipeline::Impl {
     if (!SaysNotNegotiated(error)) return std::nullopt;
     GstElement* from = ByName(PlanElementOf(GST_MESSAGE_SRC(error)));
     const auto bad = from ? FindBadLink(from) : std::nullopt;
-    if (!bad) return std::nullopt;
-    GstPad* src = GST_PAD(gst_object_ref(bad->src.get()));
+    return bad ? Tell(*bad) : std::nullopt;
+  }
+
+  // In the plan's own names. nullopt: it is inside an element.
+  std::optional<Disagreement> Tell(const BadLink& bad) const {
+    GstPad* src = GST_PAD(gst_object_ref(bad.src.get()));
     const bool behind_caps = OwnerOf(src).empty();
     if (behind_caps) {
       GstPad* before = BeforeFilter(src);
@@ -889,9 +902,9 @@ struct LivePipeline::Impl {
       src = before;
     }
     if (!src) return std::nullopt;
-    model::Mismatch m = model::MismatchOf(bad->given, bad->asked);
+    model::Mismatch m = model::MismatchOf(bad.given, bad.asked);
     m.between = Installed(m.between);
-    const std::string taker = OwnerOf(bad->sink.get());
+    const std::string taker = OwnerOf(bad.sink.get());
     std::optional<Disagreement> out;
     std::lock_guard<std::recursive_mutex> lock(mutex);
     for (const PadInfo& info : pads) {
