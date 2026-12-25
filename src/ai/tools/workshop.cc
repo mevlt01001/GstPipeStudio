@@ -26,6 +26,16 @@ Answer Said(const wire::ElementReply& reply) {
   return {wire::ToJson(reply), ok};
 }
 
+std::string HowToTry(const forge::Workshop& workshop, const std::string& id) {
+  for (const forge::Entry& e : workshop.List()) {
+    if (e.spec.id == id && !forge::WhyNoTrial(e.spec)) {
+      return "try_custom_plugin plays it on a test picture.";
+    }
+  }
+  return "Put it in the pipeline, linked, and play that with "
+         "probe_pipeline_metrics.";
+}
+
 }  // namespace
 
 Answer ListCustomPlugins(const Studio& studio, const json::Value&,
@@ -126,6 +136,11 @@ Answer BuildCustomPlugin(const Studio& studio, const json::Value& arguments,
   if (built.status != "ok" || stop()) return Said(built);
   auto installed = forge::ReplyTo(studio.workshop.Install(id), id);
   installed.diagnostics = built.diagnostics;
+  if (installed.status == "ok") {
+    installed.message =
+        "Built, not tried: that it compiles does not say that it works. " +
+        HowToTry(studio.workshop, id);
+  }
   if (studio.desk) studio.desk->Reread();
   return Said(installed);
 }

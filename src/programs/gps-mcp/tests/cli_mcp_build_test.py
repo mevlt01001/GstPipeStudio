@@ -33,6 +33,7 @@ def element(m, folder):
     m.tool("update_custom_plugin_code", id="tint", source=mine)
     built = m.tool("build_custom_plugin", id="tint")
     check(built["factories"] == ["tint"] and built["module"] == os.path.join(folder, "user/plugins/.bin/libgsttint.so") and not built["diagnostics"], f"built: {built}")
+    check("not tried" in built["message"] and "try_custom_plugin" in built["message"], f"and what comes next: {built['message']}")
     check([(p["id"], p["state"], p["installed"]) for p in m.tool("list_custom_plugins")["plugins"]] == [("tint", "built", "current")], "listed")
     check([p["name"] for p in m.tool("inspect_element", factory="tint")["properties"] if p["name"] == "amount"] == ["amount"], "its property")
 

@@ -68,8 +68,13 @@ const ArchetypeCode kSource{
              "    size_t bytes_ = 16;   // start(): one example frame's size\n";
     },
     "    GstFlowReturn produce(SrcPort& src) override {\n",
-    [](const Spec&) -> std::string {
-      return R"cpp(        if (index_ == 3) return GST_FLOW_EOS;  // three buffers, then the end
+    [](const Spec& spec) -> std::string {
+      const std::string in_time =
+          spec.live ? "        if (!driver().waitFor(33 * GST_MSECOND)) return "
+                      "GST_FLOW_FLUSHING;  // in real time: one each 33 ms\n"
+                    : "";
+      return in_time +
+             R"cpp(        if (index_ == 3) return GST_FLOW_EOS;  // three buffers, then the end
         Buffer buffer = Buffer::allocate(bytes_);
         {
             auto map = buffer.write();

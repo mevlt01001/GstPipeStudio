@@ -62,9 +62,25 @@ std::string MendOf(const doc::Validation& v, const model::Graph& graph) {
   return any ? w.End().str() : "";
 }
 
+// What still keeps a good pipeline from running, in words: `complete` alone is
+// easily overlooked.
+std::string StillOpen(const engine::Report& report) {
+  if (report.status != engine::Report::Status::kOk || report.complete) {
+    return "";
+  }
+  for (const engine::PadReport& p : report.pads) {
+    if (!p.is_src || !p.temporary_end) continue;
+    return "Not finished: " + p.element + "." + p.identity +
+           " goes nowhere, and a run is refused until it is linked.";
+  }
+  return "";
+}
+
 std::string ValidationJson(const doc::Validation& v,
                            const model::Graph& graph) {
-  return wire::ToJson(wire::Validation{v.report, v.left, MendOf(v, graph)});
+  wire::Validation said{v.report, v.left, MendOf(v, graph)};
+  if (said.report.message.empty()) said.report.message = StillOpen(v.report);
+  return wire::ToJson(said);
 }
 
 }  // namespace

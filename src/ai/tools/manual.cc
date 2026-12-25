@@ -38,7 +38,8 @@ the tools below.
    at all.
 4. **Always validate.** After every `edit_pipeline`, call `validate_pipeline`. Report success only when its `status` is
    `ok` and `complete` is true. Of a file it writes: when `probe_pipeline_metrics` ended with `eos` and `inspect_media` found
-   in it what was asked for.
+   in it what was asked for. Before you say that something works, play it; then say too what of the request is not done.
+   Never take the screen the user watches (`autovideosink`) out for a `fakesink`: they would see nothing.
 5. **Stay in scope.** GstPipeStudio builds streaming pipelines. It does not build end-user applications or train models.
 
 ## 3. The loop

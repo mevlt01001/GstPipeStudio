@@ -457,6 +457,19 @@ void Document() {
       Contains(c.Tool("get_pipeline_state"), "\"validation\":" + said + "}"));
 
   const auto bad = c.engine.on_validate;
+  std::puts("-- good so far, and not finished: it says so in words");
+  c.engine.on_validate = [](const model::Plan&, const engine::CancelToken&) {
+    engine::Report r;
+    engine::PadReport open;
+    open.element = "tee_1";
+    open.identity = "src_%u#1";
+    open.is_src = open.temporary_end = true;
+    r.pads = {open};
+    return r;
+  };
+  GPS_CHECK(Contains(c.Tool("validate_pipeline"),
+                     R"("message":"Not finished: tee_1.src_%u#1 goes nowhere, )"
+                     "and a run is refused until it is linked.\""));
   std::puts("-- a cure that is known comes as operations, and they are taken");
   c.engine.on_validate = [](const model::Plan&, const engine::CancelToken&) {
     engine::Report r;
