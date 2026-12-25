@@ -2,6 +2,7 @@
 
 #include "gps_elem/caps.h"
 #include "gps_elem/interface.h"
+#include "gps_elem/pointer.h"
 #include "gps_elem/port.h"
 #include "gps_elem/property.h"
 
@@ -124,6 +125,11 @@ public:
     virtual bool onSinkEvent(SinkPort& port, GstEvent* event);
     virtual bool onSrcEvent(SrcPort& port, GstEvent* event);
     virtual bool onSrcQuery(SrcPort& port, GstQuery* query);
+    // The mouse or a key over the window that shows the video, further down the pipeline. Comes on the window's thread
+    // while the work goes on in another: keep what both use in a std::atomic. It goes on to the elements before this one.
+    virtual void onPointer(const Pointer& pointer) { (void)pointer; }
+    // An event sent to the element itself, not to a pad: an end that is asked for from outside.
+    virtual bool onSentEvent(GstEvent* event);
 
     // Allocation negotiation
     virtual bool proposeAllocation(SinkPort& port, GstQuery* query);
@@ -189,6 +195,8 @@ public:
     // Roles & state helpers
     void setSinkRole(bool isSink);
     bool isSinkRole() const noexcept { return m_sinkRole; }
+    // GStreamer sends the end that is asked for to what says it is a source.
+    void setSourceRole();
     void setLive(bool isLive) noexcept { m_isLive = isLive; }
     bool isLive() const noexcept { return m_isLive; }
 
@@ -222,6 +230,7 @@ private:
     static GstPad* trampolineRequestNewPad(GstElement* element, GstPadTemplate* templ, const gchar* name, const GstCaps* caps);
     static void trampolineReleasePad(GstElement* element, GstPad* pad);
     static GstClock* trampolineProvideClock(GstElement* element);
+    static gboolean trampolineSendEvent(GstElement* element, GstEvent* event);
 
     GstStateChangeReturn handleChangeState(GstStateChange transition, GstElementClass* parentClass);
 

@@ -88,6 +88,26 @@ int main(int argc, char** argv) {
         gst_object_unref(pipe);
     }
 
+    // An end that is asked for from outside comes after its last buffer, without the source's help.
+    {
+        GstElement* pipe = gst_pipeline_new("asked");
+        GstElement* src = gst_element_factory_make("gpstestsrc", "src");
+        GstElement* sink = gst_element_factory_make("fakesink", "sink");
+        TEST_CHECK(pipe && src && sink);
+        TEST_CHECK(GST_OBJECT_FLAG_IS_SET(src, GST_ELEMENT_FLAG_SOURCE));
+
+        g_object_set(src, "num-buffers", -1, "sleep-ms", 5, nullptr);
+        gst_bin_add_many(GST_BIN(pipe), src, sink, nullptr);
+        TEST_CHECK(gst_element_link(src, sink));
+        TEST_CHECK(gst_element_set_state(pipe, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
+        gst_element_get_state(pipe, nullptr, nullptr, 2 * GST_SECOND);
+        TEST_CHECK(gst_element_send_event(pipe, gst_event_new_eos()));
+        TEST_EQ(waitForBusTerminal(pipe), GST_MESSAGE_EOS);
+
+        gst_element_set_state(pipe, GST_STATE_NULL);
+        gst_object_unref(pipe);
+    }
+
     // 2. Live source NO_PREROLL + instant PAUSED->READY unblock test
     {
         GstElement* pipe = gst_pipeline_new("live");

@@ -76,6 +76,37 @@ public:
     }
 };
 
+// What the mouse and the keys over the screen told it.
+class TestPointed : public gps::elem::VideoFilterElement {
+public:
+    explicit TestPointed(GstElement* raw) : VideoFilterElement(raw) {}
+
+    static void describe(gps::elem::ElementClassBuilder& b) {
+        b.setMetadata("Test Pointed", "Filter/Video", "Hears the mouse", "GstPipeStudio");
+        gps::elem::VideoRawSpec spec;
+        spec.formats = {"GRAY8"};
+        addDefaultPorts(b, spec, spec);
+    }
+
+    GstFlowReturn filterInPlace(gps::elem::VideoFrame&) override { return GST_FLOW_OK; }
+
+    void onPointer(const gps::elem::Pointer& p) override {
+        using Kind = gps::elem::Pointer::Kind;
+        if (p.kind == Kind::Wheel) wheel += p.steps;
+        if (p.kind == Kind::Press) pressed = p.button;
+        if (p.kind == Kind::Move) at = p.x + p.y;
+        if (p.kind == Kind::Key) key = p.key;
+        ++heard;
+    }
+
+    static double wheel, at;
+    static int pressed, heard;
+    static std::string key;
+};
+double TestPointed::wheel = 0, TestPointed::at = 0;
+int TestPointed::pressed = 0, TestPointed::heard = 0;
+std::string TestPointed::key;
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -219,6 +250,58 @@ int main(int argc, char** argv) {
 
         gst_element_set_state(pipe, GST_STATE_NULL);
         gst_object_unref(pipe);
+    }
+
+    // The wheel, whichever way a screen tells it, a button, a move, a key; and all of it goes on up.
+    {
+        TEST_CHECK(gps::elem::registerElementStatic<TestPointed>("gpstestpointed"));
+        GstElement* pipe = gst_parse_launch(
+            "videotestsrc is-live=true ! video/x-raw,format=GRAY8,width=16,height=16 ! identity name=before ! "
+            "gpstestpointed ! fakesink name=screen", nullptr);
+        TEST_CHECK(pipe != nullptr);
+        TEST_CHECK(gst_element_set_state(pipe, GST_STATE_PLAYING) != GST_STATE_CHANGE_FAILURE);
+        gst_element_get_state(pipe, nullptr, nullptr, 2 * GST_SECOND);
+        GstElement* before = gst_bin_get_by_name(GST_BIN(pipe), "before");
+        std::atomic<int> went_on{0};
+        GstPad* up = gst_element_get_static_pad(before, "src");
+        gst_pad_add_probe(up, GST_PAD_PROBE_TYPE_EVENT_UPSTREAM, +[](GstPad*, GstPadProbeInfo* info, gpointer n) {
+            if (GST_EVENT_TYPE(GST_PAD_PROBE_INFO_EVENT(info)) == GST_EVENT_NAVIGATION) {
+                static_cast<std::atomic<int>*>(n)->fetch_add(1);
+            }
+            return GST_PAD_PROBE_OK;
+        }, &went_on, nullptr);
+        GstElement* screen = gst_bin_get_by_name(GST_BIN(pipe), "screen");
+        GstPad* pad = gst_element_get_static_pad(screen, "sink");
+        const auto tell = [pad](GstStructure* what) {
+            gst_pad_push_event(pad, gst_event_new_navigation(what));
+        };
+        const auto button = [&tell](const char* event, int which) {
+            tell(gst_structure_new("application/x-gst-navigation", "event", G_TYPE_STRING, event, "button", G_TYPE_INT,
+                                   which, "pointer_x", G_TYPE_DOUBLE, 1.0, "pointer_y", G_TYPE_DOUBLE, 2.0, nullptr));
+        };
+        for (int i = 0; i < 3; ++i) {  // xvimagesink's wheel, up
+            button("mouse-button-press", 4);
+            button("mouse-button-release", 4);
+        }
+        button("mouse-button-press", 5);
+        tell(gst_structure_new("application/x-gst-navigation", "event", G_TYPE_STRING, "mouse-scroll", "pointer_x",
+                               G_TYPE_DOUBLE, 1.0, "pointer_y", G_TYPE_DOUBLE, 2.0, "delta_pointer_x", G_TYPE_DOUBLE, 0.0,
+                               "delta_pointer_y", G_TYPE_DOUBLE, 1.0, nullptr));  // glimagesink's
+        TEST_EQ(TestPointed::wheel, 3.0);
+        TEST_EQ(TestPointed::heard, 5);
+        button("mouse-button-press", 1);
+        TEST_EQ(TestPointed::pressed, 1);
+        tell(gst_structure_new("application/x-gst-navigation", "event", G_TYPE_STRING, "mouse-move", "button", G_TYPE_INT,
+                               0, "pointer_x", G_TYPE_DOUBLE, 5.0, "pointer_y", G_TYPE_DOUBLE, 6.0, nullptr));
+        TEST_EQ(TestPointed::at, 11.0);
+        tell(gst_structure_new("application/x-gst-navigation", "event", G_TYPE_STRING, "key-press", "key", G_TYPE_STRING,
+                               "space", nullptr));
+        TEST_CHECK(TestPointed::key == "space");
+        TEST_EQ(went_on.load(), 11);
+        gst_element_set_state(pipe, GST_STATE_NULL);
+        for (gpointer it : {gpointer(up), gpointer(before), gpointer(pad), gpointer(screen), gpointer(pipe)}) {
+            gst_object_unref(it);
+        }
     }
 
     return 0;

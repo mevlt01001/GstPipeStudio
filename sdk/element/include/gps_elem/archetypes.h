@@ -6,6 +6,7 @@
 #include "gps_elem/element.h"
 #include "gps_elem/video.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
@@ -14,7 +15,9 @@ namespace gps::elem {
 
 class SourceElement : public Element {
 public:
-    explicit SourceElement(GstElement* raw) : Element(raw) {}
+    explicit SourceElement(GstElement* raw) : Element(raw) {
+        setSourceRole();
+    }
 
     static void addDefaultPorts(ElementClassBuilder& b, Caps srcCaps = Caps::any()) {
         b.addSrcPort("src", std::move(srcCaps), Presence::Always);
@@ -34,12 +37,13 @@ public:
             return false;
         }
         gst_pad_set_active(src->pad(), TRUE);
+        m_endAsked.store(false, std::memory_order_release);
         return m_driver.start(this, [this, src]() {
             if (m_driver.isUnblocking()) {
                 m_driver.pause();
                 return;
             }
-            GstFlowReturn ret = produce(*src);
+            GstFlowReturn ret = m_endAsked.load(std::memory_order_acquire) ? GST_FLOW_EOS : produce(*src);
             if (m_driver.isUnblocking()) {
                 return;
             }
@@ -58,10 +62,21 @@ public:
         return true;
     }
 
+    // Asked to end, it does so before its next buffer: what is behind it can finish its file.
+    bool onSentEvent(GstEvent* event) override {
+        if (GST_EVENT_TYPE(event) != GST_EVENT_EOS) {
+            return Element::onSentEvent(event);
+        }
+        gst_event_unref(event);
+        m_endAsked.store(true, std::memory_order_release);
+        return true;
+    }
+
     virtual GstFlowReturn produce(SrcPort& src) = 0;
 
 private:
     TaskDriver m_driver;
+    std::atomic<bool> m_endAsked{false};
 };
 
 class SinkElement : public Element {

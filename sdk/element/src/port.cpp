@@ -941,6 +941,11 @@ gboolean SrcPort::handleEvent(GstEvent* event) {
         }
     }
     if (m_element) {
+        if (type == GST_EVENT_NAVIGATION) {
+            if (const auto pointer = pointerOf(event)) {
+                m_element->onPointer(*pointer);
+            }
+        }
         return m_element->onSrcEvent(*this, event) ? TRUE : FALSE;
     }
     return gst_pad_event_default(m_pad, GST_OBJECT_CAST(m_element ? m_element->raw() : nullptr), event);

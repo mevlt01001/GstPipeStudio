@@ -516,6 +516,15 @@ void Element::syncProperties(GstClockTime timestamp) {
     }
 }
 
+void Element::setSourceRole() {
+    GST_OBJECT_FLAG_SET(m_raw, GST_ELEMENT_FLAG_SOURCE);
+}
+
+bool Element::onSentEvent(GstEvent* event) {
+    auto* klass = reinterpret_cast<GpsElementClass*>(G_OBJECT_GET_CLASS(m_raw));
+    return GST_ELEMENT_CLASS(klass->meta->parentClass)->send_event(m_raw, event) != FALSE;
+}
+
 void Element::setSinkRole(bool isSink) {
     m_sinkRole = isSink;
     if (isSink) {
@@ -906,6 +915,7 @@ void Element::classInit(gpointer gClass, gpointer classData) {
     elementClass->request_new_pad = &Element::trampolineRequestNewPad;
     elementClass->release_pad = &Element::trampolineReleasePad;
     elementClass->provide_clock = &Element::trampolineProvideClock;
+    elementClass->send_event = &Element::trampolineSendEvent;
 
     gst_element_class_set_static_metadata(
         elementClass,
@@ -1160,6 +1170,23 @@ GstClock* Element::trampolineProvideClock(GstElement* element) {
     } catch (...) {
         inst->impl->reportException("provide_clock", "unknown C++ exception");
         return nullptr;
+    }
+}
+
+gboolean Element::trampolineSendEvent(GstElement* element, GstEvent* event) {
+    auto* inst = reinterpret_cast<GpsElementInstance*>(element);
+    if (!inst->impl) {
+        gst_event_unref(event);
+        return FALSE;
+    }
+    try {
+        return inst->impl->onSentEvent(event) ? TRUE : FALSE;
+    } catch (const std::exception& e) {
+        inst->impl->reportException("send_event", e.what());
+        return FALSE;
+    } catch (...) {
+        inst->impl->reportException("send_event", "unknown C++ exception");
+        return FALSE;
     }
 }
 

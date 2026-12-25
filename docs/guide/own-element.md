@@ -124,4 +124,5 @@ plugin. Another computer needs only this file, in `~/.local/share/gstreamer-1.0/
 ## More
 
 - [Everything the language knows](language.md): values kept from picture to picture, functions, lists, single pixels, detected objects.
+- The mouse and the keys: in C++, `onPointer` is called when somebody turns the wheel, clicks or types over the window that shows the video.
 - Your elements are in `~/.local/share/GstPipeStudio/gstpipestudio/plugins`, each in a folder of its own with its source.
