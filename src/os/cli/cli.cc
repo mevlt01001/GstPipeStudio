@@ -20,6 +20,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace gps::os {
@@ -244,6 +245,15 @@ void CatchStopSignals(std::int64_t force_end_ms) {
 void ForceEndIn(std::int64_t after_ms) {
   Catch(SIGALRM, OnForcedEnd);
   ArmForceEnd(after_ms);
+}
+
+void ForceEndAfterInput(std::int64_t after_ms) {
+  std::thread([after_ms] {
+    pollfd in{0, POLLRDHUP, 0};  // only its end wakes this
+    while (poll(&in, 1, -1) < 0 && errno == EINTR) {
+    }
+    if (InputEnded()) ForceEndIn(after_ms);
+  }).detach();
 }
 
 void StillEnding() {

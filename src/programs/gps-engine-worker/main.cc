@@ -26,6 +26,8 @@ namespace gst = gps::gst;
 namespace os = gps::os;
 namespace wire = gps::wire;
 
+bool Ended() { return os::StopRequested() || os::InputEnded(); }
+
 class Out {
  public:
   void Line(const std::string& text) {
@@ -41,7 +43,11 @@ class Out {
   // The answer to a request. From here on a forced end tells nothing: what was
   // found is no answer to the next one.
   void Answer(const std::string& line) {
-    if (!os::StopRequested()) os::ForceEndIn(0);  // nothing hung
+    if (Ended()) {
+      os::StillEnding();
+    } else {
+      os::ForceEndIn(0);  // nothing hung
+    }
     os::ForceEndSays(out_, "");
     Line(line);
   }
@@ -57,8 +63,6 @@ std::string answer(const std::variant<T, std::string>& r, Wrap wrap) {
   return wire::ResultLine(wrap(std::get<T>(r)));
 }
 auto same = [](const auto& v) { return v; };
-
-bool Ended() { return gps::os::StopRequested() || gps::os::InputEnded(); }
 
 struct Forward : engine::RunObserver {
   explicit Forward(Out& out) : out(out) {}
@@ -127,6 +131,7 @@ int main(int argc, char** argv) {
   if (os::Answered(argc, argv, kHelp, gst::LibraryVersion())) return 0;
   Out out;
   os::CatchStopSignals(engine::policy::kStopForceKillMs);
+  os::ForceEndAfterInput(engine::policy::kStopForceKillMs);
   std::string why;
   if (!gst::Init(&argc, &argv, &why)) {
     out.Line(wire::ErrorLine(why));

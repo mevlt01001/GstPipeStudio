@@ -1,0 +1,42 @@
+"""gps-engine-worker: it answers one line with one line, and ends when the program that asks is gone, also when GStreamer hangs."""
+import json
+import os
+import subprocess
+import sys
+import time
+
+from clitest import *
+
+
+def main():
+    t = Tools(sys.argv[1], sys.argv[2])
+    worker = [os.path.join(sys.argv[1], "gps-engine-worker")]
+    try:
+        p = subprocess.run(worker, input='{"op":"version"}\nnonsense\n', capture_output=True, text=True, timeout=60)
+        answers = [json.loads(line) for line in p.stdout.splitlines()]
+        check_eq((p.returncode, [sorted(a)[0] for a in answers]), (0, ["result", "error"]), "one answer a line")
+
+        # ---- an element that waits for a file nobody writes; whoever asked is gone
+        fifo = t.path("fifo")
+        os.mkfifo(fifo)
+        asked = {"op": "import", "text": f"filesrc location={fifo} ! decodebin ! fakesink", "timeoutMs": 10000}
+        with subprocess.Popen(worker, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+            p.stdin.write((json.dumps(asked) + "\n").encode())
+            p.stdin.flush()
+            time.sleep(1)
+            check(p.poll() is None, "it waits for the file")
+            p.stdin.close()
+            began = time.monotonic()
+            try:
+                p.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                check(False, "a worker that hangs ends after the one that asked")
+            took = time.monotonic() - began
+            check(took > 1, f"it hung, or this shows nothing: {took:.1f} s")
+    finally:
+        t.cleanup()
+    return finish("cli_worker_test")
+
+
+sys.exit(main())
