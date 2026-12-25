@@ -295,6 +295,12 @@ int main(int argc, char** argv) {
     GPS_CHECK(RunOn(p, plan, seen).end == End::kEos);
     GPS_CHECK(std::holds_alternative<model::Imported>(
         p.Import("videotestsrc num-buffers=1 ! gpstestsound ! fakesink", 0)));
+    // One that never starts, in a worker that found the last check sound: that
+    // answer is not told again.
+    GPS_CHECK(p.Validate(plan, {}, never).status == Status::kOk);
+    stays.elements[1].props = {{"at-start", "blocks"}};
+    const engine::Report hung = p.Validate(stays, {500, {}}, never);
+    GPS_CHECK(hung.status != Status::kOk && hung.pads.empty());
     contract::Prepare(tmp.path());
   }
 

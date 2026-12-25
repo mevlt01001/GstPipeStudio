@@ -1,6 +1,7 @@
-// cli_test.cc – a stop signal is a request, not an end; a child gets no copy of
-// the saved stdout; a table gives way whole rows and columns at a time (the
-// JSON line and fd redirection are tested on the programs).
+// cli_test.cc – a stop signal is a request, not an end; a forced end tells the
+// answer once, or what was found before it; a child gets no copy of the saved
+// stdout; a table gives way whole rows and columns at a time (the JSON line and
+// fd redirection are tested on the programs).
 // SPDX-License-Identifier: MIT
 #include "os/cli/cli.h"
 
@@ -9,11 +10,13 @@
 #include <stdlib.h>
 #include <sys/ioctl.h>
 #include <sys/types.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
 #include <string>
 
 #include "testing/check.h"
@@ -57,6 +60,42 @@ std::string Drawn(gps::os::JsonOut& out, int terminal, std::uint16_t columns,
   return text[0] == '\x1b' ? text.substr(up + 1) : text;
 }
 
+struct Told {
+  std::string text;
+  int exit_code = -1;  // -1: a signal ended it
+};
+// What a program that does this leaves on stdout for somebody who begins to
+// read after a while. One that ends neither by itself nor by force is waited
+// for ten seconds.
+Told By(const std::function<void(gps::os::JsonOut&)>& program,
+        int read_after_ms) {
+  int ends[2];
+  GPS_CHECK(pipe(ends) == 0);
+  std::fflush(stdout);
+  const pid_t child = fork();
+  if (child == 0) {
+    close(ends[0]);
+    dup2(ends[1], 1);
+    close(ends[1]);
+    gps::os::JsonOut out;
+    program(out);
+    sleep(10);
+    _exit(99);
+  }
+  close(ends[1]);
+  usleep(static_cast<useconds_t>(read_after_ms) * 1000);
+  Told told;
+  char part[4096];
+  for (ssize_t n; (n = read(ends[0], part, sizeof part)) > 0;) {
+    told.text.append(part, static_cast<std::size_t>(n));
+  }
+  close(ends[0]);
+  int status = 0;
+  waitpid(child, &status, 0);
+  if (WIFEXITED(status)) told.exit_code = WEXITSTATUS(status);
+  return told;
+}
+
 }  // namespace
 
 int main() {
@@ -72,6 +111,46 @@ int main() {
   GPS_CHECK_EQ(gps::os::InShell("a ! b"), "'a ! b'");
   GPS_CHECK_EQ(gps::os::InShell("it's"), R"('it'\''s')");
   GPS_CHECK_EQ(gps::os::InShell(""), "''");
+
+  // By force on the way out, in a program that catches no signals.
+  Told told = By(
+      [](gps::os::JsonOut& out) { gps::os::AnswerFound(out, "found", 3, 50); },
+      0);
+  GPS_CHECK(told.text == "found\n" && told.exit_code == 3);
+  // After the answer, which is read slowly and is more than a pipe holds.
+  const std::string answer(300'000, 'x');
+  told = By(
+      [&](gps::os::JsonOut& out) {
+        gps::os::AnswerFound(out, "found", 0, 100);
+        gps::os::LastLine(out, answer, 3, 100);
+      },
+      400);
+  GPS_CHECK(told.text == answer + "\n" && told.exit_code == 3);
+  // Two stops asked for while it waits to be read: it is there all the same.
+  told = By(
+      [&](gps::os::JsonOut& out) {
+        gps::os::CatchStopSignals(60'000);
+        const pid_t me = getpid();
+        if (fork() == 0) {
+          for (int i = 0; i < 2; ++i) {
+            usleep(100'000);
+            kill(me, SIGTERM);
+          }
+          _exit(0);
+        }
+        gps::os::LastLine(out, answer, 0, 100);
+      },
+      400);
+  GPS_CHECK(told.text == answer + "\n" && told.exit_code == 0);
+  // Asked to stop, and nobody reads it in time: it does not say all is well.
+  told = By(
+      [&](gps::os::JsonOut& out) {
+        gps::os::CatchStopSignals(60'000);
+        raise(SIGTERM);
+        gps::os::LastLine(out, answer, 0, 100);
+      },
+      400);
+  GPS_CHECK(told.text.size() < answer.size() && told.exit_code == 1);
 
   gps::os::CatchStopSignals(60'000);
   GPS_CHECK(!gps::os::StopRequested());

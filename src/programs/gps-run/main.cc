@@ -185,6 +185,6 @@ int main(int argc, char** argv) {
         return stop;
       },
       engine::policy::kStopPollMs);
-  Answer(out, result);
-  return ExitCode(result);
+  return os::LastLine(out, Words(out, result), ExitCode(result),
+                      engine::policy::kStopForceKillMs);
 }

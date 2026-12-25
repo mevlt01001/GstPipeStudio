@@ -53,6 +53,11 @@ int main() {
   GPS_CHECK(!policy::MayFinish(60'000, 2000, false));
   GPS_CHECK(!policy::MayFinish(3000, 3000, true));
   GPS_CHECK(!policy::MayFinish(policy::kFinishMostMs + 1, 10, true));
+
+  // An import that plays starts its elements, and one of them may make a
+  // model's engine first.
+  GPS_CHECK_EQ(policy::ImportLimitMs(0), policy::kImportUnplayedMs);
+  GPS_CHECK_EQ(policy::ImportLimitMs(500), policy::kValidateStartLimitMs + 500);
   GPS_CHECK(!policy::Verdict(false, false));
   GPS_CHECK(*policy::Verdict(true, true) == RunResult::End::kError);
   GPS_CHECK(*policy::Verdict(false, true) == RunResult::End::kRefused);

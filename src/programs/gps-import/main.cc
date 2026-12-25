@@ -155,6 +155,7 @@ int main(int argc, char** argv) {
   os::ForceEndIn(engine::policy::ImportLimitMs(probe_ms));
   engine::LocalEngine engine;
   const auto r = engine.Import(description, probe_ms);
+  os::ForceEndIn(0);  // nothing hung
   if (auto* bad = std::get_if<std::string>(&r)) return Failed(out, *bad);
   const auto& imported = std::get<model::Imported>(r);
   reply.native_name = imported.native_name;

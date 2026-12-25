@@ -38,6 +38,13 @@ class Out {
     os::AnswerFound(out_, wire::ResultLine(result, /*last=*/true), 1,
                     engine::policy::kStopForceKillMs);
   }
+  // The answer to a request. From here on a forced end tells nothing: what was
+  // found is no answer to the next one.
+  void Answer(const std::string& line) {
+    if (!os::StopRequested()) os::ForceEndIn(0);  // nothing hung
+    os::ForceEndSays(out_, "");
+    Line(line);
+  }
 
  private:
   os::JsonOut out_;
@@ -131,8 +138,7 @@ int main(int argc, char** argv) {
     const std::string reply =
         request ? Reply(engine, *request, out)
                 : wire::ErrorLine("not a request: " + line.substr(0, 80));
-    if (!os::StopRequested()) os::ForceEndIn(0);  // nothing hung
-    out.Line(reply);
+    out.Answer(reply);
   }
   return 0;
 }

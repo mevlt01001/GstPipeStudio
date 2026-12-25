@@ -25,7 +25,8 @@ class JsonOut {
   // Whether a person reads the answer: stdout is a terminal, and --json was not
   // asked for.
   bool ForPerson() const { return for_person_; }
-  void Line(const std::string& text);  // and a newline, written whole
+  // And a newline, written whole; false: whoever reads it is gone.
+  bool Line(const std::string& text);
   // On a terminal, in place of what it drew last: a title, a table, then words
   // about it. The sentences are wrapped to the room there is; the table gives
   // way: its last rows and its last columns are left out, never a part of one,
@@ -39,7 +40,7 @@ class JsonOut {
  private:
   friend void ForceEndSays(const JsonOut& out, const std::string& line,
                            int exit_code);
-  void Write(const std::string& text) const;
+  bool Write(const std::string& text) const;
   int saved_ = 1;
   bool for_person_ = false;
   bool log_ = true;
@@ -72,8 +73,8 @@ void ForceEndIn(std::int64_t after_ms);
 // least force_end_ms again. From any thread; nothing while no end was asked
 // for.
 void StillEnding();
-// What a forced end leaves on stdout, for whoever reads the answer: one line;
-// and the code it ends with.
+// What a forced end leaves on stdout, for whoever reads the answer: one line,
+// "" nothing; and the code it ends with.
 void ForceEndSays(const JsonOut& out, const std::string& line,
                   int exit_code = 1);
 // The answer is known and only the way out is left, on which GStreamer may
@@ -81,6 +82,11 @@ void ForceEndSays(const JsonOut& out, const std::string& line,
 // One that was asked to stop keeps the time it has.
 void AnswerFound(const JsonOut& out, const std::string& line, int exit_code,
                  std::int64_t most_ms);
+// The answer itself, written once: a forced end adds nothing to it any more,
+// and comes most_ms after somebody has read it. Returns exit_code; 1 when it
+// did not go out whole, and so does a forced end meanwhile.
+int LastLine(JsonOut& out, const std::string& line, int exit_code,
+             std::int64_t most_ms);
 bool StopRequested();
 // True when stdin's other end was closed: the process that feeds this one went
 // away.

@@ -34,8 +34,8 @@ constexpr std::int64_t kStopPollMs =
 constexpr std::int64_t kMaxTimeoutMs = 86'400'000;
 constexpr std::int64_t kMaxProbeMs =
     10'000;  // how long an import may play what it imports
-constexpr std::int64_t kImportBesidesMs =
-    30'000;  // and how long an import may take besides
+constexpr std::int64_t kImportUnplayedMs =
+    30'000;  // and how long one may take that plays nothing
 constexpr std::int64_t kStudioProbeMs =
     1000;  // the studio's imports (the window, MCP) play this long, to find
            // the pads that come later; gps-import's own default is 0
@@ -57,7 +57,8 @@ std::variant<std::int64_t, std::string> TimeoutFromText(
 // How long an import may play: 0 (not at all) to kMaxProbeMs; why not, or
 // nullopt.
 std::optional<std::string> CheckProbe(std::int64_t ms);
-// The longest an import that plays for probe_ms may take.
+// The longest an import that plays for probe_ms may take: its elements have as
+// long to start as a validation's.
 std::int64_t ImportLimitMs(std::int64_t probe_ms);
 // The --probe-ms text read as such a time, or why it is not one.
 std::variant<std::int64_t, std::string> ProbeFromText(const std::string& text);

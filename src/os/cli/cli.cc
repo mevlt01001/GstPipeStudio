@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
@@ -63,6 +64,12 @@ void OnForcedEnd(int) {
   if (last == nullptr) _exit(1);
   const auto written = write(last->fd, last->line.data(), last->line.size());
   _exit(written < 0 ? 1 : last->exit_code);
+}
+
+void Catch(int signal_number, void (*handler)(int)) {
+  struct sigaction action{};
+  action.sa_handler = handler;
+  sigaction(signal_number, &action, nullptr);
 }
 
 // This program's file; argv[0] may be a name in PATH or a link.
@@ -168,17 +175,19 @@ JsonOut::JsonOut(int* argc, char** argv) : JsonOut() {
   argv[*argc] = nullptr;
 }
 
-void JsonOut::Write(const std::string& text) const {
+bool JsonOut::Write(const std::string& text) const {
   for (size_t done = 0; done < text.size();) {
     const ssize_t n = write(saved_, text.data() + done, text.size() - done);
-    if (n <= 0) break;
+    if (n < 0 && errno == EINTR) continue;  // a stop was asked for
+    if (n <= 0) return false;
     done += static_cast<size_t>(n);
   }
+  return true;
 }
 
-void JsonOut::Line(const std::string& text) {
+bool JsonOut::Line(const std::string& text) {
   drawn_ = 0;
-  Write(text + "\n");
+  return Write(text + "\n");
 }
 
 void JsonOut::Draw(const std::string& title, const std::string& table,
@@ -227,15 +236,15 @@ void JsonOut::Log(const std::string& line) const {
 
 void CatchStopSignals(std::int64_t force_end_ms) {
   g_force_end_ms = force_end_ms;
-  struct sigaction action{};
-  action.sa_handler = OnStop;
-  sigaction(SIGINT, &action, nullptr);
-  sigaction(SIGTERM, &action, nullptr);
-  action.sa_handler = OnForcedEnd;
-  sigaction(SIGALRM, &action, nullptr);
+  Catch(SIGALRM, OnForcedEnd);
+  Catch(SIGINT, OnStop);
+  Catch(SIGTERM, OnStop);
 }
 
-void ForceEndIn(std::int64_t after_ms) { ArmForceEnd(after_ms); }
+void ForceEndIn(std::int64_t after_ms) {
+  Catch(SIGALRM, OnForcedEnd);
+  ArmForceEnd(after_ms);
+}
 
 void StillEnding() {
   itimerval left{};
@@ -249,7 +258,7 @@ void ForceEndSays(const JsonOut& out, const std::string& line, int exit_code) {
   static std::mutex mutex;
   static auto* said = new std::deque<LastWords>;  // for a signal at exit
   const std::lock_guard<std::mutex> lock(mutex);
-  said->push_back({line + "\n", out.saved_, exit_code});
+  said->push_back({line.empty() ? "" : line + "\n", out.saved_, exit_code});
   g_last_words = &said->back();
   if (said->size() > 2) said->pop_front();
 }
@@ -258,6 +267,17 @@ void AnswerFound(const JsonOut& out, const std::string& line, int exit_code,
                  std::int64_t most_ms) {
   ForceEndSays(out, line, exit_code);
   if (!StopRequested()) ForceEndIn(most_ms);
+}
+
+int LastLine(JsonOut& out, const std::string& line, int exit_code,
+             std::int64_t most_ms) {
+  ForceEndIn(0);  // a long answer may be read slowly
+  ForceEndSays(out, "", 1);
+  if (StopRequested()) ForceEndIn(most_ms);
+  if (!out.Line(line)) exit_code = 1;
+  ForceEndSays(out, "", exit_code);
+  ForceEndIn(most_ms);
+  return exit_code;
 }
 
 bool StopRequested() { return g_stop != 0; }

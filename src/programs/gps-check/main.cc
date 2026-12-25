@@ -139,6 +139,7 @@ int main(int argc, char** argv) {
     os::AnswerFound(out, Words(out, r, plan), 0,
                     engine::policy::kStopForceKillMs);
   };
-  Answer(out, engine.Validate(plan, options, cancel), plan);
-  return 0;
+  const engine::Report report = engine.Validate(plan, options, cancel);
+  return os::LastLine(out, Words(out, report, plan), 0,
+                      engine::policy::kStopForceKillMs);
 }

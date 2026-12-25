@@ -173,6 +173,6 @@ int main(int argc, char** argv) {
   engine::RunHandle handle = engine.Run(plan, {}, options, print);
   const engine::RunResult result =
       handle.WaitUntil(os::StopRequested, engine::policy::kStopPollMs);
-  out.Line(Summary(out, result, print->explainer.Now()));
-  return ExitCode(result);
+  return os::LastLine(out, Summary(out, result, print->explainer.Now()),
+                      ExitCode(result), engine::policy::kStopForceKillMs);
 }
