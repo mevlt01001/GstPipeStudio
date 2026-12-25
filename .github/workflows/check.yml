@@ -30,6 +30,13 @@ jobs:
       - run: scripts/setup/gstreamer.sh && scripts/setup/build_tools.sh
       - run: cmake -S . -B build -G Ninja && cmake --build build -j4
       - run: ctest --test-dir build -j4 --output-on-failure
+      # What users write against builds and is tested on its own.
+      - run: |
+          for part in element runtime; do
+            cmake -S sdk/$part -B build-sdk/$part -G Ninja
+            cmake --build build-sdk/$part -j4
+            ctest --test-dir build-sdk/$part --output-on-failure
+          done
 
   window:
     name: Window, rules and diagrams
