@@ -120,6 +120,31 @@ int main(int argc, char** argv) {
               measured.samples[0].elements[0].age_ms == -1);
   }
 
+  std::puts("-- a cancelled import leaves nothing behind");
+  {
+    const os::TempFolder kept("gps-supervisor-tmp");
+    const char* const was = std::getenv("TMPDIR");
+    const std::string before = was ? was : "";
+    setenv("TMPDIR", kept.path().c_str(), 1);
+    engine::CancelToken cancel;
+    std::thread asker([&] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(700));
+      cancel.Cancel();
+    });
+    // What the muxer writes beside its file goes to a folder of the worker's.
+    const auto i = e.Import(
+        "videotestsrc is-live=true ! jpegenc ! decodebin ! jpegenc ! qtmux "
+        "moov-recovery-file=" +
+            tmp.path() + "/r.mrf ! fakesink",
+        10'000, cancel);
+    asker.join();
+    was ? setenv("TMPDIR", before.c_str(), 1) : unsetenv("TMPDIR");
+    GPS_CHECK(std::holds_alternative<std::string>(i) &&
+              std::get<std::string>(i) == engine::kCancelled);
+    GPS_CHECK_EQ(std::system(("rmdir " + kept.path()).c_str()), 0);
+    mkdir(kept.path().c_str(), 0700);
+  }
+
   std::puts("-- a worker that said its last words is not asked again");
   {
     engine::SupervisorEngine l({Script(

@@ -9,6 +9,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -40,6 +41,10 @@ std::variant<T, std::string> AnswerOf(const Answer& a) {
   return out;
 }
 
+// A question that nobody waits for any more writes nothing that has to be
+// finished, but its worker may have made a folder that it takes away again.
+constexpr std::int64_t kTidyMs = 500;
+
 // One question to a worker that lives only for it.
 template <class T>
 std::variant<T, std::string> AskFresh(
@@ -47,11 +52,14 @@ std::variant<T, std::string> AskFresh(
     std::int64_t watchdog_ms, const CancelToken& cancel = CancelToken{}) {
   auto started = Worker::Start(worker_path, env);
   if (auto* why = std::get_if<std::string>(&started)) return *why;
+  std::optional<os::Moment> since;
   const Answer a = std::get<std::unique_ptr<Worker>>(started)->Ask(
       q, {},
-      [&cancel] {  // it writes nothing that has to be finished
-        return cancel.cancelled() ? supervised::Asked::kCutOff
-                                  : supervised::Asked::kGoOn;
+      [&cancel, &since] {
+        if (!cancel.cancelled()) return supervised::Asked::kGoOn;
+        if (!since) since = os::Now();
+        return os::MsSince(*since) < kTidyMs ? supervised::Asked::kEnd
+                                             : supervised::Asked::kCutOff;
       },
       watchdog_ms);
   if (cancel.cancelled()) return kCancelled;
