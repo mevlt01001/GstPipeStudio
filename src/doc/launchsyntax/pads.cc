@@ -330,7 +330,8 @@ class Joiner {
                  }) > 1;
     }
     // It gives anything (decodebin): a film's picture comes before its sound.
-    if (Wants(link) < 2) return false;
+    const std::string wanted = KindOf(PassingAt(link, false));
+    if (Wants(link) < 2 || GoesInto(link.src.element, wanted)) return false;
     for (std::size_t i = 0; i < srcs.size(); ++i) {
       const Described::Link& other = described_.links[i];
       if (other.src.element == link.src.element &&
@@ -339,6 +340,17 @@ class Joiner {
       }
     }
     return true;
+  }
+
+  // Whether the text says that nothing else than this kind goes into it.
+  bool GoesInto(std::size_t element, const std::string& kind) const {
+    bool any = false;
+    for (const Described::Link& l : described_.links) {
+      if (l.sink.element != element) continue;
+      any = true;
+      if (KindOf(PassingAt(l, true)) != kind) return false;
+    }
+    return any;
   }
 
   // What is wanted behind a link: 0 a picture, 1 anything, 2 sound, 3 words.

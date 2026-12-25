@@ -247,6 +247,10 @@ void Meant() {
                "src_%u#1 src_%u#0");
   GPS_CHECK_EQ(pads("decodebin ! audioconvert"), "src_%u#0?");
   GPS_CHECK_EQ(pads("decodebin ! videoconvert"), "src_%u#0");
+  // Only sound goes in: only sound comes out.
+  GPS_CHECK_EQ(pads("qtdemux name=d d.audio_0 ! queue ! decodebin ! "
+                    "audioconvert"),
+               "audio_%u#0 src_%u#0");
 }
 
 void Read() {
