@@ -100,6 +100,7 @@ int main() {
   p = ProblemsOf(absent);
   GPS_CHECK(p.size() == 2 && p[0].element == "encoder" &&
             p[1].element == "end" && p[1].command.empty());
+  GPS_CHECK(p[0].text.starts_with("x264enc is not"));  // the name as it is
   GPS_CHECK_EQ(p[0].command, "sudo apt install gstreamer1.0-plugins-ugly");
 
   std::puts("-- an element's error, not what it leaves without input");
