@@ -393,8 +393,6 @@ struct LivePipeline::Impl {
       const Link result = link(stored, *wanted);
       if (result == Link::kDone) {
         stored.linked = true;
-        gst_bin_sync_children_states(GST_BIN(
-            pipeline));  // else a capsfilter made by the link stays in NULL
         return;
       }
       if (result == Link::kFailed) return;  // Fail() told why
@@ -634,6 +632,18 @@ struct LivePipeline::Impl {
     return out;
   }
 
+  // The filter that a link with caps has put there would stay in NULL. Only
+  // that one: a source that takes its end just now holds its own state, and
+  // waits for the thread that is here.
+  static void StartFilterBehind(GstPad* pad) {
+    GstPad* const peer = gst_pad_get_peer(pad);
+    GstElement* const filter =
+        peer ? gst_pad_get_parent_element(peer) : nullptr;
+    if (filter) gst_element_sync_state_with_parent(filter);
+    if (filter) gst_object_unref(filter);
+    if (peer) gst_object_unref(peer);
+  }
+
   Link link(PadInfo& info, const model::Plan::Link& l) {
     const std::string label =
         model::DisplayName(info.key) + " -> " + model::DisplayName(l.sink);
@@ -700,6 +710,7 @@ struct LivePipeline::Impl {
     if (result == Link::kDone) {
       Say("link: " + label + (l.caps.empty() ? "" : " [" + Cut(l.caps) + "]"));
     }
+    if (filter && result == Link::kDone) StartFilterBehind(info.pad);
     if (filter) gst_caps_unref(filter);
     gst_object_unref(sink_pad);
     return result;

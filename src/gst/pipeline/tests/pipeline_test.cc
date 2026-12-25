@@ -500,6 +500,45 @@ int main(int argc, char** argv) {
     GPS_CHECK(pipe && pipe->snapshot().missing_pads.empty());
   }
 
+  // ended_as_a_pad_comes: the source takes its end while what it gave makes a
+  // link; neither waits for the other.
+  {
+    const std::string film = tmp + "/two_sounds.mkv";
+    Plan make;
+    make.elements = {El("a", "audiotestsrc", {{"num-buffers", "200"}}),
+                     El("b", "audiotestsrc", {{"num-buffers", "200"}}),
+                     El("m", "matroskamux"),
+                     El("k", "filesink", {{"location", film}})};
+    make.links = {Ln("a", "src", "m", "audio_%u"),
+                  Ln("b", "src", "m", "audio_%u"), Ln("m", "src", "k", "sink")};
+    auto maker = Make(make);
+    GPS_CHECK(maker && maker->Play());
+    GPS_CHECK_EQ(maker ? WaitForEnd(*maker, 5000) : "", "eos");
+    maker.reset();
+    Plan p;
+    p.elements = {El("f", "filesrc", {{"location", film}}),
+                  El("q", "queue"),
+                  El("d", "matroskademux"),
+                  El("r", "queue"),
+                  El("s", "queue"),
+                  El("k", "fakesink"),
+                  El("l", "fakesink")};
+    p.links = {
+        Ln("f", "src", "q", "sink"),        Ln("q", "src", "d", "sink"),
+        Ln("d", "audio_%u#0", "r", "sink"), Ln("d", "audio_%u#1", "s", "sink"),
+        Ln("r", "src", "k", "sink"),        Ln("s", "src", "l", "sink")};
+    int ended = 0;
+    for (int i = 0; i < 300; ++i) {
+      auto pipe = Make(p);
+      if (!pipe) break;
+      pipe->Play();
+      usleep(static_cast<unsigned>(i % 10) * 50);
+      pipe->SendEos();
+      if (WaitForEnd(*pipe, 3000) != "timeout") ++ended;
+    }
+    GPS_CHECK_EQ(ended, 300);
+  }
+
   // eos_twice: who asks again changes nothing
   {
     Plan p;
