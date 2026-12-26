@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   commands:
-    needs: lint
     name: Commands, Ubuntu ${{ matrix.ubuntu }}
     strategy:
       fail-fast: false
@@ -41,7 +40,7 @@ jobs:
           done
 
   lint:
-    name: Format and clang-tidy
+    name: Format, clang-tidy and diagrams
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
@@ -68,10 +67,10 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DGPS_REQUIRE_QT=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3"
       - name: Check clang-tidy
         run: scripts/lint.sh --all --tidy-only
+      - run: scripts/diagrams.sh --check
 
   window:
-    name: Window, rules and diagrams
-    needs: lint
+    name: Window and rules
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
@@ -95,13 +94,11 @@ jobs:
           path: ~/Qt
           key: ${{ steps.qt.outputs.cache-primary-key }}
       - run: cmake -S . -B build -G Ninja -DGPS_REQUIRE_QT=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3"
-      - run: scripts/diagrams.sh --check
       - run: python3 scripts/module_guide.py --check && python3 scripts/check_agents_governance.py
       - run: cmake --build build -j4
       - run: ctest --test-dir build -j4 --output-on-failure
 
   site:
-    needs: lint
     name: Website
     runs-on: ubuntu-24.04
     timeout-minutes: 20
