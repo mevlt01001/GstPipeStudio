@@ -24,10 +24,5 @@ them after a change to what the user sees.
 
 ## Before a commit
 
-The commands of [AGENTS.md](../../../AGENTS.md), section 3, all of them. Never more than `-j4`: a compiler takes up to 1.5 GB of memory.
-
-## The commit
-
-- `<area>: <what is now true>`, one plain sentence.
-- File moves alone: `git diff --cached -M --stat` shows only renames. Then `.git-blame-ignore-revs` gets the commit.
-- No tool or AI trailers.
+The commands of [AGENTS.md](../../../AGENTS.md), section 3, all of them; the message by its section 4. After a commit that only moves files
+(`git diff --cached -M --stat` shows only renames), `.git-blame-ignore-revs` gets it.
