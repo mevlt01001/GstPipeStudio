@@ -27,6 +27,7 @@ FILES = [
     "include/gps_runtime/abi.h",
     "include/gps_runtime/opencv.hpp",
     "include/gps_runtime/pipeline.hpp",
+    "python/README.md",
     "python/example_host.py",
     "python/gps_runtime/__init__.py",
     "python/gps_runtime/_abi.py",
