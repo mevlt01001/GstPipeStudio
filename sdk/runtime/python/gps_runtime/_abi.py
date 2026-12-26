@@ -26,8 +26,16 @@ class _Snapshot(c.Structure):
     _fields_ = [('elapsed_ms', c.c_double), ('elements', c.POINTER(_Row)), ('count', _size)]
 
 
+class Frame(c.Structure):
+    _fields_ = [('data', _ptr), ('size', _size), ('pts_ns', c.c_uint64),
+                ('duration_ns', c.c_uint64), ('caps', _str)]
+
+
+FrameCallback = _fn(None, _str, c.POINTER(Frame), _ptr)
+LogCallback = _fn(None, _int, _str, _ptr)
+
+
 class _Module(c.Structure):
-    # The layout of gps_runtime/abi.h, including unused function slots.
     _fields_ = [
         ('abi', c.c_uint32), ('name', _str), ('version', _str),
         ('params', c.POINTER(_Param)), ('param_count', _size),
@@ -38,7 +46,9 @@ class _Module(c.Structure):
         ('wait_for_eos', _fn(_int, _ptr, c.c_int64, *_err)),
         ('set_param', _fn(_int, _ptr, _str, _str, *_err)),
         ('get_param', _fn(_int, _ptr, _str, *_err)),
-        ('push_frame', _ptr), ('set_frame_callback', _ptr), ('set_log_callback', _ptr),
+        ('push_frame', _fn(_int, _ptr, _str, _ptr, _size, c.c_uint64, _str, *_err)),
+        ('set_frame_callback', _fn(None, _ptr, _str, FrameCallback, _ptr)),
+        ('set_log_callback', _fn(None, _ptr, LogCallback, _ptr)),
         ('get_metrics', _fn(_int, _ptr, c.POINTER(_Snapshot))),
     ]
 

@@ -53,3 +53,15 @@ with Pipeline("./libdemo.so") as pipe:
 For live sources call `send_eos()` before waiting for the end of a recording.
 A timeout raises `TimeoutError`. Call `stop()` before restarting. Leaving the
 block releases the pipeline even after an exception.
+
+For a filter with two open pads, look up the port names in `pipe.manifest.ports`.
+After starting, call `pipe.push_frame("id_sink", data, pts_ns=0, caps="application/x-test")`
+with bytes and an exact format the filter accepts. Call `pipe.read_frame("id_src", 1000)`
+to get a frame with its own bytes, timestamps and caps. Or loop over
+`pipe.frames("id_src")` until EOS. A stalled port raises `TimeoutError`.
+
+Each output keeps the latest frame by default. Set `Pipeline(path, queue_size=8)`
+for a larger queue. Oldest frames are dropped on overflow. For event loops,
+register `on_frame(port, handler)` or `on_log(handler)` and call `dispatch()`
+regularly. This runs handlers on your thread with a frame or (level, message).
+Reading and dispatching consume the same queue. The last 64 logs are kept.

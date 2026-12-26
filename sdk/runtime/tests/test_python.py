@@ -30,6 +30,39 @@ class Runtime(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             pipe.start()
 
+    def test_owned_frames(self):
+        with Pipeline(LIB) as pipe:
+            pipe.start()
+            with self.assertRaises(TimeoutError):
+                pipe.read_frame("src_out", 1)
+            with self.assertRaises(KeyError):
+                pipe.push_frame("src_out", b"bad")
+            pipe.push_frame("sink_in", b"old")
+            data = bytearray(b"ab\0c")
+            pipe.push_frame("sink_in", data, pts_ns=42, caps="application/x-demo")
+            data[0] = 0
+            frame = pipe.read_frame("src_out", 0)
+            pipe.push_frame("sink_in", b"stale")
+            pipe.stop()
+            with self.assertRaises(TimeoutError):
+                pipe.read_frame("src_out", 0)
+        self.assertEqual((frame.data, frame.pts_ns, frame.caps), (b"ab\0c", 42, "application/x-demo"))
+
+    def test_handlers(self):
+        logs, frames = [], []
+        with Pipeline(LIB, queue_size=2) as pipe:
+            pipe.on_log(lambda level, msg: logs.append(msg))
+            pipe.on_frame("src_out", frames.append)
+            pipe.start()
+            for data in (b"1", b"2", b"3"):
+                pipe.push_frame("sink_in", data)
+            self.assertFalse(frames)
+            pipe.dispatch()
+            self.assertEqual(logs, ["mock started"])
+            self.assertEqual([f.data for f in frames], [b"2", b"3"])
+            pipe.send_eos()
+            self.assertEqual(list(pipe.frames("src_out", 1)), [])
+
     def test_errors(self):
         with self.assertRaises(OSError):
             Pipeline(LIB.with_name('missing.so'))

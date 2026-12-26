@@ -1,7 +1,9 @@
 """Run trusted GstPipeStudio exports. Use a context manager on one control thread."""
 import ctypes as c
 from dataclasses import dataclass
+from queue import Empty, Full, Queue
 import threading
+import time
 import weakref
 
 from . import _abi
@@ -45,7 +47,37 @@ def _manifest(api):
     return Manifest(_text(api.name), _text(api.version), params, ports)
 
 
-def _destroy(library, api, handle):
+@dataclass(frozen=True)
+class Frame:
+    data: bytes
+    pts_ns: int
+    duration_ns: int
+    caps: str
+
+
+def _latest(queue, value):
+    # A slow reader must never block a native streaming thread.
+    while True:
+        try:
+            queue.put_nowait(value)
+            return
+        except Full:
+            try:
+                queue.get_nowait()
+            except Empty:
+                pass
+
+
+def _receiver(queue):
+    @_abi.FrameCallback
+    def receive(port, pointer, user):
+        frame = pointer.contents
+        _latest(queue, Frame(c.string_at(frame.data, frame.size), frame.pts_ns,
+                             frame.duration_ns, _text(frame.caps)))
+    return receive
+
+
+def _destroy(library, api, handle, callbacks):
     # Keep the library loaded until the native destructor returns.
     api.destroy(handle)
 
@@ -62,7 +94,9 @@ def _encoded(value):
 
 
 class Pipeline:
-    def __init__(self, path):
+    def __init__(self, path, *, queue_size=1):
+        if type(queue_size) is not int or queue_size < 1:
+            raise ValueError("queue_size must be a positive integer")
         self._owner = threading.current_thread()
         self._lib, api = _abi.load(path)
         self._api = api
@@ -72,7 +106,27 @@ class Pipeline:
         self._handle = api.create(err, len(err))
         if not self._handle:
             raise RuntimeError(err.value.decode(errors='replace') or 'Cannot create pipeline')
-        self._cleanup = weakref.finalize(self, _destroy, self._lib, api, self._handle)
+        # Keep trampolines alive until destroy has joined every native thread.
+        # They capture queues only, never this object or application callbacks.
+        callbacks = []
+        self._cleanup = weakref.finalize(self, _destroy, self._lib, api, self._handle, callbacks)
+        self._frames = {}
+        self._handlers = {}
+        self._logs = Queue(64)
+        self._log_handler = None
+        try:
+            for port in self.manifest.ports:
+                if port.direction == 'src':
+                    queue = self._frames[port.name] = Queue(queue_size)
+                    callbacks.append(_receiver(queue))
+                    self._function('set_frame_callback')(self._handle, port.name.encode(), callbacks[-1], None)
+            if api.set_log_callback:
+                logs = self._logs
+                callbacks.append(_abi.LogCallback(lambda level, msg, _: _latest(logs, (level, _text(msg)))))
+                api.set_log_callback(self._handle, callbacks[-1], None)
+        except BaseException:
+            self.close()
+            raise
 
     def _active(self):
         if self._owner is not threading.current_thread():
@@ -92,6 +146,9 @@ class Pipeline:
         if self._cleanup.alive:
             self._active()
             self._cleanup()
+            self._frames.clear()
+            self._handlers.clear()
+            self._log_handler = None
 
     def _call(self, operation, *args):
         err = c.create_string_buffer(2048)
@@ -141,6 +198,77 @@ class Pipeline:
     def stop(self):
         if not self._function('stop')(self._active()):
             raise RuntimeError('Cannot stop pipeline')
+        for queue in self._frames.values():
+            while not queue.empty():
+                queue.get_nowait()
+
+    def push_frame(self, port, data, *, pts_ns=0, caps=''):
+        if not any(p.name == port and p.direction == 'sink' for p in self.manifest.ports):
+            raise KeyError(port)
+        if type(pts_ns) is not int or not 0 <= pts_ns < 2**64:
+            raise ValueError('Expected a uint64 timestamp in nanoseconds')
+        payload = memoryview(data).tobytes()
+        self._call('push_frame', port.encode(), payload, len(payload), pts_ns, _encoded(caps))
+
+    def read_frame(self, port, timeout_ms=5000):
+        """Return an owned frame. A full queue drops the oldest frame."""
+        self._active()
+        if type(timeout_ms) is not int or not 0 <= timeout_ms < 2**31:
+            raise ValueError('Expected a nonnegative timeout in milliseconds')
+        try:
+            return self._frames[port].get(timeout=timeout_ms / 1000)
+        except Empty:
+            raise TimeoutError(f'No frame on {port}') from None
+
+    def frames(self, port, timeout_ms=5000):
+        """Iterate until EOS. Propagate errors and timeouts to the caller."""
+        deadline = time.monotonic() + timeout_ms / 1000
+        while True:
+            try:
+                frame = self.read_frame(port, min(timeout_ms, 50))
+            except TimeoutError as timeout:
+                try:
+                    self.wait_for_eos(0)
+                except TimeoutError:
+                    if time.monotonic() >= deadline:
+                        raise timeout from None
+                    continue
+                if self._frames[port].empty():
+                    return
+                continue
+            yield frame
+            deadline = time.monotonic() + timeout_ms / 1000
+
+    def on_frame(self, port, handler):
+        self._active()
+        if port not in self._frames:
+            raise KeyError(port)
+        self._handlers[port] = handler
+
+    def on_log(self, handler):
+        self._active()
+        self._log_handler = handler
+
+    def dispatch(self):
+        """Run pending handlers on the owner thread, once per queued event."""
+        self._active()
+        for name, handler in [(None, self._log_handler), *self._handlers.items()]:
+            if not self._cleanup.alive:
+                return
+            if handler is None:
+                continue
+            queue = self._logs if name is None else self._frames[name]
+            for _ in range(queue.qsize()):
+                if not self._cleanup.alive:
+                    return
+                try:
+                    value = queue.get_nowait()
+                except Empty:
+                    break
+                if name is None:
+                    handler(*value)
+                else:
+                    handler(value)
 
     def metrics(self):
         result = _abi._Snapshot()
