@@ -23,6 +23,7 @@
 #include <QRect>
 #include <QRectF>
 #include <QSize>
+#include <QString>
 #include <Qt>
 
 #include "qtui/theme.h"
@@ -306,52 +307,6 @@ class Engine : public QIconEngine {
   Ink ink_;
 };
 
-// The mark as scripts/make_brand.py draws it, in its square of 128: three
-// arcs, the elements of a G, and a link that goes into a live pad.
-class MarkEngine : public QIconEngine {
- public:
-  void paint(QPainter* p, const QRect& rect, QIcon::Mode /*mode*/,
-             QIcon::State /*state*/) override {
-    const double side = std::min(rect.width(), rect.height());
-    p->save();
-    p->setRenderHint(QPainter::Antialiasing);
-    p->translate(QRectF(rect).center() - QPointF(side, side) / 2);
-    p->scale(side / 128, side / 128);
-    p->setPen(QPen(QColor("#2a302e"), 3));
-    p->setBrush(QColor("#171b1a"));
-    p->drawRoundedRect(QRectF(2, 2, 124, 124), 28, 28);
-    p->setBrush(Qt::NoBrush);
-    const QRectF ring(30, 30, 68, 68);
-    QPainterPath arcs;
-    for (const double begin : {40.0, 141.67, 243.33}) {
-      arcs.arcMoveTo(ring, begin);
-      arcs.arcTo(ring, begin, 71.67);
-    }
-    p->setPen(QPen(QColor("#e6ebe8"), 11, Qt::SolidLine, Qt::RoundCap));
-    p->drawPath(arcs);
-    const QColor live("#6edc9f");
-    QPainterPath link;
-    link.arcMoveTo(ring, -15);
-    link.arcTo(ring, -15, 15);
-    link.lineTo(72, 64);
-    p->setPen(QPen(live, 11, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p->drawPath(link);
-    p->setPen(Qt::NoPen);
-    p->setBrush(live);
-    p->drawEllipse(QPointF(64, 64), 9, 9);
-    p->restore();
-  }
-  QPixmap pixmap(const QSize& size, QIcon::Mode mode,
-                 QIcon::State state) override {
-    QPixmap drawn(size);
-    drawn.fill(Qt::transparent);
-    QPainter painter(&drawn);
-    paint(&painter, QRect({0, 0}, size), mode, state);
-    return drawn;
-  }
-  QIconEngine* clone() const override { return new MarkEngine; }
-};
-
 }  // namespace
 
 QColor ColorOf(Ink ink) {
@@ -419,6 +374,12 @@ void DrawBadge(QPainter& painter, Icon icon, Ink ink, const QRectF& square) {
 
 QIcon IconOf(Icon icon, Ink ink) { return QIcon(new Engine(icon, ink)); }
 
-QIcon Mark() { return QIcon(new MarkEngine); }
+QIcon Mark() {
+  QIcon icon;
+  for (const int size : {16, 24, 32, 48, 64, 128, 256, 512}) {
+    icon.addFile(QString(":/icons/%1x%1/apps/gstpipestudio.png").arg(size));
+  }
+  return icon;
+}
 
 }  // namespace gps::qtui

@@ -1,4 +1,10 @@
 gps_module(qtui SOURCES theme.cc icons.cc style.cc searchfield.cc background.cc prompt.cc splitter.cc frame.cc dragged.cc rows.cc words.cc filewatch.cc motion.cc portal.cc scale.cc MOC filewatch.h portal.h DEPS colors LIBS Qt6::Widgets Qt6::DBus Qt6::GuiPrivate)
+set(icon_root "${PROJECT_SOURCE_DIR}/packaging/icons/hicolor")
+foreach(size 16 24 32 48 64 128 256 512)
+    list(APPEND app_icons "${icon_root}/${size}x${size}/apps/gstpipestudio.png")
+endforeach()
+qt_add_resources(gps_qtui studio_icons PREFIX "/icons" BASE "${icon_root}" FILES ${app_icons})
+
 gps_test(qtui theme_test tests/theme_test.cc ENV QT_QPA_PLATFORM=offscreen)
 gps_test(qtui desktop_test tests/desktop_test.cc LIBS Qt6::DBus ENV QT_QPA_PLATFORM=offscreen)
 gps_test(qtui scale_test tests/scale_test.cc ENV QT_QPA_PLATFORM=offscreen)

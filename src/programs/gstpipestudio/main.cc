@@ -32,6 +32,7 @@
 #include "os/files/files.h"
 #include "os/machine/machine.h"
 #include "os/places/places.h"
+#include "qtui/icons.h"
 #include "qtui/theme.h"
 #include "ui/window/window.h"
 
@@ -63,7 +64,8 @@ int main(int argc, char** argv) {
   if (ours) qputenv(kTheme, "xdgdesktopportal");
   const QApplication app(argc, argv);  // then Qt's
   if (ours) qunsetenv(kTheme);
-  QApplication::setWindowIcon(QIcon::fromTheme("gstpipestudio"));
+  QApplication::setWindowIcon(
+      QIcon::fromTheme("gstpipestudio", gps::qtui::Mark()));
   std::vector<std::string> paths;
   bool example = false;
   for (int i = 1; i < argc; ++i) {

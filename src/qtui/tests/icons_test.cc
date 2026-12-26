@@ -54,6 +54,13 @@ int main(int argc, char** argv) {
   for (const Scheme scheme : {Scheme::kDark, Scheme::kLight}) {
     gps::qtui::Apply(scheme);
     const gps::qtui::Colors& c = gps::qtui::Current();
+    const QIcon mark = gps::qtui::Mark();
+    const QImage tile = mark.pixmap(128, 128).toImage();
+    GPS_CHECK(!tile.isNull());
+    GPS_CHECK(tile.pixelColor(0, 0).alpha() == 0);
+    GPS_CHECK(tile.pixelColor(64, 64) == QColor("#7ab600"));
+    GPS_CHECK(tile.pixelColor(98, 80) == tile.pixelColor(64, 64));
+    GPS_CHECK(tile.pixelColor(25, 64) == QColor("#ededed"));
     QImage all(kIcons * 48, 48, QImage::Format_ARGB32_Premultiplied);
     all.fill(c.panel);
     QPainter painter(&all);
