@@ -6,7 +6,7 @@ import threading
 import time
 import weakref
 
-from . import _abi
+from . import _abi, _video
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,10 @@ class Frame:
     pts_ns: int
     duration_ns: int
     caps: str
+
+    def numpy(self):
+        """Return a read-only NumPy view in the negotiated channel order."""
+        return _video.unpack(self)
 
 
 def _latest(queue, value):
@@ -202,12 +206,17 @@ class Pipeline:
             while not queue.empty():
                 queue.get_nowait()
 
-    def push_frame(self, port, data, *, pts_ns=0, caps=''):
+    def push_frame(self, port, data, *, pts_ns=0, caps='', pixel_format=None):
         if not any(p.name == port and p.direction == 'sink' for p in self.manifest.ports):
             raise KeyError(port)
         if type(pts_ns) is not int or not 0 <= pts_ns < 2**64:
             raise ValueError('Expected a uint64 timestamp in nanoseconds')
-        payload = memoryview(data).tobytes()
+        if not caps and hasattr(data, 'shape'):
+            payload, caps = _video.pack(data, pixel_format)
+        else:
+            if pixel_format:
+                raise ValueError('Use pixel_format with an array instead of explicit caps')
+            payload = memoryview(data).tobytes()
         self._call('push_frame', port.encode(), payload, len(payload), pts_ns, _encoded(caps))
 
     def read_frame(self, port, timeout_ms=5000):

@@ -48,6 +48,27 @@ class Runtime(unittest.TestCase):
                 pipe.read_frame("src_out", 0)
         self.assertEqual((frame.data, frame.pts_ns, frame.caps), (b"ab\0c", 42, "application/x-demo"))
 
+    def test_video(self):
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("NumPy not installed")
+        with Pipeline(LIB) as pipe:
+            pipe.start()
+            for shape in [(8, 10, 3), (8, 10, 4), (8, 10)]:
+                image = np.arange(np.prod(shape), dtype=np.uint8).reshape(shape)[:, ::2]
+                pipe.push_frame("sink_in", image)
+                frame = pipe.read_frame("src_out")
+                np.testing.assert_array_equal(frame.numpy(), image)
+                self.assertFalse(frame.numpy().flags.writeable)
+            with self.assertRaises(ValueError):
+                pipe.push_frame("sink_in", image.astype(np.float32))
+            with self.assertRaises(ValueError):
+                pipe.push_frame("sink_in", image, pixel_format="BGR")
+            pipe.push_frame("sink_in", b"x", caps="video/x-raw,format=BGR,width=8,height=8")
+            with self.assertRaises(ValueError):
+                pipe.read_frame("src_out").numpy()
+
     def test_handlers(self):
         logs, frames = [], []
         with Pipeline(LIB, queue_size=2) as pipe:

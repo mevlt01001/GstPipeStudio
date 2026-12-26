@@ -65,3 +65,26 @@ for a larger queue. Oldest frames are dropped on overflow. For event loops,
 register `on_frame(port, handler)` or `on_log(handler)` and call `dispatch()`
 regularly. This runs handlers on your thread with a frame or (level, message).
 Reading and dispatching consume the same queue. The last 64 logs are kept.
+
+## NumPy and OpenCV
+
+With NumPy installed, pass a uint8 image directly to `push_frame`. Use a filter
+with open pads, for example an identity element named id. Use the actual names
+from the exported manifest.
+
+```python
+import cv2
+from gps_runtime import Pipeline
+
+with Pipeline("./libfilter.so") as pipe:
+    pipe.start()
+    pipe.push_frame("id_sink", cv2.imread("input.png"))
+    image = pipe.read_frame("id_src").numpy()
+    cv2.imwrite("output.png", image)
+```
+
+The default channel orders are GRAY8, BGR and BGRA. For RGB or RGBA pass
+`pixel_format="RGB"` or `"RGBA"`. To supply a different layout use raw bytes
+and explicit caps. The array view is read-only. Copy it to edit pixels. Use
+standard four-byte row alignment and CPU memory. For planar video or GPU
+buffers, convert inside the pipeline before the output port.
