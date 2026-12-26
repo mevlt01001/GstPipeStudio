@@ -210,8 +210,7 @@ int main() {
   for (const char* file :
        {"runtime/cpp/CMakeLists.txt", "runtime/include/gps_runtime/abi.h",
         "runtime/include/gps_runtime/opencv.hpp",
-        "runtime/include/gps_runtime/pipeline.hpp",
-        "runtime/python/README.md",
+        "runtime/include/gps_runtime/pipeline.hpp", "runtime/python/README.md",
         "runtime/python/example_host.py",
         "runtime/python/gps_runtime/__init__.py",
         "runtime/python/gps_runtime/_abi.py",
