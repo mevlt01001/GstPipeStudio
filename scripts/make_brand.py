@@ -3,16 +3,15 @@
 website is shown with.
 
 Usage: python3 scripts/make_brand.py
-Needs Pillow; writes into assets/logo, packaging/icons and docs/media.
-
-The mark: three arcs are three elements linked to a G, the bar is a link that
-goes into a pad, and the tile around them is the package that ships.
+Needs CairoSVG and Pillow. The play button and its output pad match the
+opening frame of the live logo.
 """
 # SPDX-License-Identifier: MIT
 
-import math
+import io
 import pathlib
 
+import cairosvg
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -21,72 +20,31 @@ ICONS = ROOT / 'packaging/icons/hicolor'
 MEDIA = ROOT / 'docs/media'
 FONTS = ROOT / 'site/fonts'
 
-TILE, EDGE, ARCS, GREEN = '#171b1a', '#2a302e', '#e6ebe8', '#6edc9f'
-
-# The mark, in a box of 128 units. Each arc begins at one of these angles and
-# runs against the clock.
-RADIUS, STROKE, PAD = 34, 11, 9
-STARTS = [-40.0, -141.67, -243.33]
-SWEEP = 71.67
-BAR_START = 15.0  # the bar: a short arc from here to 0, then a line to x = 72
-
-# Pictures are drawn this many times larger and then made smaller.
-FINE = 8
-
-
-def point(angle):
-  a = math.radians(angle)
-  return 64 + RADIUS * math.cos(a), 64 + RADIUS * math.sin(a)
-
-
-def arc_path(start, end):
-  (x0, y0), (x1, y1) = point(start), point(end)
-  return f'M{x0:.2f} {y0:.2f}A{RADIUS} {RADIUS} 0 0 0 {x1:.2f} {y1:.2f}'
+GREEN = '#7ab600'
 
 
 def mark_svg():
-  line = f'fill="none" stroke-width="{STROKE}" stroke-linecap="round"'
-  arcs = ''.join(f'  <path d="{arc_path(s, s - SWEEP)}" {line} '
-                 f'stroke="{ARCS}"/>\n' for s in STARTS)
-  return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" '
-          'width="512" height="512">\n'
-          f'  <rect x="2" y="2" width="124" height="124" rx="28" fill="{TILE}"'
-          f' stroke="{EDGE}" stroke-width="3"/>\n{arcs}'
-          f'  <path d="{arc_path(BAR_START, 0)}H72" {line} stroke="{GREEN}" '
-          'stroke-linejoin="round"/>\n'
-          f'  <circle cx="64" cy="64" r="{PAD}" fill="{GREEN}"/>\n</svg>\n')
+  return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#292929"/>
+      <stop offset="1" stop-color="#101010"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="url(#tile)" stroke="#393939" stroke-width="2"/>
+  <path d="M94 40 A39 39 0 1 0 98 80" fill="none" stroke="#ededed" stroke-width="13" stroke-linecap="round"/>
+  <path d="M52 48 L80 64 L52 80 Z" fill="{GREEN}" stroke="{GREEN}" stroke-width="5" stroke-linejoin="round"/>
+  <circle cx="98" cy="80" r="12.5" fill="{GREEN}"/>
+</svg>
+"""
 
 
 def mark(size):
-  """The mark as a picture, size pixels wide."""
-  unit = size * FINE / 128
-  image = Image.new('RGBA', (size * FINE, size * FINE), (0, 0, 0, 0))
-  draw = ImageDraw.Draw(image)
-  half = STROKE / 2
-
-  def dot(x, y, r, colour):
-    draw.ellipse([(x - r) * unit, (y - r) * unit,
-                  (x + r) * unit, (y + r) * unit], fill=colour)
-
-  def arc(start, end, colour):
-    out = RADIUS + half
-    draw.arc([(64 - out) * unit, (64 - out) * unit,
-              (64 + out) * unit, (64 + out) * unit],
-             end, start, fill=colour, width=round(STROKE * unit))
-    dot(*point(start), half, colour)
-    dot(*point(end), half, colour)
-
-  draw.rounded_rectangle([2 * unit, 2 * unit, 126 * unit, 126 * unit],
-                         radius=28 * unit, fill=TILE, outline=EDGE,
-                         width=max(1, round(3 * unit)))
-  for start in STARTS:
-    arc(start, start - SWEEP, ARCS)
-  arc(BAR_START, 0, GREEN)
-  draw.rectangle([72 * unit, (64 - half) * unit,
-                  (64 + RADIUS) * unit, (64 + half) * unit], fill=GREEN)
-  dot(72, 64, half, GREEN)
-  dot(64, 64, PAD, GREEN)
-  return image.resize((size, size), Image.LANCZOS)
+  """Rasterize the same artwork for desktop and link previews."""
+  side = 4 * size
+  data = cairosvg.svg2png(bytestring=mark_svg().encode(), output_width=side,
+                         output_height=side)
+  return Image.open(io.BytesIO(data)).resize((size, size), Image.LANCZOS)
 
 
 def social():
@@ -138,6 +96,7 @@ def social():
 def main():
   svg = mark_svg()
   (LOGO / 'gstpipestudio.svg').write_text(svg)
+  (ROOT / 'agent_plugin/gstpipestudio/assets/logo.svg').write_text(svg)
   (ICONS / 'scalable/apps/gstpipestudio.svg').write_text(svg)
   for size in (16, 24, 32, 48, 64, 128, 256, 512):
     mark(size).save(ICONS / f'{size}x{size}/apps/gstpipestudio.png',
