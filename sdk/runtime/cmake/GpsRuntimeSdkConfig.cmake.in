@@ -1,3 +1,9 @@
 @PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
 include("${CMAKE_CURRENT_LIST_DIR}/GpsRuntimeSdkTargets.cmake")
+if(NOT TARGET GpsRuntimeSdk::Runtime)
+    add_library(GpsRuntimeSdk::Runtime INTERFACE IMPORTED)
+    set_property(TARGET GpsRuntimeSdk::Runtime PROPERTY INTERFACE_LINK_LIBRARIES GpsRuntimeSdk::gps_runtime_sdk)
+endif()
 check_required_components(GpsRuntimeSdk)

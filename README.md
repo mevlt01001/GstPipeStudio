@@ -20,7 +20,7 @@ Put one together by dragging, get errors that name the right element, find the s
   *"videoscale_4 gives I420, but the link behind it asks for RGB. Put videoconvert behind videoscale_4."*
 - **Finds the slow element.** While it plays, every box shows how long it works on a picture and how many pass.
 - **Takes what you have.** Paste a `gst-launch-1.0` line and it is a drawing; copy a drawing and it is a line again.
-- **Ships it.** Run the file with `gps-run`, use it as an element in any program, or make a shared library with a C++ interface.
+- **Ships it.** Run the file with `gps-run`, use it as an element in any program, or export a [shared library for Python and C++](docs/guide/use-it.md#as-a-library).
 - **Makes elements without C++.** Blocks or a few lines of script become a compiled GStreamer plugin.
 - **Works with an AI.** Claude, Codex and others change the pipeline in your window over MCP, and check their own work with GStreamer.
 

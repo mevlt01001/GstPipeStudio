@@ -75,22 +75,80 @@ the pipeline, GStreamer has to be told where that is.
 gps-ship examples/network-camera-record.conf door_camera ./door
 ```
 
-The folder then holds `libdoor_camera.so`, the C++ files your program needs, an example, and `INTEGRATION.md` that names every parameter
-and pad. The computer it runs on needs GStreamer and the elements the pipeline uses, not GstPipeStudio.
+Choose a dedicated output folder. Keep the library and its `plugins/` folder together.
+On the target, use the same CPU architecture and compatible GStreamer libraries.
+Install the elements in `gps/dependencies.json` and supply any model files and
+drivers the pipeline uses. GstPipeStudio and its window are not needed there.
+Only load libraries you trust. Keep passwords out of the project before export
+because the library contains the original settings.
+
+### Try both languages without a camera
+
+```sh
+gps-import --output sample.conf "videotestsrc num-buffers=9 ! fakesink"
+gps-edit edit sample.conf '[{"op":"expose_param","name":"frames","element":"videotestsrc_0","property":"num-buffers"}]'
+gps-check sample.conf
+gps-ship sample.conf sample ./exported
+python3 exported/python/example_host.py exported/libsample.so frames=12
+cmake -S exported/cpp -B host-build
+cmake --build host-build -j4
+./host-build/example_host exported/libsample.so
+```
+
+Both examples open the same library. They list the ports of a filter or wait
+up to ten seconds for a finite pipeline to finish. The Python command changes
+the frame count for this run only. The C++ example uses the original nine.
+Open `exported/INTEGRATION.md` for your own port and parameter names. A program
+can also read `exported/gps/manifest.json` before it loads the library.
+
+### Python
+
+The example uses the copy of `gps_runtime` beside it. For your own program,
+run `python3 -m pip install ./exported/python` in your environment or copy
+the `gps_runtime` folder beside your script. Python 3.9 or later is required.
+
+```python
+from gps_runtime import Pipeline
+
+with Pipeline("./exported/libsample.so") as pipe:
+    pipe.set_param("frames", 12)
+    pipe.start()
+    pipe.wait_for_eos(timeout_ms=5000)
+    print(pipe.metrics())
+```
+
+For a camera, call `send_eos()` when you want to finish recording, then
+`wait_for_eos()`. Stop before restarting. Keep Python controls on one thread.
+
+### C++17
+
+Add `add_subdirectory(exported/cpp)` to your CMake project and link
+`target_link_libraries(my_app PRIVATE GpsRuntimeSdk::Runtime)`.
+For the door camera exported above, use the camera address you want.
 
 ```cpp
 #include "gps_runtime/pipeline.hpp"
 
 std::string why;
-auto camera = gps::runtime::Pipeline::open("./libdoor_camera.so", &why);
+auto camera = gps::runtime::Pipeline::open("./door/libdoor_camera.so", &why);
 if (!camera) { std::cerr << why << "\n"; return 1; }
 camera->setParam("address", "rtsp://192.168.1.10/stream1", &why);
 camera->start(&why);
 ```
 
 Your program does not link GStreamer or Qt. Pictures and data get in and out through free pads: `pushFrame` gives a buffer to one, and what you
-hand to `setFrameCallback` is called for each that leaves. The window exports only a pipeline that plays by itself; for one with free pads, use
-`gps-ship`. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
+hand to `setFrameCallback` is called for each that leaves. After a successful check you can export a part with free pads from the window or with
+`gps-ship`. A part needs its host to supply the missing ends before it can play. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
+
+### Read a processed image
+
+For a filter with an open input and output, start the pipeline and call
+`pipe.push_frame("id_sink", image)` followed by `pipe.read_frame("id_src").numpy()`.
+Replace the port names with yours. Use NumPy uint8 images and set the output
+to packed BGR for OpenCV. The view is read-only. For other formats use bytes
+and exact caps. In C++ enable the reader with `enableFrameReader("id_src")`
+before starting. Call `readFrame("id_src", 1000)` for an owned frame.
+Both readers keep only the newest frame by default.
 
 ## Which one
 

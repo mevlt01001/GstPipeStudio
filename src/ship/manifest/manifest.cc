@@ -3,6 +3,7 @@
 #include "ship/manifest/manifest.h"
 
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +43,13 @@ const char* NameOf(Param::Type type) {
       break;
   }
   return "string";
+}
+
+std::string Dependencies(const std::set<std::string>& factories) {
+  json::Writer w;
+  w.BeginObject().Key("gstreamerElements").BeginArray();
+  for (const auto& factory : factories) w.String(factory);
+  return w.End().End().str();
 }
 
 std::string ToJson(const Manifest& m) {

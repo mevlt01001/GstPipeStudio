@@ -207,13 +207,28 @@ int main() {
     GPS_CHECK(Contains(package(catalog, wrong, places, {}, {}).message,
                        "has two links"));
   }
-  for (const char* file : {"runtime/include/gps_runtime/abi.h",
-                           "runtime/include/gps_runtime/pipeline.hpp",
-                           "runtime/src/pipeline.cpp", "package.cmake"}) {
+  for (const char* file :
+       {"runtime/cpp/CMakeLists.txt", "runtime/include/gps_runtime/abi.h",
+        "runtime/include/gps_runtime/opencv.hpp",
+        "runtime/include/gps_runtime/pipeline.hpp",
+        "runtime/python/example_host.py",
+        "runtime/python/gps_runtime/__init__.py",
+        "runtime/python/gps_runtime/_abi.py",
+        "runtime/python/gps_runtime/_video.py", "runtime/python/pyproject.toml",
+        "runtime/src/pipeline.cpp", "package.cmake"}) {
     GPS_CHECK(Contains(why_not(), "The package kit was not found."));
     GPS_CHECK(!os::WriteFileAtomic(kit + "/" + file, file));
   }
   GPS_CHECK(catalog.asked.empty());
+
+  for (const char* file : {"python/pyproject.toml", "cpp/CMakeLists.txt"}) {
+    const std::string path = out + "/" + file;
+    GPS_CHECK(!os::WriteFileAtomic(path, "my project"));
+    GPS_CHECK(Contains(pack().message, "Export to a fresh folder"));
+    GPS_CHECK_EQ(os::ReadFile(path).value_or(""), "my project");
+    GPS_CHECK(!os::Exists(out + "/gps/manifest.json"));
+    os::Remove(out);
+  }
 
   // the name
   GPS_CHECK_EQ(named("mux"),
@@ -324,13 +339,25 @@ int main() {
       out + "/libdemo.so|" + out + "/INTEGRATION.md|" + out +
           "/example_host.cpp");
   const auto tree = os::TreeOf(out);
-  GPS_CHECK(tree &&
-            tree->files == std::vector<std::string>(
-                               {"INTEGRATION.md", "example_host.cpp",
-                                "include/gps_runtime/abi.h",
-                                "include/gps_runtime/pipeline.hpp",
-                                "libdemo.so", "plugins/libgstlate.so",
-                                "plugins/libgstmine.so", "src/pipeline.cpp"}));
+  GPS_CHECK(tree && tree->files == std::vector<std::string>({
+                                       "INTEGRATION.md",
+                                       "cpp/CMakeLists.txt",
+                                       "example_host.cpp",
+                                       "gps/dependencies.json",
+                                       "gps/manifest.json",
+                                       "include/gps_runtime/abi.h",
+                                       "include/gps_runtime/opencv.hpp",
+                                       "include/gps_runtime/pipeline.hpp",
+                                       "libdemo.so",
+                                       "plugins/libgstlate.so",
+                                       "plugins/libgstmine.so",
+                                       "python/example_host.py",
+                                       "python/gps_runtime/__init__.py",
+                                       "python/gps_runtime/_abi.py",
+                                       "python/gps_runtime/_video.py",
+                                       "python/pyproject.toml",
+                                       "src/pipeline.cpp",
+                                   }));
   GPS_CHECK_EQ(os::ReadFile(out + "/src/pipeline.cpp").value_or(""),
                std::string("runtime/src/pipeline.cpp"));
   GPS_CHECK_EQ(os::ReadFile(out + "/libdemo.so").value_or(""),
@@ -385,7 +412,9 @@ int main() {
         "g++ -std=c++17 example_host.cpp src/pipeline.cpp -Iinclude -ldl "
         "-lpthread",
         "gst-launch-1.0 demo", "   - f_src (setFrameCallback): src caps",
-        "   - f_sink (pushFrame): sink caps", "## Threads"}) {
+        "   - f_sink (pushFrame): sink caps", "## C++ threads",
+        "pipe.read_frame(\"f_src\")", "pipe.push_frame(\"f_sink\"",
+        "python/example_host.py", "GpsRuntimeSdk::Runtime"}) {
     GPS_CHECK(Contains(guide, part));
   }
   Manifest odd;
@@ -408,6 +437,9 @@ int main() {
   if (secret.package) {
     const std::string told =
         os::ReadFile(secret.package->guide).value_or("hunter2");
+    const auto json = os::ReadFile(out + "/gps/manifest.json");
+    GPS_CHECK(json && !Contains(*json, "hunter2") &&
+              Contains(*json, "address"));
     GPS_CHECK(!Contains(told, "hunter2") && Contains(told, "10.0.0.5/a"));
     GPS_CHECK(Contains(told, "without what is private in it: `address`"));
     GPS_CHECK(Contains(Warning(*secret.package), "libdemo.so can read in it"));

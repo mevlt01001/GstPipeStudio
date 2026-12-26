@@ -762,6 +762,7 @@ void elements() {
       R"({"moduleName":"m","targetAudience":"Ayşe","extraNotes":"Soon."})");
   GPS_CHECK(Contains(text, "**For:** Ayşe\n\n# m — Compiled") &&
             Contains(text, "Pipeline::open(\"./libm.so\"") &&
+            Contains(text, "python/example_host.py") &&
             Contains(text, "## Notes\n\nSoon.\n"));
   GPS_CHECK(Contains(
       c.No("generate_host_integration_prompt", R"({"moduleName":"gstm"})"),

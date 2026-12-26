@@ -47,9 +47,17 @@ struct MetricsSnapshot {
     std::vector<ElementMetric> elements;
 };
 
+// The view is valid only during the callback.
 struct FrameView {
     const std::uint8_t* data = nullptr;
     std::size_t size = 0;
+    std::uint64_t ptsNs = 0;
+    std::uint64_t durationNs = 0;
+    std::string caps;
+};
+
+struct Frame {
+    std::vector<std::uint8_t> data;
     std::uint64_t ptsNs = 0;
     std::uint64_t durationNs = 0;
     std::string caps;
@@ -94,6 +102,9 @@ public:
     bool pushFrame(const std::string& port, const std::uint8_t* data, std::size_t size, std::uint64_t ptsNs = 0,
                    const std::string& caps = {}, std::string* error = nullptr);
     void setFrameCallback(const std::string& port, FrameCallback callback);
+    // Opt in before start. Keep only the newest unread frame on this output.
+    bool enableFrameReader(const std::string& port);
+    std::optional<Frame> readFrame(const std::string& port, std::int64_t timeoutMs = 5000);
     void setLogCallback(LogCallback callback);
     MetricsSnapshot metrics() const;
 

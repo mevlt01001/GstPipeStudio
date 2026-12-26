@@ -3,7 +3,7 @@
 // Secret: what is checked before, what is compiled, what the package's folder
 // holds:
 //   lib<name>.so, INTEGRATION.md, example_host.cpp, include/gps_runtime/,
-//   src/pipeline.cpp, plugins/
+//   src/pipeline.cpp, cpp/, python/, plugins/
 // What the library does once loaded is ship.module's.
 // SPDX-License-Identifier: MIT
 #ifndef GPS_SHIP_PACKAGE_PACKAGE_H_

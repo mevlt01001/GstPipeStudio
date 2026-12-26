@@ -152,7 +152,9 @@ const char* const kRuntime = R"(# Packaged pipelines
 2. `validate_pipeline`: `status` `ok`. Pads left open on purpose become ports: the program pushes frames into an open sink pad and
    gets those of an open src pad.
 3. `export_pipeline_so` with `moduleName` (lowercase letters, digits, `_`) and `outputDir` (a full path). It writes `lib<moduleName>.so`,
-   `INTEGRATION.md`, `example_host.cpp`, `include/gps_runtime/` and `src/pipeline.cpp`.
+   `INTEGRATION.md`, `example_host.cpp`, `include/gps_runtime/`, `src/pipeline.cpp`, `cpp/`, `python/` and `gps/`.
+   From that folder, try a finite pipeline with `python3 python/example_host.py ./lib<moduleName>.so`.
+   For a filter, use the port names in `gps/manifest.json` with `push_frame` and `read_frame`.
 4. `generate_host_integration_prompt`: the text for whoever builds that program. The program's own windows are theirs to make.
 
 ```cpp

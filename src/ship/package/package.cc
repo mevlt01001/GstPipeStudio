@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -28,9 +29,16 @@
 namespace gps::ship {
 namespace {
 
-const char* const kRuntime[] = {"include/gps_runtime/abi.h",
+const char* const kRuntime[] = {"cpp/CMakeLists.txt",
+                                "include/gps_runtime/abi.h",
+                                "include/gps_runtime/opencv.hpp",
                                 "include/gps_runtime/pipeline.hpp",
-                                "src/pipeline.cpp"};  // what a host compiles
+                                "python/example_host.py",
+                                "python/gps_runtime/__init__.py",
+                                "python/gps_runtime/_abi.py",
+                                "python/gps_runtime/_video.py",
+                                "python/pyproject.toml",
+                                "src/pipeline.cpp"};
 
 std::string FileName(const std::string& path) {
   return path.substr(path.find_last_of('/') + 1);
@@ -90,6 +98,17 @@ std::optional<std::string> Problem(const Places& places) {
     if (!os::Exists(places.kit + "/" + file)) {
       return "The package kit was not found. Reinstall GstPipeStudio or set "
              "GPS_PACKAGE_KIT_DIR to the kit directory.";
+    }
+  }
+  // A project folder may already contain a Python project or a CMake host.
+  // Never replace its sources with our examples.
+  for (const std::string_view file : kRuntime) {
+    if (!file.starts_with("python/") && !file.starts_with("cpp/")) continue;
+    const std::string path = places.folder + "/" + std::string(file);
+    if (os::Exists(path) &&
+        os::ReadFile(path) !=
+            os::ReadFile(places.kit + "/runtime/" + std::string(file))) {
+      return path + " already differs. Export to a fresh folder.";
     }
   }
   return std::nullopt;
@@ -205,6 +224,19 @@ Outcome package(engine::Catalog& catalog, const Order& order,
 
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
   const doc::Shareable shown = ShownOf(order.plan);
+  std::set<std::string> factories;
+  for (const auto& element : order.plan.elements) {
+    factories.insert(element.factory);
+  }
+  if (auto why =
+          os::WriteFileAtomic(places.folder + "/gps/manifest.json",
+                              ToJson(VisibleManifest(manifest, shown)))) {
+    return failed(*why);
+  }
+  if (auto why = os::WriteFileAtomic(places.folder + "/gps/dependencies.json",
+                                     Dependencies(factories))) {
+    return failed(*why);
+  }
   Package result{
       places.folder + "/" + library, places.folder + "/INTEGRATION.md",
       places.folder + "/example_host.cpp", manifest, shown.taken_out};

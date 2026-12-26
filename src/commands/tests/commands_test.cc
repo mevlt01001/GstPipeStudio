@@ -122,11 +122,18 @@ int main() {
   GPS_CHECK(Off(Command::kRun, s, "press Check"));
   s.verdict = Verdict::kProblem;
   GPS_CHECK(Off(Command::kRun, s, "found a problem"));
+  GPS_CHECK(Off(Command::kExport, s, "found a problem"));
+  s.verdict = Verdict::kNone;
+  GPS_CHECK(Off(Command::kExport, s, "press Check"));
   s.verdict = Verdict::kIncomplete;
   GPS_CHECK(Off(Command::kRun, s, "goes nowhere") &&
-            Off(Command::kExport, s, "goes nowhere"));
+            WhyOff(Command::kExport, s).empty());
   s.verdict = Verdict::kPart;
   GPS_CHECK(Off(Command::kRun, s, "link a source to it"));
+  GPS_CHECK(WhyOff(Command::kExport, s).empty());
+  s.running = true;
+  GPS_CHECK(Off(Command::kExport, s, "running"));
+  s.running = false;
   GPS_CHECK(WhyOff(Command::kValidate, s).empty());
 
   std::puts("-- nothing to undo, redo, delete");

@@ -7,6 +7,7 @@
 #define GPS_SHIP_MANIFEST_MANIFEST_H_
 
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,9 @@ struct Manifest {
   std::vector<Param> params;
   std::vector<Port> ports;
 };
+
+// The element factories needed by the pipeline, including bundled plugins.
+std::string Dependencies(const std::set<std::string>& factories);
 
 std::string ToJson(const Manifest& manifest);
 std::optional<Manifest> ManifestOf(
