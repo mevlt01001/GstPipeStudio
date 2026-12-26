@@ -9,7 +9,7 @@ Everything the window does can be done in a terminal, on a computer without a sc
 | `gps-monitor` | Play it and measure every element |
 | `gps-edit` | Make and change one, step by step; draw it |
 | `gps-import` | Take one from a `gst-launch` command |
-| `gps-ship` | Make a library of it for a C++ program |
+| `gps-ship` | Export a library for Python or C++ |
 | `gps-inspect` | Ask what elements there are, their pads and properties |
 | `gps-element` | Make elements of your own |
 | `gps-project` | Keep the pipelines of one job together |
