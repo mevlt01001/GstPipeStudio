@@ -3,7 +3,7 @@
 With this, an AI client (Claude Code, Claude Desktop, Codex, Antigravity) builds, checks, plays and measures GStreamer pipelines on your
 computer, through `gps-mcp`. With the window open it works on the pipeline in front of you, and each of its changes is one step you can undo.
 
-It holds the server's address (`gps-mcp`), a few rules, and three skills: building a pipeline, writing an element of one's own, and handing a
+It holds the server's address (`gps-mcp`) and three skills: building a pipeline, writing an element of one's own, and handing a
 pipeline to another program.
 
 ## Connect
