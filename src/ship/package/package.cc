@@ -225,8 +225,9 @@ Outcome package(engine::Catalog& catalog, const Order& order,
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
   const doc::Shareable shown = ShownOf(order.plan);
   std::set<std::string> factories;
-  for (const auto& element : order.plan.elements)
+  for (const auto& element : order.plan.elements) {
     factories.insert(element.factory);
+  }
   if (auto why =
           os::WriteFileAtomic(places.folder + "/gps/manifest.json",
                               ToJson(VisibleManifest(manifest, shown)))) {
