@@ -21,6 +21,8 @@ KEYS = ["status", "message", "name", "library", "guide", "example", "params", "p
 FILES = [
     "INTEGRATION.md",
     "example_host.cpp",
+    "gps/dependencies.json",
+    "gps/manifest.json",
     "cpp/CMakeLists.txt",
     "include/gps_runtime/abi.h",
     "include/gps_runtime/opencv.hpp",
@@ -126,6 +128,10 @@ try:
              ("test_export", os.path.join(out, "INTEGRATION.md"), os.path.join(out, "example_host.cpp"), [], []), "the reply")
     check_eq(d["params"], [{"name": "frames", "element": "v", "property": "num-buffers", "type": "int64", "default": "3"}], "parameters")
     check_eq(tree(out), sorted(FILES + ["libtest_export.so"]), "its folder")
+    with open(os.path.join(out, "gps/manifest.json")) as manifest:
+        check_eq(json.load(manifest)["params"], d["params"], "exported parameters")
+    with open(os.path.join(out, "gps/dependencies.json")) as dependencies:
+        check_eq(json.load(dependencies)["gstreamerElements"], ["fakesink", "videotestsrc"], "target elements")
     # A host with no build-tree Python modules or plugin search path.
     code, text, err = run(sys.executable, "-B", os.path.join(out, "python/example_host.py"),
                           d["library"], "frames=7", PYTHONPATH="")

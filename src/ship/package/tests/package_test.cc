@@ -334,6 +334,8 @@ int main() {
                                        "INTEGRATION.md",
                                        "cpp/CMakeLists.txt",
                                        "example_host.cpp",
+                                       "gps/dependencies.json",
+                                       "gps/manifest.json",
                                        "include/gps_runtime/abi.h",
                                        "include/gps_runtime/opencv.hpp",
                                        "include/gps_runtime/pipeline.hpp",
@@ -424,6 +426,9 @@ int main() {
   if (secret.package) {
     const std::string told =
         os::ReadFile(secret.package->guide).value_or("hunter2");
+    const auto json = os::ReadFile(out + "/gps/manifest.json");
+    GPS_CHECK(json && !Contains(*json, "hunter2") &&
+              Contains(*json, "address"));
     GPS_CHECK(!Contains(told, "hunter2") && Contains(told, "10.0.0.5/a"));
     GPS_CHECK(Contains(told, "without what is private in it: `address`"));
     GPS_CHECK(Contains(Warning(*secret.package), "libdemo.so can read in it"));

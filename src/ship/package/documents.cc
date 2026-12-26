@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "ship/package/documents.h"
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,16 @@ doc::Shareable ShownOf(const model::Plan& plan) {
     graph.Add(model::Graph::Link{l.src, l.sink, l.caps, l.sink_pad_props});
   }
   return doc::WithoutPrivate(graph);
+}
+
+Manifest VisibleManifest(Manifest m, const doc::Shareable& shown) {
+  for (Param& p : m.params) {
+    if (const model::Graph::Element* e = shown.graph.Find(p.element)) {
+      const auto written = e->props.find(p.property);
+      if (written != e->props.end()) p.default_value = written->second;
+    }
+  }
+  return m;
 }
 
 std::string ExampleText(const std::string& name) {
@@ -91,17 +102,14 @@ std::string GuideText(const Manifest& m, const doc::Shareable& shown) {
            Row({"---", "---", "---", "---", "---"});
   }
   std::string cut;  // the parameters whose default is not shown whole
-  for (const Param& p : m.params) {
-    std::string value = p.default_value;
-    if (const model::Graph::Element* e = shown.graph.Find(p.element)) {
-      const auto written = e->props.find(p.property);
-      if (written != e->props.end() && written->second != value) {
-        value = written->second;
-        cut += (cut.empty() ? "" : ", ") + Code(p.name);
-      }
+  const Manifest visible = VisibleManifest(m, shown);
+  for (size_t i = 0; i < visible.params.size(); ++i) {
+    const Param& p = visible.params[i];
+    if (p.default_value != m.params[i].default_value) {
+      cut += (cut.empty() ? "" : ", ") + Code(p.name);
     }
     doc += Row({Code(p.name), Code(p.element), Code(p.property), NameOf(p.type),
-                Code(value)});
+                Code(p.default_value)});
   }
   if (!cut.empty()) {
     doc += "\nThe default is shown without what is private in it: " + cut +

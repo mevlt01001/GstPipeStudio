@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -212,6 +213,18 @@ Outcome package(engine::Catalog& catalog, const Order& order,
 
   if (stop && stop()) return failed(Failure(os::BuildResult::End::kStopped));
   const doc::Shareable shown = ShownOf(order.plan);
+  std::set<std::string> factories;
+  for (const auto& element : order.plan.elements)
+    factories.insert(element.factory);
+  if (auto why =
+          os::WriteFileAtomic(places.folder + "/gps/manifest.json",
+                              ToJson(VisibleManifest(manifest, shown)))) {
+    return failed(*why);
+  }
+  if (auto why = os::WriteFileAtomic(places.folder + "/gps/dependencies.json",
+                                     Dependencies(factories))) {
+    return failed(*why);
+  }
   Package result{
       places.folder + "/" + library, places.folder + "/INTEGRATION.md",
       places.folder + "/example_host.cpp", manifest, shown.taken_out};

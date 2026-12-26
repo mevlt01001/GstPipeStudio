@@ -13,6 +13,7 @@ namespace gps::ship {
 
 // The plan as others may see it, and what is private in it.
 doc::Shareable ShownOf(const model::Plan& plan);
+Manifest VisibleManifest(Manifest m, const doc::Shareable& shown);
 // INTEGRATION.md: no parameter's default tells what is private.
 std::string GuideText(const Manifest& manifest, const doc::Shareable& shown);
 std::string ExampleText(const std::string& name);  // example_host.cpp
