@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   commands:
+    needs: lint
     name: Commands, Ubuntu ${{ matrix.ubuntu }}
     strategy:
       fail-fast: false
@@ -39,8 +40,38 @@ jobs:
             ctest --test-dir build-sdk/$part --output-on-failure
           done
 
+  lint:
+    name: Format and clang-tidy
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/setup/ci_mirror.sh
+      - run: scripts/setup/lint_tools.sh
+      - name: Check formatting
+        run: scripts/lint.sh --all --format-only
+      # As above: the other libunwind has to go first.
+      - run: sudo apt-get update && sudo apt-get install -y libunwind-dev
+      - run: scripts/setup/gstreamer.sh && scripts/setup/build_tools.sh
+      - id: qt
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Qt
+          key: qt-22.04-x86_64-${{ hashFiles('scripts/setup/qt.sh') }}
+      - run: scripts/setup/qt.sh
+      # At once: it took twelve minutes, and a step below may fail.
+      - if: steps.qt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Qt
+          key: ${{ steps.qt.outputs.cache-primary-key }}
+      - run: cmake -S . -B build -G Ninja -DGPS_REQUIRE_QT=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3"
+      - name: Check clang-tidy
+        run: scripts/lint.sh --all --tidy-only
+
   window:
     name: Window, rules and diagrams
+    needs: lint
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
@@ -63,16 +94,14 @@ jobs:
         with:
           path: ~/Qt
           key: ${{ steps.qt.outputs.cache-primary-key }}
-      - run: scripts/setup/lint_tools.sh
-      - run: |
-          cmake -S . -B build -G Ninja -DGPS_REQUIRE_QT=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3"
-          cmake --build build -j4
-      - run: ctest --test-dir build -j4 --output-on-failure
-      - run: scripts/lint.sh --all
+      - run: cmake -S . -B build -G Ninja -DGPS_REQUIRE_QT=ON -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3"
       - run: scripts/diagrams.sh --check
       - run: python3 scripts/module_guide.py --check && python3 scripts/check_agents_governance.py
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build -j4 --output-on-failure
 
   site:
+    needs: lint
     name: Website
     runs-on: ubuntu-24.04
     timeout-minutes: 20

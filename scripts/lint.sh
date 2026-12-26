@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lint.sh – checks the C++ of src/ against its style: clang-format, clang-tidy (src/.clang-tidy) and check_uses.py.
 #
-#   scripts/lint.sh [--all] [--fix] [file ...]
+#   scripts/lint.sh [--all] [--fix] [--format-only | --tidy-only] [file ...]
 #     no file      the C++ files changed since HEAD (untracked ones too); with --all, every file
 #     --fix        applies the format and the clang-tidy fixes instead of reporting them
 #
@@ -11,11 +11,13 @@
 set -uo pipefail
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 
-ALL=0; FIX=0; FILES=()
+ALL=0; FIX=0; MODE=all; FILES=()
 for arg in "$@"; do
     case "$arg" in
         --all) ALL=1 ;;
         --fix) FIX=1 ;;
+        --format-only) MODE=format ;;
+        --tidy-only) MODE=tidy ;;
         -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) FILES+=("$arg") ;;
     esac
@@ -34,14 +36,6 @@ find_tool() {  # find_tool <env value> <name>
     if [ ! -x "$copy" ]; then mkdir -p "$(dirname "$copy")" && cp "$bundled" "$copy" && chmod +x "$copy"; fi
     echo "$copy"
 }
-TIDY="$(find_tool "${GPS_CLANG_TIDY:-}" clang-tidy)" || { echo "lint.sh: no clang-tidy found" >&2; exit 2; }
-FORMAT="$(find_tool "${GPS_CLANG_FORMAT:-}" clang-format)" || { echo "lint.sh: no clang-format found" >&2; exit 2; }
-
-# clang finds GCC's C++ headers through the GCC the build uses; a bundled clang also lacks its own builtin headers.
-GCC_DIR="$(dirname "$(g++ -print-libgcc-file-name)")"
-EXTRA=(--extra-arg="--gcc-install-dir=$GCC_DIR")
-case "$TIDY" in *gps-lint*) EXTRA+=(--extra-arg="-isystem$GCC_DIR/include") ;; esac
-
 # The files: given, every one, or the changed ones.
 if [ ${#FILES[@]} -eq 0 ]; then
     if [ $ALL = 1 ]; then
@@ -54,6 +48,31 @@ if [ ${#FILES[@]} -eq 0 ]; then
 fi
 if [ ${#FILES[@]} -eq 0 ]; then echo "lint.sh: no C++ file to check"; exec python3 scripts/check_uses.py; fi
 
+if [ "$MODE" != tidy ]; then
+    FORMAT="$(find_tool "${GPS_CLANG_FORMAT:-}" clang-format)" || { echo "lint.sh: no clang-format found" >&2; exit 2; }
+    echo "== clang-format ($("$FORMAT" --version)), ${#FILES[@]} files"
+    if [ "$FIX" = 1 ]; then
+        "$FORMAT" -i "${FILES[@]}" || exit 1
+    elif ! diagnostics=$("$FORMAT" --dry-run --Werror "${FILES[@]}" 2>&1); then
+        printf '%s\n' "$diagnostics" >&2
+        if [ "${GITHUB_ACTIONS:-}" = true ]; then
+            printf '%s\n' "$diagnostics" | awk -F: '
+                $4 ~ /^ error$/ && $5 ~ /code should be clang-formatted/ {
+                    printf "::error file=%s,line=%s,col=%s,title=clang-format::Run scripts/lint.sh --fix on this file.\n", $1, $2, $3
+                }'
+        fi
+        exit 1
+    fi
+fi
+[ "$MODE" != format ] || exit 0
+
+TIDY="$(find_tool "${GPS_CLANG_TIDY:-}" clang-tidy)" || { echo "lint.sh: no clang-tidy found" >&2; exit 2; }
+
+# clang finds GCC's C++ headers through the GCC the build uses; a bundled clang also lacks its own builtin headers.
+GCC_DIR="$(dirname "$(g++ -print-libgcc-file-name)")"
+EXTRA=(--extra-arg="--gcc-install-dir=$GCC_DIR")
+case "$TIDY" in *gps-lint*) EXTRA+=(--extra-arg="-isystem$GCC_DIR/include") ;; esac
+
 # clang-tidy runs on sources; a changed header is checked through the sources of its folder.
 mapfile -t SOURCES < <(for f in "${FILES[@]}"; do
     case "$f" in
@@ -63,14 +82,6 @@ mapfile -t SOURCES < <(for f in "${FILES[@]}"; do
 done | sort -u)
 
 status=0
-
-echo "== clang-format ($("$FORMAT" --version | grep -o 'version [0-9.]*'), ${#FILES[@]} files)"
-if [ $FIX = 1 ]; then
-    "$FORMAT" -i "${FILES[@]}"
-else
-    count=$("$FORMAT" --dry-run "${FILES[@]}" 2>&1 | grep -c ': warning: code should be clang-formatted') || true
-    echo "$count places need formatting"; [ "$count" = 0 ] || status=1
-fi
 
 echo "== clang-tidy ($("$TIDY" --version | grep -o 'version [0-9.]*'), ${#SOURCES[@]} sources)"
 if [ ! -f "$BUILD/compile_commands.json" ]; then
@@ -89,15 +100,15 @@ tidy_one() {  # tidy_one <file> [clang-tidy option ...]
     # -fno-cxx-modules: under C++20 clang would import the map's headers as modules (Google: no C++20 modules).
     "$TIDY" -p "$BUILD" --quiet "${EXTRA[@]}" --extra-arg=-fno-cxx-modules --extra-arg=-fmodules-decluse \
         --extra-arg="-fmodule-name=$name" \
-        --extra-arg="-fmodule-map-file=$PWD/$MAP" "$@" "$file" 2>/dev/null
+        --extra-arg="-fmodule-map-file=$PWD/$MAP" "$@" "$file"
 }
 LOG="$BUILD/lint-tidy.log"; FOUND="$BUILD/lint-findings.txt"
 if [ $FIX = 1 ]; then
     # One file at a time: two processes fixing the same header would write it twice.
-    for f in "${SOURCES[@]}"; do tidy_one "$f" --fix; done >"$LOG"
+    for f in "${SOURCES[@]}"; do tidy_one "$f" --fix || status=1; done >"$LOG" 2>&1
 else
     export -f tidy_one; export TIDY BUILD MAP; export EXTRA_LIST="${EXTRA[*]}"
-    printf '%s\0' "${SOURCES[@]}" | xargs -0 -P "$JOBS" -I{} bash -c 'EXTRA=($EXTRA_LIST); tidy_one "$1"' _ {} >"$LOG"
+    printf '%s\0' "${SOURCES[@]}" | xargs -0 -P "$JOBS" -I{} bash -c 'EXTRA=($EXTRA_LIST); tidy_one "$1"' _ {} >"$LOG" 2>&1 || status=1
 fi
 # A header seen from several sources reports its warnings once.
 grep -E ': (warning|error): ' "$LOG" | sort -u >"$FOUND"
@@ -111,6 +122,11 @@ errors=$(grep -c ': error: ' "$FOUND") || true
 total=$(wc -l <"$FOUND")
 echo "$total findings ($errors errors), listed in $FOUND"
 [ "$total" = 0 ] || status=1
+
+if [ "$status" != 0 ]; then
+    cat "$FOUND"
+    if [ "$total" = 0 ]; then cat "$LOG"; fi
+fi
 
 echo "== check_uses.py"
 python3 scripts/check_uses.py || status=1
