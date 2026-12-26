@@ -100,6 +100,17 @@ std::optional<std::string> Problem(const Places& places) {
              "GPS_PACKAGE_KIT_DIR to the kit directory.";
     }
   }
+  // A project folder may already contain a Python project or a CMake host.
+  // Never replace its sources with our examples.
+  for (const std::string_view file : kRuntime) {
+    if (!file.starts_with("python/") && !file.starts_with("cpp/")) continue;
+    const std::string path = places.folder + "/" + std::string(file);
+    if (os::Exists(path) &&
+        os::ReadFile(path) !=
+            os::ReadFile(places.kit + "/runtime/" + std::string(file))) {
+      return path + " already differs. Export to a fresh folder.";
+    }
+  }
   return std::nullopt;
 }
 

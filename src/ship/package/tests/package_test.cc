@@ -221,6 +221,15 @@ int main() {
   }
   GPS_CHECK(catalog.asked.empty());
 
+  for (const char* file : {"python/pyproject.toml", "cpp/CMakeLists.txt"}) {
+    const std::string path = out + "/" + file;
+    GPS_CHECK(!os::WriteFileAtomic(path, "my project"));
+    GPS_CHECK(Contains(pack().message, "Export to a fresh folder"));
+    GPS_CHECK_EQ(os::ReadFile(path).value_or(""), "my project");
+    GPS_CHECK(!os::Exists(out + "/gps/manifest.json"));
+    os::Remove(out);
+  }
+
   // the name
   GPS_CHECK_EQ(named("mux"),
                std::string("The name mux is already a GStreamer element."));
