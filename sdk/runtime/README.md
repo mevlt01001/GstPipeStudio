@@ -98,3 +98,9 @@ The frame owns its bytes. A reader keeps one frame per enabled port and
 replaces stale frames. For every frame, use `setFrameCallback` instead.
 A callback's FrameView is valid only during that callback. Do not stop,
 destroy or wait for the pipeline from a native callback.
+
+For C++ OpenCV users, include `gps_runtime/opencv.hpp` and link OpenCV core.
+`gps::runtime::pushBgr(*pipe, "id_sink", mat, ptsNs, &error)` takes a CV_8UC3
+image, including a cropped view. Use `gps::runtime::toBgr(*frame)` to copy
+an owned frame to a Mat. An empty Mat means the output is not standard
+CPU BGR video. Set the output format to BGR inside the pipeline.
