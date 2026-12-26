@@ -1,0 +1,86 @@
+name: Docker
+
+# Runtime container images on ghcr.io, built from the published release .deb
+# packages for Ubuntu 22.04 and 24.04 (x86_64) after a release is published.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (empty = latest release)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+
+jobs:
+  publish:
+    name: Runtime image, Ubuntu ${{ matrix.ubuntu }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ['22.04', '24.04']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG="${EVENT_TAG:-$INPUT_TAG}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --json tagName --jq .tagName)
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Download and verify release package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          UBUNTU: ${{ matrix.ubuntu }}
+        run: |
+          mkdir -p build-deb
+          gh release download "$TAG" -p "GstPipeStudio-${UBUNTU}-x86_64.deb*" -D build-deb
+          (cd build-deb && sha256sum -c ./*.sha256)
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build, smoke test and publish runtime image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          VERSION: ${{ steps.release.outputs.version }}
+          UBUNTU: ${{ matrix.ubuntu }}
+        run: |
+          IMAGE="ghcr.io/${REPOSITORY,,}"
+          docker build \
+            --build-arg BASE="ubuntu:${UBUNTU}" \
+            --label "org.opencontainers.image.source=https://github.com/${REPOSITORY}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            -t gps-runtime-check -f docker/Dockerfile.runtime .
+          docker run --rm -e QT_QPA_PLATFORM=offscreen gps-runtime-check --version
+          docker run --rm --entrypoint gps-inspect gps-runtime-check version
+          docker tag gps-runtime-check "${IMAGE}:${VERSION}-ubuntu${UBUNTU}"
+          docker tag gps-runtime-check "${IMAGE}:ubuntu${UBUNTU}"
+          docker push "${IMAGE}:${VERSION}-ubuntu${UBUNTU}"
+          docker push "${IMAGE}:ubuntu${UBUNTU}"
+          if [ "$UBUNTU" = '22.04' ]; then
+            docker tag gps-runtime-check "${IMAGE}:${VERSION}"
+            docker tag gps-runtime-check "${IMAGE}:latest"
+            docker push "${IMAGE}:${VERSION}"
+            docker push "${IMAGE}:latest"
+          fi
