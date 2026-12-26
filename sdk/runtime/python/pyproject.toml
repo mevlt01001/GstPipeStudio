@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gstpipestudio-runtime"
+version = "0.1.0"
+description = "Run an exported GstPipeStudio pipeline in Python"
+requires-python = ">=3.9"
+
+[project.optional-dependencies]
+video = ["numpy"]
+
+[tool.setuptools]
+packages = ["gps_runtime"]
