@@ -227,8 +227,8 @@ std::optional<PackageAnswer> DialogPrompt::AskPackage(
   buttons->button(QDialogButtonBox::Ok)->setText("Export");
   auto* form = new QFormLayout(&dialog);
   form->addRow(new QLabel(
-      "Compiles the pipeline into a shared library that other programs load, "
-      "with a guide to it."));
+      "Choose a dedicated folder for the library and Python and C++ examples.\n"
+      "Your program can send or receive frames on open pads."));
   form->addRow("Name", name);
   form->addRow("Version", version);
   form->addRow("Description", description);

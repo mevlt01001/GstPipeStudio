@@ -300,7 +300,11 @@ std::string WhyOff(Command command, const State& s) {
     case Command::kValidate:
       return FirstOf({Studio(s), Play(s)});
     case Command::kRun:
-    case Command::kExport:  // what is packaged is what was seen to run
+      return FirstOf({Studio(s), Play(s), VerdictWhy(s.verdict)});
+    case Command::kExport:  // The host supplies or receives the missing end.
+      if (s.verdict == Verdict::kPart || s.verdict == Verdict::kIncomplete) {
+        return FirstOf({Studio(s), Play(s)});
+      }
       return FirstOf({Studio(s), Play(s), VerdictWhy(s.verdict)});
     case Command::kStop:
       return std::string(If(!s.running, "The pipeline is not running"));

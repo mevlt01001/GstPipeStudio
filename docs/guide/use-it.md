@@ -89,8 +89,8 @@ camera->start(&why);
 ```
 
 Your program does not link GStreamer or Qt. Pictures and data get in and out through free pads: `pushFrame` gives a buffer to one, and what you
-hand to `setFrameCallback` is called for each that leaves. The window exports only a pipeline that plays by itself; for one with free pads, use
-`gps-ship`. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
+hand to `setFrameCallback` is called for each that leaves. After a successful check you can export a part with free pads from the window or with
+`gps-ship`. A part needs its host to supply the missing ends before it can play. When frames are given faster than they are read, `pushFrame` says so once 256 MB of them wait.
 
 ## Which one
 

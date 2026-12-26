@@ -120,7 +120,9 @@ int main(int argc, char** argv) {
   const std::string library = out.path() + "/libpipeline_01_live_baseline.so";
   std::printf("%s\n", w.document().log().text().c_str());
   GPS_CHECK(gps::os::Exists(library) &&
-            gps::os::Exists(out.path() + "/INTEGRATION.md"));
+            gps::os::Exists(out.path() + "/INTEGRATION.md") &&
+            gps::os::Exists(out.path() + "/python/example_host.py") &&
+            gps::os::Exists(out.path() + "/cpp/CMakeLists.txt"));
   GPS_CHECK(Contains(w.document().log().text(), "Made " + library));
   Shoot(w, "smoke-export");
 
