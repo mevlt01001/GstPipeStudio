@@ -1,7 +1,7 @@
 # GstPipeStudio – the window, its command line programs, and the libraries users build with.
 #   cmake -S . -B build && cmake --build build -j4 && ctest --test-dir build -j4
 cmake_minimum_required(VERSION 3.16)
-project(GstPipeStudio VERSION 1.0.0 LANGUAGES CXX)
+project(GstPipeStudio VERSION 1.0.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

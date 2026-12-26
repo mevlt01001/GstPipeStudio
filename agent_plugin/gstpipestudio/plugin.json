@@ -2,7 +2,7 @@
   "name": "gstpipestudio",
   "displayName": "GstPipeStudio",
   "description": "Builds, checks, plays and measures GStreamer and DeepStream pipelines with GstPipeStudio, writes custom elements, and exports a pipeline as a library.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "mevlt01001",
     "url": "https://github.com/mevlt01001"
