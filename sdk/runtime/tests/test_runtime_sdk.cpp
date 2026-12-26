@@ -31,6 +31,9 @@ int main() {
         }
     });
 
+    CHECK(!pipe->enableFrameReader("sink_in"));
+    CHECK(pipe->enableFrameReader("src_out"));
+    CHECK(!pipe->readFrame("src_out", 1));
     CHECK(pipe->start(&err));
     CHECK(sawLog);
     CHECK(pipe->setParam("gain", 2.5, &err));
@@ -41,6 +44,11 @@ int main() {
     CHECK(pipe->pushFrame("sink_in", payload, sizeof(payload), 1000, "application/x-raw", &err));
     CHECK(received.size() == 4 && received[2] == 30);
 
+    CHECK(pipe->pushFrame("sink_in", payload, 2, 2000, "application/x-raw", &err));
+    auto owned = pipe->readFrame("src_out", 0);
+    CHECK(owned && owned->data.size() == 2 && owned->ptsNs == 2000 && owned->caps == "application/x-raw");
+    CHECK(!pipe->readFrame("src_out", 0));
+    CHECK(pipe->pushFrame("sink_in", payload, 1));
     const auto m = pipe->metrics();
     CHECK(m.elements.size() == 1);
     CHECK(m.elements[0].element == "amp_0");
@@ -48,5 +56,7 @@ int main() {
     CHECK(pipe->sendEos());
     CHECK(pipe->waitForEos(1000, &err));
     pipe->stop();
+    CHECK(!pipe->readFrame("src_out", 0));
+    CHECK(owned->data[1] == 20);
     return 0;
 }

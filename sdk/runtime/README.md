@@ -88,3 +88,13 @@ The default channel orders are GRAY8, BGR and BGRA. For RGB or RGBA pass
 and explicit caps. The array view is read-only. Copy it to edit pixels. Use
 standard four-byte row alignment and CPU memory. For planar video or GPU
 buffers, convert inside the pipeline before the output port.
+
+## C++ frame ownership
+
+Call `pipe->enableFrameReader("id_src")` before starting, then
+`auto frame = pipe->readFrame("id_src", 1000);`. This returns the newest
+unread frame or an empty optional on timeout, stop or an unregistered port.
+The frame owns its bytes. A reader keeps one frame per enabled port and
+replaces stale frames. For every frame, use `setFrameCallback` instead.
+A callback's FrameView is valid only during that callback. Do not stop,
+destroy or wait for the pipeline from a native callback.

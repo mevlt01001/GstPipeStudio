@@ -2,6 +2,8 @@
 
 #include <dlfcn.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <map>
 #include <mutex>
 #include <utility>
@@ -17,6 +19,9 @@ struct Pipeline::Impl {
     std::mutex cbMutex;
     std::map<std::string, FrameCallback> frameCallbacks;
     LogCallback logCallback;
+    std::map<std::string, std::optional<Frame>> readers;
+    std::condition_variable available;
+    std::uint64_t generation = 0;
 
     ~Impl() {
         if (instance && mod && mod->destroy) {
@@ -37,6 +42,16 @@ struct Pipeline::Impl {
             std::lock_guard<std::mutex> lock(self->cbMutex);
             auto it = self->frameCallbacks.find(port);
             if (it != self->frameCallbacks.end()) cb = it->second;
+            const auto reader = self->readers.find(port);
+            if (reader != self->readers.end()) {
+                Frame copy;
+                if (frame->size) copy.data.assign(frame->data, frame->data + frame->size);
+                copy.ptsNs = frame->pts_ns;
+                copy.durationNs = frame->duration_ns;
+                if (frame->caps) copy.caps = frame->caps;
+                reader->second = std::move(copy);
+                self->available.notify_all();
+            }
         }
         if (cb) {
             FrameView view;
@@ -142,7 +157,12 @@ bool Pipeline::pause(std::string* error) {
 }
 
 void Pipeline::stop() {
-    if (isOpen() && impl_->mod->stop) impl_->mod->stop(impl_->instance);
+    if (!isOpen() || !impl_->mod->stop) return;
+    impl_->mod->stop(impl_->instance);
+    std::lock_guard<std::mutex> lock(impl_->cbMutex);
+    for (auto& entry : impl_->readers) entry.second.reset();
+    ++impl_->generation;
+    impl_->available.notify_all();
 }
 
 bool Pipeline::sendEos() {
@@ -202,6 +222,33 @@ void Pipeline::setFrameCallback(const std::string& port, FrameCallback callback)
         impl_->frameCallbacks[port] = std::move(callback);
     }
     impl_->mod->set_frame_callback(impl_->instance, port.c_str(), &Impl::onFrame, impl_.get());
+}
+
+bool Pipeline::enableFrameReader(const std::string& port) {
+    if (!isOpen() || !impl_->mod->set_frame_callback) return false;
+    for (const auto& info : impl_->manifest.ports) {
+        if (info.direction != GPS_PORT_SRC || info.name != port) continue;
+        {
+            std::lock_guard<std::mutex> lock(impl_->cbMutex);
+            impl_->readers.try_emplace(port);
+        }
+        impl_->mod->set_frame_callback(impl_->instance, port.c_str(), &Impl::onFrame, impl_.get());
+        return true;
+    }
+    return false;
+}
+
+std::optional<Frame> Pipeline::readFrame(const std::string& port, std::int64_t timeoutMs) {
+    if (!isOpen() || timeoutMs < 0) return std::nullopt;
+    std::unique_lock<std::mutex> lock(impl_->cbMutex);
+    const auto reader = impl_->readers.find(port);
+    if (reader == impl_->readers.end()) return std::nullopt;
+    const auto generation = impl_->generation;
+    impl_->available.wait_for(lock, std::chrono::milliseconds(timeoutMs), [&] {
+        return reader->second.has_value() || generation != impl_->generation;
+    });
+    if (generation != impl_->generation) return std::nullopt;
+    return std::exchange(reader->second, std::nullopt);
 }
 
 void Pipeline::setLogCallback(LogCallback callback) {
