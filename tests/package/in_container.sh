@@ -89,6 +89,20 @@ as_user "gps-import --output own.conf 'videotestsrc num-buffers=5 ! redder ! fak
 has "gps-ship" "$(as_user "gps-ship own.conf testpipe shipped" 2>/tmp/ship.log)" '"status":"ok"' libtestpipe
 as_user "GST_PLUGIN_PATH=~/shipped gst-inspect-1.0 testpipe >/dev/null" || bad "the library is no element"
 
+step "the installed C++ SDK loads an export without using its bundled sources"
+as_user "mkdir consumer && cat > consumer/CMakeLists.txt" <<'CMAKE'
+cmake_minimum_required(VERSION 3.16)
+project(consumer LANGUAGES CXX)
+find_package(GpsRuntimeSdk CONFIG REQUIRED)
+if(NOT GpsRuntimeSdk_VERSION)
+    message(FATAL_ERROR "Missing SDK version")
+endif()
+add_executable(host ../shipped/example_host.cpp)
+target_link_libraries(host PRIVATE GpsRuntimeSdk::Runtime)
+CMAKE
+as_user "cmake -S consumer -B consumer/build -DGpsRuntimeSdk_DIR=/usr/lib/gstpipestudio/runtime/cmake &&
+    cmake --build consumer/build -j4 && consumer/build/host ./shipped/libtestpipe.so" || bad "installed runtime SDK"
+
 step "the window opens, by a double click too"
 apt install -y --no-install-recommends xvfb xauth xdotool x11-utils dbus-x11 desktop-file-utils appstream shared-mime-info xdg-utils libglib2.0-bin
 as_user "cp /usr/share/gstpipestudio/examples/network-camera.conf . && printf '[other]\nkey=1\n' > other.conf"

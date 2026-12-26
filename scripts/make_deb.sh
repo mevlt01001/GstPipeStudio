@@ -17,11 +17,12 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 cmake -S . -B "$BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DGPS_REQUIRE_QT=ON -DCMAKE_INSTALL_PREFIX=/usr \
+    -DGPS_RUNTIME_INSTALL_DIR=lib/gstpipestudio/runtime \
     -DGPS_ELEM_INSTALL_DIR=lib/gstpipestudio/sdk >/dev/null  # the element SDK beside bin: os::places
 cmake --build "$BUILD" -j"${GPS_JOBS:-4}" --target gps_studio
 rm -rf "$STAGE" "$BUILD/$NAME" "$BUILD/$NAME.sha256"
 DESTDIR="$STAGE" cmake --install "$BUILD" --component studio --strip >/dev/null
-DESTDIR="$STAGE" cmake --install "$BUILD" --component Unspecified >/dev/null  # the element SDK only
+DESTDIR="$STAGE" cmake --install "$BUILD" --component Unspecified >/dev/null  # both SDKs
 PRIVATE="$STAGE/usr/lib/gstpipestudio"
 strip --strip-unneeded "$PRIVATE"/lib/*.so.*.* "$PRIVATE"/plugins/*/*.so
 

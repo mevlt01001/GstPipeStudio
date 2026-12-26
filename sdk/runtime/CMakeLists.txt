@@ -65,6 +65,10 @@ if(DEFINED GPS_RUNTIME_INSTALL_DIR)
         ${CMAKE_CURRENT_SOURCE_DIR}/cmake/GpsRuntimeSdkConfig.cmake.in
         ${CMAKE_CURRENT_BINARY_DIR}/GpsRuntimeSdkConfig.cmake
         INSTALL_DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/cmake)
+    write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/GpsRuntimeSdkConfigVersion.cmake
+        VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/GpsRuntimeSdkConfig.cmake
+                  ${CMAKE_CURRENT_BINARY_DIR}/GpsRuntimeSdkConfigVersion.cmake
             DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/cmake)
 endif()
