@@ -130,12 +130,12 @@ void Schema(json::Writer& w, const std::vector<Argument>& arguments) {
 const std::vector<Tool>& Tools() {
   static const std::vector<Tool> kAll{
       {"get_studio_manual",
-       "The manual: how pipelines are built here, every tool and every "
-       "operation. It is long: read it once, before you build something new; "
-       "to mend what does not work, begin with validate_pipeline instead.",
+       "How a pipeline is built here: every operation of edit_pipeline, how "
+       "pads are named, templates. Read it once, before you build a new one.",
        {{"topic", Type::kText,
-         "another guide in place of it: element-sdk, before you make a custom "
-         "element; runtime-sdk, before you export a .so",
+         "another guide in place of it: element-sdk, to make an element "
+         "(it leads to element-language and element-code); runtime-sdk, to "
+         "make the pipeline a library",
          false, false, GuideTopics()}},
        {},
        GetStudioManual},
@@ -150,9 +150,7 @@ const std::vector<Tool>& Tools() {
        Use::kLooks},
       {"edit_pipeline",
        "Changes the document: the operations are done in order, all of them or "
-       "none. The answer's `created` lists the new "
-       "elements' names. Call validate_pipeline afterwards. The `mend` of a "
-       "check is given here as it is: that needs no manual.",
+       "none. `created` lists the new elements' names.",
        {{"operations", Type::kList,
          "what to do, in order: "
          "[{\"op\":\"add_after\",\"element\":\"src_0\",\"factory\":"
@@ -203,7 +201,7 @@ const std::vector<Tool>& Tools() {
        Use::kLooks},
       {"save_pipeline",
        "Saves the document as a .conf file; `gps-run <file>` runs it. Only "
-       "when the user asked you to save: otherwise leave it, and offer it.",
+       "when the user asked for it; otherwise offer it.",
        {{"path", Type::kText,
          "the file, a full path; when not given, the file the document is in"},
         {"overwrite", Type::kFlag,
@@ -214,8 +212,7 @@ const std::vector<Tool>& Tools() {
        Use::kWorks},
       {"inspect_media",
        "What is in a media file: each stream's caps (codec, size, frame rate) "
-       "and how many `buffers` it has (of video: frames). Look at the "
-       "user's files before you build and at what the pipeline wrote after it. "
+       "and how many `buffers` it has (of video: frames). "
        "`status` `eos`: read to its end; `interrupted`: it is longer than was "
        "read.",
        {{"path", Type::kText, "the file, a full path", kRequired}},
@@ -247,7 +244,7 @@ const std::vector<Tool>& Tools() {
        InspectElement},
       {"list_templates",
        "The saved pipelines that can be put into this one: each one's "
-       "`elements` and `parameters`. Look here before you build.",
+       "`elements` and `parameters`.",
        {},
        {},
        ListTemplates},
@@ -274,10 +271,9 @@ const std::vector<Tool>& Tools() {
        {},
        ListCustomPlugins},
       {"scaffold_custom_plugin",
-       "Makes a custom GStreamer element in C++ from its definition, for what "
-       "no installed element does; or changes the definition "
-       "of one that was made here. First read get_studio_manual with topic "
-       "element-sdk.",
+       "Makes a custom GStreamer element from its definition, or changes the "
+       "definition of one made here. get_studio_manual with topic element-sdk "
+       "tells its keys.",
        {{"spec", Type::kJson,
          "the definition: {\"id\", \"longName\", \"ports\": […], "
          "\"properties\": […]}",

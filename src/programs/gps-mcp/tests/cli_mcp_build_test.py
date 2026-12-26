@@ -16,7 +16,7 @@ def element(m, folder):
     print("-- an element, by the guide's own example")
     ok, guide = m.call("get_studio_manual", topic="element-sdk")
     spec = json.loads(re.search(r"```json\n(.*?)```", guide, re.S).group(1))
-    body = re.search(r"```cpp\n(.*?)```", guide, re.S).group(1)
+    body = re.search(r"```cpp\n(.*?)```", m.call("get_studio_manual", topic="element-code")[1], re.S).group(1)
     made = m.tool("scaffold_custom_plugin", spec=spec)
     check(made["status"] == "ok" and made["source"] == os.path.join(folder, "user/plugins/tint/tint.cpp"), f"made: {made}")
     code = m.tool("get_custom_plugin_code", id="tint")["code"]
@@ -59,7 +59,7 @@ def scripted(m, folder):
     print("-- an element written in the element language, by the guide's own script")
     ok, guide = m.call("get_studio_manual", topic="element-sdk")
     spec = json.loads(re.search(r"```json\n(.*?)```", guide, re.S).group(1))
-    script = re.search(r"```text\n(.*?)```", guide, re.S).group(1)
+    script = re.search(r"```text\n(.*?)```", m.call("get_studio_manual", topic="element-language")[1], re.S).group(1)
     spec.update(id="redden", longName="Redden")
     check(m.tool("scaffold_custom_plugin", spec=spec)["status"] == "ok", "made")
     written = m.tool("set_custom_plugin_script", id="redden", script=script)

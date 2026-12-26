@@ -22,27 +22,18 @@ std::string Options() {
 
 const char* const kElement = R"(# Custom elements
 
-When no installed element does what is needed, make one, in C++17. It is compiled here and then used as any other.
-Text, the time or a clock on the picture is there already: `textoverlay`, `timeoverlay`, `clockoverlay`.
+When no installed element does what is needed, make one. It is compiled here and then used as any other.
 
 1. `scaffold_custom_plugin` with a definition: writes a source that compiles as it is and passes the stream on.
    With the id of one that is there, its definition is changed and your code stays.
-2. Write its work, in one of three ways. The C++ file is always the truth; the other two write it.
-   - **The element language** (a `VideoFilter`, `AudioFilter`, `Transform`, `Source` or `Sink`): write a short script
-     and send it with `set_custom_plugin_script`. It is checked first: with an error nothing is written, and
-     `problems` say the line, the column and why. See "The element language" below. The easiest way.
-   - **Blocks**: `get_custom_plugin_blocks` gives the work as blocks and the `palette` of blocks its kind can use,
-     each with its words and its script; change the blocks and send them with `set_custom_plugin_blocks`.
-   - **C++**: the file is in parts, each between `// gps:frozen <name>` or `// gps:hole <name>` and `// gps:end <name>`.
-     `get_custom_plugin_parts` lists them. Write a hole (`includes`, `work`, `helpers`) with `set_custom_plugin_hole`,
-     or send the **whole** file (`get_custom_plugin_code`) back with `update_custom_plugin_code`. A changed frozen part
-     is refused: the definition writes them. (A file made before parts has `// BEGIN GPS_…` / `// END GPS_…` regions
-     instead: leave those as they are.)
-3. `analyze_custom_plugin` checks the C++ without building it, in seconds; then `build_custom_plugin`. When `status` is
-   not `ok`, `diagnostics` and `message` say why, each diagnostic with its `part` and, under a script, its `scriptLine`:
-   mend it, build again. `try_custom_plugin` then plays it on a test picture and says what changed.
-4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`. A picture filter takes and gives only
-   the formats you named, and few decoders and screens know RGBA: put a `videoconvert` before it and one behind it.
+2. Write its work, in one of three ways. Each writes the same C++ file.
+   - **The element language**, short and like Python: pixels, samples, buffers, found objects; every kind but a `GeneralElement`.
+     `get_studio_manual` with `topic` `element-language`, then `set_custom_plugin_script`.
+   - **C++**, for what the language does not have: a library, the mouse and the keys, several inputs. `topic` `element-code`, then
+     `set_custom_plugin_hole`.
+   - **Blocks**: `get_custom_plugin_blocks` gives the work as blocks and those there are to choose from; `set_custom_plugin_blocks`.
+3. `analyze_custom_plugin`, then `build_custom_plugin`; mend what the `diagnostics` say. `try_custom_plugin` plays it on a test picture.
+4. `edit_pipeline` with `add_element`, the id as its `factory`; then `validate_pipeline`.
 
 ## The definition
 `id` (lowercase letters, digits, `_`; the factory's name), `longName` and `ports` are needed. An unknown key is an error.
@@ -56,9 +47,14 @@ Example:
            {"name": "src", "direction": "Src", "capsPreset": "VideoRaw", "capsDetail": "RGBA"}],
  "properties": [{"name": "amount", "type": "Int", "default": "40", "min": "0", "max": "255"}]}
 ```
+)";
 
-## The code
-The kind of element decides which method you write; the source has it already, empty:
+const char* const kCode = R"(# The C++ of a custom element
+
+The file is in parts. Yours are the holes: `includes`, `work` and `helpers` (members and methods). The definition writes the frozen ones, and a
+change there is refused. `get_custom_plugin_parts` lists them; `set_custom_plugin_hole` writes one hole.
+
+The kind of element decides which method `work` is the inside of:
 
 | Kind | Method | Gets |
 |---|---|---|
@@ -69,9 +65,7 @@ The kind of element decides which method you write; the source has it already, e
 | `Sink` | `GstFlowReturn consume(Buffer& buffer)` | a buffer, to keep or send |
 | `GeneralElement` | `GstFlowReturn process(const std::string& input, Buffer buffer)` | a buffer and the name of the port it came to; gives with `srcPort("name")->push(…)` |
 
-For the example, in place of the empty one:
-The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and `// gps:end work`, inside
-`GstFlowReturn filterInPlace(VideoFrame& frame) override {`, which is frozen:
+The `work` of a `VideoFilter` in RGBA with a property `amount`:
 ```cpp
         for (int y = 0; y < frame.height(); ++y) {
             uint8_t* row = frame.row(0, y);
@@ -84,8 +78,8 @@ The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and 
 ```
 - A property `my-gain` is the member `prop_my_gain_`; it may change while the pipeline plays.
 - `VideoFrame`: `format()` (a `GstVideoFormat`), `width()`, `height()`, `planeCount()`, `row(plane, y)`, `planeData(plane)`,
-  `planeStride(plane)`, `pixelStride(plane)`. When it is shown: `GST_BUFFER_PTS(frame.buffer())`, in nanoseconds from the start
-  (`GST_CLOCK_TIME_NONE`: not said); do not count frames for it. The format is one of `capsDetail`: name few, and write for each of them.
+  `planeStride(plane)`, `pixelStride(plane)`, `buffer()` (a `GstBuffer`; `GST_BUFFER_PTS` is its time in the stream). The format is one of
+  `capsDetail`: name few, and write for each of them.
 - `AudioFrame`: `samples()`, `channels()`, `rate()`, `samplesAs<int16_t>()` (interleaved: sample i of channel c is `[i * channels() + c]`).
 - `Buffer`: `size()`, `read()` / `write()` (a map: `valid()`, `data()`, `size()`; let it go before you push), `Buffer::allocate(bytes)`,
   `copyMetadataFrom(other)`, `pts()` / `setPts(ns)`, `setDuration(ns)`, `asPod<T>()`, `Buffer::fromPod(value)`.
@@ -95,33 +89,28 @@ The `work` hole of that `VideoFilter`: what goes between `// gps:hole work` and 
 - `void onPointer(const Pointer& p) override`: the mouse and the keys over the window that shows the video. `p.kind` is `Pointer::Kind::Move`,
   `Press`, `Release`, `Wheel` or `Key`, with `x`, `y` (in the picture), `button`, `steps` (up is above 0) and `key`. It is called in another thread than the work.
 - `driver().waitFor(<nanoseconds>)`: how a `Source` with `live` keeps its time; false means stop: `return GST_FLOW_FLUSHING;`.
-- To keep something between frames, add a member in the `helpers` hole. `#include` what you use (`<algorithm>`, `<vector>`, …)
-  in the `includes` hole. A library: name its pkg-config
-  package in `extraPkgConfig`.
-- A picture that changes its size or format is no `VideoFilter`: use `Transform`, or put `videoscale` / `videoconvert` beside it.
+- A library: name its pkg-config package in the definition's `extraPkgConfig`.
+- A picture that changes its size or format is no `VideoFilter`: use `Transform`, or put an element that does it beside it.
 )";
 
-const char* const kLanguage = R"(
-## The element language
-A Python-like text for the work of an element: each line becomes C++ in the `work` hole, which keeps the script
-above its C++. Indent with four spaces. The script has one hook, the kind's:
+const char* const kLanguage = R"(# The element language
+
+A Python-like text for the work of an element; each line becomes C++. Indent with four spaces. The script has one hook, the kind's:
 )";
 
 const char* const kLanguageRest = R"(
 - A name holds a number, a text or True/False: `n = 0`, `n += 1`. A property `my-gain` is the name `my_gain`, read only.
 - A value kept from one buffer to the next stands at the left edge, above the hook, with what it begins as: `count = 0`. The
-  hook then changes it as any name: `count += 1`. There is no `global`. Each element in a pipeline keeps its own.
-- A function of your own stands at the left edge too: `def half(x):` with `return x / 2` under it; call it as `half(p.r)`. It
-  can be given a pixel, a sample or the frame (`def dim(p):`, `dim(p)`). It knows what it is given, what is kept and the
-  properties, not the hook's own names; it cannot call itself, `drop` or `stop`.
+  hook then changes it as any name: `count += 1`.
+- A function of your own stands at the left edge too: `def half(x):` with `return x / 2` under it. It can be given a pixel, a sample, a
+  list or the frame; it knows what is kept and the properties, not the hook's own names.
 - What a detector before the element found (`nvinfer`, or anything that writes regions of interest), in a picture or a
   buffer: `for o in f.objects():`, with `o.label` (`"person"`), `o.confidence` (0 to 1), `o.id` (after a tracker), `o.left`,
   `o.top`, `o.width`, `o.height`, `o.source` (its camera); `f.found` is how many. In a picture `for p in o.pixels():` goes
-  through that object's pixels only. `try_custom_plugin` says that two persons and a car are there.
+  through that object's pixels only.
 - A list holds several values of one kind (numbers, texts, or True/False), kept or not: `seen = []`, `last = [0, 0]`. Then
   `seen.append(v)`, `seen.pop(0)` (the first out; `pop()` the last), `seen.clear()`, `seen[0]`, `seen[-1] = v`, `len(seen)`,
-  `sum`, `min`, `max`, `v in seen`, `v not in seen`, `for one in seen:`. A place that is not there reads as 0 or "". A
-  function can be given a list and changes that one; `b = a` does not copy one.
+  `sum`, `min`, `max`, `v in seen`, `for one in seen:`. A place that is not there reads as 0 or "".
 - One pixel of a picture by its place, column then row, from the left top: `f.pixel(3, 5).r` is read and set. Reading and
   changing all pixels at once (a mirror, a blur, edges) reads `f.original(x, y).r`: the picture before any change. Outside
   the picture the nearest pixel is read, and nothing is set.
@@ -131,7 +120,7 @@ const char* const kLanguageRest = R"(
 - `print(a, b)` writes a line to the terminal, `log(a, b)` to GStreamer's log.
 - `cpp:` with C++ lines indented under it: they go in as they are. `# a note` is kept, as a `// note` in the C++.
 
-The example's work, as a script:
+A picture made more red by its property `amount`:
 ```text
 on frame(f):
     for p in f.pixels():
@@ -153,15 +142,6 @@ on frame(f):
         for p in f.pixels():
             dark(p)
 ```
-
-A mirror:
-```text
-on frame(f):
-    for p in f.pixels():
-        p.r = f.original(f.width - 1 - p.x, p.y).r
-        p.g = f.original(f.width - 1 - p.x, p.y).g
-        p.b = f.original(f.width - 1 - p.x, p.y).b
-```
 )";
 
 const char* const kRuntime = R"(# Packaged pipelines
@@ -173,7 +153,7 @@ const char* const kRuntime = R"(# Packaged pipelines
    gets those of an open src pad.
 3. `export_pipeline_so` with `moduleName` (lowercase letters, digits, `_`) and `outputDir` (a full path). It writes `lib<moduleName>.so`,
    `INTEGRATION.md`, `example_host.cpp`, `include/gps_runtime/` and `src/pipeline.cpp`.
-4. `generate_host_integration_prompt`: the text for whoever builds that program, with this pipeline's parameters and ports.
+4. `generate_host_integration_prompt`: the text for whoever builds that program. The program's own windows are theirs to make.
 
 ```cpp
 #include "gps_runtime/pipeline.hpp"
@@ -188,8 +168,6 @@ pipe->waitForEos(10000, &err);
 pipe->stop();
 ```
 The library is a GStreamer plugin too: `GST_PLUGIN_PATH=<outputDir> gst-launch-1.0 <moduleName>`.
-
-GstPipeStudio makes the streaming engine, not the program's own windows: when a user wants those, hand over the library and the text of step 4.
 )";
 
 std::string Row(const char* key, const std::string& says) {
@@ -267,9 +245,9 @@ std::string Hooks() {
   return out;
 }
 
-std::string ElementGuide() {
-  return kElement + Keys() + kExample + kLanguage + Hooks() + kLanguageRest;
-}
+std::string ElementGuide() { return kElement + Keys() + kExample; }
+std::string ElementLanguage() { return kLanguage + Hooks() + kLanguageRest; }
+std::string ElementCode() { return kCode; }
 std::string RuntimeGuide() { return kRuntime; }
 
 }  // namespace gps::ai

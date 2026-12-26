@@ -84,7 +84,9 @@ Run GetStudioManual, GetPipelineState, EditPipeline, ValidatePipeline,
 
 // ---- the manual, the resources and the prompts (manual.cc)
 
-std::string ElementGuide();  // guides.cc
+std::string ElementGuide();  // guides.cc; it leads to the next two
+std::string ElementLanguage();
+std::string ElementCode();
 std::string RuntimeGuide();
 std::vector<std::string> GuideTopics();  // what get_studio_manual takes
 

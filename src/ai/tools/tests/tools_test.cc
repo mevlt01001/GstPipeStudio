@@ -181,21 +181,16 @@ void Protocol() {
   GPS_CHECK(hello.Find("capabilities")->members.size() == 3);
   const std::string manual = c.Tool("get_studio_manual"),
                     told = hello.Find("instructions")->text;
-  GPS_CHECK(Contains(told, "## 3. The loop") &&
-            Contains(told, "get_studio_manual") && !Contains(told, "## 4."));
-  GPS_CHECK(manual.rfind(told.substr(0, told.find("\nThe rest")), 0) == 0);
+  GPS_CHECK(Contains(told, "get_studio_manual") && manual.rfind(told, 0) == 0);
+  GPS_CHECK(told.size() < 2400);  // every session carries it: keep it short
   GPS_CHECK_EQ(c.Ask("nothing").code, -32601);
 
-  std::puts("-- the manual names everything");
-  for (const auto& t : ai::Tools()) {
-    GPS_CHECK(Contains(manual, "| `" + t.name + "` |"));
-  }
+  std::puts("-- the manual names every operation");
   for (const auto& o : ai::Operations()) {
     GPS_CHECK(Contains(manual, "| `" + o.name + "` |"));
   }
   GPS_CHECK(Contains(manual,
-                     "| `remove_element` | `element`; optional `autoHeal` |") &&
-            Contains(manual, "validate (`validate_pipeline`)"));
+                     "| `remove_element` | `element`; optional `autoHeal` |"));
 
   std::puts("-- its example works");
   const size_t from = manual.find("```json\n") + 8;
@@ -239,7 +234,7 @@ void Protocol() {
           "count cars"));
     }
   }
-  GPS_CHECK(resources.Find("resources")->items.size() == 5 &&
+  GPS_CHECK(resources.Find("resources")->items.size() == 7 &&
             prompts.Find("prompts")->items.size() == 3);
   GPS_CHECK(c.Ask("prompts/get", R"({"name":"x"})").code == -32602 &&
             c.Ask("prompts/get", R"({"name":"architect_pipeline"})").code == 0);
@@ -616,12 +611,16 @@ void elements() {
   Client c;
   const std::string guide =
       c.Tool("get_studio_manual", R"({"topic":"element-sdk"})");
+  const std::string code_guide =
+      c.Tool("get_studio_manual", R"({"topic":"element-code"})");
+  const std::string language =
+      c.Tool("get_studio_manual", R"({"topic":"element-language"})");
   const size_t from = guide.find("```json\n") + 8;
   const std::string spec = guide.substr(
       from, guide.find("```", from) - from);  // the guide's own example
-  GPS_CHECK(
-      Contains(c.No("get_studio_manual", R"({"topic":"x"})"),
-               "topic must be one of driver-manual, element-sdk, runtime-sdk"));
+  GPS_CHECK(Contains(c.No("get_studio_manual", R"({"topic":"x"})"),
+                     "topic must be one of driver-manual, element-sdk, "
+                     "element-language, element-code, runtime-sdk"));
   GPS_CHECK(Contains(c.Tool("get_studio_manual", R"({"topic":"runtime-sdk"})"),
                      "Pipeline::open("));
   GPS_CHECK_EQ(c.Tool("list_custom_plugins"), std::string(R"({"plugins":[]})"));
@@ -641,8 +640,9 @@ void elements() {
       code->Find("path")->text == folder + "/tint.cpp" &&
       Contains(source, "GstFlowReturn filterInPlace(VideoFrame& frame)") &&
       Contains(source, "prop_amount_"));
-  GPS_CHECK(Contains(guide, "prop_amount_") &&
-            Contains(guide, "GstFlowReturn filterInPlace(VideoFrame& frame)"));
+  GPS_CHECK(
+      Contains(code_guide, "prop_amount_") &&
+      Contains(code_guide, "GstFlowReturn filterInPlace(VideoFrame& frame)"));
 
   std::string mine = source;
   mine.replace(mine.find("// gps:hole helpers\n"), 20,
@@ -662,9 +662,9 @@ void elements() {
             !Contains(now, "prop_amount_"));
 
   std::puts("-- a custom element's work: a script, blocks, a hole, a check");
-  GPS_CHECK(Contains(guide, "| `AudioFilter` | `on samples(a):` |") &&
-            Contains(guide, "`s.value`") &&
-            Contains(guide, "| `Source` | `on buffer(b):` |") &&
+  GPS_CHECK(Contains(language, "| `AudioFilter` | `on samples(a):` |") &&
+            Contains(language, "`s.value`") &&
+            Contains(language, "| `Source` | `on buffer(b):` |") &&
             Contains(guide, "set_custom_plugin_script"));
   const std::string script =
       "on frame(f):\n    for p in f.pixels():\n        p.r = clamp(p.r + "

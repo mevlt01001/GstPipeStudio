@@ -27,7 +27,7 @@ def main():
             check(name in names, f"tools/list has {name}")
 
         ok, manual = m.call("get_studio_manual")
-        check(ok and "## 3. The loop" in manual and "validate (`validate_pipeline`)" in manual, "the manual explains the loop")
+        check(ok and manual.startswith(hello["instructions"]), "the manual begins with the rules")
         check(all(f"`{op}`" in manual for op in ("clear", "add_element", "remove_element", "set_property", "connect", "disconnect", "set_link_caps",
               "expose_param", "add_gst_launch", "auto_align")), "the manual names every operation")
 
