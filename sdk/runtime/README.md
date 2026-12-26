@@ -104,3 +104,14 @@ For C++ OpenCV users, include `gps_runtime/opencv.hpp` and link OpenCV core.
 image, including a cropped view. Use `gps::runtime::toBgr(*frame)` to copy
 an owned frame to a Mat. An empty Mat means the output is not standard
 CPU BGR video. Set the output format to BGR inside the pipeline.
+
+## CMake
+
+For a pipeline export under `vendor/camera`, use
+`add_subdirectory(vendor/camera/cpp)` and
+`target_link_libraries(my_app PRIVATE GpsRuntimeSdk::Runtime)`.
+To install the standalone SDK instead, configure it with
+`-DGPS_RUNTIME_INSTALL_DIR=runtime`, build, then run
+`cmake --install build-runtime --prefix /path/to/install`.
+Point `GpsRuntimeSdk_DIR` at `/path/to/install/runtime/cmake` and call
+`find_package(GpsRuntimeSdk CONFIG REQUIRED)` before linking the same target.

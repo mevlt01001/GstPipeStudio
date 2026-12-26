@@ -5,13 +5,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+find_package(Threads REQUIRED)
 add_library(gps_runtime_sdk STATIC src/pipeline.cpp)
+target_compile_features(gps_runtime_sdk PUBLIC cxx_std_17)
 add_library(GpsRuntimeSdk::Runtime ALIAS gps_runtime_sdk)
 set_target_properties(gps_runtime_sdk PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(gps_runtime_sdk PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include>)
-target_link_libraries(gps_runtime_sdk PUBLIC ${CMAKE_DL_LIBS})
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(gps_runtime_sdk PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_options(gps_runtime_sdk PRIVATE -Wall -Wextra -Werror)
 
 option(GPS_RUNTIME_BUILD_TESTS "Build runtime_sdk standalone tests" ON)
@@ -45,11 +46,17 @@ if(GPS_RUNTIME_BUILD_TESTS)
 endif()
 
 if(DEFINED GPS_RUNTIME_INSTALL_DIR)
+    if(GPS_RUNTIME_BUILD_TESTS AND Python3_Interpreter_FOUND AND NOT IS_ABSOLUTE "${GPS_RUNTIME_INSTALL_DIR}"
+       AND NOT GPS_RUNTIME_INSTALL_DIR MATCHES "[.][.]")
+        add_test(NAME runtime.installed COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/installed.py
+                 ${CMAKE_COMMAND} ${CMAKE_CURRENT_BINARY_DIR} ${GPS_RUNTIME_INSTALL_DIR})
+    endif()
     include(CMakePackageConfigHelpers)
     install(DIRECTORY include/gps_runtime DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/include)
     install(FILES src/pipeline.cpp DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/src)
     install(TARGETS gps_runtime_sdk EXPORT GpsRuntimeSdkTargets
-            ARCHIVE DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/lib)
+            ARCHIVE DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/lib
+            INCLUDES DESTINATION ${GPS_RUNTIME_INSTALL_DIR}/include)
     install(EXPORT GpsRuntimeSdkTargets
             FILE GpsRuntimeSdkTargets.cmake
             NAMESPACE GpsRuntimeSdk::
