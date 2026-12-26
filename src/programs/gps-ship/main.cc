@@ -42,7 +42,7 @@ const char* const kHelp =
     R"(Usage: gps-ship <pipeline.conf> <name> <folder> [--version <text>]
                 [--description <text>] [--plugins <folder>]
 
-Makes a pipeline a shared library that a C++ program loads, with a guide.
+Makes a shared library with Python and C++ examples and a guide.
 
 <name>               The library's: lib<name>.so
 <folder>             Where the library and INTEGRATION.md go

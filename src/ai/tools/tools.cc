@@ -360,8 +360,8 @@ const std::vector<Tool>& Tools() {
        {},
        TryCustomPlugin},
       {"export_pipeline_so",
-       "Compiles the document into a shared library (.so) that a C++ program "
-       "or GStreamer loads, with a guide and an example beside it. "
+       "Compiles the document into a shared library (.so) for Python, C++ "
+       "or GStreamer, with a guide and examples beside it. "
        "Not needed to run a pipeline: save_pipeline does for that.",
        {{"moduleName", Type::kText, "its name: lowercase letters, digits, _",
          kRequired},

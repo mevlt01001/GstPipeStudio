@@ -403,7 +403,9 @@ int main() {
         "g++ -std=c++17 example_host.cpp src/pipeline.cpp -Iinclude -ldl "
         "-lpthread",
         "gst-launch-1.0 demo", "   - f_src (setFrameCallback): src caps",
-        "   - f_sink (pushFrame): sink caps", "## Threads"}) {
+        "   - f_sink (pushFrame): sink caps", "## C++ threads",
+        "pipe.read_frame(\"f_src\")", "pipe.push_frame(\"f_sink\"",
+        "python/example_host.py", "GpsRuntimeSdk::Runtime"}) {
     GPS_CHECK(Contains(guide, part));
   }
   Manifest odd;
