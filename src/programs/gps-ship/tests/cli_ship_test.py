@@ -18,7 +18,20 @@ bin = os.path.abspath(sys.argv[1])
 tmp = tempfile.mkdtemp(prefix="gps-ship-test-")
 USAGE = "gps-ship <pipeline.conf> <name> <folder> [--version <text>] [--description <text>] [--plugins <folder>]"
 KEYS = ["status", "message", "name", "library", "guide", "example", "params", "ports", "diagnostics", "readable"]
-FILES = ["INTEGRATION.md", "example_host.cpp", "include/gps_runtime/abi.h", "include/gps_runtime/pipeline.hpp", "src/pipeline.cpp"]
+FILES = [
+    "INTEGRATION.md",
+    "example_host.cpp",
+    "cpp/CMakeLists.txt",
+    "include/gps_runtime/abi.h",
+    "include/gps_runtime/opencv.hpp",
+    "include/gps_runtime/pipeline.hpp",
+    "python/example_host.py",
+    "python/gps_runtime/__init__.py",
+    "python/gps_runtime/_abi.py",
+    "python/gps_runtime/_video.py",
+    "python/pyproject.toml",
+    "src/pipeline.cpp",
+]
 ENV = {k: v for k, v in os.environ.items() if k not in ("GST_PLUGIN_PATH", "GST_PLUGIN_PATH_1_0", "GPS_PACKAGE_KIT_DIR", "GPS_TEMPLATE_PATH")}
 ENV["GST_REGISTRY"] = os.path.join(tmp, "registry.bin")
 DEMO = conf([("v", "videotestsrc", {"num-buffers": 3}), ("k", "fakesink", {})], [("v", "src", "k", "sink")], [("frames", "v.num-buffers")])
@@ -113,6 +126,15 @@ try:
              ("test_export", os.path.join(out, "INTEGRATION.md"), os.path.join(out, "example_host.cpp"), [], []), "the reply")
     check_eq(d["params"], [{"name": "frames", "element": "v", "property": "num-buffers", "type": "int64", "default": "3"}], "parameters")
     check_eq(tree(out), sorted(FILES + ["libtest_export.so"]), "its folder")
+    # A host with no build-tree Python modules or plugin search path.
+    code, text, err = run(sys.executable, "-B", os.path.join(out, "python/example_host.py"),
+                          d["library"], "frames=7", PYTHONPATH="")
+    check(code == 0 and "'input_buffers': 7" in text, f"Python host: {text} {err}")
+    for command in [("cmake", "-S", os.path.join(out, "cpp"), "-B", "host-build"),
+                    ("cmake", "--build", "host-build", "-j4"),
+                    ("host-build/example_host", d["library"])]:
+        code, text, err = run(*command)
+        check(code == 0, f"CMake host: {text} {err}")
     guide = open(d["guide"]).read()
     command = re.search(r"^g\+\+ .*$", guide, re.M)
     code, _, err = run(*command.group(0).split(), cwd=out) if command else (1, "", "no g++ line")
@@ -149,6 +171,19 @@ try:
     code, text, _ = hosted(d["library"])
     check_eq((code, text.splitlines()[:2]), (0, ["started", "eos"]), f"frames: {text}")
     check("frames 5 bytes 1920 " in text, f"frames in and out: {text}")
+
+    code, text, err = run(sys.executable, "-B", "-c", """
+from gps_runtime import Pipeline
+with Pipeline('./libflt.so') as pipe:
+    pipe.start()
+    pixels = bytes(range(128)) * 3
+    pipe.push_frame('c_sink', pixels, pts_ns=123, caps='video/x-raw,format=I420,width=16,height=16,framerate=25/1')
+    frame = pipe.read_frame('s_src')
+    assert frame.data == pixels and frame.pts_ns == 123
+    pipe.send_eos()
+    pipe.wait_for_eos()
+""", cwd=os.path.dirname(d["library"]), PYTHONPATH="python")
+    check(code == 0, f"Python input and output: {text} {err}")
 
     # ---- templates, as in gps-run
     head = "[gstpipestudio]\nversion=1\n\n"

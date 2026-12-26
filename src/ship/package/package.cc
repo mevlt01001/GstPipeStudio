@@ -28,9 +28,16 @@
 namespace gps::ship {
 namespace {
 
-const char* const kRuntime[] = {"include/gps_runtime/abi.h",
+const char* const kRuntime[] = {"cpp/CMakeLists.txt",
+                                "include/gps_runtime/abi.h",
+                                "include/gps_runtime/opencv.hpp",
                                 "include/gps_runtime/pipeline.hpp",
-                                "src/pipeline.cpp"};  // what a host compiles
+                                "python/example_host.py",
+                                "python/gps_runtime/__init__.py",
+                                "python/gps_runtime/_abi.py",
+                                "python/gps_runtime/_video.py",
+                                "python/pyproject.toml",
+                                "src/pipeline.cpp"};
 
 std::string FileName(const std::string& path) {
   return path.substr(path.find_last_of('/') + 1);

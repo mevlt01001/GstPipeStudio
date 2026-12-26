@@ -207,9 +207,15 @@ int main() {
     GPS_CHECK(Contains(package(catalog, wrong, places, {}, {}).message,
                        "has two links"));
   }
-  for (const char* file : {"runtime/include/gps_runtime/abi.h",
-                           "runtime/include/gps_runtime/pipeline.hpp",
-                           "runtime/src/pipeline.cpp", "package.cmake"}) {
+  for (const char* file :
+       {"runtime/cpp/CMakeLists.txt", "runtime/include/gps_runtime/abi.h",
+        "runtime/include/gps_runtime/opencv.hpp",
+        "runtime/include/gps_runtime/pipeline.hpp",
+        "runtime/python/example_host.py",
+        "runtime/python/gps_runtime/__init__.py",
+        "runtime/python/gps_runtime/_abi.py",
+        "runtime/python/gps_runtime/_video.py", "runtime/python/pyproject.toml",
+        "runtime/src/pipeline.cpp", "package.cmake"}) {
     GPS_CHECK(Contains(why_not(), "The package kit was not found."));
     GPS_CHECK(!os::WriteFileAtomic(kit + "/" + file, file));
   }
@@ -324,13 +330,23 @@ int main() {
       out + "/libdemo.so|" + out + "/INTEGRATION.md|" + out +
           "/example_host.cpp");
   const auto tree = os::TreeOf(out);
-  GPS_CHECK(tree &&
-            tree->files == std::vector<std::string>(
-                               {"INTEGRATION.md", "example_host.cpp",
-                                "include/gps_runtime/abi.h",
-                                "include/gps_runtime/pipeline.hpp",
-                                "libdemo.so", "plugins/libgstlate.so",
-                                "plugins/libgstmine.so", "src/pipeline.cpp"}));
+  GPS_CHECK(tree && tree->files == std::vector<std::string>({
+                                       "INTEGRATION.md",
+                                       "cpp/CMakeLists.txt",
+                                       "example_host.cpp",
+                                       "include/gps_runtime/abi.h",
+                                       "include/gps_runtime/opencv.hpp",
+                                       "include/gps_runtime/pipeline.hpp",
+                                       "libdemo.so",
+                                       "plugins/libgstlate.so",
+                                       "plugins/libgstmine.so",
+                                       "python/example_host.py",
+                                       "python/gps_runtime/__init__.py",
+                                       "python/gps_runtime/_abi.py",
+                                       "python/gps_runtime/_video.py",
+                                       "python/pyproject.toml",
+                                       "src/pipeline.cpp",
+                                   }));
   GPS_CHECK_EQ(os::ReadFile(out + "/src/pipeline.cpp").value_or(""),
                std::string("runtime/src/pipeline.cpp"));
   GPS_CHECK_EQ(os::ReadFile(out + "/libdemo.so").value_or(""),

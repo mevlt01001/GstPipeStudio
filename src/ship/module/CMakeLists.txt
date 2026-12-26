@@ -12,7 +12,17 @@ foreach(file module.h kit/exports.map kit/package.cmake)
     get_filename_component(name ${file} NAME)
     configure_file(${file} ${kit}/${name} COPYONLY)
 endforeach()
-foreach(file include/gps_runtime/abi.h include/gps_runtime/pipeline.hpp src/pipeline.cpp)
+foreach(file
+        cpp/CMakeLists.txt
+        include/gps_runtime/abi.h
+        include/gps_runtime/opencv.hpp
+        include/gps_runtime/pipeline.hpp
+        python/example_host.py
+        python/gps_runtime/__init__.py
+        python/gps_runtime/_abi.py
+        python/gps_runtime/_video.py
+        python/pyproject.toml
+        src/pipeline.cpp)
     configure_file(${GPS_REPO_ROOT}/sdk/runtime/${file} ${kit}/runtime/${file} COPYONLY)
 endforeach()
 
